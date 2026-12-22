@@ -63,9 +63,11 @@ Danach unter **Einstellungen → Instanz → KI** den Anbieter **Ollama** wähle
 Die Flowplan-App für iPhone oder iPad mit **iOS/iPadOS 26** oder neuer, auf einem Gerät, das Apple Intelligence unterstützt (etwa iPhone 15 Pro oder neuer, iPad mit M-Chip).
 == Mac (Desktop-App)
 Die Desktop-App ab 1.2.0 auf einem Mac mit M-Chip und **macOS 26** oder neuer.
+== Android
+Die Android-App auf einem Gerät mit **Gemini Nano** (Googles AICore, etwa ab Pixel 9). {since=0.16.0}
 :::
 
-Auf beiden muss **Apple Intelligence eingeschaltet** sein (Einstellungen → Apple Intelligence & Siri). Im Browser und auf anderen Geräten gibt es diesen Weg nicht. Auf dem Server braucht es eine Flowplan-Version neuer als 0.7.0 (derzeit das Beta-Image).
+Auf iPhone, iPad und Mac muss **Apple Intelligence eingeschaltet** sein (Einstellungen → Apple Intelligence & Siri).
 
 **Was auf dem Gerät läuft** – die leichten Aktionen auf einer geöffneten Seite:
 
@@ -76,12 +78,12 @@ Auf beiden muss **Apple Intelligence eingeschaltet** sein (Einstellungen → App
 
 Ergebnisse vom Gerät tragen das Kennzeichen **Auf diesem Gerät**, unten steht „Apple Intelligence · nur auf diesem Gerät“. Die Antwort erscheint wie gewohnt Stück für Stück, **Stopp** bricht auch auf dem Gerät ab.
 
-**Grenzen:** Das Modell auf dem Gerät ist klein und hat wenig Platz (etwa 4000 Token für Anweisung, Text und Antwort zusammen). Für den Schreibassistenten reicht das für einige Absätze; längere Seiten fasst es in Teilen zusammen. Was zu lang ist, übernimmt der Server, wenn du dort KI nutzen darfst – sonst sagt Flowplan, dass der Text zu lang ist, bzw. fasst nur den Anfang zusammen. Lehnt das Modell eine Anfrage nach Apples Sicherheitsregeln ab, geht sie nicht stattdessen an den Server.
+**Grenzen:** Das Modell auf dem Gerät ist klein und hat wenig Platz (etwa 4000 Token für Anweisung, Text und Antwort zusammen). Für den Schreibassistenten reicht das für einige Absätze; längere Seiten fasst es in Teilen zusammen. Was zu lang ist, übernimmt der Server, wenn du dort KI nutzen darfst – sonst sagt Flowplan, dass der Text zu lang ist, bzw. fasst nur den Anfang zusammen. Lehnt das Modell eine Anfrage nach seinen Sicherheitsregeln ab, geht sie nicht stattdessen an den Server.
 
 **Ein- und ausschalten:**
 
-- **Jede Person** unter **Einstellungen → KI → Auf diesem Gerät (Apple)**: **Wenn möglich (Standard)** – auf dem Gerät, wenn es kann, sonst auf dem Server; **Nur ohne KI auf dem Server** – das Gerät nur, wenn der Server keine KI anbietet; **Aus** – Flowplan fragt das Gerät nie. Dort steht auch, ob Apple Intelligence auf diesem Gerät **verfügbar**, **in den Einstellungen ausgeschaltet** oder **nicht unterstützt** ist. **KI-Funktionen verwenden** aus schaltet auch die KI auf dem Gerät ab.
-- **Die Administration** unter **Einstellungen → Instanz → KI → KI auf dem Gerät (Apple)** für die ganze Instanz (oder mit `FLOWPLAN_AI_DEVICE=off`, [Konfiguration](/configuration-ai-push#ki)). Der Hauptschalter **KI einschalten** gilt für die KI über den Server; die KI auf dem Gerät hat ihren eigenen Schalter und ist standardmäßig erlaubt – auch ohne Anbieter.
+- **Jede Person** unter **Einstellungen → KI → Auf diesem Gerät**: **Wenn möglich (Standard)** – auf dem Gerät, wenn es kann, sonst auf dem Server; **Nur ohne KI auf dem Server** – das Gerät nur, wenn der Server keine KI anbietet; **Aus** – Flowplan fragt das Gerät nie. Dort steht auch, ob das Modell des Geräts **verfügbar**, **in den Einstellungen ausgeschaltet** oder **nicht unterstützt** ist. **KI-Funktionen verwenden** aus schaltet auch die KI auf dem Gerät ab.
+- **Die Administration** unter **Einstellungen → Instanz → KI → KI auf dem Gerät (Apple, Android)** für die ganze Instanz (oder mit `FLOWPLAN_AI_DEVICE=off`, [Konfiguration](/configuration-ai-push#ki)). Der Hauptschalter **KI einschalten** gilt für die KI über den Server; die KI auf dem Gerät hat ihren eigenen Schalter und ist standardmäßig erlaubt – auch ohne Anbieter.
 - **Auf dem Mac** zusätzlich in der Desktop-App unter **Einstellungen … → Apple Intelligence (optional) → Apple Intelligence auf diesem Mac nutzen** – standardmäßig an, wo es verfügbar ist. Aus startet die App das Modell nie, und die Instanz erreicht es nicht. Dieser Schalter gilt nur für diesen Mac.
 - **Für KI gesperrte Seiten und Bereiche** bleiben gesperrt, ebenso deine eigenen Regeln, die Schalter der einzelnen Funktionen, **Ausgewählte Personen** und **Auch Gäste**.
 
@@ -103,7 +105,7 @@ Unter **Einstellungen → Instanz → KI**:
    - **Auch Gäste** – ausgeschaltet haben Gäste keine KI-Funktionen.
    - **Nutzer dürfen eigene Anbieter/Schlüssel hinterlegen** – dann richtet jede Person in ihren Einstellungen einen eigenen Anbieter mit eigenem Schlüssel ein. Das geht auch ganz ohne Anbieter der Instanz: So nutzen Personen KI mit ihrem eigenen Konto bei einem Anbieter, ohne dass die Instanz dafür bezahlt.
 4. **Funktionen:** jede einzeln erlauben oder verbieten. Optional die [Suche nach Bedeutung](/ask-ai#suche-nach-bedeutung-optional) einschalten.
-5. **KI auf dem Gerät (Apple):** standardmäßig erlaubt, unabhängig vom Schalter in Schritt 1 ([KI auf dem Gerät](#ki-auf-dem-geraet-apple)). Ausschalten, wenn es auf der Instanz gar keine KI geben soll.
+5. **KI auf dem Gerät (Apple, Android):** standardmäßig erlaubt, unabhängig vom Schalter in Schritt 1 ([KI auf dem Gerät](#ki-auf-dem-geraet-apple)). Ausschalten, wenn es auf der Instanz gar keine KI geben soll.
 6. **Speichern.**
 
 :::
@@ -134,7 +136,7 @@ Unter **Einstellungen → KI**:
 
 - **Verwendeter Anbieter:** welcher Anbieter für dich arbeitet und ob deine Texte den Server verlassen („Deine Texte werden auf diesem Server verarbeitet und verlassen ihn nicht.“ bei Ollama).
 - **KI-Funktionen verwenden:** KI für dich ganz ausschalten – oder einzelne Funktionen.
-- **Auf diesem Gerät (Apple):** ob Apple Intelligence hier verfügbar ist und ob Flowplan es nutzen soll – **Wenn möglich (Standard)**, **Nur ohne KI auf dem Server** oder **Aus** ([KI auf dem Gerät](#ki-auf-dem-geraet-apple)).
+- **Auf diesem Gerät:** ob das Modell des Geräts hier verfügbar ist und ob Flowplan es nutzen soll – **Wenn möglich (Standard)**, **Nur ohne KI auf dem Server** oder **Aus** ([KI auf dem Gerät](#ki-auf-dem-geraet-apple)).
 - **Eigenen Anbieter einrichten** (wenn die Administration es erlaubt): Anbieter, Adresse, Modell und dein Schlüssel. Eigene Anbieter müssen öffentliche `https`-Adressen haben. Gibt es auch einen Anbieter der Instanz, wählst du unter **Welchen Anbieter verwenden** zwischen **Den der Instanz** und **Meinen eigenen**.
 - **Meine Anweisungen** ([Details](/ai-writing#eigene-anweisungen)). {since=0.16.0}
 
@@ -186,9 +188,9 @@ Texte, die die KI liest – Seiten, Einträge, E-Mails, Formularantworten, Trans
 
 ## Häufige Fragen
 
-**Muss ich KI nutzen?** Nein. KI über den Server ist aus, bis die Administration sie einschaltet, und jede Person kann sie für sich ausschalten. Die KI auf Apple-Geräten ist erlaubt, weil der Text das Gerät nicht verlässt, und ebenso optional: **Einstellungen → KI → Auf diesem Gerät (Apple) → Aus**.
+**Muss ich KI nutzen?** Nein. KI über den Server ist aus, bis die Administration sie einschaltet, und jede Person kann sie für sich ausschalten. Die KI auf dem Gerät ist erlaubt, weil der Text das Gerät nicht verlässt, und ebenso optional: **Einstellungen → KI → Auf diesem Gerät → Aus**.
 
-**Geht bei der KI auf dem Gerät etwas an den Server?** Nein. Der Text wird auf dem iPhone, iPad oder Mac verarbeitet; der Server erfährt nur, dass du die Einstellung gewählt hast.
+**Geht bei der KI auf dem Gerät etwas an den Server?** Nein. Der Text wird auf dem iPhone, iPad, Mac oder Android-Gerät verarbeitet; der Server erfährt nur, dass du die Einstellung gewählt hast.
 
 **Geht es ganz ohne Cloud?** Ja, mit Ollama auf dem eigenen Server. Dann verlässt kein Text den Server.
 

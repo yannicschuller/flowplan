@@ -17196,6 +17196,27 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .whiteboard:focus-visible {
   box-shadow: 0 0 0 3px var(--blue-light);
 }
+/* The field for the system's undo gestures on iPhone and iPad (#1465,
+   components/whiteboard/system-undo.tsx): focused, never seen or touched.
+   16 px text (--text-lg) keeps iOS from zooming in when it takes the focus. */
+.wb-undo-sink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  opacity: 0;
+  overflow: hidden;
+  resize: none;
+  font-size: var(--text-lg);
+  color: transparent;
+  caret-color: transparent;
+  background: transparent;
+  pointer-events: none;
+}
 .wb-canvas {
   position: absolute;
   inset: 0;

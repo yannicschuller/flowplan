@@ -4772,6 +4772,7 @@ CalendarFeedStatusQuery = TypedDict("CalendarFeedStatusQuery", {
 ListPluginsQuery = TypedDict("ListPluginsQuery", {
     "workspace": str,  # Workspace ID
     "page": str,  # Page ID
+    "home": str,  # Workspace ID
 }, total=False)
 
 UploadFlowletForm = TypedDict("UploadFlowletForm", {
@@ -5797,7 +5798,7 @@ class FlowplanClient:
         return self._bytes("GET", "/api/calendar/" + _p(token) + ".ics", headers=headers)
 
     def list_plugins(self, query: Optional["ListPluginsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Block extensions of a workspace or of a page's workspace — With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command. (GET /api/plugins)"""
+        """Block extensions of a workspace or of a page's workspace — With `workspace`: every member sees the enabled plugins, owners also switched-off ones. With `page`: the enabled plugins of that page's workspace. With `home`: the Flowlets of that workspace's start page. Each plugin with its blocks (absolute frame addresses), granted and requested permissions, frame size and settings. Changed with `plugin.update` and removed with `plugin.delete` via POST /api/command. (GET /api/plugins)"""
         return self._json("GET", "/api/plugins", query=dict(query) if query else None, headers=headers)
 
     def register_plugin(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
@@ -5809,7 +5810,7 @@ class FlowplanClient:
         return self._json("POST", "/api/flowlets", form=dict(form), headers=headers)
 
     def flowlet_records(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. (POST /api/flowlets/records)"""
+        """A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. (POST /api/flowlets/records)"""
         return self._json("POST", "/api/flowlets/records", json_body=body, headers=headers)
 
     def query_plugin_database(self, plugin_id: str, query: "QueryPluginDatabaseQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

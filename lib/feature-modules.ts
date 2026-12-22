@@ -135,6 +135,8 @@ export const VIEW_MODULE: Partial<Record<View["type"], FeatureModule>> = {
 export const HOME_WIDGET_MODULE: Partial<Record<HomeWidgetKind, FeatureModule>> = {
   study: "flashcards",
   journal: "journal",
+  // Flowlets (#1496) belong to "Marketplace & Erweiterungen".
+  flowlet: "marketplace",
 };
 // The quick starts of the "Was hast du heute vor?" widget.
 export const QUICK_ACTION_MODULE: Partial<Record<string, FeatureModule>> = {

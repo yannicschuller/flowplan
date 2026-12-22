@@ -32,6 +32,19 @@ Flowlets sind eigene Blöcke, deren Code Flowplan selbst ausliefert: eine Aufgab
 
 Eine spätere Version, die nach nichts Neuem fragt, lädt ohne Rückfrage. Eine, die nach mehr fragt, wartet auf eine neue Freigabe und lädt bis dahin nicht.
 
+## Auf der Startseite {since=0.16.0}
+
+Der Block eines Flowlets geht auch als [Widget der Startseite](/home-widgets#flowlets): Unter **Anpassen → Widget hinzufügen** ist jeder Block der Flowlets des Arbeitsbereichs eine Kachel in der Gruppe **Flowlets**. Das Widget läuft im selben Rahmen mit denselben Prüfungen wie in einem Dokument, und die Freigabe ist dieselbe, einmal je Version für den Arbeitsbereich.
+
+Was anders ist als auf einer Seite:
+
+- Es gibt keine Seite: Ein Flowlet mit `page.read` erfährt auf der Startseite keinen Titel. `user.self` zeigt deinen eigenen Namen, wie in einem Dokument.
+- Datensätze werden nur mit deinen Rechten gelesen und geändert. Datenquellen verknüpfst du im Widget selbst; die Verknüpfung gehört zu deiner Startseite.
+- Sein Zustand liegt in deiner Startseite, höchstens 4.000 Byte. Eine Vorlage des Arbeitsbereichs für die Startseite gibt das Flowlet und seine Verknüpfungen weiter, nie den Zustand.
+- Freigeben und Datensätze oder den Zustand ändern braucht Bearbeitungsrechte im Arbeitsbereich; wer nur ansieht und Gäste lesen nur.
+
+Entfernt, ausgeschaltet oder gesperrt zeigt das Widget stattdessen einen kurzen Hinweis und behält seine Einstellungen, bis das Flowlet zurück ist.
+
 ## Was ein Flowlet darf – und was nicht {since=0.16.0}
 
 | Berechtigung | Bedeutung |
@@ -70,7 +83,7 @@ Standardmäßig aus. Ein Flowlet erreicht einen Ursprung nur, wenn sein Manifest
 | Dateitypen | `html`, `js`, `mjs`, `css`, `json`, `map`, `txt`, `md`, `svg`, `png`, `jpg`, `gif`, `webp`, `avif`, `ico`, `woff`, `woff2`, `wasm` |
 | Versionen | 50 je Flowlet; 50 Erweiterungen und Flowlets je Arbeitsbereich |
 | Datensätze | 100 je Seite (standardmäßig 50), blätterbar bis 10.000 |
-| Zustand des Blocks | 64 KB |
+| Zustand des Blocks | 64 KB (4.000 Byte in einem Widget der Startseite) |
 
 ## Für Entwickler: ein Flowlet bauen {since=0.16.0}
 
