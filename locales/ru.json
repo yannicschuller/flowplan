@@ -18723,6 +18723,7 @@
   "The vault with your mail accounts' sign-in data is deleted, and so are the mails cached on this device. Your mail at your provider stays as it is. Then you set up mail again and add the accounts once more.": "Хранилище с данными для входа ваших почтовых учётных записей будет удалено, как и письма в кэше на этом устройстве. Ваши письма у провайдера остаются как есть. Затем вы снова настраиваете почту и заново добавляете учётные записи.",
   "The vault's ZIP. [[Wikilinks]], embedded images, callouts, tags and folders come along.": "ZIP хранилища (vault). [[Wikilinks]], встроенные изображения, выноски, теги и папки переносятся.",
   "The vCard file cannot be read.": "Не удаётся прочитать файл vCard.",
+  "The versions could not be loaded.": "Не удалось загрузить версии.",
   "The view “{0}” does not exist in this database. Its views: {1}.": "Представления «{0}» нет в этой базе данных. Её представления: {1}.",
   "the view {0}": "представлением {0}",
   "The view does not exist (any more).": "Представления нет (или больше нет).",

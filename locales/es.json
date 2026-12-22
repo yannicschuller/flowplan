@@ -18723,6 +18723,7 @@
   "The vault with your mail accounts' sign-in data is deleted, and so are the mails cached on this device. Your mail at your provider stays as it is. Then you set up mail again and add the accounts once more.": "Se eliminan la bóveda con los datos de acceso de tus cuentas de correo y los correos guardados en caché en este dispositivo. Tus correos en el proveedor se quedan como están. Después vuelves a configurar el correo y añades de nuevo las cuentas.",
   "The vault's ZIP. [[Wikilinks]], embedded images, callouts, tags and folders come along.": "El ZIP del almacén. Se incluyen [[Wikilinks]], imágenes insertadas, callouts, etiquetas y carpetas.",
   "The vCard file cannot be read.": "No se puede leer el archivo vCard.",
+  "The versions could not be loaded.": "No se pudieron cargar las versiones.",
   "The view “{0}” does not exist in this database. Its views: {1}.": "La vista “{0}” no existe en esta base de datos. Sus vistas: {1}.",
   "the view {0}": "la vista {0}",
   "The view does not exist (any more).": "La vista no existe (ya).",

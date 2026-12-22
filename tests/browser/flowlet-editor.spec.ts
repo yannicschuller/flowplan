@@ -47,9 +47,6 @@ async function area(page: Page, mobile: boolean, name: string) {
   if (mobile) await editorOf(page).getByRole("group", { name: "Bereich" }).getByRole("button", { name, exact: true }).click();
 }
 
-// TEMP pictures for the review of the layout.
-const shot = async (page: Page, info: import("@playwright/test").TestInfo, name: string) => await info.attach(`${info.project.name}-${name}.png`, { body: await page.screenshot(), contentType: "image/png" });
-
 test("Flowlet editor: write with a live preview, publish, edit from a block, pin and roll back", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.setTimeout(180_000);
@@ -86,7 +83,6 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
   await expect(editor.getByText("Entwurf gespeichert")).toBeVisible({ timeout: 15_000 });
   await area(page, mobile, "Vorschau");
   await expect(inner.getByText("Buch: Title 1", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await shot(page, info, "preview");
 
   // A manifest that does not fit: named, the text stays, nothing is saved.
   await area(page, mobile, "Dateien");
@@ -96,29 +92,18 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
   await manifest.fill(valid.slice(0, 20));
   await expect(editor.getByRole("alert")).toBeVisible({ timeout: 15_000 });
   await expect(manifest).toHaveValue(valid.slice(0, 20));
-  await shot(page, info, "invalid");
   await manifest.fill(valid);
   await expect(editor.getByRole("alert")).toHaveCount(0, { timeout: 15_000 });
-  await shot(page, info, "manifest");
-  await area(page, mobile, "Dateien");
-  await editor.getByRole("button", { name: "app.js", exact: true }).click();
-  await page.waitForTimeout(800);
-  await shot(page, info, "code");
-  await area(page, mobile, "Dateien");
-  await shot(page, info, "files");
 
   // Published with a note.
   await editor.getByRole("button", { name: "Veröffentlichen …" }).click();
   const publish = page.getByRole("dialog", { name: "Version veröffentlichen" });
   await expect(publish.getByText("Datensätze der verknüpften Datenbanken lesen")).toBeVisible();
   await publish.getByLabel("Was ist neu? (freiwillig)").fill("Erste Fassung");
-  await shot(page, info, "publish");
   await publish.getByRole("button", { name: "Veröffentlichen", exact: true }).click();
   await expect(editorOf(page)).toHaveCount(0);
   await expect(page.getByText("Leseliste 1.0.0")).toBeVisible();
   await expect(page.getByText("Erste Fassung")).toBeVisible();
-  await page.getByText("Erste Fassung").scrollIntoViewIfNeeded();
-  await shot(page, info, "settings");
   expect(records).toEqual([]);
 
   // In a page: approved, then edited from the block.
@@ -139,10 +124,8 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
   // Pinned to this version.
   await block.getByRole("button", { name: "Version", exact: true }).click();
   await block.getByRole("combobox", { name: "Version" }).selectOption(plugin.hash);
-  await shot(page, info, "version");
   await block.getByRole("button", { name: "Übernehmen" }).click();
   await expect(block.getByRole("button", { name: "Version 1.0.0 (angeheftet)" })).toBeVisible();
-  await shot(page, info, "block");
 
   await block.getByRole("button", { name: "Bearbeiten", exact: true }).click();
   await expect(code).toHaveValue(/Buch: /);
@@ -150,7 +133,6 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
   await editor.getByRole("button", { name: "Veröffentlichen …" }).click();
   await expect(publish.getByLabel("Versionsnummer")).toHaveValue("1.0.1");
   await expect(publish.getByText("app.js")).toBeVisible();
-  await shot(page, info, "publish2");
   await publish.getByRole("button", { name: "Veröffentlichen", exact: true }).click();
   await expect(editorOf(page)).toHaveCount(0);
   // The pinned block stays, one that follows the active version changes.
@@ -199,10 +181,6 @@ test("Flowlet editor: a change from a description lands in the draft and can be 
   await editor.getByRole("button", { name: "Ändern", exact: true }).click();
   await expect(editor.getByText("Karten statt Liste.")).toBeVisible();
   await expect(editor.getByText(/Netzwerkzugriff wurde aus dem Entwurf entfernt/)).toBeVisible();
-  await shot(page, info, "ai");
-  await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
-  await page.waitForTimeout(500);
-  await shot(page, info, "ai-dark");
   await area(page, mobile, "Code");
   await expect(code).toHaveValue("// Karten");
   await area(page, mobile, "KI");

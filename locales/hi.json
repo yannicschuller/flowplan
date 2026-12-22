@@ -18723,6 +18723,7 @@
   "The vault with your mail accounts' sign-in data is deleted, and so are the mails cached on this device. Your mail at your provider stays as it is. Then you set up mail again and add the accounts once more.": "आपके मेल खातों के साइन-इन डेटा वाला वॉल्ट हटा दिया जाता है, और इस डिवाइस पर कैश किए गए मेल भी। आपके प्रदाता के पास आपके मेल जैसे हैं वैसे ही रहते हैं। फिर आप मेल दोबारा सेट अप करते हैं और खाते फिर से जोड़ते हैं।",
   "The vault's ZIP. [[Wikilinks]], embedded images, callouts, tags and folders come along.": "वॉल्ट की ZIP फ़ाइल। [[Wikilinks]], एम्बेड की गई इमेज, कॉलआउट, टैग और फ़ोल्डर साथ आते हैं।",
   "The vCard file cannot be read.": "vCard फ़ाइल पढ़ी नहीं जा सकती।",
+  "The versions could not be loaded.": "संस्करण लोड नहीं हो सके।",
   "The view “{0}” does not exist in this database. Its views: {1}.": "व्यू “{0}” इस डेटाबेस में मौजूद नहीं है। इसके व्यू: {1}।",
   "the view {0}": "व्यू {0}",
   "The view does not exist (any more).": "व्यू मौजूद नहीं है (अब)।",

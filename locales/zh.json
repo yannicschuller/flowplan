@@ -18723,6 +18723,7 @@
   "The vault with your mail accounts' sign-in data is deleted, and so are the mails cached on this device. Your mail at your provider stays as it is. Then you set up mail again and add the accounts once more.": "包含你邮件账户登录数据的保险库将被删除，此设备上缓存的邮件也会被删除。你在服务商处的邮件保持不变。之后你需要重新设置邮件并再次添加账户。",
   "The vault's ZIP. [[Wikilinks]], embedded images, callouts, tags and folders come along.": "库的 ZIP。[[Wikilinks]]、嵌入图片、标注、标签和文件夹都会一并导入。",
   "The vCard file cannot be read.": "无法读取 vCard 文件。",
+  "The versions could not be loaded.": "无法加载版本。",
   "The view “{0}” does not exist in this database. Its views: {1}.": "此数据库中没有视图“{0}”。它的视图：{1}。",
   "the view {0}": "视图 {0}",
   "The view does not exist (any more).": "视图不存在（或已不存在）。",

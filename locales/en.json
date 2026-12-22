@@ -18723,6 +18723,7 @@
   "The vault with your mail accounts' sign-in data is deleted, and so are the mails cached on this device. Your mail at your provider stays as it is. Then you set up mail again and add the accounts once more.": "The vault with your mail accounts' sign-in data is deleted, and so are the mails cached on this device. Your mail at your provider stays as it is. Then you set up mail again and add the accounts once more.",
   "The vault's ZIP. [[Wikilinks]], embedded images, callouts, tags and folders come along.": "The vault's ZIP. [[Wikilinks]], embedded images, callouts, tags and folders come along.",
   "The vCard file cannot be read.": "The vCard file cannot be read.",
+  "The versions could not be loaded.": "The versions could not be loaded.",
   "The view “{0}” does not exist in this database. Its views: {1}.": "The view “{0}” does not exist in this database. Its views: {1}.",
   "the view {0}": "the view {0}",
   "The view does not exist (any more).": "The view does not exist (any more).",

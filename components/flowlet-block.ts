@@ -230,20 +230,24 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     const save = el("button", "button primary", tr("Übernehmen", "Apply"));
     save.type = "button";
     save.addEventListener("click", () => options.onVersion?.(select.value));
+    // Until the versions are there: a choice made before would be lost, and
+    // a pinned block would seem to follow the active version.
+    select.disabled = save.disabled = true;
     const cancel = el("button", "button", tr("Abbrechen", "Cancel"));
     cancel.type = "button";
     cancel.addEventListener("click", () => start());
     actions.append(cancel, save);
     panel.append(row, hint, actions);
     void fetch(`/api/flowlets/versions?plugin=${encodeURIComponent(plugin.id)}`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : { versions: [] }))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`http-${r.status}`))))
       .then(({ active, versions }: { active?: string; versions: { hash: string; version: string; note: string; pinnable: boolean }[] }) => {
         for (const v of versions)
           if (v.pinnable || v.hash === options.pinned)
             select.append(new Option([v.version, v.hash === active ? tr("aktiv", "active") : "", v.note.slice(0, 60)].filter(Boolean).join(" · "), v.hash));
         select.value = options.pinned || "";
+        select.disabled = save.disabled = false;
       })
-      .catch(() => {});
+      .catch(() => showToast({ text: tr("Die Versionen konnten nicht geladen werden.", "The versions could not be loaded."), tone: "error" }));
     stop();
     show(panel);
   };
