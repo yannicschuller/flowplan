@@ -140,6 +140,6 @@ test("the live answer carries the glance, cached a minute and per statistics swi
   assert.ok(await one("SELECT 1 FROM users WHERE name='late'"));
   // The route answers it for ?view=live and forgets the cache when the switch changes.
   const route = readFileSync(join(import.meta.dirname, "../app/api/admin/monitoring/handler.ts"), "utf8");
-  assert.match(route, /view"\) === "live"\) return Response\.json\(await monitoringStart\(/);
+  assert.match(route, /view"\) === "live"\) return polled\(req, await monitoringStart\(/);
   assert.match(route, /forgetMonitoringGlance\(\)/);
 });
