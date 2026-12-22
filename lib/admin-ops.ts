@@ -551,6 +551,7 @@ export function startOpsWorker() {
         await (await import("./watch-audio")).sweepWatch(now);
         // Codes and sealed tokens of displays, tokens unused for 90 days (#1473).
         await (await import("./displays/store")).sweepDisplays(now);
+        await (await import("./displays/share")).sweepShares(now);
         // Custom domains left unverified for a week (lib/custom-domains.ts).
         await sweepPendingDomains(now);
         // Shared short-lived state: outcomes of background jobs past their

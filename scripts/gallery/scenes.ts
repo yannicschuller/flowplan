@@ -6389,11 +6389,12 @@ async function pairedDisplays(page: Page, ctx: SceneContext) {
   const always = { power: [], slots: [] };
   const base = {
     workspace, room: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
-    showing: "", error: "", lang: null, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, message: null, items: [], schedule: always,
+    showing: "", error: "", lang: null, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, screenShare: false, message: null, items: [], schedule: always,
   };
   const days = [1, 2, 3, 4, 5];
   const view = {
     enabled: true,
+    mediaServer: true,
     workspaces: [{ id: workspace.id, name: workspace.name }],
     rooms: [{ id: "r1", name: "Alster", workspaces: null }],
     displays: [
@@ -6507,6 +6508,32 @@ const appUnlockScenes: Scene[] = [
       await page.getByRole("button", { name: "Add content" }).first().click();
       await page.getByLabel("What", { exact: true }).selectOption("welcome");
       await page.getByLabel("Heading").waitFor();
+    },
+  },
+  // The page a laptop shares its screen from (#1477): no account; the code,
+  // then the name. Its API is a stand-in, the gallery has no media server.
+  {
+    id: "share-screen-code",
+    group: "Settings",
+    title: "Share a screen to a display: the code",
+    path: "/share-screen/482193",
+    signedOut: true,
+    covers: ["components/displays/share-screen.tsx", "app/share-screen/[[...code]]/page.tsx"],
+    steps: async (page) => {
+      await page.getByRole("heading", { name: "Share to a display" }).waitFor();
+    },
+  },
+  {
+    id: "share-screen-name",
+    group: "Settings",
+    title: "Share a screen to a display: who shares",
+    path: "/share-screen/482193",
+    signedOut: true,
+    covers: ["components/displays/share-screen.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/share-screen/open", (route) => route.fulfill({ json: { ticket: "t", display: "Meeting room Alster", expiresAt: 0 } }));
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByLabel("Your name").fill("Ben Okafor");
     },
   },
   {

@@ -339,7 +339,7 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
         ) : (
           <QualityMark quality={quality} />
         )}
-        {devices > 1 && (
+        {devices > 1 && person.kind !== "room" && (
           <span className="call-badge call-devices" title={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)}>
             <Devices size={12} aria-label={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)} />
             <small aria-hidden>{devices}</small>

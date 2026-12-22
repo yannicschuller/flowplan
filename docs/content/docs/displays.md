@@ -52,6 +52,25 @@ Unter **Zeiten** legst du je Wochentag fest, wann das Display **an** ist; außer
 
 **Playlists nach Tageszeit** zeigen zu bestimmten Zeiten andere Inhalte, etwa morgens Ankündigungen und sonst ein Dashboard. Es gilt die erste passende Playlist mit Inhalten. Alle Zeiten gelten in der Zeitzone des Displays (**Allgemein**).
 
+## Im Meeting: Anruf und Laptop-Bildschirm {since=0.16.0}
+
+Beides braucht einen [Medienserver](/media-server) und ein Display der Art **Im Besprechungsraum** mit zugeordnetem [Raum](/rooms).
+
+**Anruf:** Läuft im Raum eine Buchung mit einem Flowplan-Meeting, tritt der Raum dessen Anruf am Display bei. Er erscheint für alle als eigener Teilnehmer mit dem Namen des Raums und der Kennzeichnung **Raum**.
+
+- Der Raum spricht, zeigt seine Kamera und hört zu. Moderieren, schreiben, anklingeln oder aufzeichnen kann er nicht.
+- Wer moderiert, schaltet ihn stumm oder entfernt ihn. Einschalten lässt sich das Mikrofon nur im Raum.
+- Eine Aufzeichnung beginnt erst, wenn auch am Display zugestimmt wurde.
+- Der Raum verlässt den Anruf mit dem Ende der Buchung. Dauert das Meeting länger, bleibt er bis zu zehn Minuten, solange niemand den Raum als Nächstes hat.
+- Anrufen in Ende-zu-Ende-verschlüsselten Bereichen treten Räume nicht bei.
+
+**Laptop-Bildschirm:** Schalte unter **Bearbeiten → Allgemein** die Option **Laptops dürfen auf dieses Display teilen** ein (Standard: aus). Das Display zeigt dann einen Code:
+
+1. Öffne auf dem Laptop die Adresse vom Display (`…/share-screen`) und gib den Code ein. Ein Konto ist nicht nötig.
+2. Gib deinen Namen an und wähle **Bildschirm auswählen**. Lass die Seite offen, solange du teilst.
+
+Das Display nennt, wer teilt, und beendet es mit der Fernbedienung. Ist der Raum in einem Anruf, sehen auch alle dort den Bildschirm. Übertragen wird nur das Bild, kein Ton. Der Code gilt einmal und höchstens 15 Minuten, und nur, solange das Display an ist.
+
 ## Nachricht, Identifizieren, Entfernen {since=0.16.0}
 
 Unter **Aktionen**:

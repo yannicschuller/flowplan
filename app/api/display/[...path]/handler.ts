@@ -15,9 +15,11 @@ import { readTextLimited } from "@/lib/request-body";
 import { serverError } from "@/lib/request-context";
 import { roomAction, type RoomAction } from "@/lib/rooms";
 import { signOutDisplay } from "@/lib/displays/admin";
+import { callFollower, joinRoomCall, roomCallAlive, roomCallLeave, roomCallMedia, roomCallToken } from "@/lib/displays/call-rooms";
+import { endShares } from "@/lib/displays/share";
 import { eventText, openDisplayStream } from "@/lib/displays/events";
 import { pollPairing, startPairing } from "@/lib/displays/pairing";
-import { MEDIA_WIDTHS, displayContent, displayMedia, displayState } from "@/lib/displays/state";
+import { MEDIA_WIDTHS, displayContent, displayLocale, displayMedia, displayState } from "@/lib/displays/state";
 import { DisplayError, displayRow, tooMany, type DisplayRow } from "@/lib/displays/store";
 import { displayAlive, displayCookie, displayFromRequest } from "@/lib/displays/tokens";
 import type { MediaWidth } from "@/lib/displays/types";
@@ -33,7 +35,7 @@ const noStore = { "Cache-Control": "no-store" };
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...noStore, ...headers } });
 
 // The `code` of refusals that carry none of their own.
-const CODES: Record<number, string> = { 400: "invalid", 401: "unauthorized", 403: "not_allowed", 404: "not_found", 409: "conflict", 413: "too_large", 423: "read_only", 429: "rate_limited" };
+const CODES: Record<number, string> = { 400: "invalid", 401: "unauthorized", 403: "not_allowed", 404: "not_found", 409: "conflict", 410: "ended", 413: "too_large", 423: "read_only", 429: "rate_limited" };
 function failure(e: unknown, locale: Locale, extra: Record<string, unknown> = {}) {
   const invalid = e instanceof z.ZodError || e instanceof SyntaxError;
   const status = e instanceof HttpError ? e.status : invalid ? 400 : serverError(e);
@@ -68,8 +70,8 @@ async function signedIn(req: Request) {
 }
 const body = async (req: Request, limit = 8_000) => JSON.parse((await readTextLimited(req, limit)) || "{}") as Record<string, unknown>;
 const notFound = () => new DisplayError(404, "not_found", "Nicht gefunden.");
-// Calls, screen sharing, presenting and notes (§7 to §9) come in later steps.
-const LATER = new Set(["call", "share", "present", "notes"]);
+// Presenting and notes (§7, §9) come in later steps.
+const LATER = new Set(["present", "notes"]);
 const notAvailable = () => new DisplayError(404, "not_available", ct("Das gibt es auf diesem Server noch nicht.", "This server doesn't offer this yet."));
 
 const notModified = (req: Request, etag: string) => (req.headers.get("if-none-match") ?? "").split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag);
@@ -108,6 +110,7 @@ async function events(req: Request, display: DisplayRow, tokenHash: string) {
           if (!current) return stop();
           send(": ping\n\n");
           if (++round % LOOK_EVERY) return;
+          follow();
           const next = await seenOf(current);
           if (next.etag !== seen.etag) {
             for (const [id, rev] of next.revs) if (seen.revs.has(id) && seen.revs.get(id) !== rev) send(eventText("content", { id, rev }));
@@ -120,11 +123,22 @@ async function events(req: Request, display: DisplayRow, tokenHash: string) {
           busy = false;
         }
       }, PING_MS);
-      const close = openDisplayStream(display.id, { send, stop: () => stop() });
+      // Captions, recordings and the end of the call its room is in (§8).
+      const calls = callFollower(display.id, (data) => {
+        try {
+          send(eventText("call", data));
+        } catch {
+          stop();
+        }
+      });
+      const follow = () => void calls.follow().catch((error) => console.error("A display does not follow its call", error));
+      const close = openDisplayStream(display.id, { send, stop: () => stop(), onState: follow });
+      follow();
       // The instance stops: the display reconnects to another one.
       const forget = onShutdown(() => stop());
       stop = () => {
         clearInterval(ping);
+        calls.close();
         close();
         forget();
         try {
@@ -177,6 +191,13 @@ const heartbeat = z.object({
   error: line(120),
   uptime: z.preprocess((v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(Math.round(v), 1e10) : null), z.number().nullable()),
 });
+const CALL_ACTIONS: Record<string, (display: DisplayRow, input: unknown) => Promise<unknown>> = {
+  "call/join": (display, input) => joinRoomCall(display, input, displayLocale(display)),
+  "call/token": (display, input) => roomCallToken(display, input),
+  "call/media": (display, input) => roomCallMedia(display, input),
+  "call/alive": (display, input) => roomCallAlive(display, input),
+  "call/leave": (display, input) => roomCallLeave(display, input),
+};
 const ROOM_ACTIONS: readonly string[] = ["book", "checkin", "extend", "end"] satisfies RoomAction[];
 
 export async function POST(req: Request, context: Context) {
@@ -222,6 +243,16 @@ export async function POST(req: Request, context: Context) {
         }
       })(req);
       return acted.status === 200 ? json({ ok: true, state: await fresh() }) : acted;
+    }
+    const inCall = CALL_ACTIONS[address];
+    if (inCall) {
+      await refuseWhileReadOnly(req);
+      return json(await inCall(display, await body(req)));
+    }
+    if (address === "share/stop") {
+      await refuseWhileReadOnly(req);
+      await endShares(display.id);
+      return json({ ok: true });
     }
     throw LATER.has(path[0]) ? notAvailable() : notFound();
   });

@@ -447,6 +447,7 @@ export function auditToSecurity(actor: string, action: string, resource: string,
   if (action === "display.pair") return ["display.paired", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   if (action === "display.assign") return ["display.assigned", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   if (action === "display.decline") return ["display.declined", { actorId: actor }];
+  if (action === "display.screenShare") return ["admin.settings", { actorId: actor, detail: `${resource} screen share ${detail}` }];
   if (action === "display.remove") return ["display.revoked", { actorId: actor, detail: `removed ${resource}` }];
   if (action === "protection.reset") return ["protection.reset", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   if (action === "share.create") return ["share.created", { actorId: actor, detail: `${resource} ${detail}`.trim() }];

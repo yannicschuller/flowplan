@@ -116,6 +116,7 @@ import * as roomsPath from "../rooms/[[...path]]/handler";
 import * as schedulingPath from "../scheduling/[...path]/handler";
 import * as scimV2Path from "../scim/v2/[...path]/handler";
 import * as setupRestore from "../setup/restore/handler";
+import * as shareScreenAction from "../share-screen/[action]/handler";
 import * as shareTokenBoard from "../share/[token]/board/handler";
 import * as shareTokenFilesFileIdHtml from "../share/[token]/files/[fileId]/html/handler";
 import * as shareTokenFilesFileIdInk from "../share/[token]/files/[fileId]/ink/handler";
@@ -240,6 +241,7 @@ const routes = apiRoutes([
   ["scheduling/[...path]", schedulingPath],
   ["scim/v2/[...path]", scimV2Path],
   ["setup/restore", setupRestore],
+  ["share-screen/[action]", shareScreenAction],
   ["share/[token]/board", shareTokenBoard],
   ["share/[token]/files/[fileId]/html", shareTokenFilesFileIdHtml],
   ["share/[token]/files/[fileId]/ink", shareTokenFilesFileIdInk],

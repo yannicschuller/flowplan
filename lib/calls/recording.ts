@@ -366,6 +366,13 @@ export async function guestStopRecording(callId: string, now = Date.now()) {
   if (row) await announce(row);
   return { ok: true };
 }
+// A meeting room (#1475) answers a request at its display.
+export async function answerRoomConsent(roomId: string, callId: string, recordingId: string, agree: boolean, now = Date.now()) {
+  await run("INSERT INTO call_room_consents(recording_id,room_id,agreed,at) VALUES(?,?,?,?) ON CONFLICT(recording_id,room_id) DO UPDATE SET agreed=excluded.agreed,at=excluded.at", recordingId, roomId, agree ? 1 : 0, now);
+  await settleConsent(recordingId, now);
+  const row = await callRow(callId);
+  if (row) await announce(row);
+}
 // Someone left the call (a guest, whose leaving runs no call tick): a
 // request everyone left agreed to starts now.
 export async function settleCallConsent(callId: string, now = Date.now()) {
@@ -387,7 +394,8 @@ async function presentIn(callId: string) {
 export async function consentAnswers(rid: string) {
   const members = await all<{ id: string; agreed: number }>("SELECT user_id id,agreed FROM call_consents WHERE recording_id=?", rid);
   const guests = await all<{ id: string; agreed: number }>("SELECT guest_id id,agreed FROM call_guest_consents WHERE recording_id=?", rid);
-  return new Map([...members, ...guests].map((c) => [c.id, !!Number(c.agreed)]));
+  const rooms = await all<{ id: string; agreed: number }>("SELECT room_id id,agreed FROM call_room_consents WHERE recording_id=?", rid);
+  return new Map([...members, ...guests, ...rooms].map((c) => [c.id, !!Number(c.agreed)]));
 }
 
 // Everyone agreed: start. Someone said no, or time ran out: the request ends.
@@ -481,6 +489,8 @@ export async function onMediaEvent(event: MediaEvent, now = Date.now()) {
   // Someone in a room without being in the call (a token used after its
   // holder left): out. Tokens are short-lived; this closes the gap.
   if (event.event === "participant_joined" && event.room && event.identity) {
+    // A laptop's screen shared to a display outside a call (#1477).
+    if (event.room.startsWith("share.")) return await (await import("../displays/share")).screenJoined(event.room, event.identity);
     const room = parseRoomName(event.room);
     if (!room) return { handled: false };
     // The identity is per device (lib/calls/livekit.ts identityOwner): a
@@ -490,7 +500,9 @@ export async function onMediaEvent(event: MediaEvent, now = Date.now()) {
     const device = !owner.device || !member || !!(await one("SELECT 1 x FROM call_devices WHERE call_id=? AND user_id=? AND peer_id=?", room.callId, owner.person, owner.device));
     // A meeting's guest (#953) is in the main room.
     const { extraParticipants } = await import("./extras");
-    const guest = !member && !owner.device && room.breakout === 0 && (await extraParticipants(room.callId)).some((g) => g.id === event.identity);
+    // So is a meeting room (#1475), with the laptop screen shared to it.
+    const guest =
+      !member && room.breakout === 0 && (await extraParticipants(room.callId)).some((g) => (owner.device ? g.kind === "room" && g.id === owner.person && !!g.devices?.some((d) => d.peer === owner.device) : g.id === event.identity));
     if (!guest && (!member || !device || (Number(member.room) || 0) !== room.breakout)) {
       const api = mediaServerApi();
       await api?.remove(event.room, event.identity).catch(() => {});
