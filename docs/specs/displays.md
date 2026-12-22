@@ -1,0 +1,388 @@
+# Displays, rooms and the Apple TV app (#1480): contract
+
+Status: **contract v1, draft before implementation**. The server side
+(#1472 to #1475, #1477 to #1479) and the tvOS app (#1476, repository
+flowplan-app) are written against this file in parallel. A change of a shape
+here changes both; until v1 is implemented, additions are allowed, renames
+only after telling the other side. The app works against the mock in
+flowplan-app (`tools/display-mock.mjs`) until the server is ready.
+
+## 1. Principles
+
+- **A display is a device, not a person.** It has a token of its own that
+  reaches only `/api/display/*`. It has no user id, no mailbox, no settings,
+  no search, and never administration rights.
+- **What it shows is given to it.** An administrator assigns content. Every
+  piece of content is rendered with the read rights of the person who
+  assigned it ("shown by"), limited to exactly that page, and checked again
+  on every read. When that person loses access or is deactivated, the item
+  answers `unavailable` until somebody else assigns it. The administration
+  shows who that is.
+- **Never shown:** pages of end-to-end encrypted spaces, pages behind a
+  journal PIN or a page protection, personal dashboard tiles (My tasks,
+  recent pages, journal). They are refused when assigned and again when read.
+- **No HTML.** tvOS has no web view. The server sends render models (§6) and
+  pictures; whiteboards and drawings arrive as PNG. The browser display uses
+  the same endpoints and models, so both stay the same.
+- **One state document.** The display reads `GET /api/display/state` and
+  follows it. Events only say "read again"; losing an event loses nothing.
+- **Privacy in a room.** Title and organizer of a booking are shown only when
+  the organizer marked it as visible in the room. Otherwise the display gets
+  neither: the server leaves the fields out, the display has nothing to hide.
+
+JSON over HTTPS. Times are epoch milliseconds, days `YYYY-MM-DD`, zones IANA
+names. Errors: `{ "error": "message", "code": "machine_readable" }` in the
+language of `?lang=` (else `Accept-Language`). Unknown fields, unknown `type`
+values and unknown events are ignored, never an error: the server may be
+newer than the app. `Cache-Control: no-store` except where an ETag is named.
+
+## 2. Pairing
+
+The display shows a code; an administrator enters it under Settings →
+Instance → Displays (or scans the QR code) and picks a name, a workspace and
+optionally a room.
+
+### POST /api/display/pair (no credential)
+
+```json
+{ "deviceId": "uuid, created once per installation", "platform": "tvos",
+  "model": "Apple TV 4K (3rd generation)", "appVersion": "1.5.0",
+  "osVersion": "19.1", "lang": "de" }
+```
+
+`platform`: `tvos` | `web` | `ipados`. Answer 201:
+
+```json
+{ "pairId": "uuid", "secret": "43 characters, base64url", "code": "K7QM2WPD",
+  "url": "https://flowplan.example/#settings/displays/pair/K7QM2WPD",
+  "expiresAt": 1766300600000, "pollMs": 3000 }
+```
+
+- `code`: 8 characters without 0, O, 1, I, L; shown as `K7QM 2WPD`. It lives
+  10 minutes and works once. The QR code holds `url`.
+- `secret` is never displayed or logged. It proves that the poller is the
+  display that asked.
+- 10 pairings per address and hour (429 with `Retry-After`).
+- 403 `displays_off`: the administrator switched displays off.
+- 404: the server is older than displays. The app says that it needs a newer
+  Flowplan server.
+
+### POST /api/display/pair/poll `{ "pairId", "secret" }`
+
+- `{ "state": "waiting", "pollMs": 3000 }`
+- `{ "state": "paired", "token": "fpt_…", "display": { "id", "name" } }`:
+  the same answer again until the token was used for the first time (an
+  answer may get lost) or the 10 minutes are over; after that the server
+  keeps only its hash.
+- 410 `expired`: ask for a new code without a word on the screen.
+- 403 `declined`: say so and offer "New code".
+
+### Token
+
+`Authorization: Bearer fpt_…`. Refused (401) by every other route. It does
+not expire by time; it ends when the display is removed, or after 90 days
+without contact. **401 on any call means: delete the token and show the
+pairing screen.** Any other failure (offline, 5xx) keeps the token and the
+last content.
+
+`DELETE /api/display/token`: the display signs itself out. `{ "ok": true }`.
+
+## 3. State
+
+### GET /api/display/state
+
+ETag, `If-None-Match` answers 304. Read at start, on `state` events, and every
+60 s when the event stream is down.
+
+```json
+{
+  "version": 1,
+  "at": 1766300000000,
+  "zone": "Europe/Berlin",
+  "lang": "de",
+  "hour12": false,
+  "display": { "id": "uuid", "name": "Meeting room Alster", "kind": "room" },
+  "brand": { "name": "Example GmbH", "accent": "#4146E6", "logoUrl": "/api/display/media/logo" },
+  "appearance": "dark",
+  "power": { "on": true, "until": 1766340000000 },
+  "message": null,
+  "room": { "…": "§4, null without a room" },
+  "playlist": {
+    "rotateSeconds": 30,
+    "items": [
+      { "id": "uuid", "type": "dashboard", "title": "Sales", "rev": "a1b2c3", "seconds": 45 },
+      { "id": "uuid", "type": "announcements", "title": "News", "rev": "9f8e7d", "seconds": null }
+    ],
+    "until": 1766305800000
+  },
+  "present": null,
+  "call": null,
+  "share": null,
+  "features": { "book": true, "checkin": true, "calls": true, "screenShare": true, "notes": true }
+}
+```
+
+- `display.kind`: `room` (a TV in a room), `door` (next to a door), `wall`
+  (signage). `appearance`: `dark` | `light` | `auto`.
+- `power`: the schedule, already evaluated. `on: false` means a black screen
+  (the display cannot switch the TV off). `until`: when to read again.
+- `playlist`: what is due now by time of day, `until` when that changes.
+  `rev` changes with the content; same `rev`, no need to load. `seconds:
+  null` uses `rotateSeconds`. One item does not rotate.
+- `message`: `{ "id", "text", "level": "info" | "urgent", "until" }`, a
+  message the administration sends to the screen, above everything.
+- `features`: what is allowed and available; false hides the buttons.
+
+**What is on screen, highest first:** `message` (urgent) → `call` the display
+is in → `present` → screen share → `power.on === false` (black) → a room
+display within 10 minutes before and during a booking: room view → playlist →
+room view (kind `room`/`door`) or the welcome screen.
+
+### GET /api/display/events (Server-Sent Events)
+
+`Authorization` header as above (on the web display a cookie of the same
+token, `HttpOnly`, path `/api/display`). A comment every 20 s; no sign of life
+for 60 s: reconnect with growing pauses (1 s to 60 s, with jitter).
+
+| event | data | what to do |
+|---|---|---|
+| `state` | `{}` | read the state |
+| `content` | `{ "id", "rev" }` | load that item again when it is shown |
+| `present` | `{ "id", "index", "pointer"?: {"x","y"}, "zoom"?: {"x","y","scale"} }` | move at once (§7) |
+| `notes` | `{ "rev" }` | load the notes again (§9) |
+| `call` | `{ "callId", "type": "captions" \| "recording" \| "ended", … }` | §8 |
+| `identify` | `{}` | show the display's name large for 10 s |
+| `reload` | `{}` | forget all caches and start over |
+
+### POST /api/display/heartbeat
+
+Every 60 s: `{ "appVersion", "osVersion", "showing": "item id or room|call|present|off", "uptime": 3600, "error": "last error code or null" }`
+→ `{ "ok": true }`. The administration shows a display without contact for
+3 minutes as offline.
+
+## 4. Room
+
+```json
+"room": {
+  "id": "uuid", "name": "Alster", "capacity": 8,
+  "equipment": ["screen", "camera", "whiteboard", "phone"],
+  "status": "free" | "busy" | "checkin",
+  "statusUntil": 1766307600000,
+  "current": Booking | null,
+  "next": [ Booking ],
+  "book": { "minutes": [15, 30, 60], "maxMinutes": 60 },
+  "guestQr": [ { "id", "title": "Guest Wi-Fi", "text": "Network: Guest", "qr": "WIFI:T:WPA;S:Guest;P:…;;" } ],
+  "source": "flowplan" | "external"
+}
+
+Booking = {
+  "id": "opaque", "start": 0, "end": 0, "private": true,
+  "title"?: "Sprint planning", "organizer"?: "Anna Berg",
+  "checkin": { "required": true, "done": false, "by": 1766300600000 } | null,
+  "join": { "kind": "flowplan" | "external", "available": true, "reason"?: "not_started" | "no_media_server" | "listeners_only" } | null,
+  "canEnd": true, "canExtend": [15, 30]
+}
+```
+
+- `status: "checkin"`: a booking has started and nobody checked in; at
+  `checkin.by` (10 minutes after the start) the server frees the room.
+- `private: true` has no `title` and `organizer`; the display writes "Busy".
+- `next`: the rest of the day, at most 8. `statusUntil: null`: free all day.
+- `equipment` values are open; unknown ones are not shown.
+- An external meeting (Teams, Zoom) has `join.kind: "external"` and is not
+  joined by the display; it shows that the meeting takes place elsewhere.
+- `guestQr`: content for QR codes, drawn by the display itself.
+
+### POST /api/display/room/{action}
+
+`Idempotency-Key` header required (a UUID per press of the button).
+
+| action | body | answer |
+|---|---|---|
+| `book` | `{ "minutes": 30 }` | `{ "ok": true, "state": State }` |
+| `checkin` | `{ "booking": "id" }` | same |
+| `extend` | `{ "booking": "id", "minutes": 15 }` | same |
+| `end` | `{ "booking": "id" }` | same |
+
+409 `conflict` (someone was faster; the answer has the fresh `state`), 409
+`not_now`, 403 `not_allowed`, 502 `calendar_unreachable` (external calendar).
+The display never changes its own state before the answer.
+
+## 5. Content
+
+### GET /api/display/content/{id}
+
+ETag. The current render model of a playlist item:
+
+```json
+{ "id": "uuid", "type": "dashboard", "title": "Sales", "rev": "a1b2c3", "updatedAt": 0, "body": { } }
+```
+
+`{ "id", "type": "unavailable" }` when it may not be shown any more: skip it.
+403 `not_assigned` for an id not in the display's playlist.
+
+| type | body |
+|---|---|
+| `dashboard` | `{ "tiles": [Tile] }` |
+| `board` | `{ "columns": [ { "id", "name", "color", "count": 12, "cards": [Card] } ] }`, at most 30 cards per column |
+| `calendar` | `{ "from": "2026-12-21", "days": 7, "events": [ { "id", "day", "endDay", "start": 0 \| null, "end": 0 \| null, "title", "color", "location"? } ] }`, `start: null` is all day |
+| `announcements` | `{ "items": [ { "id", "title", "blocks": [Block], "imageUrl"?, "author"?, "at" } ] }`, at most 10 |
+| `roomPlan` | `{ "rooms": [ { "id", "name", "capacity", "status", "statusUntil", "label"? } ] }` |
+| `welcome` | `{ "headline": "Welcome", "guests": ["Ms. Novak, ACME"], "text": [Block], "imageUrl"? }` |
+| `qr` | `{ "items": [ { "id", "title", "text", "qr" } ] }` |
+| `page` | `{ "blocks": [Block] }`, a document |
+| `picture` | `{ "imageUrl", "width", "height" }`, a whiteboard as PNG |
+
+`Card = { "id", "title", "due"?: "2026-12-24", "overdue"?: true, "people"?: ["Anna"], "fields"?: [ { "name", "text", "color"? } ] }`
+
+### GET /api/display/media/{id}?w=1920
+
+Pictures named by a model (`imageUrl`, `logoUrl` are paths of the same
+instance and need the token). `w`: 480, 960, 1920 or 3840. PNG or JPEG.
+Never load a URL from another host.
+
+## 6. Render models
+
+Colours are names of Flowplan's palette (`gray`, `brown`, `orange`, `yellow`,
+`green`, `blue`, `purple`, `pink`, `red`) or null; the display has a light and
+a dark value for each. All texts are plain text, numbers and dates are
+already formatted for `lang` where they come with a `text`.
+
+```json
+Tile = { "id", "size": "small" | "medium" | "large" | "full", "title", … } and one of
+  { "type": "number", "text": "12,400 €", "value": 12400, "target": 20000, "progress": 0.62, "caption"?: "Open deals" }
+  { "type": "chart", "kind": "bar" | "horizontal" | "line" | "donut", "unit": "€",
+    "points": [ { "label": "Mon", "value": 12, "text": "12 €", "color": "blue" } ] }          // ≤ 40 points
+  { "type": "table", "columns": [ { "id", "name", "align": "start" | "end" } ],
+    "rows": [ { "id", "cells": [ { "text": "ACME", "color"?: "green", "done"?: true } ] } ], "more": 14 }   // ≤ 8 columns, ≤ 20 rows
+  { "type": "board", "columns": [ … ] }                  // as the content type
+  { "type": "calendar", … }                              // as the content type
+  { "type": "text", "blocks": [Block] }
+  { "type": "unavailable" }
+
+Grid: 4 columns; small 1, medium 2, large 3, full 4 wide; in order, wrapping.
+
+Block =
+  { "type": "heading", "level": 1 | 2 | 3, "spans": [Span] }
+  { "type": "paragraph", "spans": [Span] }
+  { "type": "list", "ordered": false, "items": [ { "spans": [Span], "depth": 0, "checked"?: true } ] }
+  { "type": "quote", "blocks": [Block] }
+  { "type": "callout", "color", "icon"?: "💡", "blocks": [Block] }
+  { "type": "code", "text", "language"? }
+  { "type": "image", "imageUrl", "width", "height", "alt"? }
+  { "type": "table", "header": true, "rows": [ [ [Span] ] ] }
+  { "type": "divider" }
+  { "type": "unsupported", "label": "Video" }            // what a TV cannot show, named
+
+Span = { "text", "bold"?: true, "italic"?: true, "strike"?: true, "code"?: true, "color"?: "red" }
+```
+
+Formulas, diagrams and drawings arrive as `image`.
+
+## 7. Presenting (#1479)
+
+`present` in the state while someone presents on this display:
+
+```json
+"present": { "id": "uuid", "kind": "slides" | "board", "title": "Quarterly review",
+             "by": "Anna", "count": 14, "index": 3 }
+```
+
+- `GET /api/display/present/{id}/slides/{index}` (ETag) →
+  `{ "index": 3, "type": "slide", "blocks": [Block] }` or
+  `{ "index": 3, "type": "picture", "imageUrl", "width", "height" }`.
+  Load the next one ahead. Speaker notes are never sent.
+- Moves arrive as `present` events (pointer and zoom in 0…1 of the slide,
+  `pointer` missing: hide it). The state is the truth after a reconnect.
+- The phone and the laptop control it through their own session, not here.
+- The remote may move as well: `POST /api/display/present/{id}` `{ "index": 4 }`.
+
+## 8. Calls and the screen (#1475, #1476, #1477)
+
+A room joins as a participant of its own kind (`room`): it speaks, shows its
+camera and hears everybody. It cannot moderate, ring, chat, record or start
+breakout rooms. Only calls over the media server (LiveKit); others say
+`join.reason: "no_media_server"`. Calls of end-to-end encrypted spaces cannot
+be joined.
+
+### POST /api/display/call/join `{ "booking": "id", "consent"?: true }`
+
+or `{ "callId": "…" }` for a ringing room. Answer:
+
+```json
+{ "callId": "uuid", "title": "Sprint planning",
+  "media": { "url": "wss://livekit.example", "token": "jwt", "expiresAt": 0 },
+  "me": "identity in the media room", "publish": { "microphone": true, "camera": true, "screen": false },
+  "captions": false, "recording": null }
+```
+
+- 428 `consent`: the call is being recorded. Ask on the screen, then join
+  with `consent: true`. While recorded, the display shows it all the time.
+- 409 `not_started`: nobody has started the call yet; the button waits.
+- 403 `not_allowed`, 409 `full`.
+- `state.call` = `{ "callId", "title", "since" }` on every display of the room.
+
+### Other call endpoints
+
+| endpoint | body | |
+|---|---|---|
+| `POST /api/display/call/token` | `{ "callId" }` | a new `media`; needed for a reconnect after `expiresAt` (5 minutes), a running connection lives on |
+| `POST /api/display/call/media` | `{ "callId", "mic", "cam" }` | what the room sends, for the others' lists |
+| `POST /api/display/call/alive` | `{ "callId" }` | every 15 s; 410 `ended`: leave |
+| `POST /api/display/call/leave` | `{ "callId" }` | |
+
+Participants and tracks come from LiveKit itself: `participant.name`, and
+`participant.metadata` = `{ "person", "device", "room"?: true }`; several
+devices of one person count as one. A `moderator` mutes the room through
+LiveKit; the display never switches a microphone on by itself.
+
+Captions: `call` event `{ "type": "captions", "name": "Anna", "text": "…" }`,
+shown for 6 s, never stored.
+
+### Sharing a laptop screen
+
+With `features.screenShare` the room view shows `state.share`:
+
+```json
+"share": { "code": "4821", "url": "https://flowplan.example/share-screen/4821", "expiresAt": 0,
+           "active": null | { "name": "Laptop of Ben", "media": { "url", "token", "expiresAt" } } }
+```
+
+The laptop opens `url` in its browser and shares; the display then gets
+`active` and subscribes (view only). When the room is in a call, the screen
+goes into the call instead and arrives as a normal screen track. `POST
+/api/display/share/stop` `{}` ends it from the remote. The code is new after
+every share and every 15 minutes.
+
+## 9. Live meeting notes (#1478)
+
+`GET /api/display/notes` (ETag; 404 `no_notes`) for the running booking:
+
+```json
+{ "rev": "…", "title": "Sprint planning", "agenda": [Block],
+  "tasks": [ { "text": "Send the offer", "person"?: "Ben", "due"?: "2026-12-24", "done": false } ],
+  "decisions": [ { "text": "Launch on Monday" } ],
+  "transcribing": true, "summary": [Block] }
+```
+
+Only when the organizer shows the notes in the room. `transcribing: true`:
+"This meeting is being transcribed" stays visible, also outside this view.
+The display changes nothing in the notes.
+
+## 10. Limits and offline
+
+- 120 requests per display and minute (429 with `Retry-After`).
+- The last state and contents are kept on the device (without `media`
+  tokens and QR codes) and shown when the server cannot be reached, with a
+  small mark after 2 minutes. Bookings older than 15 minutes are not shown
+  as current: the room view then says "No connection".
+- The display's clock may be wrong: compare times with `at` of the last state.
+
+## 11. Order of implementation
+
+1. Pairing, state, events, heartbeat, administration (#1473)
+2. Rooms with bookings and check-in (#1472, #1475)
+3. Content: dashboard, announcements, room plan, board, calendar (#1474)
+4. Calls and screen share (#1475, #1477)
+5. Presenting and notes (#1479, #1478)
+6. External room calendars (#1472)
