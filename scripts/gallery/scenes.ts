@@ -1122,6 +1122,20 @@ const loadingScenes: Scene[] = [
     steps: (page, ctx) => holdLoading(page, ctx, pageData(ctx.ids.documentId), `page=${ctx.ids.documentId}`, pagePlaceholder("document")),
   },
   {
+    // The stored text while the editor's code loads (components/document-preview.tsx):
+    // the code requests made after the start page are held, the page's data comes.
+    id: "loading-document-text",
+    group: "Pages",
+    title: "A document while its editor loads – the stored text, inert, where the editor will draw it",
+    covers: ["components/document-preview.tsx", "app/page-loading.css", "components/document-block-controls.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("#home");
+      await page.route("**/_next/static/chunks/**", () => {});
+      await page.evaluate((target) => (location.hash = target), `page=${ctx.ids.documentId}`);
+      await page.locator("[data-document-preview]").first().waitFor({ timeout: 20_000 });
+    },
+  },
+  {
     id: "loading-database",
     group: "Databases",
     title: "A database while it opens – head, view tabs, toolbar and table as placeholders",

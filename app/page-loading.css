@@ -401,3 +401,44 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
     font-size: 24px;
   }
 }
+
+/* ---- a document's stored text while the editor loads ---- */
+/* components/document-preview.tsx: the editor's own frame and classes, so
+   the text stands where the editor will draw it. A linked database's
+   stored stand-in ("Zugriff im Arbeitsbereich erforderlich") is not what
+   comes: a quiet box of the room its view takes instead. */
+.document-preview-text .linked-database-placeholder {
+  font-size: 0;
+  min-height: calc(var(--space-8) * 5);
+  margin: var(--space-6) 0;
+  border-radius: var(--radius-md);
+  background: var(--hover);
+}
+.document-preview-text {
+  cursor: progress;
+  /* As ProseMirror's own rules for its view (Tiptap's base style). */
+  position: relative;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0;
+}
+.document-preview-text [contenteditable="false"] {
+  white-space: normal;
+}
+.document-preview-text pre {
+  white-space: pre-wrap;
+}
+/* The editor's task boxes keep their label's text visually hidden (Tiptap's
+   task item): the stored empty one would add the label's gap. */
+.document-preview-text ul[data-type="taskList"] > li > label > span {
+  display: none;
+}
+/* The room above the text as the editor last had it (textOffset). */
+.document-preview-room {
+  height: var(--preview-room);
+}
+.document-preview-room > .sk-toolbar {
+  margin-bottom: 0;
+}
