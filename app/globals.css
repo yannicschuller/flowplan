@@ -6092,6 +6092,13 @@ label.corner-tile {
   flex: none;
   color: var(--blue);
 }
+/* The offline copy is not up to date (#1514, components/offline-refresh.tsx). */
+.offline-copy-warning .install-hint-link {
+  padding-right: 10px;
+}
+.offline-copy-warning .install-hint-link > svg {
+  color: var(--warn);
+}
 .install-hint-link > span {
   flex: 1;
   min-width: 0;
@@ -7319,7 +7326,8 @@ td:hover .link-cell-edit,
   color: #f3dc9a;
   border-color: #56461c;
 }
-/* Offline copy: its date while offline, a quiet note while it refreshes. */
+/* Offline copy: its date while offline; below, the notice while the iPhone,
+   iPad and Android app stores it (components/app-offline-offer.tsx). */
 .offline-copy-age {
   padding: 4px 16px;
   color: var(--muted);
