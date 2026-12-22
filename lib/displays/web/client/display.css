@@ -1687,6 +1687,10 @@ td {
   color: var(--muted);
   font-size: var(--text-s);
 }
+.call-sender {
+  font-size: var(--text-s);
+  font-weight: 600;
+}
 .recording {
   display: flex;
   align-items: center;

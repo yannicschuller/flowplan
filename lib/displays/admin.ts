@@ -31,7 +31,7 @@ import { securityEvent } from "../security-events";
 import { behindJournalPin } from "../workflows/runner";
 import type { Identity, Page } from "../types";
 import { qrFits } from "../qr";
-import { leaveAllCalls } from "./call-rooms";
+import { endSentCall, leaveAllCalls } from "./call-rooms";
 import { signalDisplay } from "./events";
 import { endPresentations } from "./present-store";
 import { endShares } from "./share";
@@ -114,6 +114,8 @@ export type AdminDisplay = {
   rotateSeconds: number;
   // Laptops may share their screen to it (a TV in a room).
   screenShare: boolean;
+  // People may send their running meeting to it (a TV in a room, #1518).
+  receiveCalls: boolean;
   schedule: DisplaySchedule;
   message: DisplayMessage | null;
   items: AdminDisplayItem[];
@@ -210,6 +212,7 @@ export async function displaysView(scope: DisplayScope, now: number): Promise<Ad
       present: !!row.present,
       rotateSeconds: Number(row.rotate_seconds),
       screenShare: !!Number(row.screen_share),
+      receiveCalls: !!Number(row.receive_calls),
       schedule: scheduleOf(row),
       message: readable ? { id: message.id, text: message.text, level: message.level, until: message.until } : null,
       items,
@@ -239,6 +242,7 @@ const saveAction = z
     // Left out by an older page: as they were.
     screenShare: z.boolean().optional(),
     present: z.boolean().optional(),
+    receiveCalls: z.boolean().optional(),
   })
   .strict();
 const uuid = z.uuid();
@@ -515,12 +519,14 @@ export async function manageDisplays(scope: DisplayScope, headers: Headers | nul
     case "save": {
       const row = await requireDisplay(scope, b.id);
       if (b.roomId !== row.room_id) await checkRoom(row.workspace_id, b.roomId);
-      if (own && (b.kind !== "wall" || b.roomId || (b.present !== undefined && b.present !== !!row.present) || (b.screenShare !== undefined && b.screenShare !== !!Number(row.screen_share)))) throw administratorsOnly();
+      if (own && (b.kind !== "wall" || b.roomId || (b.present !== undefined && b.present !== !!row.present) || (b.screenShare !== undefined && b.screenShare !== !!Number(row.screen_share)) || (b.receiveCalls !== undefined && b.receiveCalls !== !!Number(row.receive_calls)))) throw administratorsOnly();
       const share = b.screenShare ?? !!Number(row.screen_share);
-      await run("UPDATE displays SET name=?,kind=?,room_id=?,appearance=?,lang=?,zone=?,screen_share=?,present=? WHERE id=?", b.name, b.kind, b.roomId, b.appearance, b.lang, b.zone, share ? 1 : 0, (b.present ?? !!row.present) ? 1 : 0, row.id);
+      const receive = b.receiveCalls ?? !!Number(row.receive_calls);
+      await run("UPDATE displays SET name=?,kind=?,room_id=?,appearance=?,lang=?,zone=?,screen_share=?,receive_calls=?,present=? WHERE id=?", b.name, b.kind, b.roomId, b.appearance, b.lang, b.zone, share ? 1 : 0, receive ? 1 : 0, (b.present ?? !!row.present) ? 1 : 0, row.id);
       if (share !== !!Number(row.screen_share)) await audit(user.id, "display.screenShare", row.id, share ? "on" : "off");
       // Another room, or no sharing any more: what runs through it ends.
       if (b.roomId !== row.room_id) await leaveAllCalls(row.id);
+      else if (b.kind !== row.kind || !receive) await endSentCall(row.id);
       if (b.roomId !== row.room_id || !share || b.kind !== "room") await endShares(row.id);
       await audit(user.id, "display.update", row.id, b.name);
       // Closed for presenting: whoever presents now is told.

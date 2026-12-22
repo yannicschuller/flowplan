@@ -69,7 +69,8 @@ async function joinOf(b: BookingRow): Promise<RoomBooking["join"]> {
   return joinUrl([...texts, r.content ? stripHtml(r.content) : "", r.html ? stripHtml(r.html) : ""]) ? { kind: "external", available: false } : null;
 }
 
-const spontaneousTotal = (room: RoomRow, booking: BookingRow, s: SlotRow, minutes: number) => !booking.display_id || s.end_ms - s.start_ms + minutes * MINUTE <= room.spontaneous_max * MINUTE;
+// A meeting somebody sent here (#1518, with its organizer) is not one booked on the spot.
+const spontaneousTotal = (room: RoomRow, booking: BookingRow, s: SlotRow, minutes: number) => !booking.display_id || !!booking.organizer_id || s.end_ms - s.start_ms + minutes * MINUTE <= room.spontaneous_max * MINUTE;
 async function view(room: RoomRow, s: SlotRow, now: number, next: SlotRow | null, lang: Locale): Promise<RoomBooking> {
   const b = (await one<BookingRow>("SELECT * FROM room_bookings WHERE id=?", s.booking_id))!;
   const shown = b && (await shownDetails(b, lang, s));

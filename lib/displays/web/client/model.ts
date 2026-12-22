@@ -27,9 +27,12 @@ export type State = {
   present: Present | null;
   // §8: the call the room is in, on every display of the room.
   call: { callId: string; title: string; since: number } | null;
+  // Somebody sent their call here (#1518); an older server says nothing.
+  sent?: Sent | null;
   share: Share | null;
   features: { book: boolean; checkin: boolean; calls?: boolean; screenShare?: boolean; notes?: boolean };
 };
+export type Sent = { id: string; callId: string; title: string; by: string; listens: boolean };
 export type Share = { code: string; url: string; expiresAt: number; active: { id: string; name: string; media: { url: string; token: string; expiresAt: number } } | null };
 export type Recording = { status: "asking" | "recording" | "stopping"; kind: "av" | "audio"; by: string | null };
 export type CallEvent = { callId: string; type: string; name?: string; text?: string; recording?: Recording | null };

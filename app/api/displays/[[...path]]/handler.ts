@@ -1,5 +1,6 @@
 // Displays from a person's own browser: those they paired themselves (#1516,
-// lib/displays/member.ts) and presenting (#1479, lib/displays/present.ts).
+// lib/displays/member.ts), presenting (#1479, lib/displays/present.ts) and
+// sending a running call (#1518, lib/displays/send.ts).
 // The displays themselves use /api/display.
 //
 //   GET    /api/displays                          the displays this person paired
@@ -13,6 +14,9 @@
 //   POST   /api/displays/present/{id}             step, pointer, zoom
 //   POST   /api/displays/present/{id}/alive       still there, once in 25 seconds
 //   DELETE /api/displays/present/{id}             stop
+//   GET    /api/displays/send?call=&client=       where this call can go, and where it is
+//   POST   /api/displays/send                     send it (409: the room was taken)
+//   POST   /api/displays/send/{id}/end            take it out again
 //
 // Signed-in sessions only, never API tokens. Titles, slides and notes only
 // to the presenter.
@@ -25,6 +29,7 @@ import { noteRequestCaller, serverError } from "@/lib/request-context";
 import { openDisplayStream } from "@/lib/displays/events";
 import { memberDisplayAction, memberDisplays } from "@/lib/displays/member";
 import { PresentBusy, presentTargets, remoteMedia, remoteMove, remoteSlide, remoteState, startPresenting, stopPresenting, type Presenter } from "@/lib/displays/present";
+import { sendCall, sendTargets, takeBack } from "@/lib/displays/send";
 import { remoteChannel } from "@/lib/displays/present-store";
 import { MEDIA_WIDTHS } from "@/lib/displays/render";
 import { DisplayError } from "@/lib/displays/store";
@@ -98,9 +103,10 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
   try {
     const [root, id, what, item, ...more] = (await params).path ?? [];
     if (!root) return Response.json(await memberDisplays((await presenter(req)).user), noStore);
+    const query = new URL(req.url).searchParams;
+    if (root === "send" && !id) return Response.json(await sendTargets((await presenter(req)).user, { call: query.get("call"), client: query.get("client") }), noStore);
     if (root !== "present" || more.length) throw notFound();
     const who = await presenter(req);
-    const query = new URL(req.url).searchParams;
     if (!id) return Response.json(await presentTargets(who, query.get("page") ?? ""), noStore);
     if (!what) return Response.json(await remoteState(who, id, false), noStore);
     if (what === "events" && !item) return await events(req, who, id);
@@ -125,6 +131,10 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     await checkOrigin(req);
     const [root, id, what, ...more] = (await params).path ?? [];
     if (!root) return Response.json(await memberDisplayAction((await presenter(req)).user, req.headers, await body(req, 200_000)), noStore);
+    if (root === "send" && !more.length && (!id || what === "end")) {
+      const { user } = await presenter(req);
+      return Response.json(id ? await takeBack(user, id, await body(req)) : await sendCall(user, await body(req)), noStore);
+    }
     if (root !== "present" || more.length || (what && what !== "alive")) throw notFound();
     const who = await presenter(req);
     if (what) return Response.json(await remoteState(who, id, true), noStore);

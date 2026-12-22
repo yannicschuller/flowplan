@@ -485,6 +485,7 @@ function apply(next: State) {
   for (const id of Array.from(contents.keys())) if (!ids.has(id)) contents.delete(id);
   if (dead.size > 100) dead.clear();
   watch.follow(next.share);
+  call.follow(next.sent || null);
   loadAll();
   if (next.present) {
     if (slides.move && (slides.move.id !== next.present.id || slides.move.index !== next.present.index)) slides.move = null;
@@ -822,6 +823,7 @@ function tick() {
     void renew();
   }
   call.tick();
+  if (state) call.follow(state.sent || null);
   watch.tick();
   shift();
   void stayAwake();

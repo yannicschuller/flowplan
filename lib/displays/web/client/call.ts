@@ -1,17 +1,23 @@
 // The call the room is in and the laptop's screen it shows (§8). The media
 // server's client is a file of its own (live.ts), loaded when it is needed.
 // The room joins with its microphone and camera off: somebody in it switches
-// them on, nobody and nothing else does.
+// them on, nobody and nothing else does. A call that somebody sent here
+// (#1518) it joins by itself, and there the server takes nothing from the
+// room before that either (call/speak).
 import { address, Failure, request } from "./api";
 import { say } from "./clock";
 import { h } from "./dom";
 import type { Connect, Live, Seen } from "./live";
-import type { CallEvent, Recording, Share, View } from "./model";
+import type { CallEvent, Recording, Sent, Share, View } from "./model";
 
 const ALIVE_MS = 15_000,
   CAPTION_MS = 6000,
   // How long a question waits for somebody in the room.
   ASK_MS = 60_000,
+  // The next try to join a call that was sent here, and how long a new right
+  // may take to arrive.
+  AGAIN_MS = 10_000,
+  RIGHT_MS = 4000,
   RETRIES = 6;
 
 /* ---------- Loading ---------- */
@@ -78,7 +84,8 @@ function button(key: string, label: string, act: () => void, className = "") {
 /* ---------- The call ---------- */
 
 type Page = { changed(): void; tell(text: string): void; trouble(failure: Failure): void; share(): Share | null };
-type Joined = { callId: string; title: string; recording: Recording | null };
+// `speak`: the room may ask the server for its microphone and camera.
+type Joined = { callId: string; title: string; recording: Recording | null; me: string; speak: boolean };
 export class Call {
   // "asking": the call is recorded, and the room has to agree first.
   phase: "none" | "asking" | "joining" | "in" = "none";
@@ -91,26 +98,45 @@ export class Call {
   // Already answered in this recording's question.
   private answered = false;
   private busy = false;
-  private sent = "";
+  private reported = "";
+  // The call that was sent here, as the state says; it is (being) joined.
+  private sent: Sent | null = null;
+  // The entry last tried, or ended here, and when it may be tried again.
+  private tried = { id: "", until: 0 };
   // Counts joins: an answer that comes after "Leave" changes nothing.
   private turn = 0;
   constructor(private page: Page) {}
 
   get key() {
-    return `call ${this.phase} ${this.call ? this.call.callId : this.booking}`;
+    return `call ${this.phase} ${this.call ? this.call.callId : this.sent ? this.sent.id : this.booking}`;
   }
 
+  // With every state and every second: what was sent here begins by itself
+  // and ends with its entry in the state.
+  follow(sent: Sent | null) {
+    if (this.sent && (!sent || sent.id !== this.sent.id)) {
+      if (this.phase === "in") this.over();
+      else this.drop();
+      this.page.changed();
+    }
+    if (!sent || this.phase !== "none" || (sent.id === this.tried.id && performance.now() < this.tried.until)) return;
+    this.tried = { id: sent.id, until: performance.now() + AGAIN_MS };
+    this.sent = sent;
+    void this.join("");
+  }
   async join(booking: string, consent = false) {
     if (this.phase === "joining" || this.phase === "in") return;
+    const sent = booking ? null : this.sent;
     const turn = ++this.turn;
     this.booking = booking;
+    this.sent = sent;
     this.phase = "joining";
     this.page.changed();
     let joined = "";
     try {
       const connect = await live();
       if (turn !== this.turn) return;
-      const { data } = await request("POST", "call/join", { body: consent ? { booking, consent } : { booking } });
+      const { data } = await request("POST", "call/join", { body: { ...(sent ? { callId: sent.callId } : { booking }), ...(consent ? { consent } : {}) } });
       joined = data.callId;
       if (turn !== this.turn) return this.tellLeft(joined);
       const media = await this.connect(connect, data.media, turn);
@@ -118,12 +144,12 @@ export class Call {
         media.close();
         return this.tellLeft(joined);
       }
-      this.call = { callId: data.callId, title: data.title, recording: data.recording };
+      this.call = { callId: data.callId, title: data.title, recording: data.recording, me: data.me, speak: !!data.sent && !!data.sent.speak };
       this.live = media;
       this.phase = "in";
       this.aliveAt = performance.now();
       this.answered = false;
-      this.sent = "";
+      this.reported = "";
       media.play();
       this.report();
     } catch (error) {
@@ -134,6 +160,7 @@ export class Call {
       if (failure.status === 428) {
         this.phase = "asking";
         this.booking = booking;
+        this.sent = sent;
         this.askedAt = performance.now();
       } else {
         this.page.trouble(failure);
@@ -168,7 +195,7 @@ export class Call {
         const media = await this.connect(connect, data.media, turn);
         if (turn !== this.turn) return media.close();
         this.live = media;
-        this.sent = "";
+        this.reported = "";
         media.play();
         this.report();
         return this.page.changed();
@@ -183,15 +210,19 @@ export class Call {
     void request("POST", "call/leave", { body: { callId } }).catch(() => {});
   }
   leave(text = "") {
-    if (this.call) this.tellLeft(this.call.callId);
+    // What was sent here ends with it, also before it began.
+    const callId = this.call ? this.call.callId : this.sent ? this.sent.callId : "";
+    if (callId) this.tellLeft(callId);
+    if (this.sent) this.tried = { id: this.sent.id, until: performance.now() + AGAIN_MS };
     this.drop();
     if (text) this.page.tell(text);
     this.page.changed();
   }
   private over() {
     if (this.phase !== "in") return;
+    const text = say(this.sent ? "sentEnded" : "callEnded");
     this.drop();
-    this.page.tell(say("callEnded"));
+    this.page.tell(text);
     this.page.changed();
   }
   // Out at once, without a word to anybody (unpaired, or over).
@@ -201,6 +232,7 @@ export class Call {
     this.live = this.call = this.caption = null;
     this.phase = "none";
     this.booking = "";
+    this.sent = null;
     this.busy = false;
   }
   // The page goes away: a request that outlives it.
@@ -225,7 +257,7 @@ export class Call {
   // Every second.
   tick() {
     const at = performance.now();
-    if (this.phase === "asking" && at - this.askedAt > ASK_MS) this.drop();
+    if (this.phase === "asking" && !this.sent && at - this.askedAt > ASK_MS) this.drop();
     if (this.caption && at > this.caption.until) this.caption = null;
     if (this.phase !== "in" || !this.call || at - this.aliveAt < ALIVE_MS) return;
     this.aliveAt = at;
@@ -241,10 +273,10 @@ export class Call {
     if (!this.live || !this.call) return;
     const { mic, cam } = this.live.mine();
     const now = `${mic} ${cam}`;
-    if (now === this.sent) return;
-    this.sent = now;
+    if (now === this.reported) return;
+    this.reported = now;
     request("POST", "call/media", { body: { callId: this.call.callId, mic, cam } }).catch(() => {
-      if (this.sent === now) this.sent = "";
+      if (this.reported === now) this.reported = "";
     });
   }
   private async set(what: "microphone" | "camera", on: boolean) {
@@ -252,15 +284,32 @@ export class Call {
     this.busy = true;
     this.live.play();
     this.page.changed();
+    const turn = this.turn;
     try {
+      if (on && !this.live.mine().may) await this.askToSpeak(turn);
+      if (turn !== this.turn || !this.live) return;
       await this.live[what](on);
-    } catch {
-      this.page.tell(say(what === "microphone" ? "noMicrophone" : "noCamera"));
+    } catch (error) {
+      if (turn !== this.turn) return;
+      this.page.tell(error instanceof Failure ? error.message || say("failed") : say(what === "microphone" ? "noMicrophone" : "noCamera"));
     } finally {
       this.busy = false;
       this.report();
       this.page.changed();
     }
+  }
+  // The press in the room is what the server waits for; the media server
+  // tells the page that it may, or the page connects anew with a fresh token.
+  private async askToSpeak(turn: number) {
+    const { data } = await request("POST", "call/speak", { body: { callId: this.call!.callId } });
+    const until = performance.now() + RIGHT_MS;
+    while (turn === this.turn && this.live && !this.live.mine().may && performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 100));
+    if (turn !== this.turn || !this.live || this.live.mine().may) return;
+    const media = await this.connect(await live(), data.media, turn);
+    if (turn !== this.turn) return media.close();
+    if (this.live) this.live.close();
+    this.live = media;
+    media.play();
   }
   private async consent(agree: boolean) {
     if (!this.call) return;
@@ -282,27 +331,35 @@ export class Call {
   view(): View {
     if (this.phase === "asking") {
       const booking = this.booking;
-      return ask(say("recordedJoin"), button("agree", say("agreeJoin"), () => void this.join(booking, true), "primary"), button("refuse", say("cancel"), () => this.leave()));
+      return ask(this.sent ? `${say("sentBy", this.sent.by || say("somebody"))}. ${say("recordedJoin")}` : say("recordedJoin"), button("agree", say("agreeJoin"), () => void this.join(booking, true), "primary"), button("refuse", say("cancel"), () => this.leave()));
     }
-    if (this.phase === "joining") return ask(say("connecting"), button("refuse", say("cancel"), () => this.leave()));
+    if (this.phase === "joining") return ask(this.sent ? say("sentComing", this.sent.by || say("somebody")) : say("connecting"), button("refuse", say("cancel"), () => this.leave()));
     const stage = new Stage();
     const question = h("div", "question"),
       asks = h("div", "question-text"),
       caption = h("div", "caption"),
       note = h("div", "call-note"),
+      sender = h("div", "call-sender"),
       record = h("div", "recording"),
       code = h("div", "call-code");
     const mic = button("mic", "", () => this.live && void this.set("microphone", !this.live.mine().mic)),
       cam = button("cam", "", () => this.live && void this.set("camera", !this.live.mine().cam)),
       stop = button("stop", say("shareStop"), () => stopSharing(this.page)),
-      out = button("leave", say("leave"), () => this.leave(), "danger");
+      sound = button("sound", say("soundOn"), () => this.live && this.live.play(), "primary"),
+      out = button("leave", say(this.sent ? "sentEnd" : "leave"), () => this.leave(), "danger");
     question.appendChild(asks);
     question.appendChild(h("div", "buttons", button("agree", say("agree"), () => void this.consent(true), "primary"), button("refuse", say("refuse"), () => void this.consent(false))));
     const update = () => {
       if (!this.call) return;
       const seen: Seen = this.live ? this.live.seen() : { people: [], screens: [], more: 0 };
       const mine = this.live ? this.live.mine() : null;
+      // One's own display is no participant worth a tile.
+      const watches = !!this.sent && this.sent.listens;
+      if (watches) seen.people = seen.people.filter((p) => p.id !== this.call!.me);
       stage.update(seen);
+      sender.hidden = !this.sent;
+      if (this.sent) write(sender, say("sentBy", this.sent.by || say("somebody")));
+      sound.hidden = !this.live || this.live.sounds();
       const { recording } = this.call;
       const asking = !!recording && recording.status === "asking" && !this.answered;
       question.hidden = !asking;
@@ -311,10 +368,10 @@ export class Call {
       write(record, say("recording"));
       caption.hidden = !this.caption;
       if (this.caption) write(caption, `${this.caption.name}: ${this.caption.text}`);
-      const said = !this.live ? say("reconnecting") : mine && !mine.may ? say("listensOnly") : seen.people.length < 2 && !seen.screens.length ? say("alone") : "";
+      const said = !this.live ? say("reconnecting") : watches ? say("sentWatches") : mine && !mine.may ? say(this.call.speak ? "sentQuiet" : "listensOnly") : seen.people.length < 2 && !seen.screens.length ? say("alone") : "";
       note.hidden = !said;
       write(note, said);
-      mic.hidden = cam.hidden = !mine || !mine.may;
+      mic.hidden = cam.hidden = !mine || !(mine.may || this.call.speak);
       mic.disabled = cam.disabled = this.busy;
       if (mine) {
         write(mic, say(mine.mic ? "micOff" : "micOn"));
@@ -328,7 +385,7 @@ export class Call {
       if (share) write(code, say("shareShort", shareAddress(share), shareCode(share)));
     };
     update();
-    return { el: h("div", "call", h("div", "call-stage", stage.el, caption, question), h("div", "call-bar", h("div", "buttons", mic, cam, stop, out), record, note, code)), tick: update };
+    return { el: h("div", "call", h("div", "call-stage", stage.el, caption, question), h("div", "call-bar", h("div", "buttons", sound, mic, cam, stop, out), record, sender, note, code)), tick: update };
   }
   get title() {
     return this.call ? this.call.title : "";

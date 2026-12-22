@@ -22,6 +22,8 @@ export type CallExtrasView = {
   coModerators: string[];
   polls: PollView[];
   pageShare: PageShareView | null;
+  // "Send to a display" (#1518): this call can go to one.
+  displays: boolean;
   // Live captions switched on (null: off), whether they could be, and how.
 } & CaptionView;
 
@@ -30,11 +32,15 @@ export async function callExtrasView(row: CallRow): Promise<CallExtrasView> {
   const { captionView } = await import("./device-captions");
   const { pollsView } = await import("./polls");
   const { pageShareView } = await import("./page-share");
+  const { encryptedContext } = await import("./captions");
+  const { routeOfRow, usesMediaServer } = await import("./route");
+  const { sendDisplays } = await import("../displays/store");
   return {
     coModerators: coModeratorsOf(row),
     ...(await captionView(row)),
     polls: await pollsView(row.id),
     pageShare: await pageShareView(row.id),
+    displays: usesMediaServer(routeOfRow(row)) && (await sendDisplays()) && !(await encryptedContext(row)),
   };
 }
 

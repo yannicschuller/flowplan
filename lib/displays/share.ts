@@ -34,7 +34,7 @@ import { announceCall, callViewOf, STALE_MS } from "../calls/store";
 import { ct } from "../content-locale";
 import { limitKey, securityEvent } from "../security-events";
 import { readOnlyState } from "../instance-read-only";
-import { roomCall, tellRoom } from "./call-rooms";
+import { roomCall, takesScreen, tellRoom } from "./call-rooms";
 import { powerAt } from "./schedule";
 import { DisplayError, displayRow, displaysOff, displaysOn, ONLINE_MS, scheduleOf, tooMany, type DisplayRow } from "./store";
 
@@ -162,7 +162,7 @@ async function shareOf(input: unknown, now: number) {
 // or the share's own room.
 async function place(display: DisplayRow, now: number) {
   const call = await roomCall(display.room_id!, now);
-  return call && call.display_id === display.id && Number(call.speaker) ? call : null;
+  return call && call.display_id === display.id && (await takesScreen(call)) ? call : null;
 }
 async function laptopMedia(share: ShareRow, display: DisplayRow, call: Awaited<ReturnType<typeof place>>, now: number) {
   const config = mediaServerConfig()!;

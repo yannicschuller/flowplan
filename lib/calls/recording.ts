@@ -388,7 +388,8 @@ export async function settleCallConsent(callId: string, now = Date.now()) {
 async function presentIn(callId: string) {
   const { extraParticipants } = await import("./extras");
   const members = (await all<{ user_id: string }>("SELECT user_id FROM call_members WHERE call_id=?", callId)).map((m) => m.user_id);
-  return [...members, ...(await extraParticipants(callId)).map((g) => g.id)];
+  // Somebody's own display sends nothing: its owner answers (#1518).
+  return [...members, ...(await extraParticipants(callId)).filter((g) => g.kind !== "display").map((g) => g.id)];
 }
 // Everyone's answers to a request, members' and guests'.
 export async function consentAnswers(rid: string) {

@@ -80,6 +80,8 @@ export type DisplayRow = {
   screen_share: number;
   // Opened for presenting by an administrator (#1479).
   present: number;
+  // 0: a room display that takes no meetings sent to it (#1518).
+  receive_calls: number;
 };
 export type DisplayItem = { id: string; displayId: string; slot: string; type: DisplayItemType; config: ItemConfig; seconds: number | null; sharedBy: string | null };
 
@@ -103,6 +105,9 @@ export const ownDisplays = async (user: Identity) =>
 // Whether a workspace has a display its members may present on (#1479).
 export const presentDisplays = async (user: Identity, workspaceId: string) =>
   (await displaysOn()) && !user.apiScope && !user.demo && !!(await one("SELECT 1 FROM displays d WHERE d.workspace_id=? AND d.present=1 AND d.token_hash IS NOT NULL AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=d.workspace_id AND g.user_id=?) LIMIT 1", workspaceId, user.id));
+
+// Whether calls offer "Send to a display" (#1518): some display could take one.
+export const sendDisplays = async () => (await displaysOn()) && !!(await one("SELECT 1 FROM displays WHERE token_hash IS NOT NULL AND ((kind='room' AND room_id IS NOT NULL AND receive_calls=1) OR (kind='wall' AND room_id IS NULL AND created_by IS NOT NULL)) LIMIT 1"));
 
 // A display's room counts only while it is open to the display's workspace.
 export async function withOpenRoom<T extends DisplayRow | undefined>(row: T): Promise<T> {

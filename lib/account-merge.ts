@@ -103,6 +103,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "display_items.shared_by": "move",
   // A running presentation is bound to a session of the source (#1479).
   "display_presentations.user_id": "drop",
+  // A meeting sent to a display goes on (#1518).
+  "display_sends.sent_by": "move",
   "watch_pins.user_id": "drop",
   "watch_action_log.user_id": "drop",
   "watch_audio.user_id": "drop",

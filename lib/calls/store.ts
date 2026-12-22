@@ -62,7 +62,7 @@ import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal
 import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "./turn";
 import { boardOf, boardOptions, type BoardOptions, type BreakoutBoard } from "./breakout-board";
-import { extraDevices, extraParticipants, extraScreens, loadExtras } from "./extras";
+import { extraDevices, extraParticipants, extraScreens, loadExtras, type SentBy } from "./extras";
 import { silencedPeople } from "../chat-presence";
 import { endRings, noteRings, ringsOpen } from "./ring-end";
 import { revokeCallTokens } from "./app-tokens";
@@ -94,8 +94,11 @@ export type Participant = {
   moderator: boolean;
   // A guest without an account (#953, lib/calls/extras.ts).
   guest?: boolean;
-  // A meeting room (#1475): `guest` as well – no account, never moderates.
-  kind?: "room";
+  // A meeting room (#1475) or a person's own display (#1518): `guest` as
+  // well – no account, never moderates.
+  kind?: "room" | "display";
+  // Sent there by somebody in the call (#1518): they and the moderators end it.
+  sent?: SentBy;
   // The devices they added beside the main one (absent: just the one).
   devices?: DeviceView[];
 };
@@ -291,7 +294,7 @@ export async function view(row: CallRow): Promise<CallView> {
   }));
   // Guests of a meeting's guest link (#953): they speak, never moderate.
   for (const g of await extraParticipants(row.id))
-    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: g.speaker !== false, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true, ...(g.kind ? { kind: g.kind } : {}), ...(g.devices?.length ? { devices: g.devices } : {}) });
+    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: g.speaker !== false, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true, ...(g.kind ? { kind: g.kind } : {}), ...(g.sent ? { sent: g.sent } : {}), ...(g.devices?.length ? { devices: g.devices } : {}) });
   const starter = row.started_by ? await one<{ name: string }>("SELECT name FROM users WHERE id=?", row.started_by) : undefined;
   const features = await callFeaturesOf(row);
   return {

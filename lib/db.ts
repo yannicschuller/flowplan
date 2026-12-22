@@ -2180,6 +2180,7 @@ function migrate(d: DatabaseSync) {
   // organizer shows the notes in the room) and display_presentations (who
   // presents what on which display now). An older version ignores them.
   migrateDisplayPresent(d);
+  migrateDisplaySends(d);
   // A record's own history (CRM, #1439/#1440, lib/record-entries.ts):
   // record_entries – calls, meetings and notes typed on the record and
   // mails attached to it on purpose (what a mail card shows). An older
@@ -2616,6 +2617,16 @@ export function migrateDisplayPresent(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS display_presentations_user ON display_presentations(user_id);
     CREATE INDEX IF NOT EXISTS display_presentations_session ON display_presentations(session_token);
     CREATE INDEX IF NOT EXISTS display_presentations_seen ON display_presentations(seen_at);`);
+}
+// Meetings sent to displays (#1518, lib/displays/send-store.ts):
+// displays.receive_calls – 0: this room display takes none; display_sends –
+// one per display, with the room's time held for it. call_id has no foreign
+// key: the row outlives its call until the room is free again.
+export function migrateDisplaySends(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(displays)").all() as { name: string }[]).some((c) => c.name === "receive_calls")) d.exec("ALTER TABLE displays ADD COLUMN receive_calls INTEGER NOT NULL DEFAULT 1");
+  d.exec(`CREATE TABLE IF NOT EXISTS display_sends(id TEXT PRIMARY KEY,call_id TEXT NOT NULL,display_id TEXT NOT NULL UNIQUE REFERENCES displays(id) ON DELETE CASCADE,room_id TEXT,slot_id TEXT,sent_by TEXT REFERENCES users(id) ON DELETE SET NULL,voice INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_sends_call ON display_sends(call_id);
+    CREATE INDEX IF NOT EXISTS display_sends_sender ON display_sends(sent_by);`);
 }
 export function migrateCardDavFields(d: DatabaseSync) {
   for (const table of ["carddav_accesses", "carddav_profile_links"])

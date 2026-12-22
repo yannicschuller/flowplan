@@ -37,7 +37,8 @@ async function present(callId: string): Promise<Present[]> {
     callId,
   );
   const { extraParticipants } = await import("./extras");
-  const guests = await extraParticipants(callId).catch(() => []);
+  // Somebody's own display is no attendee of its own (#1518).
+  const guests = (await extraParticipants(callId).catch(() => [])).filter((g) => g.kind !== "display");
   return [
     ...members.map((m) => ({ id: m.user_id, name: m.name, guest: false, joinedAt: Number(m.joined_at) })),
     ...guests.map((g) => ({ id: g.id, name: g.name, guest: true, room: g.kind === "room", joinedAt: Number(g.joinedAt) })),
