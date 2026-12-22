@@ -55,7 +55,7 @@ export type SlotRow = {
   start_ms: number;
   end_ms: number;
   state: "booked" | "taken" | "released" | "ended";
-  checkin_by: number | null;
+  checkin_until: number | null;
   checkin_at: number | null;
 };
 export const MINUTE = 60_000;
@@ -105,7 +105,7 @@ export function guestQrOf(room: Pick<RoomRow, "guest_qr">): GuestQr[] {
 // A slot holds the room while it is booked – and, where a check-in is
 // required, until its time to check in has passed without one: that counts
 // at once, the round that marks it released comes a little later.
-export const HOLDS = "state='booked' AND (checkin_by IS NULL OR checkin_at IS NOT NULL OR checkin_by>?)";
+export const HOLDS = "state='booked' AND (checkin_until IS NULL OR checkin_at IS NOT NULL OR checkin_until>?)";
 export async function heldSlots(roomId: string, from: number, to: number, now: number, except?: string) {
   return await all<SlotRow>(
     `SELECT * FROM room_slots WHERE room_id=? AND end_ms>? AND start_ms<? AND ${HOLDS} AND booking_id<>? ORDER BY start_ms LIMIT 5000`,

@@ -2565,7 +2565,7 @@ export function migrateDisplays(d: DatabaseSync) {
 // room_slots: occurrence_ms and planned_end are the event's own times,
 //   start_ms/end_ms what the room is held for (extended or ended at the
 //   display); state 'booked', 'taken' (somebody else had the room), 'released'
-//   (nobody checked in until checkin_by) or 'ended'.
+//   (nobody checked in until checkin_until) or 'ended'.
 export function migrateRooms(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT NOT NULL,capacity INTEGER NOT NULL DEFAULT 1,equipment TEXT NOT NULL DEFAULT '[]',building TEXT NOT NULL DEFAULT '',floor TEXT NOT NULL DEFAULT '',position INTEGER NOT NULL DEFAULT 0,all_workspaces INTEGER NOT NULL DEFAULT 1,time_zone TEXT NOT NULL DEFAULT 'UTC',checkin INTEGER NOT NULL DEFAULT 0,checkin_min INTEGER NOT NULL DEFAULT 10,spontaneous_max INTEGER NOT NULL DEFAULT 60,guest_qr TEXT NOT NULL DEFAULT '[]',source TEXT NOT NULL DEFAULT 'flowplan',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS room_workspaces(room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,PRIMARY KEY(room_id,workspace_id));
@@ -2576,9 +2576,9 @@ export function migrateRooms(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS room_bookings_page ON room_bookings(page_id);
     CREATE INDEX IF NOT EXISTS room_bookings_organizer ON room_bookings(organizer_id);
     CREATE INDEX IF NOT EXISTS room_bookings_stale ON room_bookings(room_id) WHERE stale=1;
-    CREATE TABLE IF NOT EXISTS room_slots(id TEXT PRIMARY KEY,booking_id TEXT NOT NULL REFERENCES room_bookings(id) ON DELETE CASCADE,room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,occurrence_ms INTEGER NOT NULL,planned_end INTEGER NOT NULL,start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'booked',checkin_by INTEGER,checkin_at INTEGER,UNIQUE(booking_id,occurrence_ms));
+    CREATE TABLE IF NOT EXISTS room_slots(id TEXT PRIMARY KEY,booking_id TEXT NOT NULL REFERENCES room_bookings(id) ON DELETE CASCADE,room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,occurrence_ms INTEGER NOT NULL,planned_end INTEGER NOT NULL,start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'booked',checkin_until INTEGER,checkin_at INTEGER,UNIQUE(booking_id,occurrence_ms));
     CREATE INDEX IF NOT EXISTS room_slots_room ON room_slots(room_id,end_ms);
-    CREATE INDEX IF NOT EXISTS room_slots_checkin ON room_slots(checkin_by) WHERE state='booked' AND checkin_at IS NULL AND checkin_by IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS room_slots_checkin ON room_slots(checkin_until) WHERE state='booked' AND checkin_at IS NULL AND checkin_until IS NOT NULL;
     CREATE INDEX IF NOT EXISTS room_slots_end ON room_slots(end_ms);
     CREATE TRIGGER IF NOT EXISTS room_rows_update AFTER UPDATE OF cells,recurrence,page_id ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=NEW.id; END;
     CREATE TRIGGER IF NOT EXISTS room_rows_insert AFTER INSERT ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=NEW.id; END;

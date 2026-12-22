@@ -201,7 +201,7 @@ export async function joinRoomCall(display: DisplayRow, input: unknown, lang: Lo
   const h = b.booking ? await held(b.booking, roomId) : await runningSlot(roomId, now).then((s) => (s ? held(s.id, roomId) : null));
   if (!h || h.slot.state !== "booked" || !h.booking.meeting_id) throw notAllowed();
   if (Number(h.slot.start_ms) > now) throw notStarted();
-  const holds = now < Number(h.slot.end_ms) && (h.slot.checkin_by === null || h.slot.checkin_at !== null || Number(h.slot.checkin_by) > now);
+  const holds = now < Number(h.slot.end_ms) && (h.slot.checkin_until === null || h.slot.checkin_at !== null || Number(h.slot.checkin_until) > now);
   const running = await runningCall({ kind: "meeting", id: h.booking.meeting_id });
   const existing = running ? await rowIn(running.id, roomId) : undefined;
   // Over, or given back: only a room already in its call stays a little.
@@ -224,7 +224,7 @@ export async function joinRoomCall(display: DisplayRow, input: unknown, lang: Lo
     else if (b.consent) await run("INSERT INTO call_room_consents(recording_id,room_id,agreed,at) VALUES(?,?,1,?) ON CONFLICT(recording_id,room_id) DO UPDATE SET agreed=1,at=excluded.at", recording.id, roomId, now);
   }
   // Somebody is there: that counts as the check-in.
-  if (h.slot.checkin_by !== null && h.slot.checkin_at === null) await roomAction(roomId, "checkin", { booking: h.slot.id }, { displayId: display.id, displayName: display.name }, now).catch(() => {});
+  if (h.slot.checkin_until !== null && h.slot.checkin_at === null) await roomAction(roomId, "checkin", { booking: h.slot.id }, { displayId: display.id, displayName: display.name }, now).catch(() => {});
   const room = await one<{ name: string }>("SELECT name FROM rooms WHERE id=?", roomId);
   // Another display of the room takes over from the one before, whose stream
   // notices it (callFollower).

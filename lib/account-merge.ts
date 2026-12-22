@@ -275,8 +275,6 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "sched_actions.created_by": "move",
   // Meeting rooms (#1472, lib/rooms/): who booked one.
   "room_bookings.organizer_id": "move",
-  // Until when somebody has to have checked in, not a person.
-  "room_slots.checkin_by": "none",
   "notifications.user_id": "move",
   // Who caused a notification: the merged account from now on.
   "notifications.actor_id": "move",
