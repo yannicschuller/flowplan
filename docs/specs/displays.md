@@ -62,11 +62,16 @@ optionally a room.
 ```json
 { "pairId": "uuid", "secret": "43 characters, base64url", "code": "K7QM2WPD",
   "url": "https://flowplan.example/#settings/displays/pair/K7QM2WPD",
-  "expiresAt": 1766300600000, "pollMs": 3000 }
+  "at": 1766300000000, "expiresAt": 1766300600000, "pollMs": 3000 }
 ```
 
 - `code`: 8 characters without 0, O, 1, I, L; shown as `K7QM 2WPD`. It lives
   10 minutes and works once. The QR code holds `url`.
+- `at` is the server's clock, so that the display can count down.
+- The same `deviceId` pairs again (after 401 or "Pair again"): an
+  administrator still confirms the code, with the display's previous entry
+  preselected, so name, room and playlist stay. Nothing is taken over without
+  that confirmation: a `deviceId` is no secret.
 - `secret` is never displayed or logged. It proves that the poller is the
   display that asked.
 - 10 pairings per address and hour (429 with `Retry-After`).
@@ -132,6 +137,9 @@ ETag, `If-None-Match` answers 304. Read at start, on `state` events, and every
 }
 ```
 
+- `version` rises only with a breaking change. An app that knows less than the
+  state's version keeps its last view and says that it needs an update.
+- `lang` is also the language of the display's own texts ("Free", "Busy").
 - `display.kind`: `room` (a TV in a room), `door` (next to a door), `wall`
   (signage). `appearance`: `dark` | `light` | `auto`.
 - `power`: the schedule, already evaluated. `on: false` means a black screen
@@ -142,7 +150,9 @@ ETag, `If-None-Match` answers 304. Read at start, on `state` events, and every
   `rev` changes with the content; same `rev`, no need to load. `seconds:
   null` uses `rotateSeconds`. One item does not rotate.
 - `message`: `{ "id", "text", "level": "info" | "urgent", "until" }`, a
-  message the administration sends to the screen, above everything.
+  message the administration sends to the screen. `urgent` fills the screen
+  above everything, also a black one; `info` is a banner over whatever is
+  shown, but not over a black screen.
 - `features`: what is allowed and available; false hides the buttons.
 
 **What is on screen, highest first:** `message` (urgent) → `call` the display
@@ -163,12 +173,12 @@ for 60 s: reconnect with growing pauses (1 s to 60 s, with jitter).
 | `present` | `{ "id", "index", "pointer"?: {"x","y"}, "zoom"?: {"x","y","scale"} }` | move at once (§7) |
 | `notes` | `{ "rev" }` | load the notes again (§9) |
 | `call` | `{ "callId", "type": "captions" \| "recording" \| "ended", … }` | §8 |
-| `identify` | `{}` | show the display's name large for 10 s |
+| `identify` | `{}` | show the display's name large for 10 s, also on a black screen |
 | `reload` | `{}` | forget all caches and start over |
 
 ### POST /api/display/heartbeat
 
-Every 60 s: `{ "appVersion", "osVersion", "showing": "item id or room|call|present|off", "uptime": 3600, "error": "last error code or null" }`
+Every 60 s: `{ "appVersion", "osVersion", "showing": "item id or room|call|present|share|message|welcome|off|starting", "uptime": 3600, "error": "last error code or null" }`
 → `{ "ok": true }`. The administration shows a display without contact for
 3 minutes as offline.
 
