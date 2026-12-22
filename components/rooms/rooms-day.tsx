@@ -1,0 +1,92 @@
+"use client";
+// "Räume" on the meetings page (#1472): one day, each room with the times it
+// is taken – not by whom or for what.
+import { useEffect, useState } from "react";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react";
+import type { RoomDay } from "@/lib/rooms/types";
+import { LOCALE_TAG } from "@/lib/locale-tag";
+import { addDays } from "@/lib/meeting-wizard";
+import { useT } from "../i18n";
+import { ListSkeleton } from "../skeleton";
+import { Modal, api, reportError } from "../ui";
+import { browserZone, formatDay, formatTime, localOf, zonedMs } from "../scheduling/meeting-format";
+import { roomDetails, seats } from "./room-data";
+import "@/app/rooms.css";
+
+// The bar shows the working day; the times beside it name all of them.
+const FROM = 7,
+  TO = 21;
+const HOUR = 3_600_000;
+
+export function RoomsDay({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
+  const t = useT();
+  const zone = browserZone();
+  const today = localOf(Date.now(), zone).slice(0, 10);
+  const [day, setDay] = useState(today);
+  const [rooms, setRooms] = useState<RoomDay[] | null>(null);
+  const start = zonedMs(`${day}T00:00`, zone),
+    end = zonedMs(`${addDays(day, 1)}T00:00`, zone);
+  useEffect(() => {
+    let on = true;
+    setRooms(null);
+    api<{ rooms: RoomDay[] }>(`/api/rooms/day?${new URLSearchParams({ workspace: workspaceId, from: String(start), to: String(end) })}`).then(
+      (answer) => on && setRooms(answer.rooms),
+      (e) => {
+        if (!on) return;
+        setRooms([]);
+        reportError(e);
+      },
+    );
+    return () => {
+      on = false;
+    };
+  }, [workspaceId, start, end]);
+  const open = zonedMs(`${day}T${String(FROM).padStart(2, "0")}:00`, zone);
+  const share = (ms: number) => `${Math.min(100, Math.max(0, ((ms - open) / ((TO - FROM) * HOUR)) * 100))}%`;
+  const time = (ms: number) => formatTime(ms, LOCALE_TAG);
+  return (
+    <Modal open onClose={onClose} title={t("Räume", "Rooms")} wide className="rooms-day">
+      <div className="rooms-day-bar">
+        <button type="button" className="icon-button" aria-label={t("Vorheriger Tag", "Previous day")} onClick={() => setDay(addDays(day, -1))}>
+          <CaretLeft size={16} aria-hidden />
+        </button>
+        <input className="input" type="date" value={day} aria-label={t("Tag", "Day")} onChange={(e) => e.target.value && setDay(e.target.value)} />
+        <button type="button" className="icon-button" aria-label={t("Nächster Tag", "Next day")} onClick={() => setDay(addDays(day, 1))}>
+          <CaretRight size={16} aria-hidden />
+        </button>
+        {day !== today && (
+          <button type="button" className="button compact" onClick={() => setDay(today)}>
+            {t("Heute", "Today")}
+          </button>
+        )}
+        <strong>{formatDay(start, LOCALE_TAG)}</strong>
+      </div>
+      {!rooms ? (
+        <ListSkeleton rows={3} />
+      ) : (
+        <ul className="rooms-day-list">
+          {rooms.map((r) => (
+            <li key={r.id}>
+              <div className="rooms-day-name">
+                <strong>{r.name}</strong>
+                <small>{[seats(t, r.capacity), roomDetails(t, r)].filter(Boolean).join(" · ")}</small>
+              </div>
+              <div className="rooms-day-times">
+                <div className="rooms-day-track" aria-hidden="true">
+                  {r.busy.map((b) => (
+                    <span key={b.start} style={{ insetInlineStart: share(b.start), insetInlineEnd: `calc(100% - ${share(b.end)})` }} />
+                  ))}
+                </div>
+                <small>
+                  {r.busy.length
+                    ? `${t("Belegt", "Taken||room")}: ${r.busy.map((b) => `${time(Math.max(b.start, start))} – ${time(Math.min(b.end, end))}`).join(", ")}`
+                    : t("Den ganzen Tag frei", "Free all day")}
+                </small>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Modal>
+  );
+}

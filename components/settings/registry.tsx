@@ -22,6 +22,7 @@ import {
   ListChecks,
   LinkSimple,
   LockKey,
+  MapPin,
   Megaphone,
   Microphone,
   PaintBrush,
@@ -89,6 +90,7 @@ const ExportSection = dynamic(() => loadView(() => import("./admin/export")), { 
 const MailSection = dynamic(() => loadView(() => import("./admin/mail")), { ssr: false, loading: Loading });
 const PushSection = dynamic(() => loadView(() => import("./admin/push")), { ssr: false, loading: Loading });
 const MessengersSection = dynamic(() => loadView(() => import("./admin/messengers")), { ssr: false, loading: Loading });
+const RoomsSection = dynamic(() => loadView(() => import("./admin/rooms")), { ssr: false, loading: Loading });
 const AdminAiSection = dynamic(() => loadView(() => import("./admin/ai")), { ssr: false, loading: Loading });
 const SecuritySection = dynamic(() => loadView(() => import("./admin/security")), { ssr: false, loading: Loading });
 const SecurityCenterSection = dynamic(() => loadView(() => import("./admin/security-center")), { ssr: false, loading: Loading });
@@ -119,6 +121,7 @@ export const ICONS: Record<string, Icon> = {
   ListChecks,
   LinkSimple,
   LockKey,
+  MapPin,
   Megaphone,
   Microphone,
   PaintBrush,
@@ -181,6 +184,7 @@ const ADMIN_COMPONENTS: Record<string, ComponentType> = {
   mail: MailSection,
   push: PushSection,
   messengers: MessengersSection,
+  rooms: RoomsSection,
   ai: AdminAiSection,
   security: SecuritySection,
   threats: SecurityCenterSection,

@@ -974,6 +974,19 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    id: "rooms",
+    area: "admin",
+    group: "services",
+    icon: "MapPin",
+    title: { de: "Räume", en: "Rooms" },
+    description: { de: "Besprechungsräume mit Ausstattung, wer sie bucht, Einchecken und spontane Buchungen am Display.", en: "Meeting rooms with their equipment, who books them, check-in and booking on the spot at the display." },
+    keywords: {
+      de: "räume raum besprechungsraum meetingraum konferenzraum buchen buchung ausstattung plätze einchecken check-in display belegt frei",
+      en: "rooms room meeting room conference room book booking equipment seats check in check-in display taken free",
+    },
+    entries: [{ title: { de: "Räume", en: "Rooms" }, anchor: "list" }],
+  },
+  {
     id: "ai",
     area: "admin",
     group: "services",

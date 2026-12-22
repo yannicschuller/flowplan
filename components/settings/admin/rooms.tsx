@@ -1,0 +1,245 @@
+"use client";
+// Administration → Räume (#1472, lib/rooms/admin.ts, /api/rooms/admin): the
+// instance's meeting rooms – name, seats, equipment, where they are, which
+// workspaces book them, the check-in and booking at the display.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowDown, ArrowUp, MapPin, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
+import type { AdminRoom } from "@/lib/rooms/types";
+import { useT } from "../../i18n";
+import { confirmDanger } from "../../confirm-dialog";
+import { equipmentLabel, roomDetails, seats } from "../../rooms/room-data";
+import { browserZone, timeZones } from "../../scheduling/meeting-format";
+import { Select } from "../../select";
+import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
+import { EmptyState, NumberField, SaveState, SettingGroup, useSaveState } from "../../settings-ui";
+import { Modal, api } from "../../ui";
+import { useAdmin } from "../admin-context";
+import { AdminLoading } from "../shell";
+import { AdminStatus, FixLink, useDocs } from "./parts";
+import "@/app/rooms.css";
+
+type Data = { rooms: AdminRoom[]; workspaces: { id: string; name: string }[]; equipment: string[] };
+type Draft = Omit<AdminRoom, "id" | "upcoming" | "source"> & { id: string | null };
+const MAX_MINUTES = [0, 15, 30, 60, 90, 120, 240];
+
+export default function RoomsSection() {
+  const t = useT();
+  const docs = useDocs();
+  const { onError } = useAdmin();
+  const errorRef = useRef(onError);
+  errorRef.current = onError;
+  const [data, setData] = useState<Data | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saveState, run] = useSaveState();
+  const load = useCallback(async () => {
+    try {
+      setData(await api<Data>("/api/rooms/admin"));
+    } catch (e) {
+      errorRef.current((e as Error).message);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  if (!data) return <AdminLoading />;
+  const post = (body: Record<string, unknown>) => run(async () => setData(await api<Data>("/api/rooms/admin", body)));
+  const add = () =>
+    setDraft({ id: null, name: "", capacity: 6, equipment: ["screen"], building: "", floor: "", allWorkspaces: true, workspaces: [], timeZone: browserZone(), checkin: false, checkinMin: 10, spontaneousMax: 60 });
+  const move = (index: number, by: number) => {
+    const ids = data.rooms.map((r) => r.id);
+    [ids[index], ids[index + by]] = [ids[index + by], ids[index]];
+    void post({ action: "order", ids });
+  };
+  const n = data.rooms.length;
+  return (
+    <>
+      <AdminStatus
+        items={[n ? { tone: "ok", label: n === 1 ? t("1 Raum", "1 room") : t(`${n} Räume`, `${n} rooms`) } : { tone: "off", label: t("Keine Räume", "No rooms") }]}
+        action={<FixLink href={docs("rooms")}>{t("Anleitung", "Guide")}</FixLink>}
+      >
+        {t("Mitglieder buchen Räume in Meetings und Kalendereinträgen. Jeder Raum ist zur selben Zeit nur einmal vergeben.", "Members book rooms in meetings and calendar records. Each room is given out only once at a time.")}
+      </AdminStatus>
+      <SettingGroup
+        id="list"
+        title={t("Räume", "Rooms")}
+        description={t("In dieser Reihenfolge stehen sie bei der Auswahl.", "They are offered in this order.")}
+        actions={
+          <>
+            <SaveState status={saveState} />
+            {n > 0 && (
+              <button type="button" className="button primary" onClick={add}>
+                <Plus size={16} aria-hidden /> {t("Raum hinzufügen", "Add a room")}
+              </button>
+            )}
+          </>
+        }
+      >
+        {n ? (
+          <ul className="ws-list" aria-label={t("Räume", "Rooms")}>
+            {data.rooms.map((r, i) => (
+              <li className="ws-item ws-item-inline" key={r.id}>
+                <span className="ws-item-icon" aria-hidden>
+                  <MapPin size={18} />
+                </span>
+                <div className="ws-item-text">
+                  <strong>{r.name}</strong>
+                  <small>{[seats(t, r.capacity), roomDetails(t, r), r.allWorkspaces ? "" : r.workspaces.length === 1 ? t("1 Arbeitsbereich", "1 workspace") : t(`${r.workspaces.length} Arbeitsbereiche`, `${r.workspaces.length} workspaces`)].filter(Boolean).join(" · ")}</small>
+                </div>
+                <div className="ws-item-controls">
+                  <button type="button" className="icon-button" disabled={i === 0} aria-label={t(`${r.name} nach oben`, `Move ${r.name} up`)} onClick={() => move(i, -1)}>
+                    <ArrowUp size={16} aria-hidden />
+                  </button>
+                  <button type="button" className="icon-button" disabled={i === n - 1} aria-label={t(`${r.name} nach unten`, `Move ${r.name} down`)} onClick={() => move(i, 1)}>
+                    <ArrowDown size={16} aria-hidden />
+                  </button>
+                  <button type="button" className="icon-button" aria-label={t(`${r.name} bearbeiten`, `Edit ${r.name}`)} onClick={() => setDraft(r)}>
+                    <PencilSimple size={16} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-button ws-danger-icon"
+                    aria-label={t(`${r.name} löschen`, `Delete ${r.name}`)}
+                    onClick={async () => {
+                      const text = r.upcoming
+                        ? t(`Kommende Buchungen: ${r.upcoming}. Die Termine bleiben ohne Raum bestehen, wer sie organisiert, bekommt eine Nachricht.`, `Upcoming bookings: ${r.upcoming}. The events stay without a room, their organizers are told.`)
+                        : t("Der Raum hat keine kommenden Buchungen.", "The room has no upcoming bookings.");
+                      if (await confirmDanger(text, t("Raum löschen", "Delete room"))) void post({ action: "delete", id: r.id });
+                    }}
+                  >
+                    <Trash size={16} aria-hidden />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            icon={<MapPin size={32} aria-hidden />}
+            title={t("Noch keine Räume", "No rooms yet")}
+            action={
+              <button type="button" className="button primary" onClick={add}>
+                <Plus size={16} aria-hidden /> {t("Raum hinzufügen", "Add a room")}
+              </button>
+            }
+          >
+            {t("Sobald es einen Raum gibt, erscheint die Auswahl in Meetings und Kalendereinträgen.", "Once there is a room, it can be chosen in meetings and calendar records.")}
+          </EmptyState>
+        )}
+      </SettingGroup>
+      {draft && (
+        <RoomDialog
+          draft={draft}
+          data={data}
+          onClose={() => setDraft(null)}
+          onSave={async ({ id, ...room }) => {
+            setData(await api<Data>("/api/rooms/admin", id ? { action: "update", id, room } : { action: "create", room }));
+            setDraft(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data; onClose: () => void; onSave: (draft: Draft) => Promise<void> }) {
+  const t = useT();
+  const [d, setD] = useState(draft);
+  const [own, setOwn] = useState(draft.equipment.filter((e) => !data.equipment.includes(e)).join(", "));
+  const [status, run] = useSaveState();
+  const change = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
+  const toggle = (list: string[], item: string, on: boolean) => (on ? [...list, item] : list.filter((x) => x !== item));
+  const valid = d.name.trim() && d.capacity >= 1 && (d.allWorkspaces || d.workspaces.length > 0);
+  const save = () =>
+    void run(async () => {
+      const words = own.split(",").map((w) => w.trim()).filter(Boolean);
+      await onSave({ ...d, name: d.name.trim(), equipment: [...data.equipment.filter((e) => d.equipment.includes(e)), ...words] });
+    });
+  return (
+    <Modal open onClose={onClose} title={d.id ? t("Raum bearbeiten", "Edit room") : t("Raum hinzufügen", "Add a room")} className="room-dialog">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (valid) save();
+        }}
+      >
+        <SettingsGroup title={t("Raum", "Room")}>
+          <SettingsRow label={t("Name", "Name")} htmlFor="room-name">
+            <input id="room-name" className="input" value={d.name} maxLength={80} required autoFocus onChange={(e) => change({ name: e.target.value })} />
+          </SettingsRow>
+          <SettingsRow label={t("Plätze", "Seats")} htmlFor="room-capacity">
+            <NumberField id="room-capacity" label={t("Plätze", "Seats")} value={d.capacity} min={1} max={10000} required onChange={(v) => change({ capacity: v ?? 0 })} />
+          </SettingsRow>
+          <SettingsRow label={t("Gebäude", "Building")} htmlFor="room-building">
+            <input id="room-building" className="input" value={d.building} maxLength={80} onChange={(e) => change({ building: e.target.value })} />
+          </SettingsRow>
+          <SettingsRow label={t("Stockwerk", "Floor")} htmlFor="room-floor">
+            <input id="room-floor" className="input" value={d.floor} maxLength={80} onChange={(e) => change({ floor: e.target.value })} />
+          </SettingsRow>
+          <SettingsRow label={t("Zeitzone", "Time zone")} hint={t("Wo der Raum ist: danach endet sein Tag am Display.", "Where the room is: its day on the display ends by it.")}>
+            <Select value={d.timeZone} aria-label={t("Zeitzone", "Time zone")} onChange={(e) => change({ timeZone: e.target.value })}>
+              {[...new Set([d.timeZone, ...timeZones()])].map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </Select>
+          </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup title={t("Ausstattung", "Equipment")} labelled>
+          <SettingsBlock className="room-equipment">
+            {data.equipment.map((e) => (
+              <label key={e} className="room-check">
+                <input type="checkbox" checked={d.equipment.includes(e)} onChange={(x) => change({ equipment: toggle(d.equipment, e, x.target.checked) })} />
+                {equipmentLabel(t, e)}
+              </label>
+            ))}
+          </SettingsBlock>
+          <SettingsRow label={t("Weiteres", "Anything else")} hint={t("Mit Komma getrennt.", "Separated by commas.")} htmlFor="room-own">
+            <input id="room-own" className="input" value={own} maxLength={400} onChange={(e) => setOwn(e.target.value)} />
+          </SettingsRow>
+        </SettingsGroup>
+        <SettingsGroup title={t("Buchen", "Booking")} labelled>
+          <SettingsToggle label={t("Alle Arbeitsbereiche dürfen buchen", "Every workspace may book it")} checked={d.allWorkspaces} onChange={(allWorkspaces) => change({ allWorkspaces })} />
+          {!d.allWorkspaces && (
+            <SettingsBlock className="room-workspaces">
+              {data.workspaces.map((w) => (
+                <label key={w.id} className="room-check">
+                  <input type="checkbox" checked={d.workspaces.includes(w.id)} onChange={(x) => change({ workspaces: toggle(d.workspaces, w.id, x.target.checked) })} />
+                  {w.name}
+                </label>
+              ))}
+            </SettingsBlock>
+          )}
+          <SettingsToggle
+            label={t("Einchecken nötig", "Check-in required")}
+            hint={t("Checkt niemand ein, wird der Raum wieder frei. Der Termin bleibt.", "If nobody checks in, the room is released. The event stays.")}
+            checked={d.checkin}
+            onChange={(checkin) => change({ checkin })}
+          />
+          {d.checkin && (
+            <SettingsRow label={t("Zeit zum Einchecken", "Time to check in")} htmlFor="room-checkin">
+              <NumberField id="room-checkin" label={t("Zeit zum Einchecken", "Time to check in")} unit={t("Min.", "min")} value={d.checkinMin} min={5} max={60} required onChange={(v) => change({ checkinMin: v ?? 10 })} />
+            </SettingsRow>
+          )}
+          <SettingsRow label={t("Spontan am Display buchen", "Book on the spot at the display")}>
+            <Select value={d.spontaneousMax} aria-label={t("Spontan am Display buchen", "Book on the spot at the display")} onChange={(e) => change({ spontaneousMax: Number(e.target.value) })}>
+              {[...new Set([...MAX_MINUTES, d.spontaneousMax])].sort((a, b) => a - b).map((m) => (
+                <option key={m} value={m}>
+                  {m ? t(`Höchstens ${m} Minuten`, `At most ${m} minutes`) : t("Nicht erlaubt", "Not allowed")}
+                </option>
+              ))}
+            </Select>
+          </SettingsRow>
+        </SettingsGroup>
+        <DialogFooter text={<SaveState status={status} />}>
+          <button type="button" className="button" onClick={onClose}>
+            {t("Abbrechen", "Cancel")}
+          </button>
+          <button type="submit" className="button primary" disabled={!valid || status.state === "saving"}>
+            {t("Speichern", "Save")}
+          </button>
+        </DialogFooter>
+      </form>
+    </Modal>
+  );
+}

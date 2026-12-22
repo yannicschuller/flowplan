@@ -3788,7 +3788,7 @@ CommandChatReceiptsResult = TypedDict("CommandChatReceiptsResult", {
     "receipts": Required[bool],
 }, total=False)
 
-# Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). Returns the meeting as `GET /api/scheduling/meeting` shows it.
+# Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). `room`: a meeting room for its times (since 0.16.0, `GET /api/rooms`; 409 when it is taken, as `POST /api/rooms/booking`). Returns the meeting as `GET /api/scheduling/meeting` shows it.
 CommandSchedulingCreate = TypedDict("CommandSchedulingCreate", {
     "action": Required[Literal["scheduling.create"]],
     "workspaceId": Required[str],
@@ -3805,16 +3805,18 @@ CommandSchedulingCreate = TypedDict("CommandSchedulingCreate", {
     "poll": list[str],
     "calendar": dict[str, Any],
     "guestLink": bool,
+    "room": Optional[dict[str, Any]],
 }, total=False)
 
 CommandSchedulingCreateResult = TypedDict("CommandSchedulingCreateResult", {
     "id": Required[str],
 }, total=False)
 
-# Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working.
+# Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working. `room` (since 0.16.0): another meeting room, null gives it back; left out, the booking follows a new time – 409 when the room is taken then.
 CommandSchedulingUpdate = TypedDict("CommandSchedulingUpdate", {
     "action": Required[Literal["scheduling.update"]],
     "meetingId": Required[str],
+    "room": Optional[dict[str, Any]],
     "title": str,
     "agenda": str,
     "start": str,
@@ -4081,6 +4083,21 @@ ChatTypingQuery = TypedDict("ChatTypingQuery", {
 
 ChatScheduledQuery = TypedDict("ChatScheduledQuery", {
     "channel": Required[str],  # Conversation ID
+}, total=False)
+
+RoomsQuery = TypedDict("RoomsQuery", {
+    "workspace": Required[str],  # Workspace ID
+}, total=False)
+
+RoomDayQuery = TypedDict("RoomDayQuery", {
+    "workspace": Required[str],  # Workspace ID
+    "from": Required[int],  # Start (epoch ms)
+    "to": Required[int],  # End (epoch ms)
+}, total=False)
+
+RecordRoomQuery = TypedDict("RecordRoomQuery", {
+    "page": Required[str],  # Database ID
+    "row": Required[str],  # Record ID
 }, total=False)
 
 SchedulingMeetingsQuery = TypedDict("SchedulingMeetingsQuery", {
@@ -5036,6 +5053,30 @@ class FlowplanClient:
     def chat_scheduled(self, query: "ChatScheduledQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Your chat messages sent later — Your messages waiting in a conversation (`chat.schedule`), the next first. Answered with `Cache-Control: no-store`. (GET /api/chat/scheduled)"""
         return self._json("GET", "/api/chat/scheduled", query=dict(query) if query else None, headers=headers)
+
+    def rooms(self, query: "RoomsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Meeting rooms a workspace may book — Since 0.16.0. Name, capacity, equipment, building and floor. Full members only. Answered with `Cache-Control: no-store`. (GET /api/rooms)"""
+        return self._json("GET", "/api/rooms", query=dict(query) if query else None, headers=headers)
+
+    def room_day(self, query: "RoomDayQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """When the rooms are taken — Since 0.16.0. Taken times (epoch ms) per room, never who has it or what for; at most two days. Answered with `Cache-Control: no-store`. (GET /api/rooms/day)"""
+        return self._json("GET", "/api/rooms/day", query=dict(query) if query else None, headers=headers)
+
+    def rooms_available(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Which rooms are free for an event — Since 0.16.0. Changes nothing. For times (`start` local, `timeZone`, `duration` minutes, optional `rule`; `meetingId`: that meeting's own times do not count) or a calendar's record (`pageId`, `rowId`, `viewId`, `timeZone`). Per room `times`, how many are `taken` within a year, and the first taken blocks. (POST /api/rooms/available)"""
+        return self._json("POST", "/api/rooms/available", json_body=body, headers=headers)
+
+    def record_room(self, query: "RecordRoomQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The meeting room of a calendar's record — Since 0.16.0. `room` or null; `meetingId` when the record belongs to a scheduled meeting, whose room it shows. Answered with `Cache-Control: no-store`. (GET /api/rooms/booking)"""
+        return self._json("GET", "/api/rooms/booking", query=dict(query) if query else None, headers=headers)
+
+    def book_record_room(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Book a meeting room for a calendar's record — Since 0.16.0. `room: null` gives it back. The booking follows the record's date, repeating entries included. 409 `conflict` when somebody else has the room then; `skipTaken` books a series' free times only. `show`: title and organizer on the room's display, only the organizer may switch it on. (POST /api/rooms/booking)"""
+        return self._json("POST", "/api/rooms/booking", json_body=body, headers=headers)
+
+    def room_check_in(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Check in to a booked room — Since 0.16.0. `id`: `room.checkin.id` of the meeting or record, from 10 minutes before the start. 409 `not_now` otherwise. (POST /api/rooms/checkin)"""
+        return self._json("POST", "/api/rooms/checkin", json_body=body, headers=headers)
 
     def scheduling_meetings(self, query: "SchedulingMeetingsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Scheduled meetings of a workspace — The meetings you organise, are invited to or moderate, one item per occurrence in [`from`, `to`) (epoch ms, at most 400 days), and polls still running. Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/meetings)"""

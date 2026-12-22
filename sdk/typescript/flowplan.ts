@@ -6154,7 +6154,7 @@ export type CommandChatReceiptsResult = {
   receipts: boolean;
 };
 
-/** Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). Returns the meeting as `GET /api/scheduling/meeting` shows it. */
+/** Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). `room`: a meeting room for its times (since 0.16.0, `GET /api/rooms`; 409 when it is taken, as `POST /api/rooms/booking`). Returns the meeting as `GET /api/scheduling/meeting` shows it. */
 export type CommandSchedulingCreate = {
   action: "scheduling.create";
   workspaceId: string;
@@ -6183,6 +6183,11 @@ export type CommandSchedulingCreate = {
     viewId: string;
   };
   guestLink?: boolean;
+  room?: {
+    id: string;
+    show?: boolean;
+    skipTaken?: boolean;
+  } | null;
 };
 
 export type CommandSchedulingCreateResult = {
@@ -6190,10 +6195,15 @@ export type CommandSchedulingCreateResult = {
   [key: string]: unknown;
 };
 
-/** Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working. */
+/** Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working. `room` (since 0.16.0): another meeting room, null gives it back; left out, the booking follows a new time – 409 when the room is taken then. */
 export type CommandSchedulingUpdate = {
   action: "scheduling.update";
   meetingId: string;
+  room?: {
+    id: string;
+    show?: boolean;
+    skipTaken?: boolean;
+  } | null;
   title?: string;
   agenda?: string;
   start?: string;
@@ -6656,6 +6666,62 @@ export class FlowplanClient {
   /** Your chat messages sent later — Your messages waiting in a conversation (`chat.schedule`), the next first. Answered with `Cache-Control: no-store`. (GET /api/chat/scheduled) */
   async chatScheduled(query: { channel: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/chat/scheduled`, { query }, options);
+  }
+
+  /** Meeting rooms a workspace may book — Since 0.16.0. Name, capacity, equipment, building and floor. Full members only. Answered with `Cache-Control: no-store`. (GET /api/rooms) */
+  async rooms(query: { workspace: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/rooms`, { query }, options);
+  }
+
+  /** When the rooms are taken — Since 0.16.0. Taken times (epoch ms) per room, never who has it or what for; at most two days. Answered with `Cache-Control: no-store`. (GET /api/rooms/day) */
+  async roomDay(query: { workspace: string; from: number; to: number }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/rooms/day`, { query }, options);
+  }
+
+  /** Which rooms are free for an event — Since 0.16.0. Changes nothing. For times (`start` local, `timeZone`, `duration` minutes, optional `rule`; `meetingId`: that meeting's own times do not count) or a calendar's record (`pageId`, `rowId`, `viewId`, `timeZone`). Per room `times`, how many are `taken` within a year, and the first taken blocks. (POST /api/rooms/available) */
+  async roomsAvailable(body: {
+    workspaceId: string;
+    timeZone: string;
+    start?: string;
+    duration?: number;
+    rule?: Record<string, unknown> | null;
+    meetingId?: string;
+    pageId?: string;
+    rowId?: string;
+    viewId?: string;
+  }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/rooms/available`, { json: body }, options);
+  }
+
+  /** The meeting room of a calendar's record — Since 0.16.0. `room` or null; `meetingId` when the record belongs to a scheduled meeting, whose room it shows. Answered with `Cache-Control: no-store`. (GET /api/rooms/booking) */
+  async recordRoom(query: { page: string; row: string }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("GET", `/api/rooms/booking`, { query }, options);
+  }
+
+  /** Book a meeting room for a calendar's record — Since 0.16.0. `room: null` gives it back. The booking follows the record's date, repeating entries included. 409 `conflict` when somebody else has the room then; `skipTaken` books a series' free times only. `show`: title and organizer on the room's display, only the organizer may switch it on. (POST /api/rooms/booking) */
+  async bookRecordRoom(body: {
+    pageId: string;
+    rowId: string;
+    viewId?: string | null;
+    timeZone: string;
+    room: {
+      id?: string;
+      show?: boolean;
+      skipTaken?: boolean;
+    } | null;
+  }, options?: RequestOptions): Promise<Record<string, unknown>> {
+    return this.json<Record<string, unknown>>("POST", `/api/rooms/booking`, { json: body }, options);
+  }
+
+  /** Check in to a booked room — Since 0.16.0. `id`: `room.checkin.id` of the meeting or record, from 10 minutes before the start. 409 `not_now` otherwise. (POST /api/rooms/checkin) */
+  async roomCheckIn(body: {
+    id: string;
+  }, options?: RequestOptions): Promise<{
+    ok?: boolean;
+  }> {
+    return this.json<{
+    ok?: boolean;
+  }>("POST", `/api/rooms/checkin`, { json: body }, options);
   }
 
   /** Scheduled meetings of a workspace — The meetings you organise, are invited to or moderate, one item per occurrence in [`from`, `to`) (epoch ms, at most 400 days), and polls still running. Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/meetings) */
