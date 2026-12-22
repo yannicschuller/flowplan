@@ -28,7 +28,7 @@ Optional AI for writing, summaries, questions to your workspace and databases �
 | **Anthropic** (Claude) | yes, to Anthropic | `https://api.anthropic.com` |
 | **Google Gemini** | yes, to Google | `https://generativelanguage.googleapis.com` |
 
-You enter the model freely – any model ID the provider knows. **Fetch models** next to the model field asks the provider for its models, with the values currently in the form – saved or not; without a typed key Flowplan uses the saved one, but only for exactly the same provider and address. The list can be searched (arrow keys, <kbd>Enter</kbd>, <kbd>Esc</kbd>); picking a model puts it in the field, which stays free text. This works for the instance provider and for your own. {since=0.9.7} **Test connection** checks address, key and model with a short request.
+You enter the model freely – any model ID the provider knows. **Fetch models** next to the model field asks the provider for its models, also before you save; without a typed key Flowplan uses the saved one, but only for exactly the same provider and address. The list can be searched (arrow keys, <kbd>Enter</kbd>, <kbd>Esc</kbd>); picking a model puts it in the field, which stays free text. This works for the instance provider and for your own. {since=0.9.7} **Test connection** checks address, key and model with a short request.
 
 {since=0.14.2} **OpenAI-compatible** providers also have an optional **Reasoning effort** (`reasoning_effort`, e.g. `none` or `low`), sent with every request – in chat, workflows and actions. Empty: not sent. Values depend on provider and model.
 
@@ -138,6 +138,7 @@ Under **Settings → AI**:
 - **Use AI features:** switch AI off for yourself entirely – or single features.
 - **On this device:** whether the device's model is available here and whether Flowplan should use it – **When possible (default)**, **Only without AI on the server** or **Off** ([on-device AI](#on-device-ai-apple)).
 - **Set up own provider** (if administrators allow it): provider, address, model and your key. Your own providers need public `https` addresses. If there is an instance provider too, choose under **Which provider to use** between **The instance's** and **My own**.
+- **My instructions** ([details](/ai-writing#custom-instructions)). {since=0.16.0}
 
 **Model:** below **Provider in use** you see the model that works for you. If the administrators set it for you or your group, it says **Set by the administration** ([model per person and group](/ai-quotas#model-per-person-and-group)). {since=0.11.0}
 

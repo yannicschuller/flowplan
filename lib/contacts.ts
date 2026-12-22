@@ -16,6 +16,7 @@
 //   the directory's values: those properties are read-only here.
 import { escapeInline, toPlain } from "./inline-markdown";
 import { escapeFormattedCells } from "./formatted-text";
+import { batchFact, inBatch } from "./batch-facts";
 import { all, one, run } from "./db";
 import { HttpError } from "./auth";
 import { ct } from "./content-locale";
@@ -225,6 +226,8 @@ export async function contactsPageData(pageId: string) {
 // Refuses changes to properties the directory keeps (records linked to an
 // LDAP entry). The sync itself writes without this check.
 export async function assertContactWritable(pageId: string, rowId: string, before: Cells, after: Cells) {
+  // A batch asks once whether the database has any (lib/batch-facts.ts).
+  if (inBatch() && !(await batchFact(`ldap-links:${pageId}`, () => one("SELECT 1 FROM contact_ldap_links WHERE page_id=? LIMIT 1", pageId)))) return;
   const link = await one<{ row_id: string }>("SELECT row_id FROM contact_ldap_links WHERE row_id=? AND page_id=?", rowId, pageId);
   if (!link) return;
   const source = await one<{ fields: string }>("SELECT fields FROM contact_ldap_sources WHERE page_id=?", pageId);

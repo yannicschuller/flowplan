@@ -16,6 +16,7 @@ import { redactSecrets } from "./redact";
 import { resolveAi } from "./resolve";
 import { takeAiSlot } from "./concurrency";
 import { recordQuotaUsage, requireQuota } from "./quota";
+import { aiInstructionsFor, withInstructions } from "./instructions";
 
 export const AI_LIMITS = {
   maxMessages: 100,
@@ -89,7 +90,11 @@ export async function requireAi(user: Identity, feature: AiFeature, options: AiR
 // The answer as it arrives. Every check happens before the first request.
 export async function* aiStream(user: Identity, feature: AiFeature, raw: AiRunInput, options: AiRunOptions = {}): AsyncGenerator<string> {
   const resolved = await requireAi(user, feature, options);
-  const input = inputSchema.parse(raw);
+  const parsed = inputSchema.parse(raw);
+  // Custom instructions (#1457, lib/ai/instructions.ts) after the feature's
+  // own system prompt: the administration's with the instance's provider
+  // only, the person's own with any.
+  const input = { ...parsed, system: withInstructions(parsed.system, await aiInstructionsFor(user.id, resolved.source)) };
   const size = (input.system?.length || 0) + input.messages.reduce((sum, m) => sum + m.content.length, 0);
   if (size > AI_LIMITS.maxPromptChars) throw new HttpError(413, "Der Text für die KI ist zu lang.");
   if (input.messages.reduce((n, m) => n + (m.images?.length || 0), 0) > AI_LIMITS.images) throw new HttpError(413, "Zu viele Bilder für die KI.");

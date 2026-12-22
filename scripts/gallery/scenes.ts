@@ -1887,6 +1887,54 @@ const pages: Scene[] = [
       await waitDialog(page, `Members of “${name}”`);
     },
   },
+  // Custom instructions (#1457): the administration's field with a local
+  // provider, and a person's "My instructions" – the server's own answers
+  // with AI on and the texts filled in (nothing is saved).
+  {
+    id: "admin-ai-instructions",
+    group: "Admin",
+    title: "AI: custom instructions",
+    covers: ["components/ai-settings.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/ai/admin",
+        async (route) => {
+          const response = await route.fetch();
+          const d = await response.json();
+          d.settings = {
+            ...d.settings,
+            enabled: true,
+            provider: { kind: "openai", baseUrl: "http://lemonade.lan:8000/api/v1", model: "local-model", embeddingModel: "" },
+            instructions: "Always write European Portuguese (PT-PT): “ficheiro”, not “arquivo”; “palavra-passe”, not “senha”; “estar a + infinitivo” instead of gerunds.",
+          };
+          await route.fulfill({ response, json: d });
+        },
+      );
+      await ctx.open("#settings/instance/ai/ai-instructions");
+      await page.locator("#ai-instructions-text").waitFor();
+    },
+  },
+  {
+    id: "settings-ai-instructions",
+    group: "Settings",
+    title: "AI: my instructions",
+    covers: ["components/ai-settings.tsx"],
+    steps: async (page, ctx) => {
+      await page.route(
+        (url) => url.pathname === "/api/ai/settings",
+        async (route) => {
+          const response = await route.fetch();
+          const d = await response.json();
+          d.instance = { ...d.instance, enabled: true, provider: true, instructions: true };
+          d.settings = { ...d.settings, enabled: true, instructions: "Use British spelling and keep sentences short." };
+          d.status = { ...d.status, enabled: true, provider: { kind: "ollama", model: "local-model", host: "ollama", source: "instance", local: true } };
+          await route.fulfill({ response, json: d });
+        },
+      );
+      await ctx.open("#settings/ai");
+      await page.locator("#ai-my-instructions-text").scrollIntoViewIfNeeded();
+    },
+  },
   // Push: rotating the relay's signing key, with or without a transition.
   {
     id: "admin-push-rotate",
@@ -2022,7 +2070,7 @@ const pages: Scene[] = [
     },
   },
   { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["components/tag-view.tsx"] },
-  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/user/tiles.ts", "components/settings.tsx"] },
+  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/user/tiles.ts", "components/settings.tsx", "components/settings/registry.tsx", "components/settings/user-context.tsx", "components/settings/admin-context.tsx"] },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
   // The setup wizards of the settings (step dialog): SSO / directory,
@@ -2124,7 +2172,7 @@ const pages: Scene[] = [
     (s): Scene => ({
       ...s,
       group: "Admin",
-      covers: ["components/settings/admin/monitoring-overview.tsx"],
+      covers: ["components/settings/admin/monitoring-overview.tsx", "components/settings/admin/use-live.ts"],
       steps: async (page, ctx) => {
         await busyMonitoring(page);
         await ctx.open("#settings/instance/monitoring");
@@ -6131,7 +6179,9 @@ const SECTION_COVERS: Record<string, string[]> = {
   "admin-monitoring": ["components/settings/admin/monitoring-errors.tsx", "app/admin-monitoring.css"],
   "admin-general": ["components/settings/admin/branding.tsx"],
   "admin-extensions": ["components/settings/admin/flowlets.tsx"],
-  "admin-users": ["app/admin-users.css"],
+  "admin-users": ["app/admin-users.css", "components/settings/admin-context.tsx"],
+  "admin-signin": ["components/settings/admin/signin.tsx"],
+  "admin-audit": ["components/settings/admin/audit.tsx"],
   "admin-ai": ["components/ai-settings.tsx"],
   "settings-security": ["components/settings/user/security.tsx"],
   "settings-tags": ["components/settings/user/tags.tsx"],
@@ -6142,7 +6192,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-usage": ["components/settings/user/usage.tsx", "components/settings/previews.tsx"],
   "settings-api": ["components/integration-settings.tsx"],
   "settings-features": ["components/settings/user/feature-modules.tsx"],
-  "settings-account": ["components/settings/user/account.tsx"],
+  "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx"],
   "settings-connections": ["components/settings/user/connections.tsx"],
 };
