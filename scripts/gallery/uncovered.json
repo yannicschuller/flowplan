@@ -16,7 +16,6 @@
     "components/database-sprints.tsx",
     "components/database-timeline.tsx",
     "components/dead-man-switch.tsx",
-    "components/emergency-access.tsx",
     "components/expand-viewer.tsx",
     "components/file-page-uploads.tsx",
     "components/focus-bar.tsx",

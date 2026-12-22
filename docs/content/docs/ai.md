@@ -28,7 +28,7 @@ Optionale KI für Texte, Zusammenfassungen, Fragen an den Arbeitsbereich und Dat
 | **Anthropic** (Claude) | ja, an Anthropic | `https://api.anthropic.com` |
 | **Google Gemini** | ja, an Google | `https://generativelanguage.googleapis.com` |
 
-Das Modell trägst du frei ein – jede Modell-ID, die der Anbieter kennt. **Modelle abrufen** neben dem Modellfeld fragt den Anbieter nach seinen Modellen, mit den Werten, die gerade im Formular stehen – auch ungespeichert; ohne eingetippten Schlüssel nimmt Flowplan den gespeicherten, aber nur für genau denselben Anbieter und dieselbe Adresse. Die Liste lässt sich durchsuchen (Pfeiltasten, <kbd>Enter</kbd>, <kbd>Esc</kbd>); ein gewähltes Modell landet im Feld, das weiter frei bearbeitbar bleibt. Das geht für den Anbieter der Instanz und für deinen eigenen. {since=0.9.7} **Verbindung testen** prüft Adresse, Schlüssel und Modell mit einer kurzen Anfrage.
+Das Modell trägst du frei ein – jede Modell-ID, die der Anbieter kennt. **Modelle abrufen** neben dem Modellfeld fragt den Anbieter nach seinen Modellen, auch vor dem Speichern; ohne eingetippten Schlüssel nimmt Flowplan den gespeicherten, aber nur für genau denselben Anbieter und dieselbe Adresse. Die Liste lässt sich durchsuchen (Pfeiltasten, <kbd>Enter</kbd>, <kbd>Esc</kbd>); ein gewähltes Modell landet im Feld, das weiter frei bearbeitbar bleibt. Das geht für den Anbieter der Instanz und für deinen eigenen. {since=0.9.7} **Verbindung testen** prüft Adresse, Schlüssel und Modell mit einer kurzen Anfrage.
 
 {since=0.14.2} **OpenAI-kompatible** Anbieter haben zusätzlich einen optionalen **Denkaufwand** (`reasoning_effort`, z. B. `none` oder `low`), der mit jeder Anfrage mitgeht – im Chat, in Workflows und Aktionen. Leer: wird nicht gesendet. Welche Werte gelten, hängt von Anbieter und Modell ab.
 
@@ -138,6 +138,7 @@ Unter **Einstellungen → KI**:
 - **KI-Funktionen verwenden:** KI für dich ganz ausschalten – oder einzelne Funktionen.
 - **Auf diesem Gerät:** ob das Modell des Geräts hier verfügbar ist und ob Flowplan es nutzen soll – **Wenn möglich (Standard)**, **Nur ohne KI auf dem Server** oder **Aus** ([KI auf dem Gerät](#ki-auf-dem-geraet-apple)).
 - **Eigenen Anbieter einrichten** (wenn die Administration es erlaubt): Anbieter, Adresse, Modell und dein Schlüssel. Eigene Anbieter müssen öffentliche `https`-Adressen haben. Gibt es auch einen Anbieter der Instanz, wählst du unter **Welchen Anbieter verwenden** zwischen **Den der Instanz** und **Meinen eigenen**.
+- **Meine Anweisungen** ([Details](/ai-writing#eigene-anweisungen)). {since=0.16.0}
 
 **Modell:** Unter **Verwendeter Anbieter** steht das Modell, das für dich arbeitet. Hat die Administration es für dich oder deine Gruppe festgelegt, steht dort **Von der Administration festgelegt** ([Modell je Person und Gruppe](/ai-quotas#modell-je-person-und-gruppe)). {since=0.11.0}
 
