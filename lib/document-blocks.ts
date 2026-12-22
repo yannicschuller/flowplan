@@ -1,4 +1,4 @@
-import { tr } from "./locale-tag";
+import { PAGE_LOCALE, tr } from "./locale-tag";
 import { Fragment, Slice, type Node, type NodeType } from "@tiptap/pm/model";
 import {
   NodeSelection,
@@ -74,7 +74,7 @@ function textOf(node: Node) {
 // is shared – callers copy before they change it.
 const listed = new WeakMap<Node, { lang: string; blocks: DocumentBlock[] }>();
 export function documentBlocks(doc: Node): DocumentBlock[] {
-  const lang = tr("de", "en");
+  const lang = PAGE_LOCALE;
   const known = listed.get(doc);
   if (known?.lang === lang) return known.blocks;
   const blocks = collectBlocks(doc);

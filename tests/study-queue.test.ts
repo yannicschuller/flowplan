@@ -50,6 +50,16 @@ test("learning cards: due within 20 minutes now, later ones counted and announce
   assert.equal(waiting.nextDue, late.memory!.due);
 });
 
+test("a learning step across the end of the study day stays in the session", () => {
+  const late = dayEnd - 5 * 60_000;
+  const again = card("again", memory(1, late + 10 * 60_000));
+  const tomorrow = card("tomorrow", memory(1, late + 2 * 3_600_000));
+  const review = card("review", memory(2, late + 10 * 60_000, "2026-11-19"));
+  const q = buildQueue(input([again, tomorrow, review], { now: late }));
+  assert.deepEqual(q.learning.map((c) => c.rowId), ["again"]);
+  assert.deepEqual(q.counts, { new: 0, learning: 1, review: 0 });
+});
+
 test("siblings wait for the next day; never two cards of a record in one batch", () => {
   const cards = [card("a", null, "", 1), card("a", null, "r", 1), card("b", memory(2, now, "2026-11-18")), card("b", null, "r", 2), card("c", null, "", 3)];
   const q = buildQueue(input(cards, { studiedRows: new Set(["c"]) }));

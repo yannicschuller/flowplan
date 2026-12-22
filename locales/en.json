@@ -6470,7 +6470,6 @@
   "Empty: people may name any public server for Gotify, ntfy, Matrix and own Telegram bots. Otherwise only these hosts, one per line (*.example.org for subdomains); api.telegram.org and ntfy.sh always work.": "Empty: people may name any public server for Gotify, ntfy, Matrix and own Telegram bots. Otherwise only these hosts, one per line (*.example.org for subdomains); api.telegram.org and ntfy.sh always work.",
   "Empty: the address": "Empty: the address",
   "empty(value)": "empty(value)",
-  "en": "en",
   "Enable form": "Enable form",
   "Enable push": "Enable push",
   "enabled": "enabled",
