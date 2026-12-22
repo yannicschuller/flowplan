@@ -20,6 +20,7 @@ import { lockedNotification } from "./journal-extras";
 import { openSecret } from "./secret-box";
 import { notePushResult, type PushResult } from "./metrics";
 import { NOTIFICATION_CATEGORIES, notificationCategory, openApprovalOf, type NotificationCategory } from "./notification-targets";
+import { pushGroup } from "./push-group";
 import { encryptForDevice, plaintextJson, pushContent, relayConfig, relayTokenAad, sendBatched, sendToRelay, type RelayCategory, type RelayMessage, type RelayResult, type RelaySender } from "./push-relay";
 import { forEachAsync } from "./each-async";
 import { workersPaused } from "./instance-read-only";
@@ -413,7 +414,7 @@ export async function flushPushQueue(
       // The app registered with the relay: end-to-end encrypted through it.
       if (relay.enabled && job.device_id && job.relay_token && job.public_key) {
         try {
-          viaRelay.push({ job, message: await relayAlert(job, relay.instance) });
+          viaRelay.push({ job, message: await relayAlert(job, relay.instance, page?.workspace_id) });
         } catch {
           // The sealed token or the key does not open any more: the relay part goes.
           await dropRelay(job);
@@ -535,12 +536,14 @@ type RelayJob = {
 
 // One notification as an encrypted alert (PROTOCOL.md §3, §4). The text
 // comes along unless MOBILE_PUSH_CONTENT=off: only the app can read it.
-async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage> {
+async function relayAlert(job: RelayJob, instance: string, workspaceId?: string | null): Promise<RelayMessage> {
   const content = pushContent("relay"),
     locale = await userLocale(job.user_id),
     category = await notificationCategory({ ...job, id: job.notification_id }, content),
     approvalId = await approvalData(category, job.notification_id),
-    ring = await ringData(job);
+    ring = await ringData(job),
+    // Stacked in the app by conversation or workspace (lib/push-group.ts).
+    group = pushGroup(job, workspaceId);
   const token = openSecret(job.relay_token!, relayTokenAad(job.device_id!));
   // Behind a journal PIN not entered: only the general notice.
   const withText = !!(content && job.body && !(await (await lockedNotification())(job)));
@@ -560,8 +563,8 @@ async function relayAlert(job: RelayJob, instance: string): Promise<RelayMessage
     data:
       ring
         ? { ...(job.kind ? { kind: job.kind } : {}), ...ring, ticket: await (await import("./calls/app-tokens")).createAnswerTicket(job.user_id, job.device_id!, ring.call) }
-        : job.kind || approvalId
-          ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}), ...(chat ? { chat } : {}) }
+        : job.kind || approvalId || group
+          ? { ...(job.kind ? { kind: job.kind } : {}), ...(approvalId ? { approvalId } : {}), ...(group ? { group } : {}), ...(chat ? { chat } : {}) }
           : null,
     sentAt: Math.floor(Date.now() / 1000),
   });

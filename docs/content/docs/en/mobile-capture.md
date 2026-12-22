@@ -17,7 +17,7 @@ Every way leads to the app's capture screen: type a note or task, record a voice
 | **Control Center and the Action button** (iOS 18) | New note, Quick capture, Today's tasks (shows how many are due), Voice memo, Start focus, Timer (a switch) |
 | **Long-press the app icon** (iPhone, iPad) | Inbox, My tasks, Search, New note, Switch profile. The iPhone shows the first four of them, *Switch profile* when signed out. |
 | **Long-press the app icon** (Android) | *New note* and *Quick capture* (always there, even before the first sign-in), then the **pages you opened last**, Inbox, My tasks, Search, Voice memo and Switch profile. Most launchers show four of them; every shortcut can be dragged to the home screen. Shortcuts to pages of another profile are greyed out until that profile is active again. |
-| **Android Quick Settings** | "New note" and "Quick capture" tiles (also from the lock screen). From Android 13, **App settings → Widgets → Add “Quick capture” to Quick Settings** adds the tile with one tap; otherwise use the pencil of Quick Settings. |
+| **Android Quick Settings** | "New note" and "Quick capture" tiles (also from the lock screen), **Timer** (starts or stops the timer). From Android 13, **App settings → Widgets → Add “Quick capture” to Quick Settings** adds the tile with one tap; otherwise use the pencil of Quick Settings. |
 
 **Quick capture** (tile and shortcut on Android) opens the app's capture screen, into the **inbox** ([your default capture database](/offline-and-apps#capture-into-a-database)) or, with **Save to**, another target. Files come through **Share** (below).
 
@@ -87,8 +87,8 @@ With AI, a better title and a cleaned-up text are offered as well – a voice no
 
 In the app, **Voice note** (`/voice`) in a document records with the phone's microphone – up to 30 minutes, also with the screen locked. **Insert** puts the recording into the page as audio:
 
-- **Insert as text** (iPhone and iPad): the spoken words become text on the device with Apple's speech recognition – the recording does not leave the phone for it. The text follows below the audio as a **Transcript** with timestamps. The app asks once for permission to use speech recognition. It works for the languages the device can recognise by itself (set by the device's language; most major languages, depending on the iOS version).
-- Where the device cannot (Android, other languages), your instance's speech recognition turns it into text if it is set up ([Voice notes](/media-and-files#voice-notes-and-meetings)); otherwise the audio stays on its own.
+- **Insert as text** (iPhone, iPad, Android 13+): the spoken words become text with the device's own speech recognition – the recording does not leave the phone. The text follows below the audio as a **Transcript** (on iPhone and iPad with timestamps). The app asks once for permission. It works for the languages the device can recognise by itself (set by the device's language; most major languages, depending on the iOS version).
+- Where the device cannot (older Android versions, other languages), your instance's speech recognition turns it into text if it is set up ([Voice notes](/media-and-files#voice-notes-and-meetings)); otherwise the audio stays on its own.
 - **Then summarise with AI** puts a summary below the text when the [AI](/ai-writing#summaries) is available to you.
 
 This needs a Flowplan server 0.7.0 or newer. In the browser, `/voice` records as before.

@@ -17,7 +17,7 @@ Alle Wege führen in das Erfassen der App: Notiz oder Aufgabe tippen, Sprachnoti
 | **Kontrollzentrum und Aktionstaste** (iOS 18) | Neue Notiz, Schnellerfassung, Heutige Aufgaben (zeigt, wie viele fällig sind), Sprachnotiz, Fokus starten, Timer (Schalter) |
 | **App-Symbol lange drücken** (iPhone, iPad) | Posteingang, Meine Aufgaben, Suchen, Neue Notiz, Profil wechseln. Das iPhone zeigt davon die ersten vier, abgemeldet *Profil wechseln*. |
 | **App-Symbol lange drücken** (Android) | *Neue Notiz* und *Schnell erfassen* (immer da, auch vor dem ersten Anmelden), dann die **zuletzt geöffneten Seiten**, Posteingang, Meine Aufgaben, Suchen, Sprachnotiz und Profil wechseln. Die meisten Launcher zeigen vier davon; jede Verknüpfung lässt sich auf den Home-Bildschirm ziehen. Verknüpfungen zu Seiten eines anderen Profils sind ausgegraut, bis das Profil wieder aktiv ist. |
-| **Android-Schnelleinstellungen** | Kacheln „Neue Notiz“ und „Schnell erfassen“ (auch vom Sperrbildschirm). Ab Android 13 fügt **App-Einstellungen → Widgets → „Schnell erfassen“ zu den Schnelleinstellungen hinzufügen** die Kachel mit einem Tipp hinzu; sonst über das Stift-Symbol der Schnelleinstellungen. |
+| **Android-Schnelleinstellungen** | Kacheln „Neue Notiz“ und „Schnell erfassen“ (auch vom Sperrbildschirm), **Timer** (startet oder stoppt den Timer). Ab Android 13 fügt **App-Einstellungen → Widgets → „Schnell erfassen“ zu den Schnelleinstellungen hinzufügen** die Kachel mit einem Tipp hinzu; sonst über das Stift-Symbol der Schnelleinstellungen. |
 
 **Schnell erfassen** (Kachel und Verknüpfung auf Android) öffnet das Erfassen-Fenster der App: Ziel ist der **Eingang** (deine Standard-Datenbank zum Erfassen, siehe [Erfassen in eine Datenbank](/offline-and-apps#erfassen-in-eine-datenbank)), **Speichern in** wählt mit Suche eine andere Seite oder Datenbank. Dateien und Links aus anderen Apps kommen über **Teilen** (unten).
 
@@ -87,8 +87,8 @@ Mit KI kommen ein besserer Titel und ein aufgeräumter Text dazu – etwa eine S
 
 In der App nimmt **Sprachnotiz** (`/sprachnotiz`) in einem Dokument mit dem Mikrofon des Telefons auf – bis zu 30 Minuten, auch bei gesperrtem Bildschirm. **Einfügen** legt die Aufnahme als Audio in die Seite:
 
-- **Als Text einfügen** (iPhone und iPad): Das Gesprochene wird auf dem Gerät mit der Spracherkennung von Apple zu Text – die Aufnahme verlässt dafür das Telefon nicht. Der Text folgt unter dem Audio als **Transkript** mit Zeitmarken. Die App fragt einmal nach der Erlaubnis für die Spracherkennung. Das geht für die Sprachen, die das Gerät selbst erkennt (nach der Sprache des Geräts; die meisten großen Sprachen, je nach iOS-Version).
-- Wo das Gerät es nicht kann (Android, andere Sprachen), macht die Spracherkennung deiner Instanz daraus Text, wenn sie eingerichtet ist ([Sprachnotizen](/media-and-files#sprachnotizen-und-besprechungen)); sonst bleibt das Audio allein.
+- **Als Text einfügen** (iPhone, iPad, Android ab 13): Das Gesprochene wird mit der Spracherkennung des Geräts zu Text – die Aufnahme verlässt das Telefon nicht. Der Text folgt unter dem Audio als **Transkript** (auf iPhone und iPad mit Zeitmarken). Die App fragt einmal nach der Erlaubnis. Das geht für die Sprachen, die das Gerät selbst erkennt (nach der Sprache des Geräts; die meisten großen Sprachen, je nach iOS-Version).
+- Wo das Gerät es nicht kann (ältere Android-Versionen, andere Sprachen), macht die Spracherkennung deiner Instanz daraus Text, wenn sie eingerichtet ist ([Sprachnotizen](/media-and-files#sprachnotizen-und-besprechungen)); sonst bleibt das Audio allein.
 - **Danach mit KI zusammenfassen** setzt eine Zusammenfassung unter den Text, wenn dir die [KI](/ai-writing#zusammenfassungen) zur Verfügung steht.
 
 Das braucht einen Flowplan-Server ab 0.7.0. Im Browser nimmt `/sprachnotiz` wie bisher auf.
