@@ -6,6 +6,11 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // Content of displays (lib/displays/render/access.ts).
+  "Ein Journal mit PIN oder eine geschützte Seite lässt sich nicht auf Displays zeigen.": "A journal with a PIN or a protected page can't be shown on displays.",
+  "Dieser Inhalt lässt sich auf Displays nicht zeigen.": "This content can't be shown on displays.",
+  "Dieses Dashboard hat keine Kacheln, die sich auf Displays zeigen lassen. Persönliche Kacheln wie „Meine Aufgaben“ bleiben dort leer.":
+    "This dashboard has no tiles that can be shown on displays. Personal tiles such as “My tasks” stay empty there.",
   // Device calendars (lib/device-calendars.ts).
   "Ungültiger Zeitraum.": "Invalid range.",
   "Keine Berechtigung für diese Datenbank.": "No permission for this database.",
