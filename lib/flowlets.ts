@@ -70,10 +70,14 @@ import type { Field, FilterGroup, Identity, Page } from "./types";
 
 const uuid = z.uuid();
 const sha = z.string().regex(/^[0-9a-f]{64}$/);
+// Extensions of a workspace that count to its 50: not the Flowlets that are
+// only somebody's draft so far (lib/flowlet-drafts.ts limits those).
+export const PLUGIN_COUNT = "SELECT count(*) n FROM plugins WHERE workspace_id=? AND (kind<>'bundle' OR active_version IS NOT NULL)";
 export const FLOWLET_RIGHT = "flowlets.create";
 export const MAX_FLOWLET_VERSIONS = 50;
 type Row = { id: string; workspace_id: string; kind: string; active_version: string | null; enabled: number; blocked: number; created_by: string | null };
-type VersionRow = { plugin_id: string; hash: string; manifest: string; files: string; size: number; created_by: string | null; created_at: number };
+export type FlowletRow = Row;
+export type VersionRow = { plugin_id: string; hash: string; manifest: string; files: string; size: number; created_by: string | null; created_at: number; draft_by: string | null; note: string; source: string };
 
 // ---- Switches ----
 
@@ -85,7 +89,7 @@ export const flowletNetworkEnvOff = (env: Record<string, string | undefined> = p
 export async function flowletsOn() {
   return !flowletsEnvOff() && (await instanceSettings()).flowlets && !(await moduleOff("marketplace"));
 }
-async function requireFlowlets() {
+export async function requireFlowlets() {
   await requireModule("marketplace");
   if (!(await flowletsOn())) throw new HttpError(403, "Flowlets sind auf dieser Instanz ausgeschaltet.");
 }
@@ -147,8 +151,8 @@ export async function setGroupRights(user: Identity, input: Record<string, unkno
 
 // ---- Versions ----
 
-const manifestOf = (version: VersionRow) => flowletManifestSchema.parse(JSON.parse(version.manifest));
-async function requireFlowletRow(pluginId: unknown) {
+export const manifestOf = (version: VersionRow) => flowletManifestSchema.parse(JSON.parse(version.manifest));
+export async function requireFlowletRow(pluginId: unknown) {
   const row = await one<Row>("SELECT id,workspace_id,kind,active_version,enabled,blocked,created_by FROM plugins WHERE id=?", uuid.parse(pluginId));
   if (!row || row.kind !== "bundle") throw new HttpError(404, "Flowlet nicht gefunden.");
   return row;
@@ -172,11 +176,25 @@ export async function requireHost(user: Identity, input: { pageId?: unknown; wor
   if (home !== workspaceId) throw new HttpError(404, "Flowlet nicht gefunden.");
   return null;
 }
-async function versionOf(pluginId: string, hash: string | null) {
+// A published version – never somebody's draft (lib/flowlet-drafts.ts), so
+// nothing below can activate, approve, list, serve or delete one.
+export async function versionOf(pluginId: string, hash: string | null) {
   if (!hash) return null;
-  return (await one<VersionRow>("SELECT * FROM plugin_versions WHERE plugin_id=? AND hash=?", pluginId, hash)) ?? null;
+  return (await one<VersionRow>("SELECT * FROM plugin_versions WHERE plugin_id=? AND hash=? AND draft_by IS NULL", pluginId, hash)) ?? null;
 }
-const storageKey = (hash: string) => `flowlet-${hash}`;
+// The version a block runs: the active one, or the one it is pinned to
+// (`data-plugin-version`) while that exists and somebody approved it – an
+// approval of its own, never one carried over: a version nobody activated
+// yet cannot be loaded by pinning it, unless it asks for nothing at all.
+// Null: the pin does not hold.
+export async function runningVersion(row: Row, pinned?: unknown) {
+  if (!pinned || pinned === row.active_version) return await versionOf(row.id, row.active_version);
+  const hash = sha.safeParse(pinned);
+  const version = hash.success ? await versionOf(row.id, hash.data) : null;
+  if (!version || !row.active_version) return null;
+  return !manifestOf(version).grants.length || (await storedConsent(row.id, version.hash)) ? version : null;
+}
+export const storageKey = (hash: string) => `flowlet-${hash}`;
 
 // A ZIP from the settings (later also from the CLI, the editor and the
 // AI): a new Flowlet, or a new version of `flowletId`. The first version is
@@ -197,11 +215,11 @@ export async function uploadFlowlet(user: Identity, input: { workspaceId: unknow
     let pluginId = flowletId;
     if (pluginId) {
       const row = await requireFlowletRow(pluginId);
-      if (row.workspace_id !== workspaceId) throw new HttpError(404, "Flowlet nicht gefunden.");
-      if ((await one<{ n: number }>("SELECT count(*) n FROM plugin_versions WHERE plugin_id=?", pluginId))!.n >= MAX_FLOWLET_VERSIONS)
+      if (row.workspace_id !== workspaceId || (!row.active_version && row.created_by !== user.id)) throw new HttpError(404, "Flowlet nicht gefunden.");
+      if ((await one<{ n: number }>("SELECT count(*) n FROM plugin_versions WHERE plugin_id=? AND draft_by IS NULL", pluginId))!.n >= MAX_FLOWLET_VERSIONS)
         throw new HttpError(409, "Höchstens 50 Versionen je Flowlet.");
     } else {
-      if (((await one<{ n: number }>("SELECT count(*) n FROM plugins WHERE workspace_id=?", workspaceId))?.n || 0) >= 50)
+      if (((await one<{ n: number }>(PLUGIN_COUNT, workspaceId))?.n || 0) >= 50)
         throw new HttpError(409, "Höchstens 50 Block-Erweiterungen je Arbeitsbereich.");
       pluginId = id();
       await run(
@@ -232,15 +250,17 @@ export async function uploadFlowlet(user: Identity, input: { workspaceId: unknow
         user.id,
         now,
       );
+    // The first version of a Flowlet begun in the editor.
+    await run("UPDATE plugins SET active_version=?,manifest=? WHERE id=? AND active_version IS NULL", bundle.hash, JSON.stringify(bundle.manifest), pluginId);
     await audit(user.id, "flowlet.upload", pluginId, `${bundle.manifest.name} ${bundle.manifest.version} ${bundle.hash}`);
     return { id: pluginId, hash: bundle.hash, created: !flowletId, existed: !!exists };
   }, user);
-  bundleCache.set(bundle.hash, { files: bundle.files, size: bundle.size, at: Date.now() });
+  cacheBundle(bundle.hash, bundle);
   return result;
 }
 
 // Owners, or the person who created the Flowlet while they may still create.
-async function requireManager(user: Identity, row: Row) {
+export async function requireManager(user: Identity, row: Row) {
   const role = await requireMember(user, row.workspace_id, "editor");
   if (role === "owner") return;
   if (row.created_by === user.id && (await canCreateFlowlets(user, row.workspace_id))) return;
@@ -261,6 +281,7 @@ export async function deleteFlowletVersion(user: Identity, input: Record<string,
   await requireManager(user, row);
   const hash = sha.parse(input.hash);
   if (row.active_version === hash) throw new HttpError(409, "Die aktive Version lässt sich nicht löschen.");
+  if (!(await versionOf(row.id, hash))) throw new HttpError(404, "Version nicht gefunden.");
   await run("DELETE FROM plugin_versions WHERE plugin_id=? AND hash=?", row.id, hash);
   await run("DELETE FROM plugin_consents WHERE plugin_id=? AND hash=?", row.id, hash);
   await forgetBundle(hash);
@@ -374,7 +395,11 @@ export async function flowletView(pluginId: string, hash: string | null) {
 export async function flowletVersions(user: Identity, pluginId: string) {
   const row = await requireFlowletRow(pluginId);
   await requireMember(user, row.workspace_id);
-  const versions = await all<VersionRow>("SELECT * FROM plugin_versions WHERE plugin_id=? ORDER BY created_at DESC", row.id);
+  if (!row.active_version) throw new HttpError(404, "Flowlet nicht gefunden.");
+  const versions = await all<VersionRow & { author: string | null }>(
+    "SELECT v.*,u.name author FROM plugin_versions v LEFT JOIN users u ON u.id=v.created_by WHERE v.plugin_id=? AND v.draft_by IS NULL ORDER BY v.created_at DESC",
+    row.id,
+  );
   return {
     active: row.active_version,
     canManage: await requireManager(user, row).then(
@@ -393,6 +418,13 @@ export async function flowletVersions(user: Identity, pluginId: string) {
           size: v.size,
           files: (JSON.parse(v.files) as unknown[]).length,
           createdAt: v.created_at,
+          // What changed, who published it and where it came from ('upload',
+          // 'editor', 'ai', 'cli', 'marketplace').
+          note: v.note,
+          author: v.author || "",
+          source: v.source,
+          // A block may be pinned to it.
+          pinnable: !!(await runningVersion(row, v.hash)),
         };
       }),
     ),
@@ -404,7 +436,7 @@ export async function flowletVersions(user: Identity, pluginId: string) {
 type Mapped = { key: string; type: PropertyType; field: Field };
 // The bound database, its visible properties and the mapping, checked
 // against the active version's manifest and the reader's rights.
-async function boundSource(user: Identity, row: Row, manifest: FlowletManifest, source: string, binding: Binding) {
+export async function boundSource(user: Identity, row: Row, manifest: FlowletManifest, source: string, binding: Binding) {
   const declared = manifest.dataSources[source];
   if (!declared) throw new HttpError(400, "Unbekannte Datenquelle.");
   const database = await requirePage(user, binding.database);
@@ -474,7 +506,7 @@ function compareValues(a: unknown, b: unknown) {
   return collator.compare(x, y);
 }
 
-export type RecordsInput = { pluginId: unknown; pageId?: unknown; workspaceId?: unknown; source: unknown; binding: unknown; op: unknown; query?: unknown; recordId?: unknown; values?: unknown };
+export type RecordsInput = { pluginId: unknown; pageId?: unknown; workspaceId?: unknown; source: unknown; binding: unknown; op: unknown; query?: unknown; recordId?: unknown; values?: unknown; version?: unknown };
 // One request of a frame (components/flowlet-block.ts): "query",
 // "update" or "create" – never anything else.
 export async function flowletRecords(user: Identity, input: RecordsInput) {
@@ -484,6 +516,8 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
       pluginId: uuid,
       pageId: uuid.optional(),
       workspaceId: uuid.optional(),
+      // The version the block is pinned to (its own approval counts).
+      version: sha.optional(),
       source: z.string().max(40),
       binding: bindingSchema,
       op: z.enum(["query", "update", "create"]),
@@ -497,7 +531,7 @@ export async function flowletRecords(user: Identity, input: RecordsInput) {
   const row = await requireFlowletRow(b.pluginId);
   if (!row.enabled || row.blocked) throw new HttpError(404, "Flowlet nicht gefunden.");
   await requireHost(user, b, row.workspace_id);
-  const version = await versionOf(row.id, row.active_version);
+  const version = await runningVersion(row, b.version);
   if (!version) throw new HttpError(404, "Flowlet nicht gefunden.");
   const manifest = manifestOf(version);
   const consent = await consentState(row.id, version.hash, manifest);
@@ -553,7 +587,7 @@ function inValue(property: Mapped, value: unknown): unknown {
       return value;
   }
 }
-async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof boundSource>>, query: RecordQuery, only?: string) {
+export async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof boundSource>>, query: RecordQuery, only?: string) {
   const rows = await all<{ id: string; access: string; created_by: string | null; cells: string }>(
     `SELECT id,access,created_by,cells FROM rows WHERE page_id=? ${only ? "AND id=?" : ""} ORDER BY position`,
     ...(only ? [bound.database.id, only] : [bound.database.id]),
@@ -598,10 +632,10 @@ async function queryRecords(user: Identity, bound: Awaited<ReturnType<typeof bou
 // reader's id and name with user.self – nothing else, ever. On the start
 // page (#1496) there is no page: only the reader, with user.self.
 export async function flowletContext(user: Identity, input: Record<string, unknown>) {
-  const b = z.object({ pluginId: uuid }).and(hostSchema).parse(input);
+  const b = z.object({ pluginId: uuid, version: sha.optional() }).and(hostSchema).parse(input);
   const row = await requireFlowletRow(b.pluginId);
   const page = await requireHost(user, b, row.workspace_id);
-  const version = await versionOf(row.id, row.active_version);
+  const version = await runningVersion(row, b.version);
   if (!version) throw new HttpError(404, "Flowlet nicht gefunden.");
   const approved = (await consentState(row.id, version.hash, manifestOf(version))).approved ?? [];
   return {
@@ -642,7 +676,9 @@ export async function bindingOptions(user: Identity, input: { pageId?: unknown; 
 // Unpacked versions in memory, the least recently used dropped beyond 64 MB.
 const CACHE_BYTES = 64 * 1024 * 1024;
 const bundleCache = new Map<string, { files: Map<string, Buffer>; size: number; at: number }>();
-async function bundleFiles(hash: string) {
+// A draft's stored name is random (lib/flowlet-drafts.ts), a version's the
+// SHA-256 of its files, checked again here.
+export async function bundleFiles(hash: string, draft = false) {
   const cached = bundleCache.get(hash);
   if (cached) {
     cached.at = Date.now();
@@ -651,7 +687,11 @@ async function bundleFiles(hash: string) {
   const zip = await readUpload(storageKey(hash));
   if (!zip) return null;
   const bundle = await readBundle(zip);
-  if (bundle.hash !== hash) return null;
+  if (!draft && bundle.hash !== hash) return null;
+  cacheBundle(hash, bundle);
+  return bundle.files;
+}
+export function cacheBundle(hash: string, bundle: { files: Map<string, Buffer>; size: number }) {
   bundleCache.set(hash, { files: bundle.files, size: bundle.size, at: Date.now() });
   let total = [...bundleCache.values()].reduce((sum, b) => sum + b.size, 0);
   for (const [key, entry] of [...bundleCache.entries()].sort((a, b) => a[1].at - b[1].at)) {
@@ -659,7 +699,6 @@ async function bundleFiles(hash: string) {
     bundleCache.delete(key);
     total -= entry.size;
   }
-  return bundle.files;
 }
 // The origin the browser asked (behind a reverse proxy: its forwarded host).
 export function requestOrigin(req: Request) {
@@ -671,8 +710,7 @@ export function requestOrigin(req: Request) {
 // The policy of a version's files: its own path and the SDK's for scripts,
 // styles, pictures and fonts; requests only to `network`; an opaque origin
 // (sandbox allow-scripts) framed by the app alone.
-export function flowletPolicy(origin: string, pluginId: string, hash: string, network: string[], ancestors: string[] = []) {
-  const own = `${origin}/ext/${pluginId}/${hash}/`;
+export function flowletPolicy(origin: string, pluginId: string, hash: string, network: string[], ancestors: string[] = [], own = `${origin}/ext/${pluginId}/${hash}/`) {
   const sdk = `${origin}/ext/sdk/${FLOWLET_SDK_VERSION}/`;
   return [
     "default-src 'none'",
@@ -688,9 +726,9 @@ export function flowletPolicy(origin: string, pluginId: string, hash: string, ne
     "sandbox allow-scripts",
   ].join("; ");
 }
-const notFound = () =>
-  new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Content-Security-Policy": "default-src 'none'; sandbox" } });
-function served(body: Buffer | string, type: string, policy: string, cache: string, head: boolean) {
+export const notFound = () =>
+  new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer", "Content-Security-Policy": "default-src 'none'; sandbox" } });
+export function served(body: Buffer | string, type: string, policy: string, cache: string, head: boolean) {
   const bytes = typeof body === "string" ? Buffer.from(body, "utf8") : body;
   return new Response(head ? null : new Uint8Array(bytes), {
     headers: {
@@ -721,6 +759,8 @@ export async function flowletFileResponse(req: Request, path: string[]): Promise
     if (path[2] === "flowlet.css") return served(FLOWLET_SDK_CSS, "text/css; charset=utf-8", policy, "public, max-age=3600", head);
     return notFound();
   }
+  // Somebody's draft: only with the signed token its author fetched.
+  if (path[0] === "draft") return await (await import("./flowlet-drafts")).draftFileResponse(req, path.slice(1), origin, ancestors);
   if (path.length < 3 || !uuid.safeParse(path[0]).success || !sha.safeParse(path[1]).success) return notFound();
   // Only into a frame, never as a page of its own in a tab: a Flowlet
   // cannot pose as a page of this instance (a sign-in form, say) at its
@@ -731,10 +771,10 @@ export async function flowletFileResponse(req: Request, path: string[]): Promise
   if (!bundleType(file)) return notFound();
   if (!(await flowletsOn())) return notFound();
   const row = await one<Row>("SELECT id,workspace_id,kind,active_version,enabled,blocked,created_by FROM plugins WHERE id=?", path[0]);
-  // Only the active version of an enabled Flowlet: switched off or blocked,
-  // nothing loads.
-  if (!row || row.kind !== "bundle" || !row.enabled || row.blocked || row.active_version !== path[1]) return notFound();
-  const version = await versionOf(row.id, path[1]);
+  // Only an enabled Flowlet's active version, or an approved one a block may
+  // be pinned to: switched off or blocked, nothing loads.
+  if (!row || row.kind !== "bundle" || !row.enabled || row.blocked) return notFound();
+  const version = await runningVersion(row, path[1]);
   if (!version) return notFound();
   const files = await bundleFiles(version.hash);
   const bytes = files?.get(file);
@@ -748,7 +788,7 @@ export async function flowletFileResponse(req: Request, path: string[]): Promise
 // Every Flowlet of the instance, for the administrators' kill switch.
 export async function adminFlowlets() {
   const rows = await all<{ id: string; workspace_id: string; manifest: string; blocked: number; enabled: number; workspace: string }>(
-    "SELECT p.id,p.workspace_id,p.manifest,p.blocked,p.enabled,w.name workspace FROM plugins p JOIN workspaces w ON w.id=p.workspace_id WHERE p.kind='bundle' ORDER BY p.created_at",
+    "SELECT p.id,p.workspace_id,p.manifest,p.blocked,p.enabled,w.name workspace FROM plugins p JOIN workspaces w ON w.id=p.workspace_id WHERE p.kind='bundle' AND p.active_version IS NOT NULL ORDER BY p.created_at",
   );
   return rows.map((r) => {
     const manifest = flowletManifestSchema.safeParse(JSON.parse(r.manifest));

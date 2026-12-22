@@ -49,6 +49,7 @@ import { suggestFeatures } from "@/lib/ai/feature-suggest";
 import { clusterNotes, generateStructure, splitNotes, summarizeBoard } from "@/lib/ai/whiteboard";
 import { aiDraftWorkflow } from "@/lib/workflows/ai-builder";
 import { proposeDashboard } from "@/lib/ai/dashboard-builder";
+import { aiFlowlet } from "@/lib/ai/flowlet-builder";
 import { HANDWRITING_BODY_LIMIT, recognizeHandwriting } from "@/lib/ai/handwriting";
 
 export const runtime = "nodejs";
@@ -315,6 +316,9 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
     // "Mit KI erstellen" on dashboards (#1277, lib/ai/dashboard-builder.ts):
     // a description → tiles to review, nothing saved here.
     if (path.length === 2 && path[0] === "dashboard" && path[1] === "propose") return NextResponse.json(await proposeDashboard(user, await body(req, 100_000), req.signal), noStore);
+    // The AI in the Flowlet editor (#1318, lib/ai/flowlet-builder.ts): a
+    // description → the person's draft, nothing published.
+    if (path.length === 1 && path[0] === "flowlet") return NextResponse.json(await aiFlowlet(user, await body(req, 16 * 1024 * 1024), req.signal), noStore);
     // AI in databases.
     if (path.length === 2 && path[0] === "database") {
       if (path[1] === "propose") {

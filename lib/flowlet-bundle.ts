@@ -79,14 +79,20 @@ export async function readBundle(zip: Buffer): Promise<Bundle> {
   const names = [...raw.keys()];
   const top = names.length && names.every((n) => n.includes("/")) ? names[0].split("/")[0] + "/" : "";
   const prefix = top && names.every((n) => n.startsWith(top)) && !raw.has(MANIFEST_FILE) ? top : "";
+  return checkBundle(new Map([...raw].map(([name, bytes]) => [name.slice(prefix.length), bytes])));
+}
+
+// The files of a bundle, checked: names, types, sizes and the manifest with
+// its entry pages. The one check for every source – a ZIP above, the editor
+// (lib/flowlet-drafts.ts) and the AI (lib/ai/flowlet-builder.ts).
+export function checkBundle(raw: Map<string, Buffer>): Bundle {
+  if (raw.size > BUNDLE_LIMITS.files) throw new HttpError(400, "Ein Flowlet hat höchstens 200 Dateien.");
   const files = new Map<string, Buffer>();
   let size = 0;
-  for (const [name, bytes] of raw) {
-    const path = name.slice(prefix.length);
-    if (!BUNDLE_PATH.test(path)) throw new HttpError(400, `Unzulässiger Dateiname im Paket: ${name.slice(0, 120)}`);
+  for (const [path, bytes] of raw) {
+    if (!BUNDLE_PATH.test(path)) throw new HttpError(400, `Unzulässiger Dateiname im Paket: ${path.slice(0, 120)}`);
     if (!bundleType(path)) throw new HttpError(400, `Dieser Dateityp ist in Flowlets nicht erlaubt: ${path.slice(0, 120)}`);
     if (bytes.length > BUNDLE_LIMITS.fileBytes) throw new HttpError(413, `Die Datei ist größer als 2 MB: ${path.slice(0, 120)}`);
-    if (files.has(path)) throw new HttpError(400, "ZIP enthält unbekannte, doppelte oder verschlüsselte Einträge.");
     size += bytes.length;
     files.set(path, bytes);
   }
