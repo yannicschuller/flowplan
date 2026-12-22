@@ -10,7 +10,7 @@ import { confirmDanger } from "../../confirm-dialog";
 import { equipmentLabel, roomDetails, seats } from "../../rooms/room-data";
 import { browserZone, timeZones } from "../../scheduling/meeting-format";
 import { Select } from "../../select";
-import { DialogFooter, SettingsBlock, SettingsGroup, SettingsNote, SettingsRow, SettingsToggle } from "../../settings-dialog";
+import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle } from "../../settings-dialog";
 import { EmptyState, NumberField, SaveState, SettingGroup, useSaveState } from "../../settings-ui";
 import { Modal, api } from "../../ui";
 import { useAdmin } from "../admin-context";
@@ -235,7 +235,9 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
           </SettingsRow>
         </SettingsGroup>
         <SettingsGroup title={t("QR-Codes am Raum-Display", "QR codes on the room display")} labelled>
-          <SettingsNote>{t("Zum Beispiel das Gäste-WLAN. Alle im Raum können sie scannen.", "For example the guest Wi-Fi. Everyone in the room can scan them.")}</SettingsNote>
+          <SettingsBlock>
+            <small>{t("Zum Beispiel das Gäste-WLAN. Alle im Raum können sie scannen.", "For example the guest Wi-Fi. Everyone in the room can scan them.")}</small>
+          </SettingsBlock>
           <QrCodes codes={d.guestQr} onChange={(guestQr) => change({ guestQr })} min={0} />
         </SettingsGroup>
         <DialogFooter text={<SaveState status={status} />}>
