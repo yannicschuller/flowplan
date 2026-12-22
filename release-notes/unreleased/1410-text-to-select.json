@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Datenbanken: Wird eine Text-Eigenschaft zur Auswahl oder Mehrfachauswahl, werden ihre bisherigen Werte zu Optionen (schon im Dialog sichtbar). Karten lassen sich danach zwischen den Board-Spalten verschieben, statt mit „Unbekannte Auswahl“ abzubrechen.",
-  "en": "Databases: when a text property becomes a select or multi-select, its current values become options (shown in the dialog already). Cards then move between the board's columns instead of failing with “Unknown option”.",
-  "issues": [1410]
-}

@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Lesemodus: Einträge verknüpfter Datenbanken bleiben bearbeitbar (umbenennen, abhaken, Felder, Karten verschieben), die Ansichten bleiben wie gespeichert. Eigene Filter auf eine Ansicht, nur für dich und auf allen Geräten. Filter, Sortierung und Suche als schlichte Symbole neben den Ansichten.",
-  "en": "Reading mode: records of linked databases stay editable (rename, tick off, fields, move cards) while the views stay as saved. Add your own filters to a view, only for you and on all devices. Filter, sort and search as plain icons beside the views.",
-  "issues": [1347]
-}

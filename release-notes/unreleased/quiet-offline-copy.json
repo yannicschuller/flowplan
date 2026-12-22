@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Die Offline-Kopie aktualisiert sich still: Der Hinweis unten links in der Seitenleiste ist weg. Er erscheint nur noch, wenn etwas nicht stimmt, etwa zu wenig Speicher auf dem Gerät. Den Fortschritt zeigen weiter die Einstellungen unter „Offline & Geräte“.",
-  "en": "The offline copy updates quietly: the note at the bottom left of the sidebar is gone. It only shows when something is wrong, for example too little storage on the device. The progress is still in Settings under “Offline & devices”.",
-  "issues": [
-    1514
-  ]
-}

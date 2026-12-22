@@ -1,6 +1,0 @@
-{
-  "section": "security",
-  "de": "Sicherheitsprotokoll: Was bei einer fehlgeschlagenen Anmeldung als Adresse eingegeben wurde und zu keinem Konto gehört, etwa ein Passwort im falschen Feld, steht nicht mehr im Protokoll.",
-  "en": "Security log: what was typed as the address in a failed sign-in and belongs to no account, such as a password in the wrong field, is no longer in the log.",
-  "issues": []
-}

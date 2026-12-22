@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Sprachnotizen in Seiten behalten ihre Aufnahme, wenn darunter der Text eingefügt wird. Bisher konnte der Text das Audio ersetzen.",
-  "en": "Voice notes in pages keep their recording when the text is inserted below it. Until now the text could replace the audio.",
-  "issues": [1481]
-}

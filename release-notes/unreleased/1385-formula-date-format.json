@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Formeln mit Datumsergebnis: „Format“ bietet jetzt „Datum“. Das Ergebnis erscheint dann wie eine Datumseigenschaft (Uhrzeiten im 12- oder 24-Stunden-Format der Person), und ein Kalender kann Einträge danach platzieren; dort lassen sie sich nicht verschieben. Exporte und API behalten den ISO-Wert.",
-  "en": "Formulas with a date result: “Format” now offers “Date”. The result then shows like a date property (times in the reader's 12- or 24-hour setting), and a calendar can place records by it; there they can't be moved. Exports and the API keep the ISO value.",
-  "issues": [1385]
-}

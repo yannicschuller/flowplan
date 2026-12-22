@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Mail-Client: Postfächer teilen – mit Personen oder einem ganzen Arbeitsbereich, Ende-zu-Ende-verschlüsselt. Alle mit Zugriff lesen und senden als diese Adresse; der Server sieht die Zugangsdaten nie. Wer entfernt wird, verliert den Schlüssel, und Flowplan erinnert daran, das Passwort zu ändern.",
-  "en": "Mail client: share mailboxes – with people or a whole workspace, end-to-end encrypted. Everyone with access reads and sends as this address; the server never sees the sign-in data. Whoever is removed loses the key, and Flowplan reminds you to change the password.",
-  "issues": []
-}

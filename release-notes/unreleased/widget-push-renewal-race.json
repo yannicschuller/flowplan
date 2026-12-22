@@ -1,5 +1,0 @@
-{
-  "section": "fixes",
-  "de": "iPhone- und Android-App: Schickt die App den Push-Schlüssel ihrer Widgets oder einer Live-Aktivität, während sie ihre Anmeldung erneuert, antwortet der Server mit „Bitte melde dich an“ statt mit einem Fehler 500; die App schickt ihn dann mit der neuen Anmeldung.",
-  "en": "iPhone and Android app: when the app sends its widgets' or a Live Activity's push token while it renews its registration, the server answers \"please sign in\" instead of an error 500; the app then sends it with the new registration."
-}

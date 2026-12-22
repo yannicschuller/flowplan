@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Mail-Karten in Seiten: „In Seite einfügen …“ setzt Betreff, Absender und Datum einer Mail als Karte in ein Dokument, einen kurzen Auszug nur auf Wunsch. Wer das Postfach hat, öffnet daraus die ganze Mail; im Markdown-Export wird sie ein Zitat.",
-  "en": "Mail cards in pages: “Insert into a page …” puts a mail's subject, sender and date into a document as a card, a short excerpt only if you want. People who have the mailbox open the whole mail from it; the Markdown export makes it a quote.",
-  "issues": []
-}

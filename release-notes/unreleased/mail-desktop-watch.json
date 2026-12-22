@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Mail in der Desktop-App: Neue Mails melden, auch wenn Flowplan geschlossen oder Mail gesperrt ist – je Konto in den Mail-Einstellungen. Die Anmeldung geht nur an die App auf diesem Computer und liegt dort verschlüsselt; der Server sieht sie nie.",
-  "en": "Mail in the desktop app: announce new mail even when Flowplan is closed or mail is locked – per account in the mail settings. The sign-in goes only to the app on this computer and is kept encrypted there; the server never sees it.",
-  "issues": []
-}

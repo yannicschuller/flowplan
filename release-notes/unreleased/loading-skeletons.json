@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Ladende Seiten zeigen ihre eigene Form an der Stelle, an der sie erscheinen: Dokumente ihre Spalte mit Titel und Text, Datenbanken Ansichten und Tabelle, Whiteboards Fläche und Werkzeugleiste, Einstellungen Seitenleiste und Karten. Beim Wechseln scheint die vorige Seite nicht mehr durch.",
-  "en": "Loading pages show their own shape right where they appear: documents their column with title and text, databases views and table, whiteboards canvas and tool rail, settings sidebar and cards. When switching, the previous page no longer shows through.",
-  "issues": [1354]
-}

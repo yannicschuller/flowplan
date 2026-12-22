@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Sehr lange Dokumente öffnen deutlich schneller und Tippen bleibt flüssig: Blockgriffe gibt es nur noch nahe dem sichtbaren Bereich, ein Tastendruck misst nur die geänderten Blöcke neu, und eingeklappte Codeblöcke erzwingen beim Laden kein neues Layout mehr.",
-  "en": "Very long documents open much faster and typing stays smooth: block handles exist only near the visible area, a keystroke measures only the blocks it changed, and collapsed code blocks no longer force a new layout while loading.",
-  "issues": [1415, 1416, 1418]
-}

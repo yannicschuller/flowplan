@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Die Seitenleiste ist neu gestaltet: oben „Neue Seite“ mit ⌘N und ein Suchfeld mit ⌘K, Abschnittstitel in kleinen Großbuchstaben mit + und … beim Zeigen, Zähler rechtsbündig und dezent, die geöffnete Seite ruhig grau statt blau und feine Linien für die Ebenen im Seitenbaum.",
-  "en": "The sidebar has a new look: “New page” with ⌘N and a search field with ⌘K at the top, section titles in small capitals with + and … on hover, counts right-aligned and muted, the open page in a calm grey instead of blue, and thin guide lines for the levels of the page tree.",
-  "issues": [1354]
-}

@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Telefone: Die Formatierungsleiste über der Tastatur beginnt mit Rückgängig, Fett, Kursiv, Link, Textstil, Aufgabenliste und Liste. Ein Datum in der Tabelle öffnet als Blatt von unten, die Tabelle endet über dem runden +, und Schnell hinzufügen, Erledigt und Löschen geben eine kurze Vibration.",
-  "en": "Phones: the formatting toolbar above the keyboard starts with undo, bold, italic, link, text style, task list and list. A date in the table opens as a sheet from the bottom, the table ends above the round +, and quick add, done and delete give a short vibration.",
-  "issues": [
-    1354
-  ]
-}

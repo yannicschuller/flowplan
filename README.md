@@ -626,8 +626,11 @@ Help translate on [translate.flowplan.org](https://translate.flowplan.org) – s
 <p>
   <a href="https://github.com/yannicschuller" title="yannicschuller"><img src="https://github.com/yannicschuller.png?size=96" width="48" height="48" alt="yannicschuller"></a>
   <a href="https://github.com/timthinks" title="timthinks"><img src="https://github.com/timthinks.png?size=96" width="48" height="48" alt="timthinks"></a>
+  <a href="https://github.com/Leo-Isaia" title="Leo-Isaia"><img src="https://github.com/Leo-Isaia.png?size=96" width="48" height="48" alt="Leo-Isaia"></a>
   <a href="https://github.com/hilsonp" title="hilsonp"><img src="https://github.com/hilsonp.png?size=96" width="48" height="48" alt="hilsonp"></a>
+  <a href="https://github.com/yashha" title="yashha"><img src="https://github.com/yashha.png?size=96" width="48" height="48" alt="yashha"></a>
   <a href="https://github.com/erykosky" title="erykosky"><img src="https://github.com/erykosky.png?size=96" width="48" height="48" alt="erykosky"></a>
+  <a href="https://github.com/duyananbryce" title="duyananbryce"><img src="https://github.com/duyananbryce.png?size=96" width="48" height="48" alt="duyananbryce"></a>
   <a href="https://github.com/pr4j3sh" title="pr4j3sh"><img src="https://github.com/pr4j3sh.png?size=96" width="48" height="48" alt="pr4j3sh"></a>
   <a href="https://github.com/franciscorcastro" title="franciscorcastro"><img src="https://github.com/franciscorcastro.png?size=96" width="48" height="48" alt="franciscorcastro"></a>
   <a href="https://github.com/scudong" title="scudong"><img src="https://github.com/scudong.png?size=96" width="48" height="48" alt="scudong"></a>

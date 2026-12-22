@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Laufenden Anruf an ein Display senden: „Mehr → An Display senden“ bucht einen freien Raum mit einem Klick, und er tritt von selbst bei. Mikrofon und Kamera schaltet nur jemand im Raum ein. Eigene Displays schauen und hören zu. Admins können Raum-Displays ausnehmen.",
-  "en": "Send a running call to a display: “More → Send to a display” books a free room with one click, and it joins by itself. Only somebody in the room switches the microphone and the camera on. Your own displays watch and listen. Administrators can exclude room displays.",
-  "issues": [
-    1518
-  ]
-}

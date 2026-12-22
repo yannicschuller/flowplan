@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Seitenleiste: Mehrere Tabs schnell nacheinander ein- oder ausblenden verliert keine Auswahl mehr.",
-  "en": "Sidebar: showing or hiding several tabs in quick succession no longer loses a choice.",
-  "issues": [
-    1082
-  ]
-}

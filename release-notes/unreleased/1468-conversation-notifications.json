@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Apps: Chatnachrichten und Erwähnungen erscheinen als Unterhaltung mit Name und Initialen des Absenders, auf Android auch als Bubble. In Ende-zu-Ende-verschlüsselten Bereichen bleiben sie eine einfache Mitteilung.",
-  "en": "Apps: chat messages and mentions show up as conversations with the sender's name and initials, on Android also as a bubble. In end-to-end encrypted spaces they stay a plain notification.",
-  "issues": [1468]
-}

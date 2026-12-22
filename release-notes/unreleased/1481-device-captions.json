@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Untertitel in Anrufen sind darauf vorbereitet, dass dein Gerät die Sprache selbst erkennt: Dann geht statt Ton nur noch Text an die anderen, in verschlüsselten Bereichen Ende-zu-Ende-verschlüsselt. Dafür braucht es eine App-Version, die das unterstützt; ohne sie erkennt weiter der eigene Server.",
-  "en": "Captions in calls are ready for devices that recognise speech themselves: then only text instead of sound goes to the others, end-to-end encrypted in encrypted spaces. This needs an app version that supports it; without one your own server keeps recognising.",
-  "issues": [1481]
-}
