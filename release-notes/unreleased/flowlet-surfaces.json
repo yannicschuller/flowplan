@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Flowlets auch auf Dashboards, als Ansicht einer Datenbank (mit ihrem Filter, ihrer Sortierung und der Suche) und auf Whiteboards. Neu für Flowlets: kurze Nachrichten zwischen allen, die denselben Block offen haben.",
-  "en": "Flowlets on dashboards too, as a view of a database (with its filter, sort and search) and on whiteboards. New for Flowlets: short messages between everyone who has the same block open.",
-  "issues": [1318]
-}

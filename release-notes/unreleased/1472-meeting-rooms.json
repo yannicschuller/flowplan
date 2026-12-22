@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Räume: Die Administration legt Besprechungsräume mit Plätzen und Ausstattung an, Meetings und Kalendereinträge buchen sie. Jeder Raum ist zur selben Zeit nur einmal vergeben, die Buchung folgt dem Termin, und auf Wunsch wird ein Raum ohne Einchecken wieder frei.",
-  "en": "Rooms: administrators add meeting rooms with seats and equipment, and meetings and calendar records book them. Each room is given out only once at a time, the booking follows its event, and a room nobody checks in to can be released again.",
-  "issues": [1472]
-}

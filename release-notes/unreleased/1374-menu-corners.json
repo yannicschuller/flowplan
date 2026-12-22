@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Ecken wählbar: eckig, mittel oder rund, überall gleich. Das Arbeitsbereich-Menü ist neu geordnet, mit Knopf zum Erstellen und rotem Abmelden. Konto bündelt 2FA, Geräte und Abmelden. Im Browser weist eine schließbare Karte auf die Apps hin.",
-  "en": "Choose your corners: sharp, medium or round, the same everywhere. The workspace menu is reordered, with a create button and a red sign-out. Account actions gather 2FA, devices and sign-out. In the browser a closable card points to the apps.",
-  "issues": [1374]
-}

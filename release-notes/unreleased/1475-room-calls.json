@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Besprechungsräume im Anruf: Mit Medienserver tritt der Raum am Display dem Anruf seiner Buchung bei und steht als eigener Teilnehmer in der Liste. Laptops teilen ihren Bildschirm mit einem kurzen Code auf das Display, ohne Konto (je Display einschaltbar).",
-  "en": "Meeting rooms in calls: with a media server, the room joins its booking's call at the display and is listed as a participant of its own. Laptops share their screen to the display with a short code, without an account (switched on per display).",
-  "issues": [1475, 1477]
-}

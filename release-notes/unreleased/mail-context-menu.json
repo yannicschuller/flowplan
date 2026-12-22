@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Mail-Client: Rechtsklick auf eine Mail (auf dem Handy langes Drücken) öffnet das Menü mit Antworten, Verschieben, Archivieren, als Aufgabe oder Seite und mehr. Gespeicherte Entwürfe öffnen sich wieder zum Schreiben, mit Empfängern, Text und Anhängen.",
-  "en": "Mail client: right-click a mail (long press on phones) for the menu with reply, move, archive, as a task or page and more. Saved drafts open for writing again, with recipients, text and attachments.",
-  "issues": [
-    1409
-  ]
-}

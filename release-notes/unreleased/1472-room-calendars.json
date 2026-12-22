@@ -1,8 +1,0 @@
-{
-  "section": "features",
-  "de": "Raumkalender von außerhalb: Ein Raum lässt sich mit einem CalDAV-Kalender oder iCal-Link verbinden und ist belegt, wenn er dort vergeben ist. In CalDAV-Kalender trägt Flowplan die eigenen Buchungen ein. Bei Überschneidungen hat der externe Kalender Vorrang, und alle Betroffenen erfahren es.",
-  "en": "Room calendars from elsewhere: a room can be connected to a CalDAV calendar or an iCal link and counts as taken whenever it is given out there. Flowplan enters its own bookings in CalDAV calendars. When both overlap, the external calendar comes first, and everyone affected is told.",
-  "issues": [
-    1472
-  ]
-}

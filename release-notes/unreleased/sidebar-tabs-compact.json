@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Tabs der Seitenleiste: Passen nicht alle Namen ganz hinein, zeigen die Tabs nur ihr Symbol und der gewählte Tab seinen vollen Namen. Nichts wird mehr zu „Sei…“ oder „Kal…“ abgeschnitten, auch nicht im Menü auf dem Handy oder in einer schmalen Seitenleiste.",
-  "en": "Sidebar tabs: when not every name fits, the tabs show only their icon and the chosen tab its full name. Nothing is cut to \"Pag…\" or \"Cal…\" any more, also not in the phone's menu or a narrow sidebar.",
-  "issues": []
-}

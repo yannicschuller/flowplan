@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Flowlets: eigene Blöcke, deren Code Flowplan selbst ausliefert. Als ZIP hochladen, mit `/Flowlet` einfügen, Berechtigungen freigeben und mit einer Datenbank verknüpfen – sie lesen, ändern und legen Datensätze an, mit den Rechten der lesenden Person, abgeschottet in einem Rahmen.",
-  "en": "Flowlets: your own blocks whose code Flowplan hosts itself. Upload a ZIP, insert it with `/Flowlet`, approve its permissions and bind it to a database – it reads, changes and creates records with the reader's rights, isolated in a frame.",
-  "issues": [1318]
-}

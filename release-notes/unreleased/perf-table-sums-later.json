@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Große Datenbanken: Tabellen zeigen ihre Einträge sofort, die Spaltenberechnungen kommen danach. Bearbeiten in Datenbanken mit Formeln und Rollups rechnet nur noch die geänderten Einträge neu.",
-  "en": "Large databases: tables show their records at once, the column calculations follow. Editing in databases with formulas and rollups recomputes only the changed records.",
-  "issues": []
-}

@@ -1,5 +1,0 @@
-{
-  "section": "fixes",
-  "de": "API-Tokens mit Lesezugriff öffnen jetzt auch Seiten, die ihre Person bearbeiten darf. Bisher wurden sie abgelehnt.",
-  "en": "API tokens with read access now also open pages their person may edit. Until now, these were refused."
-}

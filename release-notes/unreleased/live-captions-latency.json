@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Live-Untertitel kommen deutlich schneller: Schnitt an Sprechpausen, eigene Warteschlange vor Aufnahmen und Transkripten, veraltete Abschnitte fallen weg, eigenes kleineres Modell (faster-whisper base). Der Whisper-Dienst aus Compose und Helm lädt seine Modelle selbst und rechnet mit int8.",
-  "en": "Live captions arrive much faster: cuts at pauses, their own queue ahead of recordings and transcripts, stale pieces skipped, and their own smaller model (faster-whisper base). The Whisper service of Compose and Helm downloads its models itself and computes in int8.",
-  "issues": [
-    1316
-  ]
-}

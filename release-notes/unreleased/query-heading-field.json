@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Abfrage-Block: Das Feld „Überschrift“ in den Einstellungen ist wieder eine kompakte Zeile und behält Leerzeichen zwischen Wörtern.",
-  "en": "Query block: the Heading field in its settings is a compact single line again and keeps the spaces between words.",
-  "issues": [1344]
-}

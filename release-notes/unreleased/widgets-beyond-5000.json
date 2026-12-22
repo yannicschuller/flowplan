@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Kalender- und Listen-Widgets zeigen auch in Datenbanken mit mehr als 5.000 Einträgen alle Einträge, in der Reihenfolge der Ansicht.",
-  "en": "Calendar and list widgets show every entry in the view's order also in databases with more than 5,000 entries.",
-  "issues": []
-}

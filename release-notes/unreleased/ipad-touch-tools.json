@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "iPad: Werkzeuge, die am Computer erst beim Zeigen erscheinen (das „+“ an Seiten in der Seitenleiste, „+“ und „…“ an Bereichen, Knöpfe an Karten und Zeilen), bleiben auf Touchscreens sichtbar, auch mit Trackpad.",
-  "en": "iPad: tools that appear on a computer only when you point at them (a page's “+” in the sidebar, “+” and “…” on spaces, buttons on cards and rows) stay visible on touch screens, with a trackpad too.",
-  "issues": [1354]
-}

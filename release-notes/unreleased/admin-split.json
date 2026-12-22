@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Administration: Ein Bereich lädt nur noch die Daten, die er zeigt. Die Liste aller Konten mit Nutzung und Anmeldungen kommt nur noch in Benutzer, Anmeldung und Speicher; auf großen Instanzen öffnen die übrigen Bereiche dadurch viel schneller.",
-  "en": "Administration: a section loads only the data it shows. The list of every account with its usage and sign-ins comes only with Users, Sign-in and Storage; on large instances the other sections open much faster.",
-  "issues": []
-}

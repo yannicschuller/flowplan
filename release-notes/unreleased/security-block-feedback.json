@@ -1,5 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Sicherheit: Nach „Adresse sperren“ oder „Netz sperren“ zeigt ein Vorfall jetzt „Adresse gesperrt“ bzw. „Netz gesperrt“ mit der Dauer und „Sperre aufheben“ statt des Knopfs, mit einer kurzen Bestätigung. Vorher sah die Karte danach unverändert aus, obwohl die Sperre galt.",
-  "en": "Security: after \"Block address\" or \"Block network\", an incident now shows \"Address blocked\" or \"Network blocked\" with its end and \"Unblock\" in place of the button, with a short confirmation. Before, the card looked unchanged afterwards although the block was in place."
-}
