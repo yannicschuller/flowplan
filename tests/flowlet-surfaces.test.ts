@@ -373,7 +373,10 @@ test("live: at most ten messages a second, and nothing is stored", async () => {
   const results: number[] = [];
   for (let i = 0; i < 14; i++) results.push(await status(() => say(editor, "send", { block: "rate", data: marker })));
   assert.ok(results.filter((s) => s === 200).length <= 10 && results.includes(429), results.join(" "));
-  for (const { name } of await all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")) {
+  const tables = /^postgres/.test(process.env.DATABASE_URL || "")
+    ? await all<{ name: string }>("SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema()")
+    : await all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
+  for (const { name } of tables) {
     const rows = await all<Record<string, unknown>>(`SELECT * FROM "${name}"`).catch(() => []);
     assert.ok(!JSON.stringify(rows).includes(marker), name);
   }
