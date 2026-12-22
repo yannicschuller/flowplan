@@ -10,13 +10,14 @@ import { useNavDrawerShown } from "@/lib/nav-drawer";
 import { coveredBelow } from "@/lib/keyboard-caret";
 import { keyboardViewport, softKeyboardOpen } from "@/lib/soft-keyboard";
 import { isMobileApp } from "@/lib/app-zoom";
+import { isUndoSink } from "@/lib/system-undo";
 import { nextShellHeight, shellViewportApplies } from "@/lib/shell-viewport";
 
 const TEXT_INPUT = /^(text|search|email|url|tel|password|number|date|datetime-local|month|time|week)$/;
 // Whether a text field has the focus (the on-screen keyboard is up for it).
 export function typing() {
   const el = document.activeElement as HTMLElement | null;
-  if (!el) return false;
+  if (!el || isUndoSink(el)) return false;
   if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
   return el.tagName === "INPUT" && TEXT_INPUT.test((el as HTMLInputElement).type || "text");
 }

@@ -12,6 +12,7 @@
 // notification ("sla") to the record's people (its person properties) and
 // the database's owners, the rules with the trigger "SLA at risk/missed"
 // and the event "record.sla" for workflows.
+import { batchFact } from "./batch-facts";
 import { all, id, one, run, transaction } from "./db";
 import { cellText } from "./cell-text";
 import { HttpError } from "./auth";
@@ -62,7 +63,7 @@ const storedTime = (value: string | null | undefined) => {
 };
 
 async function context(pageId: string): Promise<Ctx | null> {
-  const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", pageId);
+  const page = await batchFact(`page:${pageId}`, () => one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", pageId));
   if (!page || page.kind !== "database") return null;
   const settings = await databaseSettings(pageId);
   const sla = slaOn(settings);

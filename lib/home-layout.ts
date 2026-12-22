@@ -123,7 +123,8 @@ export async function saveHomeNote(user: Identity, body: unknown): Promise<{ ok:
   return { ok: true, updatedAt: Date.now() };
 }
 
-// A setting changed on the widget itself (the period of "My activity"):
+// A setting changed on the widget itself (the period of "My activity", a
+// Flowlet's state and bindings):
 // like a note, only that widget changes, and only the keys of inlineConfigs.
 export async function saveHomeConfig(user: Identity, body: unknown): Promise<{ ok: true; updatedAt: number }> {
   const input = z
@@ -146,8 +147,12 @@ export async function setTeamDefault(user: Identity, body: unknown): Promise<Hom
   if (input.layout === null) await run("DELETE FROM home_defaults WHERE workspace_id=?", input.workspaceId);
   else {
     const layout = saveSchema.shape.layout.parse(input.layout) as HomeLayout;
-    // Personal notes stay personal.
-    for (const w of layout.widgets) if (w.kind === "notes") (w.config as { text: string }).text = "";
+    // Personal notes stay personal, and so does a Flowlet widget's state
+    // (#1496); its Flowlet and bindings are the default's to give.
+    for (const w of layout.widgets) {
+      if (w.kind === "notes") (w.config as { text: string }).text = "";
+      if (w.kind === "flowlet") (w.config as { data: string }).data = "null";
+    }
     await run(
       `INSERT INTO home_defaults(workspace_id,layout,updated_by,updated_at) VALUES(?,?,?,?)
        ON CONFLICT(workspace_id) DO UPDATE SET layout=excluded.layout,updated_by=excluded.updated_by,updated_at=excluded.updated_at`,

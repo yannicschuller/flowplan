@@ -1,0 +1,200 @@
+/* Two displays of the start page's widgets (#1495, components/home/
+   widgets.tsx): the Agenda widget's month ("Monat") and the recently
+   edited or viewed pages as one row of cards that scrolls sideways
+   ("Zeile"). Light and dark through the app's tokens. */
+
+/* ---- Agenda: the month ---- */
+.home-month {
+  margin-bottom: var(--space-3);
+}
+.home-month-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-1);
+}
+.home-month-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text);
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-month-today {
+  flex: none;
+  font-size: var(--text-xs);
+}
+.home-month-grid {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--text-sm);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.home-month-grid th {
+  padding: var(--space-1) 0;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: var(--text-xs);
+}
+.home-month-grid td {
+  position: relative;
+  padding: 1px 0;
+  height: var(--control-md);
+  color: var(--secondary);
+}
+.home-month-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.home-month-day > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  border-radius: var(--radius-full);
+}
+.home-month-day:hover > span {
+  background: var(--hover);
+}
+.home-month-day:focus-visible {
+  outline: none;
+}
+.home-month-day:focus-visible > span {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.home-month-grid td.picked .home-month-day > span {
+  background: var(--hover);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1.5px var(--blue);
+}
+.home-month-grid td.today .home-month-day > span,
+.home-month-grid td.today .home-month-day:hover > span {
+  background: var(--blue);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+.home-month-grid td.marked::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: var(--radius-full);
+  background: var(--blue);
+  pointer-events: none;
+}
+/* The marks of another month while it loads: none yet, the grid a little
+   paler. */
+.home-month-grid.loading tbody {
+  opacity: 0.6;
+}
+.home-month-list .home-empty {
+  margin: 0;
+}
+/* Phones: bigger targets for a thumb. */
+@media (pointer: coarse) {
+  .home-month-grid td {
+    height: var(--control-touch);
+  }
+  .home-month-day > span {
+    width: var(--control-md);
+    height: var(--control-md);
+  }
+}
+
+/* ---- Recently edited / viewed: one row of cards ---- */
+.recent-row {
+  position: relative;
+}
+.recent-row-track {
+  display: flex;
+  gap: var(--space-3);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--space-1);
+  /* Room for the cards' shadow and the focus ring. */
+  padding: var(--space-1) var(--space-1) var(--space-2);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1)) 0;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.recent-row-track::-webkit-scrollbar {
+  display: none;
+}
+.recent-row-track > .recent-card {
+  flex: 0 0 180px;
+  scroll-snap-align: start;
+}
+/* A soft edge where there is more to scroll. */
+.recent-row.more-end .recent-row-track {
+  mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+}
+.recent-row.more-start .recent-row-track {
+  mask-image: linear-gradient(to left, black calc(100% - 48px), transparent);
+}
+.recent-row.more-start.more-end .recent-row-track {
+  mask-image: linear-gradient(to right, transparent, black 48px, black calc(100% - 48px), transparent);
+}
+.recent-row .recent-row-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-md);
+  height: var(--control-md);
+  margin-top: calc(-1 * var(--control-md) / 2);
+  padding: 0;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+}
+.recent-row .recent-row-arrow:hover {
+  background: var(--hover);
+}
+.recent-row .recent-row-arrow[hidden] {
+  display: none;
+}
+.recent-row .recent-row-arrow.start {
+  left: calc(-1 * var(--space-2));
+}
+.recent-row .recent-row-arrow.end {
+  right: calc(-1 * var(--space-2));
+}
+@container main (max-width: 600px) {
+  .recent-row-track > .recent-card {
+    flex-basis: 150px;
+  }
+  .recent-row .recent-row-arrow.start {
+    left: 0;
+  }
+  .recent-row .recent-row-arrow.end {
+    right: 0;
+  }
+}

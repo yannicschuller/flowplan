@@ -460,6 +460,7 @@ import { CallButton } from "./calls/call-button";
 import { CallHost } from "./calls/call-host";
 // "Du bist in einem Anruf auf einem anderen Gerät" (#1126).
 import { OtherDeviceCall } from "./calls/other-device-call";
+import { isUndoSink } from "@/lib/system-undo";
 // Shown while the parts load, in the shape of the part (#1354): the
 // editor's toolbar and text below the page's head, the board's canvas.
 function Loading({ what }: { what: "document" | "whiteboard" }) {
@@ -724,8 +725,10 @@ function SidebarPanel({ tab, active, shown, children }: { tab: SidebarTab; activ
   );
 }
 // Typing there: "?" is a character, not the shortcut overlay.
+// (The whiteboard's field for the system undo gestures is no text, #1465.)
 const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement &&
+  !isUndoSink(el) &&
   (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 // Menus and lists take letters for themselves (type to find an entry):
 // bare keys there are no shortcut either (the "G" of "G, then T", #967).
@@ -3547,6 +3550,15 @@ export default function WorkspaceApp({
   const describeStepRef = useRef(describeStep);
   describeStepRef.current = describeStep;
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
+  // The settings' callbacks, stable: the settings are memoised and render
+  // again only when their data changes, not with every render of the app.
+  const settingsLatest = useRef({ switchWorkspace, chooseTheme });
+  settingsLatest.current = { switchWorkspace, chooseTheme };
+  const settingsExit = useCallback((id: string | null) => {
+    if (id) return settingsLatest.current.switchWorkspace(id);
+    window.location.assign("/");
+  }, []);
+  const settingsTheme = useCallback((choice: ThemeChoice) => settingsLatest.current.chooseTheme(choice), []);
   // The journal used last ("Journal: Heute", its shortcut).
   const usedJournal = data?.page.kind === "journal" ? data.page.id : data?.journalDay?.journalId || null;
   useEffect(() => {
@@ -8974,17 +8986,14 @@ export default function WorkspaceApp({
           {screen === "settings" && (
             <Settings
               key={boot.workspace.id}
-              onWorkspaceExit={(id) => {
-                if (id) return switchWorkspace(id);
-                window.location.assign("/");
-              }}
+              onWorkspaceExit={settingsExit}
               onRefresh={refresh}
               boot={boot}
               mutate={mutate}
               onError={notifyError}
               theme={theme}
-              setTheme={chooseTheme}
-              describePlace={describeStep}
+              setTheme={settingsTheme}
+              describePlace={describePlace}
             />
           )}
         </div>

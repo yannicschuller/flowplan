@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Flowlets auf der Startseite: Jeder Flowlet-Block steht in der Widget-Auswahl unter „Flowlets“. Er läuft abgeschottet wie in Dokumenten, mit derselben Freigabe und nur deinen Rechten. Fehlt das Flowlet oder ist es aus, zeigt das Widget einen Hinweis und behält seine Einstellungen.",
+  "en": "Flowlets on the home page: every Flowlet block is in the widget gallery under “Flowlets”. It runs isolated as in documents, with the same approval and only your rights. If the Flowlet is missing or switched off, the widget shows a note and keeps its settings.",
+  "issues": [1496]
+}

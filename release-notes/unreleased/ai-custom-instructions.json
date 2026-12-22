@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Eigene KI-Anweisungen: Klartext für die ganze Instanz (Einstellungen → Instanz → KI, auch als Umgebungsvariable) und „Meine Anweisungen“ je Person (Einstellungen → KI), etwa für Sprache oder Schreibweise. Sie stehen nach Flowplans Anweisungen und heben die Schutzregeln nicht auf.",
+  "en": "Custom AI instructions: plain text for the whole instance (Settings → Instance → AI, also as an environment variable) and “My instructions” per person (Settings → AI), e.g. for language or spelling. They come after Flowplan's instructions and do not lift its protection rules.",
+  "issues": [
+    1457
+  ]
+}

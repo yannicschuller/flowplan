@@ -199,3 +199,69 @@ test("ticking off a task and writing into the journal from the start page", asyn
   assert.ok(!lockedJournal.excerpt);
   await assert.rejects(() => homeAction(owner, { action: "journal.note", journalId: journal, today: TODAY, text: "sneaky" }));
 });
+
+// The Agenda widget's "Month" display (#1495): the entries of the month
+// asked for, their counts per day, from the same sources and permissions
+// as the list – a calendar in a private space stays the owner's.
+test("the agenda's month: one month's entries and marks, within the permissions", async () => {
+  const { database } = await import("../lib/api");
+  const calendarIn = async (spaceId: string, title: string) => {
+    const pageId = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId, kind: "database", title })) as { id: string }).id;
+    const current = await database(pageId);
+    await command(owner, {
+      action: "database.update",
+      pageId,
+      version: current.version,
+      fields: [
+        { id: "title", name: "Title", type: "text" },
+        { id: "when", name: "When", type: "date" },
+      ],
+      views: [{ id: "cal", name: "Calendar", type: "calendar", filters: [], sorts: [], dateField: "when" }],
+    });
+    return pageId;
+  };
+  const team = await calendarIn(sid, "Team calendar");
+  for (const [title, when] of [
+    ["Kick-off", "2031-03-03"],
+    ["Review", "2031-03-03"],
+    ["Offsite", "2031-03-20"],
+    ["April fool", "2031-04-01"],
+    ["February", "2031-02-28"],
+  ])
+    await command(owner, { action: "row.create", pageId: team, cells: { title, when } });
+  const privateSpace = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Private calendar", private: true })) as { id: string }).id;
+  const mine = await calendarIn(privateSpace, "Private calendar");
+  await command(owner, { action: "row.create", pageId: mine, cells: { title: "Doctor", when: "2031-03-10" } });
+
+  type Month = { display: string; month: string; from: string; to: string; items: { title: string; day: string; url?: string }[]; counts: Record<string, number>; total: number };
+  const month = async (user: Identity, config: Record<string, unknown>) => {
+    const [result] = await data(user, [{ id: "m", kind: "calendar", config: { display: "month", tasks: false, ...config } }]);
+    assert.equal(result.ok, true, result.error);
+    return result.data as Month;
+  };
+  const sources = [
+    { pageId: team, viewId: "cal" },
+    { pageId: mine, viewId: "cal" },
+  ];
+  const march = await month(owner, { month: "2031-03", sources });
+  assert.equal(march.display, "month");
+  assert.equal(march.from, "2031-03-01");
+  assert.equal(march.to, "2031-03-31");
+  assert.deepEqual(march.counts, { "2031-03-03": 2, "2031-03-10": 1, "2031-03-20": 1 });
+  assert.deepEqual(march.items.map((i) => i.title).sort(), ["Doctor", "Kick-off", "Offsite", "Review"]);
+  assert.ok(march.items.every((i) => i.url?.includes(i.title === "Doctor" ? mine : team)));
+  // Another month: only its own entries.
+  assert.deepEqual((await month(owner, { month: "2031-04", sources })).items.map((i) => i.title), ["April fool"]);
+  // The member sees the team's calendar, not the owner's private one.
+  const theirs = await month(member, { month: "2031-03", sources });
+  assert.deepEqual(theirs.counts, { "2031-03-03": 2, "2031-03-20": 1 });
+  assert.ok(!theirs.items.some((i) => i.title === "Doctor"));
+  // No month given: the month of today; a broken one is refused.
+  assert.equal((await month(owner, { sources })).month, TODAY.slice(0, 7));
+  const [broken] = await data(owner, [{ id: "m", kind: "calendar", config: { display: "month", month: "2031-13" } }]);
+  assert.equal(broken.ok, false);
+  assert.equal(broken.status, 400);
+  // The list display is unchanged by it.
+  const [list] = await data(owner, [{ id: "l", kind: "calendar", config: { sources } }]);
+  assert.equal((list.data as { display?: string }).display, undefined);
+});

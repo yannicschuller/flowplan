@@ -3,6 +3,7 @@
 // turns them into runs. Cheap when nobody listens: before anything else one
 // indexed lookup in workflow_triggers (which only holds the triggers of
 // active versions), remembered for the request (lib/read-memo.ts).
+import { batchFact } from "../batch-facts";
 import { all, id, inSavepoint, one, run, sql, transaction } from "../db";
 import { memoized } from "../read-memo";
 import type { Page } from "../types";
@@ -21,7 +22,8 @@ export const triggerLookups = () => holder.flowplanWorkflowLookups ?? 0;
 // Which of `kinds` have triggers for this scope (or the whole workspace):
 // kind → inline ("immediate part") / queued.
 export async function workflowListeners(workspaceId: string, kinds: string[], scopeId = ""): Promise<{ inline: Set<string>; queued: Set<string> }> {
-  return await memoized(`wf-listen:${workspaceId}:${kinds.join(",")}:${scopeId}`, async () => {
+  const key = `wf-listen:${workspaceId}:${kinds.join(",")}:${scopeId}`;
+  const lookup = async () => {
     holder.flowplanWorkflowLookups = (holder.flowplanWorkflowLookups ?? 0) + 1;
     const rows = await all<{ kind: string; inline: number }>(
       `SELECT DISTINCT kind,inline FROM workflow_triggers WHERE workspace_id=? AND kind IN (${kinds.map(() => "?").join(",")}) AND scope_id IN (?,'')`,
@@ -32,7 +34,8 @@ export async function workflowListeners(workspaceId: string, kinds: string[], sc
     const out = { inline: new Set<string>(), queued: new Set<string>() };
     for (const r of rows) (Number(r.inline) ? out.inline : out.queued).add(r.kind);
     return out;
-  });
+  };
+  return await batchFact(key, () => memoized(key, lookup));
 }
 export async function listening(workspaceId: string, kinds: string[], scopeId = "", inline = false) {
   const l = await workflowListeners(workspaceId, kinds, scopeId);
