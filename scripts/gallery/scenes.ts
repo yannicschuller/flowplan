@@ -4660,6 +4660,8 @@ const databaseScenes: Scene[] = [
       await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
       await button(page.locator(".flowlet-block").first(), "Refresh still picture").click();
       await page.locator(".flowlet-snapshot-preview .flowlet-snapshot").waitFor();
+      // The dialog has a root of its own: in the reader's language too.
+      await button(page.locator(".flowlet-snapshot-dialog"), "Use still picture").waitFor();
     },
   },
   {

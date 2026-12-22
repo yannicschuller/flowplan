@@ -6,7 +6,8 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { FlowletSnapshot } from "@/lib/flowlet-snapshot";
-import { useT } from "./i18n";
+import { PAGE_LOCALE } from "@/lib/locale-tag";
+import { LocaleProvider, useT } from "./i18n";
 import { showToast } from "./toast";
 import { api, Modal } from "./ui";
 import { figureOf, forgetSnapshots, storedSnapshots, type SnapshotTaker, type StoredSnapshot } from "./flowlet-snapshots";
@@ -117,5 +118,9 @@ export function showSnapshotDialog(takers: SnapshotTaker[], published: boolean) 
       holder.remove();
     });
   };
-  root.render(<FlowletSnapshotDialog takers={takers} published={published} onClose={close} />);
+  root.render(
+    <LocaleProvider locale={PAGE_LOCALE}>
+      <FlowletSnapshotDialog takers={takers} published={published} onClose={close} />
+    </LocaleProvider>,
+  );
 }
