@@ -63,7 +63,10 @@ and state, always `kind: "wall"` and `room: null`. The rules:
   is no longer the member's.
 - Pairing and changing need a membership (not as a guest) in the display's
   workspace. Refused with 403: rooms, doors, the room overview, opening for
-  presenting, laptop screens. Removing always works.
+  everybody's presentations, laptop screens. Removing always works.
+- The owner presents on it without that switch (`presentable()` in
+  `lib/displays/store.ts`), pages of the workspace it is paired in, while
+  members may have displays of their own. Nobody else is offered it.
 - 10 displays per person; members together leave the last 100 of the
   instance's 500 to the administration.
 - A message sent by a member ends with their membership, as their content does.

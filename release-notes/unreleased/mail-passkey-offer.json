@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Mail-Client: Nach dem Entsperren mit der Passphrase bietet Flowplan einmal an, Mail nächstes Mal mit Touch ID, Face ID oder Windows Hello zu entsperren (Passkey auf diesem Gerät). Der Sperrbildschirm zeigt den Weg dorthin, bis ein Passkey eingerichtet ist.",
-  "en": "Mail client: after unlocking with the passphrase, Flowplan offers once to unlock mail with Touch ID, Face ID or Windows Hello next time (a passkey on this device). The lock screen shows the way there until a passkey is set up.",
-  "issues": []
-}

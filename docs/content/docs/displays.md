@@ -18,7 +18,8 @@ Jedes Mitglied koppelt eigene Displays unter **Einstellungen → Offline & Gerä
 
 - Du siehst und änderst nur Displays, die du selbst gekoppelt hast, höchstens zehn. Gäste können keine koppeln.
 - Verlässt du den Arbeitsbereich oder wird dein Konto deaktiviert, zeigt das Display deine Inhalte und Nachrichten nicht mehr. Entfernen kannst du es trotzdem.
-- Displays für Räume und Türen, die Raumübersicht und die Freigabe zum Präsentieren bleiben der Administration vorbehalten.
+- Auf deinen Displays kannst du sofort [Dokumente und Whiteboards präsentieren](/reading-and-presenting#auf-bildschirm-zeigen) und [Anrufe dorthin senden](#einen-anruf-an-ein-display-senden), in dem Arbeitsbereich, in dem du sie gekoppelt hast. Andere können das nicht.
+- Displays für Räume und Türen, die Raumübersicht und die Freigabe zum Präsentieren für alle bleiben der Administration vorbehalten.
 
 **Für Admins:** Die Liste unter **Einstellungen → Instanz → Displays** enthält auch die Displays der Mitglieder und nennt, wer sie gekoppelt hat; du kannst jedes entfernen. Mit **Mitglieder dürfen eigene Displays koppeln** (Standard: an) schaltest du das Koppeln für Mitglieder aus. Was sie schon gekoppelt haben, läuft weiter, lässt sich aber nur noch entfernen. Koppelst du den Eintrag eines Mitglieds neu, gehört er danach dir.
 
@@ -60,9 +61,9 @@ Unter **Bearbeiten → Inhalte** stellst du die Playlist zusammen: Dashboards, A
 
 ## Auf einem Display präsentieren {since=0.16.0}
 
-Dokumente und Whiteboards lassen sich [auf einem Display zeigen](/reading-and-presenting#auf-bildschirm-zeigen), gesteuert vom Laptop oder Handy. Dafür schaltest du das Display unter **Bearbeiten → Allgemein** mit **Zum Präsentieren freigeben** ein. Ausgeschaltet ist es, bis du das tust.
+Dokumente und Whiteboards lassen sich [auf einem Display zeigen](/reading-and-presenting#auf-bildschirm-zeigen), gesteuert vom Laptop oder Handy. Auf deinen [eigenen Displays](#eigene-displays) geht das ohne weitere Einstellung. Damit alle Mitglieder ein Display nutzen können, schaltest du es als Admin unter **Bearbeiten → Allgemein** mit **Zum Präsentieren freigeben** ein. Ausgeschaltet ist es, bis du das tust.
 
-Präsentieren dürfen dann alle Mitglieder des Arbeitsbereichs, Gäste nicht. Gezeigt wird **mit den Leserechten der präsentierenden Person**, nie mit deinen. Eine laufende Präsentation liegt über der Playlist, der Raumansicht und auch über einem schwarzen Bildschirm; nur eine dringende Nachricht und ein Anruf, dem der Raum beigetreten ist, gehen vor. Startet währenddessen der Anruf, steht **Am Meeting teilnehmen** in der Ecke. Schaltest du die Freigabe aus oder entfernst das Display, endet sie sofort. Der Beginn jeder Präsentation steht im [Aktivitätsprotokoll](/administration).
+Dann dürfen dort alle Mitglieder des Arbeitsbereichs präsentieren, Gäste nicht. Gezeigt wird **mit den Leserechten der präsentierenden Person**, nie mit deinen. Eine laufende Präsentation liegt über der Playlist, der Raumansicht und auch über einem schwarzen Bildschirm; nur eine dringende Nachricht und ein Anruf, dem der Raum beigetreten ist, gehen vor. Startet währenddessen der Anruf, steht **Am Meeting teilnehmen** in der Ecke. Schaltest du die Freigabe aus oder entfernst das Display, endet sie sofort. Der Beginn jeder Präsentation steht im [Aktivitätsprotokoll](/administration).
 
 ## Zeiten {since=0.16.0}
 

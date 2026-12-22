@@ -6,8 +6,9 @@
 //   account; pairing and changing only in workspaces they are a member of,
 //   not a guest.
 // - Only displays they paired, only office screens: rooms, doors, the room
-//   overview and presenting are the administration's. Any other display
-//   answers 404.
+//   overview and opening one for everybody's presentations are the
+//   administration's; whose display it is presents on it themselves. Any
+//   other display answers 404.
 // - Content with their own rights (checkContent), as for administrators.
 // - Switched off (instance setting memberDisplays, or displays altogether)
 //   they can still see and remove what they paired.

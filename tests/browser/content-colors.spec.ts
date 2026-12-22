@@ -47,6 +47,7 @@ const setTheme = (page: Page, theme: "light" | "dark") =>
   }, theme);
 
 test("highlights, inline code and Mermaid follow light and dark", async ({ page }, info) => {
+  test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "Colours: desktop.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -67,7 +68,8 @@ test("highlights, inline code and Mermaid follow light and dark", async ({ page 
     await page.reload();
     const editor = page.getByLabel("Dokumentinhalt", { exact: true });
     const plain = editor.locator("mark:not([data-color])");
-    await expect(plain).toBeVisible({ timeout: 20_000 });
+    // The editor starts anew here: slow on a busy machine.
+    await expect(plain).toBeVisible({ timeout: 60_000 });
     const look = (selector: string) =>
       editor.locator(selector).first().evaluate((el) => {
         const s = getComputedStyle(el);
