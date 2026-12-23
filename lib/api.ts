@@ -5039,6 +5039,14 @@ async function runCommand(
       case "share.role":
         result = await manageShareLink(user, b);
         break;
+      // Links through which people without an account send files into a
+      // folder (#1661, lib/collect-links.ts).
+      case "collect.create":
+      case "collect.update":
+      case "collect.renew":
+      case "collect.delete":
+        result = await (await import("./collect-links")).collectCommand(user, action, b);
+        break;
       // Sharing and publishing a single record (#231, lib/record-share.ts).
       case "record.shares":
         result = await recordShares(user, b);

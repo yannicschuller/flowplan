@@ -114,6 +114,7 @@ Visitors see the record's title, icon, cover, the chosen properties and its docu
 
 - **Web:** published on the web, with its own domain, password and end date; published records too.
 - **Links:** name, right (read, comment, edit), password, end date, since when and by whom; edit links without protection are marked.
+- **Collecting files:** [links through which people send files into a folder](/folders#collect-files). {since=0.17.0}
 - **People and groups** with their own access and their role, **open invitations** and **public forms**.
 
 It holds the pages you created and the pages on which you created a link yourself or which you published – as long as you may still see them. You see what the share dialog shows you too: links when you may edit the page; addresses, groups and invitations when you may share it with people.

@@ -871,6 +871,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const { listFolder } = await import("@/lib/folders");
       return NextResponse.json(await listFolder(user, z.uuid().parse(path[1]), Object.fromEntries([...url.searchParams].filter(([, value]) => value))), { headers: { "Cache-Control": "no-store" } });
     }
+    // The links to collect files in a folder (#1661, lib/collect-links.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "collect-links") {
+      const { listCollectLinks } = await import("@/lib/collect-links");
+      return NextResponse.json(await listCollectLinks(user, path[1]), { headers: { "Cache-Control": "no-store" } });
+    }
     // A folder with its subfolders, or a selection of it, as one ZIP
     // (#1660, lib/folder-zip.ts).
     if (path.length === 3 && path[0] === "pages" && path[2] === "zip") {

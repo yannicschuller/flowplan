@@ -444,6 +444,9 @@ export const archiveSchema = z.object({
         // Lies in the folder page_id (#1658), and since when.
         in_folder: z.literal(1).optional(),
         created_at: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/).optional(),
+        // Sent through a link to collect files (#1661): by whom, when and
+        // under which name.
+        collected: z.object({ visit: z.string().max(100), name: z.string().max(120), email: z.string().max(254), file: z.string().max(1000), at: z.number().int().min(0) }).optional(),
       }),
     )
     .max(MAX_ARCHIVE_FILES),
@@ -846,7 +849,10 @@ async function snapshotFor(user: Identity, wid: string) {
         binaries.set(`files/${f.id}`, data);
         const { former_names, in_folder, created_at, ...file } = f;
         const former = formerNames(former_names);
-        return { ...file, size: data.size, sha256: data.sha256, ...(in_folder ? { in_folder: 1 as const, created_at: created_at.slice(0, 19) } : {}), ...(former.length ? { former_names: former } : {}), ...(await exportFileInk(f.id)) };
+        // Only for those who see it in the folder too.
+        const sender = await one<{ visit: string; name: string; email: string; file: string; at: number }>("SELECT v.id visit,v.name,v.email,c.name file,c.at FROM collect_files c JOIN collect_visits v ON v.id=c.visit_id WHERE c.file_id=?", f.id);
+        const collected = sender && ["editor", "owner"].includes((await pageRole(user, p)) ?? "") ? sender : null;
+        return { ...file, size: data.size, sha256: data.sha256, ...(in_folder ? { in_folder: 1 as const, created_at: created_at.slice(0, 19) } : {}), ...(former.length ? { former_names: former } : {}), ...(collected ? { collected: { ...collected, at: Number(collected.at) } } : {}), ...(await exportFileInk(f.id)) };
       }),
     ),
   };
@@ -1938,6 +1944,20 @@ async function importEntries(
           f.in_folder && data.pages.find((p) => p.id === f.page_id)?.kind === "folder" ? 1 : 0,
           f.created_at ?? nowText(),
         );
+      // Who sent the collected ones, a visit each. Nobody can go on with it:
+      // it has no link and no key.
+      const visits = new Map<string, string>();
+      for (const f of data.files) {
+        if (!f.collected) continue;
+        const known = visits.get(f.collected.visit);
+        const visit = known ?? id();
+        if (!known) {
+          visits.set(f.collected.visit, visit);
+          await run("INSERT INTO collect_visits(id,link_id,key_hash,name,email,created_at,last_at,done_at) VALUES(?,NULL,'-',?,?,?,?,?)", visit, f.collected.name, f.collected.email, f.collected.at, f.collected.at, f.collected.at);
+        }
+        await run("INSERT INTO collect_files(id,visit_id,file_id,name,size,at) VALUES(?,?,?,?,?,?)", id(), visit, fileMap.get(f.id)!, f.collected.file, f.size, f.collected.at);
+        await run("UPDATE collect_visits SET files=files+1,told=told+1,bytes=bytes+?,last_at=CASE WHEN last_at<? THEN ? ELSE last_at END WHERE id=?", f.size, f.collected.at, f.collected.at, visit);
+      }
       for (const f of data.files) await importFileInk(fileMap.get(f.id)!, f.ink, user.id);
       // Notebook recordings once their files are there (lib/notebook-audio.ts).
       for (const p of data.pages) if (p.kind === "notebook" && p.notebook?.recordings) await restoreRecordings(pageMap.get(p.id)!, p.notebook.recordings, fileMap, user.id);

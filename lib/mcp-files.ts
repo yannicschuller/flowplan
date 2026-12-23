@@ -33,6 +33,8 @@ import { uploadsDir } from "./storage";
 import type { Identity } from "./types";
 import { IN_MEMORY_FILE_MB } from "./upload-limit";
 import { fileRow, listFileVersions, requireVersionChange, restoreFileVersion, type Replaced } from "./file-versions";
+import { ASK, COLLECT_DEFAULT_DAYS, COLLECT_DEFAULTS, COLLECT_EMAIL_DAYS, COLLECT_LIMITS, COLLECT_TYPES } from "./collect-config";
+import { listCollectLinks } from "./collect-links";
 import { FOLDER_SORTS, listFolder } from "./folders";
 import { acceptUpload, uploadTooLarge, type UploadFields } from "./upload-request";
 import { maxUploadMbFor } from "./user-limits";
@@ -96,6 +98,42 @@ export const createFoldersInput = z.object({
   spaceId: z.uuid().describe("Space ID"),
   parentId: z.uuid().optional().describe("The page the folders go below; without it the space itself"),
   paths: z.array(z.string().min(1).max(10_000)).min(1).max(500).describe("Folders, / between the names"),
+});
+// Links to collect files (#1661). A password is set in Flowplan, never
+// through a conversation.
+const collectFields = {
+  title: z.string().trim().min(1).max(COLLECT_LIMITS.title).describe("What visitors read as the title. The folder's name is never shown: do not put it here unless the person wants that"),
+  intro: z.string().max(COLLECT_LIMITS.intro).optional().describe("A text for the visitors"),
+  endsAt: z.iso.datetime({ offset: true }).nullable().optional().describe(`When the link ends, e.g. 2027-02-01T18:00:00+01:00; null: no end (default for a new link: in ${COLLECT_DEFAULT_DAYS} days)`),
+  types: z.array(z.enum(COLLECT_TYPES)).optional().describe("Only these kinds of files (default: everything)"),
+  files: z.number().int().min(1).max(COLLECT_LIMITS.files).optional().describe(`Files altogether (default ${COLLECT_DEFAULTS.files})`),
+  mb: z.number().int().min(1).max(COLLECT_LIMITS.mb).optional().describe(`MB altogether (default ${COLLECT_DEFAULTS.mb})`),
+  visitFiles: z.number().int().min(1).max(COLLECT_LIMITS.visitFiles).optional().describe(`Files per visit (default ${COLLECT_DEFAULTS.visitFiles})`),
+  visitMb: z.number().int().min(1).max(COLLECT_LIMITS.mb).optional().describe(`MB per visit (default ${COLLECT_DEFAULTS.visitMb})`),
+  fileMb: z.number().int().min(1).max(COLLECT_LIMITS.mb).nullable().optional().describe("The largest file in MB (default null: as for the link's owner)"),
+  name: z.enum(ASK).optional().describe(`Ask for the visitor's name (default ${COLLECT_DEFAULTS.name})`),
+  email: z.enum(ASK).optional().describe(`Ask for an e-mail address (default ${COLLECT_DEFAULTS.email}); it is deleted ${COLLECT_EMAIL_DAYS} days after the last file`),
+  subfolders: z.boolean().optional().describe("A subfolder per person (default false)"),
+  followers: z.boolean().optional().describe("Notify the folder's followers too, not only the owner of the link (default false)"),
+};
+const collectFolder = uuid("The folder (a page of the kind folder) you may share publicly");
+const listCollectInput = z.object({ pageId: collectFolder });
+const createCollectInput = z.object({ pageId: collectFolder, ...collectFields });
+const updateCollectInput = z.object({
+  pageId: collectFolder,
+  linkId: uuid("The link, from list_collect_links"),
+  ...collectFields,
+  title: collectFields.title.optional(),
+  paused: z.boolean().optional().describe("true: takes no files for now; false: takes them again"),
+  newAddress: z.boolean().optional().describe("true: a new address; the old one stops working at once"),
+});
+const deleteCollectInput = z.object({ pageId: collectFolder, linkId: uuid("The link, from list_collect_links") });
+const OPTION_KEYS = ["files", "mb", "visitFiles", "visitMb", "fileMb", "types", "name", "email", "subfolders", "followers"] as const;
+const collectBody = ({ title, intro, endsAt, ...rest }: Partial<z.infer<typeof createCollectInput>>) => ({
+  ...(title === undefined ? {} : { title }),
+  ...(intro === undefined ? {} : { intro }),
+  ...(endsAt === undefined ? {} : { expiresAt: endsAt === null ? null : Date.parse(endsAt) }),
+  options: Object.fromEntries(OPTION_KEYS.filter((key) => rest[key] !== undefined).map((key) => [key, rest[key]])),
 });
 const folderFilesInput = z.object({
   fileIds: z.array(z.uuid()).min(1).max(500).describe("The files (the id in their address /api/files/<id>)"),
@@ -258,7 +296,7 @@ export async function uploadFileVersion(user: Identity, args: z.infer<typeof upl
   return { id: stored.id, url: stored.url, name: stored.name, mime: stored.mime, size: stored.size, version: stored.version, ...(stored.unchanged ? { unchanged: true, note: "The file already has this content." } : {}) };
 }
 
-export type FileTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; run: (user: Identity, args: never) => unknown };
+export type FileTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; destructive?: boolean; run: (user: Identity, args: never) => unknown };
 export const fileTools: FileTool[] = [
   {
     name: "upload_file",
@@ -326,6 +364,44 @@ export const fileTools: FileTool[] = [
     input: createFoldersInput,
     write: true,
     run: (async (user: Identity, args: z.infer<typeof createFoldersInput>) => await command(user, { action: "folder.createTree", ...args })) as FileTool["run"],
+  },
+  // Links to collect files (#1661, lib/collect-links.ts).
+  {
+    name: "list_collect_links",
+    title: "List links to collect files",
+    description: "The links through which people without an account send files into a folder: address, whether each takes files, its limits and how much has arrived. Only for those who may share the folder publicly.",
+    input: listCollectInput,
+    write: false,
+    run: (async (user: Identity, { pageId }: z.infer<typeof listCollectInput>) => await listCollectLinks(user, pageId)) as FileTool["run"],
+  },
+  {
+    name: "create_collect_link",
+    title: "Make a link to collect files",
+    description:
+      "Makes a public link through which anybody who has it can send files into a folder without an account, and returns its address. Visitors never see the folder, only the title, the text and what they send. The files count against the storage of the person you act for. Make one only when the person asked for it. A password can only be set in Flowplan.",
+    input: createCollectInput,
+    write: true,
+    run: (async (user: Identity, { pageId, ...args }: z.infer<typeof createCollectInput>) => await command(user, { action: "collect.create", pageId, ...collectBody(args) })) as FileTool["run"],
+  },
+  {
+    name: "update_collect_link",
+    title: "Change a link to collect files",
+    description: "Changes the title, text, end or limits of a link to collect files, pauses it or takes files again, or gives it a new address. What is not named stays.",
+    input: updateCollectInput,
+    write: true,
+    run: (async (user: Identity, { pageId, linkId, paused, newAddress, ...args }: z.infer<typeof updateCollectInput>) => {
+      const changed = await command(user, { action: "collect.update", pageId, id: linkId, ...(paused === undefined ? {} : { enabled: !paused }), ...collectBody(args) });
+      return newAddress ? await command(user, { action: "collect.renew", pageId, id: linkId }) : changed;
+    }) as FileTool["run"],
+  },
+  {
+    name: "delete_collect_link",
+    title: "Delete a link to collect files",
+    description: "Deletes a link to collect files: nobody can send files through it any more. What has arrived stays in the folder.",
+    input: deleteCollectInput,
+    write: true,
+    destructive: true,
+    run: (async (user: Identity, { pageId, linkId }: z.infer<typeof deleteCollectInput>) => await command(user, { action: "collect.delete", pageId, id: linkId })) as FileTool["run"],
   },
   {
     name: "move_files",

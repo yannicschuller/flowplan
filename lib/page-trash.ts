@@ -28,6 +28,7 @@ export async function trashPageTree(user: Identity, pageId: string, deletedAt = 
     await run("DELETE FROM share_links WHERE root_id=?", child);
     await run("DELETE FROM share_link_pages WHERE page_id=?", child);
     await revokeRecordSharesOfPage(child);
+    await run("DELETE FROM collect_links WHERE page_id=?", child);
     await run("UPDATE pages SET deleted_at=?,public_token=NULL WHERE id=?", deletedAt, child);
   }
   // Workflow pages in the trash behave as paused (#168).

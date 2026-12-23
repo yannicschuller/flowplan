@@ -152,6 +152,17 @@ export function notificationLine(
     }
     case "meeting_guest":
       return { category, subtype, title: t(`Gast wartet: ${p.guest || "Gast"}`, `Guest waiting: ${p.guest || "Guest"}`), detail: p.meeting || undefined, plain: false };
+    case "files_collected": {
+      const who = p.guest || t("Jemand", "Somebody"),
+        n = Number(p.count) || 1;
+      return {
+        category,
+        subtype,
+        title: n === 1 ? t(`${who} hat eine Datei geschickt`, `${who} sent a file`) : t(`${who} hat ${n} Dateien geschickt`, `${who} sent ${n} files`),
+        detail: p.link || undefined,
+        plain: false,
+      };
+    }
     case "call_ring":
       return by(t("ruft dich an", "is calling you"));
     // A ring nobody answered (lib/calls/history.ts).
@@ -287,6 +298,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
       return t("Zum Eintrag", "Open record");
     case "page_reminder":
       return t("Öffnen", "Open");
+    case "files_collected":
+      return t("Zum Ordner", "Open folder");
     case "name_changed":
       return t("Zum Profil", "Open profile");
     case "meeting_invite":

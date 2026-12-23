@@ -121,6 +121,9 @@ const ALLOWED = new Set([
   "pages.bulk",
   "favorite",
   "favorite.today",
+  // A link to collect files of a folder that was there before (#1661) works
+  // no more; it can still be taken away.
+  "collect.delete",
   "page.follow",
   "page.owner",
   "page.review",

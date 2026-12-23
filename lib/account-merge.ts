@@ -370,6 +370,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "invites.created_by": "move",
   "share_links.created_by": "move",
   "record_shares.created_by": "move",
+  // Links to collect files (#1661): the target's right and storage from now on.
+  "collect_links.created_by": "move",
   "publications.published_by": "move",
   "webhooks.created_by": "move",
   "calendar_connections.user_id": "move",

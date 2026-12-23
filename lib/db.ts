@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 220;
+export const SCHEMA_VERSION = 221;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2242,6 +2242,12 @@ function migrate(d: DatabaseSync) {
   // version would leave it standing when it replaces the content, hence the
   // number.
   migrateSourceHash(d);
+  // Schema 221 – links to collect files in a folder (#1661,
+  // lib/collect-links.ts): collect_links, the visits through them and who
+  // sent which file. An older version would show the link's owner as the
+  // person who uploaded a visitor's file and keep the visitors' addresses
+  // for good, hence the number.
+  migrateCollectLinks(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4521,6 +4527,31 @@ export function migrateFileVersions(d: DatabaseSync) {
 export function migrateSourceHash(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "source_sha256"))
     d.exec("ALTER TABLE files ADD COLUMN source_sha256 TEXT");
+}
+// Schema 221 – "Collect files" (#1661).
+// collect_links: a link people without an account send files through into
+//   the folder page_id. token: its address, as share_links keeps theirs.
+//   created_by: whose right and storage it uses; without that person it is
+//   closed. options: its limits and questions (lib/collect-config.ts). files
+//   and bytes count what has arrived, also what was moved or deleted since.
+// collect_visits: one visit of the upload page. key_hash is the SHA-256 of
+//   the visit's key, which only that page knows. email goes 90 days after
+//   the last file. folder_id: the visit's own subfolder. told: how many of
+//   its files the owner has heard of. It outlives its link while a file of
+//   it is there.
+// collect_files: a file on its way (file_id NULL: size is held for it,
+//   upload_id names its parts in lib/chunked-upload.ts) or one that arrived,
+//   with the name it was sent under.
+export function migrateCollectLinks(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS collect_links(id TEXT PRIMARY KEY,token TEXT NOT NULL UNIQUE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,created_by TEXT,title TEXT NOT NULL,intro TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1,password_hash TEXT,expires_at INTEGER,options TEXT NOT NULL DEFAULT '{}',files INTEGER NOT NULL DEFAULT 0,bytes INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS collect_links_page ON collect_links(page_id);
+    CREATE INDEX IF NOT EXISTS collect_links_creator ON collect_links(created_by);
+    CREATE TABLE IF NOT EXISTS collect_visits(id TEXT PRIMARY KEY,link_id TEXT REFERENCES collect_links(id) ON DELETE SET NULL,key_hash TEXT NOT NULL,name TEXT NOT NULL DEFAULT '',email TEXT NOT NULL DEFAULT '',folder_id TEXT REFERENCES pages(id) ON DELETE SET NULL,files INTEGER NOT NULL DEFAULT 0,bytes INTEGER NOT NULL DEFAULT 0,told INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,last_at INTEGER NOT NULL,done_at INTEGER);
+    CREATE INDEX IF NOT EXISTS collect_visits_link ON collect_visits(link_id);
+    CREATE INDEX IF NOT EXISTS collect_visits_folder ON collect_visits(folder_id) WHERE folder_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS collect_visits_last ON collect_visits(last_at);
+    CREATE TABLE IF NOT EXISTS collect_files(id TEXT PRIMARY KEY,visit_id TEXT NOT NULL REFERENCES collect_visits(id) ON DELETE CASCADE,file_id TEXT UNIQUE REFERENCES files(id) ON DELETE CASCADE,upload_id TEXT,name TEXT NOT NULL,size INTEGER NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS collect_files_visit ON collect_files(visit_id);`);
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

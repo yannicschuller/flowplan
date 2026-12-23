@@ -314,6 +314,17 @@ const exact: Record<string, string> = {
   "Meetings sind in diesem Arbeitsbereich ausgeschaltet.": "Meetings are switched off in this workspace.",
   "Gastlinks sind auf dieser Instanz ausgeschaltet.": "Guest links are switched off on this instance.",
   "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.": "Guest links are switched off in this workspace.",
+  // Links to collect files in a folder (#1661, lib/collect-config.ts COLLECT_TEXTS).
+  "Dieser Link nimmt gerade keine Dateien an. Frag die Person, von der du ihn hast.": "This link doesn't take files right now. Ask the person who gave it to you.",
+  "Dafür ist hier gerade kein Platz. Frag die Person, von der du den Link hast.": "There is no room for this here right now. Ask the person who gave you the link.",
+  "Mehr passt mit diesem Besuch nicht.": "No more fits into this visit.",
+  "Diese Datei ist zu groß.": "This file is too large.",
+  "Diese Datei ist leer.": "This file is empty.",
+  "Diese Art von Datei wird hier nicht angenommen.": "This kind of file is not taken here.",
+  "Das hat nicht geklappt. Bitte schicke die Datei noch einmal.": "That didn't work. Please send the file again.",
+  "Dein Besuch ist abgelaufen. Lade die Seite neu und fang noch einmal an.": "Your visit has expired. Reload the page and start again.",
+  "Der Titel fehlt.": "The title is missing.",
+  "Mehr Links zum Sammeln passen nicht an einen Ordner.": "A folder can't have more links to collect files.",
   // Booking pages (#1655, lib/appointments/).
   "Die Terminbuchung ist auf dieser Instanz ausgeschaltet.": "Appointments are switched off on this instance.",
   "Die Terminbuchung ist in diesem Arbeitsbereich ausgeschaltet.": "Appointments are switched off in this workspace.",

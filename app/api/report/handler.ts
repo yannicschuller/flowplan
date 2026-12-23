@@ -23,6 +23,7 @@ function fromForm(text: string) {
     page: value("page"),
     row: value("row"),
     form: value("form"),
+    collect: value("collect"),
     reason: value("reason"),
     explanation: value("explanation"),
     name: value("name"),
@@ -49,7 +50,7 @@ export const POST = withRequestLocale(async (req: Request) => {
     if (status >= 500) console.error(e);
     if (plain && status !== 404 && status !== 403) {
       // Back to the form with a short code (its text is the page's).
-      const back = reportHref({ share: tokenLike(input.share), page: tokenLike(input.page), row: tokenLike(input.row), form: tokenLike(input.form) });
+      const back = reportHref({ share: tokenLike(input.share), page: tokenLike(input.page), row: tokenLike(input.row), form: tokenLike(input.form), collect: tokenLike(input.collect) });
       return NextResponse.redirect(new URL(`${back}&error=${status === 429 ? "limit" : "invalid"}`, req.url), { status: 303, headers });
     }
     if (e instanceof z.ZodError) return NextResponse.json({ error: "Ungültige Eingabe.", details: e.issues.map((i) => i.message) }, { status: 400, headers });

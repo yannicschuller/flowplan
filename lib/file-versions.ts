@@ -363,6 +363,8 @@ export type FileVersion = {
   size: number;
   createdAt: string;
   createdBy: { id: string; name: string } | null;
+  // Sent through a link to collect files (#1661): the name given there.
+  sentBy?: string;
   // Drawn on: its annotations come back with it.
   annotated: boolean;
   url: string;
@@ -394,6 +396,11 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
     fileId,
   );
   const person = file.created_by ? await one<{ name: string }>("SELECT name FROM users WHERE id=?", file.created_by) : undefined;
+  // The first version of a file somebody without an account sent: theirs,
+  // not the link's owner's.
+  const sender = await one<{ name: string }>("SELECT v.name FROM collect_files c JOIN collect_visits v ON v.id=c.visit_id WHERE c.file_id=?", file.id);
+  const by = (version: number, id: string | null, name: string | null | undefined) =>
+    sender && version === 1 ? { createdBy: null, sentBy: sender.name } : { createdBy: id ? { id, name: name || "" } : null };
   const url = `/api/files/${file.id}`;
   const linked = await one<{ n: number }>("SELECT COUNT(DISTINCT page_id) n FROM file_links WHERE file_id=? AND page_id<>?", file.id, file.page_id);
   return {
@@ -410,7 +417,7 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
         mime: file.mime,
         size: Number(file.size),
         createdAt: file.created_at,
-        createdBy: file.created_by ? { id: file.created_by, name: person?.name || "" } : null,
+        ...by(Number(file.version), file.created_by, person?.name),
         annotated: !!(await one(`SELECT 1 FROM file_ink WHERE file_id=? AND ${INKED}`, file.id)),
         url,
       },
@@ -421,7 +428,7 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
         mime: v.mime,
         size: Number(v.size),
         createdAt: v.created_at,
-        createdBy: v.created_by ? { id: v.created_by, name: v.person || "" } : null,
+        ...by(Number(v.version), v.created_by, v.person),
         annotated: Number(v.inked) > 0,
         url: `${url}?fileVersion=${v.id}`,
       })),
