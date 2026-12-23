@@ -15008,7 +15008,6 @@
   "Round": "गोल",
   "round supports zero to ten decimal places.": "round शून्य से दस दशमलव स्थानों तक समर्थन करता है।",
   "round(number, places?)": "round(संख्या, स्थान?)",
-  "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)": "round(prop(\"प्रयास (घंटे)\") * prop(\"टीम की प्रति घंटा दर\"), 0)",
   "Rounded": "गोलाकार",
   "Rounded rectangle": "गोल कोनों वाला आयत",
   "Rounds down to the next whole number.": "अगली पूर्ण संख्या तक नीचे पूर्णांकित करता है।",
