@@ -97275,7 +97275,7 @@
       "to": [
         "tests/browser/flowlet-surfaces.spec.ts"
       ],
-      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking). The \"+\" menu adds a Flowlet view at once, with the first Flowlet (addViewOfType)."
+      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking). The \"+\" menu adds a Flowlet view at once, with the first Flowlet (addViewOfType). The click inside the zoomed whiteboard frame goes to the button's visible position, because the full Chromium leaves the zoom out of positions inside a frame. The dashboard click after \"Fertig\" is repeated until the frame counts it."
     },
     {
       "from": "app/api/rooms/[[...path]]/handler.ts",

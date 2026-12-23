@@ -129,7 +129,11 @@ test("dashboard: add a Flowlet as a tile, approve it there; its state survives, 
   // "Fertig": a dashboard being arranged keeps the pointer from its frames.
   await page.getByRole("button", { name: "Fertig" }).click();
   const saved = page.waitForResponse((r) => r.url().endsWith("/api/command") && (r.request().postData() || "").includes("dashboard.flowlet"));
-  await frame.getByRole("button", { name: "Count 0" }).click();
+  // The browser gives the frame its pointer back a moment after "Fertig".
+  await expect(async () => {
+    await frame.getByRole("button", { name: "Count 0" }).click({ timeout: 1500 });
+    await expect(frame.getByRole("button", { name: "Count 1" })).toBeVisible({ timeout: 1500 });
+  }).toPass({ timeout: 15_000 });
   expect((await saved).ok()).toBe(true);
   await page.reload();
   await expect(frame.getByRole("button", { name: "Count 1" })).toBeVisible({ timeout: 20_000 });
@@ -219,7 +223,15 @@ test("whiteboard: the board keeps the pointer until „Bedienen“, the state is
   // In use: clicks reach the frame, and its state is saved with the board.
   await item.getByRole("button", { name: "Bedienen", exact: true }).click();
   await expect(item.locator(".wb-flowlet.is-active")).toBeVisible();
-  await frame.getByRole("button", { name: "Count 0" }).click();
+  // The full Chromium (macOS) leaves the board's zoom out of a position
+  // inside the frame, so the click goes to where the button is seen.
+  const shown = (await item.locator("iframe").boundingBox())!;
+  const zoom = shown.width / (await item.locator("iframe").evaluate((el: HTMLElement) => el.offsetWidth));
+  const count = await frame.getByRole("button", { name: "Count 0" }).evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.click(shown.x + count.x * zoom, shown.y + count.y * zoom);
   await expect(frame.getByRole("button", { name: "Count 1" })).toBeVisible();
   await expect.poll(async () => (await boardItem(page, board, "fl")).flowletData, { timeout: 15_000 }).toBe('{"n":1}');
   await item.getByRole("button", { name: "Bedienen beenden" }).click();
