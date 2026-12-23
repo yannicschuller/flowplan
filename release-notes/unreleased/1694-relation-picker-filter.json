@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Relationen: Die Auswahl der Einträge lässt sich nach Eigenschaften der verknüpften Datenbank filtern, auch mit mehreren Bedingungen; schon verknüpfte Einträge bleiben erreichbar",
+  "en": "Relations: filter the records to choose from by properties of the linked database, with several conditions if you like; records already linked stay within reach",
+  "fr": "Relations : la liste des enregistrements à choisir se filtre selon les propriétés de la base de données liée, avec plusieurs conditions si besoin ; les enregistrements déjà liés restent accessibles",
+  "zh": "关联：可按关联数据库的属性筛选可选记录，并支持多个条件；已关联的记录始终可见",
+  "issues": [1694]
+}

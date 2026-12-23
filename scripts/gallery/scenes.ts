@@ -356,6 +356,36 @@ async function slaExample(ctx: SceneContext) {
   await update("Password reset mail", { status: "Done" });
   return { db, rows };
 }
+// An order whose customer is chosen from a database with a status and a
+// country (#1694); one linked customer is not active.
+async function relationFilterExample(ctx: SceneContext) {
+  const table = { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true };
+  const database = async (title: string, fields: unknown[]) => {
+    const id = await ctx.fixture({ kind: "database", title });
+    const { database: db } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+    await ctx.command({ action: "database.update", pageId: id, version: db.version, fields, views: [table] });
+    return id;
+  };
+  const customers = await database("Customers", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "status", name: "Status", type: "select", options: ["Active", "Former"], optionColors: { Active: "green" } },
+    { id: "country", name: "Country", type: "select", options: ["Germany", "France"] },
+  ]);
+  const ids: string[] = [];
+  for (const [title, status, country] of [
+    ["Example Foundation", "Active", "Germany"],
+    ["Northwind", "Former", "Germany"],
+    ["Acme", "Active", "Germany"],
+    ["Contoso", "Active", "France"],
+  ])
+    ids.push((await ctx.command({ action: "row.create", pageId: customers, cells: { title, status, country } })).id);
+  const orders = await database("Orders", [
+    { id: "title", name: "Order", type: "text" },
+    { id: "customer", name: "Customer", type: "relation", relationPage: customers },
+  ]);
+  const { id: order } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign", customer: [ids[0], ids[1]] } });
+  return { orders, order: order as string };
+}
 // Birthdays with a formula "Next birthday" in the format "Date" (#1385),
 // and a calendar placed by it; the next birthdays fall in the gallery's
 // month (GALLERY_DAY), so nothing depends on today's date.
@@ -4811,6 +4841,50 @@ const databaseScenes: Scene[] = [
       await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
       await page.getByRole("searchbox", { name: "Customer: search records" }).fill("Example");
       await page.getByRole("button", { name: "Create “Example” in Customers" }).waitFor();
+    },
+  },
+  // The picker's filter (#1694): two conditions, one open, and a linked
+  // record that does not match them.
+  {
+    id: "record-relation-filter",
+    group: "Databases",
+    title: "Relation picker – filter the records",
+    covers: [
+      "components/cell-input.tsx",
+      "components/relation-filter-bar.tsx",
+      "components/use-relation-filter.ts",
+      "components/database-filter-editor.tsx",
+      "lib/relation-search.ts",
+      "lib/relation-matching.ts",
+      "lib/relation-matching-schema.ts",
+    ],
+    steps: async (page, ctx) => {
+      const { orders, order } = await relationFilterExample(ctx);
+      await ctx.open(`#page=${orders}&row=${order}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      const picker = page.locator(".relation-picker");
+      const condition = async (property: string, value: string) => {
+        await picker.locator(".personal-filter-add").first().click();
+        await picker.getByLabel("Filter property").selectOption({ label: property });
+        await picker.getByLabel("Filter value", { exact: true }).selectOption({ label: value });
+      };
+      await condition("Status", "Active");
+      await condition("Country", "Germany");
+      await picker.getByText("· 2 matches").waitFor();
+      await picker.getByRole("group", { name: "Not matching the filter" }).waitFor();
+    },
+  },
+  // The same picker without a filter: one small button.
+  {
+    id: "record-relation-filter-off",
+    group: "Databases",
+    title: "Relation picker – no filter yet",
+    covers: ["components/cell-input.tsx", "components/relation-filter-bar.tsx"],
+    steps: async (page, ctx) => {
+      const { orders, order } = await relationFilterExample(ctx);
+      await ctx.open(`#page=${orders}&row=${order}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page.locator(".relation-picker .personal-filter-add").waitFor();
     },
   },
   {

@@ -409,6 +409,8 @@ import { recordPart } from "@/lib/record-context-client";
 import { OnWhiteboards } from "./on-whiteboards";
 import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
+import { RelationFilterBar } from "./relation-filter-bar";
+import { relationFilterFields } from "@/lib/relation-matching-schema";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
@@ -3690,6 +3692,14 @@ function DatabaseViewBody({
         !!(await mutate({ action: "row.create", pageId: target, rowId, cells: { title }, timeZone: browserZone() })),
     };
   };
+  // The filter in a relation's picker (#1694), by the properties of the
+  // related database this person sees (the server sends no others).
+  const relationFilter = (f: Field) => {
+    const target = f.type === "relation" ? f.relationPage : undefined;
+    if (!target) return undefined;
+    const offered = relationFilterFields(target === page.id ? fields : data.relatedSchemas?.[target]);
+    return offered.length ? { pageId: target, fields: offered, Bar: RelationFilterBar } : undefined;
+  };
   function openFieldSettings(f: Field) {
     setFieldDraft({
       ...f,
@@ -4170,6 +4180,7 @@ function DatabaseViewBody({
             multiline
             optionPicker={optionPicker(f)}
             relationCreate={relationCreate(f)}
+            relationFilter={relationFilter(f)}
             onChange={(next) => {
               const result = updateCell(r, f, next);
               if (closes) done();
@@ -5190,6 +5201,7 @@ function DatabaseViewBody({
                   formatted={isFormattedText(f, fields)}
                   optionPicker={optionPicker(f)}
                   relationCreate={relationCreate(f)}
+                  relationFilter={relationFilter(f)}
                   onCancel={() => closeCell(r.id, f.id, groupKey)}
                 />
               </InlineCellEditor>
@@ -5418,6 +5430,7 @@ function DatabaseViewBody({
         onChange={onChange}
         optionPicker={optionPicker(f)}
         relationCreate={relationCreate(f)}
+        relationFilter={relationFilter(f)}
         upload={uploadFile}
         files={data.files}
         formatted={isFormattedText(f, fields)}
@@ -6998,6 +7011,7 @@ function DatabaseViewBody({
                         multiline
                         optionPicker={optionPicker(f)}
                         relationCreate={relationCreate(f)}
+                        relationFilter={relationFilter(f)}
                       />
                     ),
                   document: (
@@ -8127,6 +8141,7 @@ function DatabaseViewBody({
                   members={members}
                   related={related}
                   relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
+                  relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
                   onChange={setBulkValue}
                   upload={editable ? uploadFile : undefined}
                   files={data.files}
@@ -9703,6 +9718,7 @@ function DatabaseViewBody({
                     related={related}
                     links
                     optionPicker={optionPicker(fields[0])}
+                    relationFilter={relationFilter(fields[0])}
                     onChange={(v) => updateCell(selected, fields[0], v)}
                     keepRequired
                     upload={uploadFile}
