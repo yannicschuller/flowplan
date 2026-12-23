@@ -84,5 +84,6 @@ jobs:
 | `beta.yml` (Beta image) | 08:00, 13:00, 21:00 Berlin time | Builds `:beta` with docker.yml when main changed since the last beta and its required checks are green |
 | `docker.yml` (Docker image) | releases, by hand | The image (`:beta` without a version) |
 | `release.yml` (Release) | by hand | Version, release notes from `release-notes/unreleased/`, tag, GitHub release, image |
+| `docs-deploy.yml` (Docs deploy) | pushes to main that touch `docs/`, by hand | Asks flowplan-docs to build and deploy docs.flowplan.org from this commit |
 | `infra-retry.yml`, `spam-guard.yml` | completed runs; issues and comments | Callers of the shared workflows above |
 | `gallery.yml`, `site-media.yml`, `helm.yml` | nightly / weekly / chart changes | UI gallery site, docs and website screenshots, Helm chart checks |
