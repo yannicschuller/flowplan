@@ -118,7 +118,7 @@ export function ChartGraphic({
   const colors = paletteOf(config);
   const available = points.slice(0, 100),
     values = available.map((p) => p.value ?? 0);
-  const { lo, span, magnitude, scale } = chartDomain(values, config);
+  const { magnitude, ticks, scale } = chartDomain(values, config);
   const label = (p: ChartPoint) =>
     describe?.(p) ??
     t(`${p.label}: ${format(p.value)} · ${p.rows.length} Einträge`, `${p.label}: ${format(p.value)} · ${p.rows.length} records`);
@@ -304,17 +304,17 @@ export function ChartGraphic({
         plotLeft={left}
         plotRight={width - 20}
       />
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-        <g key={t}>
+      {ticks.map((tick) => (
+        <g key={tick}>
           <line
             x1={left}
             x2={width - 20}
-            y1={bottom - t * plot}
-            y2={bottom - t * plot}
+            y1={y(tick)}
+            y2={y(tick)}
             className="chart-grid"
           />
-          <text x={left - 8} y={bottom - t * plot + 4} textAnchor="end">
-            {short(format((lo + span * t) * magnitude))}
+          <text x={left - 8} y={y(tick) + 4} textAnchor="end">
+            {short(format(tick))}
           </text>
         </g>
       ))}
@@ -419,7 +419,7 @@ function SeriesGraphic({
     }
     return [pos, neg];
   });
-  const { lo, span, magnitude, scale } = chartDomain(extents, config);
+  const { ticks, scale } = chartDomain(extents, config);
   const label = (p: ChartPoint, s: ChartSeries) =>
     t(`${p.label} · ${s.label}: ${format(cell(p, s).value)} · ${cell(p, s).rows.length} Einträge`, `${p.label} · ${s.label}: ${format(cell(p, s).value)} · ${cell(p, s).rows.length} records`);
   const interaction = (p: ChartPoint, s: ChartSeries) => ({
@@ -547,17 +547,17 @@ function SeriesGraphic({
         plotLeft={left}
         plotRight={width - 20}
       />
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-        <g key={t}>
+      {ticks.map((tick) => (
+        <g key={tick}>
           <line
             x1={left}
             x2={width - 20}
-            y1={bottom - t * plot}
-            y2={bottom - t * plot}
+            y1={y(tick)}
+            y2={y(tick)}
             className="chart-grid"
           />
-          <text x={left - 8} y={bottom - t * plot + 4} textAnchor="end">
-            {short(format((lo + span * t) * magnitude))}
+          <text x={left - 8} y={y(tick) + 4} textAnchor="end">
+            {short(format(tick))}
           </text>
         </g>
       ))}

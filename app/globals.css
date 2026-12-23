@@ -4335,6 +4335,10 @@ tr:hover .row-open,
   align-items: center;
   margin: 12px 0 20px;
 }
+/* In the row with the selects ("Weekends"), without a form field's space below. */
+.calendar-controls > .checkbox-label {
+  margin-bottom: 0;
+}
 .calendar-controls input,
 .calendar-controls :is(select, .fp-select) {
   width: auto;
@@ -4678,6 +4682,16 @@ tr:hover .row-open,
     display: grid;
     place-items: center;
   }
+  /* The options' button keeps its place beside the period, which wraps
+     instead ("Aujourd’hui", "décembre 2026", #1573). */
+  .calendar-nav {
+    flex: 1 1 0;
+  }
+  .calendar-controls .calendar-nav h3 {
+    min-width: 0;
+    line-height: 1.2;
+    white-space: normal;
+  }
   .calendar-options:not(.open) {
     display: none;
   }
@@ -4691,6 +4705,16 @@ tr:hover .row-open,
   .calendar-options-toggle {
     display: grid;
     place-items: center;
+  }
+  /* The options' button keeps its place beside the period, which wraps
+     instead ("Aujourd’hui", "décembre 2026", #1573). */
+  .calendar-nav {
+    flex: 1 1 0;
+  }
+  .calendar-controls .calendar-nav h3 {
+    min-width: 0;
+    line-height: 1.2;
+    white-space: normal;
   }
   .calendar-options:not(.open) {
     display: none;
@@ -4799,13 +4823,36 @@ tr:hover .row-open,
 }
 .calendar-scroll {
   overflow-x: auto;
+  container: calendar-month / inline-size;
 }
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(var(--calendar-weekdays, 7), minmax(95px, 1fr));
+  grid-template-columns: repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
   border-left: 1px solid var(--border);
   border-top: 1px solid var(--border);
-  min-width: 670px;
+  min-width: 420px;
+}
+/* An entry is held and moved by touch, like the handle in the day's list. */
+.calendar-chip .calendar-event {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Narrow days (a tablet in portrait, a split view, #1569): the whole entry
+   is its name, on up to three lines; the date changes in the record. */
+@container calendar-month (max-width: 760px) {
+  .calendar-grid:not(.compact) .calendar-edit {
+    display: none;
+  }
+  .calendar-grid:not(.compact) .calendar-event {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    white-space: normal;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
 }
 .weekday {
   background: var(--surface);
@@ -5510,6 +5557,17 @@ tr:hover .row-open,
 .utility-title p {
   color: var(--secondary);
   font-size: var(--text-md);
+}
+/* The page's buttons, below its name (#1595). */
+.utility-title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.utility-title-actions:empty {
+  display: none;
 }
 .utility-row {
   display: flex;
@@ -7361,6 +7419,69 @@ td:hover .link-cell-edit,
   background: var(--warn-soft);
   color: var(--warn-text);
   border-color: var(--warn-border);
+}
+/* Changes only on this device (#1561, components/unsent-note.tsx): a button
+   with the number of pages beside the offline icon; the list in a dialog. */
+.icon-button.unsent-note-button {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  width: auto;
+  margin-left: auto;
+  padding-inline: var(--space-2);
+  color: var(--warn-text);
+  background: var(--warn-soft);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.offline-status + .sr-only + .icon-button.unsent-note-button {
+  margin-left: var(--space-1);
+}
+.unsent-note-button:hover {
+  background: color-mix(in srgb, var(--warn) 18%, var(--warn-soft));
+}
+.unsent-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.unsent-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.unsent-list li > div:first-child {
+  display: grid;
+  flex: 1 1 220px;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.unsent-list li > div:first-child > span {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.unsent-title {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.unsent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 /* Offline copy: its date while offline; below, the notice while the iPhone,
    iPad and Android app stores it (components/app-offline-offer.tsx). */
@@ -12108,6 +12229,7 @@ tr.order-drop-after > td {
   }
   .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
+    align-items: flex-start;
   }
   /* Phones keep the stacked rows: no title width there. */
   .record-list-sized .record-list-title,
@@ -12124,6 +12246,7 @@ tr.order-drop-after > td {
   }
   .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
+    align-items: flex-start;
   }
   .record-list-sized .record-list-title,
   .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
@@ -20438,6 +20561,9 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .mon-health-text strong {
   font-size: var(--text-md);
   font-weight: 600;
+  /* "Hintergrunddienste" is wider than a phone's tile (#1584). */
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 .mon-health-text small {
   color: var(--secondary);
@@ -33800,10 +33926,17 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-mark {
   color: var(--blue);
 }
+/* One column no wider than the dialog: long language names and the three
+   appearances (French, 375 px) pushed it past the edge. */
 .onboarding-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-top: 20px;
+}
+.onboarding-fields .segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 .onboarding-label {
   display: block;
@@ -50226,9 +50359,6 @@ td > span > .required-missing:only-child {
   color: var(--danger);
   font-size: var(--text-sm);
   line-height: 1.4;
-}
-.media-library .media-upload {
-  margin-top: 12px;
 }
 
 /* ---------- Properties of task records in My tasks (#820,

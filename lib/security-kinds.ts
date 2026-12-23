@@ -163,6 +163,49 @@ const probing = (distinct: string, total: string | undefined, sample: string | u
       ? t(`${distinct} × 401/403/404, z. B. ${sample}`, `${distinct} × 401/403/404, for example ${sample}`)
       : `${distinct} × 401/403/404`;
 
+// Incidents about accounts (#1586): the detail as recorded, with the
+// people's names in place of their ids (lib/security-detect.ts
+// withAccountNames), and as an earlier notification's German text has it.
+type Worded = { recorded: RegExp; german: RegExp; text: (t: T, a: string, b: string) => string };
+const ACCOUNT_DETAILS: Worded[] = [
+  {
+    recorded: /^new local account (.+)$/s,
+    german: /^Neues Konto mit Adminrechten: (.+)$/s,
+    text: (t, a) => t(`Neues Konto mit Adminrechten: ${a}`, `New account with admin rights: ${a}`),
+  },
+  {
+    recorded: /^local account (.+)$/s,
+    german: /^Adminrechte für (.+)$/s,
+    text: (t, a) => t(`Adminrechte für ${a}`, `Admin rights for ${a}`),
+  },
+  {
+    recorded: /^revoked: local account (.+)$/s,
+    german: /^Adminrechte entzogen: (.+)$/s,
+    text: (t, a) => t(`Adminrechte entzogen: ${a}`, `Admin rights removed: ${a}`),
+  },
+  {
+    recorded: /^(proxy|SSO|directory) group at sign-in$/,
+    german: /^Adminrechte durch eine Gruppe bei der Anmeldung \((.+)\)$/,
+    text: (t, a) => t(`Adminrechte durch eine Gruppe bei der Anmeldung (${groupSource(a)})`, `Admin rights through a group at sign-in (${groupSource(a)})`),
+  },
+  {
+    recorded: /^revoked: (proxy|SSO|directory) group at sign-in$/,
+    german: /^Adminrechte bei der Anmeldung entzogen, Gruppe fehlt \((.+)\)$/,
+    text: (t, a) => t(`Adminrechte bei der Anmeldung entzogen, Gruppe fehlt (${groupSource(a)})`, `Admin rights removed at sign-in, group missing (${groupSource(a)})`),
+  },
+  {
+    recorded: /^two-factor reset (.+) by (.+)$/s,
+    german: /^Zurückgesetzt für (.+), durch (.+)$/s,
+    text: (t, a, b) => t(`Zurückgesetzt für ${a}, durch ${b}`, `Reset for ${a}, by ${b}`),
+  },
+  {
+    recorded: /^(?:\d+: )?holder:(.+) contact:(.+)$/s,
+    german: /^Konto von (.+), Notfallkontakt: (.+)$/s,
+    text: (t, a, b) => t(`Konto von ${a}, Notfallkontakt: ${b}`, `Account of ${a}, emergency contact: ${b}`),
+  },
+];
+const groupSource = (source: string) => ({ proxy: "Proxy", directory: "LDAP" })[source] ?? source;
+
 // The detail of a security event or incident as the reader sees it. Most
 // details are technical and language-neutral ("all sessions of <id>",
 // "scim.token.create", "ida@example.test: 10") and pass as they are; those
@@ -177,6 +220,10 @@ export function securityDetail(detail: string, t: T, kind = "", message: (text: 
   const old = PROBING_DE_OLD.exec(detail);
   if (old) return detail.slice(0, old.index) + probing(old[1], undefined, old[2], t);
   if (MOVE_DE.test(detail)) return detail.replace(MOVE_DE, "prepare until ");
+  for (const { recorded, german, text } of ACCOUNT_DETAILS) {
+    const m = recorded.exec(detail) ?? german.exec(detail);
+    if (m) return text(t, m[1], m[2] ?? "");
+  }
   if (kind === "workflow.auto_paused") {
     const paused = WORKFLOW_PAUSED.exec(detail);
     if (paused) return `${paused[1]}: ${message(paused[2])}`;

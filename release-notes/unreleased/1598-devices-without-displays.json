@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Offline & Geräte erwähnt Displays nur noch, wenn du welche haben kannst.",
+  "en": "Offline & devices mentions displays only when you can have some.",
+  "issues": [
+    1598
+  ]
+}

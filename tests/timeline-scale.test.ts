@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  chosenLeft,
   arrowPath,
   arrowStep,
   axisSegments,
@@ -143,10 +144,33 @@ test("the arrows move by 80 % of the visible width", () => {
 test("opening: a range at its start, else today's period; Today puts today at 15 %", () => {
   const today = d("2026-11-19");
   const w = { start: d("2026-10-01"), end: d("2027-01-01") };
-  assert.equal(initialLeft({ window: w, ranged: true, today, scale: "month" }), w.start);
-  assert.equal(initialLeft({ window: w, ranged: false, today, scale: "month" }), d("2026-11-01"));
-  assert.equal(initialLeft({ window: w, ranged: false, today, scale: "week" }), d("2026-11-16"));
+  const wide = { window: w, today, visible: 900, dayWidth: 32 };
+  assert.equal(initialLeft({ ...wide, ranged: true, scale: "month" }), w.start);
+  assert.equal(initialLeft({ ...wide, ranged: false, scale: "month" }), d("2026-11-01"));
+  assert.equal(initialLeft({ ...wide, ranged: false, scale: "week" }), d("2026-11-16"));
   assert.equal(todayLeft(today, 320, 32), today - 1.5);
+});
+
+// #1610: a phone shows about a week of the month.
+test("on a phone the timeline opens with today in view, on every day of a month", () => {
+  const w = { start: d("2026-10-01"), end: d("2027-02-01") };
+  const visible = 218,
+    dayWidth = 32;
+  for (let today = d("2026-12-01"); today < d("2027-01-01"); today++)
+    for (const ranged of [false, true]) {
+      const left = initialLeft({ window: w, ranged, today, scale: "month", visible, dayWidth });
+      assert.ok(left <= today && (today + 1 - left) * dayWidth <= visible, `${today} ${ranged}`);
+      assert.ok(left >= w.start);
+    }
+  // In view from the start of the month: opens there.
+  assert.equal(initialLeft({ window: w, ranged: false, today: d("2026-12-03"), scale: "month", visible, dayWidth }), d("2026-12-01"));
+  // A range that does not hold today opens at its start.
+  assert.equal(initialLeft({ window: { start: 0, end: 100 }, ranged: true, today: 200, scale: "month", visible, dayWidth }), 0);
+  // The start of a period, remembered by itself before, is no chosen place.
+  assert.equal(chosenLeft(d("2026-12-01"), visible, "month"), null);
+  assert.equal(chosenLeft(d("2026-12-01"), 900, "month"), d("2026-12-01"));
+  assert.equal(chosenLeft(d("2026-12-01") + 4.5, visible, "month"), d("2026-12-01") + 4.5);
+  assert.equal(chosenLeft(null, visible, "month"), null);
 });
 
 test("ISO calendar weeks", () => {

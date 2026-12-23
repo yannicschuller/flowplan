@@ -15,6 +15,7 @@ import { api, PageIcon } from "./ui";
 import { SettingsDialog, SettingsGroup, SettingsRow, SettingsSection, type SettingsSectionItem } from "./settings-dialog";
 import { localeTag } from "@/lib/i18n";
 import { dayLabel } from "@/lib/page-verification";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 type Filter = "stale" | "unowned" | "overdue" | "archived";
 type Item = {
@@ -288,7 +289,7 @@ export default function ContentManager({
                 )}
                 <div className="content-manager-main">
                   <button type="button" className="content-manager-title" onClick={() => onOpen(item.id)}>
-                    <PageIcon name={item.icon} size={16} />
+                    <PageIcon name={shownPageIcon(item.icon, item.kind)} size={16} />
                     <span>{item.title || t("Ohne Titel", "Untitled")}</span>
                   </button>
                   <span className="content-manager-meta muted">{meta(item)}</span>

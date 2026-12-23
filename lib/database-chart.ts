@@ -41,9 +41,24 @@ export const chartSchema = z.object({
 });
 // The value range of a chart: configured bounds when valid, otherwise from
 // the data including zero. Values outside are clipped to the plot.
+// The step of an axis that counts whole things: 1, 2 or 5 times a power of
+// ten, about four steps over `span`.
+function wholeStep(span: number) {
+  const raw = span / 4;
+  if (raw <= 1) return 1;
+  const power = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 5, 10].map((m) => m * power).find((s) => s >= raw)!;
+}
 export function chartDomain(extents: number[], config: ChartConfig) {
   let max = Math.max(0, ...extents),
     min = Math.min(0, ...extents);
+  // Counting records: whole steps, and the axis ends on one of them (#1609).
+  // A limit the person set stays as it is.
+  const whole = config.aggregate === "count" && !config.measures?.length && extents.every((v) => Number.isInteger(v));
+  if (whole && config.valueMax === undefined && max > 0) {
+    const step = wholeStep(max - Math.min(config.valueMin ?? 0, max));
+    max = Math.ceil(max / step) * step;
+  }
   const fixedMin = config.valueMin ?? min,
     fixedMax = config.valueMax ?? max;
   if (fixedMax > fixedMin) {
@@ -56,10 +71,22 @@ export function chartDomain(extents: number[], config: ChartConfig) {
   const lo = min / magnitude,
     hi = max / magnitude || (min === 0 ? 1 : 0),
     span = hi - lo;
+  const from = min,
+    to = max || (min === 0 ? 1 : 0);
+  let ticks = [0, 0.25, 0.5, 0.75, 1].map((part) => (lo + span * part) * magnitude);
+  if (whole) {
+    const step = wholeStep(to - from),
+      first = Math.ceil(from / step);
+    const steps = Array.from({ length: Math.max(0, Math.floor(to / step) - first + 1) }, (_, i) => (first + i) * step);
+    // A range without a whole number in it (0.2 to 0.8) keeps its quarters.
+    if (steps.length) ticks = steps;
+  }
   return {
     lo,
     span,
     magnitude,
+    // The labelled lines of the value axis, as values.
+    ticks,
     scale: (v: number) => Math.max(0, Math.min(1, (v / magnitude - lo) / span)),
   };
 }

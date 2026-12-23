@@ -70,10 +70,10 @@ Right-clicking a page in the page tree or under favourites – a long press on a
 
 ## Arrange and move
 
-- Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its [sub-page](/databases#sub-pages-of-a-record). On touch screens a handle picks something up after a short hold (about 0.3 seconds, with a vibration) – also for blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, <kbd>Esc</kbd> cancels. {since=0.12.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}
+- Reorder pages in the sidebar by drag and drop, or drag them onto another page to nest them. Dropped onto a record with sub-pages or onto the sub-pages of an open record, it becomes its [sub-page](/databases#sub-pages-of-a-record). On touch screens a handle picks something up after a short hold (about 0.3 seconds) – also blocks, home page widgets and records, cards and columns in databases. On a phone pages move by the handle ⠿, <kbd>Esc</kbd> cancels. {since=0.12.1} On phones and tablets the handle and the **+** appear after a long press on the page. {since=0.16.1} In the app the phone ticks at each new target and on the drop; a widget held at an edge scrolls the home page. {since=0.12.4}
 - Dropped onto the name of a space or sub-space, a page goes to its end, even when it is empty. {since=0.16.1}
-- **Select pages** (the tick icon on a space) or <kbd>⇧</kbd>-click marks pages (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click then adds more). The selection bar offers **Move**, **Duplicate** and **Trash**; under `⋯` – or by right-clicking (long-pressing) a selected page – you also find **Lock pages** and **Unlock pages**, **Add to favourites** or **Remove from favourites**, and **Copy links**. If only some are locked or starred, both actions show ("Lock 2 pages"). Locking skips pages you may not edit; sub-pages stay unlocked. {since=0.9.6} Without a selection, <kbd>⇧</kbd>-click marks everything from the open page on, within a space. {since=0.16.1}
-- Dragging a page that is part of a selection takes every selected page along: onto a page or record they become its sub-pages, before or after it they line up there. Onto a database they become [records](/databases#move-a-page-into-a-database), after a summary of the changes. Into a database, **Move** asks: **As records** (the default) or **As sub-pages**. {since=0.13.3}
+- **Select pages** (the tick icon on a space) or <kbd>⇧</kbd>-click marks pages (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>-click then adds more). The selection bar offers **Move**, **Duplicate** and **Trash**; `⋯` or a right-click (long press) on a selected page also **Lock pages** and **Unlock pages**, **Add to favourites** or **Remove from favourites**, and **Copy links**. If only some are locked or starred, both actions show ("Lock 2 pages"). Locking skips pages you may not edit; sub-pages stay unlocked. {since=0.9.6} Without a selection, <kbd>⇧</kbd>-click marks everything from the open page on, within a space. {since=0.16.1}
+- Dragging a page that is part of a selection takes every selected page along: onto a page or record as its sub-pages, before or after it in line, onto a database as [records](/databases#move-a-page-into-a-database), after a summary of the changes. Into a database, **Move** asks: **As records** (the default) or **As sub-pages**. {since=0.13.3}
 - Actions on a selection take up to **1000 pages at a time**, all or nothing; above that they are disabled. **Copy links** works for any number. {since=0.12.3}
 - **Move** searches destinations and shows the five used last ([keys](/keyboard-shortcuts#move-page)). {since=0.13.3}
 - **Moving** to another workspace takes sub-pages, database records and files along. Shares with groups or people who are not members there are dropped. Databases with relations to databases staying behind have to be detached first.
@@ -82,10 +82,10 @@ Right-clicking a page in the page tree or under favourites – a long press on a
   - **Copy to “destination”** – a tag or property of its own in the destination space, with all values (the default when there is nothing of the same name there; if the name is taken there, the copy gets the old space's name added, e.g. “Phase (Sales)”),
   - **Remove** – the values are lost then.
 
-  Without this choice nothing moves – not by drag and drop, not when moving several pages, not through the API: values are never dropped silently. **Undo** brings the pages back and maps their tags to the ones of the same name in the old space again. The originals in the old space stay.
+  Without this choice nothing moves – not by drag and drop, not when moving several pages, not through the API: values are never dropped silently. **Undo** brings the pages back with their tags. The originals in the old space stay.
 
 > [!NOTE]
-> Pages keep their address when moved. Links to the page keep working as long as the reader has access in the new workspace.
+> Moved pages keep their address: links work as long as the reader has access in the new workspace.
 
 ## Favourites and "Linked from"
 

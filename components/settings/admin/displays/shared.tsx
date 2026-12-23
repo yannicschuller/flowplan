@@ -14,7 +14,8 @@ import { useT } from "../../../i18n";
 import { Select } from "../../../select";
 import { SaveState, SettingRow, StatusBadge, useSaveState } from "../../../settings-ui";
 import { api } from "../../../ui";
-import { itemName, kindNames, platformNames, roomOpenTo, showingName, typeNames } from "./names";
+import { useUserSettings } from "../../user-context";
+import { itemName, kindNames, pairingWorkspace, platformNames, roomOpenTo, showingName, typeNames } from "./names";
 
 export type DisplaysData = { view: AdminDisplays | null; post: (body: Record<string, unknown>) => Promise<AdminDisplays & { paired?: string }> };
 // `fresh`: loads again when it changes.
@@ -240,10 +241,11 @@ function PairForm({
 }) {
   const t = useT();
   const id = useId();
+  const { boot } = useUserSettings();
   // This device was here before: its entry is suggested, so name, room and
   // playlist stay – the administrator decides.
   const before = view.displays.find((d) => d.id === device.knownAs && d.workspace?.member) ?? null;
-  const [workspaceId, setWorkspace] = useState(before?.workspace?.id ?? view.workspaces[0]?.id ?? "");
+  const [workspaceId, setWorkspace] = useState(() => pairingWorkspace(view.workspaces, boot.workspace.id, before?.workspace?.id));
   const [displayId, setDisplay] = useState(before?.id ?? "");
   const [name, setName] = useState(before?.name ?? "");
   const [kind, setKind] = useState<AdminDisplay["kind"]>(before?.kind ?? "wall");

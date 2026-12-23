@@ -665,7 +665,7 @@ const recordPath = (c: SceneContext) => `#page=${c.ids.databaseId}&row=${c.ids.r
 // A service desk form (#1269): a subject, an e-mail address and a long
 // text "Description" that takes formatting and pictures for the record's
 // document; public and anonymous. Returns the database and the form's token.
-async function richTextForm(ctx: SceneContext) {
+async function richTextForm(ctx: SceneContext, requiredFields = ["title", "desc"]) {
   const db = await ctx.fixture({ kind: "database", title: "Service desk" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   await ctx.command({
@@ -690,7 +690,7 @@ async function richTextForm(ctx: SceneContext) {
     enabled: true,
     internal: false,
     anonymous: true,
-    config: { title: "Report a problem", questionStyles: { desc: "long", notes: "long" }, richText: { desc: "document" }, requiredFields: ["title", "desc"] },
+    config: { title: "Report a problem", questionStyles: { desc: "long", notes: "long" }, richText: { desc: "document" }, requiredFields },
   });
   const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
   return { db, token };
@@ -1288,6 +1288,7 @@ const pages: Scene[] = [
     id: "chat-overview",
     group: "Pages",
     title: "Chat – all conversations",
+    covers: ["components/chat/chat-view.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#chat");
@@ -5671,6 +5672,20 @@ const databaseScenes: Scene[] = [
     path: (c) => `/forms/${c.ids.formToken}`,
     signedOut: true,
   },
+  // Sent without any answer (#1564): the form asks for at least one.
+  {
+    id: "form-public-empty",
+    group: "Public",
+    title: "Form (public) – sent empty",
+    signedOut: true,
+    covers: ["components/form-flow.tsx"],
+    steps: async (page, ctx) => {
+      const { token } = await richTextForm(ctx, []);
+      await ctx.open(`/forms/${token}`);
+      await button(page, "Send answer").click();
+      await page.getByText("Please fill in at least one field.").scrollIntoViewIfNeeded();
+    },
+  },
   // A long text question with formatting and a picture (#1269), next to a
   // plain long text question: both use the form's full width.
   {
@@ -7162,6 +7177,8 @@ const appUnlockScenes: Scene[] = [
     title: "Account: watches and quick actions",
     covers: ["components/watch-devices.tsx", "components/settings/user/account.tsx"],
     steps: async (page, ctx) => {
+      // Asked for in the iPhone app only (#1580).
+      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.0" })`);
       await page.route("**/api/watch/devices", (route) =>
         route.fulfill({
           json: { watches: [{ id: "w1", name: "Anna's Apple Watch", model: "Apple Watch Series 11", platform: "watchos", appVersion: "1.5.0", createdAt: Date.UTC(2026, 10, 2, 9, 30), lastUsedAt: Date.UTC(2026, 10, 20, 18, 5), approvals: true }] },
@@ -7679,6 +7696,30 @@ const errorScenes: Scene[] = [
     },
     covers: ["components/offline-status.tsx"],
   },
+  {
+    id: "offline-unsent",
+    group: "Errors",
+    title: "Changes not sent",
+    path: docPath,
+    // Two pages whose changes wait: one for the connection, one deleted (#1561).
+    steps: async (page) => {
+      const user = await page.evaluate(async () => (await (await fetch("/api/bootstrap")).json()).user.id as string);
+      await page.route("**/api/command", (route) => (/\.sync"/.test(route.request().postData() || "") ? route.abort() : route.fallback()));
+      await page.evaluate((userId) => {
+        // Not due for a while: the sender would find no text for them.
+        const at = Date.now() + 50_000;
+        for (const [pageId, title, more] of [
+          ["00000000-0000-4000-8000-000000000001", "Travel notes", {}],
+          ["00000000-0000-4000-8000-000000000002", "Old draft", { reason: "gone", tried: Date.now() }],
+        ] as const)
+          localStorage.setItem(`flowplan:unsent:${userId}:${pageId}#scene`, JSON.stringify({ kind: "document", name: pageId, pageId, generation: "1", title, since: Date.now() - 60_000, at, ...more }));
+        window.dispatchEvent(new Event("flowplan:unsent"));
+      }, user);
+      await page.locator(".unsent-note-button").click({ timeout: 15_000 });
+      await page.locator(".unsent-list li").nth(1).waitFor();
+    },
+    covers: ["components/unsent-note.tsx", "components/unsent-panel.tsx"],
+  },
 ];
 
 const mobileScenes: Scene[] = [
@@ -7729,7 +7770,7 @@ const mobileScenes: Scene[] = [
     path: "#home",
     devices: ["phone"],
     // The drawer slides and the page dims with the tap (#1314).
-    covers: ["components/mobile-tab-bar.tsx", "components/drawer-swipe.ts", "app/drawer-swipe.css", "app/sidebar.css"],
+    covers: ["components/mobile-tab-bar.tsx", "components/phone-new-action.ts", "components/drawer-swipe.ts", "app/drawer-swipe.css", "app/sidebar.css"],
     steps: async (page) => {
       await openDrawer(page);
     },
@@ -7905,7 +7946,7 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
-      await button(page, "Quick add").click();
+      await page.locator(".mobile-tab-bar").getByRole("button", { name: "New record", exact: true }).click();
       await waitDialog(page, "New record");
       await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
     },
@@ -7917,7 +7958,7 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
-      await button(page, "Quick add").click();
+      await page.locator(".mobile-tab-bar").getByRole("button", { name: "New record", exact: true }).click();
       await waitDialog(page, "New record");
       await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
       await dialog(page, "New record").getByRole("button", { name: /^Due/ }).click();
@@ -8290,6 +8331,19 @@ const mailScenes: Scene[] = [
       await record.locator(".record-mail .record-mail-locked").waitFor();
       await record.locator(".record-mail .record-mail-row").first().waitFor();
       await record.locator(".record-mail").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // #mail while the mail client is off, the default (#1615): administrators
+    // get the way to its switch.
+    id: "mail-off",
+    group: "Pages",
+    title: "Mail: switched off for the instance",
+    covers: ["components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("#mail");
+      await page.getByRole("heading", { name: "The mail client is switched off" }).waitFor();
+      await button(page, /Switch on the mail client/).waitFor();
     },
   },
   {

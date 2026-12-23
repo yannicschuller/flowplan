@@ -1692,7 +1692,30 @@ label.hit-check {
     display: none;
   }
 }
-@media (pointer: coarse) and (max-width: 767.98px) {
+/* Settings and the share dialog (#1612): the switches (38 × 22 px), a
+   feature card's arrow and the (i) beside a label reach 44 × 44 px,
+   invisibly; nothing moves. */
+@media (pointer: coarse) {
+  .feature-card-more {
+    position: relative;
+  }
+  :is(.settings-body .switch, .feature-card-more, .sh-hint)::after {
+    content: "";
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2));
+  }
+  /* Above the rows that follow. */
+  .sh-hint {
+    z-index: 1;
+  }
+  /* Away from the switch beside it, whose area ends where the arrow begins. */
+  .feature-card-more::after {
+    inset-inline: 0 -4px;
+  }
+}
+/* Phones (#1082) and tablets (#1607): the titles have the row to themselves
+   until a page is held; its menu adds sub-pages and moves it too. */
+@media (pointer: coarse) {
   .sidebar .page-nav:not([data-handles]) > :is(.nav-drag, .nav-add) {
     display: none;
   }

@@ -7,7 +7,9 @@ import { h } from "./dom";
 import { deviceId } from "./store";
 
 type Pair = { pairId: string; secret: string; code: string; url: string; pollMs: number };
-type Shown = { pair: Pair | null; note: string; again: boolean };
+// `off`: displays are switched off on the instance – there is no code to
+// scan or enter, so nothing asks for one (#1588).
+type Shown = { pair: Pair | null; note: string; again: boolean; off?: boolean };
 
 export function deviceNames() {
   const ua = navigator.userAgent;
@@ -100,7 +102,7 @@ export class Pairing {
         this.set({ pair: null, note: say("pairDeclined"), again: true });
       } else if (code === "displays_off") {
         wait = 60_000;
-        this.set({ pair: null, note: say("pairOff"), again: false });
+        this.set({ pair: null, note: "", again: false, off: true });
       } else if (status === 429) {
         wait = Math.max(5, retryAfter || 60) * 1000;
         this.set({ pair, note: say("pairBusy"), again: false });
@@ -120,7 +122,7 @@ export class Pairing {
     if (this.active && JSON.stringify(next) !== before) this.draw();
   }
   private draw() {
-    const { pair, note, again } = this.shown;
+    const { pair, note, again, off } = this.shown;
     const again_ = h("button", "primary", say("newCode"));
     again_.type = "button";
     again_.onclick = () => {
@@ -138,7 +140,7 @@ export class Pairing {
       h(
         "div",
         "pair",
-        h("div", "main", h("div", "h h1", say("pairTitle")), h("p", "how", say("pairHow")), code && h("div", "code-text", code), h("div", "note", note), h("div", "buttons", again && again_, !!root.requestFullscreen && !document.fullscreenElement && full)),
+        h("div", "main", h("div", "h h1", say(off ? "pairOffTitle" : "pairTitle")), h("p", "how", say(off ? "pairOff" : "pairHow")), code && h("div", "code-text", code), h("div", "note", note), h("div", "buttons", again && again_, !!root.requestFullscreen && !document.fullscreenElement && full)),
         pair && h("div", "side", qrCode(pair.url) as HTMLElement | null, h("div", "host", location.host)),
       ),
     );

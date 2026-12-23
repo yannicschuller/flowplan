@@ -168,8 +168,8 @@ export const PageTreeRow = memo(function PageTreeRow({
   unsorted?: number;
   parentTree?: string;
   canCreate: boolean;
-  // A phone in the hand shows the handle and "+" of a row only once it was
-  // held (app/mobile-ux.css, the compact drawer).
+  // A touch screen shows the handle and "+" of a row only once it was held
+  // (app/mobile-ux.css).
   handles?: boolean;
   draggable: boolean;
   drops: TreeDropStore;

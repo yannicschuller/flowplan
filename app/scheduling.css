@@ -1,11 +1,11 @@
 /* Scheduled meetings (#953): the meetings screen, the dialog to plan one,
    the invitation page and the guest page. No inline styles (strict CSP). */
 
-/* The meetings page: a header like the inbox's (title, a line below,
-   the primary action on the right edge); without meetings one empty state;
+/* The meetings page: the header of the other list pages (.utility-title: the
+   icon, the title, a line and the buttons below); without meetings one empty state;
    the list by day – and, with a meeting open, the list and the meeting side
    by side (on a phone the meeting on its own, with a way back). */
-/* The screen's frame (.meetings-screen, .meetings-header) is in
+/* The screen's frame (.meetings-screen, .utility-title) is in
    app/page-loading.css: its placeholder uses it before this file loads. */
 .meetings-empty {
   max-width: 520px;
@@ -144,7 +144,7 @@
 }
 @media (max-width: 760px) {
   /* A meeting open: on its own, the header and list hidden. */
-  .meetings-screen[data-selected="true"] .meetings-header,
+  .meetings-screen[data-selected="true"] > .utility-title,
   .meetings-body[data-split="true"] .meetings-list {
     display: none;
   }

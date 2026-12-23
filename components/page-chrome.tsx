@@ -13,6 +13,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CoverFrame } from "./cover-frame";
 import { CoverCreditLine } from "./cover-credit";
 import { HiddenFeatureHint } from "./hidden-feature-hint";
+import { offlinePendingText } from "@/lib/offline-pending-text";
 import { useT } from "./i18n";
 import { OfflineMark } from "./offline-mark";
 import { PageReview } from "./page-review";
@@ -442,7 +443,7 @@ export function SubPages({
       {listed
         .map((p) => (
           <button key={p.id} onClick={() => onOpen(p.id)}>
-            <PageIcon name={p.icon} />
+            <PageIcon name={shownPageIcon(p.icon, p.kind)} />
             {p.title}
             {p.offline && <OfflineMark state={p.offline} />}
             <ArrowUpRight />
@@ -464,7 +465,7 @@ export function OfflinePending({ count, syncing }: { count: number; syncing: boo
   if (!count) return null;
   return (
     <p className="offline-pending" role="status">
-      {count} {t("Offline-Änderungen warten auf die Verbindung", "Offline changes are waiting for the connection")}
+      {offlinePendingText(t, count)}
       {syncing ? t(" · werden übertragen …", " · being sent …") : "."}
     </p>
   );

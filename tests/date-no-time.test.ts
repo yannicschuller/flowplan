@@ -32,7 +32,7 @@ const plain: Field = { id: "d", name: "Datum", type: "date" };
 const dateOnlyField: Field = { ...plain, noTime: true };
 const refused = (e: Error & { status?: number }) => {
   assert.equal(e.status, 400);
-  assert.equal(e.message, NO_TIME_MESSAGE);
+  assert.ok(e.message.endsWith(`: ${NO_TIME_MESSAGE}`), "names the property");
   return true;
 };
 

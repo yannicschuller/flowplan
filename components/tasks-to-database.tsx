@@ -17,6 +17,7 @@ import { taskFields } from "@/lib/task-database-fields";
 import { serverMessage } from "@/lib/i18n-errors";
 import type { Database, Field, Page } from "@/lib/types";
 import type { DocumentMode } from "@/lib/tasks-to-database-schema";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 type Plan = {
   tasks: number;
@@ -150,7 +151,7 @@ export default function TasksToDatabase({
             {shown.map((d) => (
               <label key={d.id} className="transfer-target" data-active={target === d.id}>
                 <input type="radio" name="tasks-target" aria-description={d.space || undefined} checked={target === d.id} onChange={() => setTarget(d.id)} />
-                <PageIcon name={icons.get(d.id) || ""} size={16} />
+                <PageIcon name={shownPageIcon(icons.get(d.id), "database")} size={16} />
                 <span className="transfer-target-name">
                   <span>{d.label}</span>
                   {d.space && <small aria-hidden="true">{d.space}</small>}

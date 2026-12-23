@@ -26,6 +26,7 @@ import { loadView } from "./view-fallback";
 import { foldName, type PageTag } from "@/lib/page-properties";
 import { tagCredits, tagIdsWithin, tagTree, type TagTreeNode } from "@/lib/tag-paths";
 import type { Bootstrap, Page } from "@/lib/types";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 const TagLookDialog = dynamic(() => loadView(() => import("./tag-look-dialog")), { ssr: false });
 
@@ -257,7 +258,7 @@ export function TagView({
             {tagged.map((p) => (
               <li key={p.id}>
                 <button type="button" className="utility-row tag-view-page" onClick={() => onOpen(p.id)}>
-                  <PageIcon name={p.icon} />
+                  <PageIcon name={shownPageIcon(p.icon, p.kind)} />
                   <strong>
                     {p.title || t("Ohne Titel", "Untitled")}
                     <small>{spaceName(p.space_id)}</small>

@@ -63,6 +63,14 @@ test("touch devices move whole-day calendar entries with a drag handle", async (
   if (testInfo.project.name !== "mobile") {
     // Mouse users drag the entry itself; the handle is only shown for touch.
     await expect(handle).toBeHidden();
+    // A tablet in portrait (#1569): the week fits, and the entry is its name
+    // over the width of its day, with nothing beside it.
+    await page.setViewportSize({ width: 820, height: 1180 });
+    const chip = page.locator(".calendar-grid .calendar-event").filter({ hasText: "Workshop" });
+    await expect(chip).toBeVisible();
+    await expect.poll(() => page.locator(".calendar-scroll").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(page.getByRole("button", { name: "Termin für Workshop bearbeiten" })).toBeHidden();
+    expect(await chip.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
     return command({ action: "page.delete", pageId: p.id });
   }
   // A phone's month (#346): all seven days fit the screen, the entry is a

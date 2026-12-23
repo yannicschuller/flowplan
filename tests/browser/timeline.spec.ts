@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
+import { searchView } from "./database-controls";
 
 // The timeline's settings card (#390): opened when it is closed.
 async function settings(scope: Page | Locator) {
@@ -7,14 +8,6 @@ async function settings(scope: Page | Locator) {
   return scope.getByRole("group", { name: "Timeline-Einstellungen", exact: true });
 }
 
-// The view's search: the "Suchen" chip turns into the field (and folds back
-// when it is left empty).
-async function databaseSearch(page: Page) {
-  const field = page.getByLabel("Datenbank durchsuchen", { exact: true });
-  if (!(await field.isVisible()))
-    await page.locator("button.toolbar-chip", { hasText: "Suchen" }).first().click();
-  return field;
-}
 async function fixture(page: Page, name: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -301,10 +294,9 @@ test("timeline scales persist, mouse and touch shift and resize ranges, keyboard
     await expect(
       (await settings(timeline)).getByLabel("Timeline: Datum", { exact: true }),
     ).toHaveValue("2026-09-21");
-    await (await databaseSearch(page))
-      .fill("Ohne Termin");
+    await searchView(page, "Ohne Termin");
     await expect(timeline.locator(".timeline-entry")).toHaveCount(1);
-    await (await databaseSearch(page)).fill("");
+    await searchView(page, "");
     await page.screenshot({
       path: `test-results/${info.project.name}-timeline.png`,
       fullPage: true,

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Ein unbekannter oder abgeschalteter Formular-Link zeigt dieselbe gestaltete Seite „nicht gefunden“ wie ein unbekannter Freigabelink.",
+  "en": "An unknown or switched-off form link shows the same designed \"not found\" page as an unknown share link.",
+  "issues": [
+    1581
+  ]
+}

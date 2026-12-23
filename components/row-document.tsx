@@ -18,6 +18,7 @@ import type { SaveStatus } from "@/lib/save-status";
 import { isPendingRow, onPendingChange, sendPendingNow } from "@/lib/offline-pending";
 import { offlineRowGeneration } from "./offline-uploads";
 import { documentKey, forgetDocumentLinks, publishDocumentLinks } from "@/lib/page-layout-prefs-client";
+import type { PagePlace } from "./synced-block";
 const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false });
 type RowDocumentData = {
   html: string;
@@ -32,6 +33,7 @@ const offlineDocument = (rowId: string): RowDocumentData => ({ html: "", state: 
 export default function RowDocument({
   pageId,
   rowId,
+  place,
   userId,
   pages,
   members,
@@ -55,6 +57,8 @@ export default function RowDocument({
   creating?: boolean;
   pageId: string;
   rowId: string;
+  // The database's page.
+  place: PagePlace;
   userId: string;
   pages: Page[];
   members: User[];
@@ -264,6 +268,7 @@ export default function RowDocument({
           key={`${rowId}-${data.generation}`}
           pageId={pageId}
           rowId={rowId}
+          place={place}
           userId={userId}
           pages={pages}
           members={members}

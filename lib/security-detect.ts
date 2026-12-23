@@ -282,9 +282,27 @@ function mayReport(now: number) {
   recent.push(now);
   return true;
 }
+// People's names in place of their account ids, for the administrators'
+// notification and the list of incidents (#1586). The event log and the
+// alert webhook keep the ids.
+export async function withAccountNames(recorded: string[]): Promise<string[]> {
+  // What an emergency-access entry notes after the two people ("waited 7d",
+  // lib/emergency-access.ts) stays in the event log.
+  const details = recorded.map((d) => d.replace(/^((?:\d+: )?holder:[\w-]+ contact:[\w-]+) .*$/s, "$1"));
+  const uuid = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi;
+  const ids = [...new Set(details.flatMap((d) => d.match(uuid) ?? []))];
+  const names = new Map<string, string>();
+  for (const id of ids) {
+    const user = await one<{ name: string; email: string }>("SELECT name,email FROM users WHERE id=?", id);
+    const name = user && (user.name.trim() || user.email);
+    if (name) names.set(id, name);
+  }
+  return names.size ? details.map((d) => d.replace(uuid, (id) => names.get(id) ?? id)) : details;
+}
 async function report(incident: string, rule: SecurityRule, detail: string, now: number) {
   if (!mayReport(now)) return;
   try {
+    const [named] = await withAccountNames([detail]);
     const { adminUserIds } = await import("./auth");
     const { incidentThreshold } = await import("./notification-prefs");
     const { incidentPasses } = await import("./notification-kinds");
@@ -300,9 +318,9 @@ async function report(incident: string, rule: SecurityRule, detail: string, now:
           admin,
           // The German source; lib/i18n-errors.ts words it in the
           // recipient's language (rule title and detail included).
-          `${severity === "critical" ? "Kritischer Sicherheitsvorfall" : "Sicherheitsvorfall"}: ${title}${detail ? ` – ${securityDetail(detail, (de) => de)}` : ""}. Details unter Einstellungen → Instanz → Sicherheit.`,
+          `${severity === "critical" ? "Kritischer Sicherheitsvorfall" : "Sicherheitsvorfall"}: ${title}${named ? ` – ${securityDetail(named, (de) => de)}` : ""}. Details unter Einstellungen → Instanz → Sicherheit.`,
           `#settings/instance/threats/incident/${incident}`,
-          ...notificationFields({ subtype: "incident", severity: severity === "critical" ? "critical" : "warn", params: { rule, detail } }),
+          ...notificationFields({ subtype: "incident", severity: severity === "critical" ? "critical" : "warn", params: { rule, detail: named } }),
         );
     await dispatch();
     const { sendSecurityAlert } = await import("./admin-ops");

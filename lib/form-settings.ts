@@ -6,7 +6,8 @@ import { z } from "zod";
 import { newTimeRefused, validDateValue } from "./date-values";
 import type { Field } from "./types";
 import { isRequired } from "./field-required";
-import { isQuestion, surveyLogic, surveySchema, validateSurvey } from "./survey";
+import { richAnswerEmpty, richTarget } from "./form-rich-text";
+import { isQuestion, questionFields, surveyLogic, surveySchema, validateSurvey } from "./survey";
 import { conditionSchema, evaluateLogic, validRedirect, type Condition, type LogicItem } from "./form-logic";
 import { cleanSuggestionList, SUGGESTION_LIST_ITEM_MAX, SUGGESTION_LIST_MAX } from "./form-suggestion-list";
 // Text blocks and page breaks between the questions of an ordinary form:
@@ -252,6 +253,26 @@ export const formLogicItems = (items: FormItem[]): LogicItem[] =>
 export function formLogic(fields: Field[], config: FormConfig, values: Record<string, unknown>, internal = false) {
   if (config.survey?.enabled) return surveyLogic(config.survey, values);
   return evaluateLogic(formLogicItems(formItems(fields, config, internal)), values);
+}
+// An answer without any answer (#1564): every question left empty, white
+// space or unticked. The server refuses it and the form asks for at least
+// one answer. Values of questions hidden by conditions and unknown keys do
+// not count, nor do the defaults the record gets afterwards. Where only
+// checkboxes are asked, leaving them unticked is an answer ("none of
+// these"); a form that asks nothing can always be sent.
+export const EMPTY_FORM_ANSWER = "Bitte fülle mindestens ein Feld aus.";
+export function emptyFormAnswer(fields: Field[], config: FormConfig, values: Record<string, unknown>, internal = false) {
+  const given = (value: unknown) =>
+    typeof value === "string" ? !!value.trim() : Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== false;
+  if (config.survey?.enabled) {
+    const { shown } = surveyLogic(config.survey, values);
+    const questions = config.survey.items.filter(isQuestion).filter((q) => shown.has(q.id));
+    return questions.length > 0 && !questions.some((q) => questionFields(q).some((key) => given(values[key])));
+  }
+  const { hiddenFields } = evaluateLogic(formLogicItems(formItems(fields, config, internal)), values);
+  const questions = orderedFormFields(fields, config, internal).filter((f) => !hiddenFields.has(f.id));
+  if (questions.every((f) => f.type === "checkbox")) return false;
+  return !questions.some((f) => given(values[f.id]) && !(richTarget(f, config) && richAnswerEmpty(values[f.id])));
 }
 export function validateFormValues(
   fields: Field[],

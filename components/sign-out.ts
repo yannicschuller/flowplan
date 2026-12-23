@@ -14,7 +14,8 @@
 // the history titles (clearAppCache, lib/tab-storage.ts), and the permission
 // to submit to the marketplace (lib/marketplace-connect.ts).
 //
-// Kept: work the server does not have yet. The offline queue, the uploads
+// Kept: work the server does not have yet. The offline queue, the changes
+// noted as unsent (components/unsent-store.ts, #1561), the uploads
 // made offline (components/offline-uploads.ts), today's journal entry and
 // the handwriting written offline, flashcard ratings (lib/study-offline.ts),
 // notebook recordings (components/notebook/audio-store.ts) and the editors'

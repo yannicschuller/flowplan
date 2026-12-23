@@ -10,7 +10,7 @@ import { surveyClosed } from "@/lib/survey";
 import { one } from "@/lib/db";
 import { workspaceLook } from "@/lib/workspace-fonts";
 import { WorkspaceThemeStyle } from "@/components/workspace-theme-style";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { appOrigin, publicPagesOrigin } from "@/lib/public-pages";
 import { servedOnPublicHost } from "@/lib/public-pages-server";
 export const dynamic = "force-dynamic";
@@ -74,6 +74,8 @@ export default async function FormPage({
       </>
     );
   } catch (e) {
+    // An unknown or closed form: the same 404 page as an unknown share link (#1581).
+    if (e instanceof HttpError && e.status === 404) notFound();
     return (
       <main className="public-page">
         <a className="public-brand" href="/">

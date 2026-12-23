@@ -173,7 +173,8 @@ const syncInput = z.object({
     .nullable()
     .optional(),
 });
-export async function syncWhiteboard(user: Identity, raw: unknown) {
+// `onChange`: called when the update changed the board (#1562).
+export async function syncWhiteboard(user: Identity, raw: unknown, onChange?: () => void) {
   const b = syncInput.parse(raw);
   const page = await requirePage(user, b.pageId, !!b.update);
   if (page.kind !== "whiteboard") throw new HttpError(400, "Kein Whiteboard.");
@@ -189,11 +190,16 @@ export async function syncWhiteboard(user: Identity, raw: unknown) {
     Y.applyUpdate(doc, s.state);
     if (b.update) {
       if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
-      const before = Y.encodeStateVector(doc);
-      Y.applyUpdate(doc, await withoutPrivateChanges(page.id, Buffer.from(b.update, "base64")));
+      const update = await withoutPrivateChanges(page.id, Buffer.from(b.update, "base64"));
+      // Yjs reports an update only when something in it is new.
+      let changed = false;
+      const note = () => (changed = true);
+      doc.on("update", note);
+      Y.applyUpdate(doc, update);
+      doc.off("update", note);
       await assertNoPrivateGap(page.id, doc);
-      const changed = Y.encodeStateAsUpdate(doc, before).length > 2;
       if (changed) {
+        onChange?.();
         const items = whiteboardItems(doc);
         if (items.length > 5000)
           throw new HttpError(413, "Zu viele Elemente auf dem Whiteboard.");

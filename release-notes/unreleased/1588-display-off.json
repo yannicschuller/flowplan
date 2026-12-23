@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Sind Displays auf der Instanz ausgeschaltet, sagt /display das, statt nach einem Code zu fragen.",
+  "en": "When displays are switched off on the instance, /display says so instead of asking for a code.",
+  "issues": [1588]
+}

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Formulare nehmen keine komplett leeren Antworten mehr an und bitten freundlich darum, mindestens ein Feld auszufüllen.",
+  "en": "Forms no longer accept completely empty answers and kindly ask to fill in at least one field.",
+  "issues": [
+    1564
+  ]
+}

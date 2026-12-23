@@ -214,7 +214,7 @@ const registerSchema = z.object({
 export async function register(input: unknown, locale: Locale, address = "") {
   const t = tr(locale);
   if (address && !allow(`register-ip:${address}`, 10, 3_600_000))
-    throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
+    throw new HttpError(429, t("Zu viele Versuche. Bitte in einer Stunde erneut versuchen.", "Too many attempts. Please try again in an hour."));
   if (!localLoginEnabled()) throw new HttpError(403, t("Anmeldung mit Passwort ist ausgeschaltet.", "Password sign-in is turned off."));
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) throw new HttpError(400, t("Bitte Name und eine gültige E-Mail-Adresse angeben.", "Please enter a name and a valid e-mail address."));
@@ -701,7 +701,7 @@ export async function requestPasswordReset(input: unknown, locale: Locale, addre
   const { email } = z.object({ email: z.string().trim().max(200) }).parse(input);
   if (!mailConfig()) throw new HttpError(400, t("Diese Instanz versendet keine E-Mails. Bitte wende dich an die Administration.", "This instance does not send e-mails. Please contact the administrators."));
   if (address && !allow(`reset-ip:${address}`, 20, 3_600_000))
-    throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
+    throw new HttpError(429, t("Zu viele Versuche. Bitte in einer Stunde erneut versuchen.", "Too many attempts. Please try again in an hour."));
   const account = await accountByEmail(email);
   // One link per address every few minutes: more would flood the inbox and
   // keep replacing the link. The answer stays the same either way.

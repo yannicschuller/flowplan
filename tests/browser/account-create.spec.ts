@@ -50,6 +50,8 @@ test("an administrator creates an account, hands over the link, and the person s
     await dialog.getByLabel("E-Mail-Adresse").fill(email);
     await expect(dialog.getByLabel("Rolle")).toHaveValue("member");
     await expect(dialog.getByLabel("Auch einen Arbeitsbereich für die Person erstellen")).toBeChecked();
+    // Without e-mail nothing else confirms the address (#1600).
+    await expect(dialog.getByLabel("Adresse ist bestätigt")).toBeChecked();
     // Prefilled from the first name.
     const workspace = dialog.getByLabel("Name des Arbeitsbereichs");
     await expect(workspace).toHaveValue("Rosas Arbeitsbereich");

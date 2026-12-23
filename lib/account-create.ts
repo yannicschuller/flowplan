@@ -12,7 +12,10 @@
 // - The address counts as confirmed only when the link came by e-mail (it
 //   then proves the mailbox) – a link handed over proves nothing about the
 //   address, so the account stays unconfirmed like any account on an
-//   instance without e-mail ("Nur bestätigte Adressen", invitations).
+//   instance without e-mail ("Nur bestätigte Adressen", invitations) –
+//   unless the administrator vouches for the address (#1600): "Adresse ist
+//   bestätigt" (`confirmed`) here, or "Als bestätigt markieren" later
+//   (adminConfirmEmail). Both are in the activity log with the address.
 // - Optionally a workspace of its own right away, with the starter content
 //   new accounts get (lib/starter-content.ts), within the person's limits.
 // - Until the first sign-in the account is listed as invited; "Link erneut
@@ -24,6 +27,7 @@ import { z } from "zod";
 import { id as newId, one, run } from "./db";
 import { db } from "./db-driver";
 import { HttpError, appUrl, hash } from "./auth";
+import { requireAdmin } from "./permissions";
 import { mailConfig, queueLinkMail } from "./mail";
 import { auditAsync } from "./audit";
 import { securityEvent } from "./security-events";
@@ -50,6 +54,9 @@ const createSchema = z.object({
   // The name of a workspace of the person's own; empty or missing: none now
   // (the first sign-in gives one as for every account without any).
   workspace: z.string().trim().max(100).optional().nullable(),
+  // "Adresse ist bestätigt" (#1600): the administrator vouches for the
+  // address. Not sent: unconfirmed, as before.
+  confirmed: z.boolean().optional(),
 });
 
 const base = () => appUrl().replace(/\/$/, "");
@@ -129,6 +136,7 @@ export async function adminCreateAccount(admin: Identity, input: unknown, locale
     },
     { lock: ADDRESS_LOCK },
   );
+  if (parsed.data.confirmed) await vouch(admin, uid, email);
   let workspaceId: string | undefined;
   if (workspace) {
     // The person's own limit of workspaces (admins have none).
@@ -144,6 +152,28 @@ export async function adminCreateAccount(admin: Identity, input: unknown, locale
     return { userId: uid, email, mailed, workspaceId, expires: now + WELCOME_MS };
   }
   return { userId: uid, email, mailed, url: linkOf(await issue(uid, "welcome-link", now)), workspaceId, expires: now + WELCOME_MS };
+}
+
+// An administrator vouches for an address: confirmed in both columns, the
+// invitations waiting for it take effect.
+async function vouch(admin: Identity, userId: string, email: string) {
+  await confirmAddress(userId);
+  await auditAsync(admin.id, "admin.confirmEmail", userId, email);
+  securityEvent("admin.user", { actorId: admin.id, detail: `address confirmed ${userId}` });
+}
+
+// "Als bestätigt markieren" (#1600). Only accounts with e-mail and password:
+// the address of any other account is the SSO provider's or directory's to
+// confirm. An address that is confirmed already changes nothing.
+export async function adminConfirmEmail(admin: Identity, userId: string, locale: Locale) {
+  requireAdmin(admin);
+  const t = translate(locale);
+  const account = await one<{ email: string; local: number; users: number }>(
+    "SELECT u.email,a.email_verified local,u.email_verified users FROM local_accounts a JOIN users u ON u.id=a.user_id WHERE a.user_id=?",
+    userId,
+  );
+  if (!account) throw new HttpError(400, t("Dieses Konto meldet sich über SSO an.", "This account signs in with SSO."));
+  if (!account.local || !account.users) await vouch(admin, userId, account.email);
 }
 
 // "Link erneut senden": a fresh link for an account still waiting for its
