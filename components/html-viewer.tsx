@@ -8,11 +8,12 @@
 // (documents, record attachments, the media library, read-only and
 // published pages) open it instead of downloading; in text being edited
 // only with ⌘/Ctrl.
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { loadView } from "@/components/view-fallback";
 import { ViewerLoading } from "@/components/viewer-state";
 import { isHtmlName } from "@/lib/html-files";
 import { fileLink } from "./pdf-viewer";
+import { useViewerEntry } from "./use-viewer-entry";
 
 const HtmlViewerDialog = lazy(() => loadView(() => import("./html-viewer-dialog"), { viewer: true }));
 const EVENT = "flowplan:html";
@@ -39,7 +40,7 @@ export function HtmlViewerHost() {
     document.addEventListener("click", click, true);
     return () => document.removeEventListener("click", click, true);
   }, []);
-  const [open, setOpen] = useState<{ src: string; title: string; n: number } | null>(null);
+  const [open, setOpen] = useViewerEntry<{ src: string; title: string; n: number }>();
   useEffect(() => {
     let n = 0;
     const show = (event: Event) => {
@@ -49,7 +50,7 @@ export function HtmlViewerHost() {
     };
     window.addEventListener(EVENT, show);
     return () => window.removeEventListener(EVENT, show);
-  }, []);
+  }, [setOpen]);
   if (!open) return null;
   return (
     <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>

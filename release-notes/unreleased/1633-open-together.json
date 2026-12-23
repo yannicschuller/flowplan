@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Öffnen mehrere Personen eine Seite gleichzeitig, verdoppeln sich keine Listenpunkte und Tabellenzellen mehr.",
+  "en": "When several people open a page at the same moment, list items and table cells no longer appear twice.",
+  "issues": [1633]
+}

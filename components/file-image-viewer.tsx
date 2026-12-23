@@ -9,8 +9,9 @@
 // layout, like the PDF viewer's host (components/pdf-viewer.tsx).
 // The thumbnails of a Files cell (#1311, components/file-thumbnails.tsx)
 // open the viewer with all of the cell's images, to page through.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import dynamic from "next/dynamic";
+import { useViewerEntry } from "./use-viewer-entry";
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, OWN_FILE, fileImageGroup, isViewableImage, type FileImage } from "@/lib/file-image-group";
 // The viewer loads with the first image that opens: every page carries this
 // host (app/layout.tsx), the sign-in page included.
@@ -38,7 +39,7 @@ export function fileImageAt(event: Pick<MouseEvent, "target" | "button" | "metaK
 }
 
 export function FileImageHost() {
-  const [image, setImage] = useState<{ src: string; link: Element; items: FileImage[]; index: number } | null>(null);
+  const [image, setImage] = useViewerEntry<{ src: string; link: Element; items: FileImage[]; index: number }>();
   useEffect(() => {
     // Before the link's own handling, which would open a tab (or, in the
     // desktop app, navigate away).
@@ -50,8 +51,8 @@ export function FileImageHost() {
     };
     document.addEventListener("click", click, true);
     return () => document.removeEventListener("click", click, true);
-  }, []);
-  const close = useCallback(() => setImage(null), []);
+  }, [setImage]);
+  const close = useCallback(() => setImage(null), [setImage]);
   // Each image a viewer of its own (the place it renders in is chosen once).
   return image ? <ImagesViewer key={image.src} images={image.items} index={image.index} onClose={close} from={image.link} /> : null;
 }
