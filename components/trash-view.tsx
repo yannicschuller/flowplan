@@ -11,6 +11,7 @@ import { api, Modal, PageIcon } from "./ui";
 import { EmptyState } from "./ui-kit";
 import { SpaceIcon } from "./space-appearance";
 import { relativeTime } from "./home/format";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
 type RowEntry = { id: string; title: string; pageId: string; pageTitle: string; deletedAt: string };
@@ -169,7 +170,7 @@ export default function TrashView({
       {trashed.map((p) => (
         <div className="utility-row trash-row" key={p.id} data-page-id={p.id}>
           <span className="trash-icon">
-            <PageIcon name={p.icon} />
+            <PageIcon name={shownPageIcon(p.icon, p.kind)} />
           </span>
           <strong className="trash-title">
             {p.title || t("Ohne Titel", "Untitled")}

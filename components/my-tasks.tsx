@@ -209,6 +209,7 @@ import type { RecordStatuses } from "@/lib/cross-records";
 import { dismissToast, showUndo, UNDO_COMBO } from "./toast";
 import { eventMatches, isMacPlatform } from "@/lib/keymap";
 import { compareTimes, dueMinutes } from "@/lib/task-order";
+import { shownPageIcon } from "@/lib/page-link-icons";
 import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, shiftDay, takesDrop, type BoardColumn } from "@/lib/board-due";
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
 import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-properties";
@@ -270,6 +271,9 @@ type Task = {
   // hidden from the person; older servers send none.
   record?: { title: string; icon: string } | null;
 };
+// The icon of the page a task is in (#1577): a task of a record names its
+// database, which shows the database symbol without an icon of its own.
+const taskSourceIcon = (task: Task) => (task.rowId ? shownPageIcon(task.icon, "database") : task.icon);
 type Others = { workspaceId: string; name: string; tasks: Task[] }[];
 type Personal = { pageId: string | null; canAdd: boolean; target?: TaskTarget };
 type TargetDatabase = { id: string; title: string; icon: string; space: string };
@@ -879,14 +883,14 @@ export function MyTasks({
   type TargetChoice = { key: string; databaseId: string | null; journalId: string | null; name: string; detail: string; icon: string | null };
   const targetChoices = (databases: TargetDatabase[], journals: TargetDatabase[]): TargetChoice[] => [
     { key: "page", databaseId: null, journalId: null, name: t("Meine Seite „Aufgaben“", "My page “Tasks”"), detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: null },
-    ...databases.map((d) => ({ key: `database:${d.id}`, databaseId: d.id, journalId: null, name: d.title || t("Ohne Titel", "Untitled"), detail: d.space, icon: d.icon })),
+    ...databases.map((d) => ({ key: `database:${d.id}`, databaseId: d.id, journalId: null, name: d.title || t("Ohne Titel", "Untitled"), detail: d.space, icon: shownPageIcon(d.icon, "database") })),
     ...journals.map((j) => ({
       key: `journal:${j.id}`,
       databaseId: null,
       journalId: j.id,
       name: journalChoice(j.title),
       detail: [t("Seite von heute", "Today's page"), j.space].filter(Boolean).join(" · "),
-      icon: j.icon,
+      icon: shownPageIcon(j.icon, "journal"),
     })),
   ];
   const isCurrentTarget = (choice: TargetChoice) => {
@@ -2067,7 +2071,7 @@ export function MyTasks({
                 : undefined
             }
           >
-            <PageIcon name={task.icon} size={14} />
+            <PageIcon name={taskSourceIcon(task)} size={14} />
             <span className="my-task-page-name">{task.title || t("Ohne Titel", "Untitled")}</span>
           </button>,
         )}
@@ -2180,7 +2184,7 @@ export function MyTasks({
         ...mover(entry),
         flash: flash === entry.key,
         title: task.text,
-        source: { title: task.title, icon: task.icon, ...(task.rowId && task.record ? { record: task.record } : {}) },
+        source: { title: task.title, icon: taskSourceIcon(task), ...(task.rowId && task.record ? { record: task.record } : {}) },
         workspace: workspaceLabel(task.workspaceId),
         people: [],
         menu: menuOf(entry),
@@ -2194,7 +2198,7 @@ export function MyTasks({
       ...mover(entry),
       flash: flash === entry.key,
       title: record.title || t("Ohne Titel", "Untitled"),
-      source: { title: record.database, icon: record.icon },
+      source: { title: record.database, icon: shownPageIcon(record.icon, "database") },
       workspace: workspaceLabel(record.workspaceId),
       people: record.people,
       onAssign: assignChip(record),
@@ -2811,7 +2815,7 @@ export function MyTasks({
                     >
                       <span className="my-tasks-similar-title">{title || t("Ohne Text", "No text")}</span>
                       <span className="my-tasks-similar-where">
-                        {entry.kind === "task" ? <PageIcon name={entry.task.icon} size={13} /> : <PageIcon name={entry.record.icon} size={13} />}
+                        {entry.kind === "task" ? <PageIcon name={taskSourceIcon(entry.task)} size={13} /> : <PageIcon name={shownPageIcon(entry.record.icon, "database")} size={13} />}
                         <span>{where || t("Ohne Titel", "Untitled")}</span>
                         {entry.due && <span className={`task-due task-due-${dueState(entry.due, false)}`}>{dueLabel(entry.due)}</span>}
                       </span>

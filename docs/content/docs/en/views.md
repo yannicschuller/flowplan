@@ -61,7 +61,7 @@ Month, week and day view by a date field.
 
 - Week and day show an hourly grid with an all-day row and overlaps placed side by side.
 - Move appointments in 15-minute steps, extend or shorten them at their edges.
-- Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices by their ⋮⋮ handle; the target day gets a dashed outline, <kbd>Esc</kbd> cancels. With the keyboard, ++Alt ←/→++ moves a focused entry by one day, ++Alt ↑/↓++ in the month view by one week.
+- Drag whole-day entries (month view and the all-day row) to another day with the mouse, on touch devices after holding them briefly {since=0.16.1}; the target day gets a dashed outline, <kbd>Esc</kbd> cancels. With the keyboard, ++Alt ←/→++ moves a focused entry by one day, ++Alt ↑/↓++ in the month view by one week.
 - A click on an hour creates an appointment, **All day +** an all-day record.
 - Every view has its own time zone; without a setting the browser's applies. When it differs from your device's, it shows below the header; otherwise **Time zone** in the options opens the field. {since=0.11.0}
 - The **week start** (Monday or Sunday) can be set per view; without a setting it follows the reader's language – Sunday in [English (US)](/languages), Monday otherwise.

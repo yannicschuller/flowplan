@@ -442,7 +442,7 @@ export function SubPages({
       {listed
         .map((p) => (
           <button key={p.id} onClick={() => onOpen(p.id)}>
-            <PageIcon name={p.icon} />
+            <PageIcon name={shownPageIcon(p.icon, p.kind)} />
             {p.title}
             {p.offline && <OfflineMark state={p.offline} />}
             <ArrowUpRight />

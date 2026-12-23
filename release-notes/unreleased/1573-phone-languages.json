@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Handy: kurze Wochentage im Kalender in jeder Sprache, und lange Bezeichnungen in Benachrichtigungen und Kalender werden nicht mehr abgeschnitten.",
+  "en": "Phones: short weekday names in the calendar in every language, and long labels in Notifications and the calendar are no longer cut off.",
+  "issues": [
+    1573
+  ]
+}

@@ -42,6 +42,7 @@ import { PublicThemeToggle } from "./public-theme-toggle";
 import { truncateTitle } from "@/lib/public-nav";
 import { publicBranding } from "@/lib/publication-meta";
 import type { Field, Row } from "@/lib/types";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 const empty = (value: unknown) =>
   value === null || value === undefined || value === "" || value === false || (Array.isArray(value) && value.length === 0);
@@ -82,6 +83,10 @@ export async function renderPublicRecord(scope: RecordScope) {
   const children = pages.filter((p) => p.parent_id === page.id && p.parent_row_id === row.id);
   // Links to the included sub-pages show their icons (#96).
   const linkPages = await publishedLinkPages(token, pages);
+  const linkIcon = (pageId: string) => {
+    const target = linkPages.find((l) => l.id === pageId);
+    return shownPageIcon(target?.icon, target?.kind);
+  };
   const html = await recordHtml(scope);
   // Its sub-pages, when the share includes them (#231): below the document
   // or, as the database's record layout says (#449), above it.
@@ -94,7 +99,7 @@ export async function renderPublicRecord(scope: RecordScope) {
       <h2>{t("Unterseiten", "Sub-pages")}</h2>
       {children.map((p) => (
         <a key={p.id} href={`/share/${token}/${p.id}`}>
-          <PageIcon name={linkPages.find((l) => l.id === p.id)?.icon || "file"} /> {p.title}
+          <PageIcon name={linkIcon(p.id)} /> {p.title}
           <span>→</span>
         </a>
       ))}

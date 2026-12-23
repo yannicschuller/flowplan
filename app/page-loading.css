@@ -367,39 +367,13 @@ html[data-route-shape="whiteboard"] .route-pending > .route-pending-page[data-sh
   display: flex;
   flex-direction: column;
   gap: 20px;
-  width: 100%;
+}
+/* A meeting beside the list: wider than the other list pages. */
+.meetings-screen[data-selected="true"] {
   max-width: 1180px;
-  margin: 0 auto;
-  padding: 40px 48px 80px;
 }
-/* The list: as wide as the other list pages (.utility-content, #1354). */
-.meetings-screen[data-selected="false"] {
-  max-width: var(--list-page-width);
-}
-.meetings-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px 16px;
-}
-.meetings-header h1 {
-  margin: 0;
-  font-size: var(--display-md);
-  line-height: 1.2;
-}
-.meetings-header p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: var(--text-md);
-}
-@media (max-width: 760px) {
-  .meetings-screen {
-    padding: 20px 16px 64px;
-  }
-  .meetings-header h1 {
-    font-size: var(--display-sm);
-  }
+.meetings-screen > .utility-title {
+  margin-bottom: 0;
 }
 
 /* ---- a document's stored text while the editor loads ---- */
