@@ -14,6 +14,7 @@ import { recognitionAvailable, recognitionId, recognitionRequest, recognizeInk }
 import type { InkEditor } from "./use-ink-editor";
 import { isPendingPage } from "@/lib/offline-pending";
 import { keepInk } from "../offline-uploads";
+import { accountHeaders, dropEntry, openPartWriter, waitingParts, type InkPart, type PartWriter } from "../unsent-store";
 
 export type SurfaceStatus = "saved" | "dirty" | "saving" | "error";
 type Saved = { version: number; items: InkItem[] };
@@ -88,14 +89,54 @@ export function useSurfaceSync({
   const [status, setStatus] = useState<SurfaceStatus>("saved");
   const [error, setError] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The view is gone (its last save may still run).
+  const leaving = useRef(false);
   const recognition = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const live = useRef({ editor, canEdit, sizeOf, onConflict, surfaces, pageId, urls, rowId });
   live.current = { editor, canEdit, sizeOf, onConflict, surfaces, pageId, urls, rowId };
 
+  // Strokes the server did not take yet are kept on this device (#1561) and,
+  // once the page is closed, sent in the background
+  // (components/unsent-sync.ts); per surface, not for guests of a link.
+  const parts = useRef(new Map<string, PartWriter<InkPart>>());
+  const partName = (surface: string) => `flowplan-ink:${live.current.pageId}:${live.current.rowId || ""}:${surface}`;
+  const keepPart = useCallback((surface: string) => {
+    const { pageId: page, rowId: row, urls: guest, editor: ed } = live.current;
+    const base = saved.current.get(surface);
+    if (guest || !base || isPendingPage(page)) return null;
+    let writer = parts.current.get(surface);
+    if (!writer) {
+      const opened = openPartWriter<InkPart>({ kind: "ink", name: partName(surface), pageId: page, ...(row ? { rowId: row } : {}), surface });
+      if (!opened) return null;
+      parts.current.set(surface, (writer = opened));
+    }
+    void writer.keep({ base: base.version, before: base.items, items: ed.docRef.current.pages[surface] || NONE });
+    return writer;
+  }, []);
+  // What an earlier window kept: strokes made on the state that is open are
+  // taken over (this editor saves them); the sender sends the others, and
+  // the next look for changes brings them.
+  const takeOver = useCallback(
+    async (surface: string) => {
+      if (live.current.urls) return;
+      const name = partName(surface);
+      for (const part of await waitingParts<InkPart>(name)) {
+        const { editor: ed, canEdit: may } = live.current;
+        const base = saved.current.get(surface);
+        if (!may || !base || base.version !== part.content.base || name !== partName(surface)) continue;
+        const now = ed.docRef.current.pages[surface] || NONE;
+        ed.applyRemote(surface, mergePage(part.content.before as InkItem[], part.content.items as InkItem[], now));
+        // Kept anew under this window before the old one goes.
+        if (keepPart(surface)) await dropEntry({ key: part.key, kind: "ink" });
+      }
+    },
+    [keepPart],
+  );
   // The state as loaded (or created): the base of the next save.
   const prime = useCallback((surface: string, version: number, items: InkItem[] = NONE) => {
     saved.current.set(surface, { version, items });
-  }, []);
+    void takeOver(surface);
+  }, [takeOver]);
   const forget = useCallback((surface: string) => {
     saved.current.delete(surface);
   }, []);
@@ -136,11 +177,14 @@ export function useSurfaceSync({
       const base = saved.current.get(surface);
       if (!base) return;
       inflight.current.add(surface);
+      // Offline, or the window may close before the answer: kept first.
+      let writer = parts.current.get(surface) ?? null;
+      if (writer || leaving.current || !navigator.onLine || document.visibilityState === "hidden") writer = keepPart(surface);
       try {
         const doc = emptyInk();
         if (snapshot.length) doc.pages[surface] = snapshot;
         // `knows`: this version handles pictures (the server keeps them for older ones).
-        const request = api<SaveAnswer>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId), { base: base.version, doc, knows: ["image"] });
+        const request = api<SaveAnswer>(live.current.urls?.surface(surface) ?? surfaceUrl(page, surface, live.current.rowId), { base: base.version, doc, knows: ["image"] }, live.current.urls ? {} : accountHeaders());
         keepPending(pendingKey(page, live.current.rowId), request);
         const result = await request;
         // The versions asked for a moment ago no longer hold.
@@ -155,13 +199,22 @@ export function useSurfaceSync({
           items = merged;
         }
         saved.current.set(surface, { version: result.version, items });
+        // On the server; drawn on meanwhile, the rest is saved next (and kept if that fails).
+        if (writer) {
+          parts.current.delete(surface);
+          void writer.drop();
+          writer.close();
+        }
         if (result.conflict) live.current.onConflict?.(result.conflict.by);
         recognize(surface, result.version);
+      } catch (e) {
+        if (!writer) keepPart(surface);
+        throw e;
       } finally {
         inflight.current.delete(surface);
       }
     },
-    [recognize],
+    [recognize, keepPart],
   );
 
   // Saves every changed surface now; true when all are saved.
@@ -293,15 +346,24 @@ export function useSurfaceSync({
       window.removeEventListener("beforeunload", warn);
     };
   }, [flush, dirtySurfaces]);
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    leaving.current = false;
+    return () => {
       if (timer.current) clearTimeout(timer.current);
       for (const t of recognition.current.values()) clearTimeout(t);
-      // Leaving the page or block: what is not saved yet goes now.
-      void flushRef.current();
-    },
-    [],
-  );
+      // Leaving the page or block: what is not saved yet goes now; if that
+      // fails, it is the sender's (components/unsent-sync.ts).
+      leaving.current = true;
+      void flushRef.current().finally(() => {
+        if (!leaving.current) return;
+        for (const surface of dirtySurfaces()) keepPart(surface);
+        if (!parts.current.size) return;
+        if (timer.current) clearTimeout(timer.current);
+        for (const writer of parts.current.values()) writer.close();
+        parts.current.clear();
+      });
+    };
+  }, [dirtySurfaces, keepPart]);
   const flushRef = useRef(flush);
   flushRef.current = flush;
 

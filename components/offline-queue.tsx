@@ -37,6 +37,7 @@ import { endedSession, friendlyError, Modal, sessionEnded } from "./ui";
 import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER, idempotencyKeyOf, newIdempotencyKey } from "@/lib/idempotency-key";
 import { primePlaceholder } from "./image-placeholder";
 import { boardStore, documentStore, dropInk, dropStore, dropUpload, keepUpload, keptInk, keptUpload, keptUploads, offlineRowGeneration, rowDocumentStore } from "./offline-uploads";
+import { forgetUnsent } from "./unsent-store";
 import type { Field, Row } from "@/lib/types";
 
 class HttpFailure extends Error {
@@ -319,8 +320,12 @@ export function useOfflineQueue({
     (removed: QueuedChange[]) => {
       for (const c of removed) {
         if (c.kind === "upload") void dropUpload(c.fileId);
-        if (c.kind === "create") dropStore(rowDocumentStore(userId, c.pageId, c.rowId));
+        if (c.kind === "create") {
+          forgetUnsent(userId, c.pageId, c.rowId);
+          dropStore(rowDocumentStore(userId, c.pageId, c.rowId));
+        }
         if (c.kind === "page") {
+          forgetUnsent(userId, c.pageId);
           dropStore(documentStore(userId, c.pageId));
           dropStore(boardStore(userId, c.pageId));
           dropInk(c.pageId);

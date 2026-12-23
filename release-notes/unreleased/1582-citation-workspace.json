@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Literaturzitate lassen sich auch auf Seiten einfügen, die gerade erst anderswo erstellt wurden.",
+  "en": "Citations can also be inserted on pages that were only just created elsewhere.",
+  "issues": [1582]
+}

@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Der offene Papierkorb zeigt sofort, was anderswo gelöscht oder wiederhergestellt wird.",
+  "en": "The open trash shows at once what is deleted or restored elsewhere.",
+  "issues": [1571]
+}

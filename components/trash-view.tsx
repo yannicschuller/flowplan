@@ -2,7 +2,7 @@
 // The trash (#123): spaces, pages, records and files (#164) with "Wiederherstellen" and
 // "Endgültig löschen", "Papierkorb leeren" for everything this person may
 // delete, and how long things stay (Administration → Aufbewahrung, lib/trash.ts).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowCounterClockwise, Blueprint, Cube, File as FileIcon, FileAudio, FileImage, FilePdf, FileVideo, Trash } from "@phosphor-icons/react";
 import type { Bootstrap, Page, Space } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
@@ -12,6 +12,7 @@ import { EmptyState } from "./ui-kit";
 import { SpaceIcon } from "./space-appearance";
 import { relativeTime } from "./home/format";
 import { shownPageIcon } from "@/lib/page-link-icons";
+import { liveReload } from "@/lib/live-reload";
 
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
 type RowEntry = { id: string; title: string; pageId: string; pageTitle: string; deletedAt: string };
@@ -19,6 +20,8 @@ type FileEntry = { id: string; name: string; mime: string; size: number; pageId:
 type Summary = { pages: number; spaces: number; records: number; files?: number; days: number };
 
 const DAY = 86_400_000;
+// While others delete and restore, the lists are asked for at most this often.
+const LIVE_GAP_MS = 2000;
 const sqlTime = (value: string) =>
   new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : value.replace(" ", "T") + "Z").getTime();
 // Whole days until the trash period ends (null: kept until emptied).
@@ -49,6 +52,7 @@ export default function TrashView({
   locale,
   onOpenRecord,
   onPurgeSpace,
+  onReload,
 }: {
   boot: Bootstrap;
   act: Act;
@@ -56,6 +60,8 @@ export default function TrashView({
   locale: Locale;
   onOpenRecord: (pageId: string, rowId: string) => void;
   onPurgeSpace: (space: Space) => void;
+  // Asks for the workspace again (pages and spaces in the trash).
+  onReload: () => Promise<unknown>;
 }) {
   const t = useT();
   const days = boot.trashDays ?? 30;
@@ -69,6 +75,31 @@ export default function TrashView({
   const [purging, setPurging] = useState<Page | null>(null),
     [emptying, setEmptying] = useState<Summary | null>(null),
     [busy, setBusy] = useState(false);
+  // Deleted or restored elsewhere (#1571): the live signal reloads the pages
+  // and spaces – the workspace's own refresh waits up to ten seconds between
+  // two – and the records and files below.
+  const [live, setLive] = useState(0);
+  const reloadRef = useRef(onReload);
+  useEffect(() => {
+    reloadRef.current = onReload;
+  }, [onReload]);
+  useEffect(() => {
+    const reload = liveReload(
+      () => {
+        setLive((v) => v + 1);
+        void reloadRef.current().catch(() => {});
+      },
+      LIVE_GAP_MS,
+      { now: () => Date.now(), hidden: () => document.visibilityState === "hidden", setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (id) => window.clearTimeout(id as number) },
+    );
+    window.addEventListener("flowplan:workspace-changed", reload.signal);
+    document.addEventListener("visibilitychange", reload.shown);
+    return () => {
+      window.removeEventListener("flowplan:workspace-changed", reload.signal);
+      document.removeEventListener("visibilitychange", reload.shown);
+      reload.stop();
+    };
+  }, []);
   // Trashed sub-pages that go with a page.
   const subpages = (page: Page) => {
     const below = new Set<string>([page.id]);
@@ -196,13 +227,14 @@ export default function TrashView({
       ))}
       <RowTrash
         key={rowsVersion}
+        live={live}
         workspaceId={boot.workspace.id}
         act={act}
         left={left}
         onCount={setRowCount}
         onOpen={onOpenRecord}
       />
-      <FileTrash key={`files-${rowsVersion}`} workspaceId={boot.workspace.id} act={act} left={left} onCount={setFileCount} />
+      <FileTrash key={`files-${rowsVersion}`} live={live} workspaceId={boot.workspace.id} act={act} left={left} onCount={setFileCount} />
       {empty && (
         // One line, not "Alles aufgeräumt" saying the same (#586).
         <EmptyState icon={<Trash />} title={t("Dein Papierkorb ist leer.", "Your trash is empty.")} />
@@ -271,7 +303,10 @@ function RowTrash({
   left,
   onCount,
   onOpen,
+  live,
 }: {
+  // Counts up with every change elsewhere.
+  live: number;
   workspaceId: string;
   act: Act;
   left: (deletedAt: string) => string | null;
@@ -283,9 +318,9 @@ function RowTrash({
   const load = useCallback(() => {
     api<RowEntry[]>(`/api/trash/rows?workspace=${workspaceId}`)
       .then(setEntries)
-      .catch(() => setEntries([]));
+      .catch(() => setEntries((before) => before ?? []));
   }, [workspaceId]);
-  useEffect(load, [load]);
+  useEffect(load, [load, live]);
   useEffect(() => {
     if (entries) onCount(entries.length);
   }, [entries, onCount]);
@@ -355,7 +390,9 @@ function FileTrash({
   act,
   left,
   onCount,
+  live,
 }: {
+  live: number;
   workspaceId: string;
   act: Act;
   left: (deletedAt: string) => string | null;
@@ -368,9 +405,9 @@ function FileTrash({
   const load = useCallback(() => {
     api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`)
       .then(setEntries)
-      .catch(() => setEntries([]));
+      .catch(() => setEntries((before) => before ?? []));
   }, [workspaceId]);
-  useEffect(load, [load]);
+  useEffect(load, [load, live]);
   useEffect(() => {
     if (entries) onCount(entries.length);
   }, [entries, onCount]);

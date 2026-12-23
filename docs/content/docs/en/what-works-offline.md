@@ -18,6 +18,16 @@ Offline you keep working with what the device has – in the browser with [offli
 - **Today's journal entry:** **Today** in the sidebar, the **+** next to a journal, **Today** on the journal page and the day picker open the day – its stored page when the offline copy has it, otherwise an entry on this device. The top bar then says "Offline draft – created once the connection is back". What you write there stays on the device, also when you close the app. As soon as the connection is back, Flowplan creates the day as usual – with its template and carried-over tasks – and adds your text to it; the day's page opens in its place. See also [Journal](/journal).
 - {since=0.10.0} **Flashcards:** decks you studied in the last 14 days you keep studying offline; the ratings wait on the device ("2 ratings are waiting for the connection") and go to the server with the connection ([Studying offline](/flashcards-app#studying-offline)).
 
+## Unsent changes {since=0.16.1}
+
+What you write without a connection in documents, records, whiteboards, workflows, notebooks and drawing blocks stays on the device and is sent as soon as the instance answers again – also while the page is closed, and after a reload or a restart of the app. Flowplan only has to be open.
+
+Until then the cloud **Not sent** at the top shows the number of pages. A click shows which ones they are and what they wait for; **Send now** tries at once.
+
+- **Locked page:** The changes wait until you unlock the page.
+- **Page deleted, read-only by now, or replaced by another version (whiteboard, workflow):** The changes stay in the list with the reason. **Copy text** saves the text of a document, **Discard** deletes the changes from the device. If the page comes back from the trash, they are sent after all.
+- **Signed out, or signed in with another account:** The changes wait on the device until you sign in there with your account again.
+
 ## Creating offline {since=0.11.0}
 
 **New page** opens without a connection too. A **document**, a **database**, a **whiteboard** or a **notebook** is then made on this device:

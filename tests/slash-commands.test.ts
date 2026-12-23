@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { rankCommands, slashSections, rememberSlashCommand, readSlashRecents, SUB_PAGE_KEYWORDS, type SlashCommand } from "../lib/slash-commands";
 
 const commands = [
@@ -63,8 +64,8 @@ test("without a query the menu shows recents, then the groups in order; second l
 test("a query filters across the groups, second levels included, best match first", () => {
   assert.deepEqual(shape(slashSections(grouped, "warn")), [["blocks", ["callout-warning"]]]);
   assert.deepEqual(shape(slashSections(grouped, "h2", ["todo"])), [["text", ["h2"]]]);
-  // The group of the best match comes first, "callout" (keyword) before "Hinweis" (name).
-  assert.deepEqual(shape(slashSections(grouped, "hinweis")), [["blocks", ["callout", "callout-note"]]]);
+  // The entry of that name comes before the one with the word as an alias.
+  assert.deepEqual(shape(slashSections(grouped, "hinweis")), [["blocks", ["callout-note", "callout"]]]);
   assert.deepEqual(shape(slashSections(grouped, "schreiben")), [["ai", ["ai"]], ["text", ["text"]]]);
   assert.deepEqual(slashSections(grouped, "nothing"), []);
 });
@@ -90,4 +91,26 @@ test("/page, /newpage, /subpage, /seite, /unterseite and /neue seite find the ne
   // Page breaks are still found by their own words.
   assert.equal(rankCommands(menu(true), "seitenumbruch")[0].id, "page-break");
   assert.equal(rankCommands(menu(false), "pagebreak")[0].id, "page-break");
+});
+
+test("an exact name comes before an alias, an alias before a beginning (#1587)", () => {
+  const menu: SlashCommand[] = [
+    { id: "citation", group: "blocks", name: "Literaturzitat", description: "", keywords: ["zitat", "cite", "citation"] },
+    { id: "quote", group: "text", name: "Zitat", description: "", keywords: ["quote", ">"] },
+    { id: "embed-page", group: "advanced", name: "Seite einbetten", description: "", keywords: ["einbetten", "embed"] },
+    { id: "embed", group: "media", name: "Einbetten", description: "", keywords: ["iframe"] },
+    { id: "embedded-thing", group: "media", name: "Embedded", description: "", keywords: [] },
+  ];
+  const first = (query: string) => slashSections(menu, query)[0].items[0].id;
+  assert.equal(first("Zitat"), "quote");
+  assert.equal(first("einbetten"), "embed");
+  assert.equal(first("citation"), "citation");
+  assert.equal(first("embed"), "embed-page");
+  assert.deepEqual(rankCommands(menu, "zit").map((c) => c.id), ["quote", "citation"]);
+});
+
+test("the editor lists the quote before the citation: languages with one word for both insert the quote (#1587)", () => {
+  const source = readFileSync("components/editor.tsx", "utf8");
+  assert.ok(source.indexOf('id: "quote",') > 0);
+  assert.ok(source.indexOf('id: "quote",') < source.indexOf('id: "citation",'));
 });
