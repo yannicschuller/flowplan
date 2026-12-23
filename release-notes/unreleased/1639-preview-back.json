@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "„Zurück“ im Browser schließt eine geöffnete Dateivorschau, statt die Seite dahinter zu wechseln.",
+  "en": "Back in the browser closes an open file preview instead of changing the page behind it.",
+  "issues": [1639]
+}

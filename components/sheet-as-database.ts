@@ -6,6 +6,7 @@
 // shows) and the media library's menu (#796, the first sheet).
 import { showToast } from "./toast";
 import { api } from "./ui";
+import { viewerEntryLeft } from "./use-viewer-entry";
 
 type T = (de: string, en: string) => string;
 
@@ -16,6 +17,8 @@ export async function sheetAsDatabase(src: string, t: T, choice = { sheet: 0, he
     const created = await api<{ id: string; title: string; rows: number; truncated: boolean }>(`${src}/sheet`, choice);
     window.dispatchEvent(new Event("flowplan:pages-changed"));
     done?.();
+    // The viewer's step of the history goes first (#1639).
+    await viewerEntryLeft();
     window.location.hash = `page=${created.id}`;
     showToast({
       text: t(`Datenbank „${created.title}“ erstellt.`, `Database “${created.title}” created.`),

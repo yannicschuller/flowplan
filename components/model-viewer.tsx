@@ -8,11 +8,12 @@
 // downloading; in text being edited only with ⌘/Ctrl. DXF and DWG
 // drawings open the drawing viewer (components/viewer2d/dialog.tsx) the
 // same way – a chunk of its own, with nothing of three.js.
-import { Suspense, lazy, useEffect, useState } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { loadView } from "@/components/view-fallback";
 import { ViewerLoading } from "@/components/viewer-state";
 import { isDrawingFormat, modelFormatOf, type ModelFormat } from "@/lib/model-formats";
 import { fileLink } from "./pdf-viewer";
+import { useViewerEntry } from "./use-viewer-entry";
 
 const ModelViewerDialog = lazy(() => loadView(() => import("./viewer3d/dialog"), { viewer: true }));
 const DrawingViewerDialog = lazy(() => loadView(() => import("./viewer2d/dialog"), { viewer: true }));
@@ -40,7 +41,7 @@ export function ModelViewerHost() {
     document.addEventListener("click", click, true);
     return () => document.removeEventListener("click", click, true);
   }, []);
-  const [open, setOpen] = useState<{ src: string; title: string; format: ModelFormat; n: number } | null>(null);
+  const [open, setOpen] = useViewerEntry<{ src: string; title: string; format: ModelFormat; n: number }>();
   useEffect(() => {
     let n = 0;
     const show = (event: Event) => {
@@ -51,7 +52,7 @@ export function ModelViewerHost() {
     };
     window.addEventListener(EVENT, show);
     return () => window.removeEventListener(EVENT, show);
-  }, []);
+  }, [setOpen]);
   if (!open) return null;
   const format = open.format;
   if (isDrawingFormat(format))
