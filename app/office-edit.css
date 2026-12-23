@@ -1,0 +1,116 @@
+/* Editing office files (#1664): the page with the office server's editor
+   (components/office-page.tsx) and the links that open it
+   (components/office-edit-link.tsx). */
+.office-page-view {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--safe-right, 0px) var(--safe-bottom, 0px) var(--safe-left, 0px);
+  background: var(--bg);
+  color: var(--text);
+}
+.office-page-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(var(--control-lg) + var(--safe-top, 0px));
+  padding: var(--safe-top, 0px) var(--space-2) 0 var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.office-page-bar > svg {
+  flex-shrink: 0;
+  color: var(--blue);
+}
+.office-page-bar h1 {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.office-page-bar .icon-button {
+  margin-left: auto;
+}
+.office-page-mode {
+  flex-shrink: 0;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.office-page-note {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.office-page-note > svg {
+  flex-shrink: 0;
+  color: var(--secondary);
+}
+.office-page-note .button {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.office-page-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.office-page-frame {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: 0;
+}
+.office-page-message {
+  display: grid;
+  gap: var(--space-4);
+  justify-items: center;
+  max-width: 480px;
+  margin: auto;
+  padding: var(--space-6) var(--space-4);
+  color: var(--secondary);
+  text-align: center;
+}
+.office-page-message p {
+  margin: 0;
+}
+/* "Bearbeiten" below a file's card in a document, and in the bar of the
+   previews. */
+a.file-preview-button[data-office-edit] {
+  text-decoration: none;
+}
+.model-card ~ a.office-card-edit {
+  display: flex;
+  width: fit-content;
+  margin-top: var(--space-2);
+}
+.office-edit-tool {
+  text-decoration: none;
+}
+@media (any-pointer: coarse) {
+  a.file-preview-button[data-office-edit] {
+    min-height: var(--control-md);
+  }
+}
+/* The connection test in the instance settings. */
+.office-server-check {
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}

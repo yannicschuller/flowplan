@@ -7,20 +7,27 @@
 // viewers they open in everywhere. Read-only without the edit right, on a
 // locked page and while folders are switched off.
 import "@/app/folder.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import {
   ArrowSquareIn,
   ArrowSquareOut,
+  CaretDown,
   ClockCounterClockwise,
   CopySimple,
   DotsThree,
   DownloadSimple,
   EnvelopeSimple,
+  Eye,
+  FileDoc,
+  FilePlus,
+  FilePpt,
+  FileXls,
   FileZip,
   FolderSimple,
   FolderSimplePlus,
   LinkSimple,
   ListBullets,
+  NotePencil,
   PencilSimple,
   SidebarSimple,
   SortAscending,
@@ -37,6 +44,7 @@ import { api, PageIcon, reportError } from "./ui";
 import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { CollectDialog } from "./collect-dialog";
+import { promptText } from "./confirm-dialog";
 import { FileThumb, fileViewerProps } from "./file-thumb";
 import { fileImageProps } from "./file-image-viewer";
 import { FILE_REPLACED_EVENT, fileContentChanged } from "./file-content";
@@ -73,6 +81,8 @@ import {
   type FolderLook,
 } from "@/lib/folder-client";
 import type { FolderFile, FolderListing, FolderPage } from "@/lib/folders";
+import { newOfficeFile, openOfficePage, useOfficeOffer } from "@/lib/office-client";
+import { newOfficeExtension, newOfficeKinds, officeModeFor, type OfficeKind } from "@/lib/office-edit";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { serverMessage } from "@/lib/server-message";
 import { sizeText } from "@/lib/size-text";
@@ -98,6 +108,8 @@ const SORTS: [FolderLook["sort"], string, string][] = [
   ["kind", "Art", "Kind"],
   ["person", "Person", "Person"],
 ];
+// An empty office file of each kind (#1664).
+const NEW_ICONS: Record<OfficeKind, ReactNode> = { document: <FileDoc />, sheet: <FileXls />, slides: <FilePpt /> };
 type Target = { mode: "move" | "copy"; files: FolderFile[] };
 
 export type FolderViewProps = {
@@ -144,6 +156,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     [target, setTarget] = useState<Target | null>(null),
     [insert, setInsert] = useState<FolderFile | null>(null),
     [collecting, setCollecting] = useState(false),
+    [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null),
     [drop, setDrop] = useState<{ files: DraggedFiles; targetId: string } | null>(null),
     [over, setOver] = useState<string | null>(null);
   // With a finger a long press opens the menu instead of starting a drag.
@@ -245,6 +258,25 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   }, [files]);
 
   const canEdit = editable && listing?.canEdit !== false;
+  // Editing office files (#1664): what the office server opens from here.
+  const office = useOfficeOffer(),
+    offer = listing?.office ? office : null;
+  const officeMode = (file: FolderFile) => officeModeFor(offer, file.name, canEdit);
+  const newKinds = canEdit ? newOfficeKinds(offer) : [];
+  const kindNames: Record<OfficeKind, string> = { document: t("Textdokument", "Text document"), sheet: t("Tabelle", "Spreadsheet"), slides: t("Präsentation", "Presentation") };
+  async function createOffice(kind: OfficeKind) {
+    const first = { document: t("Neues Textdokument", "New text document"), sheet: t("Neue Tabelle", "New spreadsheet"), slides: t("Neue Präsentation", "New presentation") }[kind];
+    const name = await promptText(t("Wie soll die Datei heißen?", "What should the file be called?"), { value: first, confirm: t("Erstellen", "Create"), maxLength: 150, suffix: `.${newOfficeExtension(offer!.newFormat, kind)}` });
+    if (!name) return;
+    try {
+      const made = await newOfficeFile(folderId, kind, name);
+      setReload((n) => n + 1);
+      // Opened at once where the browser still lets this click open a tab.
+      if (!openOfficePage(made.id)) showToast({ text: t(`„${made.name}“ erstellt.`, `“${made.name}” created.`), tone: "info", action: { label: t("Bearbeiten", "Edit"), run: () => void openOfficePage(made.id) } });
+    } catch (e) {
+      reportError(e);
+    }
+  }
   const upload = (chosen: File[]) => chosen.length && uploadToFolder({ folderId, spaceId: page.space_id, files: chosen });
   const chosen = files.filter((f) => selected.has(f.id));
   const toggle = (id: string, range: boolean) => {
@@ -304,6 +336,9 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       ? []
       : [
           { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".folder-file-link")?.click() },
+          ...(officeMode(file)
+            ? [{ icon: officeMode(file) === "edit" ? <NotePencil /> : <Eye />, label: officeMode(file) === "edit" ? t("Bearbeiten", "Edit") : t("Im Office-Editor ansehen", "View in the office editor"), run: () => void openOfficePage(file.id) }]
+            : []),
           ...(file.kind === "pdf" ? [{ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(file.url, file.name) }] : []),
         ];
     items.push({ icon: <DownloadSimple />, label: many ? t(`${many.length} Dateien als ZIP herunterladen`, `Download ${many.length} files as ZIP`) : t("Herunterladen", "Download"), disabled: them.length > FILES_BULK_MAX, run: () => download(them) });
@@ -580,6 +615,22 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
                 {t("Ordner hochladen …", "Upload folder …")}
               </button>
             )}
+            {newKinds.length > 0 && (
+              <button
+                type="button"
+                className="button compact"
+                aria-haspopup="menu"
+                aria-expanded={!!newMenu}
+                onClick={(e) => {
+                  const box = e.currentTarget.getBoundingClientRect();
+                  setNewMenu({ x: box.left, y: box.bottom + 4 });
+                }}
+              >
+                <FilePlus size={15} aria-hidden="true" />
+                {t("Neue Office-Datei", "New office file")}
+                <CaretDown size={12} aria-hidden="true" />
+              </button>
+            )}
             {canEdit && onAddFolder && (
               <button type="button" className="button compact" onClick={onAddFolder}>
                 <FolderSimplePlus size={15} aria-hidden="true" />
@@ -773,6 +824,15 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
             setDrop(null);
             setSelected(new Set());
           }}
+        />
+      )}
+      {newMenu && (
+        <ContextMenu
+          x={newMenu.x}
+          y={newMenu.y}
+          label={t("Neue Office-Datei", "New office file")}
+          items={newKinds.map((kind) => ({ icon: NEW_ICONS[kind], label: kindNames[kind], run: () => void createOffice(kind) }))}
+          onClose={() => setNewMenu(null)}
         />
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} label={selected.size > 1 && selected.has(menu.item.id) ? t(`${selected.size} Dateien`, `${selected.size} files`) : menu.item.name} items={menuItems(menu.item, menu.element)} onClose={() => setMenu(null)} />}
