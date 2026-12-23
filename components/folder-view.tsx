@@ -226,8 +226,10 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   const upload = (chosen: File[]) => chosen.length && uploadToFolder({ folderId, spaceId: page.space_id, files: chosen });
   const chosen = files.filter((f) => selected.has(f.id));
   const toggle = (id: string, range: boolean) => {
+    // Read now: React may run the update below after last.current has changed.
+    const from = last.current;
     setSelected((s) => {
-      if (range) return selectRange(files.map((f) => f.id), s, last.current, id);
+      if (range) return selectRange(files.map((f) => f.id), s, from, id);
       const next = new Set(s);
       if (!next.delete(id)) next.add(id);
       return next;

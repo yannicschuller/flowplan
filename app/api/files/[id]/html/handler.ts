@@ -23,8 +23,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
   try {
     const user = await requireUser();
     const fileId = z.uuid().parse((await params).id);
-    return await htmlPreviewResponse(req, await requestedFile(req, user, fileId), // Remembered for the current content, never for an earlier version (#1659).
-    async () => !new URL(req.url).searchParams.has("fileVersion") && (await htmlScriptsRemembered(user, fileId)));
+    // Scripts are remembered for the current content, never for an earlier version (#1659).
+    const earlier = new URL(req.url).searchParams.has("fileVersion");
+    return await htmlPreviewResponse(req, await requestedFile(req, user, fileId), async () => !earlier && (await htmlScriptsRemembered(user, fileId)));
   } catch (e) {
     if (e instanceof z.ZodError) return NextResponse.json({ error: "Datei fehlt." }, { status: 404 });
     if (!(e instanceof HttpError)) console.error(e);
