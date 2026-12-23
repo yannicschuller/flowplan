@@ -4251,6 +4251,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/share/[token]/notebook/handler.ts": "Share links with their own token (guests editing a notebook)",
   "app/api/share/[token]/fonts/[fontId]/handler.ts": "Share links with their own token",
   "app/api/share/[token]/search/handler.ts": "Share links with their own token",
+  "app/api/share/[token]/share-image/[pageId]/handler.ts": "Share links with their own token (the preview image messengers fetch)",
   "app/api/share/[token]/unlock/handler.ts": "Share links with their own token",
   "app/api/share/[token]/nextcloud/[[...path]]/handler.ts": "Share links with their own token (loading a Nextcloud embed of the link's pages for the viewers, #1274)",
   "app/api/nextcloud/[[...path]]/handler.ts": "Nextcloud embeds of the browser app (#1274): a share link on a page the caller may read, loaded through this server for the viewers, kept for a few minutes",
