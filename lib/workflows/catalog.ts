@@ -503,6 +503,48 @@ export const PORT_TEXT: Record<string, [string, string]> = {
 };
 const nameValue = z.object({ name: z.string().trim().max(200), value: shortTmpl.default("") });
 
+// The triggers of a booking (#1657): one configuration, nearly the same
+// outputs.
+const bookingConfig = z.object({
+  // "": the own booking page, else a team booking page.
+  team: z.string().max(60).default(""),
+  // Only these appointment types (empty: all).
+  types: z.array(z.string().max(60)).max(60).default([]),
+  // The questions (for the picker only; kept by the editor).
+  fields: z.array(z.object({ name: z.string().min(1).max(210) })).max(100).optional(),
+});
+const bookingOutputs = (kind: "made" | "moved" | "cancelled"): OutputField[] => [
+  {
+    key: "booking",
+    label: OUT.booking,
+    type: "object",
+    children: [
+      { key: "id", label: OUT.id, type: "text" },
+      { key: "type", label: OUT.bookingType, type: "text" },
+      { key: "start", label: OUT.start, type: "datetime" },
+      { key: "end", label: OUT.end, type: "datetime" },
+      ...(kind === "moved" ? ([{ key: "previousStart", label: OUT.previousStart, type: "datetime" }, { key: "previousEnd", label: OUT.previousEnd, type: "datetime" }] as OutputField[]) : []),
+      { key: "page", label: OUT.bookingPage, type: "text" },
+      { key: "hosts", label: OUT.hosts, type: "list", item: "text" },
+      ...(kind === "cancelled" ? [] : ([{ key: "url", label: OUT.url, type: "text" }] as OutputField[])),
+    ],
+  },
+  {
+    key: "visitor",
+    label: OUT.visitor,
+    type: "object",
+    children: [
+      { key: "name", label: OUT.name, type: "text" },
+      { key: "email", label: OUT.mail, type: "text" },
+      { key: "phone", label: OUT.phone, type: "text" },
+      { key: "timeZone", label: OUT.timeZone, type: "text" },
+    ],
+  },
+  // The children are the page's questions (filled in by the editor).
+  { key: "answers", label: OUT.answers, type: "object" },
+  ...(kind === "made" ? [] : ([{ key: "reason", label: OUT.reason, type: "text" }] as OutputField[])),
+];
+
 export const NODE_TYPES: NodeSpec[] = [
   /* ---------- Triggers ---------- */
   spec({
@@ -776,55 +818,36 @@ export const NODE_TYPES: NodeSpec[] = [
   // Bookings (#1657, lib/appointments/follow.ts): the runner's own page, or a
   // team page they manage. What a visitor wrote is data from outside
   // (./provenance.ts).
-  ...(["made", "moved", "cancelled"] as const).map((kind) =>
-    spec({
-      type: `trigger.booking.${kind}`,
-      category: "trigger",
-      icon: kind === "made" ? "CalendarPlus" : kind === "moved" ? "CalendarDots" : "CalendarX",
-      inline: false,
-      event: `booking.${kind}`,
-      config: z.object({
-        // "": the own booking page, else a team booking page.
-        team: z.string().max(60).default(""),
-        // Only these appointment types (empty: all).
-        types: z.array(z.string().max(60)).max(60).default([]),
-        // The questions (for the picker only; kept by the editor).
-        fields: z.array(z.object({ name: z.string().min(1).max(210) })).max(100).optional(),
-      }),
-      ports: out,
-      outputs: [
-        {
-          key: "booking",
-          label: OUT.booking,
-          type: "object",
-          children: [
-            { key: "id", label: OUT.id, type: "text" },
-            { key: "type", label: OUT.bookingType, type: "text" },
-            { key: "start", label: OUT.start, type: "datetime" },
-            { key: "end", label: OUT.end, type: "datetime" },
-            ...(kind === "moved" ? ([{ key: "previousStart", label: OUT.previousStart, type: "datetime" }, { key: "previousEnd", label: OUT.previousEnd, type: "datetime" }] as OutputField[]) : []),
-            { key: "page", label: OUT.bookingPage, type: "text" },
-            { key: "hosts", label: OUT.hosts, type: "list", item: "text" },
-            ...(kind === "cancelled" ? [] : ([{ key: "url", label: OUT.url, type: "text" }] as OutputField[])),
-          ],
-        },
-        {
-          key: "visitor",
-          label: OUT.visitor,
-          type: "object",
-          children: [
-            { key: "name", label: OUT.name, type: "text" },
-            { key: "email", label: OUT.mail, type: "text" },
-            { key: "phone", label: OUT.phone, type: "text" },
-            { key: "timeZone", label: OUT.timeZone, type: "text" },
-          ],
-        },
-        // The children are the page's questions (filled in by the editor).
-        { key: "answers", label: OUT.answers, type: "object" },
-        ...(kind === "made" ? [] : ([{ key: "reason", label: OUT.reason, type: "text" }] as OutputField[])),
-      ],
-    }),
-  ),
+  spec({
+    type: "trigger.booking.made",
+    category: "trigger",
+    icon: "CalendarPlus",
+    inline: false,
+    event: "booking.made",
+    config: bookingConfig,
+    ports: out,
+    outputs: bookingOutputs("made"),
+  }),
+  spec({
+    type: "trigger.booking.moved",
+    category: "trigger",
+    icon: "CalendarDots",
+    inline: false,
+    event: "booking.moved",
+    config: bookingConfig,
+    ports: out,
+    outputs: bookingOutputs("moved"),
+  }),
+  spec({
+    type: "trigger.booking.cancelled",
+    category: "trigger",
+    icon: "CalendarX",
+    inline: false,
+    event: "booking.cancelled",
+    config: bookingConfig,
+    ports: out,
+    outputs: bookingOutputs("cancelled"),
+  }),
   /* ---------- Logic ---------- */
   spec({
     type: "logic.if",

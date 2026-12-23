@@ -127,6 +127,7 @@ Ein Webhook handelt mit den Rechten der Person, die ihn angelegt hat: Er meldet 
 | `page.created` | Neue Seite |
 | `comment.created` | Neuer Kommentar an einer Seite oder einem Eintrag (`text`) |
 | `mention` | Jemand wurde in einer Seite oder einem Eintrag erwähnt (`userId`, `text` = Name) |
+| `booking.created`, `booking.moved`, `booking.cancelled` | Ein [Termin](/appointment-integrations#webhooks) wurde gebucht, verschoben oder abgesagt – nur eigene Buchungen und die von Teamseiten, die du verwaltest {since=0.17.0} |
 | `digest.due` | Einmal am Tag zur eingestellten Uhrzeit: offene Einträge, die heute fällig oder überfällig sind (`items`) |
 
 Flowplan sendet ein JSON per `POST`:

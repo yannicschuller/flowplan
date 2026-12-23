@@ -49,7 +49,7 @@ Für jedes Ereignis gibt es einen Standardtext, den du im Formular ändern kanns
 | `{page}` | Datenbank bzw. übergeordnete Seite |
 | `{changes}` | Geänderte Eigenschaften als Liste (in der Übersicht: die fälligen Einträge) |
 | `{url}` | Link in Flowplan |
-| `{text}` | Kommentartext bzw. Name der erwähnten Person |
+| `{text}` | Kommentartext bzw. Name der erwähnten Person, bei einer Buchung die Zeit |
 | `{date}` | Datum und Uhrzeit (in der Übersicht: der Tag) |
 | `{count}` | Anzahl der Änderungen bzw. fälligen Einträge |
 
