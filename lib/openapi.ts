@@ -5,6 +5,7 @@
 // described by hand from the route handlers in app/api. Served at
 // /api/openapi.json, readable at /api/docs; tests/openapi.test.ts keeps the
 // routes, the command actions and the SDKs in step with it.
+import { APPOINTMENT_LIMITS, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS } from "./appointments/shared";
 import { WORKSPACE_PLACES } from "./workspace-navigation";
 import { workspaceSetupSchema } from "./workspace-setup";
 import { LOOK_CHOICES, personalLookPatchSchema, personalLookSchema, workspaceThemeSchema } from "./workspace-theme";
@@ -180,6 +181,8 @@ export const commandActionNames = [
   "chat.channel.create", "chat.channel.update", "chat.channel.delete", "chat.channel.members", "chat.channel.leave", "chat.channel.join", "chat.channel.admins", "chat.dm.open", "chat.send", "chat.edit", "chat.delete", "chat.react", "chat.read", "chat.notify", "chat.toTask", "chat.toPage", "chat.retention", "chat.pin", "chat.schedule", "chat.schedule.cancel", "chat.remind", "chat.receipts", "chat.status", "chat.dnd", "chat.quiet", "chat.typing", "chat.showTyping",
   "chat.webhook.create", "chat.webhook.regenerate", "chat.webhook.revoke",
   "scheduling.create", "scheduling.update", "scheduling.cancel", "scheduling.respond", "scheduling.vote", "scheduling.decide", "scheduling.minutes", "scheduling.actions", "scheduling.guestLink", "scheduling.guest", "scheduling.freebusy",
+  // Booking pages (#1655, lib/appointments/manage.ts).
+  "appointments.page", "appointments.create", "appointments.update", "appointments.delete",
   "member.invite", "invite.cancel", "invite.resend", "inviteLink.create", "inviteLink.revoke", "member.role", "member.guest", "member.changeName",
   "sso.mapping.add", "sso.mapping.delete", "grant.set", "group.create", "group.member", "group.rename", "group.delete", "group.usage", "group.rights", "space.access",
   "template.save", "template.update", "template.delete", "template.restore", "template.purge", "template.apply", "template.copy", "template.dependencies", "template.properties", "template.draft", "template.draft.discard", "template.content",
@@ -212,6 +215,28 @@ const metaPlanInput = z.union([
     default: z.enum(["auto", "copy", "remove"]).optional(),
   }),
 ]);
+// An appointment type's settings (#1655, lib/appointments/config.ts), in the
+// command next to its name.
+const appointmentRanges = z.array(z.tuple([z.string(), z.string()])).max(APPOINTMENT_LIMITS.ranges);
+const appointmentConfig = {
+  description: z.string().max(APPOINTMENT_LIMITS.description).optional(),
+  color: z.string().optional(),
+  duration: z.number().int().min(5).max(720).optional(),
+  timeZone: z.string().max(100).optional(),
+  weekly: z.partialRecord(z.enum(WEEKDAYS), appointmentRanges).optional(),
+  exceptions: z.array(z.object({ date: z.string(), ranges: appointmentRanges })).max(APPOINTMENT_LIMITS.exceptions).optional(),
+  bufferBefore: z.number().int().min(0).max(240).optional(),
+  bufferAfter: z.number().int().min(0).max(240).optional(),
+  notice: z.number().int().min(0).max(86_400).optional(),
+  horizon: z.number().int().min(1).max(365).optional(),
+  perDay: z.number().int().min(0).max(100).optional(),
+  place: z.object({ kind: z.enum(PLACE_KINDS), value: z.string().max(500).optional() }).optional(),
+  roomId: uuid.nullable().optional(),
+  questions: z.array(z.object({ id: z.string(), label: z.string(), kind: z.enum(QUESTION_KINDS), required: z.boolean().optional(), options: z.array(z.string()).max(APPOINTMENT_LIMITS.options).optional() })).max(APPOINTMENT_LIMITS.questions).optional(),
+  confirm: z.boolean().optional(),
+  reminders: z.array(z.number().int().min(5).max(43_200)).max(APPOINTMENT_LIMITS.reminders).optional(),
+};
+const appointmentType = z.object({ id: uuid, slug: z.string(), name: z.string(), enabled: z.boolean(), config: z.object({}).passthrough() });
 type ActionDoc = { action: string; summary: string; description?: string; input: z.ZodObject; result?: z.ZodType };
 const okResult = z.object({ ok: z.literal(true) });
 const idResult = z.object({ id: uuid });
@@ -3036,6 +3061,38 @@ export const commandActions: ActionDoc[] = [
     input: z.object({ action: z.literal("scheduling.freebusy"), off: z.boolean() }),
     result: z.object({ off: z.boolean() }),
   },
+  // Booking pages (#1655, lib/appointments/). Each person's own page; full
+  // members only, off until the owners switch "appointments" on.
+  {
+    action: "appointments.page",
+    summary: "Change your booking page",
+    description:
+      "Since 0.17.0. Your own page in this workspace, made with the first change. `slug`: the end of its address `/book/<slug>` (small letters, digits and single hyphens, at least three characters, 409 when taken; links with the old one stop working). `title`: the name on the page (empty: yours), `intro`: a welcome text. `enabled`: on – needs an instance that can send e-mail and the right to publish – or off, then the page does not exist for visitors; what is booked stays.",
+    input: z.object({ action: z.literal("appointments.page"), workspaceId: uuid, slug: z.string().max(60).optional(), title: z.string().max(120).optional(), intro: z.string().max(APPOINTMENT_LIMITS.intro).optional(), enabled: z.boolean().optional() }),
+    result: z.object({ slug: z.string(), title: z.string(), intro: z.string(), enabled: z.boolean(), url: z.string() }),
+  },
+  {
+    action: "appointments.create",
+    summary: "Add an appointment type",
+    description:
+      "Since 0.17.0. One kind of appointment on your booking page. `duration` in minutes; `weekly`: free times per weekday (`1` Monday to `7` Sunday) as `[from, to]` in `timeZone` (IANA), `exceptions`: other times on single days (none: nothing is free); `bufferBefore`/`bufferAfter`, `notice` in minutes, `horizon` in days, `perDay` (0: no limit). `place.kind`: `call` (a Flowplan call with a guest link, needs calls and guest links), `link`, `phone` (without a number the visitor is asked for theirs) or `address`; `value` is only told once the appointment is firm. `roomId`: a meeting room booked with it. `questions`: up to ten. `confirm`: firm only after the click in the e-mail (default true), the time is held for 15 minutes. `reminders`: e-mails to the visitor, minutes before the start. What is left out has its default; `slug` is made from the name.",
+    input: z.object({ action: z.literal("appointments.create"), workspaceId: uuid, name: z.string().min(1).max(120), slug: z.string().max(60).optional(), enabled: z.boolean().optional(), ...appointmentConfig }),
+    result: appointmentType,
+  },
+  {
+    action: "appointments.update",
+    summary: "Change an appointment type",
+    description: "Since 0.17.0. The fields of `appointments.create`, each optional; a list or object replaces the whole one. `position` orders the page. What is already booked keeps its length and place.",
+    input: z.object({ action: z.literal("appointments.update"), typeId: uuid, name: z.string().min(1).max(120).optional(), slug: z.string().max(60).optional(), enabled: z.boolean().optional(), position: z.number().int().min(0).max(1000).optional(), ...appointmentConfig }),
+    result: appointmentType,
+  },
+  {
+    action: "appointments.delete",
+    summary: "Delete an appointment type",
+    description: "Since 0.17.0. What is booked stays booked; times held but not confirmed are free again.",
+    input: z.object({ action: z.literal("appointments.delete"), typeId: uuid }),
+    result: z.object({ ok: z.boolean() }),
+  },
   {
     action: "chat.status",
     summary: "Set your chat status",
@@ -3901,6 +3958,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/scheduling/waiting", method: "get", op: { id: "schedulingWaiting", tag: "Workspace", summary: "A meeting's waiting room", description: `For moderators: the guests who came through the guest link and wait, were let in or are in the call (\`id\`, \`name\`, \`since\`, \`state\` waiting/admitted/incall). Let them in or refuse them with \`scheduling.guest\`. 403 for others. ${noStore}`, params: [q("id", "Meeting ID", { type: "string", format: "uuid" }, true)], ok: { schema: { type: "object", additionalProperties: true }, description: "The waiting room" }, errors: [400, 401, 403, 404] } },
   { path: "/api/scheduling/freebusy", method: "get", op: { id: "schedulingFreeBusy", tag: "Workspace", summary: "When members are busy", description: `Busy blocks (start and end, epoch ms) of up to 30 members over at most 62 days – from their meetings, their connected calendars and calendar records that name them – never titles or sources. Someone who switched it off shows \`shared: false\` without blocks. With \`duration\` (minutes) and \`zone\`: free \`slots\` for everyone on weekdays, 8–18 h. Full members only. ${noStore}`, params: [workspace, q("users", "Member ids, comma-separated", { type: "string" }, true), q("from", "Start (epoch ms)", { type: "integer" }, true), q("to", "End (epoch ms)", { type: "integer" }, true), q("duration", "Length of a free slot in minutes", { type: "integer" }), q("zone", "IANA time zone of the working hours", { type: "string" }), q("except", "A meeting whose own times are not busy", { type: "string", format: "uuid" })], ok: { schema: { type: "object", additionalProperties: true }, description: "Busy blocks and free slots" }, errors: [400, 401, 403] } },
   { path: "/api/scheduling/status", method: "get", op: { id: "schedulingStatus", tag: "Workspace", summary: "Whether someone is in a meeting", description: `\`status: "meeting"\` while a meeting runs that the member organises or accepted, with \`until\` – never which meeting. Only about people you share a workspace with as a full member. ${noStore}`, params: [q("user", "User ID", { type: "string", format: "uuid" }, true)], ok: { schema: { type: "object", additionalProperties: true }, description: "Status" }, errors: [400, 401, 404] } },
+  { path: "/api/scheduling/appointments", method: "get", op: { id: "appointments", tag: "Workspace", summary: "Your booking page", description: `Since 0.17.0. Your own booking page in this workspace: \`page\` (\`slug\`, \`title\`, \`intro\`, \`enabled\`), \`base\` (what its address starts with), your appointment \`types\` with their \`config\`, the \`upcoming\` bookings (with who booked), the bookable \`rooms\`, and whether the instance can send e-mail (\`mail\`) and offer calls with a guest link (\`calls\`). Full members only; 403 while the building block is off. ${noStore}`, params: [workspace], ok: { schema: { type: "object", additionalProperties: true }, description: "The page, its types and bookings" }, errors: [400, 401, 403] } },
   { path: "/api/chat/search", method: "get", op: { id: "chatSearch", tag: "Workspace", summary: "Search chat messages", description: `Messages containing all words of \`q\`, newest first, in the conversations you may read – never of end-to-end encrypted spaces. ${noStore}`, params: [workspace, q("q", "Search words", { type: "string" }, true)], ok: { schema: { type: "object", additionalProperties: true }, description: "Matches" }, errors: [400, 401, 403] } },
   { path: "/api/search", method: "get", op: { id: "search", tag: "Workspace", summary: "Full-text search", description: `Pages, records, comments and file contents of a workspace. In \`q\`, \`#tag\` (or \`#"two words"\`) keeps pages with that tag, \`-#tag\` leaves them out – a tag named as a path counts as each of its ancestors (\`#Health\` also finds \`Health/Skin/Eczema\`, #1045) –, and \`name:value\` compares a page property (text contains; select and multiselect equal an option; numbers and dates also \`>\`, \`<\`, \`>=\`, \`<=\`, \`a..b\`; checkboxes yes/no; people by name or \`me\`; \`name:*\` set, \`name:-\` empty). Tokens that name no tag or property are searched as words; with only tokens, the matching pages are listed by last change. Also \`OR\` (or \`|\`), \`AND\` (implicit), \`NOT\` or \`-\` before any term or group, parentheses (NOT binds tightest, then AND, then OR), \`created_by:\`/\`creator:\` and \`updated_by:\`/\`editor:\` (a name or \`me\`), \`created:\` and \`updated:\` (\`2026-03\`, \`>2026-01-01\`, \`a..b\`, \`-7d\`, \`-2w\`, \`-3m\`, \`-1y\`, \`today\`, \`yesterday\`, \`this-week\`, \`last-week\`, \`this-month\`, \`last-month\`, \`this-year\`, \`last-year\`), \`type:document|database|whiteboard|record\`, \`in:\"Space name\"\` and \`title:\`; such queries list the matching pages and records (without snippets) by last change. ${noStore}`, params: [workspace, q("q", "Search words", { type: "string" }, true), q("kind", "Only this kind", { type: "string", enum: ["all", "document", "database", "whiteboard", "row", "comment", "file"], default: "all" }), q("space", "Only in this space", { type: "string", format: "uuid" }), q("days", "0: leave out journal days (they are ranked after other pages otherwise)", { type: "string", enum: ["0", "1"] }), q("tz", "IANA time zone for relative dates such as created:today (default UTC)"), q("sort", "`relevance`: the best match – text relevance (exact and prefix title matches first) plus your own visits, recent edits and favourites; `edited`/`created`: newest first", { type: "string", enum: ["relevance", "edited", "created"], default: "relevance" }), q("archived", "1: include archived pages (left out by default)", { type: "string", enum: ["0", "1"] })], ok: { schema: { type: "array", items: ref("SearchResult") }, description: "Matches" }, errors: [400, 401, 403] } },
   { path: "/api/content", method: "get", op: { id: "contentManager", tag: "Workspace", summary: "Pages that need upkeep (content manager)", description: `One filter at a time: \`stale\` – not edited for \`months\` months; \`unowned\` – no owner, or the owner left the workspace or was disabled; \`overdue\` – the review date has come; \`archived\` – archived pages (each once, with \`subPages\` archived with it). Journal days are left out of \`stale\` and \`unowned\`. With \`space\` the list of one space: its managers (workspace owners, the space's owner) see every filter, every member its archive. Without \`space\` the whole workspace, for its owners. Lists only pages you may read; \`editable\` says whether you may change one. Bulk actions: \`pages.bulk\` with \`operation\` \`archive\`, \`unarchive\`, \`owner\` (\`ownerId\`) or \`review\` (\`reviewAt\`, \`everyDays\`) via POST /api/command – pages you may not change are skipped and counted. ${noStore}`, params: [workspace, q("space", "Only this space", { type: "string", format: "uuid" }), q("filter", "Which pages", { type: "string", enum: ["stale", "unowned", "overdue", "archived"], default: "stale" }), q("months", "For `stale`: not edited for this many months (1–120)", { type: "integer", default: 6 }), q("offset", "Skip this many (pagination)", { type: "integer", default: 0 }), q("limit", "At most this many (1–200)", { type: "integer", default: 50 })], ok: { schema: { type: "object", properties: { filter: { type: "string" }, items: { type: "array", items: { type: "object", properties: { id: { type: "string" }, title: { type: "string" }, icon: { type: "string" }, kind: { type: "string" }, spaceId: { type: "string" }, path: { type: "array", items: { type: "string" } }, updatedAt: { type: "string" }, ownerId: { type: ["string", "null"] }, ownerName: { type: ["string", "null"] }, ownerGone: { type: "boolean" }, reviewAt: { type: ["string", "null"] }, reviewEveryDays: { type: ["integer", "null"] }, verifiedAt: { type: ["string", "null"] }, archivedAt: { type: ["string", "null"] }, archivedBy: { type: ["string", "null"] }, subPages: { type: "integer" }, editable: { type: "boolean" } }, required: ["id", "title", "spaceId", "editable"] } }, total: { type: "integer" }, next: { type: ["integer", "null"], description: "The offset of the next page, null at the end" }, capped: { type: "boolean", description: "More candidates than the 5000 looked at: total is a lower bound" } }, required: ["filter", "items", "total", "next"] }, description: "The pages of this filter" }, errors: [400, 401, 403, 404] } },
@@ -4233,6 +4291,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/record-history/handler.ts": "A record's history in the browser app (#1439, #1440): its calls, meetings, notes and mails attached on purpose, with the linked appointments and tasks the caller may read; never the mails of a mailbox. Not stable for API tokens yet",
   "app/api/calendar-profile/handler.ts": "Apple configuration profile with CalDAV accounts: created from the browser's account settings, downloaded once by its link",
   "app/api/contacts/handler.ts": "Contacts databases of the browser app: LDAP directory import and sync, vCard import/export, CardDAV accesses and their Apple configuration profile (CardDAV itself is /api/carddav/…, basic auth with such an access)",
+  "app/api/book/[...path]/handler.ts": "The public booking pages (#1655): free times, requests and the visitor's signed link, for people without an account and never with an API token; manage your own page with the commands appointments.*",
   "app/api/print/[token]/handler.ts": "Print views of the browser app",
   "app/api/print/handler.ts": "Print views of the browser app",
   "app/api/public-templates/[id]/files/[fileId]/handler.ts": "Public template gallery",

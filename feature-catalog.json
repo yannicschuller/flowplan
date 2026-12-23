@@ -1482,6 +1482,60 @@
       }
     },
     {
+      "id": "appointments",
+      "group": "planning",
+      "fixed": false,
+      "icon": "CalendarPlus",
+      "requires": [
+        "scheduling"
+      ],
+      "label": {
+        "de": "Terminbuchung",
+        "en": "Appointments",
+        "fr": "Appointments",
+        "pl": "Appointments",
+        "pt": "Appointments",
+        "zh": "Appointments",
+        "ru": "Appointments",
+        "es": "Appointments",
+        "hi": "Appointments",
+        "zh-Hant": "Appointments"
+      },
+      "description": {
+        "de": "Eigene Buchungsseiten: Andere wählen eine freie Zeit in deinem Kalender, ohne Konto und ohne Mails hin und her.",
+        "en": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "fr": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "pl": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "pt": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "zh": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "ru": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "es": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "hi": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "zh-Hant": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth."
+      },
+      "optIn": true,
+      "media": {
+        "still": "/features/en/appointments.webp",
+        "video": "/features/en/appointments.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/appointments.webp",
+            "video": "/features/de/appointments.webm",
+            "stillDark": "/features/de/appointments-dark.webp",
+            "videoDark": "/features/de/appointments-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/appointments.webp",
+            "video": "/features/en/appointments.webm",
+            "stillDark": "/features/en/appointments-dark.webp",
+            "videoDark": "/features/en/appointments-dark.webm"
+          }
+        }
+      }
+    },
+    {
       "id": "mail",
       "group": "planning",
       "fixed": false,
@@ -2729,7 +2783,8 @@
         "chat",
         "calls",
         "scheduling",
-        "guestlinks"
+        "guestlinks",
+        "appointments"
       ]
     },
     {
@@ -2812,7 +2867,8 @@
       "question": "guests",
       "answer": "no",
       "off": [
-        "guestlinks"
+        "guestlinks",
+        "appointments"
       ],
       "force": true
     },

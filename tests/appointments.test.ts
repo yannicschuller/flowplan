@@ -339,6 +339,32 @@ test("visitors are forgotten 30 days after, the bookings stay to be counted", as
   assert.ok(out.bookings.some((b) => b.visitor === null) && out.types.length === 4);
 });
 
+test("opening the link over HTTP changes nothing, a click from elsewhere is refused", async () => {
+  const { GET, POST } = await import("../app/api/book/[...path]/handler");
+  await mails();
+  await request("intro", at(29, 10), { answers: { topic: "x" } });
+  const token = linkIn((await mails())[0]);
+  const params = (path: string) => ({ params: Promise.resolve({ path: [path] }) });
+  const url = (path: string) => `https://flowplan.example.test/api/book/${path}?t=${encodeURIComponent(token)}`;
+  for (let i = 0; i < 2; i++) {
+    const res = await GET(new Request(url("booking")), params("booking"));
+    assert.equal(res.status, 200);
+    assert.equal(((await res.json()) as { state: string }).state, "held");
+    assert.equal(res.headers.get("set-cookie"), null);
+  }
+  for (const path of ["confirm", "cancel", "move", "request"]) assert.equal((await GET(new Request(url(path)), params(path))).status, 404, path);
+  const elsewhere = new Request(url("confirm"), { method: "POST", headers: { Origin: "https://elsewhere.example" }, body: JSON.stringify({ t: token }) });
+  assert.equal((await POST(elsewhere, params("confirm"))).status, 403);
+  assert.equal((await book.publicBooking(token, "", NOW)).state, "held");
+  // Unknown, or with a type that is gone: the same answer.
+  const answers = await Promise.all(["page=nobody&type=intro", "page=anna&type=gone"].map(async (q) => {
+    const res = await GET(new Request(`https://flowplan.example.test/api/book/slots?${q}&from=${at(20, 0)}&to=${at(21, 0)}`), params("slots"));
+    return [res.status, await res.text()];
+  }));
+  assert.deepEqual(answers[0], answers[1]);
+  await book.cancelBooking(token, "", "", NOW);
+});
+
 test("accounts merge: the types join the target's page, bookings move", async () => {
   const { mergeAccounts } = await import("../lib/account-merge");
   const twin = await user("Twin");

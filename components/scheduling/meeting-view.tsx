@@ -8,7 +8,7 @@
 // (switch "guestlinks") with the waiting room, editing and cancelling.
 import { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { loadView } from "../view-fallback";
 import { Avatar, api, reportError } from "../ui";
@@ -168,6 +168,11 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             <button type="button" className="button primary" onClick={() => setCreating("time")}>
               <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
             </button>
+          )}
+          {moduleShownIn(hidden, "appointments") && (
+            <a className="button" href="#settings/appointments">
+              <CalendarPlus size={16} aria-hidden /> {t("Terminbuchung", "Appointments")}
+            </a>
           )}
         </div>
       </header>
@@ -391,6 +396,27 @@ function MeetingDetailView({
               onPick={(r) => command({ action: "scheduling.respond", meetingId: m.id, response: r })}
             />
           </SettingsRow>
+        </SettingsGroup>
+      )}
+      {m.booking && (
+        // What the visitor gave on the booking page (#1655): only for the
+        // member it was booked with.
+        <SettingsGroup title={t("Buchung", "Booking")}>
+          <SettingsRow label={t("Gebucht von", "Booked by")} hint={m.booking.type}>
+            <span>
+              {m.booking.name} · <a href={`mailto:${m.booking.email}`}>{m.booking.email}</a>
+            </span>
+          </SettingsRow>
+          {m.booking.answers.map((a, i) => (
+            <SettingsRow key={i} label={a.label || t("Telefonnummer", "Phone number")} wide>
+              <p className="mv-agenda">{a.value}</p>
+            </SettingsRow>
+          ))}
+          {m.booking.reason && (
+            <SettingsRow label={t("Grund der Änderung", "Reason for the change")} wide>
+              <p className="mv-agenda">{m.booking.reason}</p>
+            </SettingsRow>
+          )}
         </SettingsGroup>
       )}
       {m.poll && (

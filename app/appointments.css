@@ -1,0 +1,274 @@
+/* Booking pages (#1655): the public page of a member's appointments, the
+   choice of a time, the visitor's own link – cards as the invitation page's
+   (.meet-public, app/scheduling.css) – and the section in the settings. No
+   inline styles (strict CSP): a type's colour is its opt-… class
+   (app/option-colors.css). */
+.booking-public {
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+}
+.booking-card h2,
+.booking-card h3,
+.booking-card p {
+  margin: 0;
+}
+.booking-card h2 {
+  font-size: var(--text-lg);
+  line-height: 1.3;
+}
+.booking-card h2:focus {
+  outline: none;
+}
+.booking-wide {
+  width: min(760px, 100%);
+}
+.booking-head {
+  display: grid;
+  gap: var(--space-2);
+}
+.booking-head[class*="opt-"] {
+  padding-left: var(--space-4);
+  border-left: 4px solid var(--opt-fg);
+}
+.booking-facts,
+.booking-facts span,
+.booking-back {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.booking-facts {
+  gap: var(--space-1) var(--space-4);
+  color: var(--muted);
+}
+.booking-back {
+  justify-self: start;
+  min-height: var(--control-sm);
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.booking-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.booking-types,
+.booking-times ul,
+.booking-own-types,
+.booking-upcoming {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.booking-types,
+.booking-own-types {
+  display: grid;
+  gap: var(--space-3);
+}
+.booking-types a,
+.booking-own-type {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--opt-fg);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+}
+.booking-types a:hover,
+.booking-own-type:hover {
+  background: var(--hover);
+}
+.booking-types a:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.booking-types a > span,
+.booking-own-type > span:first-child,
+.booking-upcoming li > span:first-child {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.booking-types small,
+.booking-own-types small,
+.booking-upcoming small {
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+
+/* The month left, the times of the day right; on a phone below it. */
+.booking-picker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-6);
+}
+.booking-calendar {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.booking-calendar .dp-calendar {
+  --calendar-cell: var(--control-touch);
+}
+.booking-calendar .booking-day:not(.selected) {
+  background: var(--blue-light);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.booking-zone {
+  display: grid;
+  gap: var(--space-1);
+}
+.booking-zone label,
+.booking-field > label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+.booking-zone select {
+  width: 100%;
+  min-width: 0;
+}
+.booking-times {
+  display: grid;
+  gap: var(--space-3);
+}
+.booking-times ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: var(--space-2);
+  max-height: 400px;
+  overflow-y: auto;
+}
+.booking-time {
+  width: 100%;
+  min-height: var(--control-touch);
+}
+.booking-time[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--accent-strong);
+}
+.booking-form,
+.booking-field,
+.booking-state,
+.booking-done {
+  display: grid;
+  gap: var(--space-2);
+}
+.booking-form {
+  gap: var(--space-4);
+}
+.booking-field :is(input, textarea, select) {
+  width: 100%;
+  min-height: var(--control-touch);
+}
+.booking-field small,
+.booking-note {
+  color: var(--muted);
+  font-size: var(--text-md);
+  font-weight: 400;
+}
+.booking-change {
+  justify-self: start;
+}
+.booking-submit {
+  min-height: var(--control-touch);
+}
+.booking-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.booking-actions .button {
+  min-height: var(--control-lg);
+}
+.booking-state [data-off] strong {
+  text-decoration: line-through;
+}
+.booking-error {
+  color: var(--danger);
+}
+.booking-warning {
+  color: var(--warn-text);
+}
+
+/* ---- Settings ---- */
+.booking-own-types,
+.booking-upcoming {
+  padding: var(--space-4) 22px;
+}
+.booking-url {
+  overflow-wrap: anywhere;
+}
+.booking-upcoming li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+.booking-upcoming li:first-child {
+  border-top: 0;
+}
+.booking-page-form > .booking-actions {
+  padding: var(--space-3) 22px;
+}
+.booking-ranges,
+.booking-range,
+.booking-exception,
+.booking-reminders {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.booking-range {
+  flex-wrap: nowrap;
+}
+.booking-range input {
+  width: auto;
+}
+.booking-add {
+  justify-self: start;
+}
+.booking-reminders {
+  gap: var(--space-2) var(--space-4);
+}
+.booking-reminders label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  .booking-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .booking-calendar .dp-calendar {
+    justify-self: center;
+    --calendar-cell: min(var(--control-touch), calc((100vw - 60px) / 7));
+  }
+  .booking-times ul {
+    max-height: none;
+  }
+  .booking-public .booking-card {
+    min-height: 0;
+    flex: 1 0 auto;
+  }
+}

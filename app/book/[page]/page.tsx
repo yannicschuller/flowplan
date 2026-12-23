@@ -1,0 +1,49 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { BookingFrame } from "@/components/appointments/booking-frame";
+import { durationLabel, placeLabel } from "@/components/appointments/labels";
+import { PublicLegalFooter } from "@/components/legal-footer-server";
+import { bookingPage } from "@/lib/appointments/book";
+import { serverT } from "@/lib/i18n-server";
+
+// A member's booking page (#1655, lib/appointments/): the appointments they
+// offer. Not for search engines; one that is unknown, off or gone is a 404.
+export const dynamic = "force-dynamic";
+type Props = { params: Promise<{ page: string }> };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const page = await bookingPage((await params).page);
+  return { title: page?.name ?? "Flowplan", robots: { index: false, follow: false } };
+}
+
+export default async function Page({ params }: Props) {
+  const page = await bookingPage((await params).page);
+  if (!page) notFound();
+  const t = await serverT();
+  return (
+    <BookingFrame footer={<PublicLegalFooter userContent />}>
+      <header className="booking-head">
+        <h1>{page.name}</h1>
+        {page.intro && <p className="booking-text">{page.intro}</p>}
+      </header>
+      {page.types.length ? (
+        <ul className="booking-types">
+          {page.types.map((type) => (
+            <li key={type.slug}>
+              <a href={`/book/${page.slug}/${type.slug}`} className={`opt-${type.color}`}>
+                <span>
+                  <strong>{type.name}</strong>
+                  <small>
+                    {durationLabel(type.duration, t)} · {placeLabel(type.place, t)}
+                  </small>
+                  {type.description && <span className="booking-text">{type.description}</span>}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p>{t("Hier gibt es gerade keine Termine.", "There are no appointments here right now.")}</p>
+      )}
+    </BookingFrame>
+  );
+}

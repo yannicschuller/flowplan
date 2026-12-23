@@ -8,6 +8,7 @@ import {
   BellSimple,
   BookmarkSimple,
   CalendarBlank,
+  CalendarPlus,
   ChatCircleDots,
   Database,
   DeviceMobile,
@@ -78,6 +79,7 @@ const SpacesSection = dynamic(() => loadView(() => import("./user/spaces")), { s
 const TagsSection = dynamic(() => loadView(() => import("./user/tags")), { ssr: false, loading: Loading });
 const ExtensionsSection = dynamic(() => loadView(() => import("./user/extensions")), { ssr: false, loading: Loading });
 const DataSection = dynamic(() => loadView(() => import("./user/data")), { ssr: false, loading: Loading });
+const AppointmentsSection = dynamic(() => loadView(() => import("./user/appointments")), { ssr: false, loading: Loading });
 const TimeSection = dynamic(() => loadView(() => import("./user/time")), { ssr: false, loading: Loading });
 const MeetingsSection = dynamic(() => loadView(() => import("./user/meetings")), { ssr: false, loading: Loading });
 const FeaturesSection = dynamic(() => loadView(() => import("./user/feature-modules")), { ssr: false, loading: Loading });
@@ -109,6 +111,7 @@ export const ICONS: Record<string, Icon> = {
   BellSimple,
   BookmarkSimple,
   CalendarBlank,
+  CalendarPlus,
   ChatCircleDots,
   Database,
   DeviceMobile,
@@ -172,6 +175,7 @@ const USER_COMPONENTS: Record<string, ComponentType> = {
   extensions: ExtensionsSection,
   data: DataSection,
   time: TimeSection,
+  appointments: AppointmentsSection,
   meetings: MeetingsSection,
   features: FeaturesSection,
   workspacefeatures: WorkspaceFeaturesSection,
@@ -229,6 +233,7 @@ const PRELOAD: Record<string, () => Promise<unknown>> = {
   "settings/tags": () => import("./user/tags"),
   "settings/extensions": () => import("./user/extensions"),
   "settings/data": () => import("./user/data"),
+  "settings/appointments": () => import("./user/appointments"),
   "settings/time": () => import("./user/time"),
   "settings/meetings": () => import("./user/meetings"),
   "settings/features": () => import("./user/feature-modules"),

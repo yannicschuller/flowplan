@@ -7,8 +7,9 @@
 import { z } from "zod";
 import { PAGE_TAG_COLORS } from "../page-properties";
 import { validZone } from "../date-values";
+import { APPOINTMENT_LIMITS, PHONE_QUESTION, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS } from "./shared";
+export * from "./shared";
 
-export const APPOINTMENT_LIMITS = { types: 30, questions: 10, options: 20, ranges: 8, exceptions: 366, reminders: 4, description: 2000, intro: 1000, answer: 2000 } as const;
 export const HOLD_MS = 15 * 60_000;
 // Visitors' details are forgotten this long after the appointment (or
 // after it was cancelled), as invited addresses of meetings are.
@@ -44,11 +45,7 @@ const ranges = z
   .max(APPOINTMENT_LIMITS.ranges)
   .transform((list) => [...list].sort((a, b) => a[0].localeCompare(b[0])))
   .refine((list) => list.every((r, i) => !i || list[i - 1][1] <= r[0]), "Die Zeiten eines Tages überschneiden sich.");
-export const WEEKDAYS = ["1", "2", "3", "4", "5", "6", "7"] as const;
-export type Weekday = (typeof WEEKDAYS)[number];
 
-export const QUESTION_KINDS = ["short", "long", "choice", "phone"] as const;
-export type QuestionKind = (typeof QUESTION_KINDS)[number];
 const question = z
   .object({
     id: z.string().regex(/^[\w-]{1,40}$/),
@@ -64,8 +61,6 @@ export type Question = z.infer<typeof question>;
 // visitors get it once the appointment is firm, the page only says which
 // kind it is. A phone place without a number: the member calls, and the
 // page asks for the visitor's number.
-export const PLACE_KINDS = ["call", "link", "phone", "address"] as const;
-export type PlaceKind = (typeof PLACE_KINDS)[number];
 const place = z
   .object({ kind: z.enum(PLACE_KINDS), value: z.string().trim().max(500).default("") })
   .refine((p) => p.kind !== "link" || /^https?:\/\/[^\s<>"]+$/i.test(p.value), "Der Link muss mit https:// beginnen.")
@@ -138,8 +133,6 @@ export function readConfig(raw: unknown): TypeConfig {
 // ---- What visitors answer ----
 
 export type Answer = { id: string; label: string; value: string };
-// The number a visitor is called at: asked by the page itself.
-export const PHONE_QUESTION = "visitor-phone";
 export const asksPhone = (c: Pick<TypeConfig, "place">) => c.place.kind === "phone" && !c.place.value;
 export const ANSWER_TEXTS = {
   required: "Beantworte bitte alle Pflichtfragen.",
