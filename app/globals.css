@@ -26851,6 +26851,13 @@ h3 .block-reactions {
   font-size: var(--text-md);
   color: var(--secondary);
 }
+/* The way to the browser's own menu (#1689), last in the right-click menu. */
+.text-menu-hint {
+  margin: 0;
+  padding: var(--space-1) 9px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
 .text-menu-calc button:hover {
   background: var(--hover);
   color: var(--text);

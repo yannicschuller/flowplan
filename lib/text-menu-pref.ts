@@ -57,6 +57,14 @@ export function longPressContext(pointerType: string | null | undefined, last: S
   if (pointerType === "mouse") return false;
   return last === "touch" || last === "pen";
 }
+// A second right click where the text menu was just opened (#1689) brings up
+// the browser's own menu: only there are its spelling suggestions, which no
+// page can read. A hand moves a few pixels between the two clicks.
+export const SAME_SPOT = 8;
+export function sameSpot(a: { x: number; y: number } | null | undefined, b: { x: number; y: number }): boolean {
+  return !!a && Math.abs(a.x - b.x) <= SAME_SPOT && Math.abs(a.y - b.y) <= SAME_SPOT;
+}
+
 // How long a touch selection stays unchanged, with no finger on the
 // screen, before the text menu shows for it.
 export const TOUCH_SETTLE_MS = 400;
