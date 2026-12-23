@@ -26,6 +26,7 @@
 // <name>-failed.png in MEDIA_DIR/raw.
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { chromiumChannel } from "../chromium.mjs";
 import { chromium, context, open, ids, sleep, glide, clickOn, center, typeText, record, pointerAt, cmd, get, post, CURSOR, DATA, DIR, PASSWORD } from "./lib.mjs";
 
 if (!DATA) throw new Error("MEDIA_DATA: the instance's FLOWPLAN_DATA_DIR");
@@ -49,6 +50,7 @@ const exact = (de, en) => new RegExp(`^(${de}|${en})$`);
 // Chromium's fake camera (a moving test pattern) and microphone, allowed
 // without asking.
 const browser = await chromium.launch({
+  channel: chromiumChannel,
   ...(!!process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
   args: ["--no-sandbox", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
 });

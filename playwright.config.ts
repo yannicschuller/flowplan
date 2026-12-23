@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { chromiumChannel } from "./scripts/chromium.mjs";
 import { testServers } from "./tests/browser/test-servers";
 
 // Which Chromium runs the specs: Playwright's own (`pnpm exec playwright install
@@ -76,6 +77,7 @@ export default defineConfig({
       ],
     },
     headless: true,
+    channel: chromiumChannel,
     // The tests read German texts; English is tested explicitly. API
     // requests (request fixture, page.request) do not take the locale, so
     // they state the language themselves.
