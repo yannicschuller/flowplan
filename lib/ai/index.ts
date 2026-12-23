@@ -9,7 +9,7 @@
 // AI may read.
 //
 // FEATURE IDS (lib/ai/features.ts): "write" | "summarize" | "titles" | "ask" | "database"
-// | "actions" | "whiteboard" | "workflows" | "handwriting" | "flashcards".
+// | "actions" | "whiteboard" | "workflows" | "handwriting" | "images" | "flashcards".
 // Add new ones there; administration and settings pick them up.
 //
 // SERVER
@@ -108,8 +108,13 @@
 //
 //   handwriting (lib/ai/handwriting.ts, POST /api/ai/handwriting { pageId,
 //     image }): a PNG of a lasso selection → its plain text, shown to edit
-//     before anything is placed. The only feature that sends a picture
-//     (ChatMessage.images, lib/ai/providers.ts – the model needs vision).
+//     before anything is placed. Sends a picture (ChatMessage.images,
+//     lib/ai/providers.ts – the model needs vision).
+//   images (#1536, lib/ai/picture.ts, POST /api/ai/picture { pageId, rowId?,
+//     image, mode, prompt?, place }): an image of a document, a lasso or
+//     whiteboard selection as the browser shows it → its text, or the answer
+//     to a free prompt as text or a Mermaid diagram; inserted by the browser
+//     after confirmation (components/ai-picture.tsx).
 //   actions (lib/ai/actions.ts, POST /api/ai/actions/{propose,run}): the
 //     model proposes pages, tasks, text and records as JSON tool calls; the
 //     server checks them as the person and shows a preview; only confirmed

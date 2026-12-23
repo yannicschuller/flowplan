@@ -3214,7 +3214,7 @@ export default function Whiteboard({
   const boardAi = useBoardAi({
     pageId, editable: editable && !guest, selection, read, itemsMap, change, addItem, setProps, undo, visibleRect, center, setSelection, onOpenPage,
     fit: (list) => fitToContent(list),
-    flush: flushBoard,
+    flush: flushBoard, svg: () => svg.current, lightCopy, board: () => boardApi,
   });
   // Attachments of deleted comment pins and messages (#455).
   useCommentFileCleanup({ items: allItems, pageId, userId, enabled: editable && !guest, flush: flushBoard });
@@ -3945,6 +3945,7 @@ export default function Whiteboard({
           {extras.styleButtons}
           {facilitation.selectionTools}
           <span className="wb-sep" />
+          {boardAi.pictureButton(selected)}
           {boardAi.recordsButton(selected)}
           <button
             aria-label={t("Nach vorne", "Bring forward")}
