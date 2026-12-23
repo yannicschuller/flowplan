@@ -27,7 +27,7 @@ Im Ordner legt **Neue Office-Datei** ein leeres Textdokument, eine Tabelle oder 
 
 ### Speichern und Versionen
 
-Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird **eine** [Version](/media-library#versionen-einer-datei) der Datei, auch wenn mehrere daran schreiben. Eine Sitzung beginnt, wenn der Erste die Datei zum Bearbeiten öffnet, und endet, wenn der Letzte sie schließt.
+Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird **eine** [Version](/media-library#versionen-einer-datei) der Datei, auch wenn mehrere daran schreiben. Eine Sitzung beginnt, wenn der Erste die Datei zum Bearbeiten öffnet, und endet, wenn der Letzte sie schließt. Die Nummer der Version zählt jedes Speichern mit, sie kann also springen.
 
 Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter **Versionen …**. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg.
 

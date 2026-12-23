@@ -27,7 +27,7 @@ In a folder, **New office file** creates an empty text document, spreadsheet or 
 
 ### Saving and versions
 
-The editor saves by itself. Everything that happens in one session becomes **one** [version](/media-library#versions-of-a-file) of the file, even when several people write. A session starts when the first person opens the file for editing and ends when the last one closes it.
+The editor saves by itself. Everything that happens in one session becomes **one** [version](/media-library#versions-of-a-file) of the file, even when several people write. A session starts when the first person opens the file for editing and ends when the last one closes it. The version's number counts every save, so it can skip some.
 
 If someone uploads a new version meanwhile, it isn't lost: Collabora Online asks which content should count. OnlyOffice can't ask; there the content from the editor counts, and the uploaded file is under **Versions …**. If your instance keeps no earlier versions at all, it is gone in this case.
 
