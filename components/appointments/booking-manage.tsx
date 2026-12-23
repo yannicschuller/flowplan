@@ -7,6 +7,7 @@ import type { PublicBooking } from "@/lib/appointments/book";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useT } from "../i18n";
 import { formatWhen } from "../scheduling/meeting-format";
+import { AfterBooking } from "./after-booking";
 import { ask, AskError } from "./ask";
 import { BookingHead } from "./booking-head";
 import { SlotPicker } from "./slot-picker";
@@ -92,6 +93,7 @@ export function BookingManage({ token }: { token: string }) {
         {b.state === "expired" && <p>{t("Nach 15 Minuten ohne Bestätigung ist sie wieder für alle frei. Wähle einfach noch einmal.", "After 15 minutes without a confirmation it is free for everyone again. Just choose once more.")}</p>}
       </section>
       {done && <p role="status">{done}</p>}
+      {b.after && b.state === "confirmed" && mode === "view" && <AfterBooking after={b.after} />}
       {error && (
         <p role="alert" className="booking-error">
           {error}

@@ -24,6 +24,7 @@ import { WaitingBanner } from "../calls/waiting-room";
 import { ContextMenu } from "../context-menu";
 import { Segmented, SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
 import { formatDay, formatTime, formatWhen, meetingHash, type MeetingDetail, type MeetingListItem, type MeetingResponse } from "./meeting-format";
+import { CalendarChanged } from "../appointments/calendar-question";
 import type { MeetingDialogContext } from "./meeting-dialog";
 import { useRooms } from "../rooms/room-data";
 import { RoomState } from "../rooms/room-state";
@@ -402,6 +403,11 @@ function MeetingDetailView({
         // What the visitor gave on the booking page (#1655): only for the
         // member it was booked with.
         <SettingsGroup title={t("Buchung", "Booking")}>
+          {m.booking.question && <CalendarChanged bookingId={m.booking.id} question={m.booking.question} zone={m.timeZone} onAnswered={async (cancelled) => {
+              onChanged();
+              if (cancelled) navigate("#meetings");
+              else await load();
+            }} />}
           <SettingsRow label={t("Gebucht von", "Booked by")} hint={m.booking.type}>
             <span>
               {m.booking.name} · <a href={`mailto:${m.booking.email}`}>{m.booking.email}</a>

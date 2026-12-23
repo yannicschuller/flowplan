@@ -7,6 +7,8 @@
 //   GET  /api/book/challenge?page=&type=         the spam check of a request
 //   POST /api/book/request { page, type, start, name, email, timeZone,
 //                            answers, proof }     → held | confirmed
+// With a one-time link (#1667, /book/link/<token>) link= instead of page= and
+// type=, in the body as well.
 // With the signed link of a booking (its e-mail, /book/m/<token>):
 //   GET  /api/book/booking?t=
 //   GET  /api/book/move-slots?t=&from=&to=
@@ -50,12 +52,13 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
   try {
     const address = sender(req);
     const q = new URL(req.url).searchParams;
+    const where = { page: q.get("page"), type: q.get("type"), link: q.get("link") };
     const range = { from: q.get("from"), to: q.get("to") };
     switch (((await params).path ?? []).join("/")) {
       case "slots":
-        return answer(await bookingSlots(q.get("page"), q.get("type"), range, address));
+        return answer(await bookingSlots(where, range, address));
       case "challenge":
-        return answer(await bookingChallenge(q.get("page"), q.get("type"), address));
+        return answer(await bookingChallenge(where, address));
       case "booking":
         return answer(await publicBooking(q.get("t"), address));
       case "move-slots":

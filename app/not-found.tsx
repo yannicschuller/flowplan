@@ -3,6 +3,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { serverT } from "@/lib/i18n-server";
 import { currentUser } from "@/lib/auth";
 import { HistoryBackLink } from "@/components/history-back-link";
+import { ThemeOnMount } from "@/components/theme-on-mount";
 
 // Shown for unknown addresses and whenever a page calls notFound(), e.g. a
 // published page that is no longer public.
@@ -28,6 +29,7 @@ export default async function NotFound() {
   const user = await signedIn();
   return (
     <main className="not-found">
+      <ThemeOnMount />
       <a className="not-found-brand" href="/">
         <BrandMark size={22} /> flowplan
       </a>

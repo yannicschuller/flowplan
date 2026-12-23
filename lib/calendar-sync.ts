@@ -88,6 +88,8 @@ export type CalendarRequest = {
   body?: string;
   // CalDAV servers in the own network, when the instance allows it (FLOWPLAN_CALDAV_ALLOW_PRIVATE).
   allowPrivate?: boolean;
+  // Somebody is waiting for the answer (booking pages, #1666): at most this long.
+  timeout?: number;
 };
 export type CalendarResponse = { status: number; body: string; headers?: Record<string, string> };
 export type CalendarTransport = (request: CalendarRequest) => Promise<CalendarResponse>;
@@ -97,8 +99,8 @@ const defaultTransport: CalendarTransport = (r) =>
   safeSend(r.url, r.body || "", r.headers, {
     method: r.method,
     allowPrivate: !!r.allowPrivate,
-    timeout: 20_000,
-    totalTimeout: 120_000,
+    timeout: Math.min(20_000, r.timeout ?? 20_000),
+    totalTimeout: r.timeout ?? 120_000,
     maxBytes: MAX_ANSWER + 1,
   });
 let transport: CalendarTransport = defaultTransport;
@@ -116,6 +118,7 @@ type ProviderConfig = {
   clientSecret: string;
   authorize: string;
   token: string;
+  // Signing in; what may be done with the calendars is in GRANTS.
   scope: string;
   extra: Record<string, string>;
   issuer: (iss: string) => boolean;
@@ -135,7 +138,7 @@ function providerConfig(provider: CalendarProvider): ProviderConfig | null {
       clientSecret,
       authorize: "https://accounts.google.com/o/oauth2/v2/auth",
       token: "https://oauth2.googleapis.com/token",
-      scope: "openid email https://www.googleapis.com/auth/calendar",
+      scope: "openid email",
       // A refresh token on every consent, also when the account was connected before.
       extra: { access_type: "offline", prompt: "consent", include_granted_scopes: "true" },
       issuer: (iss) => iss === "https://accounts.google.com" || iss === "accounts.google.com",
@@ -150,11 +153,48 @@ function providerConfig(provider: CalendarProvider): ProviderConfig | null {
     clientSecret,
     authorize: `${base}/authorize`,
     token: `${base}/token`,
-    scope: "openid email offline_access https://graph.microsoft.com/Calendars.ReadWrite",
+    scope: "openid email offline_access",
     extra: { response_mode: "query", prompt: "select_account" },
     issuer: (iss) => /^https:\/\/login\.microsoftonline\.com\/[0-9a-f-]{36}\/v2\.0$/i.test(iss),
   };
 }
+// What a connection is for, and the least the provider must allow for it:
+// syncing a database view, asking when a calendar is busy (booking pages,
+// #1666) and entering bookings into one. A connection starts with what it is
+// for and asks for more when it is used for more.
+//   Google     busy: the list of calendars and their free/busy times, no
+//              event is readable. enter: events, on the person's own
+//              calendars only.
+//   Microsoft  busy: Calendars.ReadBasic (no body, no attachments); it has
+//              nothing less for more than the main calendar. enter:
+//              Calendars.ReadWrite is the only permission that writes.
+export type CalendarUse = "sync" | "busy" | "enter";
+const G = "https://www.googleapis.com/auth/";
+const M = "https://graph.microsoft.com/";
+const GRANTS: Record<OAuthProvider, Record<CalendarUse, string[]>> = {
+  google: {
+    sync: [`${G}calendar`],
+    busy: [`${G}calendar.calendarlist.readonly`, `${G}calendar.events.freebusy`],
+    enter: [`${G}calendar.calendarlist.readonly`, `${G}calendar.events.freebusy`, `${G}calendar.events.owned`],
+  },
+  microsoft: { sync: [`${M}Calendars.ReadWrite`], busy: [`${M}Calendars.ReadBasic`], enter: [`${M}Calendars.ReadWrite`] },
+};
+// calendar_connections.scope: NULL for connections from before #1666, which
+// were all made for syncing.
+const scopesOf = (conn: Pick<ConnectionRow, "provider" | "scope">) =>
+  conn.provider === "caldav" ? [] : conn.scope == null ? GRANTS[conn.provider].sync : conn.scope.split(" ").filter(Boolean);
+export function allows(conn: Pick<ConnectionRow, "provider" | "scope">, use: CalendarUse) {
+  if (conn.provider === "caldav") return true;
+  const have = scopesOf(conn);
+  // The right to sync includes the others.
+  return [GRANTS[conn.provider].sync, GRANTS[conn.provider][use]].some((wanted) => wanted.every((s) => have.includes(s)));
+}
+// The calendar permissions in a token answer, spelled in full ("Calendars.Read" → Graph's address).
+const grantedIn = (provider: OAuthProvider, scope: string) =>
+  scope
+    .split(/\s+/)
+    .map((s) => (provider === "microsoft" && /^Calendars\./i.test(s) ? `${M}${s}` : s))
+    .filter((s) => (provider === "google" ? s === `${G}calendar` || s.startsWith(`${G}calendar.`) : s.startsWith(`${M}Calendars.`)));
 // The providers that connect through an OAuth redirect (the route's /connect/:provider).
 export const providerSchema = z.enum(oauthProviders);
 function requireProvider(provider: CalendarProvider) {
@@ -169,7 +209,7 @@ const redirectUri = (provider: CalendarProvider) => `${appUrl()}/api/calendar-sy
 
 /* ---------- OAuth connection ---------- */
 
-type ConnectionRow = {
+export type ConnectionRow = {
   id: string;
   user_id: string;
   provider: CalendarProvider;
@@ -179,23 +219,33 @@ type ConnectionRow = {
   access_expires: number;
   last_error: string | null;
   created_at: number;
+  scope?: string | null;
+  // Not stored: somebody waits – no retries, each request at most this many ms.
+  quick?: number;
 };
 const refreshAad = (connectionId: string) => `calendar-sync:${connectionId}`;
 const accessAad = (connectionId: string) => `calendar-sync-access:${connectionId}`;
 const FLOW_MS = 10 * 60_000;
 
 // The provider's sign-in page for this person, and the value of the cookie
-// that ties the answer to this browser.
-export async function startCalendarConnection(user: Identity, provider: OAuthProvider) {
+// that ties the answer to this browser. `intent`: what the connection is for
+// (default: syncing); `connection`: the account that should allow more;
+// `calendar`: where bookings go once it does (lib/appointments/calendars.ts).
+export type ConnectIntent = { use: CalendarUse; connection?: string; calendar?: string };
+export async function startCalendarConnection(user: Identity, provider: OAuthProvider, intent: ConnectIntent = { use: "sync" }) {
   if (user.demo || user.apiScope) throw new HttpError(403, "Kalender lassen sich nur im Browser verbinden.");
   const config = requireProvider(provider);
+  const known = intent.connection ? await ownConnection(user, intent.connection) : null;
+  if (known && known.provider !== provider) throw new HttpError(404, "Kalenderverbindung nicht gefunden.");
+  // What it may do already is asked for again: an account keeps it.
+  const wanted = [...new Set([...(known ? scopesOf(known) : []), ...GRANTS[provider][intent.use]])];
   const verifier = randomBytes(32).toString("base64url"),
     state = randomBytes(24).toString("base64url"),
     nonce = randomBytes(24).toString("base64url"),
     flow = randomBytes(32).toString("base64url");
   await run("DELETE FROM calendar_oauth_flows WHERE expires<? OR user_id=?", Date.now(), user.id);
   await run(
-    "INSERT INTO calendar_oauth_flows(id,user_id,provider,state,verifier,nonce,expires) VALUES(?,?,?,?,?,?,?)",
+    "INSERT INTO calendar_oauth_flows(id,user_id,provider,state,verifier,nonce,expires,intent) VALUES(?,?,?,?,?,?,?,?)",
     hash(flow),
     user.id,
     provider,
@@ -203,18 +253,20 @@ export async function startCalendarConnection(user: Identity, provider: OAuthPro
     verifier,
     nonce,
     Date.now() + FLOW_MS,
+    JSON.stringify(intent),
   );
   const url = new URL(config.authorize);
   const params: Record<string, string> = {
     client_id: config.clientId,
     redirect_uri: redirectUri(provider),
     response_type: "code",
-    scope: config.scope,
+    scope: [config.scope, ...wanted].join(" "),
     state,
     nonce,
     code_challenge: createHash("sha256").update(verifier).digest("base64url"),
     code_challenge_method: "S256",
     ...config.extra,
+    ...(known?.account ? { login_hint: known.account } : {}),
   };
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   return { url: url.toString(), flow };
@@ -233,8 +285,9 @@ function claimsOf(idToken: unknown) {
     return null;
   }
 }
-async function tokenRequest(config: ProviderConfig, form: Record<string, string>) {
+async function tokenRequest(config: ProviderConfig, form: Record<string, string>, timeout?: number) {
   const response = await transport({
+    timeout,
     method: "POST",
     url: config.token,
     headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
@@ -249,11 +302,12 @@ async function tokenRequest(config: ProviderConfig, form: Record<string, string>
 
 // The answer of the provider: the flow of this browser and person, the
 // state and (in the ID token) the nonce must match; the code is exchanged
-// with the PKCE verifier. Returns the connection's id.
-export async function finishCalendarConnection(user: Identity, provider: OAuthProvider, flow: string | undefined, params: URLSearchParams) {
+// with the PKCE verifier. Returns the connection's id; `then` gets it with
+// what the connection was made for.
+export async function finishCalendarConnection(user: Identity, provider: OAuthProvider, flow: string | undefined, params: URLSearchParams, then?: (connectionId: string, intent: ConnectIntent) => Promise<void>) {
   const config = requireProvider(provider);
   if (!flow) throw new HttpError(400, "Die Kalenderverbindung ist abgelaufen. Bitte erneut verbinden.");
-  const stored = await one<{ user_id: string; provider: string; state: string; verifier: string; nonce: string; expires: number }>(
+  const stored = await one<{ user_id: string; provider: string; state: string; verifier: string; nonce: string; expires: number; intent: string | null }>(
     "SELECT * FROM calendar_oauth_flows WHERE id=?",
     hash(flow),
   );
@@ -287,20 +341,30 @@ export async function finishCalendarConnection(user: Identity, provider: OAuthPr
   if (typeof refresh !== "string" || !refresh)
     throw new HttpError(502, "Kein Aktualisierungstoken erhalten. Bitte den Zugriff erneut erlauben.", { service: "calendar" });
   const account = String(claims.email || claims.preferred_username || claims.upn || "").slice(0, 300);
-  const existing = await one<{ id: string }>("SELECT id FROM calendar_connections WHERE user_id=? AND provider=? AND account=?", user.id, provider, account);
+  const existing = await one<ConnectionRow>("SELECT * FROM calendar_connections WHERE user_id=? AND provider=? AND account=?", user.id, provider, account);
+  const intent = JSON.parse(stored.intent || '{"use":"sync"}') as ConnectIntent;
+  // Google names everything the account allows by now, also when the person
+  // unticked something on its page. Microsoft may name only what was asked
+  // for; what was allowed before still holds unless access was ended.
+  const answered = typeof token.data.scope === "string" ? grantedIn(provider, token.data.scope) : null;
+  const granted = answered ?? GRANTS[provider][intent.use];
+  const kept = existing && existing.last_error !== REVOKED && !(provider === "google" && answered) ? scopesOf(existing) : [];
+  const scope = [...new Set([...granted, ...kept])].join(" ");
+  if (!allows({ provider, scope }, intent.use)) throw new HttpError(403, "Der Zugriff auf den Kalender wurde nicht erlaubt.");
   const cid = existing?.id || id();
   const expires = Date.now() + Math.max(60, Number(token.data.expires_in) || 3600) * 1000;
   if (existing)
     await run(
-      "UPDATE calendar_connections SET refresh_token=?,access_token=?,access_expires=?,last_error=NULL WHERE id=?",
+      "UPDATE calendar_connections SET refresh_token=?,access_token=?,access_expires=?,scope=?,last_error=NULL WHERE id=?",
       sealSecret(refresh, refreshAad(cid)),
       sealSecret(token.data.access_token as string, accessAad(cid)),
       expires,
+      scope,
       cid,
     );
   else
     await run(
-      "INSERT INTO calendar_connections(id,user_id,provider,account,refresh_token,access_token,access_expires,created_at) VALUES(?,?,?,?,?,?,?,?)",
+      "INSERT INTO calendar_connections(id,user_id,provider,account,refresh_token,access_token,access_expires,scope,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
       cid,
       user.id,
       provider,
@@ -308,14 +372,16 @@ export async function finishCalendarConnection(user: Identity, provider: OAuthPr
       sealSecret(refresh, refreshAad(cid)),
       sealSecret(token.data.access_token as string, accessAad(cid)),
       expires,
+      scope,
       Date.now(),
     );
   await audit(user.id, "calendar.connect", cid, provider);
+  await then?.(cid, intent);
   return cid;
 }
 
-const REVOKED = "Die Verbindung wurde beim Kalenderanbieter beendet. Bitte neu verbinden.";
-async function accessToken(conn: ConnectionRow) {
+export const REVOKED = "Die Verbindung wurde beim Kalenderanbieter beendet. Bitte neu verbinden.";
+export async function accessToken(conn: ConnectionRow) {
   if (conn.access_token && conn.access_expires > Date.now() + 60_000) {
     try {
       return openSecret(conn.access_token, accessAad(conn.id));
@@ -330,11 +396,15 @@ async function accessToken(conn: ConnectionRow) {
   } catch {
     throw new HttpError(409, REVOKED);
   }
-  const answer = await tokenRequest(config, {
-    grant_type: "refresh_token",
-    refresh_token: refresh,
-    ...(conn.provider === "microsoft" ? { scope: config.scope } : {}),
-  });
+  const answer = await tokenRequest(
+    config,
+    {
+      grant_type: "refresh_token",
+      refresh_token: refresh,
+      ...(conn.provider === "microsoft" ? { scope: [config.scope, ...scopesOf(conn)].join(" ") } : {}),
+    },
+    conn.quick,
+  );
   if (answer.status !== 200 || typeof answer.data.access_token !== "string") {
     if (answer.status === 400 || answer.status === 401) {
       await run("UPDATE calendar_connections SET last_error=? WHERE id=?", REVOKED, conn.id);
@@ -362,13 +432,14 @@ async function accessToken(conn: ConnectionRow) {
 // once; 429, 5xx and Google's rate-limit 403 wait and try again (1, 2, 4 …
 // seconds, at most four times).
 type Answer = { status: number; data: Record<string, unknown> | null };
-async function call(conn: ConnectionRow, method: CalendarRequest["method"], url: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer> {
+export async function call(conn: ConnectionRow, method: CalendarRequest["method"], url: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer> {
   let refreshed = false;
   for (let attempt = 0; ; attempt++) {
     const token = await accessToken(conn);
     const response = await transport({
       method,
       url,
+      timeout: conn.quick,
       headers: {
         authorization: `Bearer ${token}`,
         accept: "application/json",
@@ -386,7 +457,7 @@ async function call(conn: ConnectionRow, method: CalendarRequest["method"], url:
       response.status === 429 ||
       response.status >= 500 ||
       (response.status === 403 && /rateLimitExceeded|userRateLimitExceeded/.test(response.body));
-    if (limited && attempt < MAX_RETRIES) {
+    if (limited && !conn.quick && attempt < MAX_RETRIES) {
       await sleep(Math.min(30_000, 1000 * 2 ** attempt));
       continue;
     }
@@ -397,7 +468,7 @@ async function call(conn: ConnectionRow, method: CalendarRequest["method"], url:
     return { status: response.status, data };
   }
 }
-function failed(answer: Answer, what: string): never {
+export function failed(answer: Answer, what: string): never {
   console.error(`Calendar sync: ${what} failed with HTTP ${answer.status}`);
   if (answer.status === 429 || answer.status === 403) throw new HttpError(429, "Der Kalenderanbieter begrenzt gerade die Anfragen. Die Synchronisierung versucht es später erneut.");
   throw new HttpError(502, "Der Kalenderanbieter meldet einen Fehler.", { service: "calendar" });
@@ -572,9 +643,9 @@ function toGoogle(event: EventContent, zone: string, rowId: string, link: string
     extendedProperties: { private: { flowplanRow: rowId } },
   };
 }
-const describe = (text: string, link: string) => `${normalizeText(text)}${text.trim() ? "\n\n" : ""}— Flowplan: ${link}`;
-const GOOGLE = "https://www.googleapis.com/calendar/v3";
-const googleEvents = (calendarId: string) => `${GOOGLE}/calendars/${encodeURIComponent(calendarId)}/events`;
+export const describe = (text: string, link: string) => `${normalizeText(text)}${text.trim() ? "\n\n" : ""}— Flowplan: ${link}`;
+export const GOOGLE = "https://www.googleapis.com/calendar/v3";
+export const googleEvents = (calendarId: string) => `${GOOGLE}/calendars/${encodeURIComponent(calendarId)}/events`;
 const google: Adapter = {
   async calendars(conn) {
     const answer = await call(conn, "GET", `${GOOGLE}/users/me/calendarList?minAccessRole=writer&maxResults=250`);
@@ -630,7 +701,7 @@ const google: Adapter = {
 
 /* Microsoft Graph v1.0 */
 
-type GraphTime = { dateTime: string; timeZone?: string };
+export type GraphTime = { dateTime: string; timeZone?: string };
 type GraphEvent = {
   id: string;
   "@removed"?: unknown;
@@ -647,7 +718,7 @@ type GraphEvent = {
 // Microsoft: showAs "oof" is out of office; "free" and "workingElsewhere"
 // leave the time free; "busy", "tentative" and anything else are busy.
 export const graphShow = (showAs: string | undefined): EventShow => (showAs === "oof" ? "oof" : showAs === "free" || showAs === "workingElsewhere" ? "free" : "busy");
-function graphInstant(time: GraphTime) {
+export function graphInstant(time: GraphTime) {
   const local = time.dateTime.slice(0, 19);
   const zone = time.timeZone || "UTC";
   if (!/^utc$/i.test(zone) && validZone(zone)) return Temporal.PlainDateTime.from(local).toZonedDateTime(zone).toInstant();
@@ -694,10 +765,10 @@ function toGraph(event: EventContent, link: string) {
     end: time(event.allDay ? addDays(event.end, 1) : event.end),
   };
 }
-const GRAPH = "https://graph.microsoft.com/v1.0";
+export const GRAPH = "https://graph.microsoft.com/v1.0";
 // Times in UTC and descriptions as text, whatever the mailbox prefers.
 const GRAPH_PREFER = { prefer: 'outlook.timezone="UTC", outlook.body-content-type="text", odata.maxpagesize=100' };
-const graphLink = (url: unknown) => typeof url === "string" && url.startsWith(`${GRAPH}/`);
+export const graphLink = (url: unknown) => typeof url === "string" && url.startsWith(`${GRAPH}/`);
 const microsoft: Adapter = {
   async calendars(conn) {
     const answer = await call(conn, "GET", `${GRAPH}/me/calendars?$select=id,name,canEdit,isDefaultCalendar&$top=100`);
@@ -792,7 +863,7 @@ export async function checkDavUrl(url: URL) {
 }
 // The requests of one connection: Basic auth, only to `origins` (null while
 // discovering), 429 and 5xx retried like the APIs, answers at most 8 MB.
-export function davSend(credentials: { username: string; password: string }, origins: string[] | null) {
+export function davSend(credentials: { username: string; password: string }, origins: string[] | null, quick?: number) {
   const authorization = `Basic ${Buffer.from(`${credentials.username}:${credentials.password}`, "utf8").toString("base64")}`;
   return async (r: DavRequest) => {
     const url = new URL(r.url);
@@ -807,6 +878,7 @@ export function davSend(credentials: { username: string; password: string }, ori
           headers: { ...r.headers, authorization, "user-agent": "Flowplan-CalendarSync/1.0" },
           body: r.body || "",
           allowPrivate: caldavAllowPrivate(),
+          timeout: quick,
         });
       } catch (error) {
         if (error instanceof HttpError) throw error;
@@ -814,7 +886,7 @@ export function davSend(credentials: { username: string; password: string }, ori
         if (/Interne Adressen/.test((error as Error).message)) throw new HttpError(400, "Interne Adressen sind nicht erlaubt.");
         throw new HttpError(502, "Der Kalenderserver ist nicht erreichbar.", { service: "calendar" });
       }
-      if ((response.status === 429 || response.status >= 500) && attempt < MAX_RETRIES) {
+      if ((response.status === 429 || response.status >= 500) && !quick && attempt < MAX_RETRIES) {
         await sleep(Math.min(30_000, 1000 * 2 ** attempt));
         continue;
       }
@@ -824,7 +896,7 @@ export function davSend(credentials: { username: string; password: string }, ori
     }
   };
 }
-function caldavSecret(conn: ConnectionRow): CalDavSecret {
+export function caldavSecret(conn: ConnectionRow): CalDavSecret {
   try {
     const secret = JSON.parse(openSecret(conn.refresh_token, caldavAad(conn.id))) as CalDavSecret;
     if (secret.home && secret.username && typeof secret.password === "string") return secret;
@@ -832,9 +904,9 @@ function caldavSecret(conn: ConnectionRow): CalDavSecret {
   throw new HttpError(409, CALDAV_REJECTED);
 }
 // Errors of the CalDAV client as the engine knows them.
-async function withDav<T>(conn: ConnectionRow, fn: (client: CalDavClient, secret: CalDavSecret) => Promise<T>): Promise<T> {
+export async function withDav<T>(conn: ConnectionRow, fn: (client: CalDavClient, secret: CalDavSecret) => Promise<T>): Promise<T> {
   const secret = caldavSecret(conn);
-  const client = new CalDavClient(davSend(secret, [new URL(secret.home).origin]));
+  const client = new CalDavClient(davSend(secret, [new URL(secret.home).origin], conn.quick));
   try {
     const result = await fn(client, secret);
     if (conn.last_error) {
@@ -863,7 +935,7 @@ export async function davError(error: unknown, connectionId: string | null) {
   return error;
 }
 // The calendar of a mapping, on the connection's server.
-function davCalendar(secret: CalDavSecret, calendarId: string) {
+export function davCalendar(secret: CalDavSecret, calendarId: string) {
   const url = canonicalUrl(calendarId, secret.home);
   if (!url) throw new HttpError(400, "Unbekannter Kalender.");
   return url.endsWith("/") ? url : `${url}/`;
@@ -1242,7 +1314,7 @@ const davAddresses = (list: string[]) => list.filter(validEmail).slice(0, 20);
 // The addresses a CalDAV account is known by (#1035): stored with the
 // connection; connections from before are asked once (again a day after
 // an empty answer). Never logged.
-async function caldavAddresses(conn: ConnectionRow): Promise<string[]> {
+export async function caldavAddresses(conn: ConnectionRow): Promise<string[]> {
   const secret = caldavSecret(conn);
   if (secret.addresses && (secret.addresses.length || Date.now() - (secret.addressesAt || 0) < DAY_MS)) return secret.addresses;
   let addresses: string[] = [];
@@ -1271,13 +1343,16 @@ const adapters: Record<CalendarProvider, Adapter> = { google, microsoft, caldav 
 
 /* ---------- Connections and mappings ---------- */
 
-async function ownConnection(user: Identity, connectionId: unknown) {
+export async function ownConnection(user: Identity, connectionId: unknown) {
   const conn = await one<ConnectionRow>("SELECT * FROM calendar_connections WHERE id=? AND user_id=?", z.uuid().parse(connectionId), user.id);
   if (!conn) throw new HttpError(404, "Kalenderverbindung nicht gefunden.");
   return conn;
 }
+// Connected for booking pages only (#1666): its rights do not reach a sync.
+const NOT_FOR_SYNC = "Dieses Konto ist bisher nur für die Terminbuchung freigegeben. Melde dich unter „Kalender verbinden“ noch einmal bei Google oder Microsoft an, um es zu synchronisieren.";
 export async function listExternalCalendars(user: Identity, connectionId: unknown) {
   const conn = await ownConnection(user, connectionId);
+  if (!allows(conn, "sync")) throw new HttpError(409, NOT_FOR_SYNC);
   return adapters[conn.provider].calendars(conn);
 }
 async function viewsOf(pageId: string) {
@@ -1299,6 +1374,7 @@ const mappingInput = z.object({
 export async function saveCalendarMapping(user: Identity, input: unknown) {
   const b = mappingInput.parse(input);
   const conn = await ownConnection(user, b.connectionId);
+  if (!allows(conn, "sync")) throw new HttpError(409, NOT_FOR_SYNC);
   // A CalDAV calendar is an address on the connection's server.
   if (conn.provider === "caldav") b.calendarId = davCalendar(caldavSecret(conn), b.calendarId);
   const page = await requirePage(user, b.pageId, true);
@@ -1419,10 +1495,10 @@ export async function calendarSyncStatus(user: Identity, pageId?: string | null)
   const viewOf = await mappedViews(rows.map((m) => m.page_id));
   return {
     providers: calendarProviders.map((p) => ({ id: p, configured: providerConfigured(p) })),
-    connections: (await all<{ id: string; provider: CalendarProvider; account: string; last_error: string | null; created_at: number }>(
-      "SELECT id,provider,account,last_error,created_at FROM calendar_connections WHERE user_id=? ORDER BY created_at",
+    connections: (await all<{ id: string; provider: CalendarProvider; account: string; last_error: string | null; created_at: number; scope: string | null }>(
+      "SELECT id,provider,account,last_error,created_at,scope FROM calendar_connections WHERE user_id=? ORDER BY created_at",
       user.id,
-    )).map((c) => ({ id: c.id, provider: c.provider, account: c.account, lastError: c.last_error, createdAt: c.created_at })),
+    )).map((c) => ({ id: c.id, provider: c.provider, account: c.account, lastError: c.last_error, createdAt: c.created_at, sync: allows(c, "sync") })),
     mappings: rows.map((m) => ({
       id: m.id,
       connectionId: m.connection_id,
@@ -1986,6 +2062,9 @@ export async function syncCalendarMapping(mappingId: string): Promise<SyncResult
       changes = await ctx.adapter.changes(ctx.conn, mapping.calendar_id, null, known, ctx.zone);
     }
     if (!stored) since = Date.now();
+    // Bookings Flowplan entered itself (#1666) are meetings already, no records.
+    const entered = new Set((await all<{ event_id: string }>("SELECT event_id FROM appt_events WHERE connection_id=? AND event_id IS NOT NULL", ctx.conn.id)).map((e) => e.event_id));
+    changes.events = changes.events.filter((e) => items.has(e.id) || !entered.has(e.id));
     result.pulled = changes.events.length;
     for (const event of changes.events) {
       try {
@@ -2057,6 +2136,8 @@ export function startCalendarSyncWorker() {
     // Cluster mode: the leader only (lib/cluster/leader.ts).
     if (!calendarProviders.some(providerConfigured)) return;
     void leaderDuty("calendar-sync", () => syncDueCalendars()).catch((error) => console.error("Calendar sync worker", error));
+    // The calendars of the booking pages (#1666).
+    void leaderDuty("appointment-calendars", async () => await (await import("./appointments/calendar-round")).appointmentCalendarsRound()).catch((error) => console.error("Appointment calendars", error));
   }, 60_000);
   runtime.flowplanCalendarTimer.unref?.();
 }

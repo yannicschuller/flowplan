@@ -58,6 +58,7 @@ const secretActions = new Set([
   "inbound.save",
   "inbound.rotate",
   "share.create",
+  "appointments.link",
   "form.update",
   "page.share",
 ]);

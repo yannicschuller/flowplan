@@ -3993,6 +3993,7 @@ CommandAppointmentsCreate = TypedDict("CommandAppointmentsCreate", {
     "timeZone": str,
     "weekly": dict[str, list[list[Any]]],
     "exceptions": list[dict[str, Any]],
+    "holidays": Optional[dict[str, Any]],
     "bufferBefore": int,
     "bufferAfter": int,
     "notice": int,
@@ -4003,6 +4004,9 @@ CommandAppointmentsCreate = TypedDict("CommandAppointmentsCreate", {
     "questions": list[dict[str, Any]],
     "confirm": bool,
     "reminders": list[int],
+    "after": dict[str, Any],
+    "thanksMail": dict[str, Any],
+    "noShowMail": dict[str, Any],
 }, total=False)
 
 CommandAppointmentsCreateResult = TypedDict("CommandAppointmentsCreateResult", {
@@ -4027,6 +4031,7 @@ CommandAppointmentsUpdate = TypedDict("CommandAppointmentsUpdate", {
     "timeZone": str,
     "weekly": dict[str, list[list[Any]]],
     "exceptions": list[dict[str, Any]],
+    "holidays": Optional[dict[str, Any]],
     "bufferBefore": int,
     "bufferAfter": int,
     "notice": int,
@@ -4037,6 +4042,9 @@ CommandAppointmentsUpdate = TypedDict("CommandAppointmentsUpdate", {
     "questions": list[dict[str, Any]],
     "confirm": bool,
     "reminders": list[int],
+    "after": dict[str, Any],
+    "thanksMail": dict[str, Any],
+    "noShowMail": dict[str, Any],
 }, total=False)
 
 CommandAppointmentsUpdateResult = TypedDict("CommandAppointmentsUpdateResult", {
@@ -4055,6 +4063,68 @@ CommandAppointmentsDelete = TypedDict("CommandAppointmentsDelete", {
 
 CommandAppointmentsDeleteResult = TypedDict("CommandAppointmentsDeleteResult", {
     "ok": Required[bool],
+}, total=False)
+
+# Choose the calendars of your booking page. Since 0.17.0. Calendars of your connected accounts (Google, Microsoft 365, CalDAV); the choice holds in every workspace. `busy`: the whole list of calendars whose busy times cannot be booked – only start and end are read and kept. `target`: the calendar bookings are entered in, moved and deleted with the meeting; null for none, then they come by e-mail. 409 when the account has not allowed it yet: accounts are connected and allowed more in the browser only. Returns `accounts` and `calendars` (`failing`: not reached at the moment, `closed`: for more than an hour, nothing can be booked).
+CommandAppointmentsCalendars = TypedDict("CommandAppointmentsCalendars", {
+    "action": Required[Literal["appointments.calendars"]],
+    "busy": list[dict[str, Any]],
+    "target": Optional[dict[str, Any]],
+}, total=False)
+
+CommandAppointmentsCalendarsResult = TypedDict("CommandAppointmentsCalendarsResult", {
+    "off": Required[bool],
+    "providers": Required[list[str]],
+    "accounts": Required[list[dict[str, Any]]],
+    "calendars": Required[list[dict[str, Any]]],
+}, total=False)
+
+# Decide about a booking changed in your calendar. Since 0.17.0. Its event was deleted or moved in your calendar (`question` of the booking in `GET /api/scheduling/appointments`); until you answer, the booking stays as it is. `cancel`: the booking, its visitor gets an e-mail. `move`: the booking to the time in the calendar, given as `start` as you saw it. `keep`: the booking stays and its event is put back. 409 when the calendar changed again.
+CommandAppointmentsCalendarAnswer = TypedDict("CommandAppointmentsCalendarAnswer", {
+    "action": Required[Literal["appointments.calendarAnswer"]],
+    "bookingId": Required[str],
+    "answer": Required[Literal["cancel", "move", "keep"]],
+    "start": int,
+}, total=False)
+
+CommandAppointmentsCalendarAnswerResult = TypedDict("CommandAppointmentsCalendarAnswerResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Create a link for a single booking. Since 0.17.0. An address that books one of your appointment types once, for `days` (1 to 365, 30 by default). A firm booking uses it up, a held one blocks it meanwhile, a cancelled one frees it until its end. `note` is only for you. The address is in this answer only: Flowplan stores a hash of it.
+CommandAppointmentsLink = TypedDict("CommandAppointmentsLink", {
+    "action": Required[Literal["appointments.link"]],
+    "typeId": Required[str],
+    "days": int,
+    "note": str,
+}, total=False)
+
+CommandAppointmentsLinkResult = TypedDict("CommandAppointmentsLinkResult", {
+    "id": Required[str],
+    "url": Required[str],
+    "expires": Required[int],
+}, total=False)
+
+# Withdraw a link for a single booking. Since 0.17.0. `linkId` from `links` in `GET /api/scheduling/appointments`. A time held through it is free again; what is booked stays booked.
+CommandAppointmentsLinkDelete = TypedDict("CommandAppointmentsLinkDelete", {
+    "action": Required[Literal["appointments.linkDelete"]],
+    "linkId": Required[str],
+}, total=False)
+
+CommandAppointmentsLinkDeleteResult = TypedDict("CommandAppointmentsLinkDeleteResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Mark a past booking as “did not show up”. Since 0.17.0. A booking of yours that is over, while its visitor's details are kept (30 days); `noShow: false` undoes it. Where the type's `noShowMail` is on, the e-mail goes out at `mailAt`, ten minutes later, and at most once.
+CommandAppointmentsNoShow = TypedDict("CommandAppointmentsNoShow", {
+    "action": Required[Literal["appointments.noShow"]],
+    "bookingId": Required[str],
+    "noShow": Required[bool],
+}, total=False)
+
+CommandAppointmentsNoShowResult = TypedDict("CommandAppointmentsNoShowResult", {
+    "ok": Required[bool],
+    "mailAt": Required[Optional[int]],
 }, total=False)
 
 # Set your chat status. An emoji and a short text (up to 100 characters) the full members of your workspaces see next to your name, with an optional end (`expiresAt`, epoch milliseconds, up to a year ahead). Both empty or null clears it.
@@ -4160,7 +4230,7 @@ CommandChatWebhookRevokeResult = TypedDict("CommandChatWebhookRevokeResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandAppointmentsPage", "CommandAppointmentsCreate", "CommandAppointmentsUpdate", "CommandAppointmentsDelete", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandAppointmentsPage", "CommandAppointmentsCreate", "CommandAppointmentsUpdate", "CommandAppointmentsDelete", "CommandAppointmentsCalendars", "CommandAppointmentsCalendarAnswer", "CommandAppointmentsLink", "CommandAppointmentsLinkDelete", "CommandAppointmentsNoShow", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -5235,7 +5305,7 @@ class FlowplanClient:
         return self._json("GET", "/api/scheduling/status", query=dict(query) if query else None, headers=headers)
 
     def appointments(self, query: "AppointmentsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Your booking page — Since 0.17.0. Your own booking page in this workspace: `page` (`slug`, `title`, `intro`, `enabled`), `base` (what its address starts with), your appointment `types` with their `config`, the `upcoming` bookings (with who booked), the bookable `rooms`, and whether the instance can send e-mail (`mail`) and offer calls with a guest link (`calls`). Full members only; 403 while the building block is off. Answered with `Cache-Control: no-store`. (GET /api/scheduling/appointments)"""
+        """Your booking page — Since 0.17.0. Your own booking page in this workspace: `page` (`slug`, `title`, `intro`, `enabled`), `base` (what its address starts with), your appointment `types` with their `config`, the `upcoming` bookings (with who booked), the bookable `rooms`, and whether the instance can send e-mail (`mail`) and offer calls with a guest link (`calls`); `calendars`: your connected accounts and the calendars chosen for booking, and per booking the `question` when its event was deleted or moved in your calendar; `links`: your links for a single booking and their state, without their address; `past`: bookings that are over, while who booked is kept; `numbers`: bookings, cancellations, moves and no-shows per type and month of the last twelve months. Full members only; 403 while the building block is off. Answered with `Cache-Control: no-store`. (GET /api/scheduling/appointments)"""
         return self._json("GET", "/api/scheduling/appointments", query=dict(query) if query else None, headers=headers)
 
     def chat_search(self, query: "ChatSearchQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

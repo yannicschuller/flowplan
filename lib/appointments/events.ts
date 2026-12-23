@@ -13,6 +13,8 @@ export function onBookingChange(listener: Listener) {
   return () => void listeners.delete(listener);
 }
 async function tell(change: BookingChange) {
+  // Into the calendar the member chose (#1666).
+  await (await import("./calendar-events")).bookingChanged(change);
   for (const listener of listeners) await listener(change);
 }
 
@@ -29,6 +31,8 @@ export async function bookingMoved(meetingId: string, start: number, end: number
     return;
   }
   await run("UPDATE appt_bookings SET starts_at=?,ends_at=?,since=?,moves=moves+1 WHERE id=?", start, end, now, b.id);
+  // Not over any more: nobody stayed away yet.
+  if (end > now) await run("UPDATE appt_bookings SET no_show_at=NULL,no_show_mail_at=NULL WHERE id=?", b.id);
   await run("UPDATE appt_visitors SET reason=? WHERE booking_id=?", reason, b.id);
   await tell({ kind: "moved", bookingId: b.id, hostId: b.host_id, typeId: b.type_id, meetingId, start, end });
 }

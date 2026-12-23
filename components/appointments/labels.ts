@@ -1,4 +1,5 @@
 // Words of the booking pages and their settings (#1655). Client-safe.
+import type { HolidayKey } from "@/lib/appointments/holidays";
 import type { PlaceKind } from "@/lib/appointments/shared";
 
 type T = (de: string, en: string) => string;
@@ -12,3 +13,30 @@ export function durationLabel(minutes: number, t: T) {
 }
 // What visitors read: which kind of place, not where.
 export const placeLabel = (kind: PlaceKind, t: T) => ({ call: t("Videoanruf", "Video call"), link: t("Videoanruf", "Video call"), phone: t("Telefon", "Phone"), address: t("Vor Ort", "In person") })[kind];
+// A public holiday's name (lib/appointments/holidays.ts): those every country
+// shares are translated, the others keep the name they have at home.
+export function holidayName(name: string, t: T): string {
+  const shared: Record<HolidayKey, string> = {
+    "new-year": t("Neujahr", "New Year’s Day"),
+    epiphany: t("Heilige Drei Könige", "Epiphany"),
+    "saint-joseph": t("Josefstag", "Saint Joseph’s Day"),
+    "maundy-thursday": t("Gründonnerstag", "Maundy Thursday"),
+    "good-friday": t("Karfreitag", "Good Friday"),
+    "easter-sunday": t("Ostersonntag", "Easter Sunday"),
+    "easter-monday": t("Ostermontag", "Easter Monday"),
+    "labour-day": t("Tag der Arbeit", "Labour Day"),
+    ascension: t("Christi Himmelfahrt", "Ascension Day"),
+    "whit-sunday": t("Pfingstsonntag", "Whit Sunday"),
+    "whit-monday": t("Pfingstmontag", "Whit Monday"),
+    "corpus-christi": t("Fronleichnam", "Corpus Christi"),
+    assumption: t("Mariä Himmelfahrt", "Assumption Day"),
+    "national-day": t("Nationalfeiertag", "National holiday"),
+    reformation: t("Reformationstag", "Reformation Day"),
+    "all-saints": t("Allerheiligen", "All Saints’ Day"),
+    immaculate: t("Mariä Empfängnis", "Immaculate Conception"),
+    "christmas-eve": t("Heiligabend", "Christmas Eve"),
+    christmas: t("1. Weihnachtstag", "Christmas Day"),
+    "second-christmas": t("2. Weihnachtstag", "Second day of Christmas"),
+  };
+  return Object.hasOwn(shared, name) ? shared[name as HolidayKey] : name;
+}

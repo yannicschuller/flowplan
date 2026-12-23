@@ -64,7 +64,7 @@ const request = (type: string, start: number, over: Record<string, unknown> = {}
   n++;
   return withContentLocale("en", async () => await book.requestBooking({ page: "anna", type, start, name: `Guest ${n}`, email: `guest${n}@example.org`, timeZone: "America/New_York", proof: { challenge, nonce: solveChallenge(challenge, difficulty) }, ...over }, "", now));
 };
-const slots = async (type: string, day: number, now = NOW) => (await book.bookingSlots("anna", type, { from: at(day, 0), to: at(day, 24) }, "", now)).starts;
+const slots = async (type: string, day: number, now = NOW) => (await book.bookingSlots({ page: "anna", type: type }, { from: at(day, 0), to: at(day, 24) }, "", now)).starts;
 // Booked and confirmed: the token of the last mail.
 async function booked(type: string, start: number, over: Record<string, unknown> = {}, now = NOW) {
   await mails();
@@ -98,7 +98,7 @@ test("a page that is off, unknown or belongs to a switched-off block is the same
   for (const secret of ["meet.example.org", "anna@example.com", anna.id, wid]) assert.ok(!JSON.stringify([page, offer]).includes(secret), secret);
   await act(anna, { action: "appointments.update", typeId: typeOf("visit"), enabled: false });
   const answers = await Promise.all(
-    [["anna", "visit"], ["anna", "nothing"], ["nobody", "intro"]].map(async ([p, t]) => await book.bookingSlots(p, t, { from: NOW, to: NOW + DAY }, "", NOW).then(() => "ok", (e) => `${e.status} ${e.message}`)),
+    [["anna", "visit"], ["anna", "nothing"], ["nobody", "intro"]].map(async ([p, t]) => await book.bookingSlots({ page: p, type: t }, { from: NOW, to: NOW + DAY }, "", NOW).then(() => "ok", (e) => `${e.status} ${e.message}`)),
   );
   assert.equal(new Set(answers).size, 1);
   assert.match(answers[0], /^404/);
@@ -305,7 +305,7 @@ test("the hour a clock change repeats: the second one is booked, not the first",
   const second = Date.UTC(2031, 9, 26, 1); // 02:00 for the second time
   await request("night", second, {}, now);
   assert.equal(Number((await one<{ starts_at: number }>("SELECT starts_at FROM sched_meetings WHERE title LIKE 'Night:%'"))!.starts_at), second);
-  const { starts } = await book.bookingSlots("anna", "night", { from: second - 3 * HOUR, to: second + 3 * HOUR }, "", now);
+  const { starts } = await book.bookingSlots({ page: "anna", type: "night" }, { from: second - 3 * HOUR, to: second + 3 * HOUR }, "", now);
   assert.deepEqual(starts, [second - HOUR, second + HOUR], "02:00 the first time and 03:00");
 });
 

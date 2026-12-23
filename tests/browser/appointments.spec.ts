@@ -193,3 +193,161 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await context.close();
   }
 });
+
+// The connected calendars (#1666) in the settings. No calendar provider is
+// reached: the answers about them are made up, what the page sends is kept.
+test("choosing calendars, connecting an account and answering a change made in the calendar", async ({ page, browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(120_000);
+  const { context } = await host(page, browser, info.project.name === "mobile");
+  const google = randomUUID(),
+    start = Date.UTC(2031, 0, 13, 9);
+  const calendars = { off: false, providers: ["google", "caldav"], accounts: [{ id: google, provider: "google", account: "mara@example.test", reads: true, enters: false, ended: false, synced: false }], calendars: [] as Record<string, unknown>[] };
+  const booking = { id: randomUUID(), meetingId: null, type: "Kennenlernen", name: "Eva Gast", email: "eva@example.test", start, end: start + 1_800_000, state: "confirmed", question: { found: "moved", start: start + 3_600_000, end: start + 5_400_000, canMove: true } as unknown };
+  const sent: Record<string, unknown>[] = [];
+  try {
+    await context.route("**/api/scheduling/appointments?*", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), calendars, upcoming: [booking] } });
+    });
+    await context.route("**/api/calendar-sync/account?*", (route) => route.fulfill({ json: { calendars: [{ id: "main", name: "Privat", writable: true }, { id: "team", name: "Team", writable: false }] } }));
+    await context.route("**/api/calendar-sync/connect/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Anbieter</title>" }));
+    await context.route("**/api/command", async (route) => {
+      const body = route.request().postDataJSON() as { action: string; busy?: { connection: string; calendar: string }[] };
+      if (!body.action.startsWith("appointments.calendar")) return await route.fallback();
+      sent.push(body);
+      if (body.busy) calendars.calendars = body.busy.map((c) => ({ ...c, name: c.calendar === "main" ? "Privat" : "Team", busy: true, target: false, failing: false, closed: false }));
+      if (body.action === "appointments.calendarAnswer") booking.question = null;
+      await route.fulfill({ json: { ok: true } });
+    });
+    const own = await context.newPage();
+    await own.goto(`${origin}/#settings/appointments`);
+    const group = own.locator("#appointment-calendars");
+    await group.getByLabel("Privat").click({ timeout: 30_000 });
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "appointments.calendars", busy: [{ connection: google, calendar: "main" }] });
+    await expect(group.getByLabel("Privat")).toBeChecked();
+    expect(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);
+
+    // Moved in the calendar: nothing happens before the answer.
+    const question = own.getByRole("group", { name: "Im Kalender geändert" });
+    await expect(question).toContainText("Die Buchung gilt noch zur alten Zeit");
+    await question.getByRole("button", { name: "Buchung verschieben" }).click();
+    await expect(question).toBeHidden();
+    expect(sent.at(-1)).toMatchObject({ action: "appointments.calendarAnswer", bookingId: booking.id, answer: "move", start: start + 3_600_000 });
+
+    await group.getByRole("button", { name: "CalDAV verbinden" }).click();
+    await expect(group.getByLabel("App-Passwort")).toHaveAttribute("type", "password");
+    await group.getByRole("button", { name: "Abbrechen" }).click();
+
+    // Connecting for the booking page asks for busy times only.
+    const asked = own.waitForRequest(/\/api\/calendar-sync\/connect\/google/);
+    await group.getByRole("button", { name: /Google Calendar verbinden/ }).click();
+    expect(new URL((await asked).url()).searchParams.get("for")).toBe("busy");
+  } finally {
+    await context.close();
+  }
+});
+
+// The additions (#1667) against the real server: a link for one booking that
+// fills in the form, one's own words afterwards, and what is left of the link
+// for a second person. A booking of the past is set in the database.
+test("a one-time link fills in the form, books once and shows one's own text; a no-show is marked and undone", async ({ page, browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(180_000);
+  const phone = info.project.name === "mobile";
+  const { context, command, workspaceId } = await host(page, browser, phone);
+  const visitor = await browser.newContext({ viewport: page.viewportSize(), isMobile: phone, hasTouch: phone, locale: "de-DE" });
+  const picture = async (of: Page, name: string) => info.attach(name, { body: await of.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
+  const noOverflow = async (of: Page) => expect(await of.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);
+  try {
+    const slug = `mara-${randomBytes(4).toString("hex")}`;
+    const weekly = Object.fromEntries(["1", "2", "3", "4", "5", "6", "7"].map((d) => [d, [["00:00", "24:00"]]]));
+    await command({
+      action: "appointments.create", workspaceId, name: "Kennenlernen", slug: "kennenlernen", weekly, notice: 0, confirm: false, place: { kind: "address", value: "Hauptstr. 1" },
+      questions: [{ id: "topic", label: "Worum geht es?", kind: "short", required: true }],
+      after: { kind: "text", text: "Bis bald! [So findest du uns](https://example.com/weg)" },
+    });
+    await command({ action: "appointments.page", workspaceId, slug, enabled: true });
+
+    const own = await context.newPage();
+    await own.goto(`${origin}/#settings/appointments`);
+    const links = own.locator("#appointment-links");
+    await links.getByLabel("Notiz, nur für dich").fill("Für Eva");
+    await links.getByRole("button", { name: "Link erstellen" }).click();
+    const url = (await links.locator(".booking-link-made .booking-url").textContent())!;
+    expect(url).toContain("/book/link/");
+    await expect(links.getByRole("listitem")).toContainText("Offen");
+    await noOverflow(own);
+    await picture(own, "1-link");
+
+    // The type's new tabs.
+    await own.getByRole("button", { name: /^Kennenlernen/ }).click();
+    const dialog = own.getByRole("dialog");
+    await dialog.getByRole("tab", { name: "Zeiten" }).click();
+    await dialog.getByLabel("Land").selectOption("DE");
+    await dialog.getByLabel("Region").selectOption("BY");
+    await expect(dialog.getByRole("list", { name: "Feiertage" }).getByRole("checkbox", { name: /Fronleichnam/ }).first()).toBeChecked();
+    await noOverflow(own);
+    await picture(own, "2-holidays");
+    await dialog.getByRole("tab", { name: "Danach" }).click();
+    await dialog.getByRole("checkbox", { name: "Danke sagen" }).click();
+    await expect(dialog.getByLabel("Dein Dankestext")).toBeVisible();
+    await picture(own, "3-afterwards");
+    await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(dialog).toContainText("Gespeichert");
+
+    const guest = await visitor.newPage();
+    // What the link fills in never reaches the server before the form is sent.
+    const asked: string[] = [];
+    guest.on("request", (r) => asked.push(`${r.url()} ${r.headers().referer ?? ""}`));
+    await guest.goto(`${url}#name=Eva%20Gast&email=eva@example.test&q1=Ein%20Boot`);
+    await guest.locator(".booking-times").getByRole("button").first().click({ timeout: 30_000 });
+    await expect(guest.getByLabel("Dein Name")).toHaveValue("Eva Gast");
+    await expect(guest.getByLabel("Deine E-Mail-Adresse")).toHaveValue("eva@example.test");
+    await guest.getByLabel("Worum geht es?").fill("Ein Schiff");
+    expect(guest.url()).toBe(url);
+    expect(asked.filter((r) => /Eva|eva@|Boot/.test(r))).toEqual([]);
+    await picture(guest, "4-filled-in");
+    await guest.getByRole("button", { name: "Termin buchen" }).click();
+    await expect(guest.getByRole("heading", { name: "Dein Termin ist gebucht" })).toBeFocused({ timeout: 30_000 });
+    const way = guest.getByRole("link", { name: "So findest du uns" });
+    await expect(way).toHaveAttribute("href", "https://example.com/weg");
+    await expect(way).toHaveAttribute("rel", /noreferrer/);
+    await picture(guest, "5-own-text");
+
+    // Used: the same answer as an address that never was.
+    const text = async (address: string) => {
+      const response = await guest.goto(address);
+      expect(response?.status()).toBe(404);
+      return await guest.locator("main").innerText();
+    };
+    expect(await text(url)).toBe(await text(`${origin}/book/${slug}-x`));
+
+    // Over since an hour.
+    withDb((db) => db.prepare("UPDATE appt_bookings SET starts_at=?,ends_at=? WHERE host_id=(SELECT user_id FROM appt_pages WHERE slug=?)").run(Date.now() - 5_400_000, Date.now() - 3_600_000, slug));
+    await own.reload();
+    const past = own.locator("#appointment-past");
+    await past.getByRole("button", { name: "Nicht erschienen: Eva Gast" }).click({ timeout: 30_000 });
+    await expect(past.getByRole("button", { name: "Rückgängig: Eva Gast" })).toBeVisible();
+    await expect(own.locator("#appointment-numbers")).toContainText("Nicht erschienen");
+    await expect(links.getByRole("listitem")).toContainText("Benutzt");
+    await noOverflow(own);
+    await picture(own, "6-past");
+    await past.getByRole("button", { name: "Rückgängig: Eva Gast" }).click();
+    await expect(past.getByRole("button", { name: "Nicht erschienen: Eva Gast" })).toBeVisible();
+  } finally {
+    await visitor.close();
+    await context.close();
+  }
+});
+
+// notFound() while a page renders: built in the browser, without the
+// scripts of <head> (components/theme-on-mount.tsx).
+test("an address where nothing can be booked follows the device's dark mode", async ({ browser }) => {
+  const context = await browser.newContext({ colorScheme: "dark" });
+  const page = await context.newPage();
+  await page.goto(`${base}/book/link/unknown`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await context.close();
+});

@@ -7,6 +7,8 @@
 import { z } from "zod";
 import { PAGE_TAG_COLORS } from "../page-properties";
 import { validZone } from "../date-values";
+import { COUNTRY_CODES, regionsOf } from "./holidays";
+import { onwardUrl } from "./links";
 import { APPOINTMENT_LIMITS, PHONE_QUESTION, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS } from "./shared";
 export * from "./shared";
 
@@ -70,6 +72,17 @@ export type Place = z.infer<typeof place>;
 export const validPhone = (s: string) => /^\+?[\d\s()./-]{4,40}$/.test(s) && s.replace(/\D/g, "").length >= 4;
 
 const day = z.string().regex(DATE).refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d));
+// Public holidays of a country and region are blocked (./holidays.ts), but
+// for the days in `open`.
+const holidays = z
+  .object({ country: z.enum(COUNTRY_CODES as [string, ...string[]]), region: z.string().max(10).nullable().default(null), open: z.array(day).max(200).default([]).transform((l) => [...new Set(l)].sort()) })
+  .refine((h) => h.region === null || Object.hasOwn(regionsOf(h.country), h.region));
+// Once the appointment is firm (#1667): a text with links or an address to
+// go on to. The address comes from here only, never from a request.
+const after = z
+  .object({ kind: z.enum(["none", "text", "redirect"]), text: z.string().trim().max(APPOINTMENT_LIMITS.ownText).default(""), url: z.string().trim().max(2000).default("") })
+  .refine((a) => a.kind !== "redirect" || onwardUrl(a.url) !== null, "Die Adresse zum Weiterleiten muss mit https:// beginnen.");
+const ownMail = { on: z.boolean(), text: z.string().trim().max(APPOINTMENT_LIMITS.ownText).default("") };
 const shape = {
   description: z.string().trim().max(APPOINTMENT_LIMITS.description),
   color: z.enum(PAGE_TAG_COLORS),
@@ -78,6 +91,7 @@ const shape = {
   weekly: z.partialRecord(z.enum(WEEKDAYS), ranges),
   // Single days that differ: without a range nothing is free.
   exceptions: z.array(z.object({ date: day, ranges })).max(APPOINTMENT_LIMITS.exceptions),
+  holidays: holidays.nullable(),
   bufferBefore: z.number().int().min(0).max(240),
   bufferAfter: z.number().int().min(0).max(240),
   // Minutes before the start, days ahead, bookings a day (0: no limit).
@@ -91,6 +105,11 @@ const shape = {
   confirm: z.boolean(),
   // Minutes before the start.
   reminders: z.array(z.number().int().min(5).max(30 * 24 * 60)).max(APPOINTMENT_LIMITS.reminders).transform((l) => [...new Set(l)].sort((a, b) => b - a)),
+  after,
+  // E-mails afterwards (./afterwards.ts), off unless wanted; `minutes` after
+  // the end, well before the visitor's details are forgotten.
+  thanksMail: z.object({ ...ownMail, minutes: z.number().int().min(0).max(14 * 24 * 60).default(24 * 60) }),
+  noShowMail: z.object(ownMail),
 };
 const workday: TimeRange[] = [["09:00", "17:00"]];
 const DEFAULTS = {
@@ -100,6 +119,7 @@ const DEFAULTS = {
   timeZone: "UTC",
   weekly: { "1": workday, "2": workday, "3": workday, "4": workday, "5": workday },
   exceptions: [],
+  holidays: null,
   bufferBefore: 0,
   bufferAfter: 0,
   notice: 24 * 60,
@@ -110,6 +130,9 @@ const DEFAULTS = {
   questions: [],
   confirm: true,
   reminders: [24 * 60, 60],
+  after: { kind: "none", text: "", url: "" },
+  thanksMail: { on: false, text: "", minutes: 24 * 60 },
+  noShowMail: { on: false, text: "" },
 } as const;
 export const configInput = z.object(shape).partial();
 export type TypeConfig = { [K in keyof typeof shape]: z.output<(typeof shape)[K]> };

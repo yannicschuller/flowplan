@@ -8,6 +8,8 @@ import { join } from "node:path";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calendar-route-"));
 process.env.APP_URL = "https://flowplan.example.test";
+process.env.GOOGLE_CALENDAR_CLIENT_ID = "google-client";
+process.env.GOOGLE_CALENDAR_CLIENT_SECRET = "google-secret";
 const { inRequestScope } = await import("./helpers/next-request");
 const { run, id } = await import("../lib/db");
 const { createSession, cookieName } = await import("../lib/auth");
@@ -28,4 +30,15 @@ test("missing or wrong fields and broken JSON answer 400", async () => {
     assert.equal(answer.status, 400);
     assert.equal(typeof (await answer.json()).error, "string");
   }
+});
+
+test("connecting asks for what the account is for (#1666)", async () => {
+  const scopes = async (query: string) => new URL((await call("GET", `connect/google${query}`)).headers.get("location") ?? "none:").searchParams.get("scope")?.split(" ").filter((s) => s.includes("calendar")).map((s) => s.replace(/^.*\/auth\//, ""));
+  assert.deepEqual(await scopes(""), ["calendar"]);
+  assert.deepEqual(await scopes("?for=busy"), ["calendar.calendarlist.readonly", "calendar.events.freebusy"]);
+  assert.deepEqual(await scopes("?for=enter"), ["calendar.calendarlist.readonly", "calendar.events.freebusy", "calendar.events.owned"]);
+  assert.equal(await scopes("?for=everything"), undefined);
+  // Somebody else's or an unknown account.
+  assert.equal(await scopes(`?for=enter&connection=${id()}`), undefined);
+  assert.equal((await call("GET", `account?connection=${id()}`)).status, 404);
 });

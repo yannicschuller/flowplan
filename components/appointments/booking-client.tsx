@@ -7,19 +7,22 @@ import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type R
 import { CalendarCheck, CaretLeft, EnvelopeSimple } from "@phosphor-icons/react";
 import type { PublicOffer } from "@/lib/appointments/book";
 import type { Question } from "@/lib/appointments/config";
-import { PHONE_QUESTION } from "@/lib/appointments/shared";
+import { prefillOf } from "@/lib/appointments/prefill";
+import { PHONE_QUESTION, type AfterBooking as After } from "@/lib/appointments/shared";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { FormHoneypot, useFormProof } from "../form-proof";
 import { useT } from "../i18n";
 import { browserZone, formatWhen } from "../scheduling/meeting-format";
+import { AfterBooking } from "./after-booking";
 import { ask, AskError } from "./ask";
 import { BookingHead } from "./booking-head";
 import { SlotPicker } from "./slot-picker";
 
-export function BookingClient({ offer }: { offer: PublicOffer }) {
+// `link`: the token of a one-time link (#1667) the visitor came with.
+export function BookingClient({ offer, link }: { offer: PublicOffer; link?: string }) {
   const t = useT();
   const id = useId();
-  const query = `page=${encodeURIComponent(offer.page.slug)}&type=${encodeURIComponent(offer.type.slug)}`;
+  const query = link ? `link=${encodeURIComponent(link)}` : `page=${encodeURIComponent(offer.page.slug)}&type=${encodeURIComponent(offer.type.slug)}`;
   const spam = useFormProof(query, true, `/api/book/challenge?${query}`);
   const [zone, setZone] = useState<string | null>(null);
   const [start, setStart] = useState<number | null>(null);
@@ -28,12 +31,23 @@ export function BookingClient({ offer }: { offer: PublicOffer }) {
   const [name, setName] = useState(""),
     [email, setEmail] = useState(""),
     [answers, setAnswers] = useState<Record<string, string>>({});
+  const [after, setAfter] = useState<After>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const honeypot = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // The browser's zone, known once the page runs there.
   useEffect(() => setZone(browserZone()), []);
+  // Filled in by the link (#1667), always shown and editable in the form. The
+  // address goes on without it: nothing of it stays in the history.
+  useEffect(() => {
+    if (!window.location.hash) return;
+    const given = prefillOf(window.location.hash, offer);
+    setName((x) => x || given.name);
+    setEmail((x) => x || given.email);
+    setAnswers((x) => ({ ...given.answers, ...x }));
+    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  }, [offer]);
   // A new step is read out from its heading.
   useEffect(() => {
     if (step !== "time") heading.current?.focus();
@@ -47,8 +61,9 @@ export function BookingClient({ offer }: { offer: PublicOffer }) {
     setError(null);
     try {
       const proof = await spam.proof();
-      const { state } = await ask<{ state: "held" | "confirmed" }>("request", { page: offer.page.slug, type: offer.type.slug, start, name, email, timeZone: zone, answers, proof, website: honeypot.current?.value ?? "" });
+      const { state, after } = await ask<{ state: "held" | "confirmed"; after?: After }>("request", { ...(link ? { link } : { page: offer.page.slug, type: offer.type.slug }), start, name, email, timeZone: zone, answers, proof, website: honeypot.current?.value ?? "" });
       spam.done(proof);
+      setAfter(after ?? null);
       setStep(state);
     } catch (x) {
       setError((x as Error).message);
@@ -71,7 +86,7 @@ export function BookingClient({ offer }: { offer: PublicOffer }) {
       duration={offer.type.duration}
       place={offer.type.place}
       back={
-        step === "time" ? (
+        step === "time" && !link ? (
           <a className="booking-back" href={`/book/${offer.page.slug}`}>
             <CaretLeft size={14} aria-hidden /> {t("Alle Termine", "All appointments")}
           </a>
@@ -96,6 +111,7 @@ export function BookingClient({ offer }: { offer: PublicOffer }) {
               ? t(`Wir haben dir eine E-Mail an ${email} geschickt. Öffne den Link darin und bestätige. Die Zeit ist 15 Minuten für dich reserviert.`, `We sent an e-mail to ${email}. Open the link in it and confirm. The time is held for you for 15 minutes.`)
               : t(`Die Einzelheiten stehen in der E-Mail an ${email}. Dort kannst du den Termin auch verschieben oder absagen.`, `The details are in the e-mail to ${email}. You can also move or cancel the appointment there.`)}
           </p>
+          <AfterBooking after={after} />
         </section>
       </>
     );

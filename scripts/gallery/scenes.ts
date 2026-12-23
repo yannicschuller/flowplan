@@ -7516,7 +7516,8 @@ const presentScenes: Scene[] = [
 
 // Settings → Appointments (#1655): one's own booking page and its types,
 // the answers made up (the gallery's server sends no e-mail).
-async function openAppointmentSettings(page: Page, ctx: SceneContext) {
+// With connected calendars (#1666); `closed`: one of them not reached for over an hour.
+async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = false) {
   // On for this page only: other scenes run in the same workspace.
   await page.route(/\/api\/bootstrap(\?|$)/, async (route) => {
     const response = await route.fetch();
@@ -7542,8 +7543,14 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext) {
     questions: [{ id: "topic", label: "What is it about?", kind: "short", required: true, options: [] }],
     confirm: true,
     reminders: [1440, 60],
+    holidays: { country: "DE", region: "BY", open: [] },
+    after: { kind: "text", text: "How to find us: https://example.com/way", url: "" },
+    thanksMail: { on: true, text: "Thank you! Tell us how it was: [short survey](https://example.com/survey)", minutes: 1440 },
+    noShowMail: { on: true, text: "" },
   };
   const start = Date.UTC(2026, 9, 20, 8);
+  const google = "00000000-0000-4000-8000-0000000000c1",
+    dav = "00000000-0000-4000-8000-0000000000c2";
   await page.route("**/api/scheduling/appointments?*", (route) =>
     route.fulfill({
       json: {
@@ -7554,19 +7561,54 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext) {
           { id: "00000000-0000-4000-8000-0000000000a2", slug: "visit", name: "Visit", enabled: false, config: { ...config, color: "orange", duration: 90, place: { kind: "address", value: "Main Street 1" } } },
         ],
         upcoming: [
-          { id: "b1", meetingId: "00000000-0000-4000-8000-0000000000b1", type: "Introduction", name: "Eva Guest", email: "eva@example.com", start, end: start + 1_800_000, state: "confirmed" },
-          { id: "b2", meetingId: null, type: "Introduction", name: "Jo Visitor", email: "jo@example.com", start: start + 7_200_000, end: start + 9_000_000, state: "held" },
+          { id: "b1", meetingId: "00000000-0000-4000-8000-0000000000b1", type: "Introduction", name: "Eva Guest", email: "eva@example.com", start, end: start + 1_800_000, state: "confirmed", question: { found: "moved", start: start + 3_600_000, end: start + 5_400_000, canMove: true } },
+          { id: "b2", meetingId: null, type: "Introduction", name: "Jo Visitor", email: "jo@example.com", start: start + 7_200_000, end: start + 9_000_000, state: "held", question: null },
         ],
         rooms: [],
         mail: true,
         calls: true,
+        links: [
+          { id: "l1", typeId: "00000000-0000-4000-8000-0000000000a1", note: "For the application of Eva", expires: start + 9 * 86_400_000, state: "open" },
+          { id: "l2", typeId: "00000000-0000-4000-8000-0000000000a1", note: "", expires: start + 5 * 86_400_000, state: "used" },
+        ],
+        past: [
+          { id: "p1", type: "Introduction", name: "Kim Late", start: start - 86_400_000, end: start - 84_600_000, noShow: true, mailAt: null },
+          { id: "p2", type: "Introduction", name: "Robin There", start: start - 2 * 86_400_000, end: start - 171_000_000, noShow: false, mailAt: null },
+        ],
+        numbers: [
+          { typeId: "00000000-0000-4000-8000-0000000000a1", type: "Introduction", month: "2026-10", bookings: 18, cancellations: 2, moves: 3, noShows: 1 },
+          { typeId: "00000000-0000-4000-8000-0000000000a2", type: "Visit", month: "2026-10", bookings: 4, cancellations: 0, moves: 1, noShows: 0 },
+          { typeId: "00000000-0000-4000-8000-0000000000a1", type: "Introduction", month: "2026-09", bookings: 11, cancellations: 1, moves: 0, noShows: 0 },
+        ],
+        calendars: {
+          off: false,
+          providers: ["google", "microsoft", "caldav"],
+          accounts: [
+            { id: google, provider: "google", account: "mara@example.com", reads: true, enters: true, ended: false, synced: false },
+            { id: dav, provider: "caldav", account: "mara@cloud.example.org", reads: true, enters: true, ended: closed, synced: false },
+          ],
+          calendars: [
+            { connection: google, calendar: "main", name: "Mara Plan", busy: true, target: true, failing: false, closed: false },
+            { connection: dav, calendar: "https://cloud.example.org/cal/family/", name: "Family", busy: true, target: false, failing: closed, closed },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/calendar-sync/account?*", (route) =>
+    route.fulfill({
+      json: {
+        calendars: route.request().url().includes(google)
+          ? [{ id: "main", name: "Mara Plan", writable: true }, { id: "team", name: "Team holidays", writable: false }]
+          : [{ id: "https://cloud.example.org/cal/family/", name: "Family", writable: true }, { id: "https://cloud.example.org/cal/sports/", name: "Sports", writable: true }],
       },
     }),
   );
   await ctx.open("#settings/appointments");
   await page.getByText("Eva Guest").waitFor();
+  await page.getByLabel("Team holidays").waitFor();
 }
-const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
+const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "components/appointments/one-time-links.tsx", "components/appointments/past-bookings.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
 async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
   await openAppointmentSettings(page, ctx);
   await button(page, /^Introduction/).click();
@@ -7574,7 +7616,19 @@ async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) 
   if (tab) await dialog(page, "Introduction").getByRole("tab", { name: tab }).click();
 }
 const appointmentScenes: Scene[] = [
-  { id: "settings-appointments-page", group: "Settings", title: "Appointments – your booking page", fullPage: true, covers: appointmentSettingsCovers, steps: openAppointmentSettings },
+  { id: "settings-appointments-page", group: "Settings", title: "Appointments – your booking page", fullPage: true, covers: appointmentSettingsCovers, steps: (page, ctx) => openAppointmentSettings(page, ctx) },
+  {
+    id: "settings-appointment-calendars",
+    group: "Settings",
+    title: "Appointments – a calendar that is not reached, connecting CalDAV",
+    fullPage: true,
+    covers: ["components/appointments/calendar-settings.tsx", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openAppointmentSettings(page, ctx, true);
+      await button(page, "Connect CalDAV").click();
+      await page.getByLabel("App password").waitFor();
+    },
+  },
   {
     id: "settings-appointment-type",
     group: "Settings",
@@ -7585,8 +7639,8 @@ const appointmentScenes: Scene[] = [
   {
     id: "settings-appointment-times",
     group: "Settings",
-    title: "Appointments – times of a type",
-    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    title: "Appointments – times of a type, public holidays",
+    covers: ["components/appointments/type-editor.tsx", "components/appointments/holiday-settings.tsx", "components/appointments/labels.ts", "lib/appointments/holidays.ts", "app/appointments.css"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Times"),
   },
   {
@@ -7595,6 +7649,46 @@ const appointmentScenes: Scene[] = [
     title: "Appointments – rules of booking",
     covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Booking"),
+  },
+  {
+    id: "settings-appointment-holidays",
+    group: "Settings",
+    title: "Appointments – public holidays, one by one",
+    covers: ["components/appointments/holiday-settings.tsx", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openAppointmentType(page, ctx, "Times");
+      await page.getByRole("list", { name: "Public holidays" }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-appointment-questions",
+    group: "Settings",
+    title: "Appointments – questions, filled in through the link",
+    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx, "Questions"),
+  },
+  {
+    id: "settings-appointment-after",
+    group: "Settings",
+    title: "Appointments – afterwards: thank-you page and e-mails",
+    covers: ["components/appointments/after-settings.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx, "Afterwards"),
+  },
+  {
+    id: "settings-appointment-link",
+    group: "Settings",
+    title: "Appointments – a link for one booking, just made",
+    covers: ["components/appointments/one-time-links.tsx", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openAppointmentSettings(page, ctx);
+      await page.route("**/api/command", async (route) => {
+        if ((route.request().postDataJSON() as { action?: string }).action !== "appointments.link") return await route.fallback();
+        await route.fulfill({ json: { id: "l3", url: "https://flowplan.example.com/book/link/Zq3vT8mLk2WxYb7NcR4sHd9JfGa1PeUo5iVtKy6MnQw", expires: Date.UTC(2026, 10, 19) } });
+      });
+      await button(page, "Create link").click();
+      const made = page.getByText("Copy the link now");
+      await made.scrollIntoViewIfNeeded();
+    },
   },
 ];
 
@@ -7670,6 +7764,31 @@ const publicScenes: Scene[] = [
     signedOut: true,
     covers: appointmentCovers,
     steps: (page, ctx) => openAppointment(page, ctx, "held"),
+  },
+  {
+    id: "booking-not-found",
+    group: "Public",
+    title: "Booking page – nothing to book here (a used one-time link, too)",
+    path: "/book/link/used",
+    signedOut: true,
+    covers: ["app/book/not-found.tsx", "components/theme-on-mount.tsx", "app/book/link/[token]/page.tsx", "components/appointments/booking-frame.tsx"],
+  },
+  {
+    id: "appointment-after",
+    group: "Public",
+    title: "Appointment: firm, with the member's own words",
+    signedOut: true,
+    covers: [...appointmentCovers, "components/appointments/after-booking.tsx", "lib/appointments/links.ts"],
+    steps: async (page, ctx) => {
+      await openAppointment(page, ctx, "held");
+      await page.route("**/api/book/confirm", (route) =>
+        route.fulfill({
+          json: { state: "confirmed", type: "Introduction", color: "teal", host: "Mara Plan", start: APPOINTMENT_START, end: APPOINTMENT_START + 30 * 60_000, timeZone: "Europe/Berlin", place: "call", again: null, canMove: true, lastDay: Date.UTC(2026, 11, 14), after: { text: "Good to know before we talk:\n[How to prepare](https://example.com/prepare)" } },
+        }),
+      );
+      await button(page, "Confirm appointment").click();
+      await page.getByRole("link", { name: "How to prepare" }).waitFor();
+    },
   },
   {
     id: "appointment-move",
@@ -7823,7 +7942,7 @@ const publicScenes: Scene[] = [
 ];
 
 const errorScenes: Scene[] = [
-  { id: "not-found", group: "Errors", title: "404", path: "/does-not-exist", signedOut: true },
+  { id: "not-found", group: "Errors", title: "404", path: "/does-not-exist", signedOut: true, covers: ["app/not-found.tsx"] },
   { id: "not-found-signed-in", group: "Errors", title: "404 (signed in)", path: "/does-not-exist" },
   {
     id: "unknown-page",

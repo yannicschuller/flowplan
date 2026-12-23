@@ -142,7 +142,7 @@ export function CalendarWizard({
         // Opened from a database (or without a journal for an iCal link):
         // an account first, when there is one.
         if ((initial.pageId || !journals.length) && !touched.current) {
-          const first = s.connections[0];
+          const first = s.connections.find((c) => c.sync !== false);
           if (first) setDraft((d) => ({ ...d, kind: "account", connectionId: first.id }));
           else if (s.providers.some((p) => p.id === "caldav" && p.configured)) setDraft((d) => ({ ...d, kind: "caldav" }));
         }

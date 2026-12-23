@@ -11,7 +11,11 @@ import { APPOINTMENT_LIMITS } from "@/lib/appointments/shared";
 import { moduleShownIn } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { CalendarChanged } from "../../appointments/calendar-question";
+import { AppointmentCalendarSettings } from "../../appointments/calendar-settings";
 import { durationLabel, placeLabel } from "../../appointments/labels";
+import { OneTimeLinks } from "../../appointments/one-time-links";
+import { BookingNumbers, PastBookings } from "../../appointments/past-bookings";
 import { TypeEditor } from "../../appointments/type-editor";
 import { copyToClipboard } from "../../clipboard-fallback";
 import { HiddenFeatureHint } from "../../hidden-feature-hint";
@@ -111,6 +115,8 @@ function OwnPage() {
           </EmptyState>
         )}
       </SettingGroup>
+      <OneTimeLinks data={data} onChanged={load} />
+      <AppointmentCalendarSettings value={data.calendars} onChanged={load} />
       {data.upcoming.length > 0 && (
         <SettingGroup id="appointment-bookings" title={t("Kommende Buchungen", "Upcoming bookings")} description={t("Verschieben und absagen kannst du sie im Meeting.", "You move and cancel them in the meeting.")}>
           <ul className="booking-upcoming">
@@ -123,11 +129,14 @@ function OwnPage() {
                   </small>
                 </span>
                 {b.state === "held" && <StatusBadge tone="warn">{t("Noch nicht bestätigt", "Not confirmed yet")}</StatusBadge>}
+                {b.question && <CalendarChanged bookingId={b.id} question={b.question} zone={browserZone()} onAnswered={load} />}
               </li>
             ))}
           </ul>
         </SettingGroup>
       )}
+      <PastBookings data={data} onChanged={load} />
+      <BookingNumbers numbers={data.numbers} />
       {open && <TypeEditor key={open.id} type={open} data={data} onClose={() => setEditing(null)} onSaved={load} />}
     </>
   );

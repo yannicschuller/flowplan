@@ -134,6 +134,7 @@ const PROPFIND_CALENDARS = xmlBody(
 const PROPFIND_ADDRESSES = xmlBody("d:propfind", "<d:prop><c:calendar-user-address-set/></d:prop>");
 const PROPFIND_STATE = xmlBody("d:propfind", "<d:prop><d:resourcetype/><cs:getctag/><d:sync-token/><d:displayname/></d:prop>");
 
+const TIME_PROPERTIES = ["UID", "DTSTART", "DTEND", "DURATION", "RRULE", "RDATE", "EXDATE", "EXRULE", "RECURRENCE-ID", "STATUS", "TRANSP", "X-MICROSOFT-CDO-BUSYSTATUS", "ATTENDEE"];
 const hrefIn = (prop: XmlNode | undefined) => (child(prop, "href")?.text || "").trim();
 
 export class CalDavClient {
@@ -262,6 +263,25 @@ export class CalDavClient {
     );
     const { entries } = await this.multistatus("event list", "REPORT", calendar, body, "1");
     return this.resources(calendar, entries);
+  }
+
+  // The events of a time range for free/busy (#1666): only what says when
+  // they are and whether they take up time – no title, place or text. A
+  // server that does not know partial data is asked for whole events, one
+  // that ignores the wish sends them; nothing but the times is read either way.
+  async queryTimes(calendar: string, start: string, end: string) {
+    const props = TIME_PROPERTIES.map((name) => `<c:prop name="${name}"/>`).join("");
+    const body = xmlBody(
+      "c:calendar-query",
+      `<d:prop><d:getetag/><c:calendar-data><c:comp name="VCALENDAR"><c:prop name="VERSION"/><c:comp name="VEVENT">${props}</c:comp><c:comp name="VTIMEZONE"><c:allprop/><c:allcomp/></c:comp></c:comp></c:calendar-data></d:prop>` +
+        `<c:filter><c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT"><c:time-range start="${start}" end="${end}"/></c:comp-filter></c:comp-filter></c:filter>`,
+    );
+    try {
+      return this.resources(calendar, (await this.multistatus("event times", "REPORT", calendar, body, "1")).entries);
+    } catch (error) {
+      if (!(error instanceof DavFailed) || ![400, 403, 415, 422, 500, 501].includes(error.status)) throw error;
+      return await this.query(calendar, start, end, true);
+    }
   }
 
   // Changes since a sync token (RFC 6578): changed hrefs with their etag,
@@ -403,6 +423,8 @@ export type IcsEvent = {
   recurring: boolean;
   // People invited (ATTENDEE with a mailto: address, not rooms or resources).
   attendees: { email: string; name: string }[];
+  // Addresses that declined (PARTSTAT=DECLINED): it takes none of their time.
+  declined: string[];
   // LOCATION as text, and the ORGANIZER's address ("" when none, #1035).
   location: string;
   organizer: string;
@@ -554,6 +576,10 @@ function eventOf(props: Property[], cal: Calendar, zone: string, recurring: bool
         .map((p) => ({ email: p.value.trim().slice(7).toLowerCase(), name: unParam(p.params.CN || "").slice(0, 200) }))
         .filter((a) => a.email.includes("@"))
         .slice(0, 200),
+      declined: (props.some((p) => p.name === "ATTENDEE") ? props : fallback || [])
+        .filter((p) => p.name === "ATTENDEE" && (p.params.PARTSTAT || "").toUpperCase() === "DECLINED")
+        .map((p) => mailOf(p.value))
+        .filter(Boolean),
       location: unText(get("LOCATION")?.value || ""),
       organizer: mailOf(get("ORGANIZER")?.value || ""),
       organizerName: unParam(get("ORGANIZER")?.params.CN || "").trim().slice(0, 200),
