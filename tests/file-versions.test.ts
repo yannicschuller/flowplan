@@ -95,9 +95,8 @@ function png(width: number, height: number, value = 0) {
   const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(width * 3, value)]);
   return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", header), chunk("IDAT", deflateSync(Buffer.concat(Array(height).fill(row)))), chunk("IEND", Buffer.alloc(0))]);
 }
-const ink = { v: 1, pages: { "0": [{ t: "pen", c: "#ff0000", w: 2, p: [10, 10, 0.5, 20, 20, 0.5] }] } };
+const ink = { format: "flowplan-ink", version: 1, unit: "pt", pages: { "1": [{ id: "s", type: "pen", color: "#ff0000", width: 2, points: [10, 10, 0.5, 20, 20, 0.5] }] } };
 const inkDoc = async () => {
-  // Whatever the current format is: one stroke as the model reads it.
   const { parseInk } = await import("../lib/ink/model");
   return parseInk(JSON.stringify(ink));
 };
@@ -240,6 +239,10 @@ test("annotations stay with the version they were made on and come back with it"
   await saveFileInk(owner, file.id, { base: 0, doc, fileVersion: 1 });
   await saveFileInk(editor, file.id, { base: 1, doc });
   await run("INSERT INTO file_credits(file_id,provider,author,author_url,source_url,created_at) VALUES(?,?,?,?,?,?)", file.id, "p", "Autorin", "", "", 1);
+  // All rubbed out again: nothing to warn about.
+  await saveFileInk(owner, file.id, { base: 2, doc: { ...doc, pages: {} } });
+  assert.equal((await list(owner, file.id))[0].annotated, false);
+  await saveFileInk(owner, file.id, { base: 3, doc });
   assert.equal((await list(owner, file.id))[0].annotated, true);
   await replace(owner, file.id, "Formular.pdf", PDF("neu"), "application/pdf");
   const fresh = await readFileInk(owner, file.id);
@@ -248,17 +251,17 @@ test("annotations stay with the version they were made on and come back with it"
   assert.equal(await one("SELECT 1 FROM file_credits WHERE file_id=?", file.id), undefined);
   const [current, old] = await list(owner, file.id);
   assert.deepEqual([current.annotated, old.annotated], [false, true]);
-  assert.equal((await readVersionInk(owner, file.id, old.id!)).version, 2);
+  assert.equal((await readVersionInk(owner, file.id, old.id!)).version, 4);
   await assert.rejects(readVersionInk(viewer, file.id, old.id!), refused(404, /./));
   // Drawn on the old content while it was replaced: refused, not misplaced.
   await assert.rejects(saveFileInk(owner, file.id, { base: 0, doc, fileVersion: 1 }), refused(409, /neue Version/));
-  await assert.rejects(saveFileInk(owner, file.id, { base: 2, doc }), refused(409, /neue Version/));
+  await assert.rejects(saveFileInk(owner, file.id, { base: 4, doc }), refused(409, /neue Version/));
   await saveFileInk(owner, file.id, { base: 0, doc, fileVersion: 2 });
   const back = await versions.restoreFileVersion(editor, file.id, old.id!, 2);
   assert.equal(back.version, 3);
   assert.equal(await text(owner, file.id), PDF("leer"));
-  assert.equal((await readFileInk(owner, file.id)).version, 2);
-  assert.equal((await all("SELECT 1 FROM file_ink_versions WHERE file_id=?", file.id)).length, 2);
+  assert.equal((await readFileInk(owner, file.id)).version, 4);
+  assert.equal((await all("SELECT 1 FROM file_ink_versions WHERE file_id=?", file.id)).length, 4);
   assert.equal((await one<{ author: string }>("SELECT author FROM file_credits WHERE file_id=?", file.id))?.author, "Autorin");
   // Nothing lost: both earlier ones are there, each with its annotations.
   assert.deepEqual((await list(owner, file.id)).map((v) => [v.version, v.annotated]), [

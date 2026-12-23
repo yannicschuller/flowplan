@@ -43,6 +43,8 @@ import { userStorageCheckpoint } from "./user-limits";
 import { pagesChanged } from "./workspace-live";
 import { requireModuleIn } from "./workspace-modules";
 
+// Annotations were all rubbed out again: the row stays, without items.
+const INKED = `data NOT LIKE '%"pages":{}%'`;
 export const VERSION_CHAT = "Dateien aus dem Chat haben keine Versionen.";
 export const VERSION_ENCRYPTED = "In verschlüsselten Bereichen gibt es noch keine Dateiversionen.";
 export const VERSION_ATTACHED = "Diese Datei gehört zu einer Aufnahme, einem Clip oder einem Kommentar und lässt sich nicht ersetzen.";
@@ -384,7 +386,7 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
   }
   const file = (await fileRow(fileId))!;
   const rows = await all<VersionRow & { person: string | null; inked: number }>(
-    `SELECT v.*,u.name person,(SELECT COUNT(*) FROM file_version_ink i WHERE i.version_id=v.id) inked
+    `SELECT v.*,u.name person,(SELECT COUNT(*) FROM file_version_ink i WHERE i.version_id=v.id AND i.version=(SELECT MAX(n.version) FROM file_version_ink n WHERE n.version_id=v.id) AND ${INKED}) inked
      FROM file_versions v LEFT JOIN users u ON u.id=v.created_by WHERE v.file_id=? ORDER BY v.version DESC`,
     fileId,
   );
@@ -406,7 +408,7 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
         size: Number(file.size),
         createdAt: file.created_at,
         createdBy: file.created_by ? { id: file.created_by, name: person?.name || "" } : null,
-        annotated: !!(await one("SELECT 1 FROM file_ink WHERE file_id=?", file.id)),
+        annotated: !!(await one(`SELECT 1 FROM file_ink WHERE file_id=? AND ${INKED}`, file.id)),
         url,
       },
       ...rows.map((v) => ({
@@ -466,7 +468,7 @@ export async function sameNames(user: Identity, input: Record<string, unknown>):
   const files: SameName[] = [];
   for (const name of new Set(body.names)) {
     const file = await one<FileRow & { inked: number }>(
-      "SELECT f.*,(SELECT COUNT(*) FROM file_ink i WHERE i.file_id=f.id) inked FROM files f WHERE f.page_id=? AND f.in_folder=1 AND f.deleted_at IS NULL AND lower(f.name)=lower(?) LIMIT 1",
+      `SELECT f.*,(SELECT COUNT(*) FROM file_ink i WHERE i.file_id=f.id AND ${INKED}) inked FROM files f WHERE f.page_id=? AND f.in_folder=1 AND f.deleted_at IS NULL AND lower(f.name)=lower(?) LIMIT 1`,
       page.id,
       sanitizeFileName(name),
     );

@@ -824,6 +824,117 @@ const folderScenes: Scene[] = [
   },
 ];
 
+// Versions of a file (#1659): a PDF with three contents, the second one
+// annotated. The days are the run's: the list shows fixed ones.
+const versionCovers = ["components/file-versions-dialog.tsx", "components/file-versions.tsx", "components/file-content.ts", "app/file-versions.css"];
+async function versionedPdf(page: Page, ctx: SceneContext, title: string, annotateLast = false) {
+  const { samplePdf } = await import("../../tests/helpers/pdf");
+  const folder = await ctx.fixture({ kind: "folder", title });
+  const send = async (fields: Record<string, string>, text: string) => {
+    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { ...fields, file: { name: "Offer kitchen.pdf", mimeType: "application/pdf", buffer: samplePdf([text]) } } });
+    if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
+    return (await response.json()) as { id: string; url: string };
+  };
+  const annotate = async (id: string) => {
+    const doc = { format: "flowplan-ink", version: 1, unit: "pt", pages: { "1": [{ id: "mark", type: "highlighter", color: "#ffd54a", width: 14, points: [70, 68, 0.5, 170, 68, 0.5, 260, 68, 0.5] }] } };
+    const response = await ctx.api.post(`/api/files/${id}/ink`, { headers: { origin: ctx.origin }, data: { base: 0, doc } });
+    if (!response.ok()) throw new Error(`ink: ${response.status()} ${await response.text()}`);
+  };
+  const { id } = await send({ pageId: folder }, "Offer for the new kitchen: 8,400");
+  const next = (text: string) => send({ purpose: "version", fileId: id }, text);
+  await next("Offer for the new kitchen: 7,900");
+  if (!annotateLast) await annotate(id);
+  await next("Offer for the new kitchen, with the worktop: 8,150");
+  if (annotateLast) await annotate(id);
+  await page.route(`**/api/files/${id}/versions`, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    if (Array.isArray(json.versions)) json.versions.forEach((v: { createdAt: string }, i: number) => (v.createdAt = `2026-09-${20 - 4 * i} 0${9 - i}:15:00`));
+    await route.fulfill({ response, json });
+  });
+  await folderLook(page, "list");
+  await ctx.open(`#page=${folder}`);
+  await page.getByRole("link", { name: "Offer kitchen.pdf" }).waitFor();
+  await folderDates(page);
+  return { folder, id };
+}
+const fileVersionScenes: Scene[] = [
+  {
+    id: "file-versions",
+    group: "Dialogs",
+    title: "Versions of a file",
+    covers: versionCovers,
+    steps: async (page, ctx) => {
+      await versionedPdf(page, ctx, "Offers");
+      await button(page, "Actions for Offer kitchen.pdf").click();
+      await page.getByRole("menuitem", { name: "Versions …" }).click();
+      await waitDialog(page, "Versions");
+      await page.locator(".file-version").nth(2).waitFor();
+    },
+  },
+  {
+    id: "file-version-upload",
+    group: "Dialogs",
+    title: "Upload a new version of an annotated PDF",
+    covers: [...versionCovers, "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      const { samplePdf } = await import("../../tests/helpers/pdf");
+      await versionedPdf(page, ctx, "Offers (annotated)", true);
+      await button(page, "Actions for Offer kitchen.pdf").click();
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Upload new version …" }).click()]);
+      await chooser.setFiles({ name: "Offer kitchen final.pdf", mimeType: "application/pdf", buffer: samplePdf(["Final offer"]) });
+      await waitDialog(page, "Upload new version");
+      await page.locator(".file-version-notes").waitFor();
+    },
+  },
+  {
+    id: "file-version-viewer",
+    group: "Dialogs",
+    title: "PDF viewer with annotations and versions",
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-links.tsx"],
+    steps: async (page, ctx) => {
+      await versionedPdf(page, ctx, "Offers (viewer)", true);
+      await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Versions", exact: true }).waitFor();
+      await page.getByRole("dialog").locator("canvas").first().waitFor();
+    },
+  },
+  {
+    id: "folder-same-names",
+    group: "Dialogs",
+    title: "Files a folder already has: new version or keep both",
+    covers: [...versionCovers, "components/file-page-uploads.tsx", "lib/same-names.ts"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (again)");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Floor plan.png" }).waitFor();
+      await folderDates(page);
+      const text = (name: string) => ({ name, mimeType: "text/plain", buffer: Buffer.from("New\n") });
+      const { samplePdf } = await import("../../tests/helpers/pdf");
+      await page.getByTestId("folder-upload-input").setInputFiles([
+        text("Measurements.txt"),
+        { name: "Offer kitchen.pdf", mimeType: "application/pdf", buffer: samplePdf(["Second offer"]) },
+        { name: "Costs 2026.csv", mimeType: "text/csv", buffer: Buffer.from("Item,Amount\nPaint,260\n") },
+      ]);
+      await waitDialog(page, "3 files already exist here");
+      await page.getByRole("radiogroup", { name: "For Costs 2026.csv" }).getByRole("radio", { name: "Keep both" }).check();
+    },
+  },
+  {
+    id: "admin-file-versions",
+    group: "Admin",
+    title: "Limits & retention: versions of files",
+    covers: ["components/settings/admin/limits.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(settingsHash({ area: "admin", section: "limits" }));
+      const field = page.getByText("Versions per file", { exact: true }).first();
+      await field.waitFor();
+      await field.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    },
+  },
+];
+
 // Templates, media, trash, settings …: a row of symbols, on phones
 // behind "More" in the drawer (tests/browser/sidebar-tools.ts). The keyboard
 // shortcuts are not in the phone's sheet (#620): there the quick search
@@ -7263,6 +7374,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "admin-extensions": ["components/settings/admin/flowlets.tsx"],
   "admin-users": ["app/admin-users.css", "components/settings/admin-context.tsx"],
   "admin-signin": ["components/settings/admin/signin.tsx"],
+  "admin-storage": ["components/admin-storage.tsx"],
   "admin-audit": ["components/settings/admin/audit.tsx"],
   "admin-ai": ["components/ai-settings.tsx"],
   "settings-security": ["components/settings/user/security.tsx"],
@@ -9794,6 +9906,7 @@ const themeScenes: Scene[] = [
 export const SCENES: Scene[] = [
   ...pages,
   ...folderScenes,
+  ...fileVersionScenes,
   ...editorScenes,
   ...databaseScenes,
   ...whiteboardScenes,

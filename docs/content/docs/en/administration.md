@@ -57,15 +57,15 @@ Details: [Storage and backups](/storage-and-backups).
 
 | Setting | Effect |
 | --- | --- |
-| Storage per workspace | For workspaces without a quota of their own. |
-| Storage per person | For people without a limit of their own; everything they upload or copy. |
-| Own workspaces per person | How many workspaces a person may own. |
+| Storage per workspace | For workspaces without their own quota. |
+| Storage per person | For people without their own limit; everything they upload or copy. |
+| Own workspaces per person | Workspaces a person may own. |
 | Largest upload | Per file, in MB, at most 10 GB ([large files](/en/coolify-and-proxy#uploading-large-files)) {since=0.11.3}. Also for [importing an AFFiNE workspace file](/migrate-affine) (100–1024 MB; `FLOWPLAN_IMPORT_MAX_MB` wins). |
 | Keep versions | Days after which automatic versions are deleted. |
-| Versions per file, Keep file versions | How many earlier [versions](/media-library#versions-of-a-file) of a file are kept (default 20, 0 = none) and for how many days (default 90, 0 = no limit). {since=0.17.0} |
-| Empty the trash after | Days after which deleted pages, spaces, database records and templates are deleted permanently with their files (1–3650, default 30, 0 = never automatically). See [Trash](/pages-and-spaces#trash). |
+| Versions per file | How many [earlier versions](/media-library#versions-of-a-file) stay (default 20), for how many days (default 90). {since=0.17.0} |
+| Empty the trash after | Days after which content in the [trash](/pages-and-spaces#trash) is deleted for good with its files (1–3650, default 30, 0 = never). |
 
-Empty fields fall back to the [environment variables](/configuration). Everyone sees their limits and the storage they use under [Settings → Storage & AI](/account-limits#storage-ai-in-the-settings).
+Empty fields fall back to the [environment variables](/configuration). Everyone sees their limits and used storage under [Settings → Storage & AI](/account-limits#storage-ai-in-the-settings).
 
 ### Workflows
 
