@@ -8,6 +8,7 @@ import { setTimeout as sleep } from "node:timers/promises"
 import { mkdtempSync, cpSync, symlinkSync, rmSync, mkdirSync } from "node:fs"
 import assert from "node:assert/strict"
 import { join, resolve } from "node:path"
+import { chromiumChannel } from "../../../scripts/chromium.mjs"
 const require = createRequire(process.cwd() + "/package.json")
 const { chromium } = require("@playwright/test")
 const { freePort, seedAccount } = await import(process.cwd() + "/scripts/production-server.mjs")
@@ -57,7 +58,7 @@ try {
     throw new Error("Health timeout")
   }
   await start(prior)
-  browser = await chromium.launch()
+  browser = await chromium.launch({ channel: chromiumChannel })
   const context = await browser.newContext({ baseURL: origin, locale: "en-US" })
   const { documentId } = await seedAccount(context.request, origin, undefined, { language: "en" })
   const p = await context.newPage()

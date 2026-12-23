@@ -6,6 +6,9 @@
 import { existsSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+// The default headless shell turns on Secure Input for the whole Mac on a focused password field, which blocks third-party keyboards.
+export const chromiumChannel = process.platform === "darwin" ? "chromium" : undefined;
+
 export function chromiumCandidates() {
   if (process.env.QUALITY_CHROMIUM) return [process.env.QUALITY_CHROMIUM];
   return [...(existsSync("/opt/pw-browsers/chromium") ? ["/opt/pw-browsers/chromium"] : []), undefined];
@@ -19,7 +22,7 @@ export async function launchChromium({ env, args } = {}) {
   let last;
   for (const executablePath of chromiumCandidates()) {
     try {
-      return { browser: await chromium.launch({ executablePath, headless: true, env, ...(!!args && { args }) }), executablePath };
+      return { browser: await chromium.launch({ channel: chromiumChannel, executablePath, headless: true, env, ...(!!args && { args }) }), executablePath };
     } catch (error) {
       last = error;
     }

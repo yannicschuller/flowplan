@@ -11,6 +11,7 @@ import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { chromiumChannel } from "../chromium.mjs";
 
 const require = createRequire(new URL("../../package.json", import.meta.url));
 export const { chromium } = require("playwright");
@@ -30,6 +31,7 @@ export const PEOPLE = { mia: "en", lena: "de", alex: "en" };
 
 export async function launch() {
   return chromium.launch({
+    channel: chromiumChannel,
     ...(!!process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
     args: ["--no-sandbox"],
   });

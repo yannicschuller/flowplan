@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium } from "playwright";
 
+import { chromiumChannel } from "./chromium.mjs";
 import { copyStandalone } from "./standalone-build.mjs";
 
 const work = mkdtempSync(join(tmpdir(), "flowplan-offline-"));
@@ -112,7 +113,7 @@ try {
     cells: { title: "Reisepass" },
   });
 
-  browser = await chromium.launch();
+  browser = await chromium.launch({ channel: chromiumChannel });
   // Use a supported production locale even without test-only catalogues.
   const context = await browser.newContext({ locale: "en-US" });
   await context.addCookies([

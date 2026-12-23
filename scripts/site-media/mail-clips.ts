@@ -27,6 +27,7 @@ import { join } from "node:path";
 import type { Browser, BrowserContext, Page } from "@playwright/test";
 // @ts-ignore – plain JavaScript module
 import { chromium, context as contextOf, open, sleep, glide, clickOn, typeText, record, pointerAt, cmd, CURSOR, DIR, APP } from "./lib.mjs";
+import { chromiumChannel } from "../chromium.mjs";
 import { FakeMailServer } from "../../tests/helpers/fake-mail-server";
 import { hasOpenssl } from "../../tests/helpers/mail-net";
 import { createVault } from "../../modules/mail/mail-vault";
@@ -142,6 +143,7 @@ const context: (browser: Browser, options: { who?: string; lang?: string; dark?:
 // placeholder) in the language it was started with, not the context's locale.
 const launchFor = (lang: "de" | "en"): Promise<Browser> =>
   chromium.launch({
+    channel: chromiumChannel,
     executablePath: process.env.CHROMIUM || undefined,
     args: ["--no-sandbox", `--lang=${lang === "de" ? "de-DE" : "en-GB"}`],
     env: { ...process.env, LANG: lang === "de" ? "de_DE.UTF-8" : "en_GB.UTF-8", LANGUAGE: lang === "de" ? "de_DE" : "en_GB" },
