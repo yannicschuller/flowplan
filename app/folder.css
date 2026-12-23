@@ -230,7 +230,7 @@
   outline: 2px solid var(--blue);
 }
 /* Only with a mouse the boxes wait until they are needed. */
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
   .folder-list.as-list > .folder-entry:not(.is-selected):hover {
     background: var(--hover);
   }
