@@ -760,17 +760,24 @@
 .sv-legend i.b {
   background: var(--chart-3);
 }
+/* One grid for all rows: the bars start and end below each other, and the
+   numbers get the room they need. */
 .sv-hbars {
   display: grid;
-  gap: 6px;
+  grid-template-columns: fit-content(45%) minmax(48px, 1fr) auto;
+  gap: 6px 10px;
   padding: 10px 16px 16px;
   font-size: var(--text-md);
 }
 .sv-hbar {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr) 72px;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 10px;
+}
+.sv-hbars > strong,
+.sv-glance-bars > strong {
+  grid-column: 1 / -1;
 }
 .sv-hbar > span {
   overflow: hidden;
@@ -1252,7 +1259,8 @@
 }
 .sv-glance-bars {
   display: grid;
-  gap: 4px;
+  grid-template-columns: fit-content(62%) minmax(48px, 1fr) auto;
+  gap: 4px 8px;
   font-size: var(--text-sm);
 }
 .sv-glance-bars > strong,
@@ -1264,10 +1272,6 @@
 }
 .sv-glance-bars .sv-hbar > span {
   color: var(--text);
-}
-.sv-glance-bars .sv-hbar {
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
-  gap: 8px;
 }
 .sv-glance-routes {
   display: grid;
@@ -1443,9 +1447,6 @@
   }
   .sv-preview-page {
     max-width: 78%;
-  }
-  .sv-hbar {
-    grid-template-columns: 96px minmax(0, 1fr) 60px;
   }
   .sv-start {
     gap: 14px;
