@@ -32,6 +32,7 @@ const { defaultToolbarLayout, setToolbarItemShown } = await import("../lib/toolb
 const modulesClient = await import("../lib/feature-modules-client");
 const toolsClient = await import("../lib/sidebar-tools-pref-client");
 const toolbarClient = await import("../lib/toolbar-layout-client");
+const { defaultLayout, makeWidget } = await import("../lib/home-layout-schema");
 const { watchWorkspace, tick } = await import("../lib/workspace-live");
 const { wantedFor } = await import("../components/use-workspace-signals");
 const { commandActions } = await import("../lib/openapi");
@@ -277,6 +278,9 @@ test("live: a change of one's own settings reaches one's own tabs – in every w
     { action: "profile.personalLook", patch: { background: "cool" } },
     { action: "shortcuts.save", set: { search: ["Mod+Alt+J"] } },
     { action: "notification.prefs", kind: "comment", push: false },
+    { action: "home.save", workspaceId: wid, scope: "workspace", layout: { ...defaultLayout(), widgets: [makeWidget("notes", "pad")] } },
+    { action: "home.note", workspaceId: wid, widgetId: "pad", text: "Copied here" },
+    { action: "home.reset", workspaceId: wid },
   ]) {
     for (const t of [annaHere, annaThere, benHere]) t.got.length = 0;
     await command(anna, body);
