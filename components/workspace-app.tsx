@@ -419,6 +419,7 @@ import { setPageIconPrefLocal } from "@/lib/page-icon-pref-client";
 import { setExternalLinkIconLocal, useExternalLinkIcon } from "@/lib/external-link-icon-pref-client";
 import { primeDiscoveryPanels, setDiscoveryPanelsFromServer, takeOverDeviceChoice } from "@/lib/discovery-panels-prefs";
 import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discovery-folds-client";
+import { afterOwnSaves } from "@/lib/own-setting-saves";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
 import { setNextcloudConsent } from "@/lib/nextcloud-consent";
@@ -1761,9 +1762,8 @@ export default function WorkspaceApp({
     let result: Bootstrap;
     try {
       // Unchanged (304): the same object, setBoot changes nothing.
-      result = await apiIfChanged<Bootstrap>(
-        `/api/bootstrap?workspace=${currentWorkspace.current}`,
-      );
+      // Never one from before an own setting was saved: it would undo it.
+      result = await afterOwnSaves(() => apiIfChanged<Bootstrap>(`/api/bootstrap?workspace=${currentWorkspace.current}`));
     } catch (error) {
       if (version !== navigationVersion.current || navigationPending.current)
         return;
