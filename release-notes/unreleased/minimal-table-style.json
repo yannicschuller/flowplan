@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Tabellenstil „Minimal“: Unter „Ansicht konfigurieren“ wählst du pro Tabelle zwischen „Klassisch“ (wie bisher) und „Minimal“ ohne Rahmen, Spaltenlinien und hinterlegte Kopf- und Gruppenzeilen. „Alle Gruppen ein-/ausklappen“ sind jetzt kleine Symbole in der Reiterzeile.",
-  "en": "“Minimal” table style: under “Configure view” you choose per table between “Classic” (as before) and “Minimal”, without a frame, column lines or shaded header and group rows. “Collapse/Expand all groups” are now small icons on the tab row.",
-  "issues": [1347]
-}

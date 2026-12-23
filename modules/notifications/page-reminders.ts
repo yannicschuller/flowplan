@@ -313,6 +313,10 @@ export async function pageReminderRound(onFired: () => void = () => {}, now = Da
     if (await notificationHooks().chat.dueRound(now)) onFired();
     // Scheduled meetings (#953): reminders, minutes pages of a series.
     if (await notificationHooks().scheduling.dueRound(now)) onFired();
+    // Meeting rooms (#1472): released without a check-in, following their events.
+    if (await notificationHooks().rooms.dueRound(now)) onFired();
+    // Meetings sent to displays (#1518): over with their call, the room free.
+    await notificationHooks().calls.extrasRound(now);
   } catch (error) {
     console.error("Page reminders failed", error);
   } finally {

@@ -61,7 +61,7 @@ export function combined(people: readonly GridPerson[]): Block[] {
 }
 
 // An instant as minutes of `day` ("2026-12-10"), given its local date and
-// time there ("2026-12-10T09:30", modules/scheduling/ui/meeting-format.ts
+// time there ("2026-12-10T09:30", modules/ui/ui/meeting-format.ts
 // localOf): before the day 0, after it the day's end.
 export function minuteOf(local: string, day: string) {
   const date = local.slice(0, 10);

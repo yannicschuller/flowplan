@@ -25,6 +25,7 @@ import { myTaskLists } from "@/modules/tasks/task-badges";
 import { ct } from "@/modules/platform/content-locale";
 import { markdownToHtml } from "@/modules/import-export/markdown-import";
 import { escaped } from "@/modules/document-model/document-server";
+import { flowletPatchSchema, keepStored } from "@/modules/shared/flowlet-surfaces";
 import { tilesSchema, type Tile } from "@/modules/shared/dashboard-schema";
 import type { Field, Identity, Page, Role, View } from "@/modules/shared/types";
 import { filterAsync, flatMapAsync } from "@/modules/shared/each-async";
@@ -33,7 +34,13 @@ import { dashboardTiles, readableSource } from "@/modules/document-model/dashboa
 // Runs inside the command transaction; the caller checked editor rights and locks.
 export async function saveDashboard(page: Page, input: Parameters<typeof tilesSchema.parse>[0]) {
   if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");
-  const tiles = tilesSchema.parse(input);
+  // A Flowlet's state and bindings are changed by saveFlowletTile() only: a
+  // tile that is there already keeps them, whatever copy of it was sent.
+  const stored = new Map((await dashboardTiles(page.id)).map((t) => [t.id, t]));
+  const tiles = tilesSchema.parse(input).map((t) => {
+    const before = stored.get(t.id);
+    return t.type === "flowlet" ? keepStored(t, before?.type === "flowlet" ? before : undefined) : t;
+  });
   await orm
     .insert(dashboardsTable)
     .values({ page_id: page.id, tiles: JSON.stringify(tiles), updated_at: nowText() })
@@ -49,6 +56,23 @@ export async function saveDashboard(page: Page, input: Parameters<typeof tilesSc
     .onConflictDoUpdate({ target: documentsTable.page_id, set: { html: sql`excluded.html`, updated_at: nowText() } });
   await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, page.id));
   return { tiles };
+}
+
+// dashboard.flowlet {pageId, tileId, data?, bindings?}: the state of one
+// Flowlet tile (its frame changed it) or its data sources. In the command's
+// transaction, like saveDashboard.
+export async function saveFlowletTile(page: Page, input: { tileId?: unknown; data?: unknown; bindings?: unknown }) {
+  if (page.kind !== "dashboard") throw new HttpError(400, "Kein Dashboard.");
+  const patch = flowletPatchSchema.parse({ data: input.data, bindings: input.bindings });
+  const tiles = await dashboardTiles(page.id);
+  const tile = tiles.find((t) => t.id === input.tileId);
+  if (tile?.type !== "flowlet") throw new HttpError(404, "Kachel nicht gefunden.");
+  if (patch.data !== undefined) tile.data = patch.data;
+  if (patch.bindings !== undefined) tile.bindings = patch.bindings;
+  const updated_at = nowText();
+  await orm.update(dashboardsTable).set({ tiles: JSON.stringify(tiles), updated_at }).where(eq(dashboardsTable.page_id, page.id));
+  await orm.update(pagesTable).set({ updated_at }).where(eq(pagesTable.id, page.id));
+  return { ok: true };
 }
 
 const unavailable = { available: false as const };
@@ -163,6 +187,10 @@ async function tileData(user: Identity, dashboard: Page, tile: Tile, cache: { lo
     }
     case "text":
       return { available: true, html: markdownToHtml(tile.text) };
+    // Its frame asks for itself (modules/flowlets/ui/flowlet-host.tsx), with the
+    // reader's own rights.
+    case "flowlet":
+      return { available: true };
   }
 }
 

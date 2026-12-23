@@ -19,6 +19,7 @@ import {
   Tray,
   Table,
   PresentationChart,
+  Screencast,
   Notebook,
   CalendarCheck,
   NotePencil,
@@ -69,6 +70,7 @@ import {
   Sparkle,
 } from "@phosphor-icons/react";
 import { runWorkspaceAction } from "./background-tasks";
+import { showOnDisplay } from "@/modules/ui/ui/show-on-display";
 import { connectCalendar } from "@/modules/calendar/ui/calendar-wizard-event";
 import { aiUsable } from "@/modules/ai/client";
 import { openWhatsNew } from "@/modules/instance/update-notes-client";
@@ -79,7 +81,7 @@ import { pageOpen as pageOpenPref } from "@/modules/database-model/page-open-pre
 import { snippetHit, jumpTo, byText } from "@/modules/app-shell/jump";
 import { openQuickCapture } from "./open-quick-capture";
 import type { Command } from "@/modules/app-shell/optimistic-commands";
-export function paletteActions({ screen, data, t, addPage, setCapture, journalsByUse, openJournalToday, boot, setFind, setOnboardingStep, setOnboarding, mutate, openTemplates, setImportWizard, go, setCustomizeHome, chatShown, mailShown, meetingsShown, setPlanning, hasLibrary, openLibraryHome, setStudyDeck, uiAi, featureShown, setAiCards, setNewWorkspace, setShortcuts, feedback, toPlace, dark, toggleTheme, toggleCollapsed, docList, toggleDocList, wide, splitShown, tabs, openSplitSearch, setFocusMode, canRead, reading, toggleReading, act, todayJournal, toggleTodayFavorite, commentsShown, showCommentsPanel, setPageExport, printOpenPage, setPageQr, startPresentation, setSourcePage, setHistory, setShare, canAsk, openAsk, placeShown, commandTab, openSplit, besideRoom, openPageAs, openPage }: {
+export function paletteActions({ screen, data, t, addPage, setCapture, journalsByUse, openJournalToday, boot, setFind, setOnboardingStep, setOnboarding, mutate, openTemplates, setImportWizard, go, setCustomizeHome, chatShown, mailShown, meetingsShown, setPlanning, hasLibrary, openLibraryHome, setStudyDeck, uiAi, featureShown, setAiCards, setNewWorkspace, setShortcuts, feedback, toPlace, dark, toggleTheme, toggleCollapsed, docList, toggleDocList, wide, splitShown, tabs, openSplitSearch, setFocusMode, canRead, reading, toggleReading, act, todayJournal, toggleTodayFavorite, commentsShown, showCommentsPanel, setPageExport, printOpenPage, setPageQr, startPresentation, presentDisplays, setSourcePage, setHistory, setShare, canAsk, openAsk, placeShown, commandTab, openSplit, besideRoom, openPageAs, openPage }: {
   screen: Screen;
   data: PageData | null;
   t: ReturnType<typeof useT>;
@@ -132,6 +134,7 @@ export function paletteActions({ screen, data, t, addPage, setCapture, journalsB
   printOpenPage: () => void;
   setPageQr: Dispatch<SetStateAction<boolean>>;
   startPresentation: () => void;
+  presentDisplays: boolean;
   setSourcePage: Dispatch<SetStateAction<string | null>>;
   setHistory: Dispatch<SetStateAction<boolean>>;
   setShare: Dispatch<SetStateAction<boolean>>;
@@ -320,6 +323,9 @@ export function paletteActions({ screen, data, t, addPage, setCapture, journalsB
             { label: t("QR-Code der Seite", "Page QR code"), keywords: "qr code etikett label scan", icon: QrCode, run: () => setPageQr(true) },
             ...(openPageData.page.kind === "document" && !openPageData.locked
               ? [{ label: t("Präsentieren", "Present"), keywords: t("präsentation folien vortrag beamer", "präsentation folien vortrag beamer presentation slides talk slideshow"), icon: PresentIcon, run: startPresentation }]
+              : []),
+            ...(presentDisplays && ["document", "whiteboard"].includes(openPageData.page.kind) && !openPageData.locked && !openPageData.encrypted
+              ? [{ label: t("Auf Bildschirm zeigen", "Show on a display"), keywords: t("präsentation fernseher apple tv display raum", "präsentation fernseher apple tv display raum presentation screen room cast"), icon: Screencast, run: () => showOnDisplay({ pageId: openPageData.page.id }) }]
               : []),
             // Folding headings (modules/ui/heading-folds.ts): the page's text, or an open record's.
             ...(["document", "journal", "database"].includes(openPageData.page.kind)

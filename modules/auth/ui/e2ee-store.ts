@@ -71,6 +71,19 @@ export function setAutoLockMinutes(minutes: number) {
   changed();
 }
 let lastActivity = Date.now();
+// Running calls in encrypted spaces: listening is activity too, and a lock
+// would end their captions. The time counts anew once the call is over.
+let holders = 0;
+export function stayUnlocked() {
+  holders++;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    holders--;
+    lastActivity = Date.now();
+  };
+}
 let watching = false;
 function watchActivity() {
   if (watching || globalThis.window === undefined) return;
@@ -78,7 +91,7 @@ function watchActivity() {
   const seen = () => (lastActivity = Date.now());
   for (const type of ["keydown", "pointerdown", "wheel", "touchstart"]) window.addEventListener(type, seen, { passive: true, capture: true });
   setInterval(() => {
-    if (privateKey && Date.now() - lastActivity > autoLockMinutes() * 60_000) lockSoon().catch((cause) => reportError(authMessage(cause)));
+    if (privateKey && !holders && Date.now() - lastActivity > autoLockMinutes() * 60_000) lockSoon().catch((cause) => reportError(authMessage(cause)));
   }, 15_000);
 }
 

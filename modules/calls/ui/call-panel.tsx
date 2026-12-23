@@ -23,6 +23,7 @@ import {
   Microphone,
   MicrophoneSlash,
   MonitorArrowUp,
+  MonitorPlay,
   PaperPlaneRight,
   PhoneCall,
   PhoneDisconnect,
@@ -63,6 +64,16 @@ import { ACTIONS, BOX, CHAT, CHAT_FIELD, CHAT_FORM, CHAT_LINE, CHAT_LIST, CHAT_T
 import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 
+// "Send to a display" (modules/displays/ui/send-display.tsx) comes from the
+// shell as a slot too: the displays are built on the calls.
+function SendDisplay(props: { view: SessionView; session: CallSession; onClose: () => void }) {
+  const [Dialog] = useState(() => slot("SendDisplay"));
+  return (
+    <Suspense fallback={null}>
+      <Dialog {...props} />
+    </Suspense>
+  );
+}
 // A conversation's call writes its chat into the conversation (#951),
 // loaded only for such a call. The chat's own component
 // (modules/chat/ui/call-conversation-chat.tsx), which calls must not import:
@@ -568,9 +579,11 @@ function ReactMenu({ view, session }: { view: SessionView; session: CallSession 
 // call's tools (the "Werkzeuge" tab).
 function MoreMenu({ view, session, settings, onSettings, onTools }: { view: SessionView; session: CallSession; settings: boolean; onSettings: () => void; onTools: () => void }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false),
+    [sending, setSending] = useState(false);
   const button = useRef<HTMLButtonElement | null>(null);
   const menu = useMenuKeys<HTMLDivElement>({ open, close: () => setOpen(false), trigger: button });
+  const stopSending = useCallback(() => setSending(false), []);
   const video = videoAllowed(view.mode);
   const background = (view.blur ? view.effect : view.lastEffect).kind === "image" ? t("Virtueller Hintergrund", "Virtual background") : t("Hintergrund weichzeichnen", "Blur background");
   const pick = (run: () => void) => () => {
@@ -599,11 +612,17 @@ function MoreMenu({ view, session, settings, onSettings, onTools }: { view: Sess
             <GearSix size={18} aria-hidden /> <span className={MENU_TEXT}>{t("Geräte und Einstellungen", "Devices and settings")}</span>
             <Check size={16} className={MENU_CHECK} aria-hidden />
           </button>
+          {view.call?.displays && !session.guest && (
+            <button type="button" role="menuitem" className={MENU_ITEM} onClick={pick(() => setSending(true))}>
+              <MonitorPlay size={18} aria-hidden /> <span className={MENU_TEXT}>{t("An Display senden", "Send to a display")}</span>
+            </button>
+          )}
           <button type="button" role="menuitem" className={MENU_ITEM} onClick={pick(onTools)}>
             <Wrench size={18} aria-hidden /> <span className={MENU_TEXT}>{t("Werkzeuge", "Tools")}</span>
           </button>
         </div>
       )}
+      {sending && <SendDisplay view={view} session={session} onClose={stopSending} />}
     </>
   );
 }

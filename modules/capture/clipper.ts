@@ -27,6 +27,7 @@ import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { createPage } from "@/modules/workspaces/seed";
 import { escaped, cleanHtml, storedDocument } from "@/modules/document-model/document-server";
 import { captureRecord, writableCapturePage } from "./capture";
+import { shallowHtml } from "@/modules/shared/html-nesting";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { addBookmarks, bookmarksDatabase } from "./web-clip";
 import { addPageTags } from "@/modules/documents/page-properties-server";
@@ -134,7 +135,7 @@ export function clipHtml(html: string, baseUrl: string) {
   return clipContent(html, baseUrl).html;
 }
 export function clipContent(html: string, baseUrl: string) {
-  const doc = parseDocument(html.slice(0, MAX_CLIP_SOURCE), { decodeEntities: true });
+  const doc = parseDocument(shallowHtml(html.slice(0, MAX_CLIP_SOURCE)), { decodeEntities: true });
   const absolute = (value: string, schemes: RegExp) => {
     try {
       const url = new URL(value.trim(), baseUrl);

@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Leere Listen und Ansichten (Papierkorb, Eingang, Meine Aufgaben, Tags, Medien, Bibliothek, Sammlungen, Datenbanken, Kommentare) sehen überall gleich aus und bieten den nächsten Schritt an, etwa „Filter zurücksetzen“. Fehlermeldungen sagen, was du tun kannst.",
-  "en": "Empty lists and views (trash, inbox, My tasks, tags, media, library, collections, databases, comments) look the same everywhere and offer the next step, such as “Reset filters”. Error messages say what you can do.",
-  "issues": [1354]
-}

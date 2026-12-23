@@ -238,6 +238,8 @@ function environment() {
     // Set by the fork's start script for the built server (TanStack Start's dist folder),
     // and a language list for test builds only.
     "FLOWPLAN_START_DIST", "NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES",
+    // fontconfig's own, set by the app for its fonts (modules/platform/svg-fonts.ts).
+    "FONTCONFIG_FILE", "FONTCONFIG_PATH",
     // Knobs of the app's browser specs, not settings.
     "FLOWPLAN_UNCONFIRMED_CHECK_MS",
   ]);

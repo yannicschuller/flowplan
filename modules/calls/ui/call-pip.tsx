@@ -48,7 +48,7 @@ export function pipSubject(
   stream: MediaStream | null;
   mirrored: boolean;
 } | null {
-  const people = (view.call?.people ?? []).filter((p) => (p.room ?? 0) === view.room);
+  const people = (view.call?.people ?? []).filter((p) => (p.room ?? 0) === view.room && p.kind !== "display");
   const video = videoAllowed(view.mode) && !view.audioOnly;
   const share = video ? screenShares(view).find((s) => !s.mine) : undefined;
   if (share)

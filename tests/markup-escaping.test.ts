@@ -10,7 +10,7 @@ import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-markup-escaping-"));
 const { parseHtml, renderNodes } = await import("../modules/import-export/importers/html");
 const { cleanHtml } = await import("../modules/document-model/document-server");
-const { renderCode } = await import("../modules/documents/code-highlight");
+const { renderCode } = await import("../modules/document-model/code-highlight");
 const { numberedCode } = await import("../modules/documents/ui/code-block-static");
 const { URL_PATTERN } = await import("../modules/document-model/footnotes");
 const { imageFileId } = await import("../modules/ui/page-appearance");

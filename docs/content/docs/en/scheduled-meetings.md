@@ -22,6 +22,7 @@ Planning goes in steps: **What** (title, a fixed time or a poll), **When**, **Wh
 | --- | --- |
 | **Title**, **Start**, **Length**, **Time zone** | When the meeting takes place. The time is in the chosen time zone; everyone sees it in their own. |
 | **Repeat** | Daily, weekly, monthly or yearly, with an interval, until a date or for a number of times. A series keeps its time of day, also across the clock change. |
+| **Room** | A meeting room for this time, once the administrators have added rooms ([Booking rooms](/rooms)). {since=0.16.0} |
 | **Invited** | Members of the workspace. **More people by e-mail** invites addresses without an account (one per line, `Name <address@example.org>` works too) – only when the instance can send e-mail. |
 | **Agenda and minutes page in** | A space where you may create pages. The minutes page is made there ([below](#agenda-and-minutes)). |
 | **Agenda** | One item per line; it shows in the invitation and on the minutes page. |

@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Offline-Konflikt: „Als neuen Eintrag erstellen“ bringt einen inzwischen gelöschten Eintrag mit Titel und allen Eigenschaften zurück, nicht nur mit den offline geänderten Feldern.",
-  "en": "Offline conflict: “Create as a new record” brings back a record deleted in the meantime with its title and all properties, not only the fields changed offline.",
-  "issues": [1412]
-}

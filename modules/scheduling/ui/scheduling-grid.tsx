@@ -37,7 +37,7 @@ import {
   type Block,
   type GridPerson,
 } from "@/modules/scheduling/grid";
-import { localOf, zonedMs } from "./meeting-format";
+import { localOf, zonedMs } from "@/modules/ui/ui/meeting-format";
 
 type FreeBusy = { people: GridPerson[]; slots: number[] };
 type Drag = { mode: "move" | "start" | "end"; x0: number; start: number; length: number; moved: boolean };

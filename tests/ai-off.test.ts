@@ -52,7 +52,7 @@ test("no AI feature is usable while the AI is switched off – by the person, th
     scope: "all",
     userProviders: true,
     excludedPages: [],
-    features: { write: ok, summarize: ok, ask: ok, actions: ok, titles: ok, links: ok, database: ok, dashboards: ok, flashcards: ok, workflows: ok, assistant: ok, whiteboard: ok, handwriting: ok },
+    features: { write: ok, summarize: ok, ask: ok, actions: ok, titles: ok, links: ok, database: ok, dashboards: ok, flashcards: ok, workflows: ok, assistant: ok, whiteboard: ok, handwriting: ok, flowlets: ok },
     device: { mode: "prefer", features: { write: true }, excludedPages: [] },
   };
   const device: DeviceAvailability = { available: true, languages: ["de", "en"] };
@@ -117,7 +117,7 @@ test("every AI entry point asks the switch", () => {
 });
 
 test("the settings' panels leave the AI's parts out", () => {
-  assert.match(read("modules/settings/ui/settings.tsx"), /aiShown \? USER : settingsWithoutAi\(USER\)/);
+  assert.match(read("modules/settings/ui/settings.tsx"), /aiShown \? own : settingsWithoutAi\(own\)/);
   for (const file of [
     "modules/settings/ui/user/usage.tsx",
     "modules/settings/ui/previews.tsx",

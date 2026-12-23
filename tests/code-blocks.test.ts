@@ -11,7 +11,7 @@ import {
   renderCode,
   renderCodeAsync,
   MAX_HIGHLIGHT_LENGTH,
-} from "../modules/documents/code-highlight";
+} from "../modules/document-model/code-highlight";
 import {
   canonicalLanguage,
   codeLanguages,

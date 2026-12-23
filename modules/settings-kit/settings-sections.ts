@@ -412,12 +412,19 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "personal",
     icon: "DeviceMobile",
     title: { de: "Offline & Geräte", en: "Offline & devices" },
-    description: { de: "Inhalte auf diesem Gerät für die Nutzung ohne Verbindung.", en: "Content on this device for use without a connection." },
+    description: { de: "Inhalte auf diesem Gerät für die Nutzung ohne Verbindung, Apps und deine Displays.", en: "Content on this device for use without a connection, apps and your displays." },
     keywords: { de: "offline synchronisierung gerät kopie cache", en: "offline sync device copy cache" },
     entries: [
       { title: { de: "Offline-Nutzung", en: "Offline use" }, anchor: "offline", level: "normal" },
       { title: { de: "Apps für Computer, Android, iPhone und iPad", en: "Apps for computers, Android, iPhone and iPad" }, keywords: { de: "app herunterladen app store apk android iphone ipad desktop windows macos linux", en: "app download app store apk android iphone ipad desktop windows macos linux" }, anchor: "apps" },
       { title: { de: "Hinweis „App installieren“", en: "“Install the app” hint" }, keywords: { de: "app installieren hinweis seitenleiste ausblenden nicht mehr zeigen", en: "install app hint sidebar hide do not show again" }, anchor: "install-hint" },
+      // Displays of one's own (#1516, modules/settings/ui/user/displays.tsx);
+      // left out by settingsWithoutDisplays when there are none to have.
+      {
+        title: { de: "Eigene Displays", en: "Your displays" },
+        keywords: { de: "display fernseher tv apple tv tablet bildschirm playlist zeitplan zuhause koppeln code qr verbinden", en: "display television tv apple tv tablet screen playlist schedule home pair code qr connect" },
+        anchor: "displays",
+      },
       // The desktop app (flowplan#1191): its card, and its own settings,
       // which open in the app's settings window (modules/ui/desktop-settings.ts).
       {
@@ -960,6 +967,35 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    id: "displays",
+    area: "admin",
+    group: "services",
+    icon: "Monitor",
+    title: { de: "Displays", en: "Displays" },
+    description: { de: "Fernseher und Tablets koppeln, ihre Inhalte und Zeiten festlegen.", en: "Pair TVs and tablets, set what they show and when." },
+    keywords: {
+      de: "displays bildschirm fernseher tv apple tv tablet raumdisplay türschild signage koppeln code qr playlist zeitplan nachricht büro",
+      en: "displays screen television tv apple tv tablet room display door sign signage pair code qr playlist schedule message office",
+    },
+    entries: [
+      { title: { de: "Display koppeln", en: "Pair a display" }, keywords: { de: "code qr fernseher", en: "code qr tv" }, anchor: "pair" },
+      { title: { de: "Gekoppelte Displays", en: "Paired displays" }, keywords: { de: "online offline playlist zeitplan nachricht", en: "online offline playlist schedule message" }, anchor: "display-list" },
+    ],
+  },
+  {
+    id: "rooms",
+    area: "admin",
+    group: "services",
+    icon: "MapPin",
+    title: { de: "Räume", en: "Rooms" },
+    description: { de: "Besprechungsräume mit Ausstattung, wer sie bucht, externe Kalender, Einchecken und spontane Buchungen am Display.", en: "Meeting rooms with their equipment, who books them, external calendars, check-in and booking on the spot at the display." },
+    keywords: {
+      de: "räume raum besprechungsraum meetingraum konferenzraum buchen buchung ausstattung plätze einchecken check-in display belegt frei externer raumkalender caldav ical ics",
+      en: "rooms room meeting room conference room book booking equipment seats check in check-in display taken free external room calendar caldav ical ics",
+    },
+    entries: [{ title: { de: "Räume", en: "Rooms" }, anchor: "list" }],
+  },
+  {
     id: "ai",
     area: "admin",
     group: "services",
@@ -1308,9 +1344,30 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
   const moved = anchor ? ownEntry(LEGACY_ANCHORS[area], `${raw}/${anchor}`) : undefined;
   if (moved && findSection(area, moved.section)) return route(moved.section, moved.anchor, true);
   if (findSection(area, raw)) return route(raw, anchor, false);
+  // The address in a display's QR code (docs/specs/displays.md §2) names no
+  // "instance": screens in use carry it, so it leads there (and from there
+  // members to their own displays, settingsRouteFor).
+  if (area === "settings" && raw === "displays") {
+    area = "admin";
+    return route(raw, anchor, true);
+  }
   const legacy = ownEntry(LEGACY_SECTIONS[area], raw);
   if (legacy && findSection(area, legacy)) return route(legacy, anchor, true);
   return route(null, null, true);
+}
+
+// Displays are the administration's or one's own (#1516): for everybody else
+// the instance's address – also from a display's QR code – leads to their own
+// under Offline & devices, with the code.
+export function settingsRouteFor(parsed: ParsedSettingsHash | null, admin: boolean): ParsedSettingsHash | null {
+  if (admin || parsed?.area !== "admin" || parsed.section !== "displays") return parsed;
+  const pairing = parsed.anchor === "pair";
+  return { area: "settings", section: "devices", anchor: pairing ? "pair" : "displays", redirected: true, ...(pairing && parsed.tail ? { tail: parsed.tail } : {}) };
+}
+// The personal sections for somebody who can't have displays of their own
+// (bootstrap's instance.ownDisplays): the search does not offer them.
+export function settingsWithoutDisplays<S extends SectionMeta>(sections: S[]): S[] {
+  return sections.map((s) => (s.area === "settings" && s.id === "devices" ? { ...s, entries: s.entries?.filter((e) => e.anchor !== "displays") } : s));
 }
 
 // The address of a route; `tail` as parseSettingsHash returns it.

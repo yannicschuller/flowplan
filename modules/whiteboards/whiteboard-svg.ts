@@ -16,6 +16,7 @@ import { libraryShapeSvg } from "./whiteboard-shapes-library";
 import { timelineSvg } from "./whiteboard-timeline";
 import { hasRichText, richTextHtml } from "./whiteboard-richtext";
 import { boardFontFamily, coverHeight, stickyCover } from "./whiteboard-text-style";
+import { boardFlowletLabel, isBoardFlowlet } from "@/modules/shared/flowlet-surfaces";
 import { boardEmbed, withValidExtras } from "./whiteboard-embeds";
 import { cellFill, cellParts, isHeadCell, tableGrid } from "./whiteboard-tables";
 import { itemTags, tagColor } from "./whiteboard-tags";
@@ -217,6 +218,16 @@ function renderItem(item: WhiteboardItem, items: Map<string, WhiteboardItem>, ct
     case "embed": {
       // The export never loads players: a card with the provider and link.
       const embed = boardEmbed(item);
+      // A Flowlet (#1318): its name, never its frame.
+      if (!embed && isBoardFlowlet(item))
+        return g(
+          `<rect width="${item.w}" height="${item.h}" rx="10" fill="#ffffff" stroke="#dee2e6" stroke-dasharray="6 4"/>` +
+            html(
+              item.w,
+              item.h,
+              `<div class="wb-card-body" style="align-items:center;text-align:center;padding:12px;box-sizing:border-box"><strong>${text(boardFlowletLabel(item))}</strong><small>${text(ctx.label("Nur in Flowplan", "Only in Flowplan"))}</small></div>`,
+            ),
+        );
       if (!embed) return "";
       if (embed.kind === "link") {
         // A link card: title, site and address (its picture stays on the web).

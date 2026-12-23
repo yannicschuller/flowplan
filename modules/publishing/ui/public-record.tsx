@@ -28,6 +28,8 @@ import { displayText } from "@/modules/database-model/field-format";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { fileIdOf, fileUrls } from "@/modules/database-model/file-cells";
 import { publicPluginIds } from "@/modules/document-model/public-plugins";
+import { flowletIdsIn } from "@/modules/document-model/flowlet-copy";
+import { withFlowletFigures } from "@/modules/flowlets/flowlet-snapshots";
 import { cleanHtml } from "@/modules/document-model/document-server";
 import { workspaceLook } from "@/modules/appearance/workspace-fonts";
 import { one } from "@/modules/platform/db";
@@ -106,10 +108,15 @@ export async function renderPublicRecord(scope: RecordScope) {
       ? cleanHtml(value, (tagName, attribs) => {
           if (!attribs["data-plugin"] || shownPlugins.has(attribs["data-plugin"])) return { tagName, attribs };
           const attrs = { ...attribs };
-          for (const key of ["data-plugin", "data-plugin-type", "data-plugin-data", "data-plugin-bindings"]) delete attrs[key];
+          for (const key of ["data-plugin", "data-plugin-type", "data-plugin-data", "data-plugin-bindings", "data-plugin-version"]) delete attrs[key];
           return { tagName, attribs: attrs };
         })
       : value;
+  const recordDocument = async () => {
+    const published = await publishedHtml(html, token, pages);
+    for (const flowlet of await flowletIdsIn(published)) shownPlugins.add(flowlet);
+    return await withFlowletFigures(withPlugins(await withInkPictures(published, page, { row: row.id })), { page, rowId: row.id });
+  };
   const properties = shown.length > 0 && (
     <dl className="public-properties">
       {await mapAsync(shown, async (f) => (
@@ -141,7 +148,7 @@ export async function renderPublicRecord(scope: RecordScope) {
         shareToken={token}
         linkPages={linkPages}
         title={title}
-        html={withPlugins(await withInkPictures(await publishedHtml(html, token, pages), page, { row: row.id }))}
+        html={await recordDocument()}
       />
       {subPagesPlace === "bottom" && subPages}
     </>

@@ -43,7 +43,7 @@ export const CALL_HISTORY_DAYS = 180;
 const DAY = 86_400_000;
 const TRACKED = new Set(["meeting", "channel", "direct"]);
 
-type Present = { id: string; name: string; guest: boolean; joinedAt: number };
+type Present = { id: string; name: string; guest: boolean; room?: boolean; joinedAt: number };
 // Who is in the call now: accounts and guests.
 async function present(callId: string): Promise<Present[]> {
   const members = await orm
@@ -52,10 +52,11 @@ async function present(callId: string): Promise<Present[]> {
     .innerJoin(usersTable, eq(usersTable.id, callMembersTable.user_id))
     .where(eq(callMembersTable.call_id, callId));
   const { extraParticipants } = await import("./extras");
-  const guests = await extraParticipants(callId).catch(() => []);
+  // Somebody's own display is no attendee of its own (#1518).
+  const guests = (await extraParticipants(callId).catch(() => [])).filter((g) => g.kind !== "display");
   return [
     ...members.map((m) => ({ id: m.user_id, name: m.name, guest: false, joinedAt: Number(m.joined_at) })),
-    ...guests.map((g) => ({ id: g.id, name: g.name, guest: true, joinedAt: Number(g.joinedAt) })),
+    ...guests.map((g) => ({ id: g.id, name: g.name, guest: true, room: g.kind === "room", joinedAt: Number(g.joinedAt) })),
   ];
 }
 
@@ -104,7 +105,8 @@ export async function noteCallChange(row: CallRow, ended: boolean, now = Date.no
       id: newId(),
       call_id: row.id,
       person_id: p.id,
-      guest: p.guest ? 1 : 0,
+      // 2: a meeting room (#1475).
+      guest: p.room ? 2 : p.guest ? 1 : 0,
       name: p.name.slice(0, 200),
       joined_at: from,
       left_at: null,
@@ -121,7 +123,7 @@ export async function noteCallChange(row: CallRow, ended: boolean, now = Date.no
 
 // ---- Rings ----
 
-registerCallRingHook(async (ring) => {
+registerCallRingHook("history", async (ring) => {
   if (ring.context.kind !== "channel" && ring.context.kind !== "direct") return;
   const row = await callRow(ring.callId);
   if (!row) return;
@@ -193,7 +195,7 @@ async function notifyMissed(row: CallRow) {
 
 // ---- The views ----
 
-export type StayView = { name: string; guest: boolean; joinedAt: number; leftAt: number | null; seconds: number };
+export type StayView = { name: string; guest: boolean; room?: boolean; joinedAt: number; leftAt: number | null; seconds: number };
 // A person's stays in one call as one line: first join, last leave, the
 // time they were in it (pure, tests).
 export function summarise(stays: { person_id: string; name: string; guest: number; joined_at: number; left_at: number | null }[], now = Date.now()): StayView[] {
@@ -202,7 +204,7 @@ export function summarise(stays: { person_id: string; name: string; guest: numbe
     const end = s.left_at ?? now;
     const seconds = Math.max(0, Math.round((end - s.joined_at) / 1000));
     const had = by.get(s.person_id);
-    if (!had) by.set(s.person_id, { name: s.name, guest: !!s.guest, joinedAt: Number(s.joined_at), leftAt: s.left_at === null ? null : Number(s.left_at), seconds });
+    if (!had) by.set(s.person_id, { name: s.name, guest: !!s.guest, ...(Number(s.guest) === 2 ? { room: true } : {}), joinedAt: Number(s.joined_at), leftAt: s.left_at === null ? null : Number(s.left_at), seconds });
     else {
       had.joinedAt = Math.min(had.joinedAt, Number(s.joined_at));
       had.leftAt = had.leftAt === null || s.left_at === null ? null : Math.max(had.leftAt, Number(s.left_at));
@@ -252,7 +254,7 @@ export type CallLogEntry = {
   by: string | null;
   // This person: started it, took part, declined, missed it.
   mine: "outgoing" | "joined" | "declined" | "missed";
-  people: { name: string; guest: boolean; seconds: number }[];
+  people: { name: string; guest: boolean; room?: boolean; seconds: number }[];
 };
 export const callLogInput = z.object({ workspaceId: z.uuid(), channelId: z.uuid().optional() });
 // The calls of conversations this person was in or was rung for, newest first.
@@ -310,7 +312,7 @@ export async function callLog(user: Identity, input: { workspaceId: string | nul
       endedAt: r.ended_at === null ? null : Number(r.ended_at),
       by: r.by_name?.slice(0, 200) ?? null,
       mine,
-      people: summarise(stays, now).map((p) => ({ name: p.name, guest: p.guest, seconds: p.seconds })),
+      people: summarise(stays, now).map((p) => ({ name: p.name, guest: p.guest, ...(p.room ? { room: true } : {}), seconds: p.seconds })),
     });
   }
   return { entries, missed };

@@ -16,7 +16,7 @@ import { meetingWhen, meetingWhenParams } from "@/modules/shared/when-text";
 import { treeChanged } from "@/modules/workspaces/workspace-live";
 import type { Identity } from "@/modules/shared/types";
 import { isOccurrence, localToMs, msToLocal } from "@/modules/shared/time";
-import { meetingHash } from "./meeting-rules";
+import { meetingHash } from "@/modules/shared/meeting-rules";
 import { attendeesOf, ruleOf, timeOf } from "./meeting-read";
 import type { MeetingRow } from "./meeting-read";
 

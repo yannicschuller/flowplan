@@ -8,7 +8,7 @@
 import { useMemo, useRef, useState, type ComponentType, type MouseEvent, type ReactNode } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { ArrowLeft, CaretRight } from "@phosphor-icons/react";
-import { parseSettingsHash, settingsHash, type SettingsArea, type SettingsRoute, type Text } from "@/modules/settings-kit/settings-sections";
+import { parseSettingsHash, settingsHash, settingsRouteFor, type SettingsArea, type SettingsRoute, type Text } from "@/modules/settings-kit/settings-sections";
 import { anchorLevel, hiddenEntries, higherLevel, sectionMinLevel, withinLevel, type SettingsLevel } from "@/modules/settings-kit/settings-level";
 import { LevelDot, LevelMore, LevelNotice, LevelViewProvider } from "@/modules/settings-kit/ui/settings-level";
 import { SettingsSkeleton } from "@/modules/ui/ui/skeleton";
@@ -51,16 +51,17 @@ export const markOpenedFromHome = () => {
 
 // The route in the address: of one area, or (no area) of the settings
 // screen – personal or instance. Old addresses (#admin/…, old tab ids,
-// unknown sections) are corrected in place, without a history step.
-export function useSettingsRoute(area?: SettingsArea): SettingsRoute {
+// unknown sections) are corrected in place, without a history step; so is
+// the instance's section of displays for whoever is no administrator.
+export function useSettingsRoute(area?: SettingsArea, admin = true): SettingsRoute {
   const read = (): SettingsRoute => {
-    const parsed = globalThis.location === undefined ? null : parseSettingsHash(location.hash);
+    const parsed = globalThis.location === undefined ? null : settingsRouteFor(parseSettingsHash(location.hash), admin);
     return parsed && (!area || parsed.area === area) ? { area: parsed.area, section: parsed.section, anchor: parsed.anchor } : { area: area ?? "settings", section: null, anchor: null };
   };
   const [route, setRoute] = useState<SettingsRoute>(read);
   useSubscription(() => {
     const sync = () => {
-      const parsed = parseSettingsHash(location.hash);
+      const parsed = settingsRouteFor(parseSettingsHash(location.hash), admin);
       if (!parsed || (area && parsed.area !== area)) return;
       if (parsed.redirected) history.replaceState(history.state, "", `${location.pathname}${location.search}${settingsHash(parsed)}`);
       setRoute((r) => (r.area === parsed.area && r.section === parsed.section && r.anchor === parsed.anchor ? r : { area: parsed.area, section: parsed.section, anchor: parsed.anchor }));
@@ -68,7 +69,7 @@ export function useSettingsRoute(area?: SettingsArea): SettingsRoute {
     sync();
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
-  }, [area]);
+  }, [area, admin]);
   return route;
 }
 

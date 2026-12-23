@@ -10,7 +10,7 @@ import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { cn } from "@/modules/ui/cn";
 import type { Response as MeetingResponse } from "@/modules/calls/meetings";
 import type { publicInvitation } from "@/modules/scheduling/public";
-import { formatWhen } from "./meeting-format";
+import { formatWhen } from "@/modules/ui/ui/meeting-format";
 import { MEET_CARD, MEET_PUBLIC, MEET_TITLE, ask } from "./meet-page";
 import { ANSWERS, VoteSelect, answerText } from "./meeting-answers";
 

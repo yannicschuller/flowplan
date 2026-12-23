@@ -13,6 +13,7 @@ import { SidebarTabPanels } from "./sidebar-home";
 import type { ShellModel } from "../shell-model";
 import { preloadSidebarTab } from "../sidebar-tab-preload";
 import { InstallHint } from "@/modules/mobile/ui/install-hint";
+import { OfflineCopyWarning } from "@/modules/offline/ui/offline-refresh";
 import { elementOf } from "@/modules/ui/dom-target";
 import type { SidebarTab } from "@/modules/chat/sidebar-tabs";
 
@@ -27,11 +28,11 @@ function installHintNotSaved() {
 }
 export function ShellSidebar({ shell }: { shell: ShellModel }) {
   "use no memo";
-  const { addPageFlow, addressNav, commands, core, dialogs, env, frames, navigation, paletteHandle, prefs, sidePanels, sidebarModel, sidebarTabState, treeHandle, treeUi, view } = shell;
+  const { addPageFlow, addressNav, commands, core, dialogs, env, frames, navigation, offlineSetup, paletteHandle, prefs, sidePanels, sidebarModel, sidebarTabState, treeHandle, treeUi, view } = shell;
   const { newPageFromNavigation } = addPageFlow;
   const { reorderWorkspaces, switchWorkspace } = addressNav;
   const { canAsk } = commands;
-  const { act, boot, mutate } = core;
+  const { act, boot, mutate, signedOut } = core;
   const { inboxPanel, setNewWorkspace } = dialogs;
   const { hydrated, phone, t, touchPhone } = env;
   const { chooseCollapsed, keyHints, mac, mobile, overlayWidth, setMobile, setOverlayWidth, setSidebarWidth, sidebarWidth } = frames;
@@ -45,6 +46,8 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
   const { treeRoot } = treeUi;
   const { canCreate } = view;
   const customizing = useSidebarCustomizing();
+  const { offlineCopy } = offlineSetup;
+  const offlineCopyWarning = <OfflineCopyWarning hint={signedOut ? null : offlineCopy.hint} updated={offlineCopy.updated} onOpen={() => setMobile(false)} />;
   const chatTabShown = visibleTabs.some((tab) => tab.id === sidebarTab && tab.kind === "chat");
   return (
     <>
@@ -162,6 +165,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
               <span>{t("Seitenleiste anpassen", "Customize sidebar")}</span>
             </button>
           )}
+          {touchPhone && !customizing && offlineCopyWarning}
           {touchPhone && !customizing && gettingStarted}
         </div>
         {customizing ? (
@@ -173,6 +177,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
         ) : (
           !touchPhone && (
             <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">
+              {offlineCopyWarning}
               {/* "App installieren" in the browser (#1374, modules/shared/install-hint.ts). */}
               <InstallHint
                 count={boot.installHint}

@@ -67,3 +67,14 @@ export type AppBiometricBridge = {
   read: (slot: AppBiometricSlot) => Promise<string>;
   remove: (slot: AppBiometricSlot) => Promise<void>;
 };
+
+// What the desktop app's bridge answers: an Error would lose its code on
+// the way into the page.
+export type DesktopAnswer<T> = { ok: true; value: T } | { ok: false; error: string };
+export type DesktopTouchId = {
+  version: number;
+  status: () => Promise<DesktopAnswer<AppBiometricStatus>>;
+  save: (slot: AppBiometricSlot, secret: string) => Promise<DesktopAnswer<void>>;
+  read: (slot: AppBiometricSlot) => Promise<DesktopAnswer<string>>;
+  remove: (slot: AppBiometricSlot) => Promise<DesktopAnswer<void>>;
+};

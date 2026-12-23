@@ -130,6 +130,9 @@ import { studyOptimize } from "@/modules/study/study-optimize";
 import { chatCommand, isChatAction, UNAUDITED_CHAT_ACTIONS } from "@/modules/chat/chat";
 // The chat's conversations as the context of a call, what calls ask of the chat and where their recordings go (modules/chat/chat-registrations.ts).
 import "@/modules/chat/chat-registrations";
+// The displays of a call and the calls of a booked room (modules/calls/call-extras-registry.ts, modules/rooms/meeting-calls.ts).
+import "@/modules/displays/call-registration";
+import "@/modules/calls/room-calls";
 // The calendar statuses of the chat's presence register from scheduling (modules/chat/presence.ts).
 import "@/modules/scheduling/calendar-status";
 // Install the document search port for command and data-step entry points.
@@ -252,11 +255,13 @@ import {
 } from "@/modules/databases/row-order-server";
 import { remapViewReferences } from "@/modules/database-model/view-references";
 import { remapLinkedAttributes } from "@/modules/databases/linked-view-references";
+import { remapFlowletBindings, templateFlowlets } from "@/modules/document-model/flowlet-copy";
 import { transformFilterGroup } from "@/modules/database-model/database-filters";
 import type { Filter, Identity, Page, Space, Field, Row, View, Workspace } from "@/modules/shared/types";
 import { captureTemplateFiles } from "@/modules/templates/template-files";
 import { detachOccurrence } from "@/modules/calendar/recurrence-detach";
 import { instanceSettings, saveInstanceSettings } from "@/modules/instance/instance-settings";
+import { ownDisplays, presentDisplays } from "@/modules/displays/store";
 import { mailClientBoot } from "@/modules/mail/mail-client-config";
 import { adminBrandingView, createBrandingProfile, deleteBrandingProfile, removeBrandingAsset, saveBranding, workspaceBrand, workspaceBrandingView } from "@/modules/publishing/branding";
 import { starterSettingsInput } from "@/modules/workspaces/starter-content";
@@ -739,6 +744,10 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
       inviteLinks: await inviteLinksEnabled(),
       // Google Drive and Docs as click-to-load embeds (#1095, modules/document-model/embed-providers.ts).
       googleEmbeds: (await instanceSettings()).googleEmbeds,
+      // "Show on a display" (#1479): only for members, in the browser.
+      ...((await presentDisplays(user, workspace.id)) ? { presentDisplays: true } : {}),
+      // Settings → Offline & devices: displays of one's own (#1516).
+      ...((await ownDisplays(user)) ? { ownDisplays: true } : {}),
       // The Nextcloud servers whose share links become embeds (#1274, modules/nextcloud/nextcloud.ts).
       nextcloudServers: (await instanceSettings()).nextcloudServers,
       legal: legalLinks(),
@@ -801,7 +810,7 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
   // Workflows start from the gallery's templates (modules/workflows/templates.ts)
   // or an export (modules/workflows/portable.ts), not from saved page templates.
   if (p.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich noch nicht als Vorlage speichern.");
-  return (
+  return templateFlowlets(
     p.kind === "database"
       ? JSON.stringify({
           appearance: pageAppearance(p),
@@ -1786,6 +1795,7 @@ async function runCommand(
                 };
               },
             );
+            remapFlowletBindings(attrs, mapped);
             if (attrs.href) {
               // Page links and block links (#88) to copied pages.
               const match = /^\/?#page=([^&]+)((?:&block=[\w-]{1,64})?)$/.exec(attrs.href);
@@ -3380,6 +3390,8 @@ async function runCommand(
         const dbWorkspace = (await write()).workspace_id;
         const instanceOff = await modulesOff(),
           workspaceOff = await workspaceModulesOff(dbWorkspace);
+        // A Flowlet's state and bindings stay as stored (database.flowlet).
+        keepFlowletViews(views, d.views);
         const offView = addedOffViews(instanceOff, d.views, views) ?? addedOffFields(instanceOff, d.fields, fields);
         if (offView) throw moduleOffError(offView);
         const workspaceOffView = addedOffViews(workspaceOff, d.views, views) ?? addedOffFields(workspaceOff, d.fields, fields);
@@ -4137,6 +4149,14 @@ async function runCommand(
         break;
       case "dashboard.save":
         result = await saveDashboard(await write(), b.tiles);
+        break;
+      // The state or the data sources of a Flowlet's tile and of a database
+      // view "Flowlet" (#1318, modules/shared/flowlet-surfaces.ts).
+      case "dashboard.flowlet":
+        result = await saveFlowletTile(await write(), b);
+        break;
+      case "database.flowlet":
+        result = await saveFlowletView(await write(), b);
         break;
       // Notebooks: sheets, their order and paper, PDF import (modules/notebooks/notebook.ts).
       case "notebook.paper":
@@ -5914,7 +5934,8 @@ import { useFile } from "@/modules/files/file-links";
 import { mediaToPage, mediaToRecord } from "@/modules/databases/media-reuse";
 import { mergeFiles } from "@/modules/whiteboards/file-duplicates";
 import { emptyTrash, purgeTemplate, purgeTrashedPage, restoreTrashedPage, trashDays } from "@/modules/documents/trash";
-import { saveDashboard } from "@/modules/home/dashboard";
+import { saveDashboard, saveFlowletTile } from "@/modules/home/dashboard";
+import { keepFlowletViews, saveFlowletView } from "@/modules/flowlets/flowlet-view";
 import { notebookArchive, notebookCommand } from "@/modules/notebooks/notebook";
 import { discardTemplateDraft, openTemplateDraft, replaceTemplateContent, requireEditableTemplate } from "@/modules/templates/template-drafts";
 import { deleteSticker, deleteTemplate, insertSticker, listStickers, listTemplates, notebookPictures, renameSticker, saveSticker, updateTemplate } from "@/modules/notebooks/notebook-library";

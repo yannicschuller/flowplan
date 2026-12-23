@@ -4,7 +4,10 @@
 // libvips thread per picture instead of one per core – the pictures drawn
 // here are single ones of a request, and fewer threads leave less memory
 // spread over the allocator's arenas. Null without sharp (a build that
-// left it out); callers then do without.
+// left it out); callers then do without. Texts in SVG pictures get the
+// fonts Flowplan ships (modules/platform/svg-fonts.ts).
+import { setUpSvgFonts } from "./svg-fonts";
+
 type Sharp = (typeof import("sharp"))["default"];
 let loaded: Promise<Sharp | null> | null = null;
 
@@ -26,5 +29,6 @@ async function loadSharp() {
   return sharp;
 }
 export function sharpModule(): Promise<Sharp | null> {
+  if (!loaded) setUpSvgFonts();
   return (loaded ??= loadSharp());
 }

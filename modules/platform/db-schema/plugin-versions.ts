@@ -10,4 +10,8 @@ export const pluginVersionsTable = pgTable("plugin_versions", {
   size: bigint({ mode: "number" }).notNull().default(sql`0`),
   created_by: text(),
   created_at: bigint({ mode: "number" }).notNull(),
+  draft_by: text(),
+  note: text().notNull().default(sql`''`),
+  source: text().notNull().default(sql`'upload'`),
+  signature: text(),
 }, (t) => [primaryKey({ columns: [t.plugin_id, t.hash] })]);

@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Schneller: Seiten öffnen in großen Instanzen schneller, Fortschritt und Rollups rechnen in großen Datenbanken ein Vielfaches schneller, Relationen laden etwa halb so viele Daten, das Kalender-Widget liest nur noch die Einträge seiner Tage.",
-  "en": "Faster: pages open faster in large instances, progress and rollups compute many times faster in large databases, relations load about half as much data, and the calendar widget reads only the entries of its days.",
-  "issues": []
-}

@@ -5,7 +5,8 @@
 // answer instead of applying the change a second time.
 //
 // - The key is reserved under the principal: a session's person ("u:"), an
-//   API token ("t:") or a mobile app installation ("d:"); keys of one never
+//   API token ("t:"), a mobile app installation ("d:") or a display
+//   ("display:"); keys of one never
 //   match another's.
 // - The same key with the same request (method, path and a SHA-256 of the
 //   body) answers with the stored status and body plus
@@ -29,6 +30,7 @@ import { z } from "zod";
 import type { CommandRunner } from "./command-runner";
 import { changes, orm } from "./orm";
 import { apiTokensTable } from "./db-schema/api-tokens";
+import { displaysTable } from "./db-schema/displays";
 import { idempotencyKeysTable } from "./db-schema/idempotency-keys";
 import { mobileDevicesTable } from "./db-schema/mobile-devices";
 import { sessionsTable } from "./db-schema/sessions";
@@ -76,15 +78,22 @@ export function containsSecret(value: Awaited<ReturnType<CommandRunner>>, depth 
   return Object.entries(value).some(([name, item]) => (SECRET_NAME.test(name) && item != null && item !== "") || containsSecret(item, depth + 1));
 }
 
-type Principal = { scope: string; userId: string };
+// userId: whose keys go with an account; null for a display (no person).
+type Principal = { scope: string; userId: string | null };
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
 
+// A paired display (#1473, modules/displays/tokens.ts).
+const DISPLAY_COOKIE = "flowplan-display";
+async function displayPrincipal(tokenHash: string): Promise<Principal | null> {
+  const [display] = await orm.select({ id: displaysTable.id }).from(displaysTable).where(eq(displaysTable.token_hash, tokenHash)).limit(1);
+  return display ? { scope: `display:${display.id}`, userId: null } : null;
+}
 // Who the key belongs to, from the request's own credentials (the handler
 // still authenticates; null means it will refuse, so no key is reserved).
 export async function idempotencyPrincipal(req: Request): Promise<Principal | null> {
   const authorization = req.headers.get("authorization");
   if (authorization?.startsWith("Bearer ")) {
-    const match = authorization.match(/^Bearer\s+(fpd?_[A-Za-z0-9_-]{20,80})$/);
+    const match = authorization.match(/^Bearer\s+(fp[dt]?_[A-Za-z0-9_-]{20,80})$/);
     if (!match) return null;
     const tokenHash = sha256(match[1]);
     if (match[1].startsWith("fpd_")) {
@@ -95,6 +104,7 @@ export async function idempotencyPrincipal(req: Request): Promise<Principal | nu
         .limit(1);
       return device ? { scope: `d:${device.id}`, userId: device.user_id } : null;
     }
+    if (match[1].startsWith("fpt_")) return await displayPrincipal(tokenHash);
     const [token] = await orm
       .select({ id: apiTokensTable.id, user_id: apiTokensTable.user_id })
       .from(apiTokensTable)
@@ -104,6 +114,8 @@ export async function idempotencyPrincipal(req: Request): Promise<Principal | nu
   }
   for (const part of (req.headers.get("cookie") || "").split(";")) {
     const [name, ...value] = part.trim().split("=");
+    // A display in a browser (its cookie only goes to /api/display).
+    if (name === DISPLAY_COOKIE && new URL(req.url).pathname.startsWith("/api/display/")) return await displayPrincipal(sha256(value.join("=")));
     if (name !== cookieName) continue;
     let token: string;
     try {
@@ -238,7 +250,7 @@ type Row = {
   created_at: number;
 };
 // Reserves the key ('processing'); 0 when it is taken already.
-const reserve = async (scope: string, key: string, userId: string, hash: string, now: number) =>
+const reserve = async (scope: string, key: string, userId: string | null, hash: string, now: number) =>
   await changes(
     orm
       .insert(idempotencyKeysTable)

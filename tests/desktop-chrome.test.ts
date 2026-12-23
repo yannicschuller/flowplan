@@ -8,7 +8,7 @@ import { shellSource } from "./helpers/shell-source";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { optInDesktopChrome } from "../modules/ui/desktop-chrome";
-import { parseMeetingHash, parseMeetingJoinHash } from "../modules/calls/meeting-rules";
+import { parseMeetingHash, parseMeetingJoinHash } from "../modules/shared/meeting-rules";
 import { stepOf } from "../modules/settings-kit/navigation-place";
 
 const read = (path: string) => readFileSync(join(import.meta.dirname, "..", path), "utf8");

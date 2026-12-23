@@ -458,7 +458,8 @@ Field = TypedDict("Field", {
 View = TypedDict("View", {
     "id": Required[str],
     "name": Required[str],
-    "type": Required[Literal["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study", "checklist"]],
+    "type": Required[Literal["table", "board", "calendar", "gallery", "list", "timeline", "form", "chart", "feed", "sprint", "study", "checklist", "flowlet"]],
+    "flowlet": dict[str, Any],
     "chart": dict[str, Any],
     "checklist": dict[str, Any],
     "study": dict[str, Any],
@@ -590,6 +591,7 @@ PageData = TypedDict("PageData", {
     "rowsDelta": dict[str, Any],  # Only with `rowsSince`, instead of `rows`: the records changed or added since the cursor (slim), and the IDs of those removed – deleted, moved away or no longer visible to you.
     "rowsPaged": dict[str, Any],  # Only with `rows=window`, for a database above the threshold (10,000 records you can see): `rows` is empty – load windows with GET /api/pages/{pageId}/rows. `total`: the records you can see.
     "related": dict[str, list["Row"]],  # Rows of related databases by page ID
+    "relatedCreate": list[str],  # Since 0.16.0 (#1517): databases the relation properties point to in which the caller may create a record from its title (`row.create`)
     "files": list["FileInfo"],
     "whiteboard": dict[str, Any],
     "locked": dict[str, Any],  # Present when a journal PIN hides the content
@@ -3352,7 +3354,7 @@ CommandCalendarFeedRevokeResult = TypedDict("CommandCalendarFeedRevokeResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Replace the tiles of a dashboard page. Needs editor rights on the page. Each tile has an `id`, a `type` (view, number, chart, journal, tasks, recent, text), a `size` (small, medium, large, full) and the settings of its type; the order of the list is the order on the page.
+# Replace the tiles of a dashboard page. Needs editor rights on the page. Each tile has an `id`, a `type` (view, number, chart, journal, tasks, recent, text, flowlet), a `size` (small, medium, large, full) and the settings of its type; the order of the list is the order on the page. A `flowlet` tile names `pluginId`, `blockType` and `label`; the `data` and `bindings` of one that is there already are kept (`dashboard.flowlet` changes them).
 CommandDashboardSave = TypedDict("CommandDashboardSave", {
     "action": Required[Literal["dashboard.save"]],
     "pageId": Required[str],
@@ -3361,6 +3363,32 @@ CommandDashboardSave = TypedDict("CommandDashboardSave", {
 
 CommandDashboardSaveResult = TypedDict("CommandDashboardSaveResult", {
     "tiles": Required[list[dict[str, Any]]],
+}, total=False)
+
+# Save the state or the data sources of a Flowlet's tile. Since 0.16.0. Needs editor rights on the dashboard. `data` is the block's state as JSON text (at most 16 KB), `bindings` its data sources; at least one of them.
+CommandDashboardFlowlet = TypedDict("CommandDashboardFlowlet", {
+    "action": Required[Literal["dashboard.flowlet"]],
+    "pageId": Required[str],
+    "tileId": Required[str],
+    "data": str,
+    "bindings": str,
+}, total=False)
+
+CommandDashboardFlowletResult = TypedDict("CommandDashboardFlowletResult", {
+    "ok": Required[Literal[True]],
+}, total=False)
+
+# Save the state or the data sources of a view of the type flowlet. Since 0.16.0. Needs editor rights on the database. Does not count the database's `version` on. The first data source is always the view itself; `bindings` keeps which property is which. `database.update` never changes `data` and `bindings` of a view that shows the same Flowlet already.
+CommandDatabaseFlowlet = TypedDict("CommandDatabaseFlowlet", {
+    "action": Required[Literal["database.flowlet"]],
+    "pageId": Required[str],
+    "viewId": Required[str],
+    "data": str,
+    "bindings": str,
+}, total=False)
+
+CommandDatabaseFlowletResult = TypedDict("CommandDatabaseFlowletResult", {
+    "ok": Required[Literal[True]],
 }, total=False)
 
 # Add sheets to a notebook page. Needs editor rights. Adds `count` (default 1) empty sheets after the sheet `after` (null or missing: at the end; `at` = start: before the first sheet), optionally with their own `paper` (template blank, lined-college, lined-wide, grid, dotted, cornell, music; size a4, letter, a5, b5, square, widescreen or custom – custom with `custom: {width, height}` in points, 72–2880, upright; orientation portrait or landscape; color light, cream, gray, blue, green or dark). The ink of a sheet is read and written with GET/POST /api/pages/{id}/ink?surface={sheetId}. Other notebook actions: notebook.sheet.duplicate {sheetId}, notebook.sheet.delete {sheetId}, notebook.sheet.move {order}, notebook.sheet.paper {sheetIds, paper|null}, notebook.paper {paper, all?}, notebook.import {fileId (a PDF attached to the page), pages: [{width, height}] (at most 500), after? or at = start, replaceEmpty?, outline?: [{title, level, page, y?}] (the PDF's outline, at most 1000 items, joins the table of contents on the sheets made from its pages)} – each PDF page becomes a sheet with that page as background; notebook.attach {fileId (a PDF attached to the page)} keeps the PDF whole as an attachment beside the sheets (moved to the end when attached again, at most 50), notebook.detach {fileId} takes it off the list (the file stays). Organising: notebook.sheet.meta {sheetIds, title? (one sheet), bookmark?}, notebook.sheet.links {sheetId, links: [{id, x, y, w, h, label?, target: {sheet} | {page}}]}, notebook.sheet.tapes {sheetId, tapes: [{id, x, y, w, h, color?}]} (tape strips covering parts of the sheet, at most 200; color blue, yellow, green, pink or grey; whether one is revealed is each viewer's own), notebook.outline {outline: [{id, sheet, title, level 0–2, y?}]} (the table of contents), notebook.outline.add {sheetId, title, level?, y?}, notebook.sheets.duplicate {sheetIds}, notebook.sheets.delete {sheetIds} (into the notebook's trash, kept 30 days; answers `trashed`), notebook.trash.restore {trashIds}, notebook.sheets.transfer {sheetIds, targetPageId, mode copy|move, after? or at = start} (editor rights on the target, and on the source to move). All answer with the notebook's paper, sheets (with title, bookmark, links, tapes where set), outline and attachments ([{id, name}]).
@@ -3829,7 +3857,7 @@ CommandChatReceiptsResult = TypedDict("CommandChatReceiptsResult", {
     "receipts": Required[bool],
 }, total=False)
 
-# Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). Returns the meeting as `GET /api/scheduling/meeting` shows it.
+# Plan a meeting. A meeting at `start` (local time `YYYY-MM-DDTHH:MM`) in `timeZone` (IANA) for `duration` minutes, optionally a series (`rule`: `freq` daily/weekly/monthly/yearly, `interval`, `until` or `count`, `exclude`). `members`: user ids of full members of the workspace; `emails`: addresses without an account (needs SMTP, 400 otherwise) – they answer through a signed link in their mail and are kept only while the meeting exists and at most 30 days after its end. Everyone invited gets a notification (kind `meeting`) and an e-mail with an iCalendar file (`METHOD:REQUEST`, the meeting's UID, `SEQUENCE`). `spaceId`: the agenda and minutes page is made there from a template (you need edit rights; a series gets a series page and each occurrence its own page once it starts or is opened). `poll`: 2–20 proposed local times instead of one – the meeting waits for the vote (`scheduling.vote`, `scheduling.decide`). `calendar`: a calendar view the meeting was planned in – a record for it is added there. `guestLink`: create a guest link right away (also done when addresses are invited and guest links are on). `remindMin`: the reminder before each start (default 10, 0: none). `room`: a meeting room for its times (since 0.16.0, `GET /api/rooms`; 409 when it is taken, as `POST /api/rooms/booking`). Returns the meeting as `GET /api/scheduling/meeting` shows it.
 CommandSchedulingCreate = TypedDict("CommandSchedulingCreate", {
     "action": Required[Literal["scheduling.create"]],
     "workspaceId": Required[str],
@@ -3846,16 +3874,18 @@ CommandSchedulingCreate = TypedDict("CommandSchedulingCreate", {
     "poll": list[str],
     "calendar": dict[str, Any],
     "guestLink": bool,
+    "room": Optional[dict[str, Any]],
 }, total=False)
 
 CommandSchedulingCreateResult = TypedDict("CommandSchedulingCreateResult", {
     "id": Required[str],
 }, total=False)
 
-# Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working.
+# Change a meeting. Organiser and moderators (who may edit the meeting's space; without a space the workspace's owners and editors). A new time, title or agenda sends everyone an update (`SEQUENCE` + 1, same UID); a new time asks everyone to answer again. `members` and `emails` replace the lists: new people are invited, removed ones get a cancellation (`METHOD:CANCEL`) and removed addresses are deleted – their links stop working. `room` (since 0.16.0): another meeting room, null gives it back; left out, the booking follows a new time – 409 when the room is taken then.
 CommandSchedulingUpdate = TypedDict("CommandSchedulingUpdate", {
     "action": Required[Literal["scheduling.update"]],
     "meetingId": Required[str],
+    "room": Optional[dict[str, Any]],
     "title": str,
     "agenda": str,
     "start": str,
@@ -4076,7 +4106,7 @@ CommandChatWebhookRevokeResult = TypedDict("CommandChatWebhookRevokeResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileSidebarLayout", "CommandProfileSidebarLayoutState", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileSidebarLayout", "CommandProfileSidebarLayoutState", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -4122,6 +4152,21 @@ ChatTypingQuery = TypedDict("ChatTypingQuery", {
 
 ChatScheduledQuery = TypedDict("ChatScheduledQuery", {
     "channel": Required[str],  # Conversation ID
+}, total=False)
+
+RoomsQuery = TypedDict("RoomsQuery", {
+    "workspace": Required[str],  # Workspace ID
+}, total=False)
+
+RoomDayQuery = TypedDict("RoomDayQuery", {
+    "workspace": Required[str],  # Workspace ID
+    "from": Required[int],  # Start (epoch ms)
+    "to": Required[int],  # End (epoch ms)
+}, total=False)
+
+RecordRoomQuery = TypedDict("RecordRoomQuery", {
+    "page": Required[str],  # Database ID
+    "row": Required[str],  # Record ID
 }, total=False)
 
 SchedulingMeetingsQuery = TypedDict("SchedulingMeetingsQuery", {
@@ -4775,13 +4820,13 @@ ImportTemplateForm = TypedDict("ImportTemplateForm", {
 }, total=False)
 
 MarketplaceDraftQuery = TypedDict("MarketplaceDraftQuery", {
-    "kind": Required[Literal["document", "database", "workflow", "whiteboard", "appearance", "link-rules"]],  # What to publish
+    "kind": Required[Literal["document", "database", "workflow", "whiteboard", "appearance", "link-rules", "theme", "flowlet"]],  # What to publish
     "workspace": Required[str],  # Workspace ID
     "id": str,  # Template, workflow page or whiteboard template (not for appearance and link-rules)
 }, total=False)
 
 MarketplacePackageForm = TypedDict("MarketplacePackageForm", {
-    "kind": Required[Literal["document", "database", "workflow", "whiteboard", "appearance", "link-rules"]],
+    "kind": Required[Literal["document", "database", "workflow", "whiteboard", "appearance", "link-rules", "theme", "flowlet"]],
     "workspaceId": Required[str],
     "id": str,
     "meta": Required[str],
@@ -4840,6 +4885,11 @@ UploadFlowletForm = TypedDict("UploadFlowletForm", {
     "workspaceId": Required[str],
     "flowletId": str,
     "file": Required[FormFile],
+}, total=False)
+
+FlowletSnapshotsQuery = TypedDict("FlowletSnapshotsQuery", {
+    "page": Required[str],  # Page ID (of a record: its database)
+    "row": str,  # Record whose document has the blocks
 }, total=False)
 
 QueryPluginDatabaseQuery = TypedDict("QueryPluginDatabaseQuery", {
@@ -4921,6 +4971,10 @@ WorkflowStartInfoQuery = TypedDict("WorkflowStartInfoQuery", {
 
 MyWorkflowApprovalsQuery = TypedDict("MyWorkflowApprovalsQuery", {
     "workspaceId": str,  # Only this workspace
+}, total=False)
+
+DisplayMediaQuery = TypedDict("DisplayMediaQuery", {
+    "w": Literal[480, 960, 1920, 3840],  # Width
 }, total=False)
 
 # ---- Client ----
@@ -5097,6 +5151,30 @@ class FlowplanClient:
     def chat_scheduled(self, query: "ChatScheduledQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Your chat messages sent later — Your messages waiting in a conversation (`chat.schedule`), the next first. Answered with `Cache-Control: no-store`. (GET /api/chat/scheduled)"""
         return self._json("GET", "/api/chat/scheduled", query=dict(query) if query else None, headers=headers)
+
+    def rooms(self, query: "RoomsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Meeting rooms a workspace may book — Since 0.16.0. Name, capacity, equipment, building and floor. Full members only. Answered with `Cache-Control: no-store`. (GET /api/rooms)"""
+        return self._json("GET", "/api/rooms", query=dict(query) if query else None, headers=headers)
+
+    def room_day(self, query: "RoomDayQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """When the rooms are taken — Since 0.16.0. Taken times (epoch ms) per room, never who has it or what for; at most two days. Answered with `Cache-Control: no-store`. (GET /api/rooms/day)"""
+        return self._json("GET", "/api/rooms/day", query=dict(query) if query else None, headers=headers)
+
+    def rooms_available(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Which rooms are free for an event — Since 0.16.0. Changes nothing. For times (`start` local, `timeZone`, `duration` minutes, optional `rule`; `meetingId`: that meeting's own times do not count) or a calendar's record (`pageId`, `rowId`, `viewId`, `timeZone`). Per room `times`, how many are `taken` within a year, and the first taken blocks. (POST /api/rooms/available)"""
+        return self._json("POST", "/api/rooms/available", json_body=body, headers=headers)
+
+    def record_room(self, query: "RecordRoomQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The meeting room of a calendar's record — Since 0.16.0. `room` or null; `meetingId` when the record belongs to a scheduled meeting, whose room it shows. Answered with `Cache-Control: no-store`. (GET /api/rooms/booking)"""
+        return self._json("GET", "/api/rooms/booking", query=dict(query) if query else None, headers=headers)
+
+    def book_record_room(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Book a meeting room for a calendar's record — Since 0.16.0. `room: null` gives it back. The booking follows the record's date, repeating entries included. 409 `conflict` when somebody else has the room then; `skipTaken` books a series' free times only. `show`: title and organizer on the room's display, only the organizer may switch it on. (POST /api/rooms/booking)"""
+        return self._json("POST", "/api/rooms/booking", json_body=body, headers=headers)
+
+    def room_check_in(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Check in to a booked room — Since 0.16.0. `id`: `room.checkin.id` of the meeting or record, from 10 minutes before the start. 409 `not_now` otherwise. (POST /api/rooms/checkin)"""
+        return self._json("POST", "/api/rooms/checkin", json_body=body, headers=headers)
 
     def scheduling_meetings(self, query: "SchedulingMeetingsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Scheduled meetings of a workspace — The meetings you organise, are invited to or moderate, one item per occurrence in [`from`, `to`) (epoch ms, at most 400 days), and polls still running. Full members only. Answered with `Cache-Control: no-store`. (GET /api/scheduling/meetings)"""
@@ -5779,7 +5857,7 @@ class FlowplanClient:
         return self._json("POST", "/api/templates/import", form=dict(form), headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def marketplace_draft(self, query: "MarketplaceDraftQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """What a marketplace package would carry — Defaults for the publish dialog (title, category, minVersion) and notes on what stays on this instance. Checked like building the package: own document and database templates (creator or owner), workflows (editors), own whiteboard templates, the appearance and the link rules (owners); never guests. 404 when the marketplace is switched off (`FLOWPLAN_MARKETPLACE_URL=off` or Administration). (GET /api/marketplace/draft)"""
+        """What a marketplace package would carry — Defaults for the publish dialog (title, category, minVersion) and notes on what stays on this instance. Checked like building the package: own document and database templates (creator or owner), workflows (editors), own whiteboard templates, the appearance and the link rules (owners), Flowlets (whoever manages them); never guests. 404 when the marketplace is switched off (`FLOWPLAN_MARKETPLACE_URL=off` or Administration). (GET /api/marketplace/draft)"""
         return self._json("GET", "/api/marketplace/draft", query=dict(query) if query else None, headers=headers)
 
     def marketplace_package(self, form: "MarketplacePackageForm", headers: Optional[dict[str, str]] = None) -> bytes:
@@ -5791,7 +5869,7 @@ class FlowplanClient:
         return self._json("POST", "/api/marketplace/check", form=dict(form), headers=headers)
 
     def marketplace_import(self, form: "MarketplaceImportForm", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Check or import a marketplace package — Every check runs again here (size ≤ 25 MB, ZIP safety, template.json, the kind's schema). `preview=1` only answers what would be created (for workflows: nodes, external hosts, AI and e-mail steps). Otherwise imported with the kind's own import: templates and whiteboard templates (editors; `spaceId`, `private`), a workflow as a paused draft on a new page (`spaceId` required, `parentId`), the appearance (replaces the current one) and link rules (owners). (POST /api/marketplace/import)"""
+        """Check or import a marketplace package — Every check runs again here (size ≤ 25 MB, ZIP safety, template.json, the kind's schema). `preview=1` only answers what would be created (for workflows: nodes, external hosts, AI and e-mail steps). Otherwise imported with the kind's own import: templates and whiteboard templates (editors; `spaceId`, `private`), a workflow as a paused draft on a new page (`spaceId` required, `parentId`), the appearance (replaces the current one) and link rules (owners). A Flowlet only with the marketplace's signature (`FLOWPLAN_MARKETPLACE_KEYS`): 403 without one that fits the files, address, version and publisher, 409 when that or a newer version is installed; answers `flowletId`, `updated` and `active` (an update waits for `flowlet.activate`). (POST /api/marketplace/import)"""
         return self._json("POST", "/api/marketplace/import", form=dict(form), headers=headers)
 
     def export_template(self, template_id: str, query: "ExportTemplateQuery", headers: Optional[dict[str, str]] = None) -> bytes:
@@ -5886,9 +5964,25 @@ class FlowplanClient:
         """Upload a Flowlet bundle (a ZIP) — Workspace owners and members of a group with the permission `flowlets.create`. A ZIP of at most 5 MB with `flowplan-plugin.json` (`manifestVersion: 2`) and the files it serves (at most 200 files, 2 MB each, 10 MB unpacked, known types only). Without `flowletId` a new Flowlet whose version is active at once; with it a new version, activated with `flowlet.activate`. Versions are immutable and named by the SHA-256 of their files. (POST /api/flowlets)"""
         return self._json("POST", "/api/flowlets", form=dict(form), headers=headers)
 
+    def flowlet_snapshots(self, query: "FlowletSnapshotsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Still pictures of a page's Flowlets — What published pages, exports and print show in place of each Flowlet's block: when it was taken and its HTML. For whoever may read the page (with `row`: the record). (GET /api/flowlets/snapshots)"""
+        return self._json("GET", "/api/flowlets/snapshots", query=dict(query) if query else None, headers=headers)
+
+    def save_flowlet_snapshot(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Store or remove the still picture of a Flowlet's block — In the browser only (API tokens are refused), by someone who may edit the page, after the notice that visitors will see it. Needs the approved grant `snapshot`. `snapshot`: `{ parts: [...] }` of at most 100 KB (`text`, `heading`, `list`, `table`, `bars`, `image` as a PNG, JPEG or WebP data URI), or null to remove it. (POST /api/flowlets/snapshot)"""
+        return self._json("POST", "/api/flowlets/snapshot", json_body=body, headers=headers)
+
     def flowlet_records(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. (POST /api/flowlets/records)"""
+        """A Flowlet's record request — What a Flowlet's frame asks for through its block: `query`, `update` or `create` (never delete) in the database bound to a data source, with the caller's own rights and only the mapped properties. Needs the approved grant `records.read`, `records.update` or `records.create` of the active version. Host: `pageId`, or `workspaceId` on the start page. A binding with a `view` applies its filter and sort; `view` in a query is what the reader searches and filters by in that view (`search`, `searchIn`, `filters`). (POST /api/flowlets/records)"""
         return self._json("POST", "/api/flowlets/records", json_body=body, headers=headers)
+
+    def flowlet_event(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Report a Flowlet's event to workflows — What a Flowlet's frame sends with `flowlet.emit`: an event its manifest declares, with values of the declared types (at most 10 KB). Starts the active workflows with the trigger `trigger.flowlet.event` on it. Needs the approved grant `workflow.trigger` of the active version and edit rights on the host page (`pageId`) or, on the start page, in the workspace (`workspaceId`); never guests or encrypted spaces. At most 10 per minute, person, Flowlet and page. (POST /api/flowlets/events)"""
+        return self._json("POST", "/api/flowlets/events", json_body=body, headers=headers)
+
+    def flowlet_live(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Live messages of a Flowlet's block — Since 0.16.0. Only signed in in the browser (API tokens are refused with 403). `join` and `leave` say that a frame shows the block `block` of the page, `send` passes `data` (at most 2 KB of JSON, 10 per second) to the others who have the same block open and may read the page. Nothing is stored. Needs the approved grant `live`; not in end-to-end encrypted spaces. (POST /api/flowlets/live)"""
+        return self._json("POST", "/api/flowlets/live", json_body=body, headers=headers)
 
     def query_plugin_database(self, plugin_id: str, query: "QueryPluginDatabaseQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Records of a database a plugin was granted — What a plugin frame's `query` message returns: at most `limit` (default 50, max 200) records with the caller's own rights – hidden records and properties stay hidden. (GET /api/plugins/{pluginId}/query)"""
@@ -6077,6 +6171,62 @@ class FlowplanClient:
     def decide_workflow_approval(self, approval_id: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Approve or reject (signed in only) — A person's decision: refused for every API token (403) and not offered over MCP. The first decision wins (409 afterwards). (POST /api/workflow-approvals/{approvalId})"""
         return self._json("POST", "/api/workflow-approvals/" + _p(approval_id), json_body=body, headers=headers)
+
+    def display_pair(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Ask for a pairing code — Since 0.16.0. 403 `displays_off` while displays are switched off; 10 per address and hour. (POST /api/display/pair)"""
+        return self._json("POST", "/api/display/pair", json_body=body, headers=headers)
+
+    def display_pair_poll(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Wait for the token (POST /api/display/pair/poll)"""
+        return self._json("POST", "/api/display/pair/poll", json_body=body, headers=headers)
+
+    def display_sign_out(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The display signs itself out (DELETE /api/display/token)"""
+        return self._json("DELETE", "/api/display/token", headers=headers)
+
+    def display_state(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """What the display shows now — Since 0.16.0. `ETag`/304. (GET /api/display/state)"""
+        return self._json("GET", "/api/display/state", headers=headers)
+
+    def display_events(self, headers: Optional[dict[str, str]] = None) -> bytes:
+        """Server-sent events: read again (GET /api/display/events)"""
+        return self._bytes("GET", "/api/display/events", headers=headers)
+
+    def display_heartbeat(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """A sign of life, once a minute (POST /api/display/heartbeat)"""
+        return self._json("POST", "/api/display/heartbeat", json_body=body, headers=headers)
+
+    def display_content(self, id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The render model of a playlist item (GET /api/display/content/{id})"""
+        return self._json("GET", "/api/display/content/" + _p(id), headers=headers)
+
+    def display_media(self, id: str, query: Optional["DisplayMediaQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
+        """A picture a model names (GET /api/display/media/{id})"""
+        return self._bytes("GET", "/api/display/media/" + _p(id), query=dict(query) if query else None, headers=headers)
+
+    def display_room_action(self, action: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
+        """Book, check in, extend or end — Needs an `Idempotency-Key`. 409 carries the fresh `state`. (POST /api/display/room/{action})"""
+        return self._json("POST", "/api/display/room/" + _p(action), json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
+
+    def display_call(self, action: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """The room in its booking's call — `join` answers with a media token (428 `consent` while the call is recorded), `token` with a new one; `alive` every 15 s (410 `ended`: leave). (POST /api/display/call/{action})"""
+        return self._json("POST", "/api/display/call/" + _p(action), json_body=body, headers=headers)
+
+    def display_share_stop(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """End the laptop screen on the display (POST /api/display/share/stop)"""
+        return self._json("POST", "/api/display/share/stop", json_body=body, headers=headers)
+
+    def display_slide(self, id: str, index: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """A slide of the running presentation — Since 0.16.0. `ETag`/304; 410 `ended`. (GET /api/display/present/{id}/slides/{index})"""
+        return self._json("GET", "/api/display/present/" + _p(id) + "/slides/" + _p(index), headers=headers)
+
+    def display_present_move(self, id: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Go to a slide from the display's remote (POST /api/display/present/{id})"""
+        return self._json("POST", "/api/display/present/" + _p(id), json_body=body, headers=headers)
+
+    def display_notes(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Live notes of the running booking — Since 0.16.0. `ETag`/304; 404 `no_notes`. Never the transcript. (GET /api/display/notes)"""
+        return self._json("GET", "/api/display/notes", headers=headers)
 
     def device_calendar_sync(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Bring a calendar of a phone or Mac into a database — Since 0.16.0. For the apps (device token `fpd_…`) and the desktop app (its session); a write token works too. One calendar of one device per request with the events of `range` (at most 5000; split a longer list by range). The first sync of a device and calendar makes the calendar database "<title> (<deviceName>)" in the caller's first private space of the workspace; later ones update its records by `uid` and remove those whose uid is missing – only those that start within `range` (split a long list into adjacent parts `[start, end)`, each with the events starting in it). The device keeps title, date, end, location, notes and URL of those records (read-only in Flowplan, 409 on a change). 410 once the calendar was disconnected in Flowplan or its database deleted, until a request with `restart: true` connects it again (a new database). 60 requests per person and minute, 1200 per hour; the body at most 12 MB. (POST /api/device-calendars/sync)"""

@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Datenbanken mit einer URL-Eigenschaft: „⋯ → Links prüfen …“ zeigt für die aktuelle Ansicht, welche Links noch funktionieren, umgezogen oder defekt sind. Neue Adressen übernimmst du einzeln oder alle auf einmal, das Ergebnis und das Datum lassen sich in Eigenschaften schreiben.",
-  "en": "Databases with a URL property: “⋯ → Check links …” shows for the current view which links still work, have moved or are broken. New addresses are taken over one by one or all at once, and the result and the date can be written into properties.",
-  "issues": [1176]
-}

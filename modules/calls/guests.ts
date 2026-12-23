@@ -41,7 +41,7 @@ import { guestKey, readToken, signToken, validGuestKey } from "./tokens";
 import { meetingRow, requireMeeting, type MeetingRow } from "./meeting-read";
 // Registers the live nudge of a new notification (flowplanNotificationHook), which the guest notices need.
 import "@/modules/workspaces/workspace-live";
-import { GUEST_NAME_MAX, meetingHash } from "./meeting-rules";
+import { GUEST_NAME_MAX, meetingHash } from "@/modules/shared/meeting-rules";
 
 // Where a guest came in: a meeting's guest link, or the link of a running
 // call (#974) – sched_guests.meeting_id or .link_id.

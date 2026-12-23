@@ -11,6 +11,8 @@ import * as typst from "@/app/typst/[file]/route"
 import * as occt from "@/app/occt/[file]/route"
 import * as locale from "@/app/i18n/[locale]/route"
 import * as part from "@/app/i18n/[locale]/[part]/route"
+import * as display from "@/app/display/route"
+import * as displayTexts from "@/app/display/texts/[locale]/route"
 import manifest from "@/app/manifest"
 import sitemap from "@/app/sitemap"
 import robots from "@/app/robots"
@@ -39,6 +41,8 @@ const resources = apiRoutes([
   ["pdfjs/[...path]", pdf],
   ["typst/[file]", typst],
   ["occt/[file]", occt],
+  ["display", display],
+  ["display/texts/[locale]", displayTexts],
   ["i18n/[locale]", locale],
   ["i18n/[locale]/[part]", part],
   [

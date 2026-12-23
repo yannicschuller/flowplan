@@ -604,7 +604,7 @@
   {"from":"modules/files/ui/media-reuse.css","selector":".media-picker-pick","to":["modules/files/ui/media-picker.tsx"],"properties":["display","flex-direction","gap","width","min-width","padding","text-align"]},
   {"from":"modules/files/ui/media-reuse.css","selector":".media-picker-query","to":["modules/files/ui/media-picker.tsx"],"properties":["flex","min-width","display","align-items","gap"]},
   {"from":"modules/files/ui/media-reuse.css","selector":".media-picker-thumb","to":["modules/files/ui/media-picker.tsx"],"properties":["display","align-items","justify-content","aspect-ratio","background","color","overflow"]},
-  {"from":"modules/scheduling/ui/scheduling-wizards.css","selector":".mw-card","to":["modules/calendar/ui/calendar-wizard.tsx","modules/scheduling/ui/meeting-wizard.tsx"],"properties":["display","gap","background","min-width"]},
+  {"from":"modules/calendar/ui/scheduling-wizards.css","selector":".mw-card","to":["modules/calendar/ui/calendar-wizard.tsx","modules/scheduling/ui/meeting-wizard.tsx"],"properties":["display","gap","background","min-width"]},
   {"from":"modules/workflows/ui/workflow.css","selector":".link-button","to":["modules/calls/ui/call-history-views.tsx","modules/chat/ui/chat-message.tsx","modules/workflows/ui/dialogs.tsx"],"properties":["text-decoration"]},
   {"from":"app/checklist-view.css","selector":".checklist-done-toggle","to":["modules/publishing/ui/public-views.tsx","modules/screens/ui/database-checklist.tsx"],"properties":["align-items","gap","min-height","padding"]},
   {"from":"app/checklist-view.css","selector":".public-checklist-group","to":["modules/publishing/ui/public-views.tsx"],"properties":["padding","border-bottom","font-weight"]},

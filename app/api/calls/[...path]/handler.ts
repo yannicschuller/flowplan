@@ -395,6 +395,10 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
         const b = callBody.parse(body);
         return Response.json(await media.muteAll(user, b.call, b.client), noStore);
       }
+      case "mute-room": {
+        const b = callBody.extend({ user: z.string() }).parse(body);
+        return Response.json(await media.muteRoom(user, b.call, b.client, b.user), noStore);
+      }
       case "lower-hands": {
         const b = callBody.parse(body);
         return Response.json(await media.lowerHands(user, b.call, b.client), noStore);

@@ -1,3 +1,4 @@
+import type { BoardFlowlet } from "@/modules/shared/flowlet-surfaces";
 import type { RelationGraphSpec } from "./relation-graph-schema";
 import type { MarkerKind, TimelineData } from "@/modules/document-model/whiteboard-diagram-model-types";
 
@@ -223,6 +224,11 @@ export type WhiteboardItem = {
   // embed without src, #455) shows `url` with the page's preview.
   url?: string;
   page?: number;
+  // A Flowlet's frame (#1318, modules/shared/flowlet-surfaces.ts): an embed without
+  // src and url; its data sources and its state are JSON texts of their own.
+  flowlet?: BoardFlowlet;
+  flowletBindings?: string;
+  flowletData?: string;
   // PDFs (#455, modules/whiteboards/whiteboard-pdf-pages.ts): the pages the element shows
   // (absent: all), and whether the PDF's annotations stay hidden on it.
   pages?: number[];

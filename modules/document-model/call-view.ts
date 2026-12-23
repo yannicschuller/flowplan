@@ -19,6 +19,8 @@ export type CallExtrasView = {
   coModerators: string[];
   polls: PollView[];
   pageShare: PageShareView | null;
+  // "Send to a display" (#1518): this call can go to one.
+  displays: boolean;
   // Live captions switched on (null: off), whether they could be, and how.
 } & CaptionView;
 
@@ -78,6 +80,9 @@ export type CallMedia = { mic: boolean; cam: boolean; screen: boolean; screenAud
 // others' browsers address it by (signalling, LiveKit "<account>:<peer>").
 export type DeviceView = { peer: string; media: CallMedia; hand: number | null; joinedAt: number };
 
+// Sent to a display (#1518): the entry's id and who sent it.
+export type SentBy = { id: string; by: string | null };
+
 export type Participant = {
   id: string;
   name: string;
@@ -93,6 +98,11 @@ export type Participant = {
   moderator: boolean;
   // A guest without an account (#953, modules/calls/extras.ts).
   guest?: boolean;
+  // A meeting room (#1475) or a person's own display (#1518): `guest` as
+  // well – no account, never moderates.
+  kind?: "room" | "display";
+  // Sent there by somebody in the call (#1518): they and the moderators end it.
+  sent?: SentBy;
   // The devices they added beside the main one (absent: just the one).
   devices?: DeviceView[];
 };

@@ -1052,6 +1052,7 @@ export function startCallSession(context: CallContext, self: { id: string; name:
       await publishMedia();
     }),
     guest: base !== MEMBERS.base,
+    client,
     request: <T>(path: string, body: Parameters<CallSession["request"]>[1]) => {
       if (ended || !callId) return Promise.reject(new Error("ended"));
       // Beside the signalling's queue: a caption's transcription takes seconds.

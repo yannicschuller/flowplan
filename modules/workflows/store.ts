@@ -706,10 +706,13 @@ export async function startTestRun(user: Identity, raw: Parameters<CommandRunner
   if (d.kind === "custom") triggerValue = d.output;
   else if (d.kind === "sample") {
     triggerValue = sampleOutput(spec.outputs);
-    // The webhook's expected fields (for the picker) fill the sample body.
-    if (node.type === "trigger.webhook") {
+    // The webhook's expected fields (for the picker) fill the sample body,
+    // a Flowlet event's its values.
+    if (node.type === "trigger.webhook" || node.type === "trigger.flowlet.event") {
       const fields = z.array(z.object({ name: z.string(), type: z.string().optional() })).parse(node.config.fields || []);
-      triggerValue.body = Object.fromEntries(fields.map((f) => [f.name, f.type === "number" ? 1 : f.type === "boolean" ? true : "…"]));
+      triggerValue[node.type === "trigger.webhook" ? "body" : "values"] = Object.fromEntries(
+        fields.map((f) => [f.name, f.type === "number" ? 1 : f.type === "boolean" ? true : f.type === "date" ? new Date().toISOString().slice(0, 10) : f.type === "list" ? [] : "…"]),
+      );
     }
   }
   else if (d.kind === "record") {

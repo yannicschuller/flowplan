@@ -1,6 +1,6 @@
 "use client";
 import { tr } from "@/modules/i18n/locale-tag";
-import { loadLanguage, renderCode } from "@/modules/documents/code-highlight";
+import { loadLanguage, renderCode } from "@/modules/document-model/code-highlight";
 import { languageLabel } from "@/modules/document-model/code-languages";
 import {
   collapsedLines,
@@ -16,7 +16,7 @@ import {
 import { lineNumbersByDefault } from "@/modules/documents/code-block-prefs";
 import { mountCodePreview } from "@/modules/documents/code-preview";
 
-// Highlighted HTML (modules/documents/code-highlight.ts renderCode, whose spans never
+// Highlighted HTML (modules/document-model/code-highlight.ts renderCode, whose spans never
 // cross a line) with line numbers and highlighted lines (#93): each line
 // starts with an empty marker whose number CSS draws (not selectable, not
 // copied); a highlighted line's text is wrapped for its background.

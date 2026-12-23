@@ -33,6 +33,12 @@ async function staticFile(request, client, file, hasGzip) {
     ETag: etag,
     "Last-Modified": metadata.mtime.toUTCString(),
   })
+  // The display's service worker (#1474) looks after /display, one level
+  // above its own folder.
+  if (file === "display/sw.js") {
+    headers.set("Service-Worker-Allowed", "/display")
+    headers.set("Cache-Control", "no-cache")
+  }
   if (hasGzip) headers.set("Vary", "Accept-Encoding")
   if (gzip) headers.set("Content-Encoding", "gzip")
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers })

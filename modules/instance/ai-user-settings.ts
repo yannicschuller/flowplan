@@ -47,6 +47,7 @@ export const aiFeatureFlags = z.object({
   flashcards: featureFlag,
   workflows: featureFlag,
   assistant: featureFlag,
+  flowlets: featureFlag,
 } satisfies Record<AiFeature, typeof featureFlag>);
 
 export const userSchema = z.object({

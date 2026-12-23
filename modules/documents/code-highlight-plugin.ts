@@ -1,7 +1,7 @@
 import type { Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
-import { highlightTokens, isLanguageReady, loadLanguage, type CodeToken } from "./code-highlight";
+import { highlightTokens, isLanguageReady, loadLanguage, type CodeToken } from "@/modules/document-model/code-highlight";
 
 // Highlighting of code blocks in the editor as decorations: nothing of it is
 // part of the document, so every collaborator has the same content however

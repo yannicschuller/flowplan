@@ -5,7 +5,8 @@
 // "flowplan-plugin/2" with the page around the frame
 // (modules/flowlets/ui/flowlet-block.ts): the handshake with the nonce, resizing,
 // theme, contrast, locale and design tokens, the block's state, records of
-// the bound data sources, opening pages and addresses, and toasts.
+// the bound data sources, events for workflows, opening pages and
+// addresses, and toasts.
 // Reference: docs/content/docs/en/flowlets.md. Plain ES5-style script, no
 // build step; changes stay backwards compatible within /sdk/1/.
 
@@ -54,7 +55,7 @@ html, body { margin: 0; padding: 0; background: transparent; color: var(--fp-tex
 body { padding: 2px; }
 *, *::before, *::after { box-sizing: border-box; }
 button, input, select, textarea { font: inherit; color: inherit; }
-.fp-button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); background: var(--fp-surface); cursor: pointer; }
+.fp-button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); background: var(--fp-surface); cursor: pointer; }
 .fp-button:hover { background: var(--fp-hover); }
 .fp-button.primary { background: var(--fp-accent); border-color: var(--fp-accent); color: var(--fp-on-accent); }
 .fp-button.primary:hover { background: var(--fp-accent-strong); }
@@ -74,7 +75,8 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
   var PROTOCOL = "flowplan-plugin/2";
   var parentWindow = window.parent;
   var nonce = null, seq = 0, info = null;
-  var pending = {}, listeners = { data: [], context: [] }, subscriptions = {};
+  var pending = {}, listeners = { data: [], context: [], live: [] }, subscriptions = {};
+  var snapshotOf = null;
   var resolveReady;
   var ready = new Promise(function (resolve) { resolveReady = resolve; });
   function send(message) {
@@ -151,6 +153,15 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
       applyContext(message.context);
       if (info) info.context = message.context;
       emit("context", message.context);
+    } else if (message.type === "live.message") {
+      emit("live", { from: message.from, data: message.data });
+    } else if (message.type === "snapshot.request") {
+      // The page asks for a still picture: what the Flowlet's function returns, else none.
+      Promise.resolve()
+        .then(function () { return snapshotOf ? snapshotOf() : null; })
+        .catch(function () { return null; })
+        .then(function (snapshot) { return request("snapshot.set", { snapshot: snapshot === undefined ? null : snapshot }); })
+        .catch(function (e) { setTimeout(function () { throw e; }); });
     } else if (message.type === "records") {
       var subscription = subscriptions[message.subscription];
       if (subscription) subscription(message.result);
@@ -188,6 +199,15 @@ export const FLOWLET_SDK_JS = `/* Flowplan Flowlet SDK 1 (protocol flowplan-plug
       update: function (source, recordId, values) { return request("records.update", { source: source, recordId: recordId, values: values }); },
       create: function (source, values) { return request("records.create", { source: source, values: values }); }
     },
+    live: {
+      send: function (data) { return request("live.send", { data: data === undefined ? null : data }); },
+      on: function (fn) { return window.flowlet.on("live", fn); }
+    },
+    snapshot: {
+      provide: function (fn) { snapshotOf = typeof fn === "function" ? fn : null; },
+      set: function (snapshot) { return request("snapshot.set", { snapshot: snapshot }); }
+    },
+    emit: function (event, values) { return request("event.emit", { event: String(event), values: values || {} }); },
     openPage: function (pageId) { return request("page.open", { pageId: pageId }); },
     openRecord: function (source, recordId) { return request("page.open", { source: source, recordId: recordId }); },
     openUrl: function (url) { return request("url.open", { url: String(url) }); },

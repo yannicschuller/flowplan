@@ -28,6 +28,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { useMasonry } from "./use-masonry";
 import { Modal, PageIcon, api, friendlyError, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
+import { FlowletSelect, newPlacement, useSurfaceBlocks } from "@/modules/flowlets/ui/flowlet-picker";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { useAiAvailability, useAiBlockedHint } from "@/modules/ui/ui/ai-context";
 import { currentStreak, localDay } from "@/modules/journal/ui/journal-view";
@@ -40,6 +41,7 @@ import type { DatabaseData } from "@/modules/database-model/database-data";
 import type { Field, Page, Role, Row, MemberProfile, View } from "@/modules/shared/types";
 
 const DatabaseView = dynamic(() => loadView(() => loadHost("databaseView")), { ssr: false });
+const FlowletHost = dynamic(() => loadView(() => import("@/modules/flowlets/ui/flowlet-host").then((m) => ({ default: m.FlowletHost }))), { ssr: false });
 const DatabaseChart = dynamic(() => loadView(() => import("@/modules/databases/ui/database-chart")), { ssr: false });
 // "Mit KI erstellen" (#1277): loaded when opened.
 const DashboardAiDialog = dynamic(() => import("./dashboard-ai").then((m) => m.DashboardAiDialog), { ssr: false });
@@ -122,6 +124,7 @@ export default function DashboardView({
     tasks: t("Meine fälligen Aufgaben", "My due tasks"),
     recent: t("Zuletzt geändert", "Recently changed"),
     text: t("Text", "Text"),
+    flowlet: "Flowlet",
   } satisfies Record<TileType, string>;
   const sizeNames = {
     small: t("Klein", "Small"),
@@ -267,6 +270,8 @@ export default function DashboardView({
               {/* One tile that fails leaves the others standing (#47). */}
               <ViewBoundary>
                 <TileBody
+                  pageId={pageId}
+                  editable={editable}
                   tile={tile}
                   data={dashboard.data[tile.id]}
                   userId={userId}
@@ -321,6 +326,7 @@ export default function DashboardView({
       )}
       {configuring && (
         <TileEditor
+          pageId={pageId}
           initial={configuring}
           isNew={!tiles.some((x) => x.id === configuring.id)}
           sources={dashboard.sources || { databases: [], journals: [] }}
@@ -341,6 +347,7 @@ export default function DashboardView({
 function defaultTitle(tile: Tile, data: TileData | undefined, names: Record<TileType, string>) {
   if (data?.available && data.title && (tile.type === "view" || tile.type === "chart" || tile.type === "journal"))
     return tile.type === "view" && data.viewName ? `${data.title} · ${data.viewName}` : data.title;
+  if (tile.type === "flowlet" && tile.label) return tile.label;
   return names[tile.type];
 }
 
@@ -350,6 +357,8 @@ function Unavailable() {
 }
 
 function TileBody({
+  pageId,
+  editable,
   tile,
   data,
   userId,
@@ -357,6 +366,8 @@ function TileBody({
   pages,
   onError,
 }: {
+  pageId: string;
+  editable: boolean;
   tile: Tile;
   data: TileData | undefined;
   userId: string;
@@ -367,6 +378,25 @@ function TileBody({
   const t = useT();
   if (!data || !data.available) return <Unavailable />;
   switch (tile.type) {
+    // Its state and its data sources are saved apart from the tiles, so a
+    // save of the dashboard never undoes them (modules/home/dashboard.ts).
+    case "flowlet":
+      return (
+        <FlowletHost
+          pageId={pageId}
+          blockId={tile.id}
+          placement={tile}
+          surface="dashboard"
+          editable={editable}
+          onSave={async (patch) => {
+            try {
+              await api("/api/command", { action: "dashboard.flowlet", pageId, tileId: tile.id, ...patch });
+            } catch (error) {
+              onError(error instanceof Error ? error.message : friendlyError(error));
+            }
+          }}
+        />
+      );
     case "text":
       return data.html ? (
         <div className="dashboard-text" dangerouslySetInnerHTML={{ __html: data.html }} />
@@ -571,7 +601,8 @@ function ViewTile({
 }
 
 type ChartTile = Extract<Tile, { type: "chart" }>;
-type TileDraft = Pick<Tile, "id" | "size" | "title" | "type"> & Omit<ChartTile, "type"> & {
+type FlowletTile = Extract<Tile, { type: "flowlet" }>;
+type TileDraft = Pick<Tile, "id" | "size" | "title" | "type"> & Omit<ChartTile, "type"> & Omit<FlowletTile, "type"> & {
   field: string;
   target: number | null;
   interactive: boolean;
@@ -580,6 +611,7 @@ type TileDraft = Pick<Tile, "id" | "size" | "title" | "type"> & Omit<ChartTile, 
 };
 
 function TileEditor({
+  pageId,
   initial,
   isNew,
   sources,
@@ -588,6 +620,7 @@ function TileEditor({
   onClose,
   onSave,
 }: {
+  pageId: string;
   initial: Tile;
   isNew: boolean;
   sources: DashboardSources;
@@ -610,6 +643,11 @@ function TileEditor({
     interactive: false,
     limit: 6,
     text: "",
+    pluginId: "",
+    blockType: "",
+    label: "",
+    bindings: "",
+    data: "null",
     ...initial,
   });
   const set = (patch: Partial<TileDraft>) => setDraft((d) => ({ ...d, ...patch }));
@@ -618,7 +656,9 @@ function TileEditor({
   const numberFields = (database?.fields || []).filter((f) => chartNumberField(f));
   const groupFields = (database?.fields || []).filter((f) => chartGroupField(f));
   const needsDatabase = type === "view" || type === "number" || type === "chart";
+  const flowlets = useSurfaceBlocks(pageId, "dashboard");
   const ready =
+    (type !== "flowlet" || !!draft.pluginId) &&
     (needsDatabase ? !!database : true) &&
     (type !== "journal" || sources.journals.some((j) => j.id === draft.source)) &&
     (type !== "number" || draft.aggregate === "count" || !!draft.field);
@@ -656,6 +696,8 @@ function TileEditor({
         return { ...base, type, limit: Math.max(1, Math.min(20, Number(draft.limit) || 6)) };
       case "text":
         return { ...base, type, text: String(draft.text || "") };
+      case "flowlet":
+        return { ...base, type, pluginId: draft.pluginId, blockType: draft.blockType, label: draft.label, bindings: draft.bindings, data: draft.data };
     }
   }
   const aggregates: [ChartTile["aggregate"], string][] = [
@@ -680,7 +722,8 @@ function TileEditor({
             const selected = tileTypes.find((value) => value === e.target.value);
             if (selected) set({ type: selected, source: "", view: "", field: "", xField: "", yField: "" });
           }}>
-            {tileTypes.map((kind) => (
+            {/* Flowlets only where one is made for dashboards. */}
+            {tileTypes.filter((kind) => kind !== "flowlet" || type === "flowlet" || !!flowlets?.length).map((kind) => (
               <option key={kind} value={kind}>
                 {typeNames[kind]}
               </option>
@@ -829,6 +872,12 @@ function TileEditor({
           <label>
             {t("Anzahl Seiten", "Number of pages")}
             <input type="number" min={1} max={20} value={Number(draft.limit) || 6} onChange={(e) => set({ limit: Number(e.target.value) })} />
+          </label>
+        )}
+        {type === "flowlet" && (
+          <label>
+            Flowlet
+            <FlowletSelect blocks={flowlets || []} value={draft} onChange={(chosen) => set(newPlacement(chosen))} />
           </label>
         )}
         {type === "text" && (

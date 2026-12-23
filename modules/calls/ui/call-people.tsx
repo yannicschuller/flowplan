@@ -8,12 +8,12 @@
 // Guests see the same list without the actions. No inline styles
 // (modules/calls/ui/calls.css).
 import { useState } from "react";
-import { CircleNotch, Crown, Devices, Ear, HandPalm, Microphone, MicrophoneSlash, SpeakerSlash, UserMinus, VideoCamera, WarningCircle } from "@phosphor-icons/react";
+import { CircleNotch, Crown, Devices, Door, Ear, HandPalm, Microphone, MicrophoneSlash, Monitor, SpeakerSlash, UserMinus, VideoCamera, WarningCircle } from "@phosphor-icons/react";
 import type { Participant } from "@/modules/calls/store";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
 import { classifyError } from "@/modules/shared/error-kinds";
-import { Avatar, errorView, showError } from "@/modules/ui/ui/ui";
+import { api, Avatar, errorView, showError } from "@/modules/ui/ui/ui";
 import { badge, hint, ROW } from "./call-parts";
 import type { CallSession, SessionView } from "./call-session";
 import { CallWaitingGuests, type useCallWaitingRoom } from "./call-guests";
@@ -33,9 +33,15 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
   const [error, setError] = useState<string | null>(null);
   const call = view.call;
   if (!call) return null;
-  const run = (path: "ask" | "co-moderator", body: { user: string; what: "mic" | "cam" } | { user: string; on: boolean }) => {
+  const run = (path: "ask" | "co-moderator" | "mute-room", body: { user: string; what?: "mic" | "cam" } | { user: string; on: boolean }) => {
     session
       .request(path, body)
+      .then(() => setError(null))
+      .catch((e) => setError(errorView(classifyError(e).kind).title));
+  };
+  // The display this person sent the call to (#1518); moderators remove it as anybody else.
+  const takeBack = (id: string) => {
+    api(`/api/displays/send/${id}/end`, { call: call.id, client: session.client })
       .then(() => setError(null))
       .catch((e) => setError(errorView(classifyError(e).kind).title));
   };
@@ -68,11 +74,17 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
           const remote = view.remote.find((r) => r.userId === p.id);
           const connecting = !me && p.speaker && !!remote && remote.state !== "connected";
           const co = call.coModerators.includes(p.id);
-          const role = p.moderator ? (co ? t("Co-Moderation", "Co-moderator") : t("moderiert", "moderator")) : p.guest ? t("Gast", "Guest") : null;
+          const role = p.moderator ? (co ? t("Co-Moderation", "Co-moderator") : t("moderiert", "moderator")) : p.kind === "room" ? t("Raum", "Room||meeting room") : p.kind ? t("Display", "Display||device") : p.guest ? t("Gast", "Guest") : null;
           const let_ = mayLet && !me && (hand || p.admitted) ? (!p.speaker ? "let" : p.admitted ? "back" : null) : null;
           return (
             <li key={p.id} className={cn("display-grid min-h-10 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 rounded-md px-1.5 py-1.25 text-sm", hand ? "bg-call-warn-faint" : "hover-any:bg-hover")} data-person={p.id}>
-              <Avatar name={p.name} userId={p.guest ? null : p.id} small />
+              {p.kind ? (
+                <span className="display-grid size-6 place-items-center rounded-sm bg-hover text-secondary" aria-hidden>
+                  {p.kind === "room" ? <Door size={16} /> : <Monitor size={16} />}
+                </span>
+              ) : (
+                <Avatar name={p.name} userId={p.guest ? null : p.id} small />
+              )}
               <span className="flex min-w-0 flex-col">
                 <span className="overflow-hidden text-ellipsis whitespace-nowrap">{me ? t(`${p.name} (du)`, `${p.name} (you)`) : p.name}</span>
                 {(role || (call.breakout && p.room > 0 && !moderate)) && (
@@ -100,7 +112,7 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
                     <Microphone size={14} aria-label={t("Mikrofon ist an", "Microphone is on")} />
                   </span>
                 )}
-                {devices > 1 && (
+                {devices > 1 && !p.kind && (
                   <span className={badge()} title={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)}>
                     <Devices size={14} aria-label={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)} />
                   </span>
@@ -117,14 +129,26 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
                   <QualityMark quality={me ? view.ownQuality : (view.quality[p.id] ?? "unknown")} />
                 )}
               </span>
+              {!view.moderator && p.sent?.by === self && (
+                <span className="call-roster-actions">
+                  <button type="button" className="icon-button" title={t(`${p.name} entfernen`, `Remove ${p.name}`)} aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => void takeBack(p.sent!.id)}>
+                    <UserMinus size={16} />
+                  </button>
+                </span>
+              )}
               {!me && view.moderator && (
                 <span className="no-select inline-flex items-center [&_.icon-button]:h-7 [&_.icon-button]:w-7">
-                  {moderate && p.speaker && !p.media.mic && (
+                  {p.kind === "room" && p.media.mic && (
+                    <button type="button" className="icon-button" title={t(`${p.name} stummschalten`, `Mute ${p.name}`)} aria-label={t(`${p.name} stummschalten`, `Mute ${p.name}`)} onClick={() => run("mute-room", { user: p.id })}>
+                      <MicrophoneSlash size={16} />
+                    </button>
+                  )}
+                  {moderate && !p.kind && p.speaker && !p.media.mic && (
                     <button type="button" className="icon-button" title={t(`${p.name} bitten, das Mikrofon einzuschalten`, `Ask ${p.name} to switch on the microphone`)} aria-label={t(`${p.name} bitten, das Mikrofon einzuschalten`, `Ask ${p.name} to switch on the microphone`)} onClick={() => run("ask", { user: p.id, what: "mic" })}>
                       <Microphone size={16} />
                     </button>
                   )}
-                  {moderate && p.speaker && !p.media.cam && (
+                  {moderate && !p.kind && p.speaker && !p.media.cam && (
                     <button type="button" className="icon-button" title={t(`${p.name} bitten, die Kamera einzuschalten`, `Ask ${p.name} to switch on the camera`)} aria-label={t(`${p.name} bitten, die Kamera einzuschalten`, `Ask ${p.name} to switch on the camera`)} onClick={() => run("ask", { user: p.id, what: "cam" })}>
                       <VideoCamera size={16} />
                     </button>
@@ -141,7 +165,7 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
                   )}
                 </span>
               )}
-              {(let_ || (view.moderator && call.breakout)) && (
+              {(let_ || (view.moderator && call.breakout && !p.kind)) && (
                 <span className="col-[2/-1] flex flex-wrap items-center gap-1.5">
                   {let_ === "let" && (
                     <button type="button" className="button compact" onClick={() => session.allow(p.id, true).catch(() => showError("unknown"))}>
@@ -153,7 +177,7 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
                       {t("Wieder zuhören lassen", "Back to listening")}
                     </button>
                   )}
-                  {view.moderator && call.breakout && <RoomOf view={view} session={session} userId={p.id} />}
+                  {view.moderator && call.breakout && !p.kind && <RoomOf view={view} session={session} userId={p.id} />}
                 </span>
               )}
             </li>

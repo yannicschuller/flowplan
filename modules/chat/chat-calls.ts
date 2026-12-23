@@ -122,7 +122,7 @@ export async function ringForAnnouncement(user: Identity, channel: Pick<ChatChan
 
 // The push of a ring: a notification of its own, push only (never in the
 // inbox), leading to the conversation. Not for people silenced now.
-registerCallRingHook(async (ring) => {
+registerCallRingHook("chat", async (ring) => {
   if (ring.context.kind !== "channel" && ring.context.kind !== "direct") return;
   const quiet = new Set(ring.quiet);
   for (const person of ring.to) {

@@ -63,7 +63,7 @@ import { MAX_FLOWLET_WIDGET_DATA, RECENT_MAX, type ActivityPeriod, type HomeWidg
 import type { ActivityFigure, MyActivity } from "@/modules/home/my-activity";
 import { taskTicked } from "@/modules/notifications/task-done-sound-client";
 import type { TimeTarget } from "@/modules/home/time-targets";
-import type { PluginInfo } from "@/modules/flowlets/plugin-info";
+import type { PluginInfo } from "@/modules/shared/plugin-info";
 import type { mountFlowlet as mountFlowletBlock } from "@/modules/flowlets/ui/flowlet-block";
 import { widgetIcon, widgetName } from "./meta";
 import { clockTime, dayHeading, greeting, localZone, longDate, relativeTime, trackedTime } from "@/modules/ui/ui/format";

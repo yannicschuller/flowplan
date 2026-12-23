@@ -112,7 +112,7 @@ async function dispatch(request: Request, render: Render) {
   return dispatchApi(request, { params: Promise.resolve({ path: segments }) })
 }
 
-const STREAM = /^\/api\/(live|documents\/live|whiteboards\/[^/]+\/cursors|share\/[^/]+\/(live|board)|calls\/stream)\/?$/
+const STREAM = /^\/api\/(live|documents\/live|display\/events|displays\/present\/[^/]+\/events|whiteboards\/[^/]+\/cursors|share\/[^/]+\/(live|board)|calls\/stream)\/?$/
 const HTML_FILE = /^\/api\/(share\/[^/]+\/)?files\/[^/]+\/html\/?$/
 
 async function withDefaults(request: Request, original: Response) {

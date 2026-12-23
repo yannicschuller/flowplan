@@ -11,6 +11,7 @@ import { isTrigger, nodeSpec } from "@/modules/workflows/catalog";
 import { ERROR_ACTION_KEY, errorActionSchema, isConfigText } from "@/modules/workflows/node-schema";
 import { labelSchema, type WorkflowGraph, type WorkflowNode } from "@/modules/workflows/graph";
 import { ConfigForm } from "./config-form";
+import { FlowletConfig } from "./flowlet-config";
 import { PartBoundary } from "./part-boundary";
 import { duration, issuesOf, specName, type Issue, type TimelineStep, type Workspace, type WorkflowLabels, useStableT } from "./model";
 import { NodeIcon } from "./node-icon";
@@ -62,6 +63,8 @@ export function NodePanel({
   }
   const labelOk = labelSchema.safeParse(label).success;
   const own = issuesOf(issues, node.id);
+  // Flowlets (#1318): what they offer is in their manifests, not the schema.
+  const Config = node.type === "action.flowlet.run" || node.type === "trigger.flowlet.event" ? FlowletConfig : ConfigForm;
   const triggerDatabase = graph.nodes.filter((n) => isTrigger(n.type)).map((n) => n.config.database).find(isConfigText) || null;
   const branch = !!spec && spec.ports(node.config).some((p) => p !== "out");
   return (
@@ -122,7 +125,7 @@ export function NodePanel({
         </div>
         {/* A field, its placeholders or the picker that fails shows an error here – the builder stays (#182). */}
         <PartBoundary key={node.id} part={`settings of ${node.type}`}>
-          <ConfigForm
+          <Config
             ctx={{ pageId, node, ws, databases, picker: { graph, nodeId: node.id, ws, values }, triggerDatabase, disabled: !editable }}
             onChange={(config) => onChange({ ...node, config })}
           />

@@ -159,8 +159,9 @@ Answers with `ETag: "w1-<hash>"` and `Cache-Control: private, no-cache`;
   },
 
   "agenda": [                                           // events of today and tomorrow, ≤ 20, by start
-    { "id": "<rowId>@<start>", "title": "Standup", "start": "2026-12-21T09:30", "end": "2026-12-21T09:45",
-      "allDay": false, "day": "today" | "tomorrow", "location"?: "Room 2", "joinUrl"?: "https://…",
+    { "id": "<rowId>@<start>", "title": "Standup", "start": "2026-12-21T08:30:00.000Z", "end": "2026-12-21T08:45:00.000Z",
+      "allDay": false, "day": "today" | "tomorrow",      // timed: instants in UTC, shown in the watch's zone; allDay: "2026-12-21"; day: in `zone`
+      "location"?: "Room 2", "joinUrl"?: "https://…",
       "calendar": "Team calendar", "url": "/#page=…" }
   ],
 

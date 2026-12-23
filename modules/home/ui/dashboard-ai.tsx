@@ -6,7 +6,7 @@
 // before "Übernehmen"; afterwards every tile is edited as usual.
 import { errorText } from "@/modules/platform/error-message";
 import { useId, useState } from "react";
-import { ChartBar, CheckSquare, ClockCounterClockwise, Fire, Hash, Sparkle, Table, TextAa } from "@phosphor-icons/react";
+import { ChartBar, CheckSquare, ClockCounterClockwise, Fire, Hash, PuzzlePiece, Sparkle, Table, TextAa } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { Modal, api, reportError } from "@/modules/ui/ui/ui";
@@ -24,7 +24,7 @@ export type DashboardProposal = {
   kept: number;
 };
 
-const ICONS = { number: Hash, chart: ChartBar, view: Table, journal: Fire, tasks: CheckSquare, recent: ClockCounterClockwise, text: TextAa } as const satisfies Record<TileType, typeof Hash>;
+const ICONS = { number: Hash, chart: ChartBar, view: Table, journal: Fire, tasks: CheckSquare, recent: ClockCounterClockwise, text: TextAa, flowlet: PuzzlePiece } as const satisfies Record<TileType, typeof Hash>;
 
 export function DashboardAiDialog({
   pageId,
@@ -80,6 +80,7 @@ export function DashboardAiDialog({
     if (tile.type === "journal") return { source: sources.journals.find((j) => j.id === tile.source)?.title || "", detail: "" };
     if (tile.type === "tasks" || tile.type === "text") return { source: "", detail: tile.type === "text" ? tile.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 80) : "" };
     if (tile.type === "recent") return { source: "", detail: t(`${tile.limit} Seiten`, `${tile.limit} pages`) };
+    if (tile.type === "flowlet") return { source: "", detail: tile.label };
     const db = sources.databases.find((d) => d.id === tile.source);
     const field = (fid: string) => db?.fields.find((f) => f.id === fid)?.name || "";
     const view = db?.views.find((v) => v.id === tile.view)?.name;

@@ -1,4 +1,4 @@
-// Nextcloud embeds (#1274, modules/nextcloud/nextcloud-links.ts, modules/nextcloud/nextcloud.ts): share
+// Nextcloud embeds (#1274, modules/shared/nextcloud-links.ts, modules/nextcloud/nextcloud.ts): share
 // links of the servers the administrators listed become a card; on Load this
 // server fetches the file through Nextcloud's public WebDAV endpoint – with
 // the guards of every outside request (HTTPS, no internal addresses, no
@@ -22,7 +22,7 @@ const { run, id, one } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { command, bootstrap } = await import("../modules/api/api");
 const { commandActionNames } = await import("../modules/api/openapi");
-const { nextcloudServerOf, nextcloudServersOf, nextcloudShareOf, storedNextcloudShare, nextcloudViewOf } = await import("../modules/nextcloud/nextcloud-links");
+const { nextcloudServerOf, nextcloudServersOf, nextcloudShareOf, storedNextcloudShare, nextcloudViewOf } = await import("../modules/shared/nextcloud-links");
 const nc = await import("../modules/nextcloud/nextcloud");
 const { nextcloudEmbedsAutoOf } = await import("../modules/nextcloud/nextcloud-embeds-pref");
 const { cleanHtml } = await import("../modules/document-model/document-server");

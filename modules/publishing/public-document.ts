@@ -5,9 +5,14 @@
 // domain, and pictures of handwriting.
 import { cleanHtml } from "@/modules/document-model/document-server";
 import { withInkPictures } from "@/modules/notebooks/ink-export";
+import { withFlowletFigures } from "@/modules/flowlets/flowlet-snapshots";
+import { flowletIdsIn } from "@/modules/document-model/flowlet-copy";
 import { publishedHtml } from "./publication";
 import { withPublicEmbeds } from "./public-embeds";
 import type { ClockHours } from "@/modules/shared/clock-pref";
+import { contentLocale, withContentLocale } from "@/modules/platform/content-locale";
+import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
+import type { Locale } from "@/modules/i18n/i18n";
 import type { Page } from "@/modules/shared/types";
 
 // Blocks of block extensions their owners did not allow on published pages
@@ -17,7 +22,7 @@ export function withPublicPlugins(value: string, shown: Set<string>) {
   return cleanHtml(value, (tagName, attribs) => {
     if (!attribs["data-plugin"] || shown.has(attribs["data-plugin"])) return { tagName, attribs };
     const attrs = { ...attribs };
-    for (const key of ["data-plugin", "data-plugin-type", "data-plugin-data", "data-plugin-bindings"]) delete attrs[key];
+    for (const key of ["data-plugin", "data-plugin-type", "data-plugin-data", "data-plugin-bindings", "data-plugin-version"]) delete attrs[key];
     return { tagName, attribs: attrs };
   });
 }
@@ -26,21 +31,29 @@ export function shortShareLinks(value: string, token: string, customHost: boolea
   return customHost ? value.replaceAll(`"/share/${token}/`, '"/').replaceAll(`"/share/${token}"`, '"/"') : value;
 }
 
-export async function publicDocumentHtml(
-  html: string,
-  options: {
-    token: string;
-    pages: Page[];
-    page: Page;
-    // The record whose content this is (its page, or an entry of a feed).
-    row?: string;
-    plugins: Set<string>;
-    customHost: boolean;
-    // The reader's clock for embedded tables' dates (#1276).
-    hours?: ClockHours;
-  },
-) {
+type PublicDocumentOptions = {
+  token: string;
+  pages: Page[];
+  page: Page;
+  // The record whose content this is (its page, or an entry of a feed).
+  row?: string;
+  plugins: Set<string>;
+  customHost: boolean;
+  // The reader's clock for embedded tables' dates (#1276).
+  hours?: ClockHours;
+  // The reader's language, for the words Flowplan itself adds (#1318).
+  locale?: Locale;
+};
+export async function publicDocumentHtml(html: string, options: PublicDocumentOptions) {
+  const locale = options.locale ?? contentLocale();
+  await ensureCatalog(locale);
+  return await withContentLocale(locale, () => documentHtml(html, options));
+}
+async function documentHtml(html: string, options: PublicDocumentOptions) {
   const { token, pages, page, row } = options;
   const embedded = await withPublicEmbeds(await publishedHtml(html, token, pages), html, token, pages, row ? { database: page.id, row } : undefined, options.hours);
-  return await withInkPictures(shortShareLinks(withPublicPlugins(embedded, options.plugins), token, options.customHost), page, row ? { row } : {});
+  const shown = new Set([...options.plugins, ...(await flowletIdsIn(embedded))]);
+  const drawn = await withInkPictures(shortShareLinks(withPublicPlugins(embedded, shown), token, options.customHost), page, row ? { row } : {});
+  // Flowlets as their still pictures, last: nothing cleans or rewrites them.
+  return await withFlowletFigures(drawn, { page, rowId: row });
 }

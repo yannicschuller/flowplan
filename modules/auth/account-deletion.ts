@@ -448,6 +448,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   // Mailboxes this person shared (modules/mail/mail-shares.ts): the sharing ends.
   // Raw: the table has no schema file.
   await run("DELETE FROM mail_shares WHERE owner_id=?", userId);
+  // Their drafts of Flowlets (modules/flowlets/flowlet-drafts.ts); published versions stay.
+  await hooks.deleteFlowletDrafts(userId);
   await orm.delete(grantsTable).where(eq(grantsTable.user_id, userId));
   // Open requests for someone (#528): nobody asks any more.
   await orm.delete(accessRequestsTable).where(eq(accessRequestsTable.requested_by, userId));

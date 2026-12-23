@@ -10,6 +10,7 @@ import type { ChildNode, Element } from "domhandler";
 import { calloutColor, calloutIcon } from "@/modules/document-model/callout-types";
 import { importedCodeAttributes } from "@/modules/document-model/code-block-options";
 import { fenceLanguage } from "@/modules/document-model/code-languages";
+import { shallowHtml } from "@/modules/shared/html-nesting";
 
 export type { ChildNode, Element };
 
@@ -40,10 +41,12 @@ export function classLanguage(...elements: (Element | null | undefined)[]) {
 
 // HTML (forgiving, entities decoded) or XML (CDATA kept as text).
 export function parseHtml(source: string) {
-  return parseDocument(source, { decodeEntities: true, recognizeSelfClosing: true, recognizeCDATA: true });
+  const options = { decodeEntities: true, recognizeSelfClosing: true, recognizeCDATA: true };
+  return parseDocument(shallowHtml(source, options), options);
 }
 export function parseXml(source: string) {
-  return parseDocument(source, { xmlMode: true, decodeEntities: true });
+  const options = { xmlMode: true, decodeEntities: true };
+  return parseDocument(shallowHtml(source, options), options);
 }
 
 export const isElement = (node: ChildNode | null | undefined): node is Element =>

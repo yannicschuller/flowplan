@@ -26,7 +26,7 @@ import { agendaDays, dayOf, meetingLive, monthGrid, shiftMonth, weekdayOrder, ty
 import { localDay, localZone } from "@/modules/ui/ui/format";
 import { displayWeekdayDate } from "@/modules/shared/display-date";
 import type { MeetingListItem } from "@/modules/calls/meetings";
-import { meetingHash } from "@/modules/calls/meeting-rules";
+import { meetingHash } from "@/modules/shared/meeting-rules";
 import { AGENDA_DAYS, agendaEvents, weekMeetings, type DayEvent, type WidgetAnswer } from "./sidebar-calendar-data";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 

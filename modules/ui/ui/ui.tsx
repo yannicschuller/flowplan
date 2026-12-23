@@ -56,6 +56,7 @@ import {
   Article,
   ClipboardText,
   ListChecks,
+  PuzzlePiece,
   WarningCircle,
   Info,
   Rows,
@@ -150,6 +151,7 @@ export const viewIcons = {
   sprint: Flag,
   study: Cards,
   checklist: ListChecks,
+  flowlet: PuzzlePiece,
 };
 // Where a Modal with `sheet` is a bottom sheet (app/mobile-ux.css, "Sheets").
 import { SHEET_MEDIA } from "@/modules/ui/sheet-media";

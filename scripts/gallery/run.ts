@@ -204,6 +204,10 @@ async function settlePage(page: Page, idle = 2500) {
   ]);
 }
 
+// A promise a scene left behind (it failed before awaiting it) must not end
+// the run: the scene is a red card already, the others go on.
+process.on("unhandledRejection", (error) => console.warn(`Gallery: a scene left a failed promise behind – ${shortError(error)}`));
+
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const unknown = options.scenes.filter((id) => !SCENES.some((s) => s.id === id));

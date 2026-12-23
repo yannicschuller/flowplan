@@ -5,7 +5,7 @@ import { tr } from "@/modules/i18n/locale-tag";
 // The languages of code blocks: every language Shiki bundles (the TextMate
 // grammars of VS Code), by id with its full name. Only this list (names and
 // aliases) is part of the editor's JavaScript; a grammar loads when a block
-// needs it (modules/documents/code-highlight.ts).
+// needs it (modules/document-model/code-highlight.ts).
 //
 // Blocks store the language id ("language-…" class in the HTML, the fence
 // of Markdown). Ids from before Shiki (highlight.js) and common aliases

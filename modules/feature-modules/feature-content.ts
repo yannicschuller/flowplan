@@ -12,7 +12,7 @@
 // documents, the AI makes nothing of its own) are left out; the warning
 // then just does not show. Pages in the trash do not count.
 import { z } from "zod";
-import { and, count, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import type { PgColumn } from "drizzle-orm/pg-core";
 import { orm } from "@/modules/platform/orm";
 import { caldavAccessesTable } from "@/modules/platform/db-schema/caldav-accesses";
@@ -123,7 +123,9 @@ export async function countFeatureContent(s: Scope): Promise<FeatureCounts> {
       .innerJoin(chatChannelsTable, eq(chatChannelsTable.id, chatMessagesTable.channel_id))
       .where(and(isNull(chatMessagesTable.deleted_at), authored(s, chatMessagesTable.author_id, chatChannelsTable.workspace_id))),
   );
-  out.marketplace = await total(orm.select(n).from(pluginsTable).where(authored(s, pluginsTable.created_by, pluginsTable.workspace_id)));
+  // A Flowlet nobody but its author sees yet (#1318) only counts for them.
+  const published = s.kind === "me" ? undefined : or(ne(pluginsTable.kind, "bundle"), isNotNull(pluginsTable.active_version));
+  out.marketplace = await total(orm.select(n).from(pluginsTable).where(and(authored(s, pluginsTable.created_by, pluginsTable.workspace_id), published)));
   return Object.fromEntries(FEATURE_MODULES.filter((m) => out[m] !== undefined).map((m) => [m, out[m]!]));
 }
 

@@ -11,7 +11,7 @@ import { enterFullscreen, leaveFullscreen } from "@/modules/shared/fullscreen";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import { useEffectEvent, useRef, useState } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { ArrowLeft, ArrowRight, CornersOut, Moon, Notepad, Printer, Sun, X } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, CornersOut, Moon, Notepad, Printer, Screencast, Sun, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ReadOnlyDocument } from "./read-only-document";
 import { printPage } from "@/modules/ui/ui/print-page";
@@ -87,7 +87,8 @@ function reducedMotionAt(_slide: number) {
   return prefersReducedMotion();
 }
 
-export function Presentation({ html, title, onClose }: { html: string; title: string; onClose: () => void }) {
+// `onShow`: goes on with this slide on a display (#1479), where one is there.
+export function Presentation({ html, title, onClose, onShow }: { html: string; title: string; onClose: () => void; onShow?: (index: number) => void }) {
   const keyHints = useKeyboardHints();
   const t = useT();
   const deck = buildDeck(html, title);
@@ -255,6 +256,11 @@ export function Presentation({ html, title, onClose }: { html: string; title: st
         <button type="button" className={`icon-button${presenter ? " active" : ""}`} onClick={openPresenter} title={t("Referentenansicht", "Presenter view")} aria-label={t("Referentenansicht", "Presenter view")}>
           <Notepad size={18} />
         </button>
+        {onShow && (
+          <button type="button" className="icon-button" onClick={() => onShow(index)} title={t("Auf Bildschirm zeigen", "Show on a display")} aria-label={t("Auf Bildschirm zeigen", "Show on a display")}>
+            <Screencast size={18} />
+          </button>
+        )}
         <button type="button" className="icon-button" onClick={() => setDark((v) => !v)} aria-label={dark ? t("Helle Folien", "Light slides") : t("Dunkle Folien", "Dark slides")} title={dark ? t("Helle Folien", "Light slides") : t("Dunkle Folien", "Dark slides")}>
           {dark ? <Sun size={18} /> : <Moon size={18} />}
         </button>

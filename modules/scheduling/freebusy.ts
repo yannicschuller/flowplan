@@ -32,8 +32,9 @@ import { calendarRange } from "@/modules/database-model/database-calendar";
 import { personIds } from "@/modules/database-model/person-values";
 import type { Field, Identity, Row, View } from "@/modules/shared/types";
 import { fullMember, timeOf, type MeetingRow } from "@/modules/calls/meetings";
+import { dayRange } from "@/modules/shared/date-values";
 import { occurrenceStarts, validZone } from "@/modules/shared/time";
-import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/modules/calls/meeting-rules";
+import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/modules/shared/meeting-rules";
 
 export type Block = [number, number];
 const DAY = 86_400_000;
@@ -158,11 +159,6 @@ function calendarView(json: string, viewId?: string): { view: View; zone?: strin
     if (!columns.success) return;
     return { view: { ...columns.data, type: "calendar", filters: [], sorts: [] }, zone: calendarZone.parse(view).calendar?.timeZone };
   }
-}
-// The instants of an all-day range (first and last day, inclusive) in a zone.
-export function dayRange(first: string, last: string, zone: string): Block {
-  const at = (date: Temporal.PlainDate) => date.toZonedDateTime({ timeZone: zone }).epochMilliseconds;
-  return [at(Temporal.PlainDate.from(first)), at(Temporal.PlainDate.from(last).add({ days: 1 }))];
 }
 // Records of a database view in the window, each read once: timed ones
 // are busy; all-day ones are dates, not busy hours, and are left out –

@@ -1,5 +1,0 @@
-{
-  "section": "fixes",
-  "de": "MCP: Assistenten lesen auch sehr lange Seiten, statt an einem Fehler 500 zu scheitern (der Arbeitsspeicher eines Hintergrund-Threads war aufgebraucht). Lange Texte kommen in Teilen, Datenbanken mit 50 Datensätzen je Aufruf.",
-  "en": "MCP: assistants also read very long pages instead of failing with an error 500 (a background thread ran out of memory). Long texts come in parts, databases with 50 records per call."
-}

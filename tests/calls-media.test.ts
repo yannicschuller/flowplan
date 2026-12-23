@@ -39,6 +39,7 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { setWorkspaceModules } = await import("../modules/feature-modules/workspace-modules");
 const config = await import("../modules/instance/media-config");
 const livekit = await import("../modules/calls/livekit");
+const mediaServerApi = await import("../modules/instance/media-server-api");
 const rules = await import("../modules/calls/media-rules");
 const transcription = await import("../modules/shared/call-transcription");
 const store = await import("../modules/calls/store");
@@ -198,6 +199,63 @@ test("webhooks: only with a valid signature over this very body", async () => {
   assert.equal((await post("nonsense")).status, 401);
   mediaServerOff();
   assert.equal((await post(await signed(body))).status, 404);
+});
+
+test("instances sharing a LiveKit keep apart by LIVEKIT_ROOM_PREFIX", async () => {
+  mediaServerOn();
+  // What LiveKit is asked, over HTTP.
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  const callId = id();
+  const server = createServer(async (req, res) => {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    calls.push({ path: req.url!.split("/").at(-1)!, body: JSON.parse(body || "{}") });
+    res.setHeader("content-type", "application/json");
+    res.end(JSON.stringify(req.url!.endsWith("ListRooms") ? { rooms: [{ name: callId }, { name: `beta.${callId}` }] } : { participants: [] }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  process.env.LIVEKIT_API_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const hook = async (room: string) => {
+    const body = JSON.stringify({ event: "participant_joined", room: { name: room }, participant: { identity: "stranger" } });
+    return await livekit.receiveMediaWebhook(body, await signed(body));
+  };
+  try {
+    // The one without a prefix: the other's rooms are none of its calls.
+    asked.length = 0;
+    assert.deepEqual(await recording.onMediaEvent(await hook(`beta.${callId}`)), { handled: false });
+    assert.deepEqual(await recording.onMediaEvent(await hook(`beta.share.${id()}`)), { handled: false });
+    assert.deepEqual(asked, []);
+    // Its own strangers are still put out.
+    await recording.onMediaEvent(await hook(callId));
+    assert.deepEqual(asked, [`remove ${callId} stranger`]);
+
+    process.env.LIVEKIT_ROOM_PREFIX = "beta";
+    const claims = await new TokenVerifier(API_KEY, API_SECRET).verify(await livekit.livekitToken({ room: callId, speaker: true, identity: "a", name: "A" }));
+    assert.equal(claims.video?.room, `beta.${callId}`);
+    assert.equal((await hook(`beta.${callId}.2`)).room, `${callId}.2`);
+    assert.equal((await hook(callId)).room, null);
+    const api = mediaServerApi.realApi(config.mediaServerConfig()!);
+    await api.remove(callId, "a");
+    await api.setPublish(callId, "a", false);
+    await api.muteAll(callId, "a");
+    await api.mute!(callId, "a").catch(() => {});
+    await api.startRecording(callId, "x.mp4", false);
+    assert.deepEqual(calls.map((c) => [c.path, c.body.room ?? c.body.roomName ?? c.body.room_name]), [
+      ["RemoveParticipant", `beta.${callId}`],
+      ["UpdateParticipant", `beta.${callId}`],
+      ["ListParticipants", `beta.${callId}`],
+      ["GetParticipant", `beta.${callId}`],
+      ["StartRoomCompositeEgress", `beta.${callId}`],
+    ]);
+    assert.deepEqual(await api.ping(), { rooms: 1 });
+    // Names that could be taken for a call or a shared screen do nothing.
+    for (const bad of ["share", "Beta", "a.b", "1a", id(), "x".repeat(31)]) assert.equal(config.mediaRoomPrefix({ LIVEKIT_ROOM_PREFIX: bad }), "", bad);
+  } finally {
+    delete process.env.LIVEKIT_ROOM_PREFIX;
+    delete process.env.LIVEKIT_API_URL;
+    mediaServerOff();
+    server.close();
+  }
 });
 
 test("speech recognition: local, external or off – chosen by the administrators", () => {

@@ -9,6 +9,7 @@
 // or not (the sound for new ones, modules/notifications/ui/use-notification-sound-alerts.ts).
 import { useSubscription } from "./effects";
 import { useEffectEvent, useState, type RefObject } from "react";
+import { FLOWLET_LIVE_EVENT } from "./flowlet-live-event";
 import { followWorkspace, type LiveEvent } from "./workspace-live";
 
 // The timed refresh with the live signal, and without it (as before).
@@ -30,7 +31,7 @@ export const CHAT_TYPING_EVENT = "flowplan:chat-typing";
 // What a message asks this tab to fetch (null: nothing). Exported for tests.
 export function wantedFor(event: LiveEvent, openPageId: string | null): Wanted | null {
   if (event.type === "ready") return { boot: true, page: true };
-  if (event.type === "ring" || event.type === "ring-stop" || event.type === "typing") return null;
+  if (event.type === "ring" || event.type === "ring-stop" || event.type === "typing" || event.type === "flowlet") return null;
   // "profile" (#945): the person's own settings changed in another tab or
   // app – the bootstrap carries them.
   const boot = event.parts.includes("tree") || event.parts.includes("notifications") || event.parts.includes("profile");
@@ -119,6 +120,11 @@ export function useWorkspaceSignals(
         // "… schreibt" in the chat (modules/chat/ui/typing.tsx).
         if (event.type === "typing") {
           window.dispatchEvent(new CustomEvent(CHAT_TYPING_EVENT, { detail: event }));
+          return;
+        }
+        // A Flowlet's live message (#1318, modules/flowlets/ui/flowlet-live.ts).
+        if (event.type === "flowlet") {
+          window.dispatchEvent(new CustomEvent(FLOWLET_LIVE_EVENT, { detail: event }));
           return;
         }
         // Answered on another device: the ring stops here.

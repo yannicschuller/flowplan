@@ -285,3 +285,8 @@ export function withoutNewTimes<T extends Row["cells"]>(
 export function cleanNoTime(fields: { type: string; noTime?: boolean }[]) {
   for (const f of fields) if (f.type !== "date" || !f.noTime) delete f.noTime;
 }
+// The instants of an all-day range (first and last day, inclusive) in a zone.
+export function dayRange(first: string, last: string, zone: string): [number, number] {
+  const at = (date: Temporal.PlainDate) => date.toZonedDateTime({ timeZone: zone }).epochMilliseconds;
+  return [at(Temporal.PlainDate.from(first)), at(Temporal.PlainDate.from(last).add({ days: 1 }))];
+}

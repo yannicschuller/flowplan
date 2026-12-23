@@ -188,6 +188,9 @@ const TYPE_KEY_TEXT: WorkflowLabels = {
   "trigger.webhook:mode": ["Absicherung", "Protection"],
   "trigger.record.sla:level": ["Wenn die Frist", "When the deadline is"],
   "trigger.record.sla:target": ["Frist", "Target"],
+  "trigger.flowlet.event:event": ["Ereignis", "Event"],
+  "action.flowlet.run:action": ["Aktion", "Action"],
+  "action.flowlet.run:properties": ["Eigenschaften, die sie schreibt", "Properties it writes"],
   "logic.wait:mode": ["Warten", "Wait"],
   "logic.foreach:mode": ["Reihenfolge", "Order"],
   "logic.foreach:limit": ["Höchstens Elemente", "At most items"],
@@ -758,7 +761,7 @@ export function FieldSelect({ id, fields, value, disabled, onChange, t, empty }:
   );
 }
 
-function ScopeEditor({ value, ws, disabled, onChange, t }: { value: NodeConfig["scope"]; ws: Workspace; disabled: boolean; onChange: (v: NodeConfig) => void; t: T }) {
+export function ScopeEditor({ value, ws, disabled, onChange, t }: { value: NodeConfig["scope"]; ws: Workspace; disabled: boolean; onChange: (v: NodeConfig) => void; t: T }) {
   const id = useId();
   const v = draft(value);
   return (

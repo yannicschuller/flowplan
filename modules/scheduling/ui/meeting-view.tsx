@@ -9,8 +9,9 @@
 import { useCallback, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { loadView } from "@/modules/ui/ui/view-fallback";
 import { Avatar, api, reportError } from "@/modules/ui/ui/ui";
 import { showToast } from "@/modules/ui/ui/toast";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
@@ -24,15 +25,19 @@ import { WaitingBanner } from "@/modules/calls/ui/waiting-room";
 import { ContextMenu } from "@/modules/ui/ui/context-menu";
 import { Segmented, SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow } from "@/modules/settings-kit/ui/settings-dialog";
 import type { MeetingListItem, MeetingView, Response as MeetingResponse } from "@/modules/calls/meetings";
-import { meetingHash } from "@/modules/calls/meeting-rules";
-import { formatDay, formatTime, formatWhen } from "./meeting-format";
+import { meetingHash } from "@/modules/shared/meeting-rules";
+import { formatDay, formatTime, formatWhen } from "@/modules/ui/ui/meeting-format";
 import type { MeetingDialogContext } from "./plan-fields";
 import { ANSWERS, VoteSelect, answerText } from "./meeting-answers";
 import { cn } from "@/modules/ui/cn";
 import { z } from "zod";
+import { useRooms } from "@/modules/rooms/ui/room-data";
+import { RoomState } from "@/modules/rooms/ui/room-state";
 
 const MeetingDialog = dynamic(() => import("./meeting-dialog").then((m) => ({ default: m.MeetingDialog })), { ssr: false });
 const MeetingWizard = dynamic(() => import("./meeting-wizard").then((m) => ({ default: m.MeetingWizard })), { ssr: false });
+// "Räume": when the meeting rooms are taken (#1472).
+const RoomsDay = dynamic(() => loadView(() => import("@/modules/rooms/ui/rooms-day").then((m) => ({ default: m.RoomsDay }))), { ssr: false });
 // Who was in the meeting's calls, for its moderators (modules/calls/history.ts).
 const MeetingAttendance = dynamic(() => import("@/modules/calls/ui/call-history-views").then((m) => ({ default: m.MeetingAttendance })), { ssr: false });
 
@@ -74,6 +79,8 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
   const hidden = useHiddenModules();
   const [items, setItems] = useState<MeetingListItem[] | null>(null);
   const [creating, setCreating] = useState<"time" | "poll" | null>(null);
+  const rooms = useRooms(ctx.workspaceId);
+  const [roomsOpen, setRoomsOpen] = useState(false);
   const latest = useRef(0);
   const load = useCallback(() => {
     const request = ++latest.current;
@@ -195,11 +202,18 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           <h1 className="m-0 text-[1.75rem] leading-[1.2] meetings-narrow:text-[1.5rem]">{t("Meetings", "Meetings")}</h1>
           {(any || items === null) && <p className="mx-0 mt-1 mb-0 text-md text-muted-foreground">{subtitle}</p>}
         </div>
-        {(any || selected) && (
-          <button type="button" className="button primary" onClick={() => setCreating("time")}>
-            <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
-          </button>
-        )}
+        <div className="flex flex-wrap gap-2">
+          {rooms.length > 0 && (
+            <button type="button" className="button" onClick={() => setRoomsOpen(true)}>
+              <MapPin size={16} aria-hidden /> {t("Räume", "Rooms")}
+            </button>
+          )}
+          {(any || selected) && (
+            <button type="button" className="button primary" onClick={() => setCreating("time")}>
+              <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
+            </button>
+          )}
+        </div>
       </header>
       {items !== null && !any && !selected ? (
         <div className="empty-state text-center items-center meetings-empty mx-auto mt-6 mb-0 max-w-130 px-5 py-12 meetings-narrow:px-1 meetings-narrow:py-8">
@@ -266,6 +280,7 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
         </div>
       )}
       {items === null && <p className="loading-content p-fixed-50 text-muted-foreground text-md">{t("Lädt …", "Loading …")}</p>}
+      {roomsOpen && <RoomsDay workspaceId={ctx.workspaceId} onClose={() => setRoomsOpen(false)} />}
       {creating && (
         <MeetingWizard
           ctx={ctx}
@@ -433,6 +448,7 @@ function MeetingDetailView({
               <small className="text-sm text-muted-foreground">{m.timeZone}</small>
             </p>
           )}
+          {m.room && <RoomState room={m.room} minutes={m.duration} zone={m.timeZone} onChanged={refresh} />}
         </div>
         {((callsShown && m.status === "scheduled") || m.pageId) && (
           <div className="no-select flex flex-wrap gap-2 at-sheet:flex-[1_1_100%]">

@@ -31,6 +31,8 @@ const ALLOWED = [
   /^\/api\/move\//,
   /^\/api\/(home\/data|presence|activity|capture\/preview|clip)$/,
   /^\/api\/mobile\/widgets\/data$/,
+  // Answered without being stored (app/api/display).
+  /^\/api\/display\/heartbeat$/,
   /^\/api\/whiteboards\/[^/]+\/cursor$/,
 ];
 export const readOnlyMessage = (movedTo: string | null) =>

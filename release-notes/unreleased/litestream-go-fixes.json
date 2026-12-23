@@ -1,1 +1,0 @@
-{ "section": "security", "de": "Litestream im Image mit Go 1.27.5, golang.org/x/net 0.64.0 und klauspost/compress 1.20.2 gebaut (behebt die gemeldeten Go-Schwachstellen).", "en": "Litestream in the image is built with Go 1.27.5, golang.org/x/net 0.64.0 and klauspost/compress 1.20.2 (fixes the reported Go vulnerabilities).", "issues": [] }

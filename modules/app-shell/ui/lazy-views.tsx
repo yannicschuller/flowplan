@@ -152,6 +152,8 @@ export const DroppedFilesToRecords = dynamic(() => import("@/modules/databases/u
 // Opened by an action: the presentation (KaTeX and the read-only document
 // renderer), the Ask panel, the AI summary, the space manager.
 export const Presentation = dynamic(() => loadView(() => import("@/modules/documents/ui/presentation").then((m) => ({ default: m.Presentation }))), { ssr: false });
+// "Show on a display" (#1479): the choice of the display, then its remote.
+export const PresentHost = dynamic(() => loadView(() => import("@/modules/displays/ui/present-host").then((m) => ({ default: m.PresentHost })), { quiet: true }), { ssr: false });
 export const AskPanel = dynamic(() => loadView(() => import("@/modules/ai/ui/ai-ask").then((m) => ({ default: m.AskPanel }))), { ssr: false });
 // The cover dialog with its existing images (#396): loaded when opened.
 export const CoverPicker = dynamic(() => loadView(() => import("@/modules/documents/ui/cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });

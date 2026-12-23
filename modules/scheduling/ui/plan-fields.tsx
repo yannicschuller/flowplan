@@ -14,10 +14,10 @@ import { cn } from "@/modules/ui/cn";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { PeoplePicker } from "@/modules/chat/ui/people-picker";
-import { MEETING_LIMITS } from "@/modules/calls/meeting-rules";
+import { MEETING_LIMITS } from "@/modules/shared/meeting-rules";
 import { REMIND_CHOICES, durationTo, endOf, type MeetingDraft, type MeetingProblem } from "@/modules/scheduling/meeting-wizard";
 import type { freeBusy } from "@/modules/scheduling/freebusy";
-import { formatWhen, localOf, timeZones, zonedMs } from "./meeting-format";
+import { formatWhen, localOf, timeZones, zonedMs } from "@/modules/ui/ui/meeting-format";
 import { SchedulingGrid } from "./scheduling-grid";
 
 export type MeetingDialogContext = {

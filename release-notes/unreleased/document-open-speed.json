@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Dokumente öffnen schneller: Bilder laden erst, wenn sie in Sicht kommen, unveränderte kommen aus dem Browser-Speicher. Die Seite lädt beim Öffnen nur noch einmal, verknüpfte Datenbanken laden gleich mit, und die Startseite lädt den Editor im Leerlauf vor.",
-  "en": "Documents open faster: pictures load when they come into view, unchanged ones come from the browser's cache. Opening a page loads it only once, linked databases load along with it, and the start page loads the editor ahead while idle.",
-  "issues": []
-}

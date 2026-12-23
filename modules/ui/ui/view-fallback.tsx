@@ -41,6 +41,12 @@ export function ViewUnavailable({ onRetry, busy = false }: { onRetry: () => void
   );
 }
 
+// Quiet: tries again once the connection is back.
+function OnlineAgain({ onRetry }: { onRetry: () => void }) {
+  useWindowListener("online", onRetry);
+  return null;
+}
+
 // Retry wrapper for dynamic imports:
 //   dynamic(() => loadView(() => import("@/modules/screens/ui/editor")), { ssr: false })
 // A failed import is tried once more (a short hiccup); if it still fails,
@@ -52,13 +58,15 @@ export function ViewUnavailable({ onRetry, busy = false }: { onRetry: () => void
 // mounts after the page (below the fold of the app's shell): the card
 // stands in the viewer's frame over the page, with the file's name and a
 // close button (the viewer's own `title` and `onClose` props).
+// { quiet: true } for an extra within a view (a record's room): nothing
+// stands in its place until the connection is back.
 export function loadView<M extends { default: ComponentType<never> }>(
   load: () => Promise<M>,
-  options?: { viewer?: boolean },
+  options?: { viewer?: boolean; quiet?: boolean },
 ): Promise<{ default: ComponentType<M["default"] extends ComponentType<infer Props> ? Props & object : never> }>;
 export function loadView<Props extends object>(
   load: () => Promise<{ default: ComponentType<Props> }>,
-  options: { viewer?: boolean } = {},
+  options: { viewer?: boolean; quiet?: boolean } = {},
 ): Promise<{ default: ComponentType<Props> }> {
   return load().catch(async () => {
     if (online()) {
@@ -97,6 +105,7 @@ export function loadView<Props extends object>(
         attempt.then(finish, finish);
       };
       if (loaded) return createElement(loaded, props);
+      if (options.quiet) return <OnlineAgain onRetry={retry} />;
       const card = <ViewUnavailable onRetry={retry} busy={busy} />;
       if (!options.viewer) return card;
       const { title, onClose }: Props & { title?: string; onClose?: () => void } = props;

@@ -134,6 +134,7 @@ test("search targets of the personal and connection sections exist in their pane
     "modules/settings/ui/user/postpone-settings.tsx",
     "modules/settings/ui/user/usage.tsx",
     "modules/settings/ui/user/devices.tsx",
+    "modules/settings/ui/user/displays.tsx",
     "modules/settings/ui/user/sharing.tsx",
   ]
     .map((file) => readFileSync(file, "utf8"))

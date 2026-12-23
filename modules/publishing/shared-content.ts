@@ -1,3 +1,4 @@
+import { withFlowletData } from "@/modules/document-model/flowlet-copy";
 import { isTagField } from "@/modules/shared/tag-field";
 import { embedPageId } from "@/modules/document-model/page-embed";
 import { parseAliases } from "@/modules/documents/page-aliases";
@@ -452,7 +453,7 @@ async function writableHtml(
   const hidden = new Map<string, string>();
   await publishedHtml(original, token, pages, hidden);
   const seen = new Set<string>();
-  return cleanHtmlAsync(html, async (tagName, attribs) => {
+  const written = await cleanHtmlAsync(html, async (tagName, attribs) => {
     let attrs = { ...attribs };
     if (attrs["data-linked-database"]) {
       const id = attrs["data-linked-database"];
@@ -517,6 +518,8 @@ async function writableHtml(
     }
     return { tagName, attribs: attrs };
   });
+  // Flowlets keep the state and bindings the guest was not shown (#1318).
+  return await withFlowletData(written, original);
 }
 // At most 30 guest writes per link and minute.
 // Links of single records count in their own table (modules/publishing/record-share.ts).

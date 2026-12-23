@@ -70,6 +70,14 @@ export async function muteAll(user: Identity, callId: string, clientId: string) 
   await announce(row);
   return { ok: true };
 }
+// The microphone of a meeting room (#1475) off: nobody there may be near the
+// remote. People mute themselves (or everyone is muted).
+export async function muteRoom(user: Identity, callId: string, clientId: string, targetId: unknown) {
+  await requireModerator(user, callId, clientId, MEDIA_TEXTS.moderators);
+  const { muteExtra } = await import("./extras");
+  if (!(await muteExtra(callId, z.uuid().parse(targetId)))) throw new HttpError(409, MEDIA_TEXTS.notInCall);
+  return { ok: true };
+}
 export async function lowerHands(user: Identity, callId: string, clientId: string) {
   const { row } = await requireModerator(user, callId, clientId, MEDIA_TEXTS.moderators);
   await orm.update(callMembersTable).set({ hand_at: null }).where(and(eq(callMembersTable.call_id, callId), isNotNull(callMembersTable.hand_at)));
@@ -83,7 +91,12 @@ export async function removeParticipant(user: Identity, callId: string, clientId
   const target = z.uuid().parse(targetId);
   if (target === user.id) throw new HttpError(400, MEDIA_TEXTS.self);
   const [member] = await orm.select({ room: callMembersTable.room }).from(callMembersTable).where(memberOf(callId, target)).limit(1);
-  if (!member) throw new HttpError(409, MEDIA_TEXTS.notInCall);
+  if (!member) {
+    // A meeting room (#1475): out, and kept out like a person.
+    const { removeExtra } = await import("./extras");
+    if (!(await removeExtra(callId, target))) throw new HttpError(409, MEDIA_TEXTS.notInCall);
+    return { ok: true };
+  }
   const removed = removedFrom(row);
   if (!removed.includes(target)) removed.push(target);
   await orm.update(callsTable).set({ removed: JSON.stringify(removed.slice(-500)) }).where(eq(callsTable.id, callId));
@@ -285,7 +298,7 @@ export async function closeBreakouts(user: Identity | null, callId: string, clie
 
 // The timer: when the rooms' time is up, everyone comes back by itself
 // (checked with the keepalives, every 15 seconds).
-registerCallTick(async (row, now, ended) => {
+registerCallTick("media", async (row, now, ended) => {
   if (ended) return;
   const b = breakoutOf(row);
   if (!b?.endsAt || b.endsAt > now) return;

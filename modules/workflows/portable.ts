@@ -41,7 +41,7 @@ import { workflowChatHooks } from "@/modules/notifications/webhooks";
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 
-export const referenceKinds = ["page", "database", "person", "chatHook", "address", "credential", "template", "tag"] as const;
+export const referenceKinds = ["page", "database", "person", "chatHook", "address", "credential", "template", "tag", "flowlet"] as const;
 const referenceSchema = z.object({
   kind: z.enum(referenceKinds),
   title: z.string().max(500).default(""),
@@ -100,9 +100,10 @@ const idsIn = (graph: WorkflowGraph) => {
   return out;
 };
 // Ids of chat webhooks, credentials and inbound addresses (not always UUIDs).
-const KEYED = { webhook: "chatHook", credential: "credential", address: "address" } as const;
+// `flowlet`: a Flowlet of the workspace (#1318).
+const KEYED = { webhook: "chatHook", credential: "credential", address: "address", flowlet: "flowlet" } as const;
 const keyedIds = (graph: WorkflowGraph) => {
-  const out = new Map<string, "chatHook" | "credential" | "address">();
+  const out = new Map<string, "chatHook" | "credential" | "address" | "flowlet">();
   for (const n of graph.nodes)
     for (const [key, kind] of Object.entries(KEYED)) {
       const v = n.config[key];
@@ -125,6 +126,9 @@ function mapFieldIds(graph: WorkflowGraph, map: Map<string, string>, drop: Set<s
       if (z.util.isObject(c.values) || Array.isArray(c.values))
         c.values = Object.fromEntries(Object.entries(c.values).map(([k, v]) => [sub(k), v] as const).filter(([k]) => k));
       if (isText(c.field)) c.field = sub(c.field);
+      // A Flowlet action's mapping: its property → the database's.
+      if (n.type === "action.flowlet.run" && z.util.isObject(c.properties))
+        c.properties = Object.fromEntries(Object.entries(c.properties).map(([k, v]) => [k, sub(String(v))] as const).filter(([, v]) => v));
       if (Array.isArray(c.fields) && n.type === "trigger.record.changed")
         c.fields = c.fields.map((field) => isText(field) ? sub(field) : field).filter(Boolean);
       if (z.util.isObject(c.sort) && isText(c.sort.field)) c.sort.field = sub(c.sort.field);
@@ -163,6 +167,13 @@ function usedFieldIds(graph: WorkflowGraph): Set<string> {
   const seen = new Set<string>();
   mapFieldIds(graph, new Map(), new Set(), seen);
   return seen;
+}
+
+const flowletName = z.object({ name: z.string().catch("") });
+// The Flowlets of a workspace by name (every member sees them in the settings).
+async function workspaceFlowlets(workspaceId: string) {
+  const rows = await all<{ id: string; manifest: string }>("SELECT id,manifest FROM plugins WHERE workspace_id=? AND kind='bundle' ORDER BY created_at,id", workspaceId);
+  return rows.map((r) => ({ id: r.id, name: flowletName.parse(JSON.parse(r.manifest)).name }));
 }
 
 /* ---------- Export ---------- */
@@ -214,6 +225,7 @@ export async function exportWorkflow(user: Identity, pageId: string): Promise<Wo
         .limit(1);
       references[ref] = { kind, title: a?.label || "" };
     }
+    if (kind === "flowlet") references[ref] = { kind, title: (await workspaceFlowlets(page.workspace_id)).find((f) => f.id === ref)?.name || "" };
     if (kind === "credential") {
       // Name, kind and host to link again – never the secret.
       const t = workflowCredentialsTable;
@@ -260,8 +272,9 @@ export async function resolveReferences(user: Identity, workspaceId: string, dat
   const hooks = await workflowChatHooks(workspaceId);
   const refs = { ...data.references };
   // Ids in the graph the file says nothing about: matched by id only.
-  for (const id of idsIn(graph)) if (!refs[id]) refs[id] = { kind: "page", title: "" };
-  for (const [id, kind] of keyedIds(graph)) if (!refs[id]) refs[id] = { kind, title: "" };
+  const keyed = keyedIds(graph);
+  for (const id of idsIn(graph)) if (!refs[id] && keyed.get(id) !== "flowlet") refs[id] = { kind: "page", title: "" };
+  for (const [id, kind] of keyed) if (!refs[id]) refs[id] = { kind, title: "" };
   for (const [old, ref] of Object.entries(refs)) {
     const chosen = mapping[old];
     const byTitle = (list: Page[]) => (ref.title ? list.find((p) => p.title.trim().toLowerCase() === ref.title.trim().toLowerCase()) : undefined);
@@ -276,6 +289,10 @@ export async function resolveReferences(user: Identity, workspaceId: string, dat
       target = pick?.id;
     } else if (ref.kind === "chatHook") {
       const pick = chosen ? hooks.find((h) => h.id === chosen) : hooks.find((h) => h.id === old) || (ref.host ? hooks.find((h) => h.host === ref.host) : undefined);
+      target = pick?.id;
+    } else if (ref.kind === "flowlet") {
+      const list = await workspaceFlowlets(workspaceId);
+      const pick = chosen ? list.find((f) => f.id === chosen) : list.find((f) => f.id === old) || (ref.title ? list.find((f) => f.name.toLowerCase() === ref.title.toLowerCase()) : undefined);
       target = pick?.id;
     } else if (ref.kind === "template") {
       const [pick] = await orm.select({ id: rowTemplatesTable.id, page_id: rowTemplatesTable.page_id }).from(rowTemplatesTable).where(eq(rowTemplatesTable.id, chosen || old)).limit(1);

@@ -24,8 +24,8 @@ import { appRows, presentRows } from "@/modules/databases/row-delta";
 import { formSettings } from "@/modules/forms/forms";
 import { withBlockedAnswers } from "@/modules/forms/form-protection";
 import { publicationSettings } from "@/modules/publishing/publication";
-import { listShareLinks } from "@/modules/publishing/share-links";
-import { relatedForView } from "@/modules/database-model/related-data";
+import { shareLinksFor } from "@/modules/publishing/share-links";
+import { creatableRelations, relatedForView } from "@/modules/database-model/related-data";
 import { relationPairs } from "@/modules/database-model/relation-sync";
 import { rowTemplates } from "@/modules/databases/row-documents";
 import { all, one } from "@/modules/platform/db";
@@ -220,7 +220,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       images: await pageImages(pid),
       files: await pageFiles(pid, await hiddenFileIds(user, p)),
       publication: await publicationSettings(pid),
-      shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
       role,
       comments,
       snapshots,
@@ -240,6 +240,9 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
           : (await orm.select({ id: groupsTable.id, name: groupsTable.name }).from(groupsTable).where(eq(groupsTable.workspace_id, p.workspace_id)).orderBy(groupsTable.name)),
       reminders: await listDateReminders(user, pid),
       ...relations,
+      // Related databases in which this person may create a record from the
+      // relation picker (#1517).
+      relatedCreate: await creatableRelations(user, p, await visibleFields(user, p, data.fields)),
       form: await withBlockedAnswers(await formSettings(pid), role),
       // Contacts databases: records kept by the LDAP directory (modules/contacts/contacts.ts).
       contacts: await contactsPageData(pid),
@@ -252,7 +255,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       page: p,
       images: await pageImages(pid),
       publication: await publicationSettings(pid),
-      shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
       role,
       comments,
       snapshots,
@@ -282,7 +285,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       page: p,
       images: await pageImages(pid),
       publication: await publicationSettings(pid),
-      shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
       role,
       comments,
       snapshots,
@@ -296,7 +299,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       page: p,
       images: await pageImages(pid),
       publication: await publicationSettings(pid),
-      shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
       role,
       comments,
       snapshots,
@@ -323,7 +326,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
     page: p,
     images: await pageImages(pid),
     publication: await publicationSettings(pid),
-    shareLinks: role === "viewer" ? [] : (await listShareLinks(user, pid)),
+    shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
     role,
     comments,
     snapshots,

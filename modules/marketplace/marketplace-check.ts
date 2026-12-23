@@ -18,6 +18,9 @@
 //      command() (it would send webhooks), no page events, no audit entry.
 //      Workflows are not inserted at all: their check is the import's own
 //      reading, reference matching and graph validation in the workspace.
+//      A Flowlet neither: reading it is its check. Its signature is only
+//      reported – a submission under review has none yet, and nothing is
+//      installed from one without (modules/marketplace/flowlet-marketplace.ts).
 //
 // API tokens need the permission "Marketplace-Prüfung" (modules/auth/api-tokens.ts,
 // column marketplace_check, off unless chosen); it reaches this check only,
@@ -43,6 +46,8 @@ import { englishMessage } from "@/modules/i18n/i18n-errors";
 import { isGuest, requireMember, spaceRole } from "@/modules/workspaces/permissions";
 import { MAX_PACKAGE_BYTES } from "@/modules/shared/marketplace-handover";
 import { readPackage, type ParsedPackage } from "./marketplace-package";
+import { SIGNATURE_PROBLEMS, verifyFlowlet } from "@/modules/flowlets/flowlet-signature";
+import { canCreateFlowlets, flowletsOn } from "@/modules/flowlets/flowlets";
 import { importTemplate } from "@/modules/templates/template-exchange";
 import { applyPageTemplate, type PageTemplate } from "@/modules/templates/page-templates";
 import { createPage } from "@/modules/workspaces/seed";
@@ -71,7 +76,7 @@ export type CheckResult = {
   sha256: string;
   size: number;
   // What the import would create.
-  creates: { templates?: number; pages?: number; fields?: number; views?: number; records?: number; files?: number; nodes?: number; items?: number; fonts?: number; rules?: number; theme?: boolean };
+  creates: { templates?: number; pages?: number; fields?: number; views?: number; records?: number; files?: number; nodes?: number; items?: number; fonts?: number; rules?: number; theme?: boolean; flowlets?: number; grants?: string[] };
   errors: CheckIssue[];
   warnings: CheckIssue[];
   dryRun: { ran: boolean; rolledBack: boolean; workspace: boolean; ms: number; reason?: string };
@@ -90,7 +95,8 @@ const issue = (code: string, de: string, at?: string): CheckIssue => ({ code, de
 // The import's own refusals, by their German message.
 const READ_CODES: [RegExp, string][] = [
   [/größer als|zu groß/i, "package_too_large"],
-  [/Dateipfad/i, "package_unsafe_path"],
+  [/Dateipfad|Dateiname/i, "package_unsafe_path"],
+  [/Flowlet|Manifest|Einstiegsseite|flowplan-plugin/i, "package_flowlet"],
   [/ZIP|Archiv/i, "package_zip"],
   [/template\.json|Beschreibung der Vorlage|Keine Marketplace-Vorlage/i, "package_manifest"],
   [/JSON/i, "package_json"],
@@ -219,6 +225,11 @@ async function dryRun(user: Identity, pkg: ParsedPackage, wid: string, result: C
       creates.theme = true;
       return true;
     }
+    case "flowlet": {
+      if (!(await flowletsOn())) errors.push(issue("flowlets_off", "Flowlets sind auf dieser Instanz ausgeschaltet."));
+      if (!(await canCreateFlowlets(user, wid))) warnings.push(issue("dry_run_role", "Flowlets erstellen dürfen die Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“."));
+      return true;
+    }
     case "appearance": {
       if (role !== "owner") {
         warnings.push(issue("dry_run_role", "Probelauf übersprungen: Das Erscheinungsbild übernehmen nur Besitzer."));
@@ -332,6 +343,12 @@ export async function checkPackage(user: Identity, bytes: Buffer, options: Check
     case "theme":
       result.creates = { theme: true };
       break;
+    case "flowlet": {
+      result.creates = { flowlets: 1, files: p.bundle.files.size, grants: p.bundle.manifest.grants };
+      const signature = verifyFlowlet(m, p.bundle.hash);
+      if (!signature.ok) result.warnings.push(issue(`flowlet_signature_${signature.problem.replace("-", "_")}`, SIGNATURE_PROBLEMS[signature.problem]));
+      break;
+    }
     case "appearance":
       result.creates = { theme: true, fonts: p.fonts.length };
       break;
@@ -354,7 +371,7 @@ export async function checkPackage(user: Identity, bytes: Buffer, options: Check
       // that are rolled back anyway; the account's permissions still apply.
       const { apiScope: _scope, apiAi: _ai, apiMarketplaceCheck: _check, ...account } = user;
       result.dryRun.ran = await dryRun(account, pkg, wid, result);
-      result.dryRun.rolledBack = result.dryRun.ran && p.kind !== "workflow";
+      result.dryRun.rolledBack = result.dryRun.ran && p.kind !== "workflow" && p.kind !== "flowlet";
     } catch (error) {
       result.dryRun.ran = true;
       result.dryRun.rolledBack = true;

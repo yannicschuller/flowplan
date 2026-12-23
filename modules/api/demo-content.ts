@@ -109,6 +109,8 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
   const [idea, doing, review, done] = [ct("Idee", "Idea"), ct("In Arbeit", "In progress"), "Review", ct("Erledigt", "Done||state")];
   const [high, medium, low] = [ct("Hoch", "High"), ct("Mittel", "Medium"), ct("Niedrig", "Low")];
   const tech = ct("Technik", "Engineering");
+  // The formula names these two fields, so both come from one translation.
+  const effort = ct("Aufwand (h)", "Effort (h)"), teamRate = ct("Stundensatz Team", "Team hourly rate");
   const fields: Field[] = [
     { id: "title", name: ct("Aufgabe", "Task"), type: "text" },
     { id: "status", name: "Status", type: "select", options: [idea, doing, review, done] },
@@ -118,11 +120,11 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
     { id: "assignee", name: ct("Verantwortlich", "Assignee"), type: "person" },
     { id: "tags", name: "Tags", type: "multiselect", options: ["Design", tech, "Marketing"] },
     { id: "plan", name: ct("Geplant (h)", "Planned (h)"), type: "number" },
-    { id: "hours", name: ct("Aufwand (h)", "Effort (h)"), type: "number" },
+    { id: "hours", name: effort, type: "number" },
     { id: "done", name: ct("Abgenommen", "Approved"), type: "checkbox" },
     { id: "team", name: "Team", type: "relation", relationPage: team },
-    { id: "rate", name: ct("Stundensatz Team", "Team hourly rate"), type: "rollup", relationField: "team", rollupField: "rate", aggregate: "average" },
-    { id: "cost", name: ct("Kosten", "Cost"), type: "formula", formula: ct('round(prop("Aufwand (h)") * prop("Stundensatz Team"), 0)', 'round(prop("Effort (h)") * prop("Team hourly rate"), 0)'), format: "eur" },
+    { id: "rate", name: teamRate, type: "rollup", relationField: "team", rollupField: "rate", aggregate: "average" },
+    { id: "cost", name: ct("Kosten", "Cost"), type: "formula", formula: `round(prop("${effort}") * prop("${teamRate}"), 0)`, format: "eur" },
     { id: "files", name: ct("Anhänge", "Attachments"), type: "files" },
   ];
   await setDatabase(

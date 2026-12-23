@@ -1,3 +1,4 @@
+import { movedBindings } from "@/modules/shared/flowlet-surfaces";
 import * as Y from "yjs";
 import { isCellText } from "@/modules/database-model/empty-value";
 import { z } from "zod";
@@ -318,6 +319,8 @@ export async function writeWhiteboard(
             key,
             key === "pageId" && isCellText(value)
               ? pageIds?.get(value) || value
+              : key === "flowletBindings" && isCellText(value)
+              ? movedBindings(value, pageIds ?? new Map())
               : key === "rowId" && isCellText(value)
                 ? rowIds?.get(value) || value
                 : key === "src" && isCellText(value)

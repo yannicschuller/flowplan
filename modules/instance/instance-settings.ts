@@ -11,7 +11,7 @@ import { hiddenModulesOf } from "@/modules/instance/feature-modules";
 import { hiddenModulesSchema } from "@/modules/instance/feature-modules-schema";
 import { isDefaultToolbarLayout, parsedToolbarLayout, toolbarLayoutSchema, type ToolbarLayout } from "@/modules/shared/toolbar-layout";
 import { MAX_UPLOAD_MB } from "./upload-limit";
-import { nextcloudServersOf } from "@/modules/nextcloud/nextcloud-links";
+import { nextcloudServersOf } from "@/modules/shared/nextcloud-links";
 import { mailRelayHostEntry } from "./mail-relay-filter";
 
 // The instance's default formatting toolbar, as stored: read leniently
@@ -252,6 +252,13 @@ export const instanceSettingsSchema = z.object({
     .array(z.string().trim().toLowerCase().max(260).refine(mailRelayHostEntry, "Bitte Hostnamen, *.domain, IP-Adressen oder CIDR-Bereiche angeben."))
     .max(500)
     .default([]),
+  // Displays (#1473, docs/specs/displays.md): TVs and tablets paired as
+  // devices. Off (the default), nothing can be paired and paired displays
+  // get no answer; their entries stay.
+  displays: z.boolean().default(false),
+  // Members pair displays of their own (#1516, modules/displays/member.ts), only
+  // while displays are on. Off, what they paired keeps running.
+  memberDisplays: z.boolean().default(true),
   feedback: z.enum(["github", "form", "off"]).default("github"),
   feedbackForm: z
     .object({ pageId: z.string().uuid(), viewId: z.string().regex(/^[\w-]{1,64}$/) })
@@ -299,7 +306,7 @@ export async function saveInstanceSettings(input: Parameters<typeof instanceSett
   // Nextcloud servers strictly: HTTPS, no credentials, no internal
   // addresses unless NEXTCLOUD_ALLOW_PRIVATE=true (modules/nextcloud/nextcloud.ts).
   if (fields && "nextcloudServers" in fields)
-    fields = { ...fields, nextcloudServers: (await import("@/modules/nextcloud/nextcloud-servers")).checkedNextcloudServers(fields.nextcloudServers) };
+    fields = { ...fields, nextcloudServers: (await import("@/modules/instance/nextcloud-servers")).checkedNextcloudServers(fields.nextcloudServers) };
   for (const key of ["modulesDefault", "modulesOff"] as const)
     if (fields && key in fields) hiddenModulesSchema.parse(fields[key]);
   // Fields a form does not send keep their stored value.

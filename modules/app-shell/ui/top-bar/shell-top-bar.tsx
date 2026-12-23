@@ -9,7 +9,7 @@ import { OfflineMark } from "@/modules/offline/ui/offline-mark";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { preferredCombo, shortcutHint, type ShortcutAction } from "@/modules/ui/keymap";
 import { openPageReview } from "@/modules/documents/ui/page-review";
-import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowsDownUp, ArrowRight, FileText, FilePdf, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey } from "@phosphor-icons/react";
+import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowsDownUp, ArrowRight, FileText, FilePdf, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, Screencast, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey } from "@phosphor-icons/react";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
 import { requestPrint } from "@/modules/import-export/ui/print-dialog";
 import { downloadPdf } from "@/modules/import-export/ui/export-download";
@@ -34,6 +34,7 @@ import { openPageReminder } from "@/modules/notifications/ui/page-reminder-open"
 import { showsFullWidth } from "@/modules/document-model/page-width-pref";
 // Calls (#952): the header's button; the call itself loads with the first call (modules/calls/ui/call-host.tsx).
 import { CallButton } from "@/modules/calls/ui/call-button";
+import { showOnDisplay } from "@/modules/ui/ui/show-on-display";
 import { runWorkspaceAction } from "../background-tasks";
 import { BreadcrumbBar } from "../breadcrumb-bar";
 import type { ShellModel } from "../shell-model";
@@ -104,7 +105,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
   const { toggleTodayFavorite } = journalOpeners;
   const { offlineKeep } = offlineSetup;
   const { openPage } = pageOpening;
-  const { canRead, mayEdit, openComments, openSplitSearch, reading, splitShown, startPresentation, toggleReading } = pageView;
+  const { canRead, mayEdit, openComments, openSplitSearch, presentDisplays, reading, splitShown, startPresentation, toggleReading } = pageView;
   const { collectionId, libraryPlace, subspaceId } = places;
   const { allPagesWide, commentsAbove, commentsShown, summaryRoute, titleRoute, resultsRoute } = prefs;
   const { lockProtectedNow } = protectedPages;
@@ -531,6 +532,12 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                   <PageMenu.Item className="dropdown-item" shortcut={shortcut("present")} onSelect={startPresentation}>
                     <PresentIcon />
                     {t("Präsentieren", "Present")}
+                  </PageMenu.Item>
+                )}
+                {presentDisplays && (data.page.kind === "document" || data.page.kind === "whiteboard") && !data.locked && !data.encrypted && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => showOnDisplay({ pageId: data.page.id })}>
+                    <Screencast />
+                    {t("Auf Bildschirm zeigen …", "Show on a display …")}
                   </PageMenu.Item>
                 )}
                 {!data.encrypted && (

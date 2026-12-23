@@ -157,6 +157,7 @@ const kindTag = {
   appearance: "Erscheinungsbild",
   "link-rules": "Automatische Links",
   theme: "Theme",
+  flowlet: "Flowlet",
 } as const satisfies Record<MarketplaceKind, string>;
 
 // The payload of a marketplace-only template, in its kind's exchange format.

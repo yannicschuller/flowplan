@@ -153,7 +153,8 @@ function useVisibleCameras(session: CallSession, visibleKey: string, large: stri
 export function CallView({ view, session, self }: { view: SessionView; session: CallSession; self: Self }) {
   const t = useT();
   const prefs = useCallViewState();
-  const all = (view.call?.people ?? []).filter((p) => (p.room ?? 0) === view.room);
+  // Somebody's own display (#1518) only watches: in the list, no tile.
+  const all = (view.call?.people ?? []).filter((p) => (p.room ?? 0) === view.room && p.kind !== "display");
   const webinar = !!view.call?.webinar;
   const people = webinar ? all.filter((p) => p.speaker || p.id === self.id) : all;
   const audience = webinar ? all.filter((p) => !p.speaker).length : 0;
@@ -423,7 +424,7 @@ function PersonTile({ person, me, remote, view, speaking = false, quality }: { p
         ) : (
           <QualityMark quality={quality} />
         )}
-        {devices > 1 && (
+        {devices > 1 && person.kind !== "room" && (
           <span className={badge()} title={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)}>
             <Devices size={12} aria-label={t(`Auf ${devices} Geräten im Anruf`, `In the call on ${devices} devices`)} />
             <small className="ml-px text-2xs" aria-hidden>{devices}</small>

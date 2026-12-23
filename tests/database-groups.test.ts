@@ -72,6 +72,14 @@ test("table/list groups retain configured options, deduplicate memberships and h
   assert.equal(
     configuredGroups(groups, {
       ...view,
+      type: "gallery",
+      groupSettings: undefined,
+    }).length,
+    2,
+  );
+  assert.equal(
+    configuredGroups(groups, {
+      ...view,
       type: "board",
       groupSettings: undefined,
     }).length,
@@ -380,6 +388,45 @@ test("collapsed relation groups remap through page copies, templates, JSON/ZIP a
   await check(restored);
 });
 
+test("a grouped gallery moves records between groups and subgroups with the rights and locks of the other views", async () => {
+  const { page, a, b } = await fixture();
+  await schema(page, [
+    { ...view, id: "table", type: "gallery", groupBy: "tags", subGroupBy: "status" },
+    { ...view, id: "plain", type: "gallery", groupBy: undefined },
+  ]);
+  // Alpha is in A and B, Beta in C: from B to C it keeps A.
+  const move = async (extra: Record<string, unknown> = {}, as = owner) =>
+    await act(
+      {
+        action: "row.move",
+        pageId: page,
+        viewId: "table",
+        version: (await database(page)).version,
+        rowId: a,
+        rowVersion: (await rows(page)).find((r) => r.id === a)!.version,
+        targetId: b,
+        placement: "before",
+        group: { from: '"B"', to: '"C"' },
+        subgroup: { from: '"Open"', to: '"Done"' },
+        ...extra,
+      },
+      as,
+    );
+  const before = await rows(page);
+  await assert.rejects(async () => await move({}, viewer), /Berechtigung/);
+  await assert.rejects(async () => await move({ viewId: "plain" }), /Gruppe kann nicht bearbeitet werden/);
+  await run("UPDATE pages SET locked=1 WHERE id=?", page);
+  await assert.rejects(async () => await move(), /gesperrt/);
+  await run("UPDATE pages SET locked=0 WHERE id=?", page);
+  assert.deepEqual(await rows(page), before);
+  await move();
+  const cells = async () => (await rows(page)).find((r) => r.id === a)!.cells;
+  assert.deepEqual((await cells()).tags, ["A", "C"]);
+  assert.equal((await cells()).status, "Done");
+  assert.deepEqual((await database(page)).views[0].rowOrder, [a, b]);
+  assert.equal((await database(page)).views[0].groupRowOrder, undefined);
+});
+
 test("manual group order keeps unlisted groups in their natural slot and survives relation remaps", async () => {
   const { orderedGroups, moveGroupOrder } =
     await import("../modules/database-model/database-groups");
@@ -509,7 +556,11 @@ test("subgroups nest a second property, move across both levels atomically and r
     "tags",
   );
   assert.equal(
-    subgroupingField(fields, { ...sub, type: "gallery" }, fields[1]),
+    subgroupingField(fields, { ...sub, type: "gallery" }, fields[1])?.id,
+    "tags",
+  );
+  assert.equal(
+    subgroupingField(fields, { ...sub, type: "calendar" }, fields[1]),
     undefined,
   );
   assert.equal(subgroupingField(fields, sub, undefined), undefined);

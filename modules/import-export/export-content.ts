@@ -43,7 +43,7 @@ import type { Identity, Page, Row, Field, Space } from "@/modules/shared/types";
 import type { JsonValue } from "@/modules/shared/json-value";
 import { filterAsync, mapAsync } from "@/modules/shared/each-async";
 import { uploadSource } from "@/modules/platform/storage";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { isPlainView, splitViewSource, viewQuery, viewSource } from "@/modules/shared/image-view";
 import { fileCredit } from "@/modules/files/file-credits";
 import { imageFileId } from "@/modules/ui/page-appearance";
@@ -52,6 +52,7 @@ import { exportPicture } from "@/modules/files/image-view-render";
 import { expandQueryBlocks } from "@/modules/documents/query-block-export";
 import { expandPageBlocks } from "@/modules/document-model/page-blocks-server";
 import { expandPageEmbeds } from "@/modules/document-model/page-embed-export";
+import { expandFlowletSnapshots } from "@/modules/flowlets/flowlet-snapshots";
 import { metaFrontmatter } from "@/modules/documents/page-properties-server";
 import { viewRowIds } from "@/modules/databases/view-rows";
 import { PDF_MAX_RECORDS } from "@/modules/shared/print-options";
@@ -357,6 +358,17 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     files.set(info.id, result);
     return result;
   };
+  // A picture of a Flowlet's still picture: a file only this export knows.
+  const snapshotFile = (bytes: Buffer, mime: string) => {
+    total += bytes.length;
+    if (total > MAX_TOTAL_BYTES) throw new HttpError(413, "Anhänge überschreiten 100 MB.");
+    const id = randomUUID(),
+      ext = imageExtension(mime)!;
+    const info = { id, name: `flowlet-${id.slice(0, 8)}.${ext}`, mime, ext };
+    infos.set(id, Promise.resolve(info));
+    files.set(id, { ...info, bytes });
+    return `/api/files/${id}`;
+  };
   const boards = new Map<string, string | null>();
   const boardSvg = async (pageId: string) => {
     const page = await readable(pageId);
@@ -412,8 +424,15 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   const embedMemo = new Map();
   // Blocks that name a renamed file show its current name (#1143), for the
   // files this person may take along.
-  const expand = async (host: Page, html: string) =>
-    await withLiveFileNames(await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, html, embedMemo), queryMemo), {
+  // Flowlets as their still pictures (#1318), whose images join the export
+  // as files of its own.
+  const still = async (host: Page, html: string, rowId?: string) => await expandFlowletSnapshots(html, { page: host, rowId }, snapshotFile);
+  const embedded = async (pageId: string, html: string) => {
+    const source = await one<Page>("SELECT * FROM pages WHERE id=?", pageId);
+    return source ? await still(source, html) : html;
+  };
+  const expand = async (host: Page, html: string, rowId?: string) =>
+    await withLiveFileNames(await expandQueryBlocks(user, host, await expandPageEmbeds(user, host.id, await still(host, html, rowId), embedMemo, [host.id], embedded), queryMemo), {
       workspaceId,
       readable: async (id) => !!(await fileInfo(`/api/files/${id}`)),
     });
@@ -472,7 +491,7 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       const data = options.meta ? await mapAsync(fields, async (field, index) => ({ id: field.id, name: field.name, type: field.type, text: values[index], value: await propertyValue(computed[field.id], field, related, members), isTitle: index === 0 })) : [];
       const content =
         (await orm.select({ html: rowDocumentsTable.html }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, row.id)).limit(1))[0]?.html ?? row.content ?? "";
-      const body = content.trimStart().startsWith("<") ? await expandPageBlocks(user, page, await expand(page, content)) : content ? `<p>${escaped(content)}</p>` : "";
+      const body = content.trimStart().startsWith("<") ? await expandPageBlocks(user, page, await expand(page, content, row.id)) : content ? `<p>${escaped(content)}</p>` : "";
       return { row, title, values, data, body };
     });
     const cell = (text: string) => escaped(text).replace(/\n/g, "<br>");

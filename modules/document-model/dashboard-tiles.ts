@@ -9,6 +9,7 @@ import { dashboardsTable } from "@/modules/platform/db-schema/dashboards";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { ct } from "@/modules/platform/content-locale";
+import { movedBindings } from "@/modules/shared/flowlet-surfaces";
 import { parseTiles, type Tile } from "@/modules/shared/dashboard-schema";
 import type { Identity, Page } from "@/modules/shared/types";
 import { mapAsync } from "@/modules/shared/each-async";
@@ -21,7 +22,7 @@ export async function dashboardTiles(pageId: string): Promise<Tile[]> {
 // Copies the tiles of a duplicated or imported dashboard; sources that were
 // copied along point to their copies.
 export async function copyDashboard(from: Tile[], to: string, pageIds: Map<string, string>) {
-  const tiles = from.map((t) => ("source" in t ? { ...t, source: pageIds.get(t.source) || t.source } : t));
+  const tiles = from.map((t) => ("source" in t ? { ...t, source: pageIds.get(t.source) || t.source } : t.type === "flowlet" ? { ...t, bindings: movedBindings(t.bindings, pageIds) } : t));
   await orm
     .insert(dashboardsTable)
     .values({ page_id: to, tiles: JSON.stringify(tiles) })
@@ -54,12 +55,13 @@ export async function dashboardSummary(user: Identity, page: Page) {
     tasks: ct("Meine fälligen Aufgaben", "My due tasks"),
     recent: ct("Zuletzt geändert", "Recently changed"),
     text: ct("Text", "Text"),
+    flowlet: ct("Flowlet", "Flowlet"),
   } satisfies Record<Tile["type"], string>;
   return await mapAsync(tiles, async (tile) => {
     const source =
       "source" in tile ? (await sourceTitle(tile.source, tile.type === "journal" ? "journal" : "database")) : null;
     return {
-      title: tile.title || labels[tile.type],
+      title: tile.title || (tile.type === "flowlet" && tile.label) || labels[tile.type],
       kind: labels[tile.type],
       source: "source" in tile ? source || ct("Nicht verfügbar", "Not available") : null,
       text: tile.type === "text" ? tile.text : "",

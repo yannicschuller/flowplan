@@ -3,7 +3,7 @@
 // section, only from data the server already keeps. Numbers and states, no
 // texts – the browser words them in its language. Administrators only, never
 // with an API token (app/api/admin/summary/handler.ts).
-import { and, count, eq, gt, gte, isNotNull, isNull, notLike, or, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, gt, gte, isNotNull, isNull, ne, notLike, or, sql, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import { orm } from "@/modules/platform/orm";
 import { auditTable } from "@/modules/platform/db-schema/audit";
@@ -125,7 +125,7 @@ export async function adminSummary(now = Date.now(), update: UpdateStatus | null
       exceptions: await countOf(workspacesTable, isNotNull(workspacesTable.quota_mb)),
     },
     extensions: {
-      plugins: await countOf(pluginsTable),
+      plugins: await countOf(pluginsTable, or(ne(pluginsTable.kind, "bundle"), isNotNull(pluginsTable.active_version))),
       domains: await countOf(cd),
       domainsVerified: await countOf(cd, isNotNull(cd.verified_at)),
       domainsFailing: await countOf(cd, isNotNull(cd.last_error)),

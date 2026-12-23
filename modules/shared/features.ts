@@ -105,6 +105,16 @@ export const AI_FEATURES = [
     ],
   },
   {
+    // The AI in the Flowlet editor (#1318, modules/ai/flowlet-builder.ts): the
+    // files of a person's draft, published only by them.
+    id: "flowlets",
+    label: ["KI für Flowlets", "AI for Flowlets"],
+    description: [
+      "Flowlets aus einer Beschreibung schreiben und ändern – als dein Entwurf, veröffentlicht wird erst, wenn du es tust.",
+      "Write and change Flowlets from a description – as your draft, nothing is published until you do.",
+    ],
+  },
+  {
     // The feature assistant's free text (#838, modules/ai/feature-suggest.ts):
     // a proposal of building blocks from a short description, applied only
     // with the switches.

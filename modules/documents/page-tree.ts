@@ -8,6 +8,8 @@ import { mapFileCell } from "@/modules/database-model/file-cells";
 import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
 import { remapViewReferences } from "@/modules/database-model/view-references";
 import { remapLinkedAttributes } from "@/modules/databases/linked-view-references";
+import { remapFlowletBindings } from "@/modules/document-model/flowlet-copy";
+import { movedViews } from "@/modules/shared/flowlet-surfaces";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -37,7 +39,7 @@ import { copyPageInk, copyRecordInk } from "@/modules/notebooks/page-ink-store";
 import { claimTicketPrefix } from "@/modules/database-model/ticket-refs";
 import { copyPageMeta } from "./page-properties-server";
 import { readableTemplateCells } from "@/modules/record-access/template-cells";
-import type { Identity, Page, Field, Row } from "@/modules/shared/types";
+import type { Identity, Page, Field, Row, View } from "@/modules/shared/types";
 import { flatMapAsync, forEachAsync } from "@/modules/shared/each-async";
 import { localUpload, publishUpload } from "@/modules/platform/storage";
 import { registerDuplicatePages } from "@/modules/workspaces/duplicate-pages";
@@ -235,6 +237,7 @@ export async function duplicatePages(
           return fields ? { fields, rows: sourceRows.get(source) || [] } : undefined;
         },
       );
+      remapFlowletBindings(attribs, pageIds);
       for (const key of ["href", "src"])
         if (attribs[key]) attribs[key] = rewrite(attribs[key]);
       return { tagName, attribs };
@@ -326,7 +329,7 @@ export async function duplicatePages(
           ),
           views: JSON.stringify(
             remapViewReferences(
-              JSON.parse(source.views),
+              movedViews<View>(JSON.parse(source.views), pageIds),
               JSON.parse(source.fields),
               rowIds,
               sourceRows.get(p.id) || [],

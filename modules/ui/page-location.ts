@@ -167,6 +167,8 @@ export function loginReturnPath(value: z.JSONType | undefined): string {
   // Content shared from another app waits for the sign-in.
   if (/^\/share-target\?[^#\\]{0,4000}$/.test(text) && !text.includes("//"))
     return text;
+  // The remote of a presentation on a display (app/remote, #1479).
+  if (/^\/remote\/[0-9a-f-]{36}$/.test(text)) return text;
   // A form that asks for a sign-in (app/forms/[token], #416).
   if (FORM_RETURN.test(text)) return text;
   // Copying a publication into a workspace (modules/publishing/ui/publication-copy.tsx, #819).

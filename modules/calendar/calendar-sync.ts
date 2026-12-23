@@ -789,7 +789,7 @@ export const caldavAllowedHosts = () =>
     .split(",")
     .map((h) => h.trim().toLowerCase())
     .filter(Boolean);
-async function checkDavUrl(url: URL) {
+export async function checkDavUrl(url: URL) {
   if (url.username || url.password || url.hash) throw new HttpError(400, "Zugangsdaten gehören nicht in die Server-Adresse.");
   // Checked for every request, also the targets of discovery's redirects.
   const allowed = caldavAllowedHosts();
@@ -804,7 +804,7 @@ async function checkDavUrl(url: URL) {
 }
 // The requests of one connection: Basic auth, only to `origins` (null while
 // discovering), 429 and 5xx retried like the APIs, answers at most 8 MB.
-function davSend(credentials: { username: string; password: string }, origins: string[] | null) {
+export function davSend(credentials: { username: string; password: string }, origins: string[] | null) {
   const authorization = `Basic ${Buffer.from(`${credentials.username}:${credentials.password}`, "utf8").toString("base64")}`;
   return async (r: DavRequest) => {
     const url = new URL(r.url);
@@ -851,7 +851,7 @@ async function withDav<T>(conn: ConnectionRow, fn: (client: CalDavClient, secret
     throw await davError(error, conn.id);
   }
 }
-async function davError(cause: unknown, connectionId: string | null) {
+export async function davError(cause: unknown, connectionId: string | null) {
   if (cause instanceof DavAuthError) {
     if (connectionId) await orm.update(calendarConnectionsTable).set({ last_error: CALDAV_REJECTED }).where(eq(calendarConnectionsTable.id, connectionId));
     return new HttpError(409, CALDAV_REJECTED);

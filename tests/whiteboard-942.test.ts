@@ -129,7 +129,7 @@ test("new library shapes – pools and lanes too – go in front of everything",
   const unexpected = (): never => { throw new Error("Unexpected board operation during insertion"); };
   const board: BoardApi = {
     pageId: "board", editable: true, zoom: 1, dock: false,
-    items: existing, byId: map(...existing), selection: new Set(), pages: [],
+    items: existing, byId: map(...existing), selection: new Set(), selecting: false, quiet: unexpected, pages: [],
     live: unexpected, select: unexpected, add: unexpected, remove: unexpected,
     stopCapturing: unexpected, fit: unexpected, center: unexpected, onError: unexpected,
     open: unexpected, close: unexpected,

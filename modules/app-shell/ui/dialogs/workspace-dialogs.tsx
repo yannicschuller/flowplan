@@ -6,7 +6,7 @@ import { MarketplaceReceiver } from "@/modules/editor-kit/ui/marketplace";
 import { Modal, api } from "@/modules/ui/ui/ui";
 import { subspaceHash } from "@/modules/workspaces/subspace-tree";
 import { PrintDialogHost } from "@/modules/import-export/ui/print-dialog";
-import { meetingHash } from "@/modules/calls/meeting-rules";
+import { meetingHash } from "@/modules/shared/meeting-rules";
 import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
 import { WhatsNew } from "@/modules/admin/ui/whats-new";
 // Calls (#952): the call screen's place.

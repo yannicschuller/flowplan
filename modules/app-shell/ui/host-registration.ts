@@ -18,6 +18,8 @@ const SidePanel = lazy(() => import("@/modules/settings-kit/ui/side-panel"));
 // The chat of a conversation's call (modules/chat/ui/call-conversation-chat.tsx),
 // which the call panel shows (modules/calls/ui/call-panel.tsx) without importing the chat.
 const ConversationCallChat = lazy(() => import("@/modules/chat/ui/call-conversation-chat").then((m) => ({ default: m.ConversationCallChat })));
+// "Send to a display" of the call panel (modules/calls/ui/call-panel.tsx): the displays are built on the calls.
+const SendDisplay = lazy(() => loadView(() => import("@/modules/displays/ui/send-display")));
 // My tasks uses the chat's picker only when assigning a task or record.
 const PeoplePicker = lazy(() => loadView(() => import("@/modules/chat/ui/people-picker").then((m) => ({ default: m.PeoplePicker }))));
 
@@ -34,6 +36,8 @@ declare module "@/modules/ui/host-slots" {
     undoFor: typeof undoFor;
     // The call panel's: the chat of a call in a channel or direct conversation.
     ConversationCallChat: typeof ConversationCallChat;
+    // The call panel's: the dialog that sends the call to a room or a display.
+    SendDisplay: typeof SendDisplay;
     PeoplePicker: typeof PeoplePicker;
   }
 }
@@ -43,4 +47,4 @@ registerHosts({
   databaseView: () => import("@/modules/screens/ui/database-view"),
 });
 
-registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, PeoplePicker });
+registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, SendDisplay, PeoplePicker });

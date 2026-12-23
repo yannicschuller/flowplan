@@ -120,6 +120,7 @@ export function itemText(item: Partial<WhiteboardItem>) {
     ...(Array.isArray(item.tags) ? item.tags.filter((tag) => isCellText(tag)) : []),
     item.type === "embed" && isCellText(item.url) ? item.url : undefined,
     item.type === "embed" && isCellText(item.preview?.title) ? item.preview.title : undefined,
+    item.type === "embed" && isCellText(item.flowlet?.label) ? item.flowlet.label : undefined,
     item.emoji,
     ...(item.cells || []).flat(),
     ...(item.messages || []).map((m) => m.text),

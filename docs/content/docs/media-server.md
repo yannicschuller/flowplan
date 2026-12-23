@@ -48,8 +48,6 @@ Mit `CALLS_DEFAULT_MEDIA_SERVER=off` nutzt ein Anruf den Medienserver nur, wenn 
 
 LiveKit meldet Räume, Personen und Aufzeichnungen per Webhook an `http://flowplan:3000/api/webhooks/livekit`; Flowplan prüft die Signatur jeder Meldung mit dem Geheimnis. Einen eigenen LiveKit-Server (oder LiveKit Cloud) bindest du genauso an: die drei Variablen setzen und den Webhook dort auf `https://<deine-domain>/api/webhooks/livekit` richten.
 
-Die Adresse aus `LIVEKIT_URL` nimmt Flowplan nur dann in die Content Security Policy (`connect-src`) auf, wenn der Medienserver eingerichtet ist.
-
 ## Aufzeichnungen {since=0.14.0}
 
 > [!ADMIN]
@@ -131,6 +129,7 @@ Die [Überwachung](/monitoring) zeigt eine Kachel **Medienserver**: erreichbar (
 | `LIVEKIT_API_KEY` | *leer* | Schlüssel aus den `keys` von LiveKit. |
 | `LIVEKIT_API_SECRET` | *leer* | Das Geheimnis dazu (mindestens 32 Zeichen). Nur als Umgebungsvariable, nie gespeichert. |
 | `LIVEKIT_API_URL` | aus `LIVEKIT_URL` | Wie Flowplan die API von LiveKit erreicht, etwa `http://livekit:7880`. |
+| `LIVEKIT_ROOM_PREFIX` | *leer* | Für eine zweite Instanz am selben LiveKit, etwa `beta`: Sonst entfernt die Instanz mit dem Webhook deren Teilnehmende. Aufzeichnen kann nur sie. {since=0.16.0} |
 | `LIVEKIT_NODE_IP` | *leer* | Nur Compose-Profil `calls`: die öffentliche Adresse von LiveKit hinter NAT. |
 | `CALLS_MAX_PARTICIPANTS` | `100` | Personen je Anruf mit Medienserver (2 bis 5000). Ohne Medienserver bleibt es bei 12. |
 | `LIVEKIT_EGRESS` | *aus* | `on`: Aufzeichnungen mit LiveKit Egress. |
@@ -187,7 +186,7 @@ Flowplan gibt das Geheimnis nie heraus: Jede Person bekommt beim Beitreten Zugan
 
 ## Im Anruf {since=0.14.0}
 
-Hat die Instanz einen [Medienserver](/media-server) (LiveKit), schickt jeder Browser sein Bild nur einmal dorthin, und der Medienserver verteilt es. Am Anruf selbst ändert sich nichts – dieselben Schaltflächen, dieselben Rechte –, aber:
+Hat die Instanz einen [Medienserver](/media-server) (LiveKit), schickt jeder Browser sein Bild nur einmal dorthin, und der Medienserver verteilt es. Im Anruf ändert sich nur:
 
 - **Größe:** bis zu 100 Personen (die Administration kann das ändern), Video bei jeder Größe. Viele Personen verteilen sich auf Seiten mit Kacheln (**‹** und **›**); wer gerade spricht, erscheint groß darüber.
 - **Werkzeuge:** Im Tab **Werkzeuge** liegen Aufzeichnen, Breakout-Räume und Webinar, im Tab **Personen** das Moderieren. {since=0.14.1} Was einen Medienserver braucht, ist ohne ihn ausgegraut, mit einem Hinweis für die Administration.
@@ -210,7 +209,7 @@ Unter **Werkzeuge → Aufzeichnen** {since=0.14.1} wählt, wer den Anruf moderie
 - **Sichtbar:** Solange aufgezeichnet wird, steht **Wird aufgezeichnet** im Anruf und in der kleinen Leiste. **Aufzeichnung beenden** kann jede Person im Anruf.
 - **Wohin:** Die Aufnahme wird eine Datei der Seite des Anrufs – mit deren Rechten, im Speicher der Instanz. Im Anruf eines Kanals oder einer Direktnachricht kommt sie als Nachricht in die Unterhaltung. Nach der Aufbewahrungszeit der Instanz (Standard 30 Tage) wird sie gelöscht.
 - **Transkript und Zusammenfassung:** Mit Transkript entsteht unter der Seite eine Seite **Anruf – … – Datum** mit der Zusammenfassung der KI, einem Link zur Aufnahme und dem Transkript mit Zeitmarken (in einer Unterhaltung als Markdown-Datei). Das braucht eine Spracherkennung der Instanz und die KI im Arbeitsbereich; die Zusammenfassung läuft über die KI der Instanz mit deinen KI-Rechten.
-- **Nicht aufgezeichnet** wird in Ende-zu-Ende-verschlüsselten Bereichen – der Server würde speichern, was er nicht lesen darf.
+- **Nicht aufgezeichnet** wird in Ende-zu-Ende-verschlüsselten Bereichen.
 
 ### Breakout-Räume
 

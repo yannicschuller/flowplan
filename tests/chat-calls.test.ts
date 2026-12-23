@@ -120,7 +120,7 @@ test("starting a call in a direct conversation: the announcement rings the other
   assert.equal(await status(() => act(ed, { action: "chat.send", channelId: dm.id, text: "", call: true })), 409);
   assert.notEqual(localizedMessage(chatCalls.CHAT_CALL_TEXTS.notInCall, "en"), chatCalls.CHAT_CALL_TEXTS.notInCall);
   const heard: { to: string[]; quiet: string[] }[] = [];
-  const forget = store.registerCallRingHook((ring) => {
+  const forget = store.registerCallRingHook("test", (ring) => {
     heard.push({ to: [...ring.to].sort(), quiet: ring.quiet });
   });
   // Olga does not want to be disturbed: rung quietly, no push.
@@ -149,7 +149,7 @@ test("starting a call in a direct conversation: the announcement rings the other
 test("a channel's call shows a notice; only the mentioned people ring – never through POST /api/calls/ring", async () => {
   const context = { kind: "channel" as const, id: general.id };
   const heard: string[][] = [];
-  const forget = store.registerCallRingHook((ring) => {
+  const forget = store.registerCallRingHook("test", (ring) => {
     heard.push(ring.to);
   });
   const edClient = client();

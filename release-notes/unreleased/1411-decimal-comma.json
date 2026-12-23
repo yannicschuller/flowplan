@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Zahlen in Zellen, Formularen, Filtern und Standardwerten nehmen ein Dezimalkomma auch in einem englischen Browser: „25000,50“ wird 25000,5 statt 2500050. Was keine Zahl ist, wird markiert und nicht gespeichert.",
-  "en": "Numbers in cells, forms, filters and default values take a decimal comma in an English browser too: “25000,50” becomes 25,000.5 instead of 2,500,050. What is not a number is marked and not saved.",
-  "issues": [1411]
-}

@@ -15,7 +15,7 @@ import { one } from "@/modules/platform/db";
 import { ct } from "@/modules/platform/content-locale";
 import { journalSettings } from "@/modules/journal/journal-extras";
 import { focusState, journalData, recentTimers, runningTimer, spaceInfo, tasksData, widgetContext, writerOf, clip, type Context, type WidgetTask } from "./mobile-widgets";
-import { isWidgetNumber } from "./widget-data";
+import { isWidgetNumber, zonedDay } from "./widget-data";
 import { habitEntries, quickEntries } from "./watch-pins";
 import type { WatchCaller } from "./watch-tokens";
 import type { Identity } from "@/modules/shared/types";
@@ -99,7 +99,8 @@ async function agendaPart(ctx: Context) {
   const data = await eventData(ctx, { within: "48h", showJoin: true, max: MAX_EVENTS * 2 });
   return data.items
     .map((e) => {
-      const starts = e.start.slice(0, 10);
+      // Timed events are instants: their day is the one in the watch's zone.
+      const starts = e.allDay ? e.start.slice(0, 10) : zonedDay(Date.parse(e.start), ctx.zone);
       const day = starts <= ctx.today ? "today" : starts === tomorrow ? "tomorrow" : null;
       return day
         ? {

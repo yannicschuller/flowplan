@@ -28,6 +28,7 @@ import { parseInk, serializeInk, inkText, INK_LIMITS } from "@/modules/shared/in
 import { cleanRecognizedMap, parseRecognizedMap } from "@/modules/shared/ink/recognized";
 import { archivedEntries, archivedEntrySchema, importEntries, type ArchivedEntry } from "@/modules/databases/record-entries";
 import type { Field, Row } from "@/modules/shared/types";
+import { remapBindings, remapFlowletBindings } from "@/modules/document-model/flowlet-copy";
 
 // The value of the row an upsert would have inserted.
 const excluded = (column: string) => sql`excluded.${sql.identifier(column)}`;
@@ -163,7 +164,8 @@ export function remapBlockAttributes(attrs: Record<string, string>, pages: Map<s
     if (metric === null) throw new TypeError("Cannot read properties of null (reading 'source')");
     if (z.util.isObject(metric) && isText(metric.source) && pages.has(metric.source)) attrs["data-metric"] = JSON.stringify({ ...metric, source: pages.get(metric.source) });
   }
-  return attrs;
+  // A Flowlet's data sources (#1318): imported databases, others cleared.
+  return remapFlowletBindings(attrs, pages);
 }
 
 // Settings of an imported database: rules act for the person importing,
@@ -311,6 +313,8 @@ export async function importHomeLayout(user: string, workspaceId: string, raw: P
       if (!maps.pages.has(config.targetId)) return false;
       config.targetId = maps.pages.get(config.targetId);
     }
+    // A Flowlet's data sources (#1318): imported databases, others cleared.
+    if ("bindings" in config) config.bindings = remapBindings(config.bindings, maps.pages);
     if ("spaceId" in config && config.spaceId !== undefined) {
       if (!maps.spaces.has(config.spaceId)) delete config.spaceId;
       else config.spaceId = maps.spaces.get(config.spaceId);

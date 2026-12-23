@@ -5,7 +5,7 @@
 // a reminder ten minutes before); "Weiter einrichten" goes through
 //
 //   1 Was     the title and the kind: a fixed time or a poll
-//   2 Wann    day, start – end, time zone and repeat; for a poll the
+//   2 Wann    day, start – end, time zone, repeat and a meeting room; for a poll the
 //             proposed times (three working days pre-filled) and the length
 //   3 Wer     members and addresses by e-mail (where the instance sends
 //             mail), "Zeit finden" (free/busy: the scheduling grid,
@@ -33,6 +33,7 @@ import {
   FileText,
   Hourglass,
   LinkSimple,
+  MapPin,
   Plus,
   Record as RecordIcon,
   Trash,
@@ -46,7 +47,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { StepDialog, type StepDialogStep } from "@/modules/ui/ui/step-dialog";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { Recurrence } from "@/modules/shared/recurrence";
-import { MAX_DURATION_MIN, MEETING_LIMITS, MIN_DURATION_MIN } from "@/modules/calls/meeting-rules";
+import { MAX_DURATION_MIN, MEETING_LIMITS, MIN_DURATION_MIN } from "@/modules/shared/meeting-rules";
 import {
   defaultMeetingDraft,
   defaultProposals,
@@ -58,7 +59,7 @@ import {
   type MeetingKind,
   type MeetingProblem,
 } from "@/modules/scheduling/meeting-wizard";
-import { browserZone, formatWhen, localOf, nextHalfHour, zonedMs } from "./meeting-format";
+import { browserZone, formatWhen, localOf, nextHalfHour, zonedMs } from "@/modules/ui/ui/meeting-format";
 import {
   AgendaField,
   FIELD,
@@ -78,7 +79,9 @@ import {
   remindText,
   type MeetingDialogContext,
 } from "./plan-fields";
-import "@/modules/scheduling/ui/scheduling-wizards.css";
+import { useRooms } from "@/modules/rooms/ui/room-data";
+import { RoomPicker } from "@/modules/rooms/ui/room-picker";
+import "@/modules/calendar/ui/scheduling-wizards.css";
 
 type T = (de: string, en: string) => string;
 type Change = (patch: Partial<MeetingDraft>) => void;
@@ -165,7 +168,7 @@ export function MeetingWizard({
 
   const steps: StepDialogStep[] = [
     { id: "what", label: t("Was", "What"), canContinue: !!draft.title.trim(), content: <WhatStep draft={draft} change={change} field={titleField} missing={missing} busy={busy} /> },
-    { id: "when", label: t("Wann", "When"), content: <WhenStep draft={draft} change={change} missing={missing} /> },
+    { id: "when", label: t("Wann", "When"), content: <WhenStep ctx={ctx} draft={draft} change={change} missing={missing} /> },
     { id: "who", label: t("Wer", "Who"), skippable: true, content: <WhoStep ctx={ctx} draft={draft} change={change} /> },
     { id: "extras", label: t("Extras", "Extras"), skippable: true, content: <ExtrasStep ctx={ctx} draft={draft} change={change} /> },
     { id: "summary", label: t("Übersicht", "Summary"), content: <Summary ctx={ctx} draft={draft} calendar={!!calendar} full /> },
@@ -271,8 +274,9 @@ function WhatStep({ draft, change, field, missing, busy }: StepProps & { field: 
   );
 }
 
-function WhenStep({ draft, change, missing }: StepProps & { missing: MeetingProblem[] }) {
+function WhenStep({ ctx, draft, change, missing }: StepProps & { ctx: MeetingDialogContext; missing: MeetingProblem[] }) {
   const t = useT();
+  const rooms = useRooms(ctx.workspaceId);
   if (draft.kind === "poll")
     return (
       <div className={STEP}>
@@ -336,6 +340,17 @@ function WhenStep({ draft, change, missing }: StepProps & { missing: MeetingProb
       <PlanLine icon={<ArrowsClockwise size={18} />} label={t("Wiederholen", "Repeat")}>
         <RepeatFields value={draft} onChange={change} missing={missing} />
       </PlanLine>
+      {rooms.length > 0 && (
+        <PlanLine icon={<MapPin size={18} />} label={t("Raum", "Room")}>
+          <RoomPicker
+            query={{ workspaceId: ctx.workspaceId, start: draft.start, timeZone: draft.zone, duration: Math.min(MAX_DURATION_MIN, Math.max(MIN_DURATION_MIN, draft.duration)), rule: meetingRule(draft) }}
+            zone={draft.zone}
+            value={draft.room}
+            onChange={(room) => change({ room })}
+            mayShow
+          />
+        </PlanLine>
+      )}
     </div>
   );
 }
@@ -431,6 +446,7 @@ function Summary({ ctx, draft, calendar, full = false }: { ctx: MeetingDialogCon
   const rows: { key: string; icon: ReactNode; label: string; value: string }[] = [
     { key: "when", icon: poll ? <Hourglass size={15} /> : <CalendarBlank size={15} />, label: t("Wann", "When"), value: `${when}${poll ? "" : ` (${draft.zone})`}` },
     ...(poll ? [] : [{ key: "repeat", icon: <ArrowsClockwise size={15} />, label: t("Wiederholen", "Repeat"), value: repeatText(t, meetingRule(draft)) }]),
+    ...(draft.room && !poll ? [{ key: "room", icon: <MapPin size={15} />, label: t("Raum", "Room"), value: draft.room.name }] : []),
     { key: "who", icon: <UsersThree size={15} />, label: t("Eingeladen", "Invited"), value: invited ? t(`${invited} Personen und du`, `${invited} people and you`) : t("Nur du – einladen kannst du auch später", "Only you – you can invite people later too") },
     ...(ctx.guestLinks ? [{ key: "guest", icon: <LinkSimple size={15} />, label: t("Gastlink", "Guest link"), value: draft.guestLink ? t("Ja", "Yes") : t("Nein", "No") }] : []),
     { key: "page", icon: <FileText size={15} />, label: t("Agenda und Protokoll", "Agenda and minutes"), value: space ? t(`Seite in „${space}“`, `Page in “${space}”`) : t("Keine Seite", "No page") },

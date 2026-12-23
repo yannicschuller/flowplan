@@ -49,7 +49,7 @@ export function stepOf(fragment: string): string | null {
   // part of its conversation, like a block of a page.
   if (base === "chat" && !id) return "chat";
   if (base === "chat" && UUID.test(id) && rest.length <= 1 && rest.every((r) => UUID.test(r))) return `chat/${id.toLowerCase()}`;
-  // Meetings (#953, modules/calls/meeting-rules.ts meetingHash):
+  // Meetings (#953, modules/shared/meeting-rules.ts meetingHash):
   // the list and a meeting (#meeting/<id>, also written #meetings/<id>).
   if ((base === "meetings" || base === "meeting") && !id) return "meetings";
   if ((base === "meetings" || base === "meeting") && UUID.test(id) && !rest.length) return `meeting/${id.toLowerCase()}`;

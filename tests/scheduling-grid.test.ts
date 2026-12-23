@@ -12,7 +12,8 @@ import { join } from "node:path";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-scheduling-grid-"));
 const grid = await import("../modules/scheduling/grid");
-const { nextFreeSlot, dayRange } = await import("../modules/scheduling/freebusy");
+const { nextFreeSlot } = await import("../modules/scheduling/freebusy");
+const { dayRange } = await import("../modules/shared/date-values");
 const { statusAt } = await import("../modules/scheduling/calendar-status");
 const { applyAutoStatus } = await import("../modules/chat/chat-presence");
 const { googleShow, graphShow } = await import("../modules/calendar/calendar-sync");

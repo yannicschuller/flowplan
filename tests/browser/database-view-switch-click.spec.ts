@@ -77,8 +77,12 @@ for (const motion of ["full", "reduced"] as const)
         (id) => {
           const box = document.querySelector(`tr[data-row-id="${id}"] > td:nth-child(3)`)?.getBoundingClientRect();
           // Whether the cross-fade runs: its animations are on the ::view-transition pseudo-elements.
-          const fading = document.getAnimations().some((a) => (a.effect instanceof KeyframeEffect ? a.effect.pseudoElement : null)?.startsWith("::view-transition"));
-          return box && box.width > 0 ? { x: box.x + box.width / 2, y: box.y + box.height / 2, at: performance.now(), fading } : null;
+          const fades = document.getAnimations().filter((a) => (a.effect instanceof KeyframeEffect ? a.effect.pseudoElement : null)?.startsWith("::view-transition"));
+          if (!box || !box.width) return null;
+          // Held until the press has arrived: on a busy machine the fade was
+          // over before the test's press got to the page.
+          fades.forEach((a) => a.pause());
+          return { x: box.x + box.width / 2, y: box.y + box.height / 2, at: performance.now(), fading: fades.length > 0 };
         },
         row.id,
         { polling: "raf" },
@@ -87,12 +91,15 @@ for (const motion of ["full", "reduced"] as const)
       await press(cell.x, cell.y);
       const pressed = await page.evaluate((since) => {
         const w: Window & { pressedAt?: number; fadingAtPress?: boolean } = window;
+        // The held cross-fade goes on.
+        document.getAnimations().forEach((a) => {
+          if (a.effect instanceof KeyframeEffect && a.effect.pseudoElement?.startsWith("::view-transition")) a.play();
+        });
         return { delay: w.pressedAt! - since, fading: !!w.fadingAtPress };
       }, cell.at);
       info.annotations.push({ type: "click delay", description: `${Math.round(pressed.delay)} ms after the new table appeared` });
       // The press must land while the cross-fade still runs – later the spec
-      // would prove nothing. Measured at the press itself rather than with a
-      // fixed number of milliseconds, which a busy machine overshoots.
+      // would prove nothing.
       expect(cell.fading).toBe(motion === "full");
       expect(pressed.fading).toBe(motion === "full");
 

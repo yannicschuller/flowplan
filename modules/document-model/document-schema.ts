@@ -18,7 +18,7 @@ import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { AddMarkStep } from "@tiptap/pm/transform";
 import type { DOMOutputSpec, Node as PMNode } from "@tiptap/pm/model";
 import { embedOpenUrl, embedProvider } from "./embed-providers";
-import { storedNextcloudShare } from "@/modules/nextcloud/nextcloud-links";
+import { storedNextcloudShare } from "@/modules/shared/nextcloud-links";
 import StarterKit from "@tiptap/starter-kit";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
@@ -1318,7 +1318,7 @@ export const Media = Node.create({
         return embedProvider(src)?.consent ? { src, kind: "embed", title: (el).getAttribute("data-title") || "" } : false;
       },
     },
-    // A Nextcloud share link (#1274, modules/nextcloud/nextcloud-links.ts): a card with
+    // A Nextcloud share link (#1274, modules/shared/nextcloud-links.ts): a card with
     // the link; the file is loaded through the server only on request
     // (modules/nextcloud/ui/nextcloud-embed.tsx).
     {

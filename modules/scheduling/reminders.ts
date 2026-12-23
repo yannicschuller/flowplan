@@ -19,7 +19,7 @@ import { notificationFields } from "@/modules/platform/notification-fields";
 import { contentLocale } from "@/modules/platform/content-locale";
 import { userLocale } from "@/modules/platform/user-locale";
 import { ensureOccurrencePage, purgeEnded, ruleOf, timeOf, whenParams, whenText, type MeetingRow } from "@/modules/calls/meetings";
-import { meetingHash } from "@/modules/calls/meeting-rules";
+import { meetingHash } from "@/modules/shared/meeting-rules";
 import { userClockHours } from "@/modules/notifications/user-clock";
 import { dropStale } from "@/modules/calls/guests";
 import { occurrenceStarts } from "@/modules/shared/time";

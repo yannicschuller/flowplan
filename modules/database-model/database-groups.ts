@@ -141,7 +141,7 @@ export function configuredGroups(groups: DatabaseGroup[], view: View) {
       !hidden.has(g.key) &&
       (!(
         view.groupSettings?.hideEmpty ??
-        (view.type === "table" || view.type === "list")
+        (view.type === "table" || view.type === "list" || view.type === "gallery")
       ) ||
         g.rows.length),
   );
@@ -207,7 +207,7 @@ export function subgroupingField(
   view: View,
   primary: Field | undefined,
 ) {
-  if (!primary || !["table", "list", "board"].includes(view.type))
+  if (!primary || !["table", "list", "board", "gallery"].includes(view.type))
     return undefined;
   return fields.find(
     (f) => f.id === view.subGroupBy && f.id !== primary.id && canGroupField(f),

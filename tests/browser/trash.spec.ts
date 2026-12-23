@@ -81,7 +81,13 @@ trashTest("trash: aligned icons, delete permanently, empty trash", async ({ page
   await expect(empty).toContainText("Seiten");
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/empty-dialog-${testInfo.project.name}.png` });
   await empty.getByRole("button", { name: "Papierkorb leeren" }).click();
-  await expect(page.getByText("Dein Papierkorb ist leer.")).toBeVisible();
+  await expect(empty).toHaveCount(0);
+  for (const title of [`Ziel ${tag}`, `Schlicht ${tag}`]) await expect(row(title)).toHaveCount(0);
+  // What stays is what this session has not opened: another spec's journal
+  // behind a PIN (modules/documents/trash.ts purgeable). Nothing left: the trash says so.
+  const summary = await (await page.request.get(`/api/trash/summary?workspace=${boot.workspace.id}`)).json();
+  expect(summary).toMatchObject({ pages: 0, spaces: 0 });
+  if (!(await page.locator(".trash-row").count()) && !summary.records && !summary.files) await expect(page.getByText("Dein Papierkorb ist leer.")).toBeVisible();
   for (const id of [target, plain]) expect((await cmd({ action: "page.restore", pageId: id })).status).toBe(404);
   expect(errors).toEqual([]);
 });

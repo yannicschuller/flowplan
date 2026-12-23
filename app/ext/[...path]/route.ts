@@ -4,14 +4,14 @@
 // elsewhere). The proxy gives these files no policy of its own (proxy.ts
 // POLICY_EXCLUDED). A route of its own, as /drawio/ is: the frames load
 // them by this path, also from FLOWPLAN_EXTENSION_ORIGIN.
-import { flowletFileResponse } from "@/modules/flowlets/flowlets";
+import { extensionFileResponse } from "@/modules/flowlets/flowlet-drafts";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ path: string[] }> };
 
 export async function GET(request: Request, { params }: Context) {
-  return flowletFileResponse(request, (await params).path || []);
+  return extensionFileResponse(request, (await params).path || []);
 }
 export async function HEAD(request: Request, { params }: Context) {
-  return flowletFileResponse(request, (await params).path || []);
+  return extensionFileResponse(request, (await params).path || []);
 }

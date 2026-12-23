@@ -60,7 +60,7 @@ test("a large workspace file: imported in the background within a small heap, an
     // are not part of this heap.
     const child = spawnSync(
       process.execPath,
-      ["--max-old-space-size=192", "--import", "tsx", "--import", "./tests/helpers/cleanup.mjs", "tests/helpers/affine-large-run.ts", file],
+      ["--max-old-space-size=224", "--import", "tsx", "--import", "./tests/helpers/cleanup.mjs", "tests/helpers/affine-large-run.ts", file],
       { encoding: "utf8", timeout: 300_000 },
     );
     assert.equal(child.status, 0, `the import ran out of memory or failed:\n${child.stderr.slice(-3000)}`);

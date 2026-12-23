@@ -20,7 +20,9 @@ import {
   MapTrifold,
   Notepad,
   Monitor,
+  Screencast,
   PlayCircle,
+  PuzzlePiece,
 } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { showToast } from "@/modules/ui/ui/toast";
@@ -37,8 +39,11 @@ import { TemplateGallery } from "./template-gallery";
 import { ItemTools } from "./item-tools";
 import { useTextStyle } from "./text-style-tools";
 import { pdfPageCount, setEmbedLoaded } from "./embed-item";
+import { FlowletInsertDialog, activeFlowlet, flowletPress, openFlowlet, setActiveFlowlet } from "./flowlet-item";
+import { useSurfaceBlocks } from "@/modules/flowlets/ui/flowlet-picker";
 import { useBoardLinks } from "./board-links";
 import { boardDeck, useBoardPresenter } from "./board-presenter";
+import { showOnDisplay, usePresentDisplays } from "@/modules/ui/ui/show-on-display";
 import { connectorPoint, type Point, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { contentBounds } from "@/modules/whiteboards/whiteboard-geometry";
 import {
@@ -67,6 +72,7 @@ import { boardEmbed, cleanCrop, type PlayerEmbed } from "@/modules/whiteboards/w
 import { parsePageLocation } from "@/modules/ui/page-location";
 import type { Draft } from "@/modules/whiteboards/whiteboard-template-gallery";
 import { shortcutLetter } from "@/modules/ui/keymap";
+import type { FlowletPlacement } from "@/modules/shared/flowlet-surfaces";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 
 export type ExtraAction = {
@@ -132,6 +138,7 @@ export function useBoardExtras(api: BoardApi) {
     [hit, setHit] = useState(0),
     [tag, setTag] = useState(""),
     [embedOpen, setEmbedOpen] = useState(false),
+    [flowletOpen, setFlowletOpen] = useState(false),
     [cropId, setCropId] = useState<string | null>(null),
     [exportScope, setExportScope] = useState<ExportScope | null>(null),
     [galleryTab, setGalleryTab] = useState<"gallery" | "own" | "save">("gallery"),
@@ -192,6 +199,7 @@ export function useBoardExtras(api: BoardApi) {
 
   // ---- pointer on links and buttons inside elements ----
   function onPointerDownCapture(e: React.PointerEvent): boolean {
+    if (flowletPress(e)) return true;
     if (e.button !== 0) return false;
     if (!(e.target instanceof Element)) return false;
     const el = e.target.closest("[data-wb-href], [data-wb-item], [data-wb-embed], [data-wb-pdf], [data-wb-play]");
@@ -220,7 +228,8 @@ export function useBoardExtras(api: BoardApi) {
     const item = el.getAttribute("data-wb-item");
     if (item) jump(item);
     const embed = el.getAttribute("data-wb-embed");
-    if (embed && owner) setEmbedLoaded(owner, embed === "load");
+    if (embed === "flowlet") setActiveFlowlet(owner || null);
+    else if (embed && owner) setEmbedLoaded(owner, embed === "load");
     const pdf = el.getAttribute("data-wb-pdf");
     const target = owner ? board.current.byId.get(owner) : undefined;
     if (pdf === "ink" && target && board.current.editable) {
@@ -241,6 +250,7 @@ export function useBoardExtras(api: BoardApi) {
   function onDoubleClickItem(item: WhiteboardItem | undefined): boolean {
     if (!item) return false;
     if (links.openCard(item)) return true;
+    if (!api.guest && openFlowlet(item)) return true;
     if (item.type === "embed") {
       const embed = boardEmbed(item);
       if (embed?.kind === "pdf") {
@@ -374,6 +384,7 @@ export function useBoardExtras(api: BoardApi) {
   // ---- presentation ----
   const currentSlide = presenting !== null ? slides[presenting] : undefined;
   const stage = currentSlide ? frameMembers(currentSlide, items, (end) => connectorPoint(end, byId)) : null;
+  const onDisplay = usePresentDisplays();
   const openPresenter = useBoardPresenter({
     active: presenting !== null,
     index: presenting ?? 0,
@@ -481,6 +492,11 @@ export function useBoardExtras(api: BoardApi) {
       else group();
       return true;
     }
+    // The frame in use gives the pointer back (#1318).
+    if (e.key === "Escape" && activeFlowlet()) {
+      setActiveFlowlet(null);
+      return true;
+    }
     if (e.key === "Escape" && entered) {
       setEntered(null);
       return false;
@@ -505,6 +521,14 @@ export function useBoardExtras(api: BoardApi) {
     if (!rect?.width) return { w, h };
     const scale = Math.min(1, (rect.width * 0.85) / api.view.zoom / w, (rect.height * 0.75) / api.view.zoom / h);
     return { w: Math.round(w * scale), h: Math.round(h * scale) };
+  };
+  // Flowlets made for whiteboards (#1318); none, no button.
+  const flowlets = useSurfaceBlocks(api.pageId, "whiteboard", editable && !api.guest);
+  const addFlowlet = ({ pluginId, blockType, label }: FlowletPlacement) => {
+    const at = api.center();
+    const { w, h } = fitted(420, 320);
+    place({ type: "embed", flowlet: { pluginId, blockType, label }, x: at.x - w / 2, y: at.y - h / 2, w, h });
+    setFlowletOpen(false);
   };
   const addEmbed = (embed: PlayerEmbed, url: string) => {
     const at = api.center();
@@ -768,6 +792,7 @@ export function useBoardExtras(api: BoardApi) {
           onPdf={(file) => addPdf(file)}
         />
       )}
+      {flowletOpen && !!flowlets?.length && <FlowletInsertDialog blocks={flowlets} onClose={() => setFlowletOpen(false)} onInsert={addFlowlet} />}
       {links.overlay}
       {textStyle.overlay}
       {cropId && byId.get(cropId)?.src && (
@@ -876,6 +901,17 @@ export function useBoardExtras(api: BoardApi) {
           icon: <PlayCircle size={18} />,
           run: () => setEmbedOpen(true),
         },
+        ...(flowlets?.length
+          ? [
+              {
+                key: "flowlet",
+                label: "Flowlet",
+                title: t("Ein Flowlet einfügen", "Insert a Flowlet"),
+                icon: <PuzzlePiece size={18} />,
+                run: () => setFlowletOpen(true),
+              },
+            ]
+          : []),
       ]
     : [];
   const exportActions: ExtraAction[] = [
@@ -901,6 +937,11 @@ export function useBoardExtras(api: BoardApi) {
       <button aria-label={t("Referentenansicht", "Presenter view")} title={t("Referentenansicht in neuem Fenster", "Presenter view in a new window")} onClick={openPresenter}>
         <Monitor size={18} />
       </button>
+      {onDisplay && (
+        <button aria-label={t("Auf Bildschirm zeigen", "Show on a display")} title={t("Auf Bildschirm zeigen", "Show on a display")} onClick={() => showOnDisplay({ pageId: api.pageId, index: presenting ?? 0 })}>
+          <Screencast size={18} />
+        </button>
+      )}
     </>
   );
   return {

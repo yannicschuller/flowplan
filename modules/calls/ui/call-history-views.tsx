@@ -73,7 +73,7 @@ export function MeetingAttendance({ meetingId }: { meetingId: string }) {
                 <tr key={i}>
                   <td>
                     {p.name}
-                    {p.guest && <small className={SUBTLE}> · {t("Gast", "Guest")}</small>}
+                    {p.guest && <small className={SUBTLE}> · {p.room ? t("Raum", "Room||meeting room") : t("Gast", "Guest")}</small>}
                   </td>
                   <td>{time(p.joinedAt)}</td>
                   <td>{p.leftAt ? time(p.leftAt) : "–"}</td>

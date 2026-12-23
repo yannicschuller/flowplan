@@ -134,6 +134,8 @@ export type SessionView = {
 export type Notice = { text: string; at: number };
 
 export type CallSession = {
+  // This tab's id in the call, for requests outside /api/calls.
+  client: string;
   snapshot: () => SessionView;
   subscribe: (listener: () => void) => () => void;
   leave: () => Promise<void>;

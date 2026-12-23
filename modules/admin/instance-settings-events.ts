@@ -20,6 +20,9 @@ export async function instanceSettingsChanged(user: Identity, previous: Instance
   // security event of its own.
   for (const key of ["mailClient", "mailClientAi"] as const)
     if (previous[key] !== saved[key]) securityEvent("admin.settings", { actorId: user.id, detail: `${key} ${saved[key] ? "on" : "off"}` });
+  // Displays (#1473): a way in for devices without a person.
+  for (const key of ["displays", "memberDisplays"] as const)
+    if (previous[key] !== saved[key]) securityEvent("admin.settings", { actorId: user.id, detail: `${key} ${saved[key] ? "on" : "off"}` });
   if (previous.twoFactor !== saved.twoFactor) securityEvent("admin.settings", { actorId: user.id, detail: `twoFactor ${previous.twoFactor}→${saved.twoFactor}` });
   // Switching the emergency access (#281) suspends or resumes every
   // granted access: a security event of its own.

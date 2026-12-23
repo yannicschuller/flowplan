@@ -469,7 +469,8 @@
   "ignorePatterns": [
     "node_modules/**", ".next/**", "dist/**", "dist-e2e/**", "src/routeTree.gen.ts", "build/**",
     "integrations/n8n/dist/**", ".claude/**", ".agents/**",
-    "modules/*/db-schema/**", "modules/ui/cn-tables.ts", "modules/workflows/node-icon-paths.ts", "sdk/typescript/flowplan.ts"
+    "modules/*/db-schema/**", "modules/ui/cn-tables.ts", "modules/workflows/node-icon-paths.ts", "sdk/typescript/flowplan.ts",
+    "public/display/**", "sdk/flowlet-cli/dist/**"
   ],
   "settings": {
     "tailwindcss": { "entryPoint": "modules/ui/ui/tailwind.css", "exclude": { "variablePatterns": ["^styles?$"] } },

@@ -81,6 +81,10 @@ The misses that came back in review and CI again and again:
 - The next server release is **0.16.0** (a minor release, Yannic's decision of 2026-12-21): new
   sections carry `{since=0.16.0}`, the release runs `release.yml` with `bump: minor`. Branches that
   still say `{since=0.15.1}` switch to 0.16.0 when main is merged into them.
+- The same release train (Yannic's decision of 2026-12-22): server **0.16.0**, desktop app **1.6.0**
+  (`release.yml` with `bump: minor`; the 1.5.2 betas lead to it, there is no 1.5.2 release) and
+  iPhone/Android app **1.6.0** (1.4.1 and 1.5 are skipped; `package.json` on main says 1.6.0 and is
+  released as it is). Docs name these versions; the date is open and the release needs his OK.
 - flowplan-docs and flowplan-ask: the Claude app cannot open pull requests there; changes go
   straight to their `main` (Yannic's OK of 2026-12-21).
 - Legal pages (terms, privacy, imprint) change only with Yannic's OK.

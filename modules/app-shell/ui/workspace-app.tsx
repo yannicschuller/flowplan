@@ -39,9 +39,12 @@ import { OtherDeviceCall } from "@/modules/calls/ui/other-device-call";
 import {
   CenterPage,
   DesktopIdentity,
+  PresentHost,
   Presentation,
   UiThemeStyle,
 } from "./lazy-views";
+import { FlowletEditorHost } from "@/modules/flowlets/ui/flowlet-editor-host";
+import { showOnDisplay } from "@/modules/ui/ui/show-on-display";
 import type { WorkspaceAppProps } from "./workspace-app-props";
 import { useDocListPlace } from "./use-doc-list-place";
 import { usePageSelection } from "./page-selection/use-page-selection";
@@ -208,10 +211,10 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const addressNav = useAddressNavigation({ core, dialogs, env, frames, navigation, newPageDraft, newPageFlow, pageOpening, paletteHandle, places, prefs, props, shortcutState, sidebarTabState });
   const { switching } = addressNav;
   const offlineSetup = useOfflineSetup({ core });
-  const { offlineNotice, appOfflineNotice, identityRail } = offlineSetup;
+  const { offlineCopy, appOfflineNotice, identityRail } = offlineSetup;
   useLiveSignals({ core, taskDay });
   const pageView = useOpenPageView({ core, env, frames, paletteHandle, prefs, shortcutState });
-  const { toggleReading, splitShown, tabBars } = pageView;
+  const { presentDisplays, toggleReading, splitShown, tabBars } = pageView;
   toggleReadingRef.current = toggleReading;
   const sidePanels = useSidePanels({ dialogs, frames, paletteHandle, prefs });
   const { askRef, dock } = sidePanels;
@@ -415,7 +418,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
         <LimitsNotice boot={boot} />
         {/* Marked for deletion, address unconfirmed (#436). */}
         {boot.pendingDeletion && <UnconfirmedDeletionNotice due={boot.pendingDeletion.due} />}
-        {offlineNotice}
+        {offlineCopy.note}
         {appOfflineNotice}
         {signedOut && (
           <div className="offline-banner [font-size:var(--text-md)] signed-out-banner" role="alert">
@@ -516,10 +519,21 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
         onClose={() => setOpenAsMenu(null)}
       />
     )}
+    {presentDisplays && <PresentHost available />}
     {presenting && (
       <Presentation
         html={presenting.html}
         title={presenting.title}
+        // The full screen ends: the display shows the page instead.
+        onShow={
+          presentDisplays && !data?.encrypted
+            ? (index) => {
+                const shown = dataRef.current?.page.id;
+                setPresenting(null);
+                if (shown) showOnDisplay({ pageId: shown, index });
+              }
+            : undefined
+        }
         onClose={() => {
           setPresenting(null);
           // Back to the document the presentation came from.
@@ -530,6 +544,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
     </StepDescribeProvider>
     </DatabaseLabelsContext.Provider>
     </TagOptionsContext.Provider>
+    <FlowletEditorHost />
     </AiProvider>
     </WorkspaceQueryScope>
   );

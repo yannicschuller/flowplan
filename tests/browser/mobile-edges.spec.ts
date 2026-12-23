@@ -33,7 +33,7 @@ async function openDocument(page: Page) {
 }
 
 // A toast and the save pill as the app renders them (modules/ui/ui/toast.tsx
-// into its live region, modules/offline/ui/offline-refresh.tsx into .main): only
+// into its live region, modules/mobile/ui/app-offline-offer.tsx into .main): only
 // their place is measured.
 async function showNotes(page: Page) {
   await page.evaluate(() => {

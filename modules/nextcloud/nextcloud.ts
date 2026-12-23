@@ -41,7 +41,7 @@ import { pinnedLookup } from "@/modules/platform/safe-fetch";
 import { privateAddress } from "@/modules/platform/ip-address";
 import { securityEvent } from "@/modules/auth/security-events";
 import { instanceSettings } from "@/modules/instance/instance-settings";
-import { nextcloudShareOf, nextcloudViewOf, type NextcloudShare, type NextcloudView } from "./nextcloud-links";
+import { nextcloudShareOf, nextcloudViewOf, type NextcloudShare, type NextcloudView } from "@/modules/shared/nextcloud-links";
 import type { Identity } from "@/modules/shared/types";
 
 const MB = 1024 * 1024;
@@ -51,8 +51,8 @@ const CACHE_BYTES = 256 * MB;
 const CACHE_ENTRIES = 64;
 const MINUTES_10 = 10 * 60_000;
 
-import { nextcloudAllowPrivate } from "./nextcloud-servers";
-export { checkedNextcloudServers, nextcloudAllowPrivate } from "./nextcloud-servers";
+import { nextcloudAllowPrivate } from "@/modules/instance/nextcloud-servers";
+export { checkedNextcloudServers, nextcloudAllowPrivate } from "@/modules/instance/nextcloud-servers";
 
 // What went wrong, for the card: `code` picks its message.
 export type NextcloudCode = "off" | "password" | "wrong-password" | "no-download" | "missing" | "folder" | "too-large" | "failed" | "expired";

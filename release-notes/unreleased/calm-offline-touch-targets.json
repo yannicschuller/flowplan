@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Ruhiger unterwegs: Das Offline-Symbol erscheint erst nach einigen Sekunden ohne Verbindung, ein kurzer Abbruch (Tunnel) zeigt nichts an. Auf dem Handy sind die Knöpfe im Posteingang und beim eingehenden Anruf 44 px groß zu treffen; der Anrufhinweis steht über der Tab-Leiste.",
-  "en": "Calmer on the go: the offline icon appears only after a few seconds without a connection, a short drop (a tunnel) shows nothing. On phones the buttons of the inbox and of an incoming call can be hit in 44 px; the incoming call sits above the tab bar.",
-  "issues": [1354]
-}

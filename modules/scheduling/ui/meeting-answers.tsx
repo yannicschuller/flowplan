@@ -4,7 +4,7 @@
 // or not, and a vote on each proposed time of a poll.
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { Response as MeetingResponse } from "@/modules/calls/meetings";
-import { VOTES, type Vote } from "@/modules/calls/meeting-rules";
+import { VOTES, type Vote } from "@/modules/shared/meeting-rules";
 
 export const ANSWERS = ["accepted", "tentative", "declined"] as const satisfies readonly MeetingResponse[];
 

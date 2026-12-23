@@ -222,6 +222,7 @@ put `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` (32+ characters) into
 | --- | --- | --- |
 | `calls.livekit.url` | `""` | The address browsers reach (`wss://…`); empty: no media server |
 | `calls.livekit.apiUrl` | `""` | Where Flowplan reaches LiveKit's API inside the cluster (default: `url` with `https://`) |
+| `calls.livekit.roomPrefix` | `""` | Only when several instances share a LiveKit: a name of its own for each further one, e.g. `beta` |
 | `calls.maxParticipants` | `100` | People in one call with the media server |
 | `calls.egress.enabled`, `.existingClaim`, `.path` | `false`, `""`, `/out` | Recordings: a ReadWriteMany claim the egress pods write into (at `path`), mounted into Flowplan at `/app/call-recordings` |
 | `calls.whisper.enabled` | `false` | Local speech recognition for transcripts (faster-whisper, speaches), run by this chart |

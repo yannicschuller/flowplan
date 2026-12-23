@@ -229,7 +229,7 @@ async function renderPublishedPage({
   const activeView: View | undefined =
     publicViews.find((v) => v.id === viewId) ||
     publicViews[0] ||
-    (d?.views[0] && { ...d.views[0], type: "table" });
+    (d?.views[0] && { ...d.views[0], type: "table", flowlet: undefined });
   // The view's state (#393): records opened from the view keep it in their
   // address, and their page links back to it.
   const viewState: ViewState = { ...viewStateOf({ view: viewId, month: monthParam, cards: cardsParam, ...query }), view: activeView?.id };
@@ -332,7 +332,8 @@ async function renderPublishedPage({
       ? await publicationNotice(root.id)
       : undefined;
   // Times of date properties without their own format (#1276).
-  const hours = await requestClockHours(await requestLocale());
+  const readerLocale = await requestLocale();
+  const hours = await requestClockHours(readerLocale);
   const date = (value: string | null | undefined) =>
     value
       ? displayDate(new Date(value.replace(" ", "T") + "Z"), "UTC")
@@ -360,7 +361,7 @@ async function renderPublishedPage({
   const shownPlugins = await publicPluginIds(root.workspace_id);
   // The page's or a record's content, the same way everywhere it is shown (#899).
   const documentHtml = (value: string, row?: string) =>
-    publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost, hours });
+    publicDocumentHtml(value, { token, pages, page, row, plugins: shownPlugins, customHost: !!customHost, hours, locale: readerLocale });
   const children = pages.filter((p) => p.parent_id === page.id);
   // The side bar (modules/publishing/public-site.ts): a publication with more than one
   // page, unless its publisher switched it off. A published space is named

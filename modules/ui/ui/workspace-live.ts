@@ -32,11 +32,15 @@ export type LiveRingStop = { type: "ring-stop"; call: string };
 // "typing" (#951, modules/chat/chat-typing.ts): someone writes in a conversation (or
 // its thread), or stopped.
 export type LiveTyping = { type: "typing"; chat: string; thread: string | null; user: string; stop?: boolean };
-export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[]; chats?: string[]; calls?: string[] } | LiveRing | LiveRingStop | LiveTyping;
+// "flowlet" (#1318, modules/flowlets/flowlet-live.ts): a message for the frames of one
+// block; `data` is the Flowlet's own and never read here.
+export type LiveFlowlet = { type: "flowlet"; room: string; from: string; data: unknown };
+export type LiveEvent = { type: "ready" } | { type: "changed"; parts: LivePart[]; pages?: string[]; chats?: string[]; calls?: string[] } | LiveRing | LiveRingStop | LiveTyping | LiveFlowlet;
 export type LiveHandlers = { message: (event: LiveEvent) => void; state: (live: boolean) => void };
 const PARTS = z.enum(["tree", "notifications", "profile", "pages", "chat", "maintenance", "calls"] satisfies LivePart[]);
 const text = z.string();
 const ring = z.object({ call: text, context: text, by: text });
+const flowlet = z.object({ room: text, from: text });
 const typing = z.object({ chat: text, thread: text.nullable().catch(null), user: text });
 
 // One tab's last use, as the leading tab hears it (`tab`: a random id per tab).
@@ -131,7 +135,7 @@ export function openLiveSource<Timer>(workspaceId: string, handlers: LiveHandler
     const s = env.source(`/api/live?workspace=${encodeURIComponent(workspaceId)}`);
     source = s;
     s.onmessage = (e) => {
-      let event: { type?: string; parts?: unknown; pages?: unknown; chats?: unknown; calls?: unknown; call?: unknown; context?: unknown; by?: unknown; at?: unknown; chat?: unknown; thread?: unknown; user?: unknown; stop?: unknown };
+      let event: { type?: string; parts?: unknown; pages?: unknown; chats?: unknown; calls?: unknown; call?: unknown; context?: unknown; by?: unknown; at?: unknown; room?: unknown; from?: unknown; data?: unknown; chat?: unknown; thread?: unknown; user?: unknown; stop?: unknown };
       try {
         event = JSON.parse(e.data);
       } catch {
@@ -159,6 +163,10 @@ export function openLiveSource<Timer>(workspaceId: string, handlers: LiveHandler
       if (event.type === "ring-stop") {
         const call = text.safeParse(event.call);
         if (call.success) handlers.message({ type: "ring-stop", call: call.data });
+      }
+      if (event.type === "flowlet") {
+        const info = flowlet.safeParse(event);
+        if (info.success) handlers.message({ type: "flowlet", ...info.data, data: event.data ?? null });
       }
       if (event.type === "typing") {
         const info = typing.safeParse(event);

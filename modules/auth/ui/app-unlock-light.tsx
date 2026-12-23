@@ -28,7 +28,7 @@ export function useAppUnlock(info: AppUnlockInfo | undefined) {
   const readDevice = useCallback(async () => {
     if (!allowed || !hasBridge()) return null;
     const m = await import("@/modules/ui/app-biometric");
-    const status = await m.appBiometricStatus();
+    const status = await m.appBiometricStatus("unlock");
     return status ? { status, name: (translate: typeof t) => m.biometricName(status.kind, status.platform, translate) } : null;
   }, [allowed]);
   useAbortableTask(readDevice, {

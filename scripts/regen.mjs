@@ -37,6 +37,8 @@ export const GENERATORS = [
   ["feature catalogue", [...tsx, "scripts/feature-catalog.mjs"], ["feature-catalog.json"]],
   ["shortcut cards template", [...tsx, "scripts/shortcut-cards.mjs"], ["modules/templates/template-shortcut-cards.ts"]],
   ["workflow node icons", [...tsx, "scripts/node-icon-paths.mjs"], ["modules/workflows/node-icon-paths.ts"]],
+  ["display page", ["scripts/display-page.mjs"], ["public/display", "modules/displays/web/assets.ts"]],
+  ["Flowlet command line tool", [...tsx, "scripts/flowlet-cli.mjs"], ["sdk/flowlet-cli/dist"]],
   ["docs reference data", ["scripts/docs-reference.mjs"], ["docs/content/reference.json"]],
   ["in-app help (help-docs)", ["scripts/help-docs.mjs"], ["modules/ai/help-docs.json"]],
 ];

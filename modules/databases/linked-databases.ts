@@ -242,6 +242,10 @@ export async function mutateLinkedDatabase(
           "Eigenschaften bitte in der Quelldatenbank ändern.",
         );
       const views = linkedViewsSchema.parse(mutation.views);
+      // A Flowlet's view needs a view of the database itself to bind to
+      // (#1318): not in a linked one.
+      if (views.some((v) => v.type === "flowlet" && context.attrs.views.find((old) => old.id === v.id)?.type !== "flowlet"))
+        throw new HttpError(400, "Flowlet-Ansichten gibt es nur in der Datenbank selbst.");
       const fields = new Set(d.fields.map((f) => f.id));
       const check = (condition: Filter) => {
         if (!fields.has(condition.field))

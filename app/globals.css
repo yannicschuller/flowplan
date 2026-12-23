@@ -6128,6 +6128,13 @@ label.corner-tile {
   flex: none;
   color: var(--blue);
 }
+/* The offline copy is not up to date (#1514, modules/offline/ui/offline-refresh.tsx). */
+.offline-copy-warning .install-hint-link {
+  padding-right: 10px;
+}
+.offline-copy-warning .install-hint-link > svg {
+  color: var(--warn);
+}
 .install-hint-link > span {
   flex: 1;
   min-width: 0;
@@ -7025,7 +7032,8 @@ td:hover .link-cell-edit,
   color: #f3dc9a;
   border-color: #56461c;
 }
-/* Offline copy: its date while offline, a quiet note while it refreshes. */
+/* Offline copy: its date while offline; below, the notice while the iPhone,
+   iPad and Android app stores it (modules/mobile/ui/app-offline-offer.tsx). */
 .offline-copy-age {
   padding: 4px 16px;
 }
@@ -12234,46 +12242,46 @@ tr.order-drop-after > td {
   margin: 0;
   color: var(--muted);
 }
-/* Syntax highlighting (Shiki, modules/documents/code-highlighter-core.ts): token classes
+/* Syntax highlighting (Shiki, modules/document-model/code-highlighter-core.ts): token classes
    from the theme's colour roles, in the app's code colours. */
-.document-editor .tok-keyword {
+:is(.document-editor, .flowlet-code) .tok-keyword {
   color: #8544a7;
 }
-.document-editor :is(.tok-string, .tok-string-expression) {
+:is(.document-editor, .flowlet-code) :is(.tok-string, .tok-string-expression) {
   color: #17653c;
 }
-.document-editor :is(.tok-constant, .tok-parameter) {
+:is(.document-editor, .flowlet-code) :is(.tok-constant, .tok-parameter) {
   color: #945000;
 }
-.document-editor :is(.tok-function, .tok-link) {
+:is(.document-editor, .flowlet-code) :is(.tok-function, .tok-link) {
   color: #155ca2;
 }
-.document-editor .tok-comment {
+:is(.document-editor, .flowlet-code) .tok-comment {
   color: #667085;
   font-style: italic;
 }
-.document-editor .tok-italic {
+:is(.document-editor, .flowlet-code) .tok-italic {
   font-style: italic;
 }
-.document-editor .tok-bold {
+:is(.document-editor, .flowlet-code) .tok-bold {
   font-weight: 600;
 }
-.document-editor .tok-underline {
+:is(.document-editor, .flowlet-code) .tok-underline {
   text-decoration: underline;
 }
-[data-theme="dark"] .document-editor .tok-keyword {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) .tok-keyword {
   color: #d6a6ef;
 }
-[data-theme="dark"] .document-editor :is(.tok-string, .tok-string-expression) {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) :is(.tok-string, .tok-string-expression) {
   color: #94d5a5;
 }
-[data-theme="dark"] .document-editor :is(.tok-constant, .tok-parameter) {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) :is(.tok-constant, .tok-parameter) {
   color: #eabe87;
 }
-[data-theme="dark"] .document-editor :is(.tok-function, .tok-link) {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) :is(.tok-function, .tok-link) {
   color: #96caff;
 }
-[data-theme="dark"] .document-editor .tok-comment {
+[data-theme="dark"] :is(.document-editor, .flowlet-code) .tok-comment {
   color: #a2acbf;
 }
 

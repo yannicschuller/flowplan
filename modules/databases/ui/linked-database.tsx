@@ -142,6 +142,13 @@ function LinkedDatabaseView({
     // Reading mode (#1347): the records stay editable, the views as saved.
     if (lockedRef.current && !readingAllows(String(mutation.action)))
       throw new Error(t("Im Lesemodus lassen sich die Ansichten nicht ändern.", "In reading mode the views cannot be changed."));
+    // A record of a related database, made in the relation picker (#1517):
+    // a linked command only reaches this view's own source.
+    if (mutation.action === "row.create" && !!mutation.pageId && mutation.pageId !== data.page.id) {
+      const created = commandAnswerSchema.parse(await api("/api/command", mutation));
+      await load();
+      return created;
+    }
     busy.current++;
     const currentRequest = start();
     setError("");

@@ -29,10 +29,11 @@ import { workflowLimits } from "@/modules/platform/limits";
 import { resolveAi } from "@/modules/ai/resolve";
 import { workflowChatHooks } from "@/modules/notifications/webhooks";
 import { titlePatternProblems } from "./title-pattern";
+import { flowletActionIssues, flowletEventIssues } from "@/modules/flowlets/flowlet-actions";
 import { replyConfig } from "@/modules/databases/requester-records";
 import { workflowPdfPort } from "./pdf-port";
 
-const WRITE_TYPES = new Set(["ai.title", "action.record.create", "action.record.update", "action.record.template", "action.page.create", "action.page.append", "action.page.tag", "action.page.move", "action.task.create", "action.journal.append"]);
+const WRITE_TYPES = new Set(["ai.title", "action.record.create", "action.record.update", "action.record.template", "action.page.create", "action.page.append", "action.page.tag", "action.page.move", "action.task.create", "action.journal.append", "action.flowlet.run"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type Config = WorkflowGraph["nodes"][number]["config"];
@@ -103,6 +104,17 @@ export async function validateGraph(graph: WorkflowGraph, ctx: { workspaceId: st
     const db = isConfigText(c.database) ? c.database : undefined;
     if (n.type === "trigger.record.changed") for (const f of configList(c.fields)) await checkField(n.id, db, f);
     if (n.type === "trigger.record.date") await checkField(n.id, db, String(c.field || ""));
+    // Flowlets (#1318): the action or event exists in the active, approved
+    // version, the properties it writes are mapped, a record to change.
+    if (n.type === "trigger.flowlet.event") issues.push(...(await flowletEventIssues(ctx.workspaceId, c)).map((i) => ({ ...i, nodeId: n.id })));
+    if (n.type === "action.flowlet.run") {
+      if (!db) issues.push({ level: "error", code: "unknown_database", nodeId: n.id });
+      const page = db && UUID.test(db) ? await pageOf(db) : null;
+      const known = page && page.workspace_id === ctx.workspaceId && page.kind === "database" ? await fields(page.id) : null;
+      const found = await flowletActionIssues(ctx.workspaceId, c, known);
+      issues.push(...found.issues.map((i) => ({ ...i, nodeId: n.id })));
+      if (found.op === "update" && !String(c.record || "").trim() && !triggerDatabase.size) issues.push({ level: "error", code: "no_record_trigger", nodeId: n.id });
+    }
     if (n.type === "action.record.create" || n.type === "action.record.update") {
       // Without a database of its own, an update on the triggering record uses the trigger's.
       const target = db ?? [...triggerDatabase.values()][0];

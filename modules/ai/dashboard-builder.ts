@@ -202,10 +202,11 @@ const CHART_KINDS = new Map<string, "bar" | "horizontal" | "line" | "donut">([
   ["pie", "donut"],
   ["doughnut", "donut"],
 ]);
-const tileTypeSchema = z.enum(tileTypes);
+// Flowlets are placed by hand only.
+const tileTypeSchema = z.enum(tileTypes).exclude(["flowlet"]);
 const tileSizeSchema = z.enum(tileSizes);
 const TYPE_ALIAS = new Map<string, TileType>([["metric", "number"], ["kpi", "number"], ["counter", "number"], ["table", "view"], ["list", "view"], ["note", "text"], ["markdown", "text"]]);
-const DEFAULT_SIZE = { number: "small", chart: "medium", view: "large", journal: "small", tasks: "medium", recent: "medium", text: "full" } as const satisfies Record<TileType, TileSize>;
+const DEFAULT_SIZE = { number: "small", chart: "medium", view: "large", journal: "small", tasks: "medium", recent: "medium", text: "full", flowlet: "medium" } as const satisfies Record<TileType, TileSize>;
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const newTileId = () => `ai${randomBytes(5).toString("hex")}`;
 
@@ -301,6 +302,11 @@ export function sanitizeDashboardProposal(
     else if (type === "recent") {
       const limit = Math.round(raw.limit);
       tile = { ...base, type, limit: Number.isFinite(limit) ? Math.max(1, Math.min(20, limit)) : 6 };
+    } else if (type === "flowlet") {
+      // Flowlets are placed by hand only.
+      dropped.push({ title, type, reason: "type" });
+      used.delete(id);
+      continue;
     } else tile = { ...base, type, text: cleanTileText(raw.text) };
     const parsed = tileSchema.safeParse(tile);
     if (parsed.success) tiles.push(parsed.data);
@@ -418,7 +424,9 @@ export async function proposeDashboard(user: Identity, raw: Parameters<typeof da
     seen.add(parsed.data.id);
     return [parsed.data];
   });
-  const locked = current.filter((t) => "source" in t && !sources.has(t.source));
+  // A Flowlet's tile stays as it is too: its state and data sources are
+  // nothing for the model.
+  const locked = current.filter((t) => t.type === "flowlet" || ("source" in t && !sources.has(t.source)));
   const answer = await aiJson(
     user,
     "dashboards",

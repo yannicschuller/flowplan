@@ -40,6 +40,7 @@ import {
   ChatTeardropText,
   TextAa,
   Globe,
+  PuzzlePiece,
   Circle,
 } from "@phosphor-icons/react";
 import { nodeSpec } from "@/modules/workflows/catalog";
@@ -84,6 +85,7 @@ const ICONS = {
   ChatTeardropText,
   TextAa,
   Globe,
+  PuzzlePiece,
 };
 
 const hasIcon = (name: string): name is keyof typeof ICONS => Object.hasOwn(ICONS, name);

@@ -9,7 +9,7 @@ import { schedGuestsTable } from "@/modules/platform/db-schema/sched-guests";
 import { registerCallExtras } from "./call-extras-registry";
 import { mediaSchema, STALE_MS } from "./media-schema";
 
-registerCallExtras({
+registerCallExtras("guests", {
   list: async (callId) =>
     (
       await orm

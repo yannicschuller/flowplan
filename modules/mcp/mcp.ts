@@ -74,6 +74,7 @@ import { directiveMarkdown, mcpMarkdownHtml } from "./mcp-blocks";
 import { boardSource, boardSourceFields, fillBoard, whiteboardTools } from "./mcp-whiteboard";
 import { chatTools } from "./mcp-chat";
 import { schedulingTools } from "./mcp-scheduling";
+import { flowletTools } from "./mcp-flowlets";
 import { offThread, outOfMemory } from "@/modules/platform/worker-pool";
 import { rewriteFormulaReferences } from "@/modules/shared/formula";
 import { ticketCounter } from "@/modules/database-model/ticket-numbers";
@@ -1688,6 +1689,8 @@ const tools: Tool[] = [
   ...chatTools,
   // Scheduled meetings (#953, modules/mcp/mcp-scheduling.ts): list and plan.
   ...schedulingTools,
+  // Flowlets (#1318, modules/mcp/mcp-flowlets.ts): list and run declared actions.
+  ...flowletTools,
 ];
 
 async function createMeetingNote(

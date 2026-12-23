@@ -1,5 +1,5 @@
 "use client";
-// Nextcloud embeds (#1274, modules/nextcloud/nextcloud.ts, modules/nextcloud/nextcloud-links.ts): a
+// Nextcloud embeds (#1274, modules/nextcloud/nextcloud.ts, modules/shared/nextcloud-links.ts): a
 // public share link of a Nextcloud server the administrators listed. The
 // document stores a card with the link (div[data-nextcloud-embed],
 // modules/document-model/document-schema.ts); here it shows the file's name, "Load from
@@ -21,7 +21,7 @@ import { PdfInline } from "@/modules/ui/ui/pdf-loader";
 import { openOffice } from "@/modules/viewers/ui/office-viewer";
 import { api } from "@/modules/ui/ui/ui";
 import { sizeText } from "@/modules/shared/size-text";
-import { nextcloudShareOf, storedNextcloudShare } from "@/modules/nextcloud/nextcloud-links";
+import { nextcloudShareOf, storedNextcloudShare } from "@/modules/shared/nextcloud-links";
 import { rememberNextcloud, rememberedNextcloud, setNextcloudConsent, useNextcloudConsent, type NextcloudOpened, type NextcloudContext } from "@/modules/nextcloud/nextcloud-consent";
 import type { Locale } from "@/modules/i18n/i18n";
 // This module loads only where a Nextcloud embed shows

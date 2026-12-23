@@ -55,6 +55,7 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { callConsentsTable } from "./db-schema/call-consents";
 import { callDevicesTable } from "./db-schema/call-devices";
 import { callGuestConsentsTable } from "./db-schema/call-guest-consents";
+import { callRoomConsentsTable } from "@/modules/platform/db-schema/call-room-consents";
 import type { Identity, Page } from "@/modules/shared/types";
 import { deliver } from "./hub";
 import { identityOwner, mediaServerApi, parseRoomName, roomName, type MediaEvent } from "./livekit";
@@ -288,6 +289,16 @@ export async function guestStopRecording(callId: string, now = Date.now()) {
   if (row) await announce(row);
   return { ok: true };
 }
+// A meeting room (#1475) answers a request at its display.
+export async function answerRoomConsent(roomId: string, callId: string, recordingId: string, agree: boolean, now = Date.now()) {
+  await orm
+    .insert(callRoomConsentsTable)
+    .values({ recording_id: recordingId, room_id: roomId, agreed: agree ? 1 : 0, at: now })
+    .onConflictDoUpdate({ target: [callRoomConsentsTable.recording_id, callRoomConsentsTable.room_id], set: { agreed: sql`excluded.agreed`, at: sql`excluded.at` } });
+  await settleConsent(recordingId, now);
+  const row = await callRow(callId);
+  if (row) await announce(row);
+}
 // Someone left the call (a guest, whose leaving runs no call tick): a
 // request everyone left agreed to starts now.
 export async function settleCallConsent(callId: string, now = Date.now()) {
@@ -303,7 +314,8 @@ export async function settleCallConsent(callId: string, now = Date.now()) {
 async function presentIn(callId: string) {
   const { extraParticipants } = await import("./extras");
   const members = (await orm.select({ user_id: callMembersTable.user_id }).from(callMembersTable).where(eq(callMembersTable.call_id, callId))).map((m) => m.user_id);
-  return [...members, ...(await extraParticipants(callId)).map((g) => g.id)];
+  // Somebody's own display sends nothing: its owner answers (#1518).
+  return [...members, ...(await extraParticipants(callId)).filter((g) => g.kind !== "display").map((g) => g.id)];
 }
 // Everyone's answers to a request, members' and guests'.
 export async function consentAnswers(rid: string) {
@@ -312,7 +324,8 @@ export async function consentAnswers(rid: string) {
     .select({ id: callGuestConsentsTable.guest_id, agreed: callGuestConsentsTable.agreed })
     .from(callGuestConsentsTable)
     .where(eq(callGuestConsentsTable.recording_id, rid));
-  return new Map([...members, ...guests].map((c) => [c.id, !!Number(c.agreed)]));
+  const rooms = await orm.select({ id: callRoomConsentsTable.room_id, agreed: callRoomConsentsTable.agreed }).from(callRoomConsentsTable).where(eq(callRoomConsentsTable.recording_id, rid));
+  return new Map([...members, ...guests, ...rooms].map((c) => [c.id, !!Number(c.agreed)]));
 }
 
 // Everyone agreed: start. Someone said no, or time ran out: the request ends.
@@ -389,7 +402,7 @@ async function stopRunning(callId: string, now: number) {
 
 // Consent that a leaver completed, a request that lapsed; a call that
 // ended stops its recording (LiveKit ends it with the room anyway).
-registerCallTick(async (row: CallRow, now: number, ended: boolean) => {
+registerCallTick("recording", async (row: CallRow, now: number, ended: boolean) => {
   const r = await activeRecording(row.id);
   if (!r) return;
   if (ended) return await stopRunning(row.id, now);
@@ -412,6 +425,8 @@ export async function onMediaEvent(event: MediaEvent, now = Date.now()) {
   // Someone in a room without being in the call (a token used after its
   // holder left): out. Tokens are short-lived; this closes the gap.
   if (event.event === "participant_joined" && event.room && event.identity) {
+    // A laptop's screen shared to a display outside a call (#1477).
+    if (event.room.startsWith("share.")) return await (await import("./extras")).extraConnected(event.room, event.identity);
     const room = parseRoomName(event.room);
     if (!room) return { handled: false };
     // The identity is per device (modules/calls/livekit.ts identityOwner): a
@@ -434,7 +449,9 @@ export async function onMediaEvent(event: MediaEvent, now = Date.now()) {
       )[0];
     // A meeting's guest (#953) is in the main room.
     const { extraParticipants } = await import("./extras");
-    const guest = !member && !owner.device && room.breakout === 0 && (await extraParticipants(room.callId)).some((g) => g.id === event.identity);
+    // So is a meeting room (#1475), with the laptop screen shared to it.
+    const guest =
+      !member && room.breakout === 0 && (await extraParticipants(room.callId)).some((g) => (owner.device ? g.kind === "room" && g.id === owner.person && !!g.devices?.some((d) => d.peer === owner.device) : g.id === event.identity));
     if (!guest && (!member || !device || (Number(member.room) || 0) !== room.breakout)) {
       const api = mediaServerApi();
       await api?.remove(event.room, event.identity).catch(() => console.error("Failed to remove a participant from the media room"));

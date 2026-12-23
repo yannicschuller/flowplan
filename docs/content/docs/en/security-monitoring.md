@@ -19,7 +19,7 @@ Flowplan records security-relevant events, detects typical attacks in them and h
 - **Refused:** requests from a foreign origin, internal addresses (SSRF), scripts in submitted content, many refused API requests from one address
 - **Administration:** LDAP, SCIM, restore, extensions, domains, AI provider, alerts and other security-relevant settings; sign-up, demo, invite links, the two-factor requirement and emergency access switched on or off, SSO group mappings added or removed {since=0.9.8}
 
-**Privacy:** for an address, the database keeps only its network (IPv4 `/24`, IPv6 `/48`) and a hash keyed with a secret of the instance – enough to group and block, not the address itself. Accounts of failed sign-ins are only stored masked (`ma***@example.com`). Events are deleted after 90 days (`FLOWPLAN_SECURITY_RETENTION_DAYS`).
+**Privacy:** for an address, the database keeps only its network (IPv4 `/24`, IPv6 `/48`) and a hash keyed with a secret of the instance – enough to group and block, not the address itself. Accounts of failed sign-ins are only stored masked (`ma***@example.com`); what belongs to no account, such as a password typed into the wrong field, only as `***`. Events are deleted after 90 days (`FLOWPLAN_SECURITY_RETENTION_DAYS`).
 
 ### Settings → Instance → Threats & incidents
 

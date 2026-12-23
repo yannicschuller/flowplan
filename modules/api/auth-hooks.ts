@@ -22,6 +22,9 @@ registerAuthHooks({
   },
   rewriteMergedDocument: (pageId, rowId, userId, swap) => rewriteDocument(pageId, rowId, userId, (doc) => rewriteReferences(doc, swap)),
   removeWatchAudio: removeWatchAudioOf,
+  deleteFlowletDrafts: async (userId) => {
+    await (await import("@/modules/flowlets/flowlet-drafts")).deleteDraftsOf(userId);
+  },
   rekeyMergedConversations: rekeyDirectConversations,
   publishEncryptedUpdate,
   dropLiveProjections,

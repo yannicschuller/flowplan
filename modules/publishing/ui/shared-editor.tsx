@@ -65,7 +65,7 @@ import { TextTurnShortcut, turnIntoText } from "@/modules/documents/block-turn";
 import { EditableCodeBlock } from "@/modules/documents/ui/code-block";
 import { BlockCaptions } from "@/modules/editor-kit/ui/block-captions-view";
 import { embedOpenUrl, embedProvider } from "@/modules/document-model/embed-providers";
-import { storedNextcloudShare } from "@/modules/nextcloud/nextcloud-links";
+import { storedNextcloudShare } from "@/modules/shared/nextcloud-links";
 import { guestCursors } from "@/modules/publishing/guest-cursors";
 import { PageLinkIcons } from "@/modules/editor-kit/ui/page-link-icons";
 export type GuestUpload = { url: string; name: string; mime: string };

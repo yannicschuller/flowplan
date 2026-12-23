@@ -100,6 +100,25 @@ export function notificationLine(
       return { category, subtype, actor, title: t(`Abgesagt: ${p.meeting || untitled}`, `Cancelled: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     case "meeting_reminder":
       return { category, subtype, title: t(`Gleich: ${p.meeting || untitled}`, `Starting soon: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    // A meeting room (#1472, modules/rooms/notify.ts): nobody checked in,
+    // somebody else or its external calendar has it then, or it no longer exists.
+    case "room_released":
+      return {
+        category,
+        subtype,
+        title:
+          p.reason === "taken"
+            ? t(`Raum ${p.room} ist dann schon belegt`, `Room ${p.room} is already taken then`)
+            : p.reason === "removed"
+              ? t(`Den Raum ${p.room} gibt es nicht mehr`, `Room ${p.room} no longer exists`)
+              : p.reason === "external"
+                ? t(`Kein Raum mehr: ${p.room} ist im externen Kalender belegt`, `No room any more: ${p.room} is taken in its external calendar`)
+                : p.reason === "overlap"
+                  ? t(`Raum ${p.room} ist auch im externen Kalender belegt`, `Room ${p.room} is also taken in its external calendar`)
+              : t(`Raum ${p.room} wurde freigegeben, niemand hat eingecheckt`, `Room ${p.room} was released, nobody checked in`),
+        detail: [p.meeting, whenDetail].filter(Boolean).join(" · ") || undefined,
+        plain: false,
+      };
     // Results prepared after processing (#1317, modules/ai/results.ts).
     case "results_ready": {
       const count = Number(p.count) || 0;

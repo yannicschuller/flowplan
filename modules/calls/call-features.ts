@@ -21,11 +21,15 @@ export async function callExtrasView(row: CallRow): Promise<CallExtrasView> {
   const { captionView } = await import("./captions-state");
   const { pollsView } = await import("./poll-results");
   const { pageShareView } = await import("./page-share-state");
+  const { encryptedContext } = await import("./captions-state");
+  const { routeOfRow, usesMediaServer } = await import("./route");
+  const { displaysForCalls } = await import("./call-extras-registry");
   return {
     coModerators: coModeratorsOf(row),
     ...(await captionView(row)),
     polls: await pollsView(row.id),
     pageShare: await pageShareView(row.id),
+    displays: usesMediaServer(routeOfRow(row)) && (await displaysForCalls()) && !(await encryptedContext(row)),
   };
 }
 
@@ -39,6 +43,8 @@ export async function afterCallChange(row: CallRow, ended: boolean) {
   await noteCallChange(row, ended);
   // The instance's statistics of calls (modules/admin/comms-stats.ts) – counts only.
   await (await import("./call-stats-note")).noteCallChanged(row, ended).catch((error) => console.error("Call statistics", error));
+  // The displays of the meeting's rooms (#1475).
+  await (await import("./extras")).extrasChanged(row, ended);
   if (ended) {
     await finishPolls(row);
     await endPageShare(row.id);

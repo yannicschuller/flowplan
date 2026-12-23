@@ -7,6 +7,10 @@ import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import type { JsonMembers, JsonValue } from "../../modules/shared/json-value";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
+import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
+import { diagramPng } from "../../tests/helpers/png";
+import { fakeDisplay } from "./present-display";
+import type { State as DisplayState } from "../../modules/displays/web/client/model";
 import { mailCardFor, mailCardHtml } from "../../modules/document-model/mail-card";
 import { ATELIER_THEME, CLEAR_THEME, LAGOON_THEME, switchesOf, themeBackground, type ThemeFile } from "../../modules/appearance/ui-theme";
 
@@ -117,8 +121,8 @@ async function sharingExample(ctx: SceneContext) {
 // once per name (every variant reuses it) – "Task list" approved for the
 // scenes that show it working, "Task list (new)" never approved, for the
 // approval itself.
-function exampleFlowletZip(name: string): Promise<Buffer> {
-  const dir = join(process.cwd(), "examples/flowlet-tasks");
+function exampleFlowletZip(name: string, folder: string): Promise<Buffer> {
+  const dir = join(process.cwd(), folder);
   const zip = new ZipFile();
   for (const file of readdirSync(dir)) {
     let bytes = readFileSync(join(dir, file));
@@ -137,7 +141,7 @@ function exampleFlowletZip(name: string): Promise<Buffer> {
 const homeWidgets = z.object({ widgets: z.array(z.object({ id: z.string() })).optional() });
 const flowletInfo = z.object({ id: z.string(), kind: z.literal("bundle"), name: z.string(), hash: z.string() });
 type FlowletInfo = z.infer<typeof flowletInfo>;
-async function exampleFlowlet(ctx: SceneContext, name = "Task list"): Promise<FlowletInfo> {
+async function exampleFlowlet(ctx: SceneContext, name = "Task list", folder = "examples/flowlet-tasks"): Promise<FlowletInfo> {
   const find = async () => {
     const { plugins } = await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json();
     for (const plugin of z.array(z.unknown()).parse(plugins)) {
@@ -149,7 +153,7 @@ async function exampleFlowlet(ctx: SceneContext, name = "Task list"): Promise<Fl
   if (!flowlet) {
     await ctx.api.post("/api/flowlets", {
       headers: { origin: ctx.origin },
-      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "flowlet-tasks.zip", mimeType: "application/zip", buffer: await exampleFlowletZip(name) } },
+      multipart: { workspaceId: ctx.ids.workspaceId, file: { name: "flowlet-tasks.zip", mimeType: "application/zip", buffer: await exampleFlowletZip(name, folder) } },
     });
     flowlet = await find();
   }
@@ -190,11 +194,50 @@ async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolea
   if (bind) await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: page });
   return page;
 }
+// The Flowlet editor (modules/flowlets/ui/flowlet-editor.tsx) on a draft of the
+// seeded account, with the AI's area as if AI were on – nothing is asked.
+async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list") {
+  const { flowlets } = await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json();
+  let pluginId = (flowlets.drafts as { pluginId: string; name: string }[]).find((d) => d.name === name)?.pluginId;
+  if (!pluginId) {
+    const made = await ctx.api.post("/api/flowlets/drafts/new", { headers: { origin: ctx.origin }, data: { workspaceId: ctx.ids.workspaceId, name } });
+    pluginId = ((await made.json()) as { pluginId: string }).pluginId;
+  }
+  await withBootstrap(page, ctx, await ctx.fixture({ title: "Reading list", html: "<p>What we read next.</p>" }), {
+    ai: {
+      enabled: true,
+      features: { flowlets: { ok: true } },
+      provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true },
+      userProviders: false,
+      scope: "all",
+      excludedPages: [],
+      device: null,
+    },
+  });
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:flowlet-editor", { detail: { pluginId: id } })), pluginId);
+  const editor = page.locator(".flowlet-editor");
+  await editor.locator(".flowlet-code").waitFor();
+  return editor;
+}
+// Days of today's run: the same ones in every picture.
+async function fixedFlowletDates(page: Page) {
+  await page.route("**/api/flowlets/versions?*", async (route) => {
+    const response = await route.fetch();
+    const json = (await response.json()) as { versions?: object[] };
+    await route.fulfill({ response, json: { ...json, versions: json.versions?.map((v) => ({ ...v, createdAt: Date.UTC(2026, 2, 10, 12) })) } });
+  });
+  await page.route("**/api/plugins?workspace=*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    if (json.flowlets?.drafts) json.flowlets.drafts = json.flowlets.drafts.map((d: object) => ({ ...d, savedAt: Date.UTC(2026, 2, 11, 12) }));
+    await route.fulfill({ response, json });
+  });
+}
 // A packing list grouped by category (#1347): one calculation (packed
 // items), so the groups show it without the column's name and the footer
 // says "3 Groups · 7 records". `view` adds to the view's settings
 // ({ tableStyle: "minimal" }). Returns the database and its views.
-async function packingList(ctx: SceneContext, view: { tableStyle?: "minimal" } = {}) {
+async function packingList(ctx: SceneContext, view: Record<string, JsonValue> = {}) {
   const db = await ctx.fixture({ kind: "database", title: "Packing list" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   const views = [
@@ -746,7 +789,7 @@ async function commentsAbove(page: Page, ctx: SceneContext, id: string) {
   // "Seitenkommentare: über dem Text" (#1282).
   await withBootstrap(page, ctx, id, { pageComments: "above" });
 }
-async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: { pageComments?: "above"; commentMargin?: boolean }) {
+async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: { pageComments?: "above"; commentMargin?: boolean; ai?: JsonValue }) {
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
@@ -758,11 +801,12 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: {
   });
   await ctx.open(`#page=${id}`);
   await documentReady(page);
-  const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
-  await page.evaluate(() => {
-    location.hash = "home";
-  });
-  await reloaded;
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
   await page.evaluate((hash) => {
     location.hash = hash;
   }, `page=${id}`);
@@ -993,6 +1037,49 @@ async function routeHomeMonth(page: Page) {
       json: { widgets: [{ id: widget.id, kind: "calendar", ok: true, data: { display: "month", month, from: `${month}-01`, to: `${month}-31`, calendars: 3, total: shown.length, items: shown, counts } }, ...rest] },
     });
   });
+}
+
+// Meeting rooms (#1472): the instance's rooms belong to every scene, so
+// they are answered here – one free, one taken now and then, one taken.
+const GALLERY_ROOMS = [
+  { id: "00000000-0000-4000-8000-0000000000c1", name: "Alster", capacity: 8, equipment: ["screen", "camera", "whiteboard"], building: "Harbour house", floor: "3rd floor", checkinMin: 10, external: { staleSince: null } },
+  { id: "00000000-0000-4000-8000-0000000000c2", name: "Elbe", capacity: 4, equipment: ["screen"], building: "Harbour house", floor: "Ground floor", checkinMin: null, external: { staleSince: Date.UTC(2026, 9, 15, 5) } },
+  { id: "00000000-0000-4000-8000-0000000000c3", name: "Town hall", capacity: 60, equipment: ["screen", "microphone", "accessible"], building: "", floor: "", checkinMin: null, external: null },
+];
+// Their external calendars: one with an overlap, one that stopped answering.
+const GALLERY_CALENDARS = [
+  { kind: "caldav", label: "Alster", host: "cloud.example.org", showDetails: true, writes: true, syncedAt: Date.UTC(2026, 9, 15, 7, 58), staleSince: null, error: null, skipped: 0, unwritten: 0, conflicts: [{ start: Date.UTC(2026, 9, 20, 8), end: Date.UTC(2026, 9, 20, 9), organizer: "Emma Fischer", running: false }, { start: Date.UTC(2026, 9, 15, 7), end: Date.UTC(2026, 9, 15, 8, 30), organizer: null, running: true }] },
+  { kind: "ics", label: "calendar.example.com", host: "calendar.example.com", showDetails: false, writes: false, syncedAt: Date.UTC(2026, 9, 15, 5), staleSince: Date.UTC(2026, 9, 15, 5), error: "unreachable", skipped: 1, unwritten: 0, conflicts: [] },
+];
+async function routeRooms(page: Page) {
+  const at = (hour: number, minute = 0) => Date.UTC(2026, 9, 15, hour - 2, minute);
+  const busy = [
+    [[at(9), at(10)], [at(13), at(14, 30)]],
+    [],
+    [[at(8), at(18)]],
+  ];
+  await page.route("**/api/rooms?*", (route) => route.fulfill({ json: { rooms: GALLERY_ROOMS } }));
+  await page.route("**/api/rooms/day?*", (route) => route.fulfill({ json: { rooms: GALLERY_ROOMS.map((r, i) => ({ ...r, timeZone: "Europe/Berlin", busy: busy[i].map(([start, end]) => ({ start, end })) })) } }));
+  await page.route("**/api/rooms/available", (route) =>
+    route.fulfill({
+      json: {
+        times: 1,
+        rooms: GALLERY_ROOMS.map((r, i) => ({ ...r, times: i === 1 ? 10 : 1, taken: [0, 2, 1][i], conflicts: i ? [{ start: at(9), end: at(10) }] : [] })),
+      },
+    }),
+  );
+  await page.route("**/api/rooms/admin", (route) =>
+    route.fulfill({
+      json: {
+        rooms: GALLERY_ROOMS.map(({ checkinMin, external: _external, ...r }, i) => ({ ...r, allWorkspaces: i !== 1, workspaces: i === 1 ? ["00000000-0000-4000-8000-0000000000e1"] : [], timeZone: "Europe/Berlin", checkin: !!checkinMin, checkinMin: 10, spontaneousMax: 60, guestQr: i ? [] : [{ title: "Guest Wi-Fi", text: "Network: Harbour guests", qr: "WIFI:T:WPA;S:Harbour guests;P:example;;" }], source: i < 2 ? "external" : "flowplan", calendar: GALLERY_CALENDARS[i] ?? null, upcoming: 3 })),
+        workspaces: [
+          { id: "00000000-0000-4000-8000-0000000000e1", name: "Sales" },
+          { id: "00000000-0000-4000-8000-0000000000e2", name: "Studio" },
+        ],
+        equipment: ["screen", "camera", "whiteboard", "phone", "microphone", "accessible"],
+      },
+    }),
+  );
 }
 
 // The meetings page through the sidebar (or, on a phone, its address).
@@ -1538,6 +1625,37 @@ const pages: Scene[] = [
       await panel.locator(".call-caption-device").scrollIntoViewIfNeeded();
     },
   },
+  // "Send to a display" (#1518): free rooms, one's own, one that is in the call.
+  {
+    id: "call-send-display",
+    group: "Dialogs",
+    title: "Call – send it to a display",
+    covers: ["modules/displays/ui/send-display.tsx", "modules/calls/ui/call-panel.tsx", "modules/displays/ui/present-remote.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      const list = sendList();
+      list.sent.push({ id: "sent", displayId: "bille", name: "Bille", own: false, by: "Anna Berg", joined: true, mayEnd: true });
+      await routeSend(page, list);
+      await openSentCall(page, ctx);
+      await page.locator(".side-panel-call").getByRole("button", { name: /^(More|Mehr)$/ }).click();
+      await page.getByRole("menuitem", { name: /^(Send to a display|An Display senden)$/ }).click();
+      await page.getByRole("dialog").getByText("Living room").waitFor();
+    },
+  },
+  {
+    id: "call-people-displays",
+    group: "Pages",
+    title: "Call – a room and somebody's own display in the list of people",
+    covers: ["modules/calls/ui/call-people.tsx"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      const there = (id: string, name: string, kind: string) => ({ id, name, media: { mic: false, cam: false, screen: false }, joinedAt: 1, room: 0, moderator: false, speaker: false, admitted: false, hand: null, guest: true, kind, sent: { id: "sent", by: "a" } });
+      await routeSend(page, sendList(), [there("bille", "Bille", "room"), there("living", "Anna Berg · Living room", "display")]);
+      await openSentCall(page, ctx);
+      await page.locator(".side-panel-call").getByRole("tab", { name: /^(People|Personen)/ }).click();
+      await page.locator(".call-roster").getByText("Living room").waitFor();
+    },
+  },
   // An incoming call (modules/calls/ui/call-host.tsx): the card at the
   // bottom, on phones above the tab bar and clear of the system's gesture
   // bar (#1354).
@@ -1643,6 +1761,170 @@ const pages: Scene[] = [
       await dialog.getByRole("button", { name: "Find a time" }).click();
       await dialog.getByRole("grid").waitFor();
       await dialog.getByRole("slider", { name: "Meeting time" }).scrollIntoViewIfNeeded();
+    },
+  },
+  // Meeting rooms (#1472): the choice in the planning steps with a taken
+  // and a partly taken room, the rooms' day, the room of a record.
+  {
+    id: "meetings-plan-room",
+    group: "Dialogs",
+    title: "Meetings – plan a meeting: choosing a room",
+    covers: ["modules/rooms/ui/room-picker.tsx", "modules/rooms/ui/room-data.ts", "modules/scheduling/ui/meeting-wizard.tsx", "modules/rooms/ui/rooms.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeRooms(page);
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByRole("button", { name: /^(\+ )?(Plan|Plan a meeting|Planen|Meeting planen)$/ }).first().click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByLabel(/^(Title|Titel)$/).fill("Weekly sync");
+      await dialog.getByRole("button", { name: "Continue setting up" }).click();
+      const choice = dialog.getByRole("combobox", { name: "Room", exact: true });
+      await choice.locator("option").nth(2).waitFor({ state: "attached" });
+      await choice.selectOption(GALLERY_ROOMS[1].id);
+      await dialog.locator(".room-show").last().scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "meetings-edit-room-taken",
+    group: "Dialogs",
+    title: "Meetings – edit a meeting, its room is taken then",
+    covers: ["modules/rooms/ui/room-picker.tsx", "modules/scheduling/ui/meeting-dialog.tsx", "modules/rooms/ui/room-state.tsx", "modules/scheduling/ui/meeting-view.tsx", "modules/scheduling/ui/scheduling.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await routeRooms(page);
+      await page.route("**/api/scheduling/meeting?*", async (route) => {
+        const answer = await route.fetch();
+        const m = await answer.json();
+        m.room = { id: GALLERY_ROOMS[2].id, name: GALLERY_ROOMS[2].name, show: true, mayShow: true, without: [], checkin: null };
+        await route.fulfill({ response: answer, json: m });
+      });
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.locator(".room-state-name").waitFor();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("dialog").locator(".room-taken").waitFor();
+      await page.getByRole("dialog").locator(".room-show").last().scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "meetings-detail-room",
+    group: "Pages",
+    title: "Meetings – a meeting with its room, waiting for the check-in",
+    covers: ["modules/rooms/ui/room-state.tsx", "modules/scheduling/ui/meeting-view.tsx", "modules/rooms/ui/rooms.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await seedMeetings(ctx);
+      await routeRooms(page);
+      await page.route("**/api/scheduling/meeting?*", async (route) => {
+        const answer = await route.fetch();
+        const m = await answer.json();
+        m.room = { id: GALLERY_ROOMS[0].id, name: GALLERY_ROOMS[0].name, show: false, mayShow: true, without: [], checkin: { id: "00000000-0000-4000-8000-0000000000d1", by: Date.UTC(2026, 9, 15, 8, 10) } };
+        await route.fulfill({ response: answer, json: m });
+      });
+      await openMeetings(page, ctx);
+      await page.locator(".meetings-screen").getByText("Design review").first().click();
+      await page.locator(".room-state-name").waitFor();
+    },
+  },
+  {
+    id: "meetings-rooms-day",
+    group: "Dialogs",
+    title: "Meetings – when the rooms are taken",
+    covers: ["modules/rooms/ui/rooms-day.tsx", "modules/scheduling/ui/meeting-view.tsx", "modules/rooms/ui/rooms.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeRooms(page);
+      await openMeetings(page, ctx);
+      await page.getByRole("button", { name: "Rooms", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Rooms" });
+      await dialog.getByLabel("Day", { exact: true }).fill("2026-10-15");
+      await dialog.locator(".rooms-day-track span").first().waitFor({ state: "attached" });
+    },
+  },
+  {
+    id: "record-room",
+    group: "Databases",
+    title: "Record – booking a room for a calendar's event",
+    covers: ["modules/rooms/ui/record-room.tsx", "modules/rooms/ui/room-picker.tsx", "modules/screens/ui/database-view.tsx"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await page.route("**/api/rooms/booking?*", (route) =>
+        route.fulfill({ json: { room: { id: GALLERY_ROOMS[0].id, name: GALLERY_ROOMS[0].name, show: false, mayShow: true, without: [], checkin: null }, meetingId: null, canBook: true } }),
+      );
+      const db = await ctx.fixture({ kind: "database", title: "Workshops" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: database.fields,
+        views: [{ id: "cal", name: "Calendar", type: "calendar", dateField: "date", calendar: { mode: "month", timeZone: "Europe/Berlin" }, filters: [], sorts: [] }],
+      });
+      const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Customer workshop", date: "2026-10-15T08:00:00Z" } });
+      await ctx.open(`#page=${db}&row=${row.id}`);
+      await waitDialog(page, "Record");
+      // On a phone a record's properties start folded.
+      if (page.viewportSize()!.width < 600) await button(page, /^Expand properties/).click();
+      await page.locator(".record-room").getByRole("button").first().click();
+      await page.locator(".room-show").last().waitFor();
+    },
+  },
+  {
+    id: "admin-rooms-list",
+    group: "Admin",
+    title: "Rooms – a few rooms",
+    covers: ["modules/settings/ui/admin/rooms.tsx", "modules/settings/ui/admin/room-calendar.tsx", "modules/settings-kit/settings-sections.ts", "modules/rooms/ui/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await ctx.open("#settings/instance/rooms");
+      await page.getByText(GALLERY_ROOMS[0].name).first().waitFor();
+    },
+  },
+  {
+    id: "admin-room-edit",
+    group: "Admin",
+    title: "Rooms – edit a room",
+    covers: ["modules/settings/ui/admin/rooms.tsx", "modules/settings/ui/admin/qr-codes.tsx", "modules/rooms/ui/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await ctx.open("#settings/instance/rooms");
+      await button(page, `Edit ${GALLERY_ROOMS[1].name}`).first().click();
+      await waitDialog(page, "Edit room");
+    },
+  },
+  {
+    id: "admin-room-calendar",
+    group: "Admin",
+    title: "Rooms – external calendar of a room",
+    covers: ["modules/settings/ui/admin/room-calendar.tsx", "modules/rooms/ui/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await ctx.open("#settings/instance/rooms");
+      await button(page, `External calendar of ${GALLERY_ROOMS[0].name}`).first().click();
+      await waitDialog(page, `External calendar: ${GALLERY_ROOMS[0].name}`);
+    },
+  },
+  {
+    id: "admin-room-calendar-connect",
+    group: "Admin",
+    title: "Rooms – connect a CalDAV calendar",
+    covers: ["modules/settings/ui/admin/room-calendar.tsx", "modules/rooms/ui/rooms.css"],
+    steps: async (page, ctx) => {
+      await routeRooms(page);
+      await page.route("**/api/rooms/calendar", (route) =>
+        route.fulfill({ json: { calendars: [{ url: "https://cloud.example.org/cal/hall/", name: "Town hall", writable: true }, { url: "https://cloud.example.org/cal/all/", name: "Holidays", writable: false }] } }),
+      );
+      await ctx.open("#settings/instance/rooms");
+      await button(page, `External calendar of ${GALLERY_ROOMS[2].name}`).first().click();
+      const form = dialog(page, `External calendar: ${GALLERY_ROOMS[2].name}`).first();
+      await form.getByLabel("Server address").fill("cloud.example.org");
+      await form.getByLabel("Username").fill("rooms");
+      await form.getByLabel("App password").fill("example");
+      await form.getByRole("button", { name: "Find calendars" }).click();
+      await form.getByRole("combobox", { name: "The room's calendar" }).waitFor();
     },
   },
   // Similar notifications collapsed into one row, opened.
@@ -3447,6 +3729,25 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
+  // A grouped gallery (#1438): each group a header with its option's chip,
+  // the count and the packed total above its cards; one group is folded.
+  {
+    id: "database-gallery-grouped",
+    group: "Databases",
+    title: "Grouped gallery",
+    covers: ["modules/screens/ui/database-view.tsx", "modules/databases/ui/database-toolbar.tsx", "modules/database-model/database-groups.ts"],
+    steps: async (page, ctx) => {
+      const { db } = await packingList(ctx, {
+        type: "gallery",
+        gallery: { cover: "none", fit: "cover", size: "small" },
+        groupSettings: { hideEmpty: true, sort: "manual", collapsed: ['"Documents"'] },
+      });
+      await ctx.open(`#page=${db}`);
+      await page.locator(".database-gallery-group .record-card").first().waitFor({ timeout: 20_000 });
+      await loaded(page);
+      await ctx.settle();
+    },
+  },
   // "Table style: Minimal" (#1347): no frame, no column lines, no shaded
   // header or group rows, a light line between the rows. On desktop the
   // pointer rests on the view's tabs, so "Collapse all groups" and "Expand all
@@ -3887,6 +4188,35 @@ const databaseScenes: Scene[] = [
       await page.locator(".number-input-error").waitFor();
     },
   },
+  // A relation's picker offers to create the record that is missing (#1517),
+  // below a partial match.
+  {
+    id: "record-relation-create",
+    group: "Databases",
+    title: "Relation picker – create a missing record",
+    covers: ["modules/databases/ui/cell-input.tsx", "modules/databases/relation-search.ts"],
+    steps: async (page, ctx) => {
+      const customers = await ctx.fixture({ kind: "database", title: "Customers" });
+      for (const title of ["Example Foundation", "Northwind", "Acme"]) await ctx.command({ action: "row.create", pageId: customers, cells: { title } });
+      const orders = await ctx.fixture({ kind: "database", title: "Orders" });
+      const { database } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: orders,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Order", type: "text" },
+          { id: "customer", name: "Customer", type: "relation", relationPage: customers },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true }],
+      });
+      const { id } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign" } });
+      await ctx.open(`#page=${orders}&row=${id}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page.getByRole("searchbox", { name: "Customer: search records" }).fill("Example");
+      await page.getByRole("button", { name: "Create “Example” in Customers" }).waitFor();
+    },
+  },
   {
     id: "database-formula-date-calendar",
     group: "Databases",
@@ -3903,8 +4233,12 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Add a view",
     path: dbPath,
-    steps: async (page) => {
+    steps: async (page, ctx) => {
+      // The card "Flowlet" shows where one is installed; other scenes
+      // install it in this workspace too, in no fixed order.
+      await exampleFlowlet(ctx);
       await button(page, "Add view").click();
+      await page.locator(".view-type-card").filter({ hasText: "Flowlet" }).waitFor();
     },
   },
   {
@@ -4321,6 +4655,58 @@ const databaseScenes: Scene[] = [
       await page.locator(".flowlet-consent").first().waitFor();
     },
   },
+  // Its still picture (#1318): the dialog that shows it before it is stored,
+  // and the published page with one and with none.
+  {
+    id: "flowlet-still-picture",
+    group: "Documents & editor",
+    title: "Flowlet – take its still picture",
+    covers: ["modules/flowlets/ui/flowlet-snapshot-dialog.tsx", "modules/flowlets/ui/flowlet-snapshots.ts", "app/flowlet-snapshots.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const id = await flowletPage(ctx, flowlet, true);
+      await ctx.open(`#page=${id}`);
+      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await button(page.locator(".flowlet-block").first(), "Refresh still picture").click();
+      await page.locator(".flowlet-snapshot-preview .flowlet-snapshot").waitFor();
+      // The dialog has a root of its own: in the reader's language too.
+      await button(page.locator(".flowlet-snapshot-dialog"), "Use still picture").waitFor();
+    },
+  },
+  {
+    id: "flowlet-published",
+    group: "Public",
+    title: "Published page – a Flowlet's still picture and one without",
+    covers: ["app/flowlet-snapshots.css", "modules/document-model/flowlet-snapshot.ts"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const block = (id: string, label: string) =>
+        `<div data-block-id="${id}" data-plugin="${flowlet.id}" data-plugin-type="tasks" data-plugin-label="${label}" data-plugin-data="null" class="plugin-block">${label}</div>`;
+      const id = await ctx.fixture({ title: "Launch week", html: `<p>Where we stand:</p>${block("still-1", "Task list")}<p>And the poll:</p>${block("still-2", "Team poll")}` });
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: id });
+      await ctx.api.post("/api/flowlets/snapshot", {
+        headers: { origin: ctx.origin },
+        data: {
+          pluginId: flowlet.id,
+          pageId: id,
+          blockId: "still-1",
+          blockType: "tasks",
+          snapshot: {
+            parts: [
+              { type: "heading", text: "3 open tasks", level: 2 },
+              { type: "list", items: [{ text: "Write the release notes", checked: false }, { text: "Update the screenshots", checked: true }] },
+              { type: "bars", title: "Hours per day", unit: "h", items: [{ label: "Monday", value: 3 }, { label: "Tuesday", value: 5 }] },
+              { type: "table", columns: ["Task", "Due"], rows: [["Record the demo video", "2026-03-13"]] },
+            ],
+          },
+        },
+      });
+      await ctx.command({ action: "page.publish", pageId: id, enabled: true });
+      const { page: data } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      await ctx.open(`/share/${data.public_token}`);
+      await page.locator(".flowlet-snapshot").first().waitFor();
+    },
+  },
   // Flowlets on the start page (#1496): the example as a widget, bound and
   // approved for the workspace, next to one whose Flowlet is gone; and the
   // gallery's "Flowlets" group.
@@ -4364,6 +4750,85 @@ const databaseScenes: Scene[] = [
       await gallery.scrollIntoViewIfNeeded();
     },
   },
+  // Flowlets elsewhere (#1318): a dashboard's tile next to one whose Flowlet
+  // is gone, a database view and a whiteboard element.
+  {
+    id: "flowlet-dashboard",
+    group: "Pages",
+    title: "Dashboard: a Flowlet tile and one whose Flowlet is gone",
+    covers: ["modules/flowlets/ui/flowlet-host.tsx", "modules/home/ui/dashboard-view.tsx", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const bindings = JSON.stringify(await flowletTasks(ctx));
+      const id = await ctx.fixture({ kind: "dashboard", title: "Launch board" });
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: id });
+      await ctx.command({
+        action: "dashboard.save",
+        pageId: id,
+        tiles: [
+          { id: "tasks", type: "flowlet", size: "medium", title: "", pluginId: flowlet.id, blockType: "tasks", label: "Task list", bindings, data: "null" },
+          { id: "gone", type: "flowlet", size: "medium", title: "Team poll", pluginId: "00000000-0000-4000-8000-000000000001", blockType: "poll", label: "Team poll", bindings: "", data: "null" },
+          { id: "note", type: "text", size: "full", title: "Note", text: "Everything here is read with your own rights." },
+        ],
+      });
+      await ctx.open(`#page=${id}`);
+      await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page.locator(".flowlet-host-note").waitFor();
+    },
+  },
+  {
+    id: "flowlet-database-view",
+    group: "Databases",
+    title: "A database view shown by a Flowlet",
+    covers: ["modules/flowlets/ui/flowlet-host.tsx", "modules/flowlets/ui/flowlet-picker.tsx"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const { tasks } = await flowletTasks(ctx);
+      const { database } = await (await ctx.api.get(`/api/pages/${tasks.database}`)).json();
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: tasks.database });
+      await ctx.command({
+        action: "database.update",
+        pageId: tasks.database,
+        version: database.version,
+        fields: database.fields,
+        views: [
+          ...database.views,
+          { id: "flowlet", name: "Task list", type: "flowlet", filters: [], sorts: [{ field: "title", direction: "asc" }], flowlet: { pluginId: flowlet.id, blockType: "tasks", label: "Task list", bindings: JSON.stringify({ tasks: { ...tasks, view: "flowlet" } }), data: "null" } },
+        ],
+      });
+      await ctx.open(`#page=${tasks.database}&view=flowlet`);
+      await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+    },
+  },
+  {
+    id: "flowlet-whiteboard",
+    group: "Whiteboard",
+    title: "A Flowlet on a whiteboard",
+    covers: ["modules/whiteboards/ui/flowlet-item.tsx", "modules/flowlets/ui/flowlet-host.tsx", "app/whiteboard-board.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const bindings = JSON.stringify(await flowletTasks(ctx));
+      const id = await ctx.fixture({ kind: "whiteboard", title: "Launch wall" });
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: id });
+      const Y = await import("yjs");
+      const data = await (await ctx.api.get(`/api/pages/${id}`)).json();
+      const doc = new Y.Doc();
+      Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+      const before = Y.encodeStateVector(doc);
+      for (const [key, props] of Object.entries({
+        tasks: { type: "embed", x: 0, y: 0, w: 360, h: 340, z: 1, flowlet: { pluginId: flowlet.id, blockType: "tasks", label: "Task list" }, flowletBindings: bindings },
+        note: { type: "sticky", x: 0, y: 370, w: 160, h: 160, z: 2, text: "Who takes the video?" },
+      }))
+        doc.getMap("items").set(key, new Y.Map<unknown>(Object.entries(props)));
+      const update = Buffer.from(Y.encodeStateAsUpdate(doc, before)).toString("base64");
+      await ctx.command({ action: "whiteboard.sync", pageId: id, generation: data.whiteboard.generation, update });
+      await ctx.open(`#page=${id}`);
+      await loaded(page);
+      await page.frameLocator(".wb-flowlet .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page.locator('[data-item="tasks"]').getByRole("button", { name: "Use" }).click();
+      await page.locator(".wb-flowlet.is-active").waitFor();
+    },
+  },
   {
     id: "flowlet-settings",
     group: "Settings",
@@ -4371,8 +4836,150 @@ const databaseScenes: Scene[] = [
     covers: ["modules/flowlets/ui/flowlet-settings.tsx"],
     steps: async (page, ctx) => {
       await exampleFlowlet(ctx);
+      await fixedFlowletDates(page);
       await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
       await page.getByText("Task list 1.0.0").first().waitFor();
+    },
+  },
+  // The Flowlet editor (#1318): code beside the live preview with sample
+  // records and the AI, the manifest as a form, publishing – and the choice
+  // of a version below a block.
+  {
+    id: "flowlet-editor",
+    group: "Dialogs",
+    title: "Flowlet editor – code, preview and AI",
+    covers: ["modules/flowlets/ui/flowlet-editor.tsx", "modules/flowlets/ui/flowlet-code-field.tsx", "modules/flowlets/ui/flowlet-preview.ts", "modules/flowlets/ui/flowlet-editor-host.tsx", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      await editor.locator(".tok-keyword").first().waitFor({ state: "attached" });
+      if (ctx.phone) await editor.getByRole("button", { name: "Preview", exact: true }).click();
+      await page.frameLocator(".flowlet-preview .plugin-block-frame").getByText("Title 1", { exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-editor-code",
+    group: "Dialogs",
+    title: "Flowlet editor on a phone – code",
+    devices: ["phone"],
+    covers: ["modules/flowlets/ui/flowlet-code-field.tsx"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      await editor.locator(".tok-keyword").first().waitFor({ state: "attached" });
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-editor-manifest",
+    group: "Dialogs",
+    title: "Flowlet editor – manifest",
+    covers: ["modules/flowlets/ui/flowlet-editor.tsx"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      if (ctx.phone) await editor.getByRole("button", { name: "Files", exact: true }).click();
+      await editor.getByRole("button", { name: "Manifest", exact: true }).click();
+      await editor.locator(".flowlet-manifest").waitFor();
+      if (!ctx.phone) await page.frameLocator(".flowlet-preview .plugin-block-frame").getByText("Title 1", { exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-publish",
+    group: "Dialogs",
+    title: "Flowlet editor – publish a version",
+    covers: ["modules/flowlets/ui/flowlet-publish.tsx"],
+    steps: async (page, ctx) => {
+      const editor = await flowletEditor(page, ctx);
+      await editor.getByRole("button", { name: "Publish …", exact: true }).click();
+      await page.locator(".flowlet-publish").waitFor();
+      await ctx.settle();
+    },
+  },
+  {
+    id: "flowlet-block-version",
+    group: "Documents & editor",
+    title: "Flowlet – choose the block's version",
+    covers: ["modules/flowlets/ui/flowlet-block.ts", "modules/editor-kit/ui/plugin-block.ts"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const id = await flowletPage(ctx, flowlet, true);
+      await ctx.open(`#page=${id}`);
+      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await page.locator(".flowlet-block").getByRole("button", { name: "Version", exact: true }).click();
+      await page.locator(".flowlet-bindings option").nth(1).waitFor({ state: "attached" });
+    },
+  },
+  // Flowlets from the Marketplace: the gallery's server trusts no key, so
+  // what a signed package answers is put in here.
+  {
+    id: "flowlet-marketplace-settings",
+    group: "Settings",
+    title: "Flowlets – one from the Marketplace with an update waiting",
+    covers: ["modules/flowlets/ui/flowlet-settings.tsx", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const from = (version: number) => ({ slug: "task-list", version, publisher: "mara" });
+      await page.route("**/api/plugins?workspace=*", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        for (const p of data.plugins) if (p.id === flowlet.id) Object.assign(p, { publisher: "mara", marketplace: from(2) });
+        await route.fulfill({ response, json: data });
+      });
+      await page.route(`**/api/flowlets/versions?plugin=${flowlet.id}`, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const active = { ...data.versions.find((v: { hash: string }) => v.hash === data.active), marketplace: from(1) };
+        await route.fulfill({ response, json: { ...data, versions: [{ ...active, hash: "b".repeat(64), version: "1.1.0", marketplace: from(2) }, active] } });
+      });
+      await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
+      const updates = page.getByRole("link", { name: "Look for updates" });
+      await updates.waitFor();
+      await updates.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "flowlet-marketplace-import",
+    group: "Dialogs",
+    title: "Install a Flowlet from the Marketplace (an update that asks for more)",
+    covers: ["modules/flowlets/ui/flowlet-import.tsx", "modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/marketplace.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/marketplace/import", (route) =>
+        route.fulfill({
+          json: {
+            kind: "flowlet",
+            title: "Task list",
+            summary: { de: "", en: "Tasks of a database, to tick off right in the page." },
+            tags: [],
+            language: "en",
+            minVersion: "0.16.0",
+            license: "MIT",
+            author: "mara",
+            url: "https://marketplace.flowplan.org/t/task-list",
+            previews: [],
+            size: 9000,
+            creates: { name: "Task list", files: 5 },
+            flowlet: {
+              version: "1.1.0",
+              blocks: [{ label: "Task list", icon: "✅" }],
+              files: 5,
+              size: 9000,
+              grants: [
+                { grant: "records.read", blocked: false },
+                { grant: "records.update", blocked: false },
+                { grant: "network:https://api.example.org", blocked: true },
+              ],
+              publisher: "mara",
+              problem: null,
+              url: null,
+              workspaces: { [ctx.ids.workspaceId]: { state: "update", installed: "1.0.0", wider: ["network:https://api.example.org"], may: true } },
+            },
+          },
+        }),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "data" }));
+      await page.getByLabel("Import template from file …").setInputFiles({ name: "task-list.flowplan-template", mimeType: "application/zip", buffer: Buffer.from("PK") });
+      await waitDialog(page, "Install Flowlet");
+      await page.getByRole("button", { name: "Get the new version" }).waitFor();
     },
   },
   {
@@ -4382,6 +4989,12 @@ const databaseScenes: Scene[] = [
     covers: ["modules/settings/ui/admin/flowlets.tsx"],
     steps: async (page, ctx) => {
       await exampleFlowlet(ctx);
+      await page.route("**/api/admin/flowlets", async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        if (data.flowlets[0]) data.flowlets[0].publisher = "mara";
+        await route.fulfill({ response, json: data });
+      });
       await ctx.open(settingsHash({ area: "admin", section: "extensions" }));
       await page.getByText("Flowlets of this instance").first().waitFor();
     },
@@ -5040,9 +5653,13 @@ const whiteboardScenes: Scene[] = [
     id: "whiteboard-insert",
     group: "Whiteboard",
     title: "Insert and more",
-    path: (c) => `#page=${c.ids.whiteboardId}`,
-    steps: async (page) => {
+    steps: async (page, ctx) => {
+      // "Flowlet" is offered where one is installed (as in "Add a view").
+      await exampleFlowlet(ctx);
+      await ctx.open(`#page=${ctx.ids.whiteboardId}`);
+      await loaded(page);
       await boardInsert(page);
+      await page.locator(".wb-plus, .wb-sheet").getByRole("button", { name: "Flowlet", exact: true }).waitFor();
     },
   },
   {
@@ -5479,9 +6096,8 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await waitDialog(page, "New page");
       await dialog(page, "New page").getByRole("radio", { name: /^Database/ }).click();
-      const chooser = page.waitForEvent("filechooser");
-      await button(dialog(page, "New page"), "Upload file…").click();
-      await (await chooser).setFiles({
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), button(dialog(page, "New page"), "Upload file …").click()]);
+      await chooser.setFiles({
         name: "Budget 2026.xlsx",
         mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         buffer: await excelWorkbook({
@@ -6228,6 +6844,36 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Insert a node in between");
     },
   },
+  // Flowlets in workflows (#1318): the event that starts it and the action
+  // it runs, with the Flowlet of sdk/flowlet-cli/template.
+  ...(["Item completed", "Add a follow-up"] as const).map((label, i): Scene => ({
+    id: i ? "workflow-flowlet-action" : "workflow-flowlet-event",
+    group: "Dialogs",
+    title: i ? "Workflow: Flowlet action" : "Workflow: Flowlet event",
+    devices: ["desktop"],
+    covers: ["modules/workflows/ui/flowlet-config.tsx"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx, "Checklist", "sdk/flowlet-cli/template");
+      await ctx.command({ action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: ctx.ids.workspaceId });
+      const { tasks } = await flowletTasks(ctx);
+      const id = await ctx.fixture({ kind: "workflow", title: "Follow up on finished items" });
+      const node = (key: string, type: string, name: string, x: number, config: Record<string, JsonValue>) => ({ id: key, type, typeVersion: 1, label: name, note: "", position: { x, y: 0 }, disabled: false, config });
+      await ctx.command({
+        action: "workflow.draft",
+        pageId: id,
+        graph: {
+          nodes: [
+            node("n_event001", "trigger.flowlet.event", "Item completed", 0, { flowlet: flowlet.id, event: "completed", fields: [{ name: "title", label: "Title", type: "text" }] }),
+            node("n_action01", "action.flowlet.run", "Add a follow-up", 320, { flowlet: flowlet.id, action: "add", database: tasks.database, properties: { title: "title", done: "done" }, inputs: { title: "Follow up: {{n_event001.values.title}}" } }),
+          ],
+          edges: [{ id: "e_1", from: { node: "n_event001", port: "out" }, to: { node: "n_action01", port: "in" } }],
+        },
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".react-flow__node", { hasText: label }).click();
+      await page.locator(".wf-panel").getByLabel(i ? "Action *" : "Event *").waitFor();
+    },
+  })),
   {
     id: "dashboard-add-tile",
     group: "Dialogs",
@@ -6352,9 +6998,68 @@ const SECTION_COVERS = new Map([
   ["settings-api", ["modules/auth/ui/integration-settings.tsx"]],
   ["settings-features", ["modules/settings/ui/user/feature-modules.tsx"]],
   ["settings-account", ["modules/settings/ui/user/account.tsx", "modules/auth/ui/emergency-access.tsx"]],
-  ["settings-devices", ["modules/offline/ui/offline-settings.tsx", "modules/settings/ui/user/devices.tsx"]],
+  ["settings-devices", ["modules/offline/ui/offline-settings.tsx", "modules/settings/ui/user/devices.tsx", "modules/settings/ui/user/displays.tsx"]],
   ["settings-connections", ["modules/settings/ui/user/connections.tsx"]],
 ]);
+
+// A page's call of its own, joined.
+async function openSentCall(page: Page, ctx: SceneContext) {
+  const pageId = await ctx.fixture({ title: "Weekly meeting" });
+  await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+  await ctx.open(`#page=${pageId}`);
+  // Phones do not show the button (they join from a meeting or a chat).
+  await page.locator(".call-start").first().dispatchEvent("click");
+  await page.locator(".side-panel-call").getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+}
+// Paired displays (#1473): one online with a playlist and a schedule, one
+// offline, one signed out – stand-ins with times that never change.
+// `own`: those a member paired (#1516), with pairing switched on or off.
+async function pairedDisplays(page: Page, ctx: SceneContext, own: "" | "on" | "off" = "") {
+  const workspace = { id: "00000000-0000-4000-8000-0000000000aa", name: "Example GmbH", member: true };
+  const by = (name: string, mine: boolean) => ({ sharedBy: { id: name, name }, mine, unavailable: false });
+  const always = { power: [], slots: [] };
+  const base = {
+    workspace, owner: { id: "a", name: "Anna Berg" }, room: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lastSeenAt: Date.UTC(2026, 10, 20, 9, 30),
+    showing: "", error: "", lang: null, present: true, deviceLang: "en", zone: "Europe/Berlin", appearance: "dark", rotateSeconds: 30, screenShare: false, receiveCalls: true, message: null, items: [], schedule: always,
+  };
+  const days = [1, 2, 3, 4, 5];
+  const view = {
+    enabled: true,
+    own: false,
+    pairing: true,
+    mediaServer: true,
+    workspaces: [{ id: workspace.id, name: workspace.name }],
+    rooms: [{ id: "r1", name: "Alster", workspaces: null }],
+    displays: [
+      {
+        ...base, id: "d1", name: "Reception", kind: "wall", status: "online", showing: "i1",
+        schedule: { power: [{ days, from: "07:00", to: "19:00" }], slots: [{ id: "am", name: "Morning", days, from: "07:00", to: "10:00" }] },
+        items: [
+          { id: "i1", type: "dashboard", config: { pageId: "p1" }, title: "Sales", seconds: 45, slot: "", ...by("Anna Berg", true) },
+          { id: "i2", type: "welcome", config: { headline: "Welcome", guests: ["Ms. Novak, ACME"], text: "" }, title: "Welcome", seconds: null, slot: "", ...by("Anna Berg", true) },
+          { id: "i3", type: "announcements", config: { pageId: "p2", viewId: "v1" }, title: "News", seconds: null, slot: "am", ...by("Ben Okafor", false) },
+        ],
+      },
+      { ...base, id: "d2", name: "Meeting room Alster", kind: "room", room: { id: "r1", name: "Alster" }, status: "offline" },
+      { ...base, id: "d3", name: "Kitchen", kind: "wall", status: "signedOut", model: "", platform: "web", owner: { id: "b", name: "Ben Okafor" } },
+    ],
+  };
+  if (own) {
+    const home = { owner: view.displays[0].owner, present: false, room: null, kind: "wall" };
+    const displays = [
+      { ...view.displays[0], ...home, name: "Living room" },
+      { ...view.displays[1], ...home, name: "Kitchen tablet", platform: "web", model: "" },
+    ];
+    await page.route("**/api/displays", (route) => route.fulfill({ json: { ...view, own: true, pairing: own === "on", mediaServer: false, rooms: [], displays } }));
+    await ctx.open(settingsHash({ area: "settings", section: "devices", anchor: "displays" }));
+    await page.locator(".display-list li").first().waitFor();
+    await page.locator("#displays").scrollIntoViewIfNeeded();
+    return;
+  }
+  await page.route("**/api/admin/displays", (route) => route.fulfill({ json: view }));
+  await ctx.open(settingsHash({ area: "admin", section: "displays" }));
+  await page.locator(".display-list li").first().waitFor();
+}
 
 const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => {
   const scene: Scene = {
@@ -6413,6 +7118,274 @@ const appUnlockScenes: Scene[] = [
       );
       await ctx.open(settingsHash({ area: "settings", section: "account" }));
       await page.locator("#watches").scrollIntoViewIfNeeded();
+    },
+  },
+  // Displays (#1473, modules/settings/ui/admin/displays.tsx), with stand-ins for paired screens.
+  {
+    id: "admin-displays-paired",
+    group: "Settings",
+    title: "Instance: displays",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays.tsx", "modules/settings/ui/admin/displays/shared.tsx", "modules/settings/ui/admin/displays/names.ts", "modules/settings/ui/displays.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+    },
+  },
+  // Displays a member paired themselves (#1516).
+  {
+    id: "settings-own-displays",
+    group: "Settings",
+    title: "Offline & devices: displays of one's own",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/user/displays.tsx", "modules/settings/ui/user/devices.tsx", "modules/settings/ui/admin/displays/shared.tsx", "modules/settings/ui/displays.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx, "on");
+    },
+  },
+  {
+    id: "settings-own-displays-pair",
+    group: "Settings",
+    title: "Offline & devices: pairing the TV at home",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/user/displays.tsx", "modules/settings/ui/admin/displays/shared.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx, "on");
+      await page.route("**/api/displays", (route) =>
+        route.request().method() === "POST" ? route.fulfill({ json: { device: { knownAs: null, platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "en", expiresAt: 0 } } }) : route.fallback(),
+      );
+      await page.getByLabel("Code on the display").fill("K7QM2WPD");
+      await page.locator("#pair").getByRole("button", { name: "Continue" }).click();
+      await page.locator("#displays").getByLabel("Name").fill("Bedroom");
+      await page.locator("#displays").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-own-displays-off",
+    group: "Settings",
+    title: "Offline & devices: displays of one's own, switched off for members",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/user/displays.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx, "off");
+    },
+  },
+  {
+    id: "settings-own-display-general",
+    group: "Settings",
+    title: "Offline & devices: a display of one's own, without room and presenting",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx, "on");
+      await button(page, "Edit Living room").click();
+      await page.getByRole("tab", { name: "General" }).click();
+      await page.getByRole("dialog").getByLabel("Language").waitFor();
+    },
+  },
+  {
+    id: "admin-display-content",
+    group: "Settings",
+    title: "Instance: a display's content",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays/edit.tsx", "modules/settings/ui/displays.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("group", { name: "Otherwise" }).waitFor();
+    },
+  },
+  {
+    id: "admin-display-general",
+    group: "Settings",
+    title: "Instance: a display's room and presenting on it",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "General" }).click();
+      await page.getByLabel("Open for presenting").waitFor();
+    },
+  },
+  // A display in a room: laptops may share to it only when switched on.
+  {
+    id: "admin-display-room",
+    group: "Settings",
+    title: "Instance: a room's display, sharing a screen and presenting",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Meeting room Alster").click();
+      await page.getByRole("tab", { name: "General" }).click();
+      await page.getByLabel("Laptops may share to this display").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "admin-display-welcome-picture",
+    group: "Settings",
+    title: "Instance: the picture of a display's welcome screen",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays/item-form.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      const png = diagramPng(640, 400);
+      const items = ["Foyer.png", "Fair stand.png", "Team.png"].map((name, i) => ({
+        id: `00000000-0000-4000-8000-0000000000f${i}`, name, mime: "image/png", size: 48_000, kind: "image", url: `/api/files/00000000-0000-4000-8000-0000000000f${i}`,
+        created_at: "2026-10-12T09:00:00Z", pageId: "00000000-0000-4000-8000-0000000000f9", pageTitle: "Pictures", unused: false, canDelete: false,
+      }));
+      await page.route("**/api/media?*", (route) => route.fulfill({ json: { items, total: items.length } }));
+      await page.route("**/api/files/00000000-0000-4000-8000-0000000000f*", (route) => route.fulfill({ contentType: "image/png", body: png }));
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("welcome");
+      await page.getByRole("button", { name: "Choose picture" }).click();
+      await page.getByText("Foyer.png").first().waitFor();
+    },
+  },
+  {
+    id: "admin-display-qr",
+    group: "Settings",
+    title: "Instance: QR codes on a display, one too long",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/qr-codes.tsx", "modules/settings/ui/admin/displays/item-form.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("qr");
+      const content = page.getByLabel("Content of the QR code").first();
+      await content.fill(`https://flowplan.example/${"welcome/".repeat(30)}`);
+      await page.getByText(/^Too long for a QR code/).first().scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "admin-display-add",
+    group: "Settings",
+    title: "Instance: adding content to a display",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays/item-form.tsx", "modules/settings/ui/admin/qr-codes.tsx", "app/settings-dialog.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("welcome");
+      await page.getByLabel("Heading").waitFor();
+    },
+  },
+  // The page a laptop shares its screen from (#1477): no account; the code,
+  // then the name. Its API is a stand-in, the gallery has no media server.
+  {
+    id: "share-screen-code",
+    group: "Settings",
+    title: "Share a screen to a display: the code",
+    path: "/share-screen/7K4M2QXP",
+    signedOut: true,
+    covers: ["modules/displays/ui/share-screen.tsx", "app/share-screen/[[...code]]/page.tsx"],
+    steps: async (page) => {
+      await page.getByRole("heading", { name: "Share to a display" }).waitFor();
+    },
+  },
+  {
+    id: "share-screen-name",
+    group: "Settings",
+    title: "Share a screen to a display: who shares",
+    path: "/share-screen/7K4M2QXP",
+    signedOut: true,
+    covers: ["modules/displays/ui/share-screen.tsx"],
+    steps: async (page) => {
+      await page.route("**/api/share-screen/open", (route) => route.fulfill({ json: { ticket: "t", display: "Meeting room Alster", expiresAt: 0 } }));
+      await page.getByRole("button", { name: "Continue" }).click();
+      await page.getByLabel("Your name").fill("Ben Okafor");
+    },
+  },
+  {
+    id: "admin-display-times",
+    group: "Settings",
+    title: "Instance: a display's times",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Times" }).click();
+      await page.getByRole("group", { name: "Time window 1" }).waitFor();
+    },
+  },
+];
+
+// Presenting a page on a display (#1479, modules/displays/ui/), with a
+// display that only exists for the scene.
+const PRESENTED =
+  '<h1>Quarterly review</h1><p>Where we stand, and what comes next.</p><aside data-callout="note"><p>Welcome everyone, thank Ben for the numbers.</p></aside>' +
+  '<h1>Numbers</h1><ul><li><p>12 new customers</p></li><li><p>€62,000 in open offers</p></li></ul><aside data-callout="note"><p>Pause here for questions.</p></aside>' +
+  "<h1>Outlook</h1><p>Two hires in spring.</p>";
+async function onDisplay(page: Page, ctx: SceneContext) {
+  const display = await fakeDisplay(ctx.api, ctx.origin, ctx.ids.workspaceId, "Meeting room Alster");
+  // Not those of the scenes beside this one.
+  await page.route("**/api/displays/present?page=*", async (route) => {
+    const answer = await route.fetch();
+    const { displays } = (await answer.json()) as { displays: { id: string }[] };
+    await route.fulfill({ response: answer, json: { displays: displays.filter((d) => d.id === display.id) } });
+  });
+  const pageId = await ctx.fixture({ title: "Quarterly review", html: PRESENTED });
+  await ctx.open(`#page=${pageId}`);
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:show-on-display", { detail: { pageId: id } })), pageId);
+  await page.getByRole("dialog").getByText(display.name).first().waitFor();
+  return display;
+}
+const presentScenes: Scene[] = [
+  {
+    id: "present-choose-display",
+    group: "Dialogs",
+    title: "Show on a display: choosing it",
+    instanceSettings: { displays: true },
+    covers: ["modules/displays/ui/present-dialog.tsx", "modules/displays/ui/present-host.tsx", "modules/ui/ui/show-on-display.ts", "modules/displays/ui/present-remote.css"],
+    steps: async (page, ctx) => {
+      await (await onDisplay(page, ctx)).remove().catch(() => {});
+    },
+  },
+  {
+    id: "present-remote",
+    group: "Pages",
+    title: "The remote of a presentation on a display",
+    instanceSettings: { displays: true },
+    covers: ["modules/displays/ui/present-remote.tsx", "modules/displays/ui/remote-page.tsx", "modules/displays/ui/render-blocks.tsx", "app/remote/[id]/page.tsx", "modules/displays/ui/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.locator(".present-remote-current").getByText("Where we stand").waitFor();
+      await page.locator(".present-remote-forward").click();
+      await page.locator(".present-remote-current").getByText("12 new customers").waitFor();
+      await page.locator(".present-remote-notes").getByText("Pause here").waitFor();
+    },
+  },
+  {
+    id: "present-remote-phone",
+    group: "Dialogs",
+    title: "The remote of a presentation: control it with a phone",
+    devices: ["desktop"],
+    instanceSettings: { displays: true },
+    covers: ["modules/displays/ui/present-remote.tsx", "modules/displays/ui/present-remote.css"],
+    steps: async (page, ctx) => {
+      const display = await onDisplay(page, ctx);
+      // The code holds the presentation's id: the same picture every night.
+      const fixed = "00000000-0000-4000-8000-0000000000e1";
+      let real = "";
+      await page.route(/\/api\/displays\/present(\/|$)/, async (route) => {
+        if (route.request().url().endsWith("/events")) return await route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
+        const answer = await route.fetch({ url: route.request().url().replace(fixed, real) });
+        const text = await answer.text();
+        if (!real) real = (JSON.parse(text) as { id?: string }).id ?? "";
+        await route.fulfill({ response: answer, body: real ? text.replaceAll(real, fixed) : text });
+      });
+      await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
+      await page.getByRole("button", { name: "Control with a phone" }).click();
+      await page.getByRole("img", { name: "QR code of the remote" }).waitFor();
     },
   },
 ];
@@ -6610,6 +7583,26 @@ const errorScenes: Scene[] = [
     group: "Errors",
     title: "Unknown page link",
     path: "#page=00000000-0000-4000-8000-000000000000",
+  },
+  {
+    id: "offline-copy-old",
+    group: "Errors",
+    title: "Offline copy not up to date (sidebar)",
+    path: "#home",
+    devices: ["desktop"],
+    // A stored copy from long ago (the gallery's clock stands at 15 October)
+    // whose update fails (#1514).
+    steps: async (page) => {
+      await page.context().route("**/api/offline/changes**", (route) => route.fulfill({ status: 503, body: "" }));
+      await page.evaluate(async () => {
+        const { user, workspace } = await (await fetch("/api/bootstrap")).json();
+        const marker = { user: user.id, workspace: workspace.id, since: Date.UTC(2026, 8, 28), lastRefresh: Date.UTC(2026, 8, 28), pages: 12, bytes: 1 };
+        await (await caches.open("flowplan-settings")).put("/__flowplan-offline", new Response(JSON.stringify(marker), { headers: { "Content-Type": "application/json" } }));
+      });
+      await page.reload();
+      await page.locator(".offline-copy-warning").waitFor({ timeout: 30_000 });
+    },
+    covers: ["modules/offline/ui/offline-refresh.tsx"],
   },
   {
     id: "offline-banner",
@@ -7910,6 +8903,88 @@ const mailScenes: Scene[] = [
   },
 ];
 
+// The display in a browser (#1474, /display): the server's answers come from
+// scripts/gallery/display-seed.ts. "auto" follows the variant's light or dark.
+const DISPLAY_CLIENT = ["main", "scene", "clock", "dom", "media", "api", "events", "store", "call"].map((name) => `modules/displays/web/client/${name}.ts`);
+const DISPLAY_FILES = [...DISPLAY_CLIENT, "modules/displays/web/client/display.css", "modules/displays/web/page.ts", "modules/displays/web/texts.ts", "app/display/route.ts"];
+function displayScene(id: string, title: string, seen: string, make: () => DisplayState | null, covers: string[], upright = false, notes: DisplayServer["notes"] = null, more: (page: Page, server: DisplayServer) => Promise<void> = async () => {}): Scene[] {
+  const scene: Scene = {
+    id,
+    group: "Public",
+    title,
+    devices: ["desktop"],
+    viewport: upright ? { width: 800, height: 1280 } : { width: 1280, height: 720 },
+    signedOut: true,
+    covers: [...DISPLAY_FILES, ...covers.map((name) => `modules/displays/web/client/${name}.ts`)],
+    steps: async (page, ctx) => {
+      const state = make();
+      const server = await routeDisplay(page, state && { ...state, appearance: "auto" });
+      server.notes = notes;
+      await more(page, server);
+      await ctx.open("/display");
+      await page.locator(".scene:last-child").getByText(seen).first().waitFor();
+    },
+  };
+  return [scene];
+}
+const displayScenes: Scene[] = [
+  ...displayScene("display-pair", "Display in a browser: the pairing code", "K7QM 2WPD", () => null, ["pair"]),
+  ...displayScene("display-room", "Display in a browser: a room in use", "Sprint planning", () => displayState({ room: displayRoom(displayBooking()) }), ["room"]),
+  ...displayScene("display-door", "Display in a browser: a tablet beside the door", "Free until 11:30", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(null) }), ["room"], true),
+  ...displayScene("display-door-checkin", "Display in a browser: check-in beside the door", "Please check in by", () => displayState({ display: { id: "d", name: "Door", kind: "door" }, room: displayRoom(displayBooking({ checkin: { required: true, done: false, by: DISPLAY_AT + 360_000 } })) }), ["room"], true),
+  ...displayScene("display-dashboard", "Display in a browser: a dashboard", "Requests per day", () => displayState({}, ["dashboard"]), ["content", "charts"]),
+  ...displayScene("display-board", "Display in a browser: a team board", "Release 2.4", () => displayState({}, ["board"]), ["content"]),
+  ...displayScene("display-calendar", "Display in a browser: the next days", "Trade fair", () => displayState({}, ["calendar"]), ["content"]),
+  ...displayScene("display-news", "Display in a browser: announcements", "Summer party on Thursday", () => displayState({}, ["announcements"]), ["content"]),
+  ...displayScene("display-welcome", "Display in a browser: the welcome screen", "Mr. Lind, ACME", () => displayState({}, ["welcome"]), ["content"]),
+  ...displayScene("display-page", "Display in a browser: a document, with a message below", "Fourth rule", () => displayState({ message: { id: "m", text: "Fresh fruit in the kitchen", level: "info", until: null } }, ["page"]), ["content", "blocks"]),
+  ...displayScene("display-present", "Display in a browser: somebody presents", "12 new customers", () => displayState({ present: { ...DISPLAY_PRESENT, index: 1 } }), ["present", "blocks"]),
+  ...displayScene("display-notes", "Display in a browser: the meeting's notes in the room", "Send the offer to ACME", () => displayState({ room: displayRoom(displayBooking()), features: { book: true, checkin: true, notes: true } }), ["notes", "room"], false, DISPLAY_NOTES),
+  // Calls and laptops (#1475, #1477), with a stand-in for the media server.
+  ...displayScene("display-room-call", "Display in a browser: a room whose call can be joined, with the code to share a screen", "7K4M 2QXP", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), ["room"]),
+  ...withVideo(displayScene("display-laptop", "Display in a browser: a laptop's screen", "Stop sharing", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare("Laptop of Ben") }), [], false, null, (page) => routeLive(page, { me: "Alster", screens: [{ name: "Ben" }] }))),
+  ...inCall("display-call", "Display in a browser: the room in a call that somebody wants to record", { recording: { status: "asking", kind: "av", by: "Ben Short" } }),
+  ...inCall("display-call-screen", "Display in a browser: the room in a call with a shared screen", {}, true),
+  ...sentHere("display-sent-room", "Display in a browser: a call somebody sent to the room, nothing switched on yet", false),
+  ...sentHere("display-sent-own", "Display in a browser: a call sent to one's own display, with a shared screen", true),
+];
+// A call somebody sent here (#1518): it began by itself.
+function sentHere(id: string, title: string, listens: boolean): Scene[] {
+  const make = () => displayState({ sent: displaySent({ listens }), features: CALL_FEATURES, ...(listens ? { display: { id: "d", name: "Living room", kind: "wall" as const } } : { room: displayRoom(displayBooking({ private: true, title: undefined, organizer: undefined, checkin: null })) }) });
+  return withVideo(
+    displayScene(id, title, "Sent by Ben Short", make, ["call", "live"], false, null, async (page, server) => {
+      await routeLive(page, { me: listens ? "Living room" : "Alster", quiet: true, people: ["Ben Short", "Cem Yilmaz", "Dora Lind"], cameras: ["Ben Short", "Cem Yilmaz"], speaking: "Ben Short", screens: listens ? [{ name: "Ben Short" }] : [] });
+      server.answer = (path) => (path === "call/join" ? { status: 200, json: joinedSent(!listens, { me: "me" }) } : null);
+    }),
+  );
+}
+// Taken when the picture is there.
+function withVideo([scene]: Scene[]): Scene[] {
+  const shown: Scene = {
+    ...scene,
+    steps: async (page, ctx) => {
+      await scene.steps!(page, ctx);
+      await page.locator("video:visible").first().waitFor();
+    },
+  };
+  return [shown];
+}
+function inCall(id: string, title: string, more: Record<string, unknown>, screen = false): Scene[] {
+  const [scene] = displayScene(id, title, "Join the meeting", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), [], false, null, async (page, server) => {
+    await routeLive(page, { me: "Alster", people: ["Ben Short", "Cem Yilmaz", "Dora Lind", "Eva Novak"], cameras: ["Ben Short", "Cem Yilmaz", "Dora Lind"], speaking: "Cem Yilmaz", screens: screen ? [{ name: "Ben Short" }] : [] });
+    server.answer = (path) => (path === "call/join" ? { status: 200, json: joined(more) } : null);
+  });
+  const inIt: Scene = {
+    ...scene,
+    steps: async (page, ctx) => {
+      await scene.steps!(page, ctx);
+      await page.getByRole("button", { name: "Join the meeting" }).click();
+      await page.getByRole("button", { name: "Leave", exact: true }).waitFor();
+      await page.locator("video:visible").first().waitFor();
+    },
+  };
+  return [inIt];
+}
 // ------------------------------------------------------------------ themes
 // Themes (docs/specs/themes.md): the customizer, and the app in each shipped
 // theme. The theme goes into this browser's bootstrap only (the seeded
@@ -7933,11 +9008,12 @@ async function withTheme(page: Page, ctx: SceneContext, id: string, theme: Theme
     await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
   });
   await ctx.open("#tasks");
-  const reloaded = page.waitForResponse((r) => r.url().includes("/api/bootstrap?"));
-  await page.evaluate(() => {
-    location.hash = "home";
-  });
-  await reloaded;
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
   await page.locator("style[data-ui-theme]").waitFor({ state: "attached" });
   if (hash !== "home")
     await page.evaluate((h) => {
@@ -8039,5 +9115,7 @@ export const SCENES: Scene[] = [
   ...loadingScenes,
   ...designSystemScenes,
   ...mailScenes,
+  ...displayScenes,
+  ...presentScenes,
   ...themeScenes,
 ];

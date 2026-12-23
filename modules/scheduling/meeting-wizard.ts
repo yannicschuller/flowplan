@@ -1,5 +1,5 @@
 import type { Recurrence } from "@/modules/shared/recurrence";
-import { DEFAULT_REMIND, MAX_DURATION_MIN, MEETING_LIMITS, MIN_DURATION_MIN } from "@/modules/calls/meeting-rules";
+import { DEFAULT_REMIND, MAX_DURATION_MIN, MEETING_LIMITS, MIN_DURATION_MIN } from "@/modules/shared/meeting-rules";
 
 // "Meeting planen" as steps (modules/scheduling/ui/meeting-wizard.tsx): what
 // the wizard holds before anything is made, its defaults, what is still
@@ -34,6 +34,8 @@ export type MeetingDraft = {
   agenda: string;
   // Minutes before; 0: no reminder.
   remind: number;
+  // A meeting room for its times (#1472); `partly`: only where it is free.
+  room: { id: string; name: string; show: boolean; notes: boolean; partly: boolean } | null;
 };
 
 const DEFAULT_DURATION = 30;
@@ -92,6 +94,7 @@ export function defaultMeetingDraft(o: { start: string; zone: string; spaceId?: 
     spaceId: o.spaceId ?? "",
     agenda: "",
     remind: DEFAULT_REMIND,
+    room: null,
   };
 }
 
@@ -154,6 +157,7 @@ type MeetingCreate = {
   spaceId: string | null;
   calendar?: { pageId: string; viewId: string };
   guestLink?: true;
+  room?: { id: string; show: boolean; notes: boolean; skipTaken?: true };
 };
 export function meetingPayload(draft: MeetingDraft, o: { workspaceId: string; calendar?: { pageId: string; viewId: string } | null; guestLinks: boolean; mail: boolean }): MeetingCreate {
   const poll = draft.kind === "poll" ? pollSlots(draft.slots).slice(0, MEETING_LIMITS.slots) : null;
@@ -174,5 +178,6 @@ export function meetingPayload(draft: MeetingDraft, o: { workspaceId: string; ca
     spaceId: draft.spaceId || null,
     ...(!!o.calendar && { calendar: o.calendar }),
     ...(draft.guestLink && o.guestLinks && { guestLink: true as const }),
+    ...(!!draft.room && !poll && { room: { id: draft.room.id, show: draft.room.show, notes: draft.room.notes, ...(!!draft.room.partly && { skipTaken: true as const }) } }),
   };
 }

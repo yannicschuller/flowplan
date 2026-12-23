@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Ruhigere Datenbank-Ansichten: Verknüpfte Datenbanken ohne „Entfernen“-Knopf, neu „Ohne Rahmen“; die Formatierungsleiste tritt dort zurück. Im Lesemodus fehlen Gruppieren, Eigenschaften und Einstellungen statt ausgegraut. Gruppensummen ohne doppelten Spaltennamen, Zählung unten, kräftigere Haken.",
-  "en": "Quieter database views: linked databases lose the “Remove” button and gain “No border”; the formatting toolbar steps back there. Reading mode leaves out Group, Properties and settings instead of greying them out. Group totals without the repeated column name, counts once in the footer, bolder ticks.",
-  "issues": [1347]
-}

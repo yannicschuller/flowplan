@@ -369,3 +369,15 @@ test("release script reads and checks the version's file", () => {
   const latest = readdirSync(DIR).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5)).sort((a, b) => -a.localeCompare(b, "en", { numeric: true }))[0];
   assert.ok(script.readCurated(latest, DIR));
 });
+
+test("the body of the GitHub release stays within GitHub's limit", () => {
+  const commits = Array.from({ length: 2000 }, (_, i) => ({ sha: String(i).padStart(40, "0"), subject: `Change number ${i}` }));
+  const body = script.renderNotes({ version: "1.2.4", previous: "v1.2.3", commits, curated: null, url: URL_ });
+  assert.ok(body.length <= script.BODY_LIMIT, `${body.length} characters`);
+  const listed = body.match(/^- Change number/gm)!.length;
+  assert.match(body, new RegExp(`… and ${2000 - listed} older commits`));
+  assert.match(body, /Change number 0 /);
+  assert.match(body, /v1\.2\.3\.\.\.v1\.2\.4/);
+  // A short list stays whole.
+  assert.doesNotMatch(script.renderNotes({ version: "1.2.4", previous: "v1.2.3", commits: commits.slice(0, 50), curated: null, url: URL_ }), /older commits/);
+});

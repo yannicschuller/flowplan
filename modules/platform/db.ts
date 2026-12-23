@@ -2029,6 +2029,12 @@ function migrate(d: DatabaseSync) {
   // "flowlets.create"). An older version would show a bundle as a broken
   // block extension, hence the number.
   migrateFlowlets(d);
+  // Still pictures of Flowlets (#1318, modules/flowlets/flowlet-snapshots.ts):
+  // flowlet_snapshots, one checked tree per block of a page (or of a
+  // record's document), its id "<page>/<row>/<block>". An older version
+  // ignores the table (published pages show the block's name), so no new
+  // number.
+  migrateFlowletSnapshots(d);
   // Personal filters (#1347, modules/databases/personal-filters-server.ts):
   // view_personal_filters, a person's own filters on top of a view's, per
   // page and view. An older version ignores the table (and shows the view
@@ -2132,6 +2138,24 @@ function migrate(d: DatabaseSync) {
   // watch_audio (a voice note uploaded before its capture). An older
   // version ignores the tables (and offers no watch), so no new number.
   migrateWatch(d);
+  // Displays (#1473, modules/displays/store.ts, docs/specs/displays.md):
+  // displays (a paired TV or tablet with a token of its own, no person),
+  // display_pairs (codes waiting for an administrator, ten minutes) and
+  // display_items (what a display shows and whose rights that has). An
+  // older version ignores the tables, so no new number.
+  migrateDisplays(d);
+  // Meeting rooms (#1472, modules/rooms/, docs/specs/displays.md §4): rooms,
+  // room_workspaces (which workspaces may book one), room_bookings (the link
+  // to a scheduled meeting or a calendar's record, which it follows) and
+  // room_slots (the times the room is held, one per occurrence). An older
+  // version ignores the tables (and offers no rooms), so no new number.
+  migrateRooms(d);
+  // Presenting on a display and live notes in a room (#1479, #1478):
+  // displays.present (opened for presenting), room_bookings.show_notes (the
+  // organizer shows the notes in the room) and display_presentations (who
+  // presents what on which display now). An older version ignores them.
+  migrateDisplayPresent(d);
+  migrateDisplaySends(d);
   // A record's own history (CRM, #1439/#1440, modules/databases/record-entries.ts):
   // record_entries – calls, meetings and notes typed on the record and
   // mails attached to it on purpose (what a mail card shows). An older
@@ -2486,6 +2510,99 @@ export function migrateWatch(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS watch_audio(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL,created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS watch_audio_age ON watch_audio(created_at);`);
 }
+export function migrateDisplays(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS displays(id TEXT PRIMARY KEY,workspace_id TEXT REFERENCES workspaces(id) ON DELETE SET NULL,room_id TEXT,name TEXT NOT NULL,kind TEXT NOT NULL DEFAULT 'wall' CHECK(kind IN ('room','door','wall')),platform TEXT NOT NULL DEFAULT 'tvos',model TEXT NOT NULL DEFAULT '',app_version TEXT NOT NULL DEFAULT '',os_version TEXT NOT NULL DEFAULT '',device_id TEXT NOT NULL DEFAULT '',device_lang TEXT NOT NULL DEFAULT '',lang TEXT,zone TEXT NOT NULL DEFAULT 'UTC',appearance TEXT NOT NULL DEFAULT 'dark' CHECK(appearance IN ('dark','light','auto')),rotate_seconds INTEGER NOT NULL DEFAULT 30,schedule TEXT NOT NULL DEFAULT '{}',message TEXT,token_hash TEXT UNIQUE,created_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,paired_at INTEGER NOT NULL,first_used_at INTEGER,last_seen_at INTEGER,showing TEXT NOT NULL DEFAULT '',error TEXT NOT NULL DEFAULT '',uptime INTEGER);
+    CREATE INDEX IF NOT EXISTS displays_room ON displays(room_id);
+    CREATE INDEX IF NOT EXISTS displays_workspace ON displays(workspace_id);
+    CREATE TABLE IF NOT EXISTS display_pairs(id TEXT PRIMARY KEY,secret_hash TEXT NOT NULL,code_hash TEXT NOT NULL UNIQUE,device_id TEXT NOT NULL,platform TEXT NOT NULL,model TEXT NOT NULL DEFAULT '',app_version TEXT NOT NULL DEFAULT '',os_version TEXT NOT NULL DEFAULT '',lang TEXT NOT NULL DEFAULT '',state TEXT NOT NULL DEFAULT 'waiting' CHECK(state IN ('waiting','paired','declined')),display_id TEXT REFERENCES displays(id) ON DELETE CASCADE,token_sealed TEXT,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_pairs_device ON display_pairs(device_id);
+    CREATE INDEX IF NOT EXISTS display_pairs_display ON display_pairs(display_id);
+    CREATE INDEX IF NOT EXISTS display_pairs_expires ON display_pairs(expires_at);
+    CREATE TABLE IF NOT EXISTS display_items(id TEXT PRIMARY KEY,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,position INTEGER NOT NULL,slot TEXT NOT NULL DEFAULT '',type TEXT NOT NULL,config TEXT NOT NULL,seconds INTEGER,shared_by TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_items_display ON display_items(display_id,position);
+    CREATE INDEX IF NOT EXISTS display_items_shared_by ON display_items(shared_by);`);
+  // Rooms in calls and laptop screens (#1475, #1477, modules/displays/call-rooms.ts,
+  // modules/displays/share.ts): displays.screen_share – whether laptops may share
+  // to it; call_rooms – a room in a call, through one of its displays;
+  // call_room_consents – its answers to recordings; display_share_codes – the
+  // code a display shows now; display_shares – the laptops that used one.
+  if (!(d.prepare("PRAGMA table_info(displays)").all() as { name: string }[]).some((c) => c.name === "screen_share")) d.exec("ALTER TABLE displays ADD COLUMN screen_share INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE TABLE IF NOT EXISTS call_rooms(call_id TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,room_id TEXT NOT NULL,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,slot_id TEXT NOT NULL,name TEXT NOT NULL,speaker INTEGER NOT NULL DEFAULT 1,media TEXT,joined_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,PRIMARY KEY(call_id,room_id));
+    CREATE INDEX IF NOT EXISTS call_rooms_display ON call_rooms(display_id);
+    CREATE INDEX IF NOT EXISTS call_rooms_room ON call_rooms(room_id);
+    CREATE TABLE IF NOT EXISTS call_room_consents(recording_id TEXT NOT NULL REFERENCES call_recordings(id) ON DELETE CASCADE,room_id TEXT NOT NULL,agreed INTEGER NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(recording_id,room_id));
+    CREATE TABLE IF NOT EXISTS display_share_codes(display_id TEXT PRIMARY KEY REFERENCES displays(id) ON DELETE CASCADE,code TEXT NOT NULL UNIQUE,expires_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS display_shares(id TEXT PRIMARY KEY,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,ticket_hash TEXT NOT NULL UNIQUE,name TEXT NOT NULL DEFAULT '',call_id TEXT,created_at INTEGER NOT NULL,started_at INTEGER,seen_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_shares_display ON display_shares(display_id);
+    CREATE INDEX IF NOT EXISTS display_shares_seen ON display_shares(seen_at);`);
+}
+// rooms.source: 'flowplan' (kept here); external calendars come later.
+// rooms.guest_qr: a list of { id, title, text, qr } for its displays.
+// room_bookings: one per meeting (meeting_id) or record (row_id – without a
+//   foreign key, so a record that comes back from the trash gets its room
+//   again), or made at the room's display (display_id). `stale`: what it
+//   follows has changed, its times are worked out again (modules/rooms/sync.ts);
+//   the triggers set it, because records are written in many places.
+// room_slots: occurrence_ms and planned_end are the event's own times,
+//   start_ms/end_ms what the room is held for (extended or ended at the
+//   display); state 'booked', 'taken' (somebody else had the room), 'released'
+//   (nobody checked in until checkin_until) or 'ended'.
+export function migrateRooms(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY,name TEXT NOT NULL,capacity INTEGER NOT NULL DEFAULT 1,equipment TEXT NOT NULL DEFAULT '[]',building TEXT NOT NULL DEFAULT '',floor TEXT NOT NULL DEFAULT '',position INTEGER NOT NULL DEFAULT 0,all_workspaces INTEGER NOT NULL DEFAULT 1,time_zone TEXT NOT NULL DEFAULT 'UTC',checkin INTEGER NOT NULL DEFAULT 0,checkin_min INTEGER NOT NULL DEFAULT 10,spontaneous_max INTEGER NOT NULL DEFAULT 60,guest_qr TEXT NOT NULL DEFAULT '[]',source TEXT NOT NULL DEFAULT 'flowplan',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS room_workspaces(room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,PRIMARY KEY(room_id,workspace_id));
+    CREATE INDEX IF NOT EXISTS room_workspaces_workspace ON room_workspaces(workspace_id);
+    CREATE TABLE IF NOT EXISTS room_bookings(id TEXT PRIMARY KEY,room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,workspace_id TEXT REFERENCES workspaces(id) ON DELETE CASCADE,meeting_id TEXT UNIQUE REFERENCES sched_meetings(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT UNIQUE,view_id TEXT,time_zone TEXT NOT NULL DEFAULT 'UTC',display_id TEXT,organizer_id TEXT REFERENCES users(id) ON DELETE SET NULL,show_details INTEGER NOT NULL DEFAULT 0,stale INTEGER NOT NULL DEFAULT 0,synced_until INTEGER,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS room_bookings_room ON room_bookings(room_id);
+    CREATE INDEX IF NOT EXISTS room_bookings_workspace ON room_bookings(workspace_id);
+    CREATE INDEX IF NOT EXISTS room_bookings_page ON room_bookings(page_id);
+    CREATE INDEX IF NOT EXISTS room_bookings_organizer ON room_bookings(organizer_id);
+    CREATE INDEX IF NOT EXISTS room_bookings_stale ON room_bookings(room_id) WHERE stale=1;
+    CREATE TABLE IF NOT EXISTS room_slots(id TEXT PRIMARY KEY,booking_id TEXT NOT NULL REFERENCES room_bookings(id) ON DELETE CASCADE,room_id TEXT NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,occurrence_ms INTEGER NOT NULL,planned_end INTEGER NOT NULL,start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,state TEXT NOT NULL DEFAULT 'booked',checkin_until INTEGER,checkin_at INTEGER,UNIQUE(booking_id,occurrence_ms));
+    CREATE INDEX IF NOT EXISTS room_slots_room ON room_slots(room_id,end_ms);
+    CREATE INDEX IF NOT EXISTS room_slots_checkin ON room_slots(checkin_until) WHERE state='booked' AND checkin_at IS NULL AND checkin_until IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS room_slots_end ON room_slots(end_ms);
+    CREATE TRIGGER IF NOT EXISTS room_rows_update AFTER UPDATE OF cells,recurrence,page_id ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=NEW.id; END;
+    CREATE TRIGGER IF NOT EXISTS room_rows_insert AFTER INSERT ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=NEW.id; END;
+    CREATE TRIGGER IF NOT EXISTS room_rows_delete AFTER DELETE ON rows BEGIN UPDATE room_bookings SET stale=1 WHERE row_id=OLD.id; END;
+    CREATE TRIGGER IF NOT EXISTS room_pages_trash AFTER UPDATE OF deleted_at ON pages BEGIN UPDATE room_bookings SET stale=1 WHERE page_id=NEW.id; END;
+    CREATE TRIGGER IF NOT EXISTS room_views_update AFTER UPDATE OF fields,views ON databases BEGIN UPDATE room_bookings SET stale=1 WHERE page_id=NEW.page_id; END;`);
+  // External calendars of rooms (modules/rooms/external.ts): the connection (its
+  // address and credentials sealed), what of Flowplan's bookings it wrote
+  // there, and the times read from it as slots of one booking per room.
+  // room_calendars has no foreign key: a connection that ends (closing) still
+  // takes its own events out of the other calendar, also after the room.
+  const has = (table: string, name: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === name);
+  if (!has("room_bookings", "external")) d.exec("ALTER TABLE room_bookings ADD COLUMN external INTEGER NOT NULL DEFAULT 0");
+  if (!has("room_slots", "title")) d.exec("ALTER TABLE room_slots ADD COLUMN title TEXT");
+  if (!has("room_slots", "organizer")) d.exec("ALTER TABLE room_slots ADD COLUMN organizer TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS room_calendars(id TEXT PRIMARY KEY,room_id TEXT NOT NULL,kind TEXT NOT NULL,secret TEXT NOT NULL,label TEXT NOT NULL DEFAULT '',host TEXT NOT NULL DEFAULT '',show_details INTEGER NOT NULL DEFAULT 0,writes INTEGER NOT NULL DEFAULT 0,closing INTEGER NOT NULL DEFAULT 0,ctag TEXT NOT NULL DEFAULT '',skipped INTEGER NOT NULL DEFAULT 0,read_at INTEGER,synced_at INTEGER,next_at INTEGER NOT NULL DEFAULT 0,failures INTEGER NOT NULL DEFAULT 0,lease INTEGER NOT NULL DEFAULT 0,error TEXT,created_at INTEGER NOT NULL);
+    CREATE UNIQUE INDEX IF NOT EXISTS room_calendars_room ON room_calendars(room_id) WHERE closing=0;
+    CREATE UNIQUE INDEX IF NOT EXISTS room_bookings_external ON room_bookings(room_id) WHERE external=1;
+    CREATE TABLE IF NOT EXISTS room_exports(calendar_id TEXT NOT NULL REFERENCES room_calendars(id) ON DELETE CASCADE,slot_id TEXT NOT NULL,href TEXT NOT NULL DEFAULT '',etag TEXT NOT NULL DEFAULT '',start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,title TEXT NOT NULL DEFAULT '',rewrites INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(calendar_id,slot_id));`);
+}
+// display_presentations: one per display. Bound to the session it was
+// started from: signing out ends it (ON DELETE CASCADE). `slide`: the slide
+// shown now; pointer and zoom are events only, never stored. `seen_at`: the
+// presenter's last sign of life (modules/displays/present.ts).
+export function migrateDisplayPresent(d: DatabaseSync) {
+  for (const [table, column] of [["displays", "present"], ["room_bookings", "show_notes"]])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+  d.exec(`CREATE TABLE IF NOT EXISTS display_presentations(id TEXT PRIMARY KEY,display_id TEXT NOT NULL UNIQUE REFERENCES displays(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_token TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,slide INTEGER NOT NULL DEFAULT 0,started_at INTEGER NOT NULL,seen_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_presentations_page ON display_presentations(page_id);
+    CREATE INDEX IF NOT EXISTS display_presentations_user ON display_presentations(user_id);
+    CREATE INDEX IF NOT EXISTS display_presentations_session ON display_presentations(session_token);
+    CREATE INDEX IF NOT EXISTS display_presentations_seen ON display_presentations(seen_at);`);
+}
+// Meetings sent to displays (#1518, modules/displays/send-store.ts):
+// displays.receive_calls – 0: this room display takes none; display_sends –
+// one per display, with the room's time held for it. call_id has no foreign
+// key: the row outlives its call until the room is free again.
+export function migrateDisplaySends(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(displays)").all() as { name: string }[]).some((c) => c.name === "receive_calls")) d.exec("ALTER TABLE displays ADD COLUMN receive_calls INTEGER NOT NULL DEFAULT 1");
+  d.exec(`CREATE TABLE IF NOT EXISTS display_sends(id TEXT PRIMARY KEY,call_id TEXT NOT NULL,display_id TEXT NOT NULL UNIQUE REFERENCES displays(id) ON DELETE CASCADE,room_id TEXT,slot_id TEXT,sent_by TEXT REFERENCES users(id) ON DELETE SET NULL,voice INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS display_sends_call ON display_sends(call_id);
+    CREATE INDEX IF NOT EXISTS display_sends_sender ON display_sends(sent_by);`);
+}
 export function migrateCardDavFields(d: DatabaseSync) {
   for (const table of ["carddav_accesses", "carddav_profile_links"])
     if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("fields")) d.exec(`ALTER TABLE ${table} ADD COLUMN fields TEXT`);
@@ -2579,6 +2696,24 @@ export function migrateFlowlets(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS plugin_versions(plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,hash TEXT NOT NULL,manifest TEXT NOT NULL,files TEXT NOT NULL DEFAULT '[]',size INTEGER NOT NULL DEFAULT 0,created_by TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(plugin_id,hash));
     CREATE TABLE IF NOT EXISTS plugin_consents(plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,hash TEXT NOT NULL,grants TEXT NOT NULL DEFAULT '[]',approved_by TEXT,approved_at INTEGER NOT NULL,PRIMARY KEY(plugin_id,hash));
     CREATE INDEX IF NOT EXISTS plugin_versions_hash ON plugin_versions(hash);`);
+  // The later phases (#1318, docs/specs/flowlets.md): draft_by – the person
+  // whose working copy the version is (NULL: published to the workspace);
+  // note – what changed; source – 'upload', 'editor', 'ai', 'cli' or
+  // 'marketplace'; signature – the marketplace's, over the hash;
+  // plugins.marketplace – the package it came from (JSON: slug, version).
+  // An older version ignores the columns, so no new number.
+  const versions = (d.prepare("PRAGMA table_info(plugin_versions)").all() as { name: string }[]).map((c) => c.name);
+  if (!versions.includes("draft_by")) d.exec("ALTER TABLE plugin_versions ADD COLUMN draft_by TEXT");
+  if (!versions.includes("note")) d.exec("ALTER TABLE plugin_versions ADD COLUMN note TEXT NOT NULL DEFAULT ''");
+  if (!versions.includes("source")) d.exec("ALTER TABLE plugin_versions ADD COLUMN source TEXT NOT NULL DEFAULT 'upload'");
+  if (!versions.includes("signature")) d.exec("ALTER TABLE plugin_versions ADD COLUMN signature TEXT");
+  if (!plugins.includes("marketplace")) d.exec("ALTER TABLE plugins ADD COLUMN marketplace TEXT");
+}
+export function migrateFlowletSnapshots(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS flowlet_snapshots(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT REFERENCES rows(id) ON DELETE CASCADE,block_id TEXT NOT NULL,plugin_id TEXT NOT NULL REFERENCES plugins(id) ON DELETE CASCADE,block_type TEXT NOT NULL,snapshot TEXT NOT NULL,taken_by TEXT,taken_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS flowlet_snapshots_page ON flowlet_snapshots(page_id);
+    CREATE INDEX IF NOT EXISTS flowlet_snapshots_row ON flowlet_snapshots(row_id) WHERE row_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS flowlet_snapshots_plugin ON flowlet_snapshots(plugin_id);`);
 }
 export function migrateCommentNotes(d: DatabaseSync) {
   const columns = pragmaColumnNames(d, "PRAGMA table_info(comments)");

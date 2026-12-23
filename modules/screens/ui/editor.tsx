@@ -109,7 +109,7 @@ import {
   textColors,
 } from "@/modules/document-model/text-marks";
 import { embedFromUrl } from "@/modules/document-model/embed-providers";
-import { nextcloudShareOf } from "@/modules/nextcloud/nextcloud-links";
+import { nextcloudShareOf } from "@/modules/shared/nextcloud-links";
 import { nextcloudConsentState } from "@/modules/nextcloud/nextcloud-consent";
 import {
   mermaidNodeView,
@@ -286,8 +286,8 @@ import { slot } from "@/modules/ui/host-slots";
 // once here, so every render calls the same hook).
 const useSoftKeyboard = slot("useSoftKeyboard");
 import { followKeyboard, keepCaretAboveKeyboard } from "@/modules/documents/ui/keep-caret";
-import type { PluginInfo } from "@/modules/flowlets/plugin-info";
-import { PluginBlockView, pagePlugins } from "@/modules/editor-kit/ui/plugin-block";
+import type { PluginInfo } from "@/modules/shared/plugin-info";
+import { fitsSurface, PluginBlockView, pagePlugins } from "@/modules/editor-kit/ui/plugin-block";
 import { WorkflowButtonView } from "@/modules/editor-kit/ui/workflow-button";
 import { api, ApiError, avatarPicture, conditionalGet, deviceOffline, endedSession, heldBySession, isTransient, Modal, needsConnection, requireConnection, sessionEnded, showNotice } from "@/modules/ui/ui/ui";
 // The editor's check of its document (304: the answer it applied already).
@@ -1128,7 +1128,7 @@ function TiptapSession({
         ...pageBlockNodes(pageId),
         // Live embeds of pages and sections (#809): the content loads on demand.
         PageEmbedNodeView.configure({ pageId, pages: () => bindings.linked().pages }),
-        PluginBlockView.configure({ pageId, title: () => bindings.linked().pages.find((p) => p.id === pageId)?.title || "" }),
+        PluginBlockView.configure({ pageId, rowId, title: () => bindings.linked().pages.find((p) => p.id === pageId)?.title || "" }),
         // The workflow button (#168): starts a workflow with a manual trigger.
         WorkflowButtonView.configure({ pageId, workspaceId: bindings.workspaceId }),
         Mention,
@@ -2755,7 +2755,8 @@ function TiptapSession({
   // switched-off feature (#378, modules/instance/feature-modules.ts) are left out – and
   // with them their toolbar buttons; blocks already in the page stay.
   // Flowlets (#1318): below one "Flowlet" entry of the block menu.
-  const flowletCommands = pluginCommands.filter(({ plugin }) => plugin.kind === "bundle");
+  // Only the blocks made for pages (`surfaces`).
+  const flowletCommands = pluginCommands.filter(({ plugin, block }) => plugin.kind === "bundle" && fitsSurface(block, "page"));
   const pluginSlashItem = (plugin: PluginInfo, block: PluginInfo["blocks"][number], icon: SlashItem["icon"]): SlashItem => ({
     id: `plugin-${plugin.id}-${block.type}`,
     group: "extensions",

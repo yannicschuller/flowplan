@@ -1,0 +1,320 @@
+/* Presenting on a display (#1479): the choice of the display and the
+   remote with the slide, the next one, notes, pointer and zoom
+   (modules/displays/ui/). Computers: slide beside notes; phones: the slide,
+   large buttons below it, the notes under them. */
+.present-dialog-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.present-dialog-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.present-dialog-list li > button:first-child {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  text-align: start;
+  cursor: pointer;
+}
+.present-dialog-list li > button:first-child:hover:not(:disabled) {
+  background: var(--hover);
+}
+.present-dialog-list li > button:first-child > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.present-dialog-list span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.present-dialog-list strong {
+  font-weight: 550;
+}
+.present-dialog-list small {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.present-dialog-list small:empty {
+  display: none;
+}
+.present-dialog-note {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+}
+/* "Send to a display" from a call (#1518): the same rows, in sections. */
+.send-display .call-hint + section,
+.send-display section + section,
+.send-display section + p {
+  margin-top: var(--space-4);
+}
+.send-display h3 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+}
+.present-dialog-list .send-display-sent {
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.send-display-sent > svg {
+  flex: none;
+  color: var(--secondary);
+}
+.send-display-sent > span {
+  flex: 1;
+}
+.present-remote-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-presentation);
+  overflow: auto;
+  background: var(--bg);
+}
+.present-remote {
+  display: grid;
+  grid-template-areas:
+    "header header"
+    "offline offline"
+    "current next"
+    "tools notes"
+    "hint notes";
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  gap: var(--space-3);
+  height: 100dvh;
+  padding: calc(var(--space-4) + var(--safe-top, 0px)) var(--space-4) calc(var(--space-4) + var(--safe-bottom, 0px));
+  background: var(--bg);
+  color: var(--text);
+}
+.present-remote-ended {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.present-remote-ended p {
+  max-width: 44ch;
+  margin: 0;
+}
+.present-remote-header {
+  grid-area: header;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.present-remote-header h1 {
+  flex: 1 1 160px;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--text-xl);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.present-remote-where,
+.present-remote-actions,
+.present-remote-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.present-remote-where,
+.present-remote-hint {
+  color: var(--secondary);
+}
+.present-remote-offline {
+  grid-area: offline;
+  margin: 0;
+  color: var(--danger);
+}
+.present-remote-current,
+.present-remote-next,
+.present-remote-notes {
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.present-remote-current {
+  grid-area: current;
+  display: grid;
+  place-items: center;
+}
+.present-remote-next {
+  grid-area: next;
+  display: flex;
+  flex-direction: column;
+}
+.present-remote-notes {
+  grid-area: notes;
+  max-height: 42vh;
+  min-height: 24vh;
+  overflow: auto;
+}
+.present-remote-next h2,
+.present-remote-notes h2 {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.present-remote-next > p,
+.present-remote-notes > p {
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+/* The shape of a television, as large as its box. */
+.present-remote-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, calc((100dvh - 210px) * 16 / 9));
+  max-height: 100%;
+  aspect-ratio: 16 / 9;
+}
+.present-remote-next .present-remote-stage {
+  width: min(100%, calc((58vh - 110px) * 16 / 9));
+  margin: auto;
+}
+.present-remote-area {
+  position: relative;
+  overflow: hidden;
+  /* The finger is the pointer here, not the page's scrolling. */
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+.present-remote-next .present-remote-area {
+  touch-action: auto;
+  cursor: default;
+}
+.present-remote-zoomed {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+}
+.present-remote-zoomed > img {
+  width: 100%;
+  height: 100%;
+}
+.present-remote-zoomed .presentation-slide {
+  width: 900px;
+}
+.present-remote-zoomed .display-tasks {
+  padding-inline-start: 0;
+  list-style: none;
+}
+.present-remote-zoomed .done {
+  color: var(--secondary);
+  text-decoration: line-through;
+}
+.present-remote-pointer {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--on-danger);
+  border-radius: var(--radius-full);
+  background: var(--danger-solid);
+  box-shadow: var(--shadow);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.present-remote-tools {
+  grid-area: tools;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.present-remote-counter {
+  color: var(--secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.present-remote-tools .button {
+  justify-content: center;
+  min-width: 132px;
+  min-height: 48px;
+}
+.present-remote-hint {
+  grid-area: hint;
+  justify-content: center;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+/* Opened from the remote, so above it. */
+.modal.present-remote-code {
+  z-index: calc(var(--z-presentation) + 2);
+}
+body:has(.modal.present-remote-code) .modal-overlay {
+  z-index: calc(var(--z-presentation) + 1);
+}
+.present-remote-code svg {
+  display: block;
+  width: min(260px, 100%);
+  margin: var(--space-3) auto;
+  border-radius: var(--radius-md);
+}
+@media (max-width: 760px) {
+  .present-remote {
+    grid-template-areas: "header" "offline" "current" "tools" "hint" "notes";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    height: auto;
+    min-height: 100dvh;
+  }
+  .present-remote-stage {
+    width: 100%;
+  }
+  /* The phone is the remote already. */
+  .present-remote-next,
+  .present-remote-phone {
+    display: none;
+  }
+  .present-remote-notes {
+    max-height: none;
+    min-height: 0;
+  }
+  /* Back and next, large enough to hit without looking. */
+  .present-remote-tools {
+    display: grid;
+    grid-template-columns: 1fr auto auto 1fr;
+    gap: var(--space-3) var(--space-2);
+  }
+  .present-remote-tools .button {
+    grid-row: 1;
+    grid-column: span 2;
+    min-width: 0;
+    min-height: 96px;
+    font-size: var(--text-xl);
+  }
+  .present-remote-tools .icon-button {
+    grid-row: 2;
+    width: 48px;
+    height: 48px;
+  }
+  .present-remote-counter {
+    grid-row: 2;
+    grid-column: 1;
+    text-align: start;
+  }
+}

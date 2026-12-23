@@ -22,6 +22,10 @@ registerNotificationHooks({
   },
   calls: {
     createAnswerTicket: async (userId, deviceId, callId) => (await import("@/modules/calls/app-tokens")).createAnswerTicket(userId, deviceId, callId),
+    extrasRound: async (now) => await (await import("@/modules/calls/extras")).extrasRound(now),
+  },
+  rooms: {
+    dueRound: async (now) => await (await import("@/modules/rooms/round")).roomsRound(now),
   },
   scheduling: {
     dueRound: async (now) => (await import("@/modules/scheduling/reminders")).schedulingDueRound(now),

@@ -65,7 +65,7 @@ import { autoScrollStep, pastThreshold, TOUCH_SLOP, towards } from "@/modules/ui
 import { dropCommitted, dropTicker } from "@/modules/ui/drag-feedback";
 import { useMasonry } from "./use-masonry";
 import { GRADIENTS, headerStyle } from "./look";
-import type { PluginInfo } from "@/modules/flowlets/plugin-info";
+import type { PluginInfo } from "@/modules/shared/plugin-info";
 
 const EmojiPicker = dynamic(() => loadView(() => import("@/modules/ui/ui/emoji-picker")), { ssr: false });
 
@@ -615,12 +615,12 @@ function Gallery({ widgets, workspaceId, isAdmin, navigation, onAdd, onClose }: 
           </div>
         </section>
       ))}
-      {!!flowlets?.length && (
+      {!!flowlets?.some((plugin) => plugin.blocks.some((block) => (block.surfaces || ["home"]).includes("home"))) && (
         <section className="home-gallery-flowlets">
           <h3>{t(groupNames.flowlets.de, groupNames.flowlets.en)}</h3>
           <div className="home-gallery-grid display-grid grid-cols-[repeat(auto-fill,_minmax(theme(--spacing-fixed-220),_1fr))] gap-fixed-8">
             {flowlets.flatMap((plugin) =>
-              plugin.blocks.map((block) => (
+              plugin.blocks.filter((block) => (block.surfaces || ["home"]).includes("home")).map((block) => (
                 <button
                   key={`${plugin.id}-${block.type}`}
                   type="button"
@@ -1038,7 +1038,9 @@ function FlowletFields({ workspaceId, config, set }: { workspaceId: string; conf
   const t = useT();
   const flowlets = useHomeFlowlets(workspaceId, true);
   const current = config.pluginId && config.blockType ? `${config.pluginId}:${config.blockType}` : "";
-  const options = (flowlets || []).flatMap((p) => p.blocks.map((b) => ({ value: `${p.id}:${b.type}`, label: `${b.icon ? b.icon + " " : ""}${b.label} · ${p.name}`, pluginId: p.id, blockType: b.type, name: b.label })));
+  const options = (flowlets || []).flatMap((p) => p.blocks.map((b) => ({ value: `${p.id}:${b.type}`, label: `${b.icon ? b.icon + " " : ""}${b.label} · ${p.name}`, pluginId: p.id, blockType: b.type, name: b.label, surfaces: b.surfaces })))
+    // Made for the start page – or chosen already, before a new version left it.
+    .filter((o) => o.value === current || (o.surfaces || ["home"]).includes("home"));
   return (
     <>
       <label>

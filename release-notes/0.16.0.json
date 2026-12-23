@@ -1,0 +1,882 @@
+{
+  "date": "2026-12-22",
+  "security": [
+    {
+      "de": "Litestream im Image mit Go 1.27.5, golang.org/x/net 0.64.0 und klauspost/compress 1.20.2 gebaut (behebt die gemeldeten Go-Schwachstellen).",
+      "en": "Litestream in the image is built with Go 1.27.5, golang.org/x/net 0.64.0 and klauspost/compress 1.20.2 (fixes the reported Go vulnerabilities).",
+      "issues": []
+    },
+    {
+      "de": "Sicherheitsprotokoll: Was bei einer fehlgeschlagenen Anmeldung als Adresse eingegeben wurde und zu keinem Konto gehört, etwa ein Passwort im falschen Feld, steht nicht mehr im Protokoll.",
+      "en": "Security log: what was typed as the address in a failed sign-in and belongs to no account, such as a password in the wrong field, is no longer in the log.",
+      "issues": []
+    },
+    {
+      "de": "Extrem tief verschachteltes HTML, z. B. aus einer präparierten Seite im Web-Clipper oder einem Import, bremst den Server nicht mehr aus: Davon bleibt nur der Text.",
+      "en": "Extremely deeply nested HTML, e.g. from a crafted page in the web clipper or an import, no longer slows the server down: only its text is kept.",
+      "issues": []
+    }
+  ],
+  "features": [
+    {
+      "de": "Tickets per API importieren: Einträge werden über eine Schlüssel-Eigenschaft aktualisiert statt verdoppelt; API-Tokens mit Schreibrecht übernehmen Erstelldatum, Ticketnummern (PRJ-17) und Kommentare mit Zeitpunkt und Autor („Jane Doe (importiert)“), ohne jemanden zu benachrichtigen.",
+      "en": "Import tickets through the API: records are updated by a key property instead of duplicated; API tokens with write access keep the creation time, ticket numbers (PRJ-17) and comments with their time and author (“Jane Doe (imported)”) without notifying anyone.",
+      "issues": [
+        1263
+      ]
+    },
+    {
+      "de": "Formulare: Fragen mit langem Text nehmen Formatierung und Bilder auf – fett, kursiv, Listen, Links, Code und eingefügte Bilder. Die Antwort landet im Dokument des Eintrags oder in der Eigenschaft; bestehende Formulare bleiben, wie sie sind.",
+      "en": "Forms: long text questions take formatting and pictures – bold, italic, lists, links, code and pasted pictures. The answer goes into the record's document or the property; existing forms stay as they are.",
+      "issues": [
+        1269,
+        1261
+      ]
+    },
+    {
+      "de": "SLA für Tickets (… → SLA): Fristen für erste Antwort und Lösung in Arbeitszeit, je nach Priorität, mit Pause bei „Wartet auf Kunde“. Eine Ampel in Tabelle, Board und Eintrag zeigt die Restzeit; „gefährdet“ und „verpasst“ benachrichtigen und lösen Automationen und Workflows aus.",
+      "en": "SLA for tickets (… → SLA): deadlines for the first response and the resolution in working time, by priority, paused while “Waiting for customer”. A traffic light in table, board and record shows the time left; “at risk” and “missed” notify and trigger automations and workflows.",
+      "issues": [
+        1264
+      ]
+    },
+    {
+      "de": "Nextcloud-Einbettungen: Freigabelinks der Nextcloud-Server, die die Administration einträgt, werden zur Karte. „Mit Nextcloud laden“ holt die Datei über Flowplan und zeigt sie in den eigenen Viewern (PDF, Bild, Office, Text), ohne Rahmen; geschützte Freigaben fragen nach dem Passwort.",
+      "en": "Nextcloud embeds: share links of the Nextcloud servers the administrators list become a card. “Load from Nextcloud” fetches the file through Flowplan and shows it in Flowplan's own viewers (PDF, image, Office, text), with no frame; protected shares ask for their password.",
+      "issues": [
+        1274,
+        1095
+      ]
+    },
+    {
+      "de": "Dashboards mit KI erstellen: Beschreib, was du sehen willst, und die KI schlägt Kennzahlen, Diagramme und Ansichten vor. Folge-Anweisungen schärfen nach, gespeichert wird erst mit „Übernehmen“. Die KI sieht nur Namen, keine Inhalte; eigene KI-Funktion „KI-Dashboards“.",
+      "en": "Create dashboards with AI: describe what you want to see, and the AI proposes metrics, charts and views. Follow-up instructions refine it, nothing is saved before “Apply”. The AI only sees names, no contents; its own AI feature “AI dashboards”.",
+      "issues": [
+        1277
+      ]
+    },
+    {
+      "de": "Seitenkommentare über dem Text: Unter Einstellungen → Darstellung & Sprache → Editor stehen die Kommentare einer Seite auf Wunsch unter den Eigenschaften, so breit wie der Text, mit Antworten, Reaktionen und Bearbeiten wie im Bereich rechts; bei vielen als eine Zeile zum Aufklappen.",
+      "en": "Page comments above the text: under Settings → Appearance & language → Editor a page's comments can sit below its properties, as wide as the text, with replies, reactions and editing as in the panel on the right; with many, as one line to expand.",
+      "issues": [
+        1282
+      ]
+    },
+    {
+      "de": "Unterseiten-Liste: Unter Einstellungen → Darstellung & Sprache wählst du, ob die Liste unter Seiten und Einträgen alle Unterseiten zeigt, nur die, die der Text nicht schon verlinkt, erwähnt oder einbettet (neuer Standard), oder keine. Im Seitenbaum bleiben alle.",
+      "en": "Sub-page list: under Settings → Appearance & language you choose whether the list below pages and records shows all sub-pages, only those the text does not already link, mention or embed (the new default), or none. The page tree keeps them all.",
+      "issues": [
+        1283
+      ]
+    },
+    {
+      "de": "Ticket-Import per API mit Verlauf: Jeder importierte Eintrag bringt seine Notizen mit (Markdown, Zeitpunkt, Autor); ein zweiter Lauf überspringt bekannte. Interne Notizen tragen „Intern“ und bleiben für Gäste verborgen, Systemzeilen des anderen Tools erscheinen gedämpft.",
+      "en": "Ticket import through the API with history: each imported record brings its notes (Markdown, time, author); a re-run skips known ones. Internal notes carry “Internal” and stay hidden from guests, system lines of the other tool show muted.",
+      "issues": [
+        1285
+      ]
+    },
+    {
+      "de": "Tabellen: „Zeilen abwechselnd hinterlegen“ unter „Ansicht konfigurieren“ hinterlegt jede zweite Zeile dezent, im hellen und dunklen Design. Pro Ansicht, anfangs aus.",
+      "en": "Tables: “Alternate row shading” under “Configure view” gives every other row a subtle background, in the light and dark theme. Per view, off at first."
+    },
+    {
+      "de": "Mindmaps: „+“ → „Mindmap“ auf dem Whiteboard. Tab legt ein Unterthema an, Enter ein Thema darunter, Flowplan ordnet alles selbst an. Äste klappen ein und aus, ein Rechtsklick auf ein Thema zeigt alle Aktionen, „Tastenkürzel“ unten rechts alle Tasten. Tab-Zweige an Formen bleiben.",
+      "en": "Mind maps: “+” → “Mind map” on a whiteboard. Tab adds a subtopic, Enter a topic below, Flowplan arranges everything itself. Branches collapse and expand, a right-click on a topic shows every action, “Shortcuts” at the bottom right all keys. Tab branches on shapes keep working."
+    },
+    {
+      "de": "KI-Assistenten können über MCP duplizieren: eine Seite samt Unterseiten und Datensätzen oder einen ganzen Bereich mit seinen Unterbereichen – etwa um neue Bereiche aus einer Vorlage anzulegen. Es gelten dieselben Rechte wie beim Duplizieren in Flowplan.",
+      "en": "AI assistants can duplicate over MCP: a page with its sub-pages and records, or a whole space with its sub-spaces, for example to make new spaces from a template. The same rights apply as when duplicating in Flowplan.",
+      "issues": [
+        1304
+      ]
+    },
+    {
+      "de": "Ergebnisse aus Besprechungen, Aufnahmen und Seiten: Aufgaben, Entscheidungen, Einträge, Folgetermine und Seiten als Karten zum Bearbeiten und Annehmen – mit Quellenstelle, merkbarer Zieldatenbank, Terminen ab dem Besprechungstag und ohne Doppelte. Geschrieben wird erst nach „Annehmen“.",
+      "en": "Results from meetings, recordings, voice notes and pages: tasks, decisions, records, follow-ups and pages as cards to edit and accept – with their place in the source, a target database you can remember, dates counted from the meeting's day and no duplicates. Nothing is written before “Accept”.",
+      "issues": [
+        1317
+      ]
+    },
+    {
+      "de": "Flowlets: eigene Blöcke, deren Code Flowplan selbst ausliefert. Als ZIP hochladen, mit `/Flowlet` einfügen, Berechtigungen freigeben und mit einer Datenbank verknüpfen – sie lesen, ändern und legen Datensätze an, mit den Rechten der lesenden Person, abgeschottet in einem Rahmen.",
+      "en": "Flowlets: your own blocks whose code Flowplan hosts itself. Upload a ZIP, insert it with `/Flowlet`, approve its permissions and bind it to a database – it reads, changes and creates records with the reader's rights, isolated in a frame.",
+      "issues": [
+        1318
+      ]
+    },
+    {
+      "de": "Tabellenstil „Minimal“: Unter „Ansicht konfigurieren“ wählst du pro Tabelle zwischen „Klassisch“ (wie bisher) und „Minimal“ ohne Rahmen, Spaltenlinien und hinterlegte Kopf- und Gruppenzeilen. „Alle Gruppen ein-/ausklappen“ sind jetzt kleine Symbole in der Reiterzeile.",
+      "en": "“Minimal” table style: under “Configure view” you choose per table between “Classic” (as before) and “Minimal”, without a frame, column lines or shaded header and group rows. “Collapse/Expand all groups” are now small icons on the tab row.",
+      "issues": [
+        1347
+      ]
+    },
+    {
+      "de": "Mail-Client (von Admins einschaltbar, für dich ausblendbar): eigene Postfächer per IMAP/SMTP im Tab „Mail“ lesen, schreiben, suchen, als Aufgabe oder Seite übernehmen. TLS im Browser, Zugangsdaten in einem Tresor mit eigener Passphrase – der Server liest nichts mit. KI nur auf Klick.",
+      "en": "Mail client (admins switch it on; hide it per workspace or for yourself): read, write and search your own IMAP/SMTP mailboxes in the “Mail” tab, turn mail into tasks or pages. TLS in the browser, sign-in data in a vault with its own passphrase – the server reads nothing. AI only on a click.",
+      "issues": []
+    },
+    {
+      "de": "Formeln mit Datumsergebnis: „Format“ bietet jetzt „Datum“. Das Ergebnis erscheint dann wie eine Datumseigenschaft (Uhrzeiten im 12- oder 24-Stunden-Format der Person), und ein Kalender kann Einträge danach platzieren; dort lassen sie sich nicht verschieben. Exporte und API behalten den ISO-Wert.",
+      "en": "Formulas with a date result: “Format” now offers “Date”. The result then shows like a date property (times in the reader's 12- or 24-hour setting), and a calendar can place records by it; there they can't be moved. Exports and the API keep the ISO value.",
+      "issues": [
+        1385
+      ]
+    },
+    {
+      "de": "Gerätekalender: Die App für iPhone, iPad und Android und die Mac-App übernehmen Kalender des Geräts – auch „Auf meinem iPhone“, lokale und Exchange-Kalender – nur lesend in eine Kalender-Datenbank und halten sie aktuell. Übersicht und Trennen unter Einstellungen → Kalender & Issues.",
+      "en": "Device calendars: the app for iPhone, iPad and Android and the Mac app bring calendars on the device – also “On my iPhone”, local and Exchange calendars – read-only into a calendar database and keep it up to date. Overview and disconnecting under Settings → Calendars & issues."
+    },
+    {
+      "de": "Chat: Der Status kommt jetzt auch aus den Kalendern – „Im Termin bis 15:00“ während eines Termins und „Abwesend bis …“ bei Abwesenheit, nur Zustand und Ende, nie ein Titel. Ein selbst gesetzter Status geht vor.",
+      "en": "Chat: the status now also comes from calendars – “In a meeting until 3 pm” during a meeting and “Away until …” when out of office, only the state and its end, never a title. A status you set yourself wins."
+    },
+    {
+      "de": "Meetings: „Zeit finden“ zeigt ein Terminplanungs-Raster wie in Outlook – eine Zeile pro Person, belegte Zeiten als graue Blöcke ohne Titel, das Meeting zum Ziehen, Überschneidungen rot und „Nächste freie Zeit“.",
+      "en": "Meetings: “Find a time” shows a scheduling grid as in Outlook – one row per person, busy times as grey blocks without titles, the meeting to drag, overlaps in red and “Next free time”."
+    },
+    {
+      "de": "Speicher & Sicherung zeigt oben einen Überblick der Sicherung und listet die vorhandenen Sicherungen im Datenordner, im Bucket und auf dem SFTP-Server – jede lässt sich prüfen und direkt wiederherstellen.",
+      "en": "Storage & backup now opens with an overview of the backup and lists the existing backups in the data folder, the bucket and on the SFTP server – each can be verified and restored directly.",
+      "issues": [
+        1390
+      ]
+    },
+    {
+      "de": "Mail-Karten in Seiten: „In Seite einfügen …“ setzt Betreff, Absender und Datum einer Mail als Karte in ein Dokument, einen kurzen Auszug nur auf Wunsch. Wer das Postfach hat, öffnet daraus die ganze Mail; im Markdown-Export wird sie ein Zitat.",
+      "en": "Mail cards in pages: “Insert into a page …” puts a mail's subject, sender and date into a document as a card, a short excerpt only if you want. People who have the mailbox open the whole mail from it; the Markdown export makes it a quote.",
+      "issues": []
+    },
+    {
+      "de": "Mail-Client: Postfächer teilen – mit Personen oder einem ganzen Arbeitsbereich, Ende-zu-Ende-verschlüsselt. Alle mit Zugriff lesen und senden als diese Adresse; der Server sieht die Zugangsdaten nie. Wer entfernt wird, verliert den Schlüssel, und Flowplan erinnert daran, das Passwort zu ändern.",
+      "en": "Mail client: share mailboxes – with people or a whole workspace, end-to-end encrypted. Everyone with access reads and sends as this address; the server never sees the sign-in data. Whoever is removed loses the key, and Flowplan reminds you to change the password.",
+      "issues": []
+    },
+    {
+      "de": "Veröffentlichte Seiten mit Unterseiten bekommen eine Seitenleiste wie eine Website: links der Baum der veröffentlichten Seiten mit Suche über Titel und Text, rechts weiterhin „Auf dieser Seite“; auf dem Handy öffnet sie sich über die Menütaste. Abschaltbar pro Veröffentlichung im Tab „Web“.",
+      "en": "Published pages with sub-pages get a side bar like a website: the tree of the published pages on the left with a search over titles and text, “On this page” still on the right; on phones it opens from the menu button. Can be switched off per publication in the “Web” tab."
+    },
+    {
+      "de": "Ganze Bereiche im Web veröffentlichen: „Im Web veröffentlichen …“ im Menü eines Bereichs macht alle seine Seiten zu einer Website mit Startseite und Seitenleiste; neue Seiten kommen von selbst dazu. Passwort, Ablauf, Aussehen und eigene Domain wie bei einer Seite.",
+      "en": "Publish whole spaces on the web: “Publish on the web …” in a space's menu turns all its pages into one website with a start page and side bar; new pages join by themselves. Password, expiry, look and custom domain as for a page."
+    },
+    {
+      "de": "Mail-Client: Rechtsklick auf eine Mail (auf dem Handy langes Drücken) öffnet das Menü mit Antworten, Verschieben, Archivieren, als Aufgabe oder Seite und mehr. Gespeicherte Entwürfe öffnen sich wieder zum Schreiben, mit Empfängern, Text und Anhängen.",
+      "en": "Mail client: right-click a mail (long press on phones) for the menu with reply, move, archive, as a task or page and more. Saved drafts open for writing again, with recipients, text and attachments.",
+      "issues": [
+        1409
+      ]
+    },
+    {
+      "de": "Eigene Themes: „Duplizieren und bearbeiten“ öffnet einen Editor mit Live-Vorschau in Hell und Dunkel; angewendet wird erst mit „Speichern und anwenden“. Themes lassen sich als Datei austauschen und im Marketplace veröffentlichen und installieren, mit Vorschaubildern aus dem Theme.",
+      "en": "Your own themes: “Duplicate and edit” opens an editor with a live preview in light and dark; nothing changes before “Save and apply”. Themes can be shared as a file, published to the marketplace and installed from there, with preview pictures drawn from the theme."
+    },
+    {
+      "de": "Themes unter Einstellungen → Darstellung & Sprache: Ein Theme legt Farben für Hell und Dunkel, Schriften, Größen, Ecken und den Aufbau fest – für dich oder als Standard des Arbeitsbereichs. Neu: „Klar“ (ruhig, schlichte Seitenleiste), „Lagune“ und „Atelier“; Flowplan bleibt Standard.",
+      "en": "Themes under Settings → Appearance & language: a theme sets colours for light and dark, typefaces, sizes, corners and the layout – for you or as the workspace's default. New: “Clear” (calm, plain sidebar), “Lagoon” and “Atelier”; Flowplan stays the default."
+    },
+    {
+      "de": "Journal mit PIN: Wer die PIN gesetzt hat, entsperrt es jetzt auch mit seinem Passkey – Face ID, Touch ID, Windows Hello oder die PIN des Geräts, wie bei geschützten Seiten. Alle anderen geben weiter die PIN ein.",
+      "en": "Journal with a PIN: whoever set the PIN now also unlocks it with their passkey – Face ID, Touch ID, Windows Hello or the device PIN, as with protected pages. Everyone else still enters the PIN."
+    },
+    {
+      "de": "iPhone-, iPad- und Android-App: Journale mit PIN, geschützte Seiten und der Mail-Tresor entsperren sich jetzt mit Face ID, Touch ID oder dem Fingerabdruck – einmal mit PIN, Passwort oder Passphrase entsperren und „In dieser App künftig mit Face ID entsperren“ ankreuzen.",
+      "en": "iPhone, iPad and Android app: journals with a PIN, protected pages and the mail vault now unlock with Face ID, Touch ID or the fingerprint – unlock once with the PIN, password or passphrase and tick “Unlock with Face ID in this app from now on”."
+    },
+    {
+      "de": "Mail-Client: Unterhaltungen als eine Zeile mit Zahl und Beteiligten, geöffnet untereinander mit zugeklappten älteren Mails und Zitaten hinter „…“. Beim Schreiben: Signatur je Konto als Text oder HTML, Textbausteine mit „/“, Empfänger aus einer Kontakt-Datenbank – verschlüsselt im Mail-Tresor.",
+      "en": "Mail client: conversations as one row with count and participants, opened one below the other with older mails folded and quotes behind “…”. While writing: a signature per account as text or HTML, text snippets with “/”, recipients from a contacts database – encrypted in the mail vault.",
+      "issues": []
+    },
+    {
+      "de": "Mail-Client: Später senden, Zurückstellen, Erinnern ohne Antwort, Filterregeln, Suche in allen Ordnern, „Abmelden“ für Newsletter und Einladungen als Karte mit „In Kalender übernehmen“. Alles läuft im Browser: fällig nur, wenn ein Gerät Flowplan offen und Mail entsperrt hat.",
+      "en": "Mail client: send later, snooze, remind when no answer came, filter rules, search in all folders, “Unsubscribe” for newsletters and invitations as a card with “Add to calendar”. It all runs in the browser: due only while a device has Flowplan open and Mail unlocked."
+    },
+    {
+      "de": "Mail in der Desktop-App: Neue Mails melden, auch wenn Flowplan geschlossen oder Mail gesperrt ist – je Konto in den Mail-Einstellungen. Die Anmeldung geht nur an die App auf diesem Computer und liegt dort verschlüsselt; der Server sieht sie nie.",
+      "en": "Mail in the desktop app: announce new mail even when Flowplan is closed or mail is locked – per account in the mail settings. The sign-in goes only to the app on this computer and is kept encrypted there; the server never sees it.",
+      "issues": []
+    },
+    {
+      "de": "Galerien lassen sich gruppieren, wie Tabellen und Listen: „Gruppieren“ in der Werkzeugleiste fasst die Karten nach einer Eigenschaft in Gruppen zusammen, die sich einklappen lassen, auf Wunsch mit Untergruppen. Eine Karte in eine andere Gruppe zu ziehen, ändert ihren Wert.",
+      "en": "Galleries can be grouped, like tables and lists: “Group” in the toolbar puts the cards into groups by a property that you can collapse, with sub-groups if you like. Dragging a card into another group changes its value.",
+      "zh": "画廊视图现在可以像表格和列表一样分组：工具栏中的“分组”会按某个属性将卡片归入可折叠的分组，也可以再设子分组。将卡片拖到另一个分组会更改其属性值。"
+    },
+    {
+      "de": "Neue Vorlage „CRM“: Kontakte, Firmen und Deals als verknüpfte Datenbanken, die Pipeline als Board nach Phase, gewichteter Wert als Formel und ein Vertriebs-Dashboard mit Pipelinewert je Phase, Forecast je Monat, Gewonnen und Verloren.",
+      "en": "New template “CRM”: contacts, companies and deals as linked databases, the pipeline as a board by stage, the weighted value as a formula and a sales dashboard with the pipeline value per stage, the forecast per month, won and lost.",
+      "issues": [
+        1443
+      ]
+    },
+    {
+      "de": "Mail-Client: Beim Übernehmen einer Einladung in den Kalender werden Organisator und Teilnehmer per Mailadresse mit deiner Kontakte-Datenbank abgeglichen und mit dem Termin verknüpft; Unbekannte legst du mit einem Klick als Kontakt an.",
+      "en": "Mail client: when you add an invitation to a calendar, its organizer and attendees are matched with your contacts database by email address and linked to the event; unknown people become a contact with one click.",
+      "issues": [
+        1445
+      ]
+    },
+    {
+      "de": "CRM: Ein Eintrag mit E-Mail-Eigenschaft zeigt „Mail“ – die Mails mit seinen Adressen, live in deinen entsperrten Postfächern gesucht, ohne dass der Server etwas davon liest. „Schreiben“ beginnt eine Mail, „Anhängen“ speichert eine Mail bewusst wie eine Mail-Karte am Eintrag.",
+      "en": "CRM: a record with an email property shows \"Mail\" – the mails with its addresses, searched live in your unlocked mailboxes, without the server reading any of it. \"Write\" starts a mail, \"Attach\" stores a mail on purpose with the record, like a mail card.",
+      "issues": [
+        1439
+      ]
+    },
+    {
+      "de": "Kontakte: CSV aus Google, Outlook oder Thunderbird landet in den passenden Eigenschaften, „Dubletten finden“ führt Einträge mit gleicher E-Mail, Telefonnummer oder ähnlichem Namen zusammen (Kommentare, Verlauf und Relationen bleiben), und CardDAV zeigt nur die angekreuzten Eigenschaften.",
+      "en": "Contacts: a CSV from Google, Outlook or Thunderbird lands in the matching properties, “Find duplicates” merges records with the same e-mail, phone number or a similar name (keeping comments, history and relations), and CardDAV shows only the properties you tick.",
+      "issues": [
+        1444
+      ]
+    },
+    {
+      "de": "Team-Postfach in geteilten Postfächern: Unterhaltungen zuweisen, Status Offen, Wartet oder Erledigt, interne Notizen und Ansichten wie Meine und Nicht zugewiesen – verschlüsselt mit dem Schlüssel des Postfachs.",
+      "en": "Team inbox in shared mailboxes: assign conversations, the status Open, Waiting or Done, internal notes and views such as Mine and Unassigned – encrypted with the mailbox's key.",
+      "issues": [
+        1442
+      ]
+    },
+    {
+      "de": "Mail-Vorlagen und Textbausteine mit Platzhaltern aus dem Datensatz ({Vorname}, {Firma|zusammen}). Serienmail an eine Datenbankansicht: eine Mail je Datensatz vom eigenen Konto, Vorschau, höchstens 200 je Lauf, Pause und Abmeldelink. Administratoren können sie ausschalten.",
+      "en": "Mail templates and text snippets with placeholders from a record ({First name}, {Company|there}). Serial mail to a database view: one mail per record from one's own account, a preview, at most 200 per run, a pause and an unsubscribe link. Admins can switch it off.",
+      "issues": [
+        1441
+      ]
+    },
+    {
+      "de": "CRM: Der Tab „Verlauf“ an jedem Eintrag zeigt Mails, Anrufe, Treffen, Notizen, verknüpfte Termine und Aufgaben, Kommentare und Änderungen in zeitlicher Folge. Neue Eigenschaften „Letzter Kontakt“ und „Nächster Schritt“ füllt Flowplan selbst, zum Filtern und Sortieren.",
+      "en": "CRM: the \"History\" tab on every record shows mails, calls, meetings, notes, linked appointments and tasks, comments and changes in time order. New properties \"Last contact\" and \"Next step\" are filled by Flowplan, to filter and sort by.",
+      "issues": [
+        1440
+      ]
+    },
+    {
+      "de": "Eigene KI-Anweisungen: Klartext für die ganze Instanz (Einstellungen → Instanz → KI, auch als Umgebungsvariable) und „Meine Anweisungen“ je Person (Einstellungen → KI), etwa für Sprache oder Schreibweise. Sie stehen nach Flowplans Anweisungen und heben die Schutzregeln nicht auf.",
+      "en": "Custom AI instructions: plain text for the whole instance (Settings → Instance → AI, also as an environment variable) and “My instructions” per person (Settings → AI), e.g. for language or spelling. They come after Flowplan's instructions and do not lift its protection rules.",
+      "issues": [
+        1457
+      ]
+    },
+    {
+      "de": "Apple Watch: Mit einem eigenen, eng begrenzten Token aus der iPhone-App hakt die Uhr Aufgaben ab, erfasst, steuert Timer und Fokus, antwortet im Chat, entscheidet Freigaben und ändert angeheftete Felder, auch ohne iPhone. Uhren stehen unter Einstellungen → Konto.",
+      "en": "Apple Watch: with a narrow token of its own from the iPhone app, the watch ticks off tasks, captures, runs timers and focus, replies in the chat, decides approvals and changes pinned properties, even without the iPhone. Watches are listed under Settings → Account.",
+      "issues": [
+        1471
+      ]
+    },
+    {
+      "de": "Startseite: Das Termine-Widget hat die Darstellung „Monat“ – ein Monatsraster mit Punkten an Tagen mit Terminen, Monat vor und zurück, ein Klick auf einen Tag zeigt seine Termine. „Zuletzt bearbeitet“ und „Zuletzt angesehen“ gibt es als „Zeile“: eine Reihe von bis zu 24 Karten, die seitlich scrollt.",
+      "en": "Start page: the Agenda widget has a “Month” display – a month grid with dots on days with events, month forward and back, and a click on a day shows its events. “Recently edited” and “Recently viewed” come as a “Row”: one line of up to 24 cards that scrolls sideways.",
+      "issues": [
+        1495
+      ]
+    },
+    {
+      "de": "Flowlets auf der Startseite: Jeder Flowlet-Block steht in der Widget-Auswahl unter „Flowlets“. Er läuft abgeschottet wie in Dokumenten, mit derselben Freigabe und nur deinen Rechten. Fehlt das Flowlet oder ist es aus, zeigt das Widget einen Hinweis und behält seine Einstellungen.",
+      "en": "Flowlets on the home page: every Flowlet block is in the widget gallery under “Flowlets”. It runs isolated as in documents, with the same approval and only your rights. If the Flowlet is missing or switched off, the widget shows a note and keeps its settings.",
+      "issues": [
+        1496
+      ]
+    },
+    {
+      "de": "Räume: Die Administration legt Besprechungsräume mit Plätzen und Ausstattung an, Meetings und Kalendereinträge buchen sie. Jeder Raum ist zur selben Zeit nur einmal vergeben, die Buchung folgt dem Termin, und auf Wunsch wird ein Raum ohne Einchecken wieder frei.",
+      "en": "Rooms: administrators add meeting rooms with seats and equipment, and meetings and calendar records book them. Each room is given out only once at a time, the booking follows its event, and a room nobody checks in to can be released again.",
+      "issues": [
+        1472
+      ]
+    },
+    {
+      "de": "Displays: Koppel Fernseher und Tablets im Büro mit einem Code (Einstellungen → Instanz → Displays) und lege fest, was sie wann zeigen, mit Zeitplan, Playlists nach Tageszeit und Nachrichten. Ein Display ist ein Gerät, keine Person: Es sieht nur, was ihm zugewiesen ist.",
+      "en": "Displays: pair the TVs and tablets in your office with a code (Settings → Instance → Displays) and set what they show and when, with a schedule, playlists by time of day and messages. A display is a device, not a person: it only sees what is assigned to it.",
+      "issues": [
+        1473
+      ]
+    },
+    {
+      "de": "Datenbanken mit einer URL-Eigenschaft: „⋯ → Links prüfen …“ zeigt für die aktuelle Ansicht, welche Links noch funktionieren, umgezogen oder defekt sind. Neue Adressen übernimmst du einzeln oder alle auf einmal, das Ergebnis und das Datum lassen sich in Eigenschaften schreiben.",
+      "en": "Databases with a URL property: “⋯ → Check links …” shows for the current view which links still work, have moved or are broken. New addresses are taken over one by one or all at once, and the result and the date can be written into properties.",
+      "issues": [
+        1176
+      ]
+    },
+    {
+      "de": "Besprechungsräume im Anruf: Mit Medienserver tritt der Raum am Display dem Anruf seiner Buchung bei und steht als eigener Teilnehmer in der Liste. Laptops teilen ihren Bildschirm mit einem kurzen Code auf das Display, ohne Konto (je Display einschaltbar).",
+      "en": "Meeting rooms in calls: with a media server, the room joins its booking's call at the display and is listed as a participant of its own. Laptops share their screen to the display with a short code, without an account (switched on per display).",
+      "issues": [
+        1475,
+        1477
+      ]
+    },
+    {
+      "de": "Notizen live im Raum: Auf Wunsch der organisierenden Person zeigt das Raum-Display Agenda, Notizen, Aufgaben und Entscheidungen des laufenden Meetings. Wird transkribiert, steht das dort immer.",
+      "en": "Live notes in the room: if the organizer wants it, the room display shows the running meeting's agenda, notes, tasks and decisions. When a meeting is being transcribed, the display always says so.",
+      "issues": [
+        1478
+      ]
+    },
+    {
+      "de": "Auf Bildschirm zeigen: Präsentiere Dokumente und Whiteboards auf einem Fernseher im Büro, mit Laptop oder Handy als Fernbedienung samt Zeiger, Zoom und Sprechernotizen. Eigene Displays kannst du sofort nutzen, alle anderen gibt die Administration einzeln frei.",
+      "en": "Show on a display: present documents and whiteboards on a TV in the office, with your laptop or phone as the remote, including pointer, zoom and speaker notes. Your own displays work right away; administrators open any other one individually.",
+      "issues": [
+        1479
+      ]
+    },
+    {
+      "de": "Untertitel in Anrufen sind darauf vorbereitet, dass dein Gerät die Sprache selbst erkennt: Dann geht statt Ton nur noch Text an die anderen, in verschlüsselten Bereichen Ende-zu-Ende-verschlüsselt. Dafür braucht es eine App-Version, die das unterstützt; ohne sie erkennt weiter der eigene Server.",
+      "en": "Captions in calls are ready for devices that recognise speech themselves: then only text instead of sound goes to the others, end-to-end encrypted in encrypted spaces. This needs an app version that supports it; without one your own server keeps recognising.",
+      "issues": [
+        1481
+      ]
+    },
+    {
+      "de": "Raumkalender von außerhalb: Ein Raum lässt sich mit einem CalDAV-Kalender oder iCal-Link verbinden und ist belegt, wenn er dort vergeben ist. In CalDAV-Kalender trägt Flowplan die eigenen Buchungen ein. Bei Überschneidungen hat der externe Kalender Vorrang, und alle Betroffenen erfahren es.",
+      "en": "Room calendars from elsewhere: a room can be connected to a CalDAV calendar or an iCal link and counts as taken whenever it is given out there. Flowplan enters its own bookings in CalDAV calendars. When both overlap, the external calendar comes first, and everyone affected is told.",
+      "issues": [
+        1472
+      ]
+    },
+    {
+      "de": "Mail-Client: Auf Wunsch entsperrst du Mail statt mit der Passphrase mit Touch ID, Face ID oder Windows Hello. Flowplan bietet es nach dem Entsperren einmal an. In der Desktop-App auf dem Mac geht es ab Version 1.6.0 mit Touch ID.",
+      "en": "Mail client: if you like, unlock mail with Touch ID, Face ID or Windows Hello instead of the passphrase. Flowplan offers it once after unlocking. In the desktop app on a Mac it works with Touch ID from version 1.6.0.",
+      "issues": []
+    },
+    {
+      "de": "Flowlets auf veröffentlichten Seiten, in Links, Exporten und Ausdrucken: Dort zeigt ein Flowlet jetzt ein Standbild, das du vorher siehst und bestätigst. Kopien und Vorlagen behalten ihre Flowlets, mitkopierte Datenbanken bleiben verbunden.",
+      "en": "Flowlets on published pages, in links, exports and printouts: a Flowlet now shows a still picture there that you see and confirm first. Copies and templates keep their Flowlets, and databases copied along stay connected.",
+      "issues": [
+        1318
+      ]
+    },
+    {
+      "de": "Flowlets im eingebauten Editor schreiben, mit Live-Vorschau und auf Wunsch mit KI. Dein Entwurf bleibt bei dir, bis du ihn mit einer Notiz als Version veröffentlichst. Zu älteren Versionen kommst du zurück, und ein Block lässt sich an eine Version heften.",
+      "en": "Write Flowlets in the built-in editor, with a live preview and, if you like, with AI. Your draft stays yours until you publish it as a version with a note. You can go back to older versions and pin a block to one.",
+      "issues": [
+        1318
+      ]
+    },
+    {
+      "de": "Flowlets auch auf Dashboards, als Ansicht einer Datenbank (mit ihrem Filter, ihrer Sortierung und der Suche) und auf Whiteboards. Neu für Flowlets: kurze Nachrichten zwischen allen, die denselben Block offen haben.",
+      "en": "Flowlets on dashboards too, as a view of a database (with its filter, sort and search) and on whiteboards. New for Flowlets: short messages between everyone who has the same block open.",
+      "issues": [
+        1318
+      ]
+    },
+    {
+      "de": "Flowlets in Workflows: Der Schritt „Flowlet-Aktion“ führt Aktionen eines Flowlets aus, auch für KI-Assistenten über MCP; der Auslöser „Flowlet-Ereignis“ startet einen Workflow, wenn ein Flowlet etwas meldet. Dazu ein Kommandozeilenwerkzeug zum Bauen, Prüfen und Veröffentlichen.",
+      "en": "Flowlets in workflows: the step “Flowlet action” runs a Flowlet's actions, also for AI assistants through MCP; the trigger “Flowlet event” starts a workflow when a Flowlet reports something. Plus a command line tool to build, check and publish them.",
+      "issues": [
+        1318
+      ]
+    },
+    {
+      "de": "Flowlets im Marketplace: eigene veröffentlichen und geprüfte von anderen übernehmen. Flowplan installiert sie nur mit gültiger Signatur, zeigt, wer sie veröffentlicht hat und wonach sie fragen, und lädt neue Versionen erst, wenn du sie aktivierst.",
+      "en": "Flowlets in the marketplace: publish your own and install reviewed ones by others. Flowplan installs them only with a valid signature, shows who published them and what they ask for, and loads new versions only once you activate them.",
+      "issues": [
+        1318
+      ]
+    },
+    {
+      "de": "Displays für zu Hause: Jedes Mitglied koppelt seinen eigenen Fernseher, sein Apple TV oder Tablet unter Einstellungen → Offline & Geräte und zeigt darauf Inhalte, die es selbst lesen darf. Admins sehen, wem ein Display gehört, und können das Koppeln für Mitglieder ausschalten.",
+      "en": "Displays of your own: every member pairs their own TV, Apple TV or tablet under Settings → Offline & devices and shows content they may read themselves. Administrators see whose display it is and can switch pairing off for members.",
+      "issues": [
+        1516
+      ]
+    },
+    {
+      "de": "Laufenden Anruf an ein Display senden: „Mehr → An Display senden“ bucht einen freien Raum mit einem Klick, und er tritt von selbst bei. Mikrofon und Kamera schaltet nur jemand im Raum ein. Eigene Displays schauen und hören zu. Admins können Raum-Displays ausnehmen.",
+      "en": "Send a running call to a display: “More → Send to a display” books a free room with one click, and it joins by itself. Only somebody in the room switches the microphone and the camera on. Your own displays watch and listen. Administrators can exclude room displays.",
+      "issues": [
+        1518
+      ]
+    }
+  ],
+  "improvements": [
+    {
+      "de": "Schnellerfassung und „Aufgabe hinzufügen“ in Meine Aufgaben verstehen Zeiten ab jetzt: „in 30 min“, „in 2 Stunden“, „in an hour“, „dans 2 heures“ setzen Tag und Uhrzeit so lange ab jetzt, in deiner Zeitzone.",
+      "en": "Quick capture and “Add a task” in My tasks understand times from now: “in 30 min”, “in 2 hours”, “in einer Stunde”, “dans 2 heures” set the day and time that long from now, in your time zone.",
+      "issues": [
+        1266
+      ]
+    },
+    {
+      "de": "CSV- und Excel-Import: Eine Relationsspalte findet ihre Einträge auf Wunsch über eine andere Eigenschaft der verknüpften Datenbank, etwa Kontakte über E-Mail-Adresse oder Benutzername. Die Vorschau nennt Werte ohne oder mit mehreren Treffern; sie bleiben leer.",
+      "en": "CSV and Excel import: a relation column can find its records by another property of the related database, such as contacts by e-mail address or user name. The preview names values that match no record or several; they stay empty.",
+      "issues": [
+        1268
+      ]
+    },
+    {
+      "de": "„Textkommentare (n)“ unter Seiten und Einträgen erscheint erst mit dem ersten offenen Textkommentar und verschwindet mit dem letzten; neue starten wie bisher über die Auswahl im Text, erledigte stehen in den Seitenkommentaren unter „Erledigt“.",
+      "en": "“Text comments (n)” below pages and records appears with the first open text comment and goes with the last; new ones start from the selection as before, resolved ones are in the page comments under “Resolved”.",
+      "issues": [
+        1284
+      ]
+    },
+    {
+      "de": "Tabellen mit Seiten oder Nachladen beim Scrollen: Das Kästchen im Tabellenkopf wählt nur die Einträge der Seite (oder die geladenen), nicht mehr unsichtbare dazu. Die Auswahlleiste bietet dann „Alle 501 auswählen“ an.",
+      "en": "Tables with pages or loading while scrolling: the checkbox in the header selects only the records of the page (or those loaded), no longer hidden ones as well. The selection bar then offers “Select all 501”."
+    },
+    {
+      "de": "Bilder in Tabellen vergleichen: Mit „Zellen umbrechen“ zeigt eine Dateien-Spalte ihre Bilder als größere Vorschauen nebeneinander, passend zur Spaltenbreite. Ein Klick öffnet die Bildansicht, in der du durch alle Bilder des Eintrags blätterst. Auch in veröffentlichten Tabellen.",
+      "en": "Compare images in tables: with “Wrap cells”, a Files column shows its images as larger thumbnails side by side that follow the column width. A click opens the image viewer, where you page through all of the record’s images. Also in published tables.",
+      "issues": [
+        1311
+      ]
+    },
+    {
+      "de": "Live-Untertitel kommen deutlich schneller: Schnitt an Sprechpausen, eigene Warteschlange vor Aufnahmen und Transkripten, veraltete Abschnitte fallen weg, eigenes kleineres Modell (faster-whisper base). Der Whisper-Dienst aus Compose und Helm lädt seine Modelle selbst und rechnet mit int8.",
+      "en": "Live captions arrive much faster: cuts at pauses, their own queue ahead of recordings and transcripts, stale pieces skipped, and their own smaller model (faster-whisper base). The Whisper service of Compose and Helm downloads its models itself and computes in int8.",
+      "issues": [
+        1316
+      ]
+    },
+    {
+      "de": "Blöcke am Handy verschieben: blasse Griffe an jedem Block, Tipp öffnet das Menü ohne Tastatur. „Nach oben/unten“ lässt es offen, „Verschieben nach …“ kennt jede Stelle, „Blöcke anordnen“ zeigt Zeilen zum Ziehen. Ziehen scrollt gleichmäßig über Tableiste und Tastatur; die iPhone-App lässt den Griff.",
+      "en": "Moving blocks on a phone: faint handles on every block, a tap opens the menu without the keyboard. “Move up/down” keep it open, “Move to …” knows every place, “Arrange blocks” shows rows to drag. Dragging scrolls smoothly above tab bar and keyboard; the iPhone app keeps the handle.",
+      "issues": [
+        1315
+      ]
+    },
+    {
+      "de": "Kommentare über dem Text: nur die der Seite, Textkommentare am Rand. Du schreibst in einer Zeile (Enter sendet), auch bei Antworten am Rand nach „Antworten“; ohne Kommentare steht „Kommentar hinzufügen“ neben „Cover hinzufügen“. Die Sprechblase zeigt alle Threads mit Filtern.",
+      "en": "Comments above the text: only the page's own, text comments in the margin. You write in one line (Enter sends), also replies in the margin after “Reply”; without comments, “Add a comment” sits beside “Add cover”. The speech bubble shows all threads with filters.",
+      "issues": [
+        1332
+      ]
+    },
+    {
+      "de": "Ruhigere Datenbank-Ansichten: Verknüpfte Datenbanken ohne „Entfernen“-Knopf, neu „Ohne Rahmen“; die Formatierungsleiste tritt dort zurück. Im Lesemodus fehlen Gruppieren, Eigenschaften und Einstellungen statt ausgegraut. Gruppensummen ohne doppelten Spaltennamen, Zählung unten, kräftigere Haken.",
+      "en": "Quieter database views: linked databases lose the “Remove” button and gain “No border”; the formatting toolbar steps back there. Reading mode leaves out Group, Properties and settings instead of greying them out. Group totals without the repeated column name, counts once in the footer, bolder ticks.",
+      "issues": [
+        1347
+      ]
+    },
+    {
+      "de": "Lesemodus: Einträge verknüpfter Datenbanken bleiben bearbeitbar (umbenennen, abhaken, Felder, Karten verschieben), die Ansichten bleiben wie gespeichert. Eigene Filter auf eine Ansicht, nur für dich und auf allen Geräten. Filter, Sortierung und Suche als schlichte Symbole neben den Ansichten.",
+      "en": "Reading mode: records of linked databases stay editable (rename, tick off, fields, move cards) while the views stay as saved. Add your own filters to a view, only for you and on all devices. Filter, sort and search as plain icons beside the views.",
+      "issues": [
+        1347
+      ]
+    },
+    {
+      "de": "Ladende Seiten zeigen ihre eigene Form an der Stelle, an der sie erscheinen: Dokumente ihre Spalte mit Titel und Text, Datenbanken Ansichten und Tabelle, Whiteboards Fläche und Werkzeugleiste, Einstellungen Seitenleiste und Karten. Beim Wechseln scheint die vorige Seite nicht mehr durch.",
+      "en": "Loading pages show their own shape right where they appear: documents their column with title and text, databases views and table, whiteboards canvas and tool rail, settings sidebar and cards. When switching, the previous page no longer shows through.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Die Seitenleiste ist neu gestaltet: oben „Neue Seite“ mit ⌘N und ein Suchfeld mit ⌘K, Abschnittstitel in kleinen Großbuchstaben mit + und … beim Zeigen, Zähler rechtsbündig und dezent, die geöffnete Seite ruhig grau statt blau und feine Linien für die Ebenen im Seitenbaum.",
+      "en": "The sidebar has a new look: “New page” with ⌘N and a search field with ⌘K at the top, section titles in small capitals with + and … on hover, counts right-aligned and muted, the open page in a calm grey instead of blue, and thin guide lines for the levels of the page tree.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Telefone: Alle Dialoge und Menüs öffnen als Blatt von unten mit Griff und Wischen zum Schließen, auch nach langem Drücken. Die Tastatur verdeckt keine Felder und Knöpfe mehr. Ziehen zum Aktualisieren in Posteingang, Aufgaben und Datenbanken, kurzes Gleiten beim Seitenwechsel, Haptik beim Abhaken.",
+      "en": "Phones: every dialog and menu opens as a sheet from the bottom with a handle and swipe to close, also after a long press. The keyboard no longer covers fields and buttons. Pull to refresh in the inbox, My tasks and databases, a short slide between pages, haptics when ticking and deleting.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Ruhiger unterwegs: Das Offline-Symbol erscheint erst nach einigen Sekunden ohne Verbindung, ein kurzer Abbruch (Tunnel) zeigt nichts an. Auf dem Handy sind die Knöpfe im Posteingang und beim eingehenden Anruf 44 px groß zu treffen; der Anrufhinweis steht über der Tab-Leiste.",
+      "en": "Calmer on the go: the offline icon appears only after a few seconds without a connection, a short drop (a tunnel) shows nothing. On phones the buttons of the inbox and of an incoming call can be hit in 44 px; the incoming call sits above the tab bar.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Die Werkzeugleisten von Seitenkopf, Editor, Datenbanken und Whiteboard haben jetzt einheitliche Größen, Abstände, Trennstriche und Ecken.",
+      "en": "The toolbars of the page header, editor, databases and whiteboard now share the same sizes, spacing, dividers and corners.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Einstellungen einheitlicher: leere Listen, Zwischenüberschriften, Knöpfe in Karten und Zeilen sowie Gefahrenzonen sehen in jedem Bereich gleich aus.",
+      "en": "More consistent settings: empty lists, subheadings, buttons in cards and rows and danger zones look the same in every section.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Menüs und Dialoge einheitlicher: Sprachmenü und Seitenleisten-Menü als Blatt auf dem Handy, „Abbrechen“ immer vor der Hauptaktion, lange Dialogtitel in einer Zeile, ungelesene Zahlen im hellen Design gut sichtbar, Posteingang und Meetings so breit wie die anderen Listen.",
+      "en": "More consistent menus and dialogs: the language and sidebar menus as a sheet on phones, “Cancel” always before the main action, long dialog titles on one line, unread counts easy to see in the light theme, Inbox and Meetings as wide as the other lists.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Telefone: Die Formatierungsleiste über der Tastatur beginnt mit Rückgängig, Fett, Kursiv, Link, Textstil, Aufgabenliste und Liste. Ein Datum in der Tabelle öffnet als Blatt von unten, die Tabelle endet über dem runden +, und Schnell hinzufügen, Erledigt und Löschen geben eine kurze Vibration.",
+      "en": "Phones: the formatting toolbar above the keyboard starts with undo, bold, italic, link, text style, task list and list. A date in the table opens as a sheet from the bottom, the table ends above the round +, and quick add, done and delete give a short vibration.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Leere Listen und Ansichten (Papierkorb, Eingang, Meine Aufgaben, Tags, Medien, Bibliothek, Sammlungen, Datenbanken, Kommentare) sehen überall gleich aus und bieten den nächsten Schritt an, etwa „Filter zurücksetzen“. Fehlermeldungen sagen, was du tun kannst.",
+      "en": "Empty lists and views (trash, inbox, My tasks, tags, media, library, collections, databases, comments) look the same everywhere and offer the next step, such as “Reset filters”. Error messages say what you can do.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Einheitlicher: Der Tastaturfokus ist überall ein gut sichtbarer Ring in der Akzentfarbe, deaktivierte Knöpfe sind gleich blass, Übergänge folgen der Einstellung „Animationen“, Tooltips zeigen Tastenkürzel in einer Form. Gleiche Wörter: „Tag“ und „Symbol“ statt „Schlagwort“ und „Icon“.",
+      "en": "More consistent: keyboard focus is a clearly visible ring in the accent colour everywhere, disabled buttons dim alike, transitions follow the “Animations” setting and tooltips show shortcuts in one form. The same words for the same things, such as “e-mail” and “sub-page”.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Einführung überarbeitet: KI gleich am Anfang wählbar („Ohne KI“ schaltet sie für dich aus), „Nächste Frage“ mit Fortschritt je Frage, „Einführung überspringen“ fragt nach, kürzere Übersicht, was Flowplan anders macht, und die Begriffe für Umsteiger jederzeit in den Einstellungen.",
+      "en": "Reworked introduction: choose AI right at the start (“Without AI” switches it off for you), “Next question” with progress per question, “Skip introduction” asks first, a shorter overview of what makes Flowplan different, and the terms for switchers any time in Settings.",
+      "issues": [
+        1374
+      ]
+    },
+    {
+      "de": "Ecken wählbar: eckig, mittel oder rund, überall gleich. Das Arbeitsbereich-Menü ist neu geordnet, mit Knopf zum Erstellen und rotem Abmelden. Konto bündelt 2FA, Geräte und Abmelden. Im Browser weist eine schließbare Karte auf die Apps hin.",
+      "en": "Choose your corners: sharp, medium or round, the same everywhere. The workspace menu is reordered, with a create button and a red sign-out. Account actions gather 2FA, devices and sign-out. In the browser a closable card points to the apps.",
+      "issues": [
+        1374
+      ]
+    },
+    {
+      "de": "Desktop-App unter Windows und Linux: Die obere Leiste ist jetzt die Titelleiste des Fensters. Minimieren, Maximieren und Schließen sitzen rechts darin, die zusätzliche Leiste des Systems mit Symbol und Titel entfällt (ab Desktop-App 1.6.0, abschaltbar in ihren Einstellungen).",
+      "en": "Desktop app on Windows and Linux: the top bar is now the window's title bar. Minimise, maximise and close sit at its right, and the system's extra bar with icon and title is gone (from desktop app 1.6.0 on, can be switched off in its settings).",
+      "issues": [
+        1374
+      ]
+    },
+    {
+      "de": "„Design“ statt „Erscheinungsbild“ mit „Wie das Gerät“; die Whiteboard-Fläche kann auch immer dunkel sein. KI aus blendet alles mit KI aus, auch in den Einstellungen. Ohne Werbezeile oben, Strg+K-Hinweis wegklickbar, Seitenfilter per Knopf, Dokumentliste nur auf Wunsch.",
+      "en": "“Theme” instead of “Appearance” with “Follow device”; the whiteboard canvas can stay dark too. AI off hides everything AI, settings included. No tagline at the top, the Ctrl+K hint can be dismissed, page filter behind a button, document list only on request.",
+      "issues": [
+        1374
+      ]
+    },
+    {
+      "de": "Seitenleiste: Die Tabs Chat, Kalender, Mail und Aufgaben laden schneller. Sobald der Mauszeiger auf einem Tab ruht oder er angetippt wird, lädt sein Inhalt schon vorab, und solange noch etwas lädt, zeigt der Tab Platzhalterzeilen statt einer leeren Fläche.",
+      "en": "Sidebar: the Chat, Calendar, Mail and Tasks tabs load faster. As soon as the pointer rests on a tab or it is tapped, its content starts loading ahead, and while something still loads the tab shows placeholder rows instead of an empty area."
+    },
+    {
+      "de": "Smartphone: Die Seitenleiste gleitet beim Öffnen sofort und ohne Ruckeln herein. Was die App sonst noch für die offene Seitenleiste vorbereitet, folgt erst, wenn sie ganz da ist.",
+      "en": "Phones: the sidebar slides in at once and without stutter when opened. What else the app prepares for the open sidebar follows only once it is fully in."
+    },
+    {
+      "de": "Kalender in der Seitenleiste: oben die Woche, darunter eine Agenda der nächsten Tage mit Terminen und Meetings, „Jetzt beitreten“ inklusive. Einstellungen → Kalender & Issues: alle verbundenen Kalender in einer Liste mit Status und Menü; „Auf iPhone, iPad und Mac“ eingeklappt, mit Filter.",
+      "en": "Calendar in the sidebar: the week at the top, an agenda of the next days with events and meetings below, “Join now” included. Settings → Calendars & issues: every connected calendar in one list with its status and a menu; “On iPhone, iPad and Mac” folded, with a filter."
+    },
+    {
+      "de": "Tabs der Seitenleiste: Passen nicht alle Namen ganz hinein, zeigen die Tabs nur ihr Symbol und der gewählte Tab seinen vollen Namen. Nichts wird mehr zu „Sei…“ oder „Kal…“ abgeschnitten, auch nicht im Menü auf dem Handy oder in einer schmalen Seitenleiste.",
+      "en": "Sidebar tabs: when not every name fits, the tabs show only their icon and the chosen tab its full name. Nothing is cut to \"Pag…\" or \"Cal…\" any more, also not in the phone's menu or a narrow sidebar.",
+      "issues": []
+    },
+    {
+      "de": "Neuer Sperrbildschirm für Journale mit PIN und geschützte Seiten: der Name des Journals, ein Kästchen pro Ziffer, das von selbst entsperrt, sobald die PIN vollständig ist, Passkey oder Face ID als Hauptknopf und „PIN vergessen?“ als leiser Link – auf dem Handy wie am Computer.",
+      "en": "New lock screen for journals with a PIN and protected pages: the journal's name, one box per digit that unlocks by itself once the PIN is complete, a passkey or Face ID as the main button and “Forgot PIN?” as a quiet link – on phones and computers alike."
+    },
+    {
+      "de": "Einstellungen und Administration öffnen schneller: Ein Bereich lädt seinen Code schon unter dem Mauszeiger, erneut geöffnet erscheint das zuletzt Geladene sofort, und die Übersicht der Instanz wartet nicht mehr auf die Prüfung von Push-Relay und GitHub.",
+      "en": "Settings and the administration open faster: a section loads its code while the pointer rests on its link, opened again it shows what was loaded last at once, and the instance's overview no longer waits for the push relay and GitHub checks.",
+      "issues": []
+    },
+    {
+      "de": "Schneller: Seiten öffnen in großen Instanzen schneller, Fortschritt und Rollups rechnen in großen Datenbanken ein Vielfaches schneller, Relationen laden etwa halb so viele Daten, das Kalender-Widget liest nur noch die Einträge seiner Tage.",
+      "en": "Faster: pages open faster in large instances, progress and rollups compute many times faster in large databases, relations load about half as much data, and the calendar widget reads only the entries of its days.",
+      "issues": []
+    },
+    {
+      "de": "Dokumente öffnen schneller: Bilder laden erst, wenn sie in Sicht kommen, unveränderte kommen aus dem Browser-Speicher. Die Seite lädt beim Öffnen nur noch einmal, verknüpfte Datenbanken laden gleich mit, und die Startseite lädt den Editor im Leerlauf vor.",
+      "en": "Documents open faster: pictures load when they come into view, unchanged ones come from the browser's cache. Opening a page loads it only once, linked databases load along with it, and the start page loads the editor ahead while idle.",
+      "issues": []
+    },
+    {
+      "de": "Dokumente zeigen ihren Text sofort: Solange der Editor noch lädt, steht der gespeicherte Text schon da, und der Editor übernimmt ihn an derselben Stelle.",
+      "en": "Documents show their text at once: while the editor is still loading, the stored text is already there, and the editor takes over in the same place.",
+      "issues": []
+    },
+    {
+      "de": "Große Datenbanken: Tabellen zeigen ihre Einträge sofort, die Spaltenberechnungen kommen danach. Bearbeiten in Datenbanken mit Formeln und Rollups rechnet nur noch die geänderten Einträge neu.",
+      "en": "Large databases: tables show their records at once, the column calculations follow. Editing in databases with formulas and rollups recomputes only the changed records.",
+      "issues": []
+    },
+    {
+      "de": "Administration: Ein Bereich lädt nur noch die Daten, die er zeigt. Die Liste aller Konten mit Nutzung und Anmeldungen kommt nur noch in Benutzer, Anmeldung und Speicher; auf großen Instanzen öffnen die übrigen Bereiche dadurch viel schneller.",
+      "en": "Administration: a section loads only the data it shows. The list of every account with its usage and sign-ins comes only with Users, Sign-in and Storage; on large instances the other sections open much faster.",
+      "issues": []
+    },
+    {
+      "de": "Apps: Chatnachrichten und Erwähnungen erscheinen als Unterhaltung mit Name und Initialen des Absenders, auf Android auch als Bubble. In Ende-zu-Ende-verschlüsselten Bereichen bleiben sie eine einfache Mitteilung.",
+      "en": "Apps: chat messages and mentions show up as conversations with the sender's name and initials, on Android also as a bubble. In end-to-end encrypted spaces they stay a plain notification.",
+      "issues": [
+        1468
+      ]
+    },
+    {
+      "de": "iPhone- und Android-App: Mitteilungen stapeln sich je Arbeitsbereich, Chatnachrichten je Gespräch (mit einer neuen App-Version).",
+      "en": "iPhone and Android app: notifications stack per workspace, chat messages per conversation (with a new app version).",
+      "issues": [
+        1467
+      ]
+    },
+    {
+      "de": "Android-App: Handschrift wird auch auf Android auf dem Gerät erkannt (Suche, „In Text umwandeln“), und auf Geräten mit Gemini Nano laufen Schreibassistent und Zusammenfassungen auf dem Gerät. Die KI-Einstellungen nennen das Modell des Geräts (mit der nächsten Android-App).",
+      "en": "Android app: handwriting is recognised on the device on Android too (search, “Convert to text”), and on devices with Gemini Nano the writing assistant and summaries run on the device. The AI settings name the device's model (with the next Android app).",
+      "issues": [
+        1470
+      ]
+    },
+    {
+      "de": "Whiteboards auf iPhone und iPad: Die Rückgängig- und Wiederholen-Gesten des Systems (mit drei Fingern streichen oder tippen, Schütteln, die Taste der iPad-Tastatur) wirken jetzt auch auf dem Board, wie schon in Dokumenten.",
+      "en": "Whiteboards on iPhone and iPad: the system's undo and redo gestures (three-finger swipe or tap, shake, the iPad keyboard's key) now work on the board too, as they already did in documents.",
+      "issues": [
+        1465
+      ]
+    },
+    {
+      "de": "Beim CSV-Import vorhandene Einträge zu aktualisieren geht deutlich schneller, vor allem mit PostgreSQL.",
+      "en": "Updating existing records with a CSV import is much faster, above all with PostgreSQL."
+    },
+    {
+      "de": "Die Offline-Kopie aktualisiert sich still: Der Hinweis unten links in der Seitenleiste ist weg. Er erscheint nur noch, wenn etwas nicht stimmt, etwa zu wenig Speicher auf dem Gerät. Den Fortschritt zeigen weiter die Einstellungen unter „Offline & Geräte“.",
+      "en": "The offline copy updates quietly: the note at the bottom left of the sidebar is gone. It only shows when something is wrong, for example too little storage on the device. The progress is still in Settings under “Offline & devices”.",
+      "issues": [
+        1514
+      ]
+    },
+    {
+      "de": "Fehlt beim Verknüpfen ein Eintrag, erstellst du ihn direkt in der Auswahl der Relation: Titel tippen, „… in Kunden erstellen“ wählen, und er ist verknüpft. Du bleibst im Eintrag, den du gerade bearbeitest.",
+      "en": "When the record you want to link does not exist yet, create it right in the relation picker: type its title, choose “Create … in Customers” and it is linked. You stay in the record you are editing.",
+      "issues": [
+        1517
+      ]
+    },
+    {
+      "de": "Zwei Instanzen können sich einen Medienserver teilen: Ein eigenes Präfix für die Räume trennt ihre Anrufe, damit keine die Teilnehmenden der anderen entfernt.",
+      "en": "Two instances can share a media server: a prefix for the rooms keeps their calls apart, so neither removes the other's participants."
+    },
+    {
+      "de": "Einheitlicheres Aussehen: Schriftgrößen, runde Ecken und Farben folgen überall derselben Skala. Kleine Texte sind auf dem Telefon besser lesbar, Warnungen und Fehler sehen überall gleich aus.",
+      "en": "A more even look: text sizes, rounded corners and colours follow the same scale everywhere. Small text is easier to read on phones, and warnings and errors look the same everywhere.",
+      "issues": [
+        1354
+      ]
+    }
+  ],
+  "fixes": [
+    {
+      "de": "Einstellungen auf dem Handy: Das Suchfeld hat Abstand zur Übersicht, „Alle zuklappen“ steht in seiner Zeile statt allein darunter, und zugeklappt bleibt die Liste so breit wie der Bildschirm.",
+      "en": "Settings on phones: the search field has room after the overview, “Collapse all” sits on its line instead of alone below it, and folded the list keeps the screen's width."
+    },
+    {
+      "de": "Formulare: Fragen mit langem Text sind so breit wie die anderen Felder, statt nur halb so breit.",
+      "en": "Forms: long text questions are as wide as the other fields instead of half as wide.",
+      "issues": [
+        1269
+      ]
+    },
+    {
+      "de": "Uhrzeiten folgen überall deinem Uhrzeitformat: Datumseigenschaften ohne eigenes Format, Besprechungen, Live Activities, Versionen und Texte wie „Morgen um 9:00“. Bei „Automatisch“ nutzen E-Mails, Push-Hinweise und Chat-Apps das zuletzt gemeldete Format deines Geräts statt der Sprache.",
+      "en": "Times follow your time format everywhere: date properties without a format of their own, meetings, Live Activities, versions and texts like “Tomorrow at 9:00”. On “Automatic”, e-mails, push notifications and chat apps use the format your device reported last instead of the language.",
+      "issues": [
+        1276,
+        1267
+      ]
+    },
+    {
+      "de": "Spanisch: 51 kurze Begriffe mit zwei Bedeutungen sind jetzt richtig übersetzt, zum Beispiel „Rückseite“ einer Lernkarte und „an“ bei Schaltern.",
+      "en": "Spanish: 51 short words with two meanings now get the right translation, such as the back of a flashcard and “on” for switches.",
+      "issues": [
+        1244
+      ]
+    },
+    {
+      "de": "Kalender in der Tages- und Wochenansicht: Kurze Termine (unter 45 Minuten) zeigen Titel und Uhrzeit in einer Zeile, sodass der Titel lesbar bleibt; die Griffe zum Ändern der Dauer liegen auf dem Rand statt auf dem Text.",
+      "en": "Calendar day and week view: short entries (under 45 minutes) show their title and time on one line, so the title stays readable; the handles that change the duration sit on the border instead of on the text.",
+      "issues": [
+        1293
+      ]
+    },
+    {
+      "de": "Text- und Hintergrundfarben im Editor tragen ihre Namen jetzt in der Sprache der Oberfläche (auf Englisch „Blue“ statt „Blau“).",
+      "en": "Text and background colours in the editor are now named in the interface language (“Blue” instead of “Blau” in English).",
+      "issues": [
+        1294
+      ]
+    },
+    {
+      "de": "Ein Datenbank-Eintrag, der als Zeitraum geplant ist (Kalender- oder Zeitleisten-Ansicht mit Ende), ist in „Meine Aufgaben“, den Widgets und den Erinnerungen erst an seinem Ende fällig statt schon ab dem Tag nach seinem Beginn überfällig, wenn die Fälligkeit automatisch gewählt wird.",
+      "en": "A database record planned as a range (a calendar or timeline view with an end) is due at its end in My tasks, the widgets and the reminders instead of overdue from the day after it starts, when the due date is picked automatically.",
+      "issues": [
+        1295
+      ]
+    },
+    {
+      "de": "Das App-Widget „Aufgaben“ mit dem Filter „Heute“ zeigt auch überfällige Aufgaben, ganz oben, statt „Alles erledigt“, solange noch etwas überfällig ist.",
+      "en": "The app's Tasks widget with the “Today” filter also shows overdue tasks, at the top, instead of “All done” while something is still overdue.",
+      "issues": [
+        1296
+      ]
+    },
+    {
+      "de": "Große Tabellen beim Nachladen während des Scrollens: Fußzeile und seitliche Bildlaufleiste bleiben wieder unten im Blick, auch nachdem die Tabelle vorher kürzer war (etwa mit Seiten).",
+      "en": "Large tables loading while scrolling: the footer and the sideways scrollbar stay in view at the bottom again, also after the table was shorter before (with pages, for example)."
+    },
+    {
+      "de": "Handy und iOS-App: Die Navigation gleitet jetzt mit dem Tipp auf „Navigation“ herein, statt erst zu stocken, und die Seite daneben blendet weich ab und wieder auf. Das geöffnete Dokument wird dafür nicht mehr neu aufgebaut.",
+      "en": "Phones and the iOS app: the navigation now slides in with the tap on “Navigation” instead of stuttering first, and the page beside it fades out and back in smoothly. The open document is no longer rebuilt for it.",
+      "issues": [
+        1314
+      ]
+    },
+    {
+      "de": "Workflows: „Eintrag anlegen“ und „Eintrag ändern“ scheitern im Live-Lauf nicht mehr an Relationen mit Rückrelation; die Gegenseite wird mit den Rechten der ausführenden Person geschrieben. Relationswerte als Liste setzen ihre Platzhalter jetzt ein.",
+      "en": "Workflows: “Create record” and “Update record” no longer fail in live runs on relations with a back relation; the other side is written with the rights of the person the workflow runs as. Relation values given as a list now fill in their placeholders.",
+      "issues": [
+        1342
+      ]
+    },
+    {
+      "de": "Abfrage-Block: Das Feld „Überschrift“ in den Einstellungen ist wieder eine kompakte Zeile und behält Leerzeichen zwischen Wörtern.",
+      "en": "Query block: the Heading field in its settings is a compact single line again and keeps the spaces between words.",
+      "issues": [
+        1344
+      ]
+    },
+    {
+      "de": "iPad: Werkzeuge, die am Computer erst beim Zeigen erscheinen (das „+“ an Seiten in der Seitenleiste, „+“ und „…“ an Bereichen, Knöpfe an Karten und Zeilen), bleiben auf Touchscreens sichtbar, auch mit Trackpad.",
+      "en": "iPad: tools that appear on a computer only when you point at them (a page's “+” in the sidebar, “+” and “…” on spaces, buttons on cards and rows) stay visible on touch screens, with a trackpad too.",
+      "issues": [
+        1354
+      ]
+    },
+    {
+      "de": "Zeiten aus der Schnellerfassung in eine Aufgaben-Datenbank wurden um eine Stunde verschoben im Kalender-Abo (Webcal/ICS) angezeigt; sie werden jetzt in der eigenen Zeitzone gespeichert.",
+      "en": "Times captured into a task database showed one hour off in the calendar subscription (Webcal/ICS); they are now saved in your own time zone.",
+      "issues": [
+        1379
+      ]
+    },
+    {
+      "de": "MCP: Assistenten lesen auch sehr lange Seiten, statt an einem Fehler 500 zu scheitern (der Arbeitsspeicher eines Hintergrund-Threads war aufgebraucht). Lange Texte kommen in Teilen, Datenbanken mit 50 Datensätzen je Aufruf.",
+      "en": "MCP: assistants also read very long pages instead of failing with an error 500 (a background thread ran out of memory). Long texts come in parts, databases with 50 records per call."
+    },
+    {
+      "de": "iPhone- und Android-App: Schickt die App den Push-Schlüssel ihrer Widgets oder einer Live-Aktivität, während sie ihre Anmeldung erneuert, antwortet der Server mit „Bitte melde dich an“ statt mit einem Fehler 500; die App schickt ihn dann mit der neuen Anmeldung.",
+      "en": "iPhone and Android app: when the app sends its widgets' or a Live Activity's push token while it renews its registration, the server answers \"please sign in\" instead of an error 500; the app then sends it with the new registration."
+    },
+    {
+      "de": "Sehr lange Dokumente öffnen deutlich schneller und Tippen bleibt flüssig: Blockgriffe gibt es nur noch nahe dem sichtbaren Bereich, ein Tastendruck misst nur die geänderten Blöcke neu, und eingeklappte Codeblöcke erzwingen beim Laden kein neues Layout mehr.",
+      "en": "Very long documents open much faster and typing stays smooth: block handles exist only near the visible area, a keystroke measures only the blocks it changed, and collapsed code blocks no longer force a new layout while loading.",
+      "issues": [
+        1415,
+        1416,
+        1418
+      ]
+    },
+    {
+      "de": "Tabellen ab 1.000 Einträgen: Die Tabelle zeichnet nur noch die Zeilen im sichtbaren Bereich und daneben. Auch 10.000 Einträge scrollen flüssig, und das Ende (Taste Ende oder Bildlaufleiste) ist sofort erreichbar.",
+      "en": "Tables with 1,000 records or more: the table now draws only the rows in and near the visible part. Even 10,000 records scroll smoothly, and the end (End key or scrollbar) is reached at once.",
+      "issues": [
+        1417
+      ]
+    },
+    {
+      "de": "Der Titel einer Seite wird jetzt schon beim Tippen gespeichert und auch, wenn du den Tab schließt oder neu lädst. Bisher ging ein neuer Titel verloren, wenn das Feld beim Neuladen noch den Fokus hatte, obwohl oben „Gespeichert“ stand.",
+      "en": "A page's title is now saved while you type, and also when you close or reload the tab. Before, a new title was lost when the field still had the focus on reload, although the top bar said “Saved”.",
+      "issues": [
+        1408
+      ]
+    },
+    {
+      "de": "„Im Web veröffentlichen“ fragt vor dem Ausschalten nach, weil verschickte Links danach nicht mehr funktionieren. Wieder eingeschaltet, kommt dieselbe Veröffentlichung zurück – mit derselben Adresse, Passwort, Ablaufdatum, Unterseiten und Einstellungen – statt einer neuen ohne Schutz.",
+      "en": "“Publish on the web” now asks before switching off, since links already sent stop working. Switched on again, the same publication comes back – with the same address, password, expiry, sub-pages and settings – instead of a new one without protection.",
+      "issues": [
+        1413
+      ]
+    },
+    {
+      "de": "Eine Veröffentlichung mit Whiteboards oder Notizbüchern lässt sich wieder in den eigenen Arbeitsbereich kopieren. Seitenarten, die sich nicht kopieren lassen, bleiben weg und werden danach genannt, statt die ganze Kopie mit einem Fehler abzubrechen.",
+      "en": "A publication with whiteboards or notebooks can be copied into your own workspace again. Kinds of pages that can't be copied are left out and named afterwards instead of the whole copy failing with an error.",
+      "issues": [
+        1414
+      ]
+    },
+    {
+      "de": "Datenbanken: Wird eine Text-Eigenschaft zur Auswahl oder Mehrfachauswahl, werden ihre bisherigen Werte zu Optionen (schon im Dialog sichtbar). Karten lassen sich danach zwischen den Board-Spalten verschieben, statt mit „Unbekannte Auswahl“ abzubrechen.",
+      "en": "Databases: when a text property becomes a select or multi-select, its current values become options (shown in the dialog already). Cards then move between the board's columns instead of failing with “Unknown option”.",
+      "issues": [
+        1410
+      ]
+    },
+    {
+      "de": "Zahlen in Zellen, Formularen, Filtern und Standardwerten nehmen ein Dezimalkomma auch in einem englischen Browser: „25000,50“ wird 25000,5 statt 2500050. Was keine Zahl ist, wird markiert und nicht gespeichert.",
+      "en": "Numbers in cells, forms, filters and default values take a decimal comma in an English browser too: “25000,50” becomes 25,000.5 instead of 2,500,050. What is not a number is marked and not saved.",
+      "issues": [
+        1411
+      ]
+    },
+    {
+      "de": "Offline-Konflikt: „Als neuen Eintrag erstellen“ bringt einen inzwischen gelöschten Eintrag mit Titel und allen Eigenschaften zurück, nicht nur mit den offline geänderten Feldern.",
+      "en": "Offline conflict: “Create as a new record” brings back a record deleted in the meantime with its title and all properties, not only the fields changed offline.",
+      "issues": [
+        1412
+      ]
+    },
+    {
+      "de": "Überwachung: In der Karte „System“ überlagern lange Werte die Bezeichnungen nicht mehr; in „Fehler im Detail“ stehen die Knöpfe nebeneinander und ohne Fehler erscheint nur eine Trennlinie.",
+      "en": "Monitoring: long values in the System card no longer overlap their labels; in Errors in detail the buttons sit side by side and an empty list shows a single divider."
+    },
+    {
+      "de": "Kalender- und Listen-Widgets zeigen auch in Datenbanken mit mehr als 5.000 Einträgen alle Einträge, in der Reihenfolge der Ansicht.",
+      "en": "Calendar and list widgets show every entry in the view's order also in databases with more than 5,000 entries.",
+      "issues": []
+    },
+    {
+      "de": "Sicherheit: Nach „Adresse sperren“ oder „Netz sperren“ zeigt ein Vorfall jetzt „Adresse gesperrt“ bzw. „Netz gesperrt“ mit der Dauer und „Sperre aufheben“ statt des Knopfs, mit einer kurzen Bestätigung. Vorher sah die Karte danach unverändert aus, obwohl die Sperre galt.",
+      "en": "Security: after \"Block address\" or \"Block network\", an incident now shows \"Address blocked\" or \"Network blocked\" with its end and \"Unblock\" in place of the button, with a short confirmation. Before, the card looked unchanged afterwards although the block was in place."
+    },
+    {
+      "de": "Dokumente mit Bildern ohne Alternativtext (etwa aus Importen oder über die API) ließen den Browser-Tab beim Öffnen hängen. Sie öffnen jetzt normal.",
+      "en": "Documents with pictures without alternative text (from imports or the API, for example) froze the browser tab when they opened. They open normally now.",
+      "issues": []
+    },
+    {
+      "de": "Importierte Seiten und Seiten aus Vorlagen sind von Anfang an so gespeichert, wie der Editor sie speichert. Bisher änderte schon das erste Speichern den Aufbau, z. B. wurde eine Markierung über mehrere Zeilen in mehrere geteilt.",
+      "en": "Imported pages and pages made from templates are stored the way the editor saves them from the start. Until now the first save already changed their structure, e.g. a highlight across several lines was split into several.",
+      "issues": [
+        1106
+      ]
+    },
+    {
+      "de": "Seitenleiste: Mehrere Tabs schnell nacheinander ein- oder ausblenden verliert keine Auswahl mehr.",
+      "en": "Sidebar: showing or hiding several tabs in quick succession no longer loses a choice.",
+      "issues": [
+        1082
+      ]
+    },
+    {
+      "de": "Lernen kurz vor Beginn des neuen Lerntags (4 Uhr): Eine mit „Nochmal“ bewertete Karte kommt noch in derselben Runde wieder.",
+      "en": "Studying shortly before the new study day starts (4 am): a card rated “Again” comes back in the same session."
+    },
+    {
+      "de": "Sprachnotizen in Seiten behalten ihre Aufnahme, wenn darunter der Text eingefügt wird. Bisher konnte der Text das Audio ersetzen.",
+      "en": "Voice notes in pages keep their recording when the text is inserted below it. Until now the text could replace the audio.",
+      "issues": [
+        1481
+      ]
+    },
+    {
+      "de": "Dialoge: Unter der Leiste mit „Speichern“ scheinen beim Scrollen keine Felder mehr durch, etwa beim Bearbeiten eines Meetings am Handy.",
+      "en": "Dialogs: fields no longer show through below the bar with \"Save\" while scrolling, for example when editing a meeting on a phone."
+    },
+    {
+      "de": "API-Tokens mit Lesezugriff öffnen jetzt auch Seiten, die ihre Person bearbeiten darf. Bisher wurden sie abgelehnt.",
+      "en": "API tokens with read access now also open pages their person may edit. Until now, these were refused."
+    }
+  ]
+}

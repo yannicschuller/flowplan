@@ -1,7 +1,7 @@
 // The entries of the sidebar's "upcoming" section (upcoming-section.tsx):
 // meetings and calendar events merged in time order.
 import { meetingListed, meetingLive } from "@/modules/shared/sidebar-month";
-import { meetingHash } from "@/modules/calls/meeting-rules";
+import { meetingHash } from "@/modules/shared/meeting-rules";
 import type { MeetingListItem } from "@/modules/calls/meetings";
 
 export type DayEvent = { title: string; day: string; start: string; end: string; timed: boolean; url?: string };

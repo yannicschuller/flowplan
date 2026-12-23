@@ -15,6 +15,7 @@
 // The instance never contacts the marketplace: everything goes through
 // this browser.
 import { useCallback, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import dynamic from "@/modules/ui/ui/lazy-view";
 import { DownloadSimple, Storefront, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -51,6 +52,9 @@ import { useHiddenModules } from "@/modules/feature-modules/feature-modules-clie
 import type { Bootstrap } from "@/modules/shared/types";
 import type { ThemeFile } from "@/modules/appearance/ui-theme";
 import type { PreviewLabels } from "@/modules/appearance/ui-theme-preview";
+import type { FlowletPreview } from "@/modules/flowlets/ui/flowlet-import";
+
+const FlowletImport = dynamic(() => import("@/modules/flowlets/ui/flowlet-import").then((m) => m.FlowletImport));
 
 // The dialogs' parts (unit U4+, Tailwind; they were modules/editor-kit/ui/marketplace.css).
 // A field's label above its input.
@@ -129,6 +133,7 @@ export const kindLabel = (kind: string, t: T) =>
     appearance: t("Erscheinungsbild", "Appearance"),
     "link-rules": t("Automatische Links", "Automatic links"),
     theme: t("Theme", "Theme"),
+    flowlet: "Flowlet",
   })[kind] ?? kind;
 const languages = (t: T) => [
   ["de", "Deutsch"],
@@ -225,6 +230,7 @@ const defaultSummary = (kind: MarketplaceKind, title: string) => {
     appearance: "Erscheinungsbild für einen Arbeitsbereich: Akzentfarbe, Hintergrund und Schriften.",
     "link-rules": "Regeln für automatische Links.",
     theme: `Theme „${title}“: Farben, Schriften und Größen der Oberfläche.`,
+    flowlet: `Flowlet „${title}“.`,
   } satisfies Record<MarketplaceKind, string>;
   const en = {
     document: `Document template “${title}”.`,
@@ -234,6 +240,7 @@ const defaultSummary = (kind: MarketplaceKind, title: string) => {
     appearance: "Appearance for a workspace: accent colour, background and typefaces.",
     "link-rules": "Rules for automatic links.",
     theme: `Theme “${title}”: colours, typefaces and sizes of the interface.`,
+    flowlet: `Flowlet “${title}”.`,
   } satisfies Record<MarketplaceKind, string>;
   return { de: de[kind], en: en[kind] };
 };
@@ -452,6 +459,8 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
         ? t(`${n.count} Verweise auf Seiten, Personen oder Zugänge dieses Arbeitsbereichs werden beim Import neu zugeordnet oder geleert. Namen von Personen und die Adresse dieser Instanz kommen nicht mit.`, `${n.count} references to pages, people or credentials of this workspace are matched again or cleared on import. Names of people and the address of this instance are not included.`)
         : n.code === "theme-fonts"
           ? t(`${n.count} hochgeladene Schriften bleiben hier; ihre Stellen nehmen wieder die Standardschrift.`, `${n.count} uploaded typefaces stay here; their places take the default typeface again.`)
+        : n.code === "flowlet-source"
+          ? t(`Alle ${n.count} Dateien des Flowlets werden öffentlich, samt Quelltext. Prüfe, dass keine Zugangsdaten darin stehen.`, `All ${n.count} files of the Flowlet become public, including their source. Check that they contain no credentials.`)
         : n.code === "fonts"
           ? t(`Enthält ${n.count} hochgeladene Schriften – veröffentliche nur Schriften, deren Lizenz das erlaubt.`, `Contains ${n.count} uploaded typefaces – only publish typefaces whose licence allows it.`)
           : n.code === "study-never"
@@ -697,6 +706,7 @@ type Preview = {
   url: string | null;
   previews: string[];
   size: number;
+  flowlet?: FlowletPreview;
   creates: {
     name?: string;
     files?: number;
@@ -912,8 +922,12 @@ function ImportDialog({
 
   const ws = boot.workspace;
   const kind = preview?.kind;
+  // A Flowlet: whoever may create Flowlets there, and only where there is something to install.
+  const flowlet = preview?.flowlet;
+  const flowletHere = flowlet?.workspaces[ws.id];
+  const installs = (id: string) => !!flowlet?.workspaces[id]?.may && ["new", "update"].includes(flowlet.workspaces[id].state);
   const ownerOnly = kind === "appearance" || kind === "link-rules" || (kind === "theme" && !mine);
-  const workspaces = boot.workspaces.filter((w) => !w.guest && (ownerOnly ? w.role === "owner" : w.role === "owner" || w.role === "editor"));
+  const workspaces = boot.workspaces.filter((w) => !w.guest && (flowlet ? installs(w.id) : ownerOnly ? w.role === "owner" : w.role === "owner" || w.role === "editor"));
   const allowedHere = workspaces.some((w) => w.id === ws.id);
   const spaces = boot.spaces.filter((s) => !s.deleted_at);
   const needsSpace = kind === "workflow";
@@ -953,7 +967,7 @@ function ImportDialog({
       if (mine) body.set("private", "true");
       const response = await fetch("/api/marketplace/import", { method: "POST", body, headers: { "Idempotency-Key": crypto.randomUUID() } });
       await checkEditorResponse(response);
-      const result: { kind: string; pageId?: string; unresolved?: number; added?: number; dropped?: number } = await response.json();
+      const result: { kind: string; pageId?: string; unresolved?: number; added?: number; dropped?: number; updated?: boolean; active?: boolean } = await response.json();
       showToast({
         text:
           result.kind === "workflow"
@@ -964,6 +978,10 @@ function ImportDialog({
                 ? t("Erscheinungsbild übernommen.", "Appearance taken over.")
                 : result.kind === "theme"
                   ? t("Theme installiert – wähle es unter Einstellungen → Darstellung → Themes.", "Theme installed – choose it under Settings → Appearance → Themes.")
+                : result.kind === "flowlet"
+                  ? result.updated && !result.active
+                    ? t("Neue Version geladen. Aktiviere sie unter Einstellungen → Block-Erweiterungen.", "New version added. Activate it under Settings → Block extensions.")
+                    : t("Flowlet installiert. Füge es mit /Flowlet in eine Seite ein.", "Flowlet installed. Insert it into a page with /Flowlet.")
                 : t("Vorlage übernommen.", "Template taken over."),
         tone: "info",
       });
@@ -998,7 +1016,7 @@ function ImportDialog({
   // The node's kind in the reader's language (the server sends both).
   const nodeName = (n: { type: string; name: [string, string] | null }) => (n.name ? (locale === "de" ? n.name[0] : n.name[1]) : n.type);
   return (
-    <Modal open onClose={discard} title={t("Vorlage übernehmen", "Take over template")} subtitle={preview ? kindLabel(preview.kind, t) : undefined} sheet wide>
+    <Modal open onClose={discard} title={flowlet ? t("Flowlet installieren", "Install Flowlet") : t("Vorlage übernehmen", "Take over template")} subtitle={preview ? kindLabel(preview.kind, t) : undefined} sheet wide>
       {error && !preview ? (
         <>
           <p className={ERROR} role="alert">
@@ -1037,7 +1055,7 @@ function ImportDialog({
           )}
           <section>
             <h4 className={HEADING}>{t("Was entsteht", "What will be created")}</h4>
-            <p className={CREATES_TEXT}>{what}</p>
+            {flowlet ? <FlowletImport name={c?.name ?? preview.title} flowlet={flowlet} workspaceId={ws.id} /> : <p className={CREATES_TEXT}>{what}</p>}
             {preview.kind === "whiteboard" && !!c?.dropped && <p className={`muted ${CREATES_TEXT}`}>{t(`${c.dropped} Elemente werden nicht übernommen (Bilder ohne https-Adresse, Datensatzkarten).`, `${c.dropped} elements are left out (pictures without an https address, record cards).`)}</p>}
             {preview.kind === "appearance" && (
               <p className={`${CREATES_TEXT} flex items-center gap-2 flex-wrap`}>
@@ -1095,7 +1113,10 @@ function ImportDialog({
                   ))}
               </Select>
             </label>
-            {!allowedHere && (
+            {!allowedHere && flowlet && !flowlet.problem && !flowletHere?.may && (
+              <p className={ERROR}>{t("Hier dürfen das nur Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“, beim Aktualisieren wer das Flowlet verwaltet.", "Only owners and groups with the permission “Create Flowlets” may do this here; for an update, whoever manages the Flowlet.")}</p>
+            )}
+            {!allowedHere && !flowlet && (
               <p className={ERROR}>
                 {ownerOnly ? t("Das dürfen nur Eigentümer dieses Arbeitsbereichs.", "Only owners of this workspace may do this.") : t("Hier darfst du nichts erstellen.", "You may not create anything here.")}
               </p>
@@ -1143,7 +1164,13 @@ function ImportDialog({
               {t("Verwerfen", "Discard")}
             </button>
             <button type="button" className="button primary" disabled={busy || !allowedHere || (needsSpace && !spaceId)} onClick={importNow}>
-              {busy ? t("Wird übernommen …", "Taking over …") : t("Übernehmen", "Take over")}
+              {busy
+                ? t("Wird übernommen …", "Taking over …")
+                : !flowlet
+                  ? t("Übernehmen", "Take over")
+                  : flowletHere?.state === "update"
+                    ? t("Neue Version holen", "Get the new version")
+                    : t("Installieren", "Install")}
             </button>
           </div>
         </div>

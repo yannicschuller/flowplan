@@ -18,9 +18,9 @@ import type { PageDataState } from "./use-page-data";
 import { noIdentityChange, identityRailHere } from "../frames/identity-rail";
 export function useOfflineSetup({ core }: { core: PageDataState }) {
   "use no memo";
-  const { boot, online, signedOut } = core;
+  const { boot, online } = core;
   // The offline copy follows the workspace while the app is open.
-  const offlineNotice = useOfflineRefresh(boot.user.id, online, !signedOut);
+  const offlineCopy = useOfflineRefresh(boot.user.id, online);
   // The iPhone, iPad and Android app offers offline use once and switches it
   // on through the page (modules/mobile/app-offline-offer.ts).
   const appOfflineNotice = useAppOfflineOffer(boot.user.id, boot.workspace.id, !!boot.workspace.guest, !!boot.user.demo);
@@ -67,6 +67,6 @@ export function useOfflineSetup({ core }: { core: PageDataState }) {
   // The service worker serves offline copies once enabled in the settings.
   const setUpOffline = useCallback(() => startOfflineSetup(boot.user.id), [boot.user.id]);
   useAbortableTask(setUpOffline, { onError: backgroundFailure("offline setup") });
-  return { offlineNotice, appOfflineNotice, offlineKeep, desktopOfflineAsk, setDesktopOfflineAsk, identityRail };
+  return { offlineCopy, appOfflineNotice, offlineKeep, desktopOfflineAsk, setDesktopOfflineAsk, identityRail };
 }
 export type OfflineSetup = ReturnType<typeof useOfflineSetup>;

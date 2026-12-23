@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "„Im Web veröffentlichen“ fragt vor dem Ausschalten nach, weil verschickte Links danach nicht mehr funktionieren. Wieder eingeschaltet, kommt dieselbe Veröffentlichung zurück – mit derselben Adresse, Passwort, Ablaufdatum, Unterseiten und Einstellungen – statt einer neuen ohne Schutz.",
-  "en": "“Publish on the web” now asks before switching off, since links already sent stop working. Switched on again, the same publication comes back – with the same address, password, expiry, sub-pages and settings – instead of a new one without protection.",
-  "issues": [1413]
-}

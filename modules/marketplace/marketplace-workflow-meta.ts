@@ -70,6 +70,7 @@ const REFERENCE_KIND = {
   credential: ["Zugangsdaten", "Credential"],
   template: ["Vorlage", "Template"],
   tag: ["Tag", "Tag"],
+  flowlet: ["Flowlet", "Flowlet"],
   field: ["Eigenschaft", "Property"],
 } satisfies Record<string, [string, string]>;
 // The references of a published workflow (after publicWorkflow) as gaps:

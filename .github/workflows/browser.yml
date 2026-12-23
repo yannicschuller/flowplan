@@ -197,6 +197,19 @@ jobs:
       - name: Failed specs in the summary
         if: failure()
         run: node scripts/playwright-summary.mjs "$RUNNER_TEMP/reports/browser-${{ matrix.shard }}.json" "Browser specs, shard ${{ matrix.shard }}/$SHARDS" >> "$GITHUB_STEP_SUMMARY"
+      # What a failed test's page showed (Playwright's snapshot as text), so
+      # the log alone says it; the traces are in the artifact.
+      - name: Pages of failed tests
+        if: failure()
+        run: |
+          find test-results -name error-context.md 2>/dev/null | sort | head -n 12 | while read -r file; do
+            echo "::group::$file"
+            # Without the sidebar's page tree: after hundreds of specs it alone
+            # is longer than everything else on the page.
+            awk '{ match($0, /^ */); depth = RLENGTH } skip && $0 != "" && depth <= at { skip = 0 } /^ *- tree / { skip = 1; at = depth } !skip' "$file" | head -c 20000
+            echo
+            echo "::endgroup::"
+          done
       - name: Server logs
         if: failure()
         run: |

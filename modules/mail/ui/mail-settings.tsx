@@ -44,7 +44,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
   // app (modules/ui/app-biometric.ts): set up here, listed below with the other
   // apps that unlock; removing one revokes it.
   const [deviceVersion, setDeviceVersion] = useState(0);
-  const device = useBiometricDevice(true, deviceVersion);
+  const device = useBiometricDevice("mail", true, deviceVersion);
   const thisApp = runtime.appDeviceId;
   const appHere = !!device && device.slots.includes("mail") && snapshot.devices.some((d) => d.id === thisApp);
   const run = async (name: string, work: () => Promise<void>) => {

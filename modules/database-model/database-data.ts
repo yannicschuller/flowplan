@@ -45,6 +45,8 @@ export type DatabaseData = {
   files?: { url: string; name: string; mime: string }[];
   related: Record<string, Row[]>;
   relatedSchemas?: Record<string, Field[]>;
+  // Related databases in which this person may create a record (#1517).
+  relatedCreate?: string[];
   form: {
     token: string;
     enabled: number;

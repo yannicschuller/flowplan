@@ -22,10 +22,10 @@
 // The server API (RoomServiceClient, EgressClient) sits behind MediaServerApi
 // so tests use a local stand-in (setMediaServerApi) and never the network.
 import { errorMessage } from "@/modules/platform/error-message";
-import { AccessToken, TrackSource, WebhookReceiver, type VideoGrant } from "livekit-server-sdk";
+import { AccessToken, WebhookReceiver, type VideoGrant } from "livekit-server-sdk";
 import { mediaServerConfig, type MediaServerConfig } from "@/modules/instance/media-config";
-import { mediaServerApi, type MediaServerApi } from "@/modules/instance/media-server-api";
-export { mediaServerApi, setMediaServerApi, type EgressStarted, type MediaServerApi } from "@/modules/instance/media-server-api";
+import { inside, mediaServerApi, outside, SOURCES, type MediaRole, type MediaServerApi } from "@/modules/instance/media-server-api";
+export { mediaServerApi, setMediaServerApi, type EgressStarted, type MediaRole, type MediaServerApi } from "@/modules/instance/media-server-api";
 
 export const TOKEN_TTL_SECONDS = 300;
 
@@ -39,7 +39,12 @@ export function parseRoomName(room: string): { callId: string; breakout: number 
 // What a participant may do in a room. Pure (tests/calls-media.test.ts):
 //   speaker   sends microphone, camera and screen (with its sound)
 //   listener  receives only – subscribe-only, nothing to publish
-export function livekitGrant(input: { room: string; speaker: boolean }): VideoGrant {
+//   room      a meeting room (#1475, modules/displays/call-rooms.ts): microphone
+//             and camera, no screen
+//   screen    a laptop shared to a room's display (#1477, modules/displays/
+//             share.ts): its screen only, and it receives nothing
+export function livekitGrant(input: { room: string; speaker: boolean; role?: MediaRole }): VideoGrant {
+  const role = input.role ?? "speaker";
   return {
     room: input.room,
     roomJoin: true,
@@ -47,9 +52,9 @@ export function livekitGrant(input: { room: string; speaker: boolean }): VideoGr
     roomList: false,
     roomAdmin: false,
     roomRecord: false,
-    canSubscribe: true,
+    canSubscribe: role !== "screen",
     canPublish: input.speaker,
-    canPublishSources: input.speaker ? [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO] : [],
+    canPublishSources: input.speaker ? SOURCES[role] : [],
     canPublishData: false,
     canUpdateOwnMetadata: false,
     hidden: false,
@@ -61,17 +66,17 @@ export function livekitGrant(input: { room: string; speaker: boolean }): VideoGr
 export { deviceIdentity, identityMetadata, identityOwner } from "./identity";
 
 export async function livekitToken(
-  input: { room: string; speaker: boolean; identity: string; name: string; metadata?: string },
+  input: { room: string; speaker: boolean; identity: string; name: string; metadata?: string; role?: MediaRole; ttl?: number },
   config: MediaServerConfig | null = mediaServerConfig(),
 ): Promise<string> {
   if (!config) throw new Error("No media server configured");
   const token = new AccessToken(config.apiKey, config.apiSecret, {
     identity: input.identity,
     name: input.name.slice(0, 200),
-    ttl: TOKEN_TTL_SECONDS,
+    ttl: input.ttl ?? TOKEN_TTL_SECONDS,
     ...(!!input.metadata && { metadata: input.metadata }),
   });
-  token.addGrant(livekitGrant(input));
+  token.addGrant(livekitGrant({ ...input, room: outside(input.room, config) }));
   return await token.toJwt();
 }
 
@@ -107,7 +112,7 @@ export async function receiveMediaWebhook(body: string, auth: string | null, con
   const info = event.egressInfo;
   return {
     event: event.event,
-    room: event.room?.name ?? info?.roomName ?? null,
+    room: inside(event.room?.name ?? info?.roomName, config),
     identity: event.participant?.identity ?? null,
     egress: info
       ? {

@@ -151,7 +151,8 @@ Format (`modules/mail/mail-vault.ts`, WebCrypto only, run by the tests as well):
   PRF eval input), wrap}` – the WebAuthn PRF output → HKDF-SHA256 (info
   "flowplan mail prf v1") → AES-256-GCM.
 - `devices` (column `wrapped_key_devices`): up to 10 iPhone/iPad/Android
-  apps, whose web view has no WebAuthn, `{id (base64url), label, createdAt,
+  apps, whose web view has no WebAuthn, and Mac apps, whose passkeys give no
+  PRF output (`FlowplanDesktop.touchId`), `{id (base64url), label, createdAt,
   wrap}` – a random 32-byte secret the app keeps behind Face ID, Touch ID or
   the fingerprint (`modules/ui/app-biometric.ts`, slot "mail") → HKDF-SHA256 (info
   "flowplan mail app device v1") → AES-256-GCM. Left out of a PUT (an older

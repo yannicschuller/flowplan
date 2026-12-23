@@ -12534,7 +12534,7 @@
       "note": "Tailwind (U4+): the database rules dialog (rule list, add suggestions, editor groups, rule rows, the schedule, \"Create a record\" and \"Create a task\" fields, the rule text with its placeholder picker) and the notification text field are utilities in modules/workflows/ui (styles.ts RULE_ROW, RULE_CREATE*, TEMPLATE_ROW; placeholder-picker.tsx PICKER, OPTION); 600px → phone-sheet:.  and its fieldset/legend rules are now  alone (modules/databases). Hooks kept as class names: automation-list, automation-editor (tests/browser/notification-format.spec.ts), automation-task (tests/browser/automations-task.spec.ts), automation-word."
     },
     {
-      "from": "modules/scheduling/ui/scheduling-wizards.css",
+      "from": "modules/calendar/ui/scheduling-wizards.css",
       "names": [
         ".mw-what, .mw-when, .mw-who, .mw-extras, .cw-kind, .cw-address, .cw-sync, .cw-place, .cw-signin",
         ".mw-title, .cw-field",
@@ -12553,7 +12553,7 @@
       "to": [
         "modules/scheduling/ui/meeting-wizard.tsx",
         "modules/calendar/ui/calendar-wizard.tsx",
-        "modules/scheduling/ui/scheduling-wizards.css"
+        "modules/calendar/ui/scheduling-wizards.css"
       ],
       "note": "Tailwind (U4+): the steps of \"Meeting planen\" (meeting-wizard.tsx: STEP, LIST; the switch row, the recording note, the poll badge, the card's proposals and agenda) are utilities. The grouped field, fieldset and phone rules now live in their respective wizard components. Kept for both wizards: .mw-summary, .mw-card, .mw-card-title, .mw-card dl/dt/dd, .mw-note, .mw-summary.full. 999px → rounded-full; 8px radius → 0.5rem; 13px → text-md."
     },
@@ -17112,10 +17112,10 @@
         "meetingLink"
       ],
       "to": [
-        "modules/calls/meeting-rules.ts",
+        "modules/shared/meeting-rules.ts",
         "modules/calls/meetings.ts"
       ],
-      "note": "One owner for what the server and the meetings' interface share: LIMITS is MEETING_LIMITS and meetingHash the client's (optional id, #meetings without) in modules/calls/meeting-rules.ts; meetingLink builds on meetingHash."
+      "note": "One owner for what the server and the meetings' interface share: LIMITS is MEETING_LIMITS and meetingHash the client's (optional id, #meetings without) in modules/shared/meeting-rules.ts; meetingLink builds on meetingHash."
     },
     {
       "from": "tests/scheduling-wizards.test.ts",
@@ -17123,7 +17123,7 @@
       "to": [
         "tests/scheduling-wizards.test.ts"
       ],
-      "note": "Untangle (scheduling): the assertion that the wizard's limits equal the server's is gone, both are MEETING_LIMITS of modules/calls/meeting-rules.ts. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Validate the string id returned by successful scheduling.create commands with createdResult before reading it."
+      "note": "Untangle (scheduling): the assertion that the wizard's limits equal the server's is gone, both are MEETING_LIMITS of modules/shared/meeting-rules.ts. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Validate the string id returned by successful scheduling.create commands with createdResult before reading it."
     },
     {
       "from": "modules/scheduling/meeting-wizard.ts",
@@ -17131,13 +17131,13 @@
         "meetingRule"
       ],
       "to": [
-        "modules/calls/meeting-rules.ts",
+        "modules/shared/meeting-rules.ts",
         "modules/scheduling/meeting-wizard.ts"
       ],
-      "note": "MEETING_LIMITS is modules/calls/meeting-rules.ts (the server's limits, one constant); meetingRule takes only the repeat fields, so editing a meeting (meeting-dialog.tsx) sends the same rule."
+      "note": "MEETING_LIMITS is modules/shared/meeting-rules.ts (the server's limits, one constant); meetingRule takes only the repeat fields, so editing a meeting (meeting-dialog.tsx) sends the same rule."
     },
     {
-      "from": "modules/scheduling/ui/meeting-format.ts",
+      "from": "modules/ui/ui/meeting-format.ts",
       "names": [
         "MeetingResponse",
         "MeetingListItem",
@@ -17146,9 +17146,9 @@
       ],
       "to": [
         "modules/calls/meetings.ts",
-        "modules/calls/meeting-rules.ts"
+        "modules/shared/meeting-rules.ts"
       ],
-      "note": "The client copies of the server's types are gone: the UI imports type MeetingView (was MeetingDetail), MeetingListItem and Response (was MeetingResponse) from modules/calls/meetings.ts; the meeting address (MEETING_HASH, parseMeetingHash, meetingHash) is modules/calls/meeting-rules.ts, shared with the server."
+      "note": "The client copies of the server's types are gone: the UI imports type MeetingView (was MeetingDetail), MeetingListItem and Response (was MeetingResponse) from modules/calls/meetings.ts; the meeting address (MEETING_HASH, parseMeetingHash, meetingHash) is modules/shared/meeting-rules.ts, shared with the server."
     },
     {
       "from": "modules/scheduling/ui/meeting-dialog.tsx",
@@ -17233,7 +17233,7 @@
       ],
       "to": [
         "modules/calls/guests.ts",
-        "modules/calls/meeting-rules.ts"
+        "modules/shared/meeting-rules.ts"
       ],
       "note": "GUEST_LIMITS.name is GUEST_NAME_MAX of meeting-rules.ts, which the guest page (modules/scheduling/ui/guest-meeting.tsx) uses as the name field's maxLength."
     },
@@ -17255,7 +17255,7 @@
       "to": [
         "modules/scheduling/ui/guest-meeting.tsx"
       ],
-      "note": "The polled state is typed as guestState's answer (import type from modules/calls/guests.ts); the name field's maxLength is GUEST_NAME_MAX of modules/calls/meeting-rules.ts."
+      "note": "The polled state is typed as guestState's answer (import type from modules/calls/guests.ts); the name field's maxLength is GUEST_NAME_MAX of modules/shared/meeting-rules.ts."
     },
     {
       "from": "modules/scheduling/freebusy.ts",
@@ -20538,7 +20538,7 @@
       "note": "Account mappings and sync cards own their spacing and wrapping. calendar-sync-current remains a browser hook."
     },
     {
-      "from": "modules/scheduling/ui/scheduling-wizards.css",
+      "from": "modules/calendar/ui/scheduling-wizards.css",
       "names": [
         ".cw-kind, .cw-address, .cw-sync, .cw-place, .cw-signin",
         ".cw-field",
@@ -33372,7 +33372,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "modules/scheduling/ui/scheduling-wizards.css",
+      "from": "modules/calendar/ui/scheduling-wizards.css",
       "names": [
         ".mw-summary"
       ],
@@ -33384,7 +33384,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "modules/scheduling/ui/scheduling-wizards.css",
+      "from": "modules/calendar/ui/scheduling-wizards.css",
       "names": [
         ".mw-card-title"
       ],
@@ -33396,7 +33396,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "modules/scheduling/ui/scheduling-wizards.css",
+      "from": "modules/calendar/ui/scheduling-wizards.css",
       "names": [
         ".mw-note"
       ],
@@ -74429,7 +74429,7 @@
       "to": [
         "tests/desktop-chrome.test.ts"
       ],
-      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/calls/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Check the inset on the K-Note sidebar toolbar. The overlay top bar's padding floor is K-Note's 14 px (upstream 27 px)."
+      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/shared/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Check the inset on the K-Note sidebar toolbar. The overlay top bar's padding floor is K-Note's 14 px (upstream 27 px)."
     },
     {
       "from": "tests/chip-type-icons-1121.test.ts",

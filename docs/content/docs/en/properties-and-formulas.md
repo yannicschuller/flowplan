@@ -117,13 +117,15 @@ Everyone sees only the properties they may read. When you rename an event in the
 
 :::
 
-The list of target databases is grouped by space. When a space has the same title twice, the parent page follows the title (**Notes · Areas**). A chosen database whose title also exists in another space is named with its space afterwards, e.g. **Notes · Family**. **Move/Copy to …**, **Move tasks to a database** and the database pickers of automations, workflows and linked views are sorted and labelled the same way. {since=0.11.6}
+The list of target databases is grouped by space. When a title exists twice, the parent page (**Notes · Areas**) or, across spaces, the space (**Notes · Family**) follows it. Other database pickers work the same way. {since=0.11.6}
+
+{since=0.16.0} To link a missing record, type its title and choose **Create “Example Foundation” in Customers** at the bottom (or press Enter when nothing matches). It is linked at once; your record stays open. Not in forms, offline, or without create rights there.
 
 Relations appear as links in the record. The database search also finds records by the names of linked records, and relation filters offer these names directly.
 
-In both directions, every link and unlink also changes the record on the other side. So it only works if you may edit the linked record there and its counterpart property – otherwise Flowplan refuses the change. {since=0.11.5}
+In both directions, every link and unlink also changes the record on the other side. This needs edit rights on the linked record and its counterpart property. {since=0.11.5}
 
-Linked records show their icon, in the cell and in the picker. Clicking a linked record opens it in a window over the current table – you stay in your database and return to it with **Close**. **Open in database** switches to the record's own database.
+Linked records show their icon, in the cell and in the picker. Clicking a linked record opens it in a window over the current table; **Close** returns to it. **Open in database** switches to the record's own database.
 
 ## Rollups
 

@@ -197,7 +197,10 @@ export type View = {
     | "feed"
     | "sprint"
     | "study"
-    | "checklist";
+    | "checklist"
+    | "flowlet";
+  // A Flowlet's block (#1318, modules/shared/flowlet-surfaces.ts).
+  flowlet?: import("@/modules/shared/flowlet-surfaces").FlowletPlacement;
   study?: import("@/modules/shared/study-schema").StudyViewConfig;
   // "Checkliste" (#1050, modules/database-model/checklist-view.ts).
   checklist?: import("@/modules/shared/checklist-schema").ChecklistConfig;
@@ -580,6 +583,10 @@ export type Bootstrap = {
     inviteLinks?: boolean;
     // Google embeds allowed by the administrators (#1095).
     googleEmbeds?: boolean;
+    // This workspace has a display opened for presenting (#1479).
+    presentDisplays?: boolean;
+    // Displays of one's own under Offline & devices (#1516): may pair, or has one.
+    ownDisplays?: boolean;
     // Nextcloud servers whose share links become embeds (#1274); [] = off.
     nextcloudServers?: string[];
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).

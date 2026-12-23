@@ -15,7 +15,8 @@ import { schedPollVotesTable } from "@/modules/platform/db-schema/sched-poll-vot
 import type { Identity } from "@/modules/shared/types";
 import { announceMeeting, meetingRow, meetingView, requireMeeting, TEXTS, type AttendeeRow, type MeetingRow } from "@/modules/calls/meetings";
 import { localToMs, seriesEndMs } from "@/modules/shared/time";
-import { VOTES } from "@/modules/calls/meeting-rules";
+import { VOTES } from "@/modules/shared/meeting-rules";
+import { setMeetingRoom } from "@/modules/rooms/book";
 
 const votesSchema = z.record(z.uuid(), z.enum(VOTES)).refine((v) => Object.keys(v).length <= 20, "Zu viele Zeiten.");
 const fail = (status: number, message: string): never => {
@@ -76,6 +77,8 @@ export async function decideMeeting(user: Identity, input: Parameters<typeof dec
   await orm.delete(s).where(eq(s.meeting_id, m.id));
   await orm.update(schedAttendeesTable).set({ response: "needs", responded_at: null }).where(eq(schedAttendeesTable.meeting_id, m.id));
   const next = (await meetingRow(m.id))!;
+  // A room chosen with the poll is booked for the time it settled on.
+  await setMeetingRoom(user, next, undefined, now);
   await announceMeeting(next, { kind: "invite", by: user });
   await audit(user.id, "scheduling.decide", m.id, slot.start_local);
   return await meetingView(user, next, now);

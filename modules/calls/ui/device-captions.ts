@@ -14,7 +14,7 @@ import { CHUNKER } from "@/modules/calls/caption-chunker";
 import type { CallView } from "@/modules/calls/store";
 import { checkSpeech, chosenSpeechLanguage, listen, serverSpeechState, speechLanguage, speechState, subscribeSpeech, type Listening, type SpeechLanguage } from "@/modules/ui/native-speech";
 import { PAGE_LOCALE } from "@/modules/i18n/locale-tag";
-import { decryptCaption, encryptCaption, loadIdentity, openSpace, useE2ee } from "@/modules/auth/ui/e2ee-store";
+import { decryptCaption, encryptCaption, loadIdentity, openSpace, stayUnlocked, useE2ee } from "@/modules/auth/ui/e2ee-store";
 import { ApiError } from "@/modules/ui/ui/ui";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import type { CallSession, SessionView } from "./call-session";
@@ -81,6 +81,9 @@ function useCaptionKey(view: SessionView, session: CallSession): CaptionKey {
     if (!mine || !spaceId || !e2ee.unlocked) return () => {};
     return watchSpaceKey(spaceId, (open) => setOpened({ space: spaceId, revision, open }));
   }, [mine, spaceId, e2ee.unlocked, revision]);
+  // The call keeps its space open, whoever only listens as well.
+  const holds = mine && view.status === "joined" && e2ee.unlocked;
+  useSubscription(() => (holds ? stayUnlocked() : () => {}), [holds]);
   if (!encrypted) return null;
   if (!mine || e2ee.identity === null) return "missing";
   if (!e2ee.unlocked || opened?.space !== spaceId) return "locked";
@@ -89,11 +92,14 @@ function useCaptionKey(view: SessionView, session: CallSession): CaptionKey {
 
 // ---- This tab's way, and its captions ----
 
-function watchSpeech() {
+function watchSpeech(inFront: () => void) {
   checkSpeech().catch(checkFailed);
   // Back from the system's settings: a permission may have changed.
   const again = () => {
-    if (document.visibilityState === "visible") checkSpeech(true).catch(checkFailed);
+    if (document.visibilityState !== "visible") return;
+    checkSpeech(true).catch(checkFailed);
+    // In front again: what ended with that starts anew.
+    inFront();
   };
   document.addEventListener("visibilitychange", again);
   return () => document.removeEventListener("visibilitychange", again);
@@ -116,8 +122,10 @@ export function useDeviceCaptions(view: SessionView, session: CallSession, on: b
   const [failedAttempt, setFailedAttempt] = useState(-1);
   const failed = failedAttempt === attempt;
   const failures = useRef(new FailureCount());
+  // Given up because the app was in the background (or a phone call came).
+  const interrupted = useRef(false);
 
-  useSubscription(() => (joined ? watchSpeech() : () => {}), [joined]);
+  useSubscription(() => (joined ? watchSpeech(() => interrupted.current && retry()) : () => {}), [joined]);
 
   const languages = speech.availability?.languages ?? NO_LANGUAGES;
   const language = typeof navigator === "undefined" ? null : speechLanguage(languages, chosen, PAGE_LOCALE, navigator.languages);
@@ -135,6 +143,7 @@ export function useDeviceCaptions(view: SessionView, session: CallSession, on: b
   }, [path, block, key, speech.bridge, language, languages]);
   useSubscription(() => {
     retry = () => {
+      interrupted.current = false;
       failures.current.reset();
       setAttempt((n) => n + 1);
     };
@@ -208,7 +217,10 @@ export function useDeviceCaptions(view: SessionView, session: CallSession, on: b
           // What it could not do may be known now (permission, language).
           checkSpeech(true).catch(checkFailed);
           if (failures.current.again(code, Date.now())) resume = Date.now() + 1000;
-          else setFailedAttempt(attempt);
+          else {
+            interrupted.current = code === "interrupted";
+            setFailedAttempt(attempt);
+          }
         },
       });
       listening = own;

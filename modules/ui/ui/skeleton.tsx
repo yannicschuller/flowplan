@@ -21,7 +21,7 @@ function useMarkBusy() {
   }, [mark]);
 }
 
-export type SkeletonViewType = "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "chart" | "feed" | "form" | "sprint" | "study" | "checklist";
+export type SkeletonViewType = "table" | "board" | "calendar" | "gallery" | "list" | "timeline" | "chart" | "feed" | "form" | "sprint" | "study" | "checklist" | "flowlet";
 
 const bar = (width: string | number, height?: number, style: CSSProperties = {}) => (
   <span className="sk" style={{ width, ...(!!height && { height }), ...style }} />

@@ -19,7 +19,12 @@ import { navigationAncestors, navigationChildren, navigationParams, navigationSe
 import { pageExcerpts } from "@/modules/search/page-excerpts";
 import { contentLocale, withRequestLocale } from "@/modules/platform/content-locale";
 import { notePresence } from "@/modules/document-model/page-presence";
-import { listPlugins, pluginsForHome, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/modules/marketplace/plugins";
+import { listPlugins, pinnedFlowlet, pluginsForHome, pluginsForPage, publicPlugin, queryPluginDatabase, registerPlugin } from "@/modules/marketplace/plugins";
+import { flowletLive } from "@/modules/flowlets/flowlet-live";
+import { createDraftFlowlet, deleteDraft, draftRecords, flowletEditorState, previewDraft, publishDraft, saveDraft } from "@/modules/flowlets/flowlet-drafts";
+import { flowletSnapshots, saveFlowletSnapshot } from "@/modules/flowlets/flowlet-snapshots";
+import { MAX_SNAPSHOT_BYTES } from "@/modules/document-model/flowlet-snapshot";
+import { emitFlowletEvent } from "@/modules/workflows/flowlet-events";
 import { adminFlowlets, bindingOptions, flowletContext, flowletRecords, flowletVersions, uploadFlowlet } from "@/modules/flowlets/flowlets";
 import { domainAllowed, domainRobots, domainSettings, domainSitemap, verifyDomain } from "@/modules/publishing/custom-domains";
 import { aiAllowedUsers, instanceAiSettings } from "@/modules/ai/settings";
@@ -58,7 +63,7 @@ import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publish
 import { marketplaceOrigin, requireMarketplace } from "@/modules/marketplace/marketplace-config";
 import { MAX_PACKAGE_BYTES } from "@/modules/shared/marketplace-handover";
 import { MARKETPLACE_KINDS } from "@/modules/shared/marketplace-format";
-import { buildPackage, importPackage, packageDraft, packagePreview, readPackage } from "@/modules/marketplace/marketplace-package";
+import { buildPackage, importPackage, packageDraft, packagePreviewFor, readPackage } from "@/modules/marketplace/marketplace-package";
 import { checkPackage, requireMarketplaceCheck } from "@/modules/marketplace/marketplace-check";
 import { inlineThreads, inlineMentionCandidates } from "@/modules/comments/inline-comments";
 import {
@@ -417,10 +422,21 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       return Response.json(await bindingOptions(user, { pageId: url.searchParams.get("page"), workspaceId: url.searchParams.get("workspace"), database: url.searchParams.get("database") || undefined }), {
         headers: { "Cache-Control": "no-store" },
       });
-    if (path.length === 2 && path[0] === "flowlets" && path[1] === "context")
-      return Response.json(await flowletContext(user, { pluginId: url.searchParams.get("plugin"), pageId: url.searchParams.get("page") || undefined, workspaceId: url.searchParams.get("workspace") || undefined }), {
+    // The version a block is pinned to; and the in-app editor's files
+    // (modules/flowlets/flowlet-drafts.ts): the caller's own draft or a version.
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "pinned")
+      return Response.json(await pinnedFlowlet(user, { pluginId: url.searchParams.get("plugin"), pageId: url.searchParams.get("page"), version: url.searchParams.get("version") }), {
         headers: { "Cache-Control": "no-store" },
       });
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "editor")
+      return Response.json(await flowletEditorState(user, { pluginId: url.searchParams.get("plugin"), version: url.searchParams.get("version") || undefined }), { headers: { "Cache-Control": "no-store" } });
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "context")
+      return Response.json(await flowletContext(user, { pluginId: url.searchParams.get("plugin"), version: url.searchParams.get("version") || undefined, pageId: url.searchParams.get("page") || undefined, workspaceId: url.searchParams.get("workspace") || undefined }), {
+        headers: { "Cache-Control": "no-store" },
+      });
+    // The still pictures of a page's Flowlets (modules/flowlets/flowlet-snapshots.ts).
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "snapshots")
+      return Response.json(await flowletSnapshots(user, { pageId: url.searchParams.get("page"), rowId: url.searchParams.get("row") || undefined }), { headers: { "Cache-Control": "no-store" } });
     // Every Flowlet of the instance, for the administrators' kill switch.
     if (path.length === 2 && path[0] === "admin" && path[1] === "flowlets") {
       requireAdmin(user);
@@ -2082,8 +2098,31 @@ async function handlePOST(
         { headers: { "Cache-Control": "no-store" } },
       );
     }
+    // The in-app editor (modules/flowlets/flowlet-drafts.ts): a new Flowlet, saving the
+    // caller's draft, its signed preview, the records it reads there,
+    // publishing and discarding it.
+    if (path.length >= 2 && path[0] === "flowlets" && path[1] === "drafts") {
+      const noStore = { headers: { "Cache-Control": "no-store" } };
+      // The files as text or base64: 10 MB unpacked at most.
+      const input = await readJsonLimited(req, 16 * 1024 * 1024, "Das entpackte Flowlet-Paket ist größer als 10 MB.");
+      if (path.length === 2) return Response.json(await saveDraft(user, input), noStore);
+      if (path.length === 3 && path[2] === "new") return Response.json(await createDraftFlowlet(user, input), noStore);
+      if (path.length === 3 && path[2] === "preview") return Response.json(await previewDraft(user, input), noStore);
+      if (path.length === 3 && path[2] === "records") return Response.json(await draftRecords(user, input), noStore);
+      if (path.length === 3 && path[2] === "publish") return Response.json(await publishDraft(user, input), noStore);
+      if (path.length === 3 && path[2] === "delete") return Response.json(await deleteDraft(user, input), noStore);
+    }
+    // The still picture an editor took of a Flowlet's block (modules/flowlets/flowlet-snapshots.ts).
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "snapshot")
+      return Response.json(await saveFlowletSnapshot(user, await readJsonLimited(req, MAX_SNAPSHOT_BYTES * 2, "Das Standbild des Flowlets ist ungültig oder größer als 100 KB.")), { headers: { "Cache-Control": "no-store" } });
     if (path.length === 2 && path[0] === "flowlets" && path[1] === "records")
       return Response.json(await flowletRecords(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
+    // A frame's live messages to the others who have the block open: passed
+    // on, never stored (modules/flowlets/flowlet-live.ts).
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "live")
+      return Response.json(await flowletLive(user, await limitedRequest(req, 8 * 1024).json()), { headers: { "Cache-Control": "no-store" } });
+    if (path.length === 2 && path[0] === "flowlets" && path[1] === "events")
+      return Response.json(await emitFlowletEvent(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
     // Custom domains: checks the DNS TXT record (the only proof accepted).
     if (path.length === 2 && path[0] === "domains" && path[1] === "verify")
       return Response.json(await verifyDomain(user, await req.json()));
@@ -2349,7 +2388,7 @@ async function handlePOST(
       if (!(file instanceof File)) throw new HttpError(400, "Datei fehlt.");
       if (file.size > MAX_PACKAGE_BYTES) throw new HttpError(413, "Die Vorlage darf höchstens 25 MB groß sein.");
       const pkg = await readPackage(Buffer.from(await file.arrayBuffer()));
-      if (data.get("preview") === "1") return Response.json(packagePreview(pkg), { headers: { "Cache-Control": "no-store" } });
+      if (data.get("preview") === "1") return Response.json(await packagePreviewFor(user, pkg), { headers: { "Cache-Control": "no-store" } });
       return Response.json(
         await importPackage(user, pkg, {
           workspaceId: data.get("workspaceId"),

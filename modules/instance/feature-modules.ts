@@ -93,6 +93,8 @@ export const VIEW_MODULE: FeatureEntryPoints["views"] = {
   feed: "views",
   sprint: "views",
   checklist: "views",
+  // Flowlets (#1318) belong to "Marketplace & Erweiterungen".
+  flowlet: "marketplace",
 };
 // Widgets of the start page (the gallery, and placed widgets are skipped).
 export const HOME_WIDGET_MODULE: FeatureEntryPoints["widgets"] = {

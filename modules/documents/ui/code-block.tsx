@@ -11,7 +11,7 @@ import {
 } from "@tiptap/react";
 import { NodeSelection } from "@tiptap/pm/state";
 import { FlowCodeBlock } from "@/modules/document-model/code-block";
-import { MAX_HIGHLIGHT_LENGTH } from "@/modules/documents/code-highlight";
+import { MAX_HIGHLIGHT_LENGTH } from "@/modules/document-model/code-highlight";
 import { codeHighlightPlugin } from "@/modules/documents/code-highlight-plugin";
 import { codeLinesPlugin } from "@/modules/documents/code-lines-plugin";
 import { isPlainLanguage, languageLabel, rememberLanguage } from "@/modules/document-model/code-languages";

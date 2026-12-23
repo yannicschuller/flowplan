@@ -118,7 +118,7 @@
    Full pages and side panels have square corners; the bottom sheets on
    phones (mobile-ux.css) and the shortcuts dialog (own scrolling list)
    keep the plain border. */
-.modal:not(.modal-full, .modal-side, .drawio-dialog, .shortcuts-dialog) {
+.modal:not(.modal-full, .modal-side, .drawio-dialog, .flowlet-editor, .shortcuts-dialog) {
   --modal-edge: --spacing(2.75);
   border-color: transparent;
   border-block-width: calc(1px + var(--modal-edge));

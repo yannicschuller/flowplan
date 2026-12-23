@@ -61,7 +61,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
 import { StepDialog, type StepDialogStep } from "@/modules/ui/ui/step-dialog";
 import { CALENDAR_CHANGED_EVENT, type ConnectCalendar } from "./calendar-wizard-event";
-import "@/modules/scheduling/ui/scheduling-wizards.css";
+import "@/modules/calendar/ui/scheduling-wizards.css";
 
 type T = (de: string, en: string) => string;
 type Connected = { id: string; account: string; calendars: CalendarInfo[]; created: boolean };

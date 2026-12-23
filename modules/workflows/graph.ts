@@ -339,6 +339,12 @@ const ISSUE_TEXT = {
   no_files_field: ["Die Dateien-Eigenschaft wählen, in die das PDF kommt.", "Choose the Files property the PDF goes into."],
   pdf_template_children: ["PDF-Vorlagen gelten für eine Seite ohne Unterseiten.", "PDF templates apply to a page without sub-pages."],
   pdf_off: ["PDFs aus Workflows sind auf dieser Instanz abgeschaltet.", "PDFs from workflows are switched off on this instance."],
+  unknown_flowlet: ["Das Flowlet gibt es hier nicht (mehr), oder es ist ausgeschaltet.", "The Flowlet does not exist here (any more), or it is switched off."],
+  unknown_flowlet_action: ["Eine Aktion des Flowlets wählen – die gewählte gibt es in der aktiven Version nicht.", "Choose an action of the Flowlet – the chosen one does not exist in the active version."],
+  unknown_flowlet_event: ["Ein Ereignis des Flowlets wählen – das gewählte gibt es in der aktiven Version nicht.", "Choose an event of the Flowlet – the chosen one does not exist in the active version."],
+  flowlet_not_approved: ["Die Berechtigungen des Flowlets sind noch nicht freigegeben – das geschieht im Block auf einer Seite oder der Startseite.", "The Flowlet’s permissions are not approved yet – that happens in its block on a page or the home page."],
+  flowlet_input: ["Die Aktion braucht einen Wert für „{field}“.", "The action needs a value for “{field}”."],
+  flowlet_mapping: ["Für „{field}“ eine passende Eigenschaft der Datenbank wählen.", "Choose a fitting property of the database for “{field}”."],
   no_title_page: ["Die Seite wählen – meist ein Platzhalter auf die Seite eines vorigen Schritts.", "Choose the page – usually a placeholder on the page of an earlier step."],
   title_language: ["Für eine feste Sprache den Sprachcode angeben (z. B. de, en, fr).", "Give the language code for a fixed language (e.g. de, en, fr)."],
 } satisfies Record<string, [string, string]>;

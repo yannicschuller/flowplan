@@ -131,11 +131,11 @@ Die [Timeline](/timeline) zeigt Einträge mit Zeitraum als Balken auf einer Zeit
 
 ## Galerie
 
-Karten mit Vorschaubild und allen angehakten Eigenschaften, die einen Wert haben (wie im Board). Das Bild kommt wahlweise aus dem Inhalt des Eintrags, seinem Cover oder einer Dateien-Eigenschaft, füllend oder eingepasst.
+Karten mit Vorschaubild und allen angehakten, ausgefüllten Eigenschaften (wie im Board). Das Bild kommt aus Inhalt, Cover oder einer Dateien-Eigenschaft, füllend oder eingepasst.
 
 {since=0.14.0} Neue Galerien starten mit **Cover, sonst erstes Bild**.
 
-{since=0.15.1} **Gruppieren** teilt die Galerie in Abschnitte; die Karte **+ Neu** schließt sie ab.
+**Gruppieren** {since=0.16.0} fasst Karten in einklappbaren Gruppen zusammen, wie in Tabellen.
 
 ## Liste
 

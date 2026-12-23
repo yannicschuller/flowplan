@@ -1,3 +1,4 @@
+import { withoutFlowletData } from "@/modules/document-model/flowlet-copy";
 import { assertMayPublish } from "./public-sharing";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
 import { publicHiddenFieldIds, stripCells } from "@/modules/record-access/field-access";
@@ -723,7 +724,7 @@ export async function publishedHtml(
       attrs[attr] = placeholder;
     } else delete attrs[attr];
   };
-  return cleanHtmlAsync(html, async (tagName, attribs) => {
+  const published = await cleanHtmlAsync(html, async (tagName, attribs) => {
     const attrs = { ...attribs };
     if (attrs["data-linked-database"]) {
       delete attrs["data-linked-source"];
@@ -758,6 +759,8 @@ export async function publishedHtml(
     }
     return { tagName, attribs: attrs };
   });
+  // A Flowlet's state, bindings and text stay with the members (#1318).
+  return await withoutFlowletData(published);
 }
 
 // Password and end date of a publication (owners with write access).

@@ -40,6 +40,12 @@ export type NotificationHooks = {
   calls: {
     // A ring's one-time answer ticket for one installation.
     createAnswerTicket(userId: string, deviceId: string, callId: string): Promise<string>;
+    // Meetings sent to displays: over with their call, the room free.
+    extrasRound(now: number): Promise<void>;
+  };
+  rooms: {
+    // Meeting rooms: released without a check-in, following their events.
+    dueRound(now: number): Promise<number>;
   };
   scheduling: {
     // Reminders of scheduled meetings, minutes pages of a series.

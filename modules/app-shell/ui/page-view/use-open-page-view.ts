@@ -9,7 +9,7 @@ import type { ShellPreferences } from "../preferences/use-shell-preferences";
 import type { ShortcutState } from "../shortcuts/use-shortcut-state";
 export function useOpenPageView({ core, env, frames, paletteHandle, prefs, shortcutState }: { core: PageDataState; env: ShellEnvironment; frames: ShellFrames; paletteHandle: PaletteHandleState; prefs: ShellPreferences; shortcutState: ShortcutState }) {
   "use no memo";
-  const { data, dataRef, notify, readHtml, screenRef } = core;
+  const { boot, data, dataRef, notify, readHtml, screenRef } = core;
   const { t } = env;
   const { setPresenting, tabs, wideRef } = frames;
   const { openSearch, palette } = paletteHandle;
@@ -45,6 +45,8 @@ export function useOpenPageView({ core, env, frames, paletteHandle, prefs, short
     setShortcuts(false);
     setPresenting({ html: readHtml(), title: d.page.title || t("Ohne Titel", "Untitled") });
   };
+  // On a display of the workspace (#1479), where one is opened for it.
+  const presentDisplays = !!boot.instance?.presentDisplays;
   const splitShown = !!tabs.side;
   // The tab bars: from two tabs on, or with two frames (#279). Only the
   // frames on screen count: a narrow window hides the right one, and its
@@ -58,6 +60,6 @@ export function useOpenPageView({ core, env, frames, paletteHandle, prefs, short
     }
     openSearch({ split: true });
   };
-  return { kindOff, mayEdit, canRead, reading, toggleReading, openComments, startPresentation, splitShown, tabBars, openSplitSearch };
+  return { kindOff, mayEdit, canRead, reading, toggleReading, openComments, startPresentation, presentDisplays, splitShown, tabBars, openSplitSearch };
 }
 export type OpenPageView = ReturnType<typeof useOpenPageView>;

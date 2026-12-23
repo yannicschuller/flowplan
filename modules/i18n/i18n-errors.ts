@@ -6,6 +6,11 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact = {
+  // Content of displays (modules/displays/render/access.ts).
+  "Ein Journal mit PIN oder eine geschützte Seite lässt sich nicht auf Displays zeigen.": "A journal with a PIN or a protected page can't be shown on displays.",
+  "Dieser Inhalt lässt sich auf Displays nicht zeigen.": "This content can't be shown on displays.",
+  "Dieses Dashboard hat keine Kacheln, die sich auf Displays zeigen lassen. Persönliche Kacheln wie „Meine Aufgaben“ bleiben dort leer.":
+    "This dashboard has no tiles that can be shown on displays. Personal tiles such as “My tasks” stay empty there.",
   // A record's history entries (CRM, modules/databases/record-entries.ts).
   "Dieser Eintrag hat zu viele Verlaufseinträge.": "This record has too many history entries.",
   // "Links prüfen" (#1176, modules/api/link-check.ts).
@@ -72,6 +77,23 @@ const exact = {
   "Flowlets brauchen ein Manifest mit „manifestVersion“: 2.": "Flowlets need a manifest with “manifestVersion”: 2.",
   "Flowlets erstellen dürfen die Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“.": "Owners and groups with the permission “Create Flowlets” may create Flowlets.",
   "Flowlet nicht gefunden.": "Flowlet not found.",
+  "Kachel nicht gefunden.": "Tile not found.",
+  "Zu viele Personen haben dieses Flowlet offen.": "Too many people have this Flowlet open.",
+  "Die Nachricht ist zu groß (höchstens 2 KB).": "The message is too large (at most 2 KB).",
+  "Mit einem API-Token nicht verfügbar.": "Not available with an API token.",
+  "Der Zustand des Flowlets ist zu groß oder ungültig.": "The Flowlet's state is too large or invalid.",
+  "Nichts zu speichern.": "Nothing to save.",
+  "Flowlet-Ansichten gibt es nur in der Datenbank selbst.": "Flowlet views exist only in the database itself.",
+  // … from the Marketplace (modules/flowlets/flowlet-signature.ts, modules/marketplace/flowlet-marketplace.ts).
+  "Diese Instanz kennt keinen Schlüssel des Marketplace und übernimmt deshalb keine Flowlets von dort.": "This instance knows no key of the Marketplace and therefore takes no Flowlets from there.",
+  "Dieses Flowlet ist nicht vom Marketplace signiert und lässt sich nicht installieren.": "This Flowlet is not signed by the Marketplace and can't be installed.",
+  "Dieses Flowlet ist mit einem Schlüssel signiert, den diese Instanz nicht kennt.": "This Flowlet is signed with a key this instance doesn't know.",
+  "Die Signatur des Marketplace passt nicht zu diesem Flowlet. Es wird nicht installiert.": "The Marketplace's signature doesn't match this Flowlet. It will not be installed.",
+  "Dieses Flowlet kommt selbst aus dem Marketplace.": "This Flowlet comes from the Marketplace itself.",
+  "Diese Version ist in diesem Arbeitsbereich schon installiert.": "This version is already installed in this workspace.",
+  "In diesem Arbeitsbereich ist schon eine neuere Version dieses Flowlets installiert.": "A newer version of this Flowlet is already installed in this workspace.",
+  "Das installierte Flowlet stammt von jemand anderem. Es wird nicht ersetzt.": "The installed Flowlet is by someone else. It will not be replaced.",
+  "Dieses Flowlet ist von der Administration gesperrt.": "This Flowlet is blocked by the administrators.",
   "Höchstens 50 Versionen je Flowlet.": "At most 50 versions per Flowlet.",
   "Die aktive Version lässt sich nicht löschen.": "The active version can't be deleted.",
   "Diese Version ist nicht mehr aktiv. Bitte neu laden.": "This version is no longer active. Please reload.",
@@ -83,7 +105,25 @@ const exact = {
   "Flowlets lesen, ändern und erstellen Datensätze – löschen können sie nicht.": "Flowlets read, change and create records – they can't delete them.",
   "Dieses Flowlet wartet auf die Freigabe seiner Berechtigungen.": "This Flowlet waits for its permissions to be approved.",
   "Für Flowlets nicht verfügbar.": "Not available for Flowlets.",
+  "Standbilder gibt es nur in Dokumenten.": "Still pictures only exist in documents.",
+  "Das Standbild des Flowlets ist ungültig oder größer als 100 KB.": "The Flowlet's still picture is invalid or larger than 100 KB.",
+  "Höchstens 50 Standbilder je Seite.": "At most 50 still pictures per page.",
+  "Höchstens 200 Dateien je Flowlet-Paket.": "At most 200 files per Flowlet bundle.",
+  // Its actions and events (modules/flowlets/flowlet-actions.ts, modules/workflows/nodes/flowlet.ts).
+  "Diese Aktion gibt es in der aktiven Version des Flowlets nicht.": "The Flowlet's active version does not have this action.",
+  "Dieses Ereignis steht nicht im Manifest des Flowlets.": "This event is not in the Flowlet's manifest.",
+  "Die Werte des Ereignisses sind zu groß.": "The event's values are too large.",
+  "Zu viele Ereignisse in kurzer Zeit. Bitte kurz warten.": "Too many events in a short time. Please wait a moment.",
+  "Gäste können keine Workflows starten.": "Guests cannot start workflows.",
+  "Die Angaben der Flowlet-Aktion sind ungültig.": "The Flowlet action's settings are not valid.",
+  "Der Eintrag gehört nicht zur gewählten Datenbank.": "The record does not belong to the chosen database.",
   "Flowlets sind auf dieser Instanz ausgeschaltet.": "Flowlets are switched off on this instance.",
+  // The Flowlet editor (modules/flowlets/flowlet-drafts.ts, modules/ai/flowlet-builder.ts).
+  "Der Entwurf wurde inzwischen an anderer Stelle geändert.": "The draft was changed elsewhere in the meantime.",
+  "Du hast schon 5 Flowlets, die noch nicht veröffentlicht sind. Veröffentliche oder verwirf zuerst eines davon.": "You already have 5 Flowlets that are not published yet. Publish or discard one of them first.",
+  "Diese Version gibt es schon.": "This version exists already.",
+  "Diese Versionsnummer gibt es schon. Wähle eine neue.": "This version number exists already. Choose a new one.",
+  "Das Flowlet ist zu groß für die KI (höchstens 60.000 Zeichen Code).": "The Flowlet is too large for the AI (at most 60,000 characters of code).",
   "Bitte Ursprünge wie https://api.example.org angeben.": "Please give origins like https://api.example.org.",
   // Relations matched by another property in the import (#1268, modules/databases/import-relations.ts).
   "Abgleich nur für Relationen.": "Matching by a property works only for relations.",
@@ -282,6 +322,31 @@ const exact = {
   "Du bist zu diesem Meeting nicht eingeladen.": "You are not invited to this meeting.",
   "Nur Termine einer Serie lassen sich einzeln absagen.": "Only meetings of a series can be cancelled one by one.",
   "Zu dieser Zeit findet kein Termin der Serie statt.": "No meeting of the series takes place at this time.",
+  // Meeting rooms (#1472, modules/rooms/).
+  "Diesen Raum gibt es nicht (mehr).": "This room does not exist (any more).",
+  // External calendars of rooms (modules/rooms/external.ts).
+  "Dieser Raum hat keinen externen Kalender.": "This room has no external calendar.",
+  "In diesen Kalender darf Flowplan nicht schreiben. Wähle einen anderen oder schalte das Schreiben aus.": "Flowplan may not write to this calendar. Choose another one or switch writing off.",
+  "In diesen Kalender darf Flowplan nicht schreiben.": "Flowplan may not write to this calendar.",
+  "Dieses Konto hat keine Kalender.": "This account has no calendars.",
+  "Mit einem Demokonto lassen sich keine Kalender verbinden.": "A demo account can't connect calendars.",
+  "Der CalDAV-Server hat Benutzername oder App-Passwort abgelehnt.": "The CalDAV server refused the username or app password.",
+  "Der Kalender ist zu groß.": "The calendar is too large.",
+  "Diese Adresse ist nicht erlaubt.": "This address is not allowed.",
+  "Unter dieser Adresse gibt es keinen Kalender.": "There is no calendar at this address.",
+  "Der Kalenderserver erlaubt den Zugriff nicht.": "The calendar server doesn't allow access.",
+  "Der Raum ist zu dieser Zeit schon belegt. Wähle eine andere Zeit oder einen anderen Raum.": "The room is already taken at this time. Choose another time or another room.",
+  "Der Raum ist zu einigen Zeiten der Serie schon belegt. Buche ihn nur für die freien Termine oder wähle einen anderen Raum.": "The room is already taken at some times of the series. Book it only for the free ones, or choose another room.",
+  "Das geht gerade nicht.": "That is not possible right now.",
+  "Das ist in diesem Raum nicht erlaubt.": "That is not allowed in this room.",
+  "Dieser Raum lässt sich in diesem Arbeitsbereich nicht buchen.": "This room cannot be booked in this workspace.",
+  "Gib dem Termin zuerst eine Uhrzeit. Ganztägige Termine haben keinen Raum.": "Give the event a time first. All-day events have no room.",
+  "Der Termin liegt in der Vergangenheit.": "The event is in the past.",
+  "Für Termine in verschlüsselten Bereichen lässt sich kein Raum buchen.": "No room can be booked for events in encrypted spaces.",
+  "Dieser Eintrag gehört zu einem Meeting. Den Raum buchst du dort.": "This record belongs to a meeting. Book the room there.",
+  "Nur wer den Termin organisiert, kann Titel und Name im Raum zeigen.": "Only the event's organizer can show title and name in the room.",
+  "Nur wer den Termin organisiert, kann die Notizen im Raum zeigen.": "Only the event's organizer can show the notes in the room.",
+  "Höchstens 500 Räume.": "At most 500 rooms.",
   "Für dieses Meeting läuft keine Terminabstimmung.": "There is no poll running for this meeting.",
   "Diese Zeit steht nicht zur Wahl.": "This time is not one of the choices.",
   "Wähle einen Bereich, in dem du Seiten erstellen darfst.": "Choose a space where you may create pages.",
@@ -2465,11 +2530,22 @@ const exact = {
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
 } satisfies Record<string, string>;
 const patterns: [RegExp, string][] = [
+  // Meeting rooms (#1472, modules/rooms/notify.ts): the notification's text.
+  [/^Raum (.+): wieder freigegeben$/s, "Room $1: released again"],
+  [/^Raum (.+): schon belegt$/s, "Room $1: already taken"],
+  [/^Raum (.+): gibt es nicht mehr$/s, "Room $1: no longer exists"],
   // Serial mail (#1441, modules/mail/serial-mail.ts).
   [/^Die Ansicht zeigt (\d+) Einträge\. Filtere sie auf höchstens (\d+) Empfänger\.$/s, "The view shows $1 records. Filter it to at most $2 recipients."],
   [/^Höchstens (\d+) Empfänger je Lauf\.$/s, "At most $1 recipients per run."],
   // Flowlets (#1318).
+  [/^Unbekannter Wert: (.+)$/s, "Unknown value: $1"],
+  [/^Es fehlt ein Wert: (.+)$/s, "A value is missing: $1"],
+  [/^(.+): Wert passt nicht zum Typ (.+)\.$/s, "$1: the value does not fit the type $2."],
+  [/^(.+): Diese Person ist kein Mitglied\.$/s, "$1: this person is not a member."],
+  [/^Die Eingabe (.+) gibt es in der Aktion nicht mehr\.$/s, "The action no longer has the input $1."],
   [/^Unzulässiger Dateiname im Paket: (.+)$/s, "A file name in the bundle is not allowed: $1"],
+  [/^Die Datei gibt es doppelt: (.+)$/s, "The file is there twice: $1"],
+  [/^Die Datei fehlt: (.+)$/s, "The file is missing: $1"],
   [/^Dieser Dateityp ist in Flowlets nicht erlaubt: (.+)$/s, "This file type is not allowed in Flowlets: $1"],
   [/^Die Datei ist größer als 2 MB: (.+)$/s, "The file is larger than 2 MB: $1"],
   [/^Die Einstiegsseite fehlt im Paket: (.+)$/s, "The entry page is missing from the bundle: $1"],

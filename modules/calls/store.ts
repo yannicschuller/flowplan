@@ -62,6 +62,7 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { callConsentsTable } from "./db-schema/call-consents";
 import { callDevicesTable } from "./db-schema/call-devices";
 import { callGuestConsentsTable } from "./db-schema/call-guest-consents";
+import { callRoomConsentsTable } from "@/modules/platform/db-schema/call-room-consents";
 import { callQuestionVotesTable } from "./db-schema/call-question-votes";
 import { callQuestionsTable } from "./db-schema/call-questions";
 import { withReadMemo } from "@/modules/platform/read-memo";
@@ -77,7 +78,7 @@ import { delivered, isDirect, overBudget, refusal, signalSchema } from "./signal
 import { deliver } from "./hub";
 import { iceConfig, type IceConfig } from "@/modules/instance/turn";
 import { boardOf, boardOptions } from "./breakout-board-options";
-import { extraParticipants } from "./extras";
+import { extraDevices, extraParticipants, extraScreens, loadExtras } from "./extras";
 import { silencedPeople } from "@/modules/notifications/do-not-disturb";
 import { endRings, noteRings, ringsOpen } from "./ring-end";
 import { revokeCallTokens } from "./app-token-revoke";
@@ -170,7 +171,7 @@ export async function peerTarget(callId: string, peer: string): Promise<{ user: 
 async function deviceCount(callId: string) {
   // Raw: a SELECT without FROM (two counts in one statement), which the builder cannot write.
   const n = await one<{ n: number }>("SELECT (SELECT COUNT(*) FROM call_members WHERE call_id=?)+(SELECT COUNT(*) FROM call_devices WHERE call_id=?) n", callId, callId);
-  return Number(n?.n) + (await extraParticipants(callId)).length;
+  return Number(n?.n) + extraDevices(await extraParticipants(callId));
 }
 const members = async (callId: string) =>
   (await orm
@@ -211,6 +212,7 @@ async function recordingView(callId: string): Promise<RecordingView | null> {
   const by = r.requested_by ? (await orm.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, r.requested_by)).limit(1))[0] : undefined;
   // Members' and a meeting's guests' (#953) agreements.
   const agreed = [
+    ...(await orm.select({ room_id: callRoomConsentsTable.room_id }).from(callRoomConsentsTable).where(and(eq(callRoomConsentsTable.recording_id, r.id), eq(callRoomConsentsTable.agreed, 1)))).map((c) => c.room_id),
     ...(await orm.select({ user_id: callConsentsTable.user_id }).from(callConsentsTable).where(and(eq(callConsentsTable.recording_id, r.id), eq(callConsentsTable.agreed, 1)))).map((c) => c.user_id),
     ...(
       await orm
@@ -261,7 +263,7 @@ export async function view(row: CallRow): Promise<CallView> {
   }));
   // Guests of a meeting's guest link (#953): they speak, never moderate.
   for (const g of await extraParticipants(row.id))
-    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: true, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true });
+    people.push({ id: g.id, name: g.name.slice(0, 200), speaker: g.speaker !== false, admitted: false, hand: null, media: g.media, joinedAt: g.joinedAt, room: 0, moderator: false, guest: true, ...(!!g.kind && { kind: g.kind }), ...(!!g.sent && { sent: g.sent }), ...(!!g.devices?.length && { devices: g.devices }) });
   const starter = row.started_by ? (await orm.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, row.started_by)).limit(1))[0] : undefined;
   const features = await callFeaturesOf(row);
   return {
@@ -716,15 +718,18 @@ export async function requireModerator(user: Identity, callId: string, clientId:
 // Hooks of the media features (modules/calls/media.ts): what follows when
 // someone leaves or a keepalive passes – a consent completed by a leaver,
 // a lapsed request, a breakout timer run out, a recording of a call that
-// ended. Registered there, so this module stays free of them.
+// ended. Registered there, so this module stays free of them; by name, as
+// a module the build loads twice registers twice (./extras.ts).
 type CallTick = (row: CallRow, now: number, ended: boolean) => Promise<void>;
-const runtime: typeof globalThis & { flowplanCallTicks?: Set<CallTick> } = globalThis;
-const tickHooks = (runtime.flowplanCallTicks ??= new Set());
-export function registerCallTick(hook: CallTick) {
-  tickHooks.add(hook);
+// By name: a module the build loads twice registers once.
+const runtime: typeof globalThis & { flowplanCallTicks?: Map<string, CallTick> } = globalThis;
+const tickHooks = (runtime.flowplanCallTicks ??= new Map());
+export function registerCallTick(name: string, hook: CallTick) {
+  tickHooks.set(name, hook);
 }
 async function ticks(row: CallRow, now: number, ended: boolean) {
-  for (const hook of tickHooks)
+  await loadExtras();
+  for (const hook of tickHooks.values())
     try {
       await hook(row, now, ended);
     } catch (error) {
@@ -875,7 +880,7 @@ export async function setMedia(user: Identity, callId: string, clientId: string,
     const sharing =
       inRoom.filter((other) => (device || other.user_id !== user.id) && mediaOf(other.media).screen).length +
       others.filter((d) => roomPeople.has(d.user_id) && mediaOf(d.media).screen).length +
-      guests.filter((g) => g.media.screen).length;
+      extraScreens(guests);
     if (screensFull(sharing)) throw new HttpError(409, SCREENS_FULL);
   }
   if (device) await orm.update(callDevicesTable).set({ media: JSON.stringify(media) }).where(deviceOf(callId, clientId));
@@ -967,7 +972,7 @@ export async function ringInCall(user: Identity, callId: string, userIds: string
     await noteRings(callId, user.id, to, quiet, now);
     const by = { id: user.id, name: user.name.slice(0, 200) };
     ringPeople(to.map((id): CallRing => ({ to: id, call: callId, context: contextKey(context), by: by.name, at: now, ...(quiet.has(id) && { quiet: true }) })));
-    for (const hook of ringHooks)
+    for (const hook of ringHooks.values())
       try {
         await hook({ callId, context, workspaceId: row.workspace_id, by, to, quiet: [...quiet] });
       } catch (error) {

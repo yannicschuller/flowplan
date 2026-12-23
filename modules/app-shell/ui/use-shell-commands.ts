@@ -34,7 +34,7 @@ export function useShellCommands({ addPageFlow, core, dialogs, docListPlace, env
   const { besideRoom, go, openLibraryHome, openPageAs, openSplit } = navigation;
   const { openTemplates } = newPageFlow;
   const { openPage } = pageOpening;
-  const { canRead, openSplitSearch, reading, splitShown, startPresentation, toggleReading } = pageView;
+  const { canRead, openSplitSearch, reading, presentDisplays, splitShown, startPresentation, toggleReading } = pageView;
   const { setPlanning } = places;
   const { commentsShown, dark, featureShown, placeShown, toggleTheme, uiAi } = prefs;
   const { printOpenPage, setShortcuts } = shortcutState;
@@ -115,6 +115,7 @@ export function useShellCommands({ addPageFlow, core, dialogs, docListPlace, env
     printOpenPage,
     setPageQr,
     startPresentation,
+    presentDisplays,
     setSourcePage,
     setHistory,
     setShare,

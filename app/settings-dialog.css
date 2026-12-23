@@ -194,10 +194,12 @@ input.sd-switch:focus-visible {
   outline-offset: 2px;
   box-shadow: inset 0 0 0 1px var(--border);
 }
-/* Saving: at a group's foot, sticky while the dialog scrolls. */
+/* Saving: at a group's foot, sticky while the dialog scrolls: at the
+   dialog's very edge, or the rows showed again below it in the dialog's
+   bottom padding. */
 .sd-footer {
   position: sticky;
-  bottom: 0;
+  bottom: calc(-1 * var(--modal-pad-bottom, 0px));
   z-index: 1;
   display: flex;
   align-items: center;
@@ -229,6 +231,10 @@ input.sd-switch:focus-visible {
 }
 .modal:not(.sd-dialog) .sd-dialog-footer {
   margin-top: 24px;
+}
+/* One sticky footer at a time: the dialog's own comes first. */
+.modal:has(.sd-dialog-footer) .sd-panel .sd-footer {
+  position: static;
 }
 .sd-dialog-footer > .sd-footer {
   position: static;
@@ -403,6 +409,19 @@ input.sd-switch:focus-visible {
   .sd-choices,
   .sd-choices.compact {
     grid-template-columns: minmax(0, 1fr);
+  }
+  /* A group's footer at a bottom sheet's edge, its buttons above the home
+     indicator and the button that hides the keyboard. */
+  .modal.modal-sheet:not(:has(.sd-dialog-footer)) .sd-panel .sd-footer {
+    --sd-foot-safe: var(--safe-bottom, 0px);
+    bottom: calc(-20px - var(--sd-foot-safe) - var(--sd-foot-fab, 0px));
+    padding-bottom: calc(12px + var(--sd-foot-safe) + var(--sd-foot-fab, 0px));
+  }
+  html.keyboard-docked .modal.modal-sheet:not(:has(.sd-dialog-footer)) .sd-panel .sd-footer {
+    --sd-foot-safe: 0px;
+  }
+  html.hide-keyboard-fab-shown .modal.modal-sheet .sd-panel .sd-footer {
+    --sd-foot-fab: 56px;
   }
   /* A bottom sheet's padding (app/mobile-ux.css). */
   .modal.modal-sheet .sd-dialog-footer {

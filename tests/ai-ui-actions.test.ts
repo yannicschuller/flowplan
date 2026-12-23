@@ -56,7 +56,7 @@ await loadServerMessages();
 const ok = { ok: true };
 const ai: AiStatus = {
   enabled: true, provider: null, scope: "all", excludedPages: [], device: null, userProviders: true,
-  features: { write: ok, summarize: ok, ask: ok, actions: { ok: false }, titles: ok, links: ok, database: ok, dashboards: ok, flashcards: ok, workflows: ok, assistant: ok, whiteboard: ok, handwriting: ok },
+  features: { write: ok, summarize: ok, ask: ok, actions: { ok: false }, titles: ok, links: ok, database: ok, dashboards: ok, flashcards: ok, workflows: ok, assistant: ok, whiteboard: ok, handwriting: ok, flowlets: ok },
 };
 const refused = async () => Response.json({ error: "Access refused." }, { status: 403 });
 const text = () => document.body.textContent;

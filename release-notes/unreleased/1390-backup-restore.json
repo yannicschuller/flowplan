@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Speicher & Sicherung zeigt oben einen Überblick der Sicherung und listet die vorhandenen Sicherungen im Datenordner, im Bucket und auf dem SFTP-Server – jede lässt sich prüfen und direkt wiederherstellen.",
-  "en": "Storage & backup now opens with an overview of the backup and lists the existing backups in the data folder, the bucket and on the SFTP server – each can be verified and restored directly.",
-  "issues": [1390]
-}

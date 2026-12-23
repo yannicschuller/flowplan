@@ -9,6 +9,7 @@ import { recordCreate, recordFind, recordReply, recordTemplate, recordUpdate } f
 import { aiClassify, aiExtract, aiPrompt, aiSummarize, aiTitle } from "./ai";
 import { httpRequest } from "./http";
 import { pdfCreate } from "./pdf";
+import { flowletAction } from "./flowlet";
 import { registerNodeImpls } from "../node-registry";
 
 export const NODE_IMPLS: Parameters<typeof registerNodeImpls>[0] = {
@@ -24,6 +25,7 @@ export const NODE_IMPLS: Parameters<typeof registerNodeImpls>[0] = {
   "action.record.find": recordFind,
   "action.record.template": recordTemplate,
   "action.record.reply": recordReply,
+  "action.flowlet.run": flowletAction,
   "action.page.create": pageCreate,
   "action.page.append": pageAppend,
   "action.page.tag": pageTag,

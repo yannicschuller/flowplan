@@ -32,6 +32,7 @@ import { moduleShownIn } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { HiddenFeatureHint } from "@/modules/feature-modules/ui/hidden-feature-hint";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { offerSnapshots } from "@/modules/flowlets/ui/flowlet-snapshot-offer";
 
 type Tab = "share" | "web";
 export type SharePublication = {
@@ -199,7 +200,7 @@ function SharePanel({
     const signal = begin();
     if (!signal) return;
     try {
-      await act({
+      const done = await act({
         action: "page.publish",
         pageId,
         ...(again
@@ -221,6 +222,8 @@ function SharePanel({
             }
           : { enabled: false }),
       });
+      // Its Flowlets show visitors a still picture, once someone took it (#1318).
+      if (again && done !== null) offerSnapshots(pageId).catch(console.error);
     } catch (cause) {
       if (!signal.aborted) onError(publishingError(cause, page?.public_token ?? ""));
     } finally {

@@ -153,9 +153,11 @@ async function customHostState(host: string): Promise<HostState> {
 }
 // Requests that get no policy: API answers, build files, icons and fonts;
 // the shipped
-// draw.io (/drawio/, #454) brings its own (modules/drawio/drawio-bundle.ts).
+// draw.io (/drawio/, #454) brings its own (modules/drawio/drawio-bundle.ts), and so
+// does the display in a browser (/display, modules/displays/web/page.ts), whose
+// script old television browsers load without a nonce.
 const POLICY_EXCLUDED =
-  /^\/(api\/(?!docs\/?$)|assets\/|drawio\/|ext\/|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
+  /^\/(api\/(?!docs\/?$)|assets\/|drawio\/|display$|display\/|ext\/|fonts\/|icons\/|sw\.js$|fonts\.css$|manifest\.webmanifest$|icon\.svg$|favicon\.ico$)/;
 const servedOverHttps = (request: Request) =>
   upgradeInsecureRequests({ forwardedProto: request.headers.get("x-forwarded-proto"), requestProtocol: new URL(request.url).protocol });
 // The running build (modules/offline/offline-assets-server.ts) in

@@ -1,0 +1,150 @@
+/* Displays (#1473): the list and the editor in Settings → Instance →
+   Displays (modules/settings/ui/admin/displays.tsx, …/displays/*), on the
+   building blocks of the settings. */
+.display-code {
+  font-family: var(--font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.display-code::placeholder {
+  color: var(--muted);
+}
+/* The code a laptop enters (modules/displays/ui/share-screen.tsx). */
+.share-screen-code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xl);
+  letter-spacing: 0.12em;
+  text-align: center;
+}
+.display-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.display-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) 22px;
+}
+.display-list li {
+  border-top: 1px solid var(--border);
+}
+.display-list li > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--secondary);
+}
+.display-list-text {
+  display: grid;
+  flex: 1 1 240px;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.display-list-text strong {
+  font-weight: 550;
+}
+.display-list-text small {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.display-list-side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+/* One item of a playlist: its name, then its tools in one line. */
+.display-item {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.display-item-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.display-item-text strong {
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.display-item-text small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.display-item-tools {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: var(--space-1);
+}
+.display-item-tools .number-field {
+  margin-right: auto;
+}
+.display-item-tools .number-field {
+  width: 120px;
+}
+.display-item > .display-add {
+  grid-column: 1 / -1;
+}
+/* The weekday toggles are labels: without the global label margin. */
+.display-window .sla-day {
+  margin: 0;
+}
+.display-add {
+  justify-self: start;
+}
+.display-window,
+.display-window-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.display-window-times input {
+  width: auto;
+}
+.display-window-times small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.display-targets {
+  display: grid;
+  gap: var(--space-2);
+  max-height: 320px;
+  overflow-y: auto;
+}
+.display-welcome-picture {
+  max-width: 120px;
+  max-height: 72px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+}
+.display-choices label {
+  margin: 0;
+}
+@media (max-width: 700px) {
+  .display-list li {
+    flex-wrap: wrap;
+    padding-inline: var(--space-4);
+  }
+  .display-list-side {
+    flex: 1 0 100%;
+    justify-content: flex-start;
+    padding-left: 32px;
+  }
+  .display-list-side .button {
+    min-height: var(--control-touch);
+    margin-left: auto;
+  }
+  .display-item-tools .icon-button {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}

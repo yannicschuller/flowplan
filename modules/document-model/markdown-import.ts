@@ -2,6 +2,7 @@ import { withLookups, type Awaitable } from "@/modules/shared/resolve-ahead";
 import { parseDocument, DomUtils } from "htmlparser2";
 import type { ChildNode, Element } from "domhandler";
 import { cleanHtml } from "@/modules/document-model/document-server";
+import { shallowHtml } from "@/modules/shared/html-nesting";
 import { markdownToRawHtml, type MarkdownImportOptions } from "./markdown-html";
 import { withToggleIds } from "@/modules/document-model/block-ids";
 
@@ -71,7 +72,7 @@ export function blockMarkers(html: string) {
   if (!html.includes("^")) return html;
   // Escaped carets (rendered as an entity by modules/import-export/markdown-html.ts) are kept
   // out of the marker search.
-  const doc = parseDocument(html.replaceAll("&#94;", ESCAPED_CARET), { decodeEntities: true });
+  const doc = parseDocument(shallowHtml(html.replaceAll("&#94;", ESCAPED_CARET)), { decodeEntities: true });
   const handled = new Set<Element>();
   // List items: the marker at the end of the item's own line.
   for (const li of DomUtils.findAll((el) => el.name === "li", doc.children)) {

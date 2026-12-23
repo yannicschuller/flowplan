@@ -26,7 +26,7 @@ import { parseSubspaceHash } from "@/modules/workspaces/subspace-tree";
 import { loadCatalog } from "@/modules/templates/template-catalog-client";
 import { parseChatHash } from "@/modules/chat/chat-client";
 import { parseMailHash, samePlace } from "@/modules/shared/mail-app-route";
-import { parseMeetingHash, parseMeetingJoinHash } from "@/modules/calls/meeting-rules";
+import { parseMeetingHash, parseMeetingJoinHash } from "@/modules/shared/meeting-rules";
 import { CATALOG_LOCALE } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { isPhoneLayout } from "@/modules/ui/phone-media";

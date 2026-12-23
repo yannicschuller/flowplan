@@ -26,6 +26,9 @@ import { Route as ApiDocsRouteImport } from './routes/api.docs'
 import { Route as FormsTokenRouteImport } from './routes/forms.$token'
 import { Route as MailOauthRouteImport } from './routes/mail.oauth'
 import { Route as MeetTokenRouteImport } from './routes/meet.$token'
+import { Route as RemoteIdRouteImport } from './routes/remote.$id'
+import { Route as ShareScreenIndexRouteImport } from './routes/share-screen.index'
+import { Route as ShareScreenCodeRouteImport } from './routes/share-screen.$code'
 import { Route as TemplatesIndexRouteImport } from './routes/templates.index'
 import { Route as TemplatesIdRouteImport } from './routes/templates.$id'
 import { Route as TicketTokenRouteImport } from './routes/ticket.$token'
@@ -135,6 +138,21 @@ const MeetTokenRoute = MeetTokenRouteImport.update({
   path: '/meet/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RemoteIdRoute = RemoteIdRouteImport.update({
+  id: '/remote/$id',
+  path: '/remote/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareScreenIndexRoute = ShareScreenIndexRouteImport.update({
+  id: '/share-screen/',
+  path: '/share-screen/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ShareScreenCodeRoute = ShareScreenCodeRouteImport.update({
+  id: '/share-screen/$code',
+  path: '/share-screen/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TemplatesIndexRoute = TemplatesIndexRouteImport.update({
   id: '/templates/',
   path: '/templates/',
@@ -221,11 +239,14 @@ export interface FileRoutesByFullPath {
   '/forms/$token': typeof FormsTokenRoute
   '/mail/oauth': typeof MailOauthRoute
   '/meet/$token': typeof MeetTokenRoute
+  '/remote/$id': typeof RemoteIdRoute
+  '/share-screen/$code': typeof ShareScreenCodeRoute
   '/templates/$id': typeof TemplatesIdRoute
   '/ticket/$token': typeof TicketTokenRoute
   '/w/$': typeof WSplatRoute
   '/w/home': typeof WHomeRoute
   '/w/inbox': typeof WInboxRoute
+  '/share-screen/': typeof ShareScreenIndexRoute
   '/templates/': typeof TemplatesIndexRoute
   '/meet/r/$token': typeof MeetRTokenRoute
   '/share/$token/$pageId': typeof ShareTokenPageIdRoute
@@ -255,11 +276,14 @@ export interface FileRoutesByTo {
   '/forms/$token': typeof FormsTokenRoute
   '/mail/oauth': typeof MailOauthRoute
   '/meet/$token': typeof MeetTokenRoute
+  '/remote/$id': typeof RemoteIdRoute
+  '/share-screen/$code': typeof ShareScreenCodeRoute
   '/templates/$id': typeof TemplatesIdRoute
   '/ticket/$token': typeof TicketTokenRoute
   '/w/$': typeof WSplatRoute
   '/w/home': typeof WHomeRoute
   '/w/inbox': typeof WInboxRoute
+  '/share-screen': typeof ShareScreenIndexRoute
   '/templates': typeof TemplatesIndexRoute
   '/meet/r/$token': typeof MeetRTokenRoute
   '/share/$token/$pageId': typeof ShareTokenPageIdRoute
@@ -290,11 +314,14 @@ export interface FileRoutesById {
   '/forms/$token': typeof FormsTokenRoute
   '/mail/oauth': typeof MailOauthRoute
   '/meet/$token': typeof MeetTokenRoute
+  '/remote/$id': typeof RemoteIdRoute
+  '/share-screen/$code': typeof ShareScreenCodeRoute
   '/templates/$id': typeof TemplatesIdRoute
   '/ticket/$token': typeof TicketTokenRoute
   '/w/$': typeof WSplatRoute
   '/w/home': typeof WHomeRoute
   '/w/inbox': typeof WInboxRoute
+  '/share-screen/': typeof ShareScreenIndexRoute
   '/templates/': typeof TemplatesIndexRoute
   '/meet/r/$token': typeof MeetRTokenRoute
   '/share/$token/$pageId': typeof ShareTokenPageIdRoute
@@ -326,11 +353,14 @@ export interface FileRouteTypes {
     | '/forms/$token'
     | '/mail/oauth'
     | '/meet/$token'
+    | '/remote/$id'
+    | '/share-screen/$code'
     | '/templates/$id'
     | '/ticket/$token'
     | '/w/$'
     | '/w/home'
     | '/w/inbox'
+    | '/share-screen/'
     | '/templates/'
     | '/meet/r/$token'
     | '/share/$token/$pageId'
@@ -360,11 +390,14 @@ export interface FileRouteTypes {
     | '/forms/$token'
     | '/mail/oauth'
     | '/meet/$token'
+    | '/remote/$id'
+    | '/share-screen/$code'
     | '/templates/$id'
     | '/ticket/$token'
     | '/w/$'
     | '/w/home'
     | '/w/inbox'
+    | '/share-screen'
     | '/templates'
     | '/meet/r/$token'
     | '/share/$token/$pageId'
@@ -394,11 +427,14 @@ export interface FileRouteTypes {
     | '/forms/$token'
     | '/mail/oauth'
     | '/meet/$token'
+    | '/remote/$id'
+    | '/share-screen/$code'
     | '/templates/$id'
     | '/ticket/$token'
     | '/w/$'
     | '/w/home'
     | '/w/inbox'
+    | '/share-screen/'
     | '/templates/'
     | '/meet/r/$token'
     | '/share/$token/$pageId'
@@ -429,11 +465,14 @@ export interface RootRouteChildren {
   FormsTokenRoute: typeof FormsTokenRoute
   MailOauthRoute: typeof MailOauthRoute
   MeetTokenRoute: typeof MeetTokenRoute
+  RemoteIdRoute: typeof RemoteIdRoute
+  ShareScreenCodeRoute: typeof ShareScreenCodeRoute
   TemplatesIdRoute: typeof TemplatesIdRoute
   TicketTokenRoute: typeof TicketTokenRoute
   WSplatRoute: typeof WSplatRoute
   WHomeRoute: typeof WHomeRoute
   WInboxRoute: typeof WInboxRoute
+  ShareScreenIndexRoute: typeof ShareScreenIndexRoute
   TemplatesIndexRoute: typeof TemplatesIndexRoute
   MeetRTokenRoute: typeof MeetRTokenRoute
   ShareTokenPageIdRoute: typeof ShareTokenPageIdRoute
@@ -579,6 +618,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MeetTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/remote/$id': {
+      id: '/remote/$id'
+      path: '/remote/$id'
+      fullPath: '/remote/$id'
+      preLoaderRoute: typeof RemoteIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share-screen/': {
+      id: '/share-screen/'
+      path: '/share-screen'
+      fullPath: '/share-screen/'
+      preLoaderRoute: typeof ShareScreenIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/share-screen/$code': {
+      id: '/share-screen/$code'
+      path: '/share-screen/$code'
+      fullPath: '/share-screen/$code'
+      preLoaderRoute: typeof ShareScreenCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/templates/': {
       id: '/templates/'
       path: '/templates'
@@ -693,11 +753,14 @@ const rootRouteChildren: RootRouteChildren = {
   FormsTokenRoute: FormsTokenRoute,
   MailOauthRoute: MailOauthRoute,
   MeetTokenRoute: MeetTokenRoute,
+  RemoteIdRoute: RemoteIdRoute,
+  ShareScreenCodeRoute: ShareScreenCodeRoute,
   TemplatesIdRoute: TemplatesIdRoute,
   TicketTokenRoute: TicketTokenRoute,
   WSplatRoute: WSplatRoute,
   WHomeRoute: WHomeRoute,
   WInboxRoute: WInboxRoute,
+  ShareScreenIndexRoute: ShareScreenIndexRoute,
   TemplatesIndexRoute: TemplatesIndexRoute,
   MeetRTokenRoute: MeetRTokenRoute,
   ShareTokenPageIdRoute: ShareTokenPageIdRoute,

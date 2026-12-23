@@ -1,6 +1,6 @@
 "use client";
 import type { JsonValue } from "@/modules/shared/json-value";
-import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import { LocaleProvider, useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { mountConsentEmbeds } from "@/modules/editor-kit/ui/consent-embed";
 import { useRef } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -197,10 +197,9 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
     if (!/^[0-9a-f-]{36}$/i.test(id)) return [];
     const board = createRoot(el);
     board.render(
-      <WhiteboardEmbedView
-        pageId={id}
-        height={Number(el.getAttribute("data-whiteboard-height")) || 360}
-      />,
+      <LocaleProvider locale={locale}>
+        <WhiteboardEmbedView pageId={id} height={Number(el.getAttribute("data-whiteboard-height")) || 360} />
+      </LocaleProvider>,
     );
     return [board];
   });
@@ -262,7 +261,10 @@ function decorateDocument(root: HTMLElement, { captionNumbers, linkPages, shareT
       editable: false,
       shareToken,
       pageId,
+      rowId,
+      blockId: () => element.dataset.blockId || "",
       title: () => title,
+      block: () => element.dataset.blockId,
     }),
   );
   // Workflow buttons (#168): pressable in reading mode too, never on share links.

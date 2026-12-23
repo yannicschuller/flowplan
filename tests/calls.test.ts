@@ -317,7 +317,7 @@ test("a full call, audio only from 7, and ringing only people with access", asyn
   // Ringing: the outsider and those already in the call are left out; the
   // hook (a push, a notification – the chat and app add theirs) hears it.
   const heard: { to: string[]; by: string; context: string }[] = [];
-  const forget = store.registerCallRingHook((ring) => {
+  const forget = store.registerCallRingHook("test", (ring) => {
     heard.push({ to: ring.to, by: ring.by.name, context: `${ring.context.kind}:${ring.context.id}` });
     return undefined;
   });

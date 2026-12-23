@@ -3,11 +3,12 @@ import { z } from "zod";
 import * as HappyDom from "happy-dom/lib/PropertySymbol.js";
 import { DOMParser as SchemaParser, DOMSerializer, Node as PMNode, type Schema } from "@tiptap/pm/model";
 import { embedHosts, embedOpenUrl, embedProvider } from "./embed-providers";
-import { storedNextcloudShare } from "@/modules/nextcloud/nextcloud-links";
+import { storedNextcloudShare } from "@/modules/shared/nextcloud-links";
 import { prosemirrorJSONToYDoc, yDocToProsemirrorJSON } from "y-prosemirror";
 import * as Y from "yjs";
 import sanitize from "sanitize-html";
 import { Parser as HtmlTokenizer } from "htmlparser2";
+import { shallowHtml } from "@/modules/shared/html-nesting";
 import { documentSchema } from "./document-schema";
 import { calloutColor, calloutIcon } from "./callout-types";
 import { BLOCK_COLOR_VALUES } from "./block-colors";
@@ -129,7 +130,7 @@ function consentEmbedCards(html: string) {
   return out + html.slice(last);
 }
 export function cleanHtml(html: string, transform?: sanitize.Transformer) {
-  return sanitize(consentEmbedCards(html), {
+  return sanitize(consentEmbedCards(shallowHtml(html)), {
     allowedTags: [
       ...sanitize.defaults.allowedTags,
       "img",
@@ -213,6 +214,8 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-plugin-data",
         // A Flowlet's bindings (#1318, modules/shared/flowlet-manifest.ts).
         "data-plugin-bindings",
+        // The version it is pinned to.
+        "data-plugin-version",
         "data-workflow-button",
         "data-label",
         "data-code-wrap",

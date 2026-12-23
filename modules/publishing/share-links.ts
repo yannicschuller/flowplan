@@ -47,6 +47,17 @@ export async function listShareLinks(user: Identity, pageId: string): Promise<Sh
     .orderBy(asc(l.created_at), asc(l.token));
   return links.map((link) => ({ ...link, password: !!link.password }));
 }
+// The links in a page's own data: none for people who may not share it – a
+// reader, a read-only API token, an editing right that only a call gives.
+// They still open the page.
+export async function shareLinksFor(user: Identity, pageId: string): Promise<ShareLink[]> {
+  try {
+    return await listShareLinks(user, pageId);
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 403) return [];
+    throw e;
+  }
+}
 // Called inside the command transaction; the explicit page set never grows implicitly.
 export async function manageShareLink(
   user: Identity,

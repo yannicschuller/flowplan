@@ -1014,15 +1014,15 @@
     },
     {
       "from": "modules/scheduling/meeting-wizard.ts",
-      "to": "modules/calls/meeting-rules.ts",
+      "to": "modules/shared/meeting-rules.ts",
       "names": [
         "MEETING_LIMITS",
         "DEFAULT_REMIND"
       ]
     },
     {
-      "from": "modules/scheduling/ui/meeting-format.ts",
-      "to": "modules/calls/meeting-rules.ts",
+      "from": "modules/ui/ui/meeting-format.ts",
+      "to": "modules/shared/meeting-rules.ts",
       "names": [
         "parseMeetingHash",
         "meetingHash",
@@ -1031,7 +1031,7 @@
     },
     {
       "from": "modules/calls/meetings.ts",
-      "to": "modules/calls/meeting-rules.ts",
+      "to": "modules/shared/meeting-rules.ts",
       "names": [
         "meetingHash"
       ]
@@ -1052,14 +1052,14 @@
     },
     {
       "from": "modules/shared/time.ts",
-      "to": "modules/calls/meeting-rules.ts",
+      "to": "modules/shared/meeting-rules.ts",
       "names": [
         "MAX_DURATION_MIN"
       ]
     },
     {
       "from": "modules/scheduling/poll.ts",
-      "to": "modules/calls/meeting-rules.ts",
+      "to": "modules/shared/meeting-rules.ts",
       "names": [
         "VOTES",
         "Vote"
@@ -1342,7 +1342,10 @@
         "excludeIcsOccurrence",
         "mailOf",
         "IcsOrganizer",
-        "IcsGuest"
+        "IcsGuest",
+        "feedOccurrences",
+        "IcsExpansion",
+        "occurrencesIn"
       ]
     },
     {
@@ -4015,7 +4018,12 @@
         "EgressStarted",
         "MediaServerApi",
         "mediaServerApi",
-        "setMediaServerApi"
+        "setMediaServerApi",
+        "realApi",
+        "MediaRole",
+        "SOURCES",
+        "outside",
+        "inside"
       ]
     },
     {
@@ -5522,7 +5530,8 @@
         "MeetingScreen",
         "MeetingWizard",
         "CalendarWizard",
-        "MyTasks"
+        "MyTasks",
+        "PresentHost"
       ]
     },
     {
@@ -5676,7 +5685,7 @@
       "names": [
         "PluginInfo"
       ],
-      "to": "modules/flowlets/plugin-info.ts",
+      "to": "modules/shared/plugin-info.ts",
       "from": "modules/editor-kit/ui/plugin-block.ts"
     },
     {
@@ -5684,7 +5693,7 @@
         "nextcloudAllowPrivate",
         "checkedNextcloudServers"
       ],
-      "to": "modules/nextcloud/nextcloud-servers.ts",
+      "to": "modules/instance/nextcloud-servers.ts",
       "from": "modules/nextcloud/nextcloud.ts"
     },
     {
@@ -5817,6 +5826,68 @@
       ],
       "importers": [
         "modules/calls/device-captions.ts"
+      ]
+    },
+    {
+      "from": "modules/auth/security-events.ts",
+      "to": "modules/platform/security-recorder.ts",
+      "names": [
+        "limitKey"
+      ]
+    },
+    {
+      "from": "modules/scheduling/freebusy.ts",
+      "to": "modules/shared/date-values.ts",
+      "names": [
+        "dayRange"
+      ]
+    },
+    {
+      "from": "modules/marketplace/flowlet-marketplace.ts",
+      "to": "modules/flowlets/flowlet-blocked.ts",
+      "names": [
+        "BLOCKED_KEY",
+        "blockedPackages",
+        "blockPackageOf"
+      ]
+    },
+    {
+      "from": "modules/flowlets/flowlet-actions.ts",
+      "to": "modules/workflows/flowlet-events.ts",
+      "names": [
+        "emitFlowletEvent",
+        "EVENTS_PER_MINUTE",
+        "EVENT_BYTES"
+      ]
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-snapshots.ts",
+      "to": "modules/flowlets/ui/flowlet-snapshot-offer.ts",
+      "names": [
+        "openSnapshotDialog",
+        "offerSnapshots"
+      ]
+    },
+    {
+      "from": "modules/displays/render/records.ts",
+      "to": "modules/displays/render/record-name.ts",
+      "names": [
+        "recordName"
+      ]
+    },
+    {
+      "from": "modules/displays/render/records.ts",
+      "to": "modules/displays/render/announcements.ts",
+      "names": [
+        "announcements"
+      ]
+    },
+    {
+      "from": "modules/ui/app-biometric.ts",
+      "to": "modules/shared/native-app-types.ts",
+      "names": [
+        "DesktopTouchId",
+        "DesktopAnswer"
       ]
     }
   ],

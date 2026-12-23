@@ -20,7 +20,7 @@ import type { LegalLinks } from "@/modules/platform/legal-links";
 import { GITHUB_URL } from "@/modules/instance/about";
 import { AppProfilesLink } from "./app-profiles-link";
 import { startAppSignIn } from "@/modules/auth/app-sign-in";
-import { appDeviceKey, desktopOnMac, desktopPasskeySignIn } from "@/modules/ui/native-app";
+import { appDeviceKey, desktopOnMac, desktopPasskeySignIn, markSignedIn } from "@/modules/ui/native-app";
 import { AuthLayout } from "./auth-layout";
 import { AuthFooter } from "./auth-screen";
 import {
@@ -276,6 +276,7 @@ export default function Login({
     // joins the workspace (app/page.tsx) – after signing in as after signing up.
     const join = joinWorkspace ? query.get("join") : null;
     history.replaceState(null, "", invite ? `/?invite=${encodeURIComponent(invite)}${path.slice(1)}` : join ? `/?join=${encodeURIComponent(join)}${path.slice(1)}` : path);
+    markSignedIn();
     location.reload();
   };
   const run = (key: string, action: () => Promise<void>) => {

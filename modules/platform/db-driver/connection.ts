@@ -4,6 +4,9 @@ import { isDataStepsNotRegistered } from "../data-steps-provider";
 import { createPostgresDb, postgresConnectionOptions, postgresPrepare, postgresTimeouts } from "./postgres";
 import type { Db, Row } from "./types";
 import { driverError } from "./dialect";
+import { poolSize } from "./pool-stats";
+
+export { poolSize, poolStats } from "./pool-stats";
 
 const holder: typeof globalThis & { flowplanAsyncDb?: Db; flowplanDbEpoch?: number } = globalThis;
 export function getDatabase(createSqliteDb: () => Db): Db {
@@ -24,10 +27,6 @@ export function getDatabase(createSqliteDb: () => Db): Db {
       : createSqliteDb(),
   ));
 }
-// Connections per process (FLOWPLAN_PG_POOL, default 10). With several
-// instances: instances × pool (+1 each for the leader election in cluster
-// mode) must stay below the server's max_connections.
-export const poolSize = () => Math.max(1, Math.min(500, Number(process.env.FLOWPLAN_PG_POOL) || 10));
 // Shown in pg_stat_activity: which instance holds a connection.
 const applicationName = () => `flowplan${process.env.FLOWPLAN_INSTANCE_ID ? `:${process.env.FLOWPLAN_INSTANCE_ID}` : ""}`;
 
@@ -138,13 +137,4 @@ export async function closeDatabase() {
   const current = holder.flowplanAsyncDb;
   holder.flowplanAsyncDb = undefined;
   await current?.close();
-}
-
-// The Postgres pool of this process, for the system view and the heartbeat
-// (null on SQLite or before the first use).
-export function poolStats(): { size: number; total: number; idle: number; waiting: number } | null {
-  const current: (Db & { pool?: { totalCount: number; idleCount: number; waitingCount: number } }) | undefined = holder.flowplanAsyncDb;
-  const pool = current?.pool;
-  if (!pool) return null;
-  return { size: poolSize(), total: pool.totalCount, idle: pool.idleCount, waiting: pool.waitingCount };
 }

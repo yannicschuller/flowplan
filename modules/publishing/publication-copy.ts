@@ -1,4 +1,5 @@
 import { ct } from "@/modules/platform/content-locale";
+import { withoutFlowletData } from "@/modules/document-model/flowlet-copy";
 import { embedPageId } from "@/modules/document-model/page-embed";
 import { copyFileSync, mkdirSync, unlinkSync } from "node:fs";
 import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
@@ -19,7 +20,7 @@ import { requireMember, spaceRole } from "@/modules/workspaces/permissions";
 import { publicFile, publicTree } from "./publication";
 import { publicField } from "@/modules/record-access/public-fields";
 import { publicHiddenFieldIds } from "@/modules/record-access/field-access";
-import { cleanHtmlAsync, storedDocument } from "@/modules/document-model/document-server";
+import { cleanHtml, cleanHtmlAsync, storedDocument } from "@/modules/document-model/document-server";
 import { ensureRowDocument } from "@/modules/document-model/row-document";
 import { createPage } from "@/modules/workspaces/seed";
 import { imageFileId } from "@/modules/ui/page-appearance";
@@ -154,8 +155,8 @@ export async function copyPublication(user: Identity, input: { token?: string; w
     const copied = await copyFile(url);
     return copied ? viewSource(copied, splitViewSource(url).view, "#") : copied;
   };
-  const rewriteHtml = (html: string) =>
-    cleanHtmlAsync(html, async (tagName, attribs) => {
+  const rewriteHtml = async (html: string) =>
+    await cleanHtmlAsync(await withoutFlowletData(cleanHtml(html)), async (tagName, attribs) => {
       const attrs = { ...attribs };
       // Linked database blocks point at sources the visitor cannot read.
       if (attrs["data-linked-database"]) {

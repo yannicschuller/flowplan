@@ -36,7 +36,7 @@ Read everything, then choose **3–5 highlights**: what most people will notice 
 
 ## 4. Write it
 
-Discord Markdown: `#`/`##` headings, `**bold**`, `-` bullets, `> ` quotes, emoji sparingly as section markers. Links in `<…>` so Discord doesn't unfurl previews (except one main link that should preview, if anhdd-kuro wants it). Keep each message **under 2,000 characters** (Discord's limit); if it's longer, split into numbered parts (`1/2`, `2/2`) at a section boundary and say so.
+Discord Markdown: `#`/`##` headings, `**bold**`, `-` bullets, `> ` quotes, emoji sparingly as section markers. Links in `<…>` so Discord doesn't unfurl previews (except one main link that should preview, if anhdd-kuro wants it). Keep each message **under 2,000 characters** (Discord's limit); if it's longer, split it into several messages at a section boundary and say so. Only the first message carries the title (`# 🚀 Flowplan … is out!`); every further one starts straight with its section heading, without the title repeated, without a "part 2" line and without numbers like `2/2` in the text.
 
 No dashes as punctuation ("–", "—", " - " between clauses): use a comma, colon or full stop instead.
 
@@ -50,7 +50,7 @@ Template (adapt freely):
 <one or two sentences: the theme of this release>
 
 ## ✨ Highlights
-- **<Feature>** – <what you can do now, one line>
+- **<Feature>:** <what you can do now, one line>
 - …
 
 ## 🛠️ Also new & improved
@@ -77,7 +77,7 @@ Optional extras on request: a one-line teaser for #general, a short version (≤
 
 ## 5. Deliver
 
-1. Show the English text, then the German text, each in its own code block (so anhdd-kuro can copy it with formatting intact), with the character count under each.
+1. Show the English text, then the German text, each message in its own code block (so anhdd-kuro can copy it with formatting intact), with the character count under each. Which message comes first is said outside the code blocks.
 2. Below, in German, list in 2–4 lines which highlights you chose and why, and anything you left out or weren't sure about.
 3. Also save both versions to the scratchpad (`announce-<product>-<version>.md`) and give the full path.
 4. Offer: shorter version, different highlights, other tone. Don't post anything.

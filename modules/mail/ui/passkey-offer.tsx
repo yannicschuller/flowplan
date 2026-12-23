@@ -8,7 +8,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { Fingerprint, X } from "@phosphor-icons/react";
 import { declinePasskeyOffer, passkeyHintWanted, passkeyOfferDeclined, passkeyOfferWanted, platformKind, platformPasskeyPossible } from "@/modules/mail/mail-app/passkey-offer";
-import { nativeApp } from "@/modules/ui/native-app";
+import { desktopOnMac, nativeApp } from "@/modules/ui/native-app";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { showToast } from "@/modules/ui/ui/toast";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
@@ -28,14 +28,15 @@ function storage(): Storage | null {
 // once per page: it does not change while the page is open). Not in the
 // iPhone/Android app: its web view has no WebAuthn of its own (the app
 // hands passkey sign-ins to the system's sheet, which gives the page no PRF
-// output). The desktop app answers through Electron: Windows Hello, Touch ID
-// only in a build entitled for it, otherwise no.
+// output). The desktop app on Windows answers through Electron (Windows
+// Hello); on a Mac its passkeys give no PRF output either, and the app has
+// Touch ID of its own (modules/ui/app-biometric.ts).
 let possible: Promise<boolean> | null = null;
 let possibleAnswer = false;
 function subscribePlatformPasskey(changed: () => void) {
   let live = true;
   possible ??=
-    typeof window === "undefined" || nativeApp() || /\bFlowplanMobile\//.test(navigator.userAgent)
+    typeof window === "undefined" || nativeApp() || desktopOnMac() || /\bFlowplanMobile\//.test(navigator.userAgent)
       ? Promise.resolve(false)
       : platformPasskeyPossible(window.PublicKeyCredential);
   possible

@@ -7,11 +7,14 @@
 // the "write:block" permission, database queries a granted database and a
 // signed-in reader (never on published pages).
 import { z } from "zod";
+import { newBlockId, validBlockId } from "@/modules/document-model/block-ids";
 import { PluginBlock } from "@/modules/document-model/plugin-node";
 import { onEditableChange, nodeViewStopsEvent } from "./editor-editable";
 import { cn } from "@/modules/ui/cn";
 import { mountFlowlet } from "@/modules/flowlets/ui/flowlet-block";
-import { pluginInfo, type PluginInfo } from "@/modules/flowlets/plugin-info";
+import { FLOWLETS_CHANGED } from "@/modules/ui/ui/flowlet-editor-open";
+import { pluginInfo, type PluginInfo } from "@/modules/shared/plugin-info";
+import type { FlowletSurface } from "@/modules/shared/flowlet-manifest";
 import { tr, PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { checkEditorResponse, editorFailure } from "./editor-refusal";
 import {
@@ -27,6 +30,14 @@ import {
   trustedSource,
   type HostMessage,
 } from "@/modules/shared/plugin-protocol";
+// Whether a block may be chosen for a place (#1318, `surfaces` of a
+// Flowlet's block). One that says nothing is for pages and the start page.
+export const fitsSurface = (block: PluginInfo["blocks"][number], surface: FlowletSurface) => (block.surfaces || ["page", "home"]).includes(surface);
+// The Flowlet blocks a page may choose from for a place.
+export async function surfaceBlocks(pageId: string, surface: FlowletSurface) {
+  return (await pagePlugins(pageId)).flatMap((plugin) => (plugin.kind === "bundle" ? plugin.blocks.filter((block) => fitsSurface(block, surface)).map((block) => ({ plugin, block })) : []));
+}
+
 // The plugins of a page's workspace, fetched once per page for a minute.
 const pageCache = new Map<string, { at: number; list: Promise<PluginInfo[]> }>();
 export function forgetPagePlugins(pageId: string) {
@@ -70,6 +81,20 @@ export function homePlugins(workspaceId: string): Promise<PluginInfo[]> {
   homeCache.set(workspaceId, { at: Date.now(), list });
   return list;
 }
+// The version a block is pinned to (modules/marketplace/plugins.ts pinnedFlowlet); null when
+// it is gone or nobody approved it: the block then shows the active one.
+async function pinnedPlugin(active: PluginInfo, version: string, pageId: string, blockType: string): Promise<PluginInfo | null> {
+  if (active.hash === version) return active;
+  try {
+    const params = new URLSearchParams({ plugin: active.id, version, page: pageId });
+    const response = await fetch(`/api/flowlets/pinned?${params}`, { cache: "no-store" });
+    if (!response.ok) return null;
+    const { plugin } = z.object({ plugin: pluginInfo.nullable() }).parse(await response.json());
+    return plugin?.blocks.some((b) => b.type === blockType) ? { ...plugin, canEdit: active.canEdit } : null;
+  } catch {
+    return null;
+  }
+}
 async function sharedPlugin(token: string, pluginId: string): Promise<PluginInfo | null> {
   let data: unknown;
   try {
@@ -90,14 +115,23 @@ type MountOptions = {
   // A Flowlet's bindings (JSON, modules/shared/flowlet-manifest.ts).
   bindings?: string;
   onBindings?: (bindings: string) => void;
+  // The version a Flowlet's block is pinned to (SHA-256), empty: the active.
+  version?: string;
+  onVersion?: (version: string) => void;
   // Editors in an editable document; everyone else reads.
   editable: boolean;
   // In the app: the page the block is on. On published pages: the link token.
   pageId?: string;
+  // The record whose document it is, and the block's id there (`assign`: a
+  // new one for a block of written or imported content without).
+  rowId?: string;
+  blockId?: (assign?: boolean) => string;
   shareToken?: string;
   title?: () => string;
   selection?: () => string;
   onData?: (data: string, text: string) => void;
+  // The block's id in its document (a Flowlet's live messages, #1318).
+  block?: () => string | null | undefined;
 };
 
 // A host message without its envelope (protocol and nonce are added).
@@ -116,6 +150,7 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
   let listener: ((event: MessageEvent) => void) | null = null;
   // A Flowlet's own handle (modules/flowlets/ui/flowlet-block.ts).
   let flowlet: ReturnType<typeof mountFlowlet> | null = null;
+  let unlisten = () => {};
   // A fresh nonce per frame; the plugin learns it from "init".
   const nonce = createNonce();
   element.classList.add("plugin-block");
@@ -140,7 +175,8 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
         : null;
     if (destroyed) return;
     const block = plugin?.blocks.find((b) => b.type === options.blockType);
-    if (!plugin || !block) {
+    // A pinned version may still have a block the active one dropped.
+    if (!plugin || (!block && !(plugin.kind === "bundle" && options.version))) {
       note(
         options.shareToken
           ? tr("Diese Erweiterung wird auf veröffentlichten Seiten nicht gezeigt.", "This extension is not shown on published pages.")
@@ -149,21 +185,44 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
       return;
     }
     if (plugin.kind === "bundle") {
+      let round = 0;
+      const start = async (active: PluginInfo) => {
+        const mine = ++round;
+        const pinned = options.version && options.pageId ? await pinnedPlugin(active, options.version, options.pageId, options.blockType) : null;
+        if (destroyed || mine !== round) return;
+        flowlet?.destroy();
+        if (!pinned && !active.blocks.some((b) => b.type === options.blockType)) {
+          flowlet = null;
+          return note(tr("Diese Erweiterung ist nicht verfügbar.", "This extension is not available."));
+        }
+        flowlet = mountFlowlet(element, {
+          ...options,
+          plugin: pinned || active,
+          pinned: pinned ? options.version : undefined,
+          notice: options.version && !pinned ? tr("Die angeheftete Version gibt es nicht mehr oder sie ist nicht freigegeben. Hier läuft die aktive Version.", "The pinned version is gone or not approved. The active version runs here.") : undefined,
+          data,
+          bindings: options.bindings || "",
+          reload: remount,
+          onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)),
+        });
+      };
       const remount = () => {
         if (!options.pageId) return;
         forgetPagePlugins(options.pageId);
-        flowlet?.destroy();
-        flowlet = null;
-        pagePlugins(options.pageId).then((list) => {
-          const next = list.find((p) => p.id === plugin.id);
-          if (!destroyed && next) flowlet = mountFlowlet(element, { ...options, plugin: next, data, bindings: options.bindings || "", reload: remount, onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)) });
+        pagePlugins(options.pageId).then(async (list) => {
+          const current = list.find((p) => p.id === plugin.id);
+          if (!destroyed && current) await start(current);
         }).catch(() => {
           if (!destroyed) note(tr("Diese Erweiterung ist nicht verfügbar.", "This extension is not available."));
         });
       };
-      flowlet = mountFlowlet(element, { ...options, plugin, data, bindings: options.bindings || "", reload: remount, onBindings: (b) => ((options.bindings = b), options.onBindings?.(b)) });
+      // Published or activated in this tab (modules/flowlets/ui/flowlet-editor.tsx).
+      window.addEventListener(FLOWLETS_CHANGED, remount);
+      unlisten = () => window.removeEventListener(FLOWLETS_CHANGED, remount);
+      await start(plugin);
       return;
     }
+    if (!block) return;
     const readOnly = !options.editable;
     const isPublic = !!options.shareToken;
     const post = (message: Outgoing) =>
@@ -280,6 +339,7 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
     destroy() {
       destroyed = true;
       frame = null;
+      unlisten();
       flowlet?.destroy();
       if (listener) window.removeEventListener("message", listener);
       element.replaceChildren();
@@ -288,12 +348,12 @@ export function mountPluginBlock(element: HTMLElement, options: MountOptions) {
 }
 
 // The editor's node view: changes from the frame become attribute updates.
-export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () => string }>({
+export const PluginBlockView = PluginBlock.extend<{ pageId: string; rowId?: string; title: () => string }>({
   addOptions() {
     return { pageId: "", title: () => "" };
   },
   addNodeView() {
-    const { pageId, title } = this.options;
+    const { pageId, rowId, title } = this.options;
     return ({ node, editor, getPos }) => {
       let current = node;
       const dom = document.createElement("div");
@@ -306,9 +366,21 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
           label: current.attrs.label,
           data: current.attrs.data,
           bindings: current.attrs.bindings,
+          version: current.attrs.version,
           editable: editor.isEditable,
           pageId,
+          rowId,
+          blockId: (assign) => {
+            const own = validBlockId(current.attrs.blockId);
+            if (own || !assign) return own || "";
+            const pos = getPos();
+            if (pos === undefined || !editor.isEditable || editor.state.doc.nodeAt(pos)?.type.name !== "pluginBlock") return "";
+            const id = newBlockId();
+            editor.view.dispatch(editor.state.tr.setNodeAttribute(pos, "blockId", id).setMeta("addToHistory", false));
+            return id;
+          },
           title,
+          block: () => current.attrs.blockId,
           selection: () => {
             const { from, to } = editor.state.selection;
             return editor.state.doc.textBetween(from, to, " ").slice(0, 5000);
@@ -327,6 +399,17 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
             if (at?.type.name !== "pluginBlock") return;
             editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, bindings }));
           },
+          onVersion: (version) => {
+            const pos = getPos();
+            if (pos === undefined || !editor.isEditable) return;
+            const at = editor.state.doc.nodeAt(pos);
+            if (at?.type.name !== "pluginBlock") return;
+            // The same choice again: no change to the document, the block starts again.
+            if (at.attrs.version === version) {
+              handle.destroy();
+              handle = mount();
+            } else editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...at.attrs, version }));
+          },
         });
       let handle = mount();
       // Reading mode on or off: the block starts again, read-only or not (issue #67).
@@ -341,7 +424,7 @@ export const PluginBlockView = PluginBlock.extend<{ pageId: string; title: () =>
             return false;
           if (next.attrs.data !== current.attrs.data) handle.update(next.attrs.data);
           // Bindings changed elsewhere (another editor, undo): the block starts again.
-          const rebind = next.attrs.bindings !== current.attrs.bindings;
+          const rebind = next.attrs.bindings !== current.attrs.bindings || next.attrs.version !== current.attrs.version;
           current = next;
           if (rebind) {
             handle.destroy();

@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Desktop-App unter Windows und Linux: Die obere Leiste ist jetzt die Titelleiste des Fensters. Minimieren, Maximieren und Schließen sitzen rechts darin, die zusätzliche Leiste des Systems mit Symbol und Titel entfällt (ab Desktop-App 1.5.2, abschaltbar in ihren Einstellungen).",
-  "en": "Desktop app on Windows and Linux: the top bar is now the window's title bar. Minimise, maximise and close sit at its right, and the system's extra bar with icon and title is gone (from desktop app 1.5.2 on, can be switched off in its settings).",
-  "issues": [1374]
-}
