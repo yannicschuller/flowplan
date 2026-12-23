@@ -22,7 +22,7 @@ const SUPPORTED = { destructuring: true };
 
 export async function displayFiles() {
   const bundle = async (entry, more = {}) => {
-    const { outputFiles } = await build({ entryPoints: [join(client, entry)], bundle: true, minify: true, format: "iife", target: TARGET, supported: SUPPORTED, legalComments: "none", charset: "utf8", write: false, absWorkingDir: root, logLevel: "error", ...more });
+    const { outputFiles } = await build({ entryPoints: [join(client, entry)], bundle: true, minify: true, alias: { "@": root }, format: "iife", target: TARGET, supported: SUPPORTED, legalComments: "none", charset: "utf8", write: false, absWorkingDir: root, logLevel: "error", ...more });
     return outputFiles[0].text;
   };
   const files = { "display.js": await bundle("main.ts"), "display.css": await bundle("display.css"), "sw.js": await bundle("sw.ts") };
