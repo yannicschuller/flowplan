@@ -54,6 +54,7 @@ test("the interface: Large and Extra large enlarge its type scale, on phones by 
   const css = size.textSizeCss("x-large");
   assert.match(css, /@media screen\{html:root:root:root\{--ui-text-scale:1\.25;--text-xs:13\.8px;--text-sm:15px;--text-md:16\.3px;--text-base:17\.5px;--text-lg:20px;--text-xl:25px;/);
   assert.match(css, /\(pointer: coarse\)[^{]*\{html:root:root:root\{--ui-text-scale:1\.125;--text-xs:15\.8px;--text-sm:15\.8px;--text-md:16\.9px;/);
+  assert.match(css, /--sidebar-width:clamp\(225px,22vw,296px\)/, "the sidebar has room for the larger names");
   // The contents of boards and notebooks keep their sizes.
   assert.match(css, /foreignObject\{--text-xs:11px;--text-sm:12px;--text-md:13px;--text-base:14px;--text-lg:16px;--text-xl:20px\}/);
   // From the sizes of the theme in use.

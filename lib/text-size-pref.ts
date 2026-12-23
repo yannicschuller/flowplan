@@ -66,12 +66,15 @@ function interfaceCss(factor: number, type: InterfaceType): string {
       .join(";");
   const beside = (by: number) => `--body-text-size:${px(base, by)};--section-title-size:${px(type.section ?? 15, by)}${type.sidebar ? `;--sidebar-text-size:${px(type.sidebar, by)}` : ""}`;
   const phone = Math.min(factor, PHONE_INTERFACE_MAX);
+  // Room for the larger names in the sidebar, as long as nobody dragged it to
+  // a width of their own (components/sidebar-resize.tsx, on the app itself).
+  const sidebar = `--sidebar-width:clamp(225px,22vw,${Math.round(246 + (factor - 1) * 200)}px)`;
   const root = "html:root:root:root";
   // What lies on a whiteboard or in a notebook is part of the page and
   // looks the same to everybody (SVG, its texts in foreignObject).
   const content = `${root} foreignObject`;
   return (
-    `@media screen{${root}{--ui-text-scale:${factor};${vars(typeScale(base), factor)};${beside(factor)}}${content}{${vars(typeScale(base), 1)}}}` +
+    `@media screen{${root}{--ui-text-scale:${factor};${vars(typeScale(base), factor)};${beside(factor)};${sidebar}}${content}{${vars(typeScale(base), 1)}}}` +
     `@media screen and ${TOUCH_PHONE_MEDIA}{${root}{--ui-text-scale:${phone};${vars(phoneTypeScale(base), phone)};${beside(phone)}}${content}{${vars(phoneTypeScale(base), 1)}}}`
   );
 }

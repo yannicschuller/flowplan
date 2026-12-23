@@ -1881,7 +1881,7 @@ a.icon-button {
 }
 .recent-card > small {
   padding: 0 13px;
-  font-size: var(--badge-text);
+  font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
 }
 .quick-section {
   margin: 35px 0;
@@ -9587,7 +9587,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     gap: 5px;
   }
   .recent-card > small {
-    font-size: var(--badge-text);
+    font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
     padding-left: 10px;
   }
 }
@@ -9846,7 +9846,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-right: 9px;
   }
   .recent-card > small {
-    font-size: var(--badge-text);
+    font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
     padding-left: 11px;
   }
   .recent-illustration {
@@ -10171,7 +10171,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-right: 9px;
   }
   .recent-card > small {
-    font-size: var(--badge-text);
+    font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
     padding-left: 11px;
   }
   .recent-illustration {
