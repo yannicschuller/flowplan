@@ -161,6 +161,7 @@ export function eventText(e: MonitoringEvent, t: T): { title: string; detail?: s
         "admin.aiQuotas": t("KI-Kontingente", "AI quotas"),
         "admin.aiRule": t("KI-Modell und -Kontingent einer Person oder Gruppe", "AI model and quota of a person or group"),
         "admin.modulesOff": t("Funktionen dieser Instanz", "Features of this instance"),
+        "admin.warnings": t("Warnungen zum Server", "Server warnings"),
         "admin.ops.alerts": t("Warnungen per Webhook", "Alerts by webhook"),
         "admin.ops.alerts.test": t("Testwarnung", "Test alert"),
         "admin.ops.maintenance": t("Wartungshinweis", "Maintenance notice"),

@@ -37,6 +37,7 @@ import { startInboundMailWorker } from "./inbound-mail";
 import { startCalendarSyncWorker } from "./calendar-sync";
 import { startRoomCalendarWorker } from "./rooms/external";
 import { startOpsWorker } from "./admin-ops";
+import { startWarningsWorker } from "./ops-warnings-server";
 import { startErrorDigestWorker } from "./error-digest";
 import { startMetricsWorker } from "./metrics-worker";
 
@@ -105,6 +106,8 @@ export async function startWorkers() {
   startRoomCalendarWorker();
   // Operations dashboard: refusal counters, daily sweep and health alerts.
   startOpsWorker();
+  // Memory, disk, CPU, errors, queues and services every minute (#1558).
+  startWarningsWorker();
   // The weekly error digest for the administrators (lib/error-digest.ts).
   startErrorDigestWorker();
   // Usage statistics: requests per minute, active people, storage per day

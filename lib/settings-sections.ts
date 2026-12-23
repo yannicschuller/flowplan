@@ -1165,6 +1165,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Warteschlangen", en: "Queues" }, anchor: "queues" },
       { title: { de: "Ereignisse", en: "Events" }, anchor: "events" },
       { title: { de: "Hintergrunddienste", en: "Background workers" }, anchor: "workers" },
+      {
+        title: { de: "Warnungen zum Server", en: "Server warnings" },
+        keywords: { de: "schwellen grenzwerte arbeitsspeicher ram speicherplatz festplatte voll cpu warteschlange s3 datenbank alarm benachrichtigung", en: "thresholds limits memory ram disk space full cpu queue s3 database alarm notification" },
+        anchor: "warnings",
+      },
       { title: { de: "Warnungen per Webhook", en: "Alerts by webhook" }, anchor: "alerts" },
       { title: { de: "Nutzungsstatistik erfassen", en: "Collect usage statistics" }, anchor: "metrics" },
     ],

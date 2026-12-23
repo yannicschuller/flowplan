@@ -9,8 +9,9 @@
 // it.
 import { formatDateValueFor } from "./date-values-for";
 import { localizedMessage } from "./i18n-errors";
-import { localeTag, type Locale } from "./i18n";
+import { localeTag, translate, type Locale } from "./i18n";
 import { notificationParams } from "./notification-display";
+import { warningLine } from "./ops-warnings";
 import type { ClockHours } from "./clock-pref";
 
 type Stored = { body: string | null; subtype?: string | null; params?: string | null };
@@ -28,5 +29,10 @@ export function dateReminderText(n: Pick<Stored, "subtype" | "params">, tag: str
 }
 
 export function notificationBody(n: Stored, locale: Locale, hours: ClockHours): string {
+  // A warning about the server (#1558): written from its numbers.
+  if (n.subtype === "server_warning") {
+    const text = warningLine(notificationParams({ params: n.params ?? null }), translate(locale), localeTag(locale));
+    if (text) return text;
+  }
   return localizedMessage(dateReminderText(n, localeTag(locale), hours) ?? (n.body || ""), locale);
 }

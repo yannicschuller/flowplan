@@ -6,6 +6,10 @@ import { securityDetail, securityRules } from "./security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "./content-report-reasons";
 
 const exact: Record<string, string> = {
+  // The proactive warnings' thresholds (#1558, lib/ops-warnings-server.ts).
+  "Beim Arbeitsspeicher muss die kritische Schwelle über der Warnschwelle liegen.": "For memory, the critical threshold must be above the warning threshold.",
+  "Beim Speicherplatz muss die kritische Schwelle unter der Warnschwelle liegen.": "For disk space, the critical threshold must be below the warning threshold.",
+  "„Kritisch, wenn voll in“ muss kürzer sein als „Warnen, wenn voll in“.": "“Critical when full within” must be shorter than “Warn when full within”.",
   // Content of displays (lib/displays/render/access.ts).
   "Ein Journal mit PIN oder eine geschützte Seite lässt sich nicht auf Displays zeigen.": "A journal with a PIN or a protected page can't be shown on displays.",
   "Dieser Inhalt lässt sich auf Displays nicht zeigen.": "This content can't be shown on displays.",
