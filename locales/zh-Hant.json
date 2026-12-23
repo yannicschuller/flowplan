@@ -7779,6 +7779,8 @@
   "folders": "資料夾",
   "Folders": "資料夾",
   "Folders are switched off here. The content stays readable.": "此處已關閉資料夾。內容仍可檢視。",
+  "Folders are switched off in this workspace.": "此工作區已關閉資料夾。",
+  "Folders are switched off on this instance.": "此執行個體已關閉資料夾。",
   "Folders become pages with the documents below them.": "資料夾會變成頁面，文件位於其下。",
   "Folders become pages with their documents below them.": "資料夾會變成頁面，其中的文件位於其下。",
   "Folders can't be saved as a template. Duplicate the folder to take its content along.": "資料夾無法儲存為範本。複製該資料夾即可帶上其內容。",

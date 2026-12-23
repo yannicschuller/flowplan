@@ -7779,6 +7779,8 @@
   "folders": "foldery",
   "Folders": "Foldery",
   "Folders are switched off here. The content stays readable.": "Foldery są tutaj wyłączone. Zawartość nadal można czytać.",
+  "Folders are switched off in this workspace.": "Foldery są wyłączone w tym obszarze roboczym.",
+  "Folders are switched off on this instance.": "Foldery są wyłączone na tej instancji.",
   "Folders become pages with the documents below them.": "Foldery stają się stronami, na których znajdują się dokumenty.",
   "Folders become pages with their documents below them.": "Foldery stają się stronami, a pod nimi znajdują się dokumenty.",
   "Folders can't be saved as a template. Duplicate the folder to take its content along.": "Folderów nie można zapisać jako szablonu. Zduplikuj folder, aby zabrać jego zawartość.",

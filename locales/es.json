@@ -7779,6 +7779,8 @@
   "folders": "carpetas",
   "Folders": "Carpetas",
   "Folders are switched off here. The content stays readable.": "Las carpetas están desactivadas aquí. El contenido se puede seguir leyendo.",
+  "Folders are switched off in this workspace.": "Las carpetas están desactivadas en este espacio de trabajo.",
+  "Folders are switched off on this instance.": "Las carpetas están desactivadas en esta instancia.",
   "Folders become pages with the documents below them.": "Las carpetas se convierten en páginas con los documentos debajo.",
   "Folders become pages with their documents below them.": "Las carpetas se convierten en páginas con sus documentos debajo.",
   "Folders can't be saved as a template. Duplicate the folder to take its content along.": "Las carpetas no se pueden guardar como plantilla. Duplica la carpeta para llevarte su contenido.",

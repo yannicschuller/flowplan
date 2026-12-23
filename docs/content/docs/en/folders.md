@@ -59,6 +59,10 @@ Deleted files are in the [trash](/pages-and-spaces#trash) and go back to their f
 
 The [Markdown export](/export) as a ZIP includes the files until it is about 60 MB large; the others are links in it. PDF, Word and e-book contain a list with links.
 
+## API and AI assistants {since=0.17.0}
+
+`GET /api/pages/{pageId}/folder?sort=name&offset=0&limit=100` lists the files of a folder and the pages below it. Upload with `POST /api/upload` and `pageId`. The commands `file.move` and `file.copy` bring files into a folder, `file.moveCheck` names the consequences first. More under [API](/api-and-webhooks); AI assistants have [MCP tools](/mcp-tools#upload-files).
+
 ## Limits {since=0.17.0}
 
 - There are no folders in [encrypted spaces](/encrypted-spaces) yet.

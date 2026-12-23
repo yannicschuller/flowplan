@@ -7779,6 +7779,8 @@
   "folders": "pastas",
   "Folders": "Pastas",
   "Folders are switched off here. The content stays readable.": "As pastas estão desativadas aqui. O conteúdo continua legível.",
+  "Folders are switched off in this workspace.": "As pastas estão desativadas neste espaço de trabalho.",
+  "Folders are switched off on this instance.": "As pastas estão desativadas nesta instância.",
   "Folders become pages with the documents below them.": "As pastas tornam-se páginas com os documentos abaixo delas.",
   "Folders become pages with their documents below them.": "As pastas tornam-se páginas com os respetivos documentos abaixo delas.",
   "Folders can't be saved as a template. Duplicate the folder to take its content along.": "As pastas não podem ser guardadas como modelo. Duplica a pasta para levar o conteúdo.",

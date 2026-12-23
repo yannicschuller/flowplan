@@ -130,6 +130,8 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     [insert, setInsert] = useState<FolderFile | null>(null),
     [drop, setDrop] = useState<{ files: DraggedFiles; targetId: string } | null>(null),
     [over, setOver] = useState<string | null>(null);
+  // With a finger a long press opens the menu instead of starting a drag.
+  const [drags] = useState(() => matchMedia("(pointer: fine)").matches);
   const { menu, setMenu, menuHandlers } = useItemMenu<FolderFile>();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -405,7 +407,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       data-folder-entry=""
       data-file-id={file.id}
       data-own-menu=""
-      draggable={canEdit && renaming !== file.id}
+      draggable={drags && canEdit && renaming !== file.id}
       onDragStart={(e) => dragStart(e, file)}
       {...menuHandlers(file)}
     >

@@ -59,6 +59,10 @@ Gelöschte Dateien liegen im [Papierkorb](/pages-and-spaces#papierkorb) und komm
 
 Der [Markdown-Export](/export) als ZIP nimmt die Dateien mit, bis er etwa 60 MB groß ist; die übrigen stehen als Links darin. PDF, Word und E-Book enthalten eine Liste mit Links.
 
+## API und KI-Assistenten {since=0.17.0}
+
+`GET /api/pages/{pageId}/folder?sort=name&offset=0&limit=100` listet die Dateien eines Ordners und die Seiten darunter. Hochgeladen wird mit `POST /api/upload` und `pageId`. Die Befehle `file.move` und `file.copy` bringen Dateien in einen Ordner, `file.moveCheck` nennt vorher die Folgen. Mehr unter [API](/api-and-webhooks); für KI-Assistenten gibt es [MCP-Werkzeuge](/mcp-tools#dateien-hochladen).
+
 ## Grenzen {since=0.17.0}
 
 - In [verschlüsselten Bereichen](/encrypted-spaces) gibt es noch keine Ordner.

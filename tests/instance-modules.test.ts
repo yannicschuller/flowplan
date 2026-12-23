@@ -121,8 +121,8 @@ test("the person's switches and the instance's: effective = on for the instance 
 });
 
 test("nothing new of a switched-off kind; their commands answer 403 with a clear message", async () => {
-  await saveInstanceSettings({ modulesOff: ["whiteboards", "notebooks", "journal", "dashboards", "workflows", "flashcards", "forms", "meetings"] });
-  for (const kind of ["whiteboard", "notebook", "journal", "dashboard", "workflow"]) {
+  await saveInstanceSettings({ modulesOff: ["whiteboards", "notebooks", "journal", "dashboards", "workflows", "folders", "flashcards", "forms", "meetings"] });
+  for (const kind of ["whiteboard", "notebook", "journal", "dashboard", "workflow", "folder"]) {
     assert.equal(await status(() => act({ action: "page.create", workspaceId: wid, spaceId: space, kind, title: kind })), 403, kind);
   }
   assert.equal(await message(() => act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "whiteboard" })), "Whiteboards sind auf dieser Instanz ausgeschaltet.");

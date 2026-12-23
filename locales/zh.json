@@ -7779,6 +7779,8 @@
   "folders": "文件夹",
   "Folders": "文件夹",
   "Folders are switched off here. The content stays readable.": "此处已关闭文件夹。内容仍可查看。",
+  "Folders are switched off in this workspace.": "此工作区已关闭文件夹。",
+  "Folders are switched off on this instance.": "此实例已关闭文件夹。",
   "Folders become pages with the documents below them.": "文件夹会变成页面，文档位于其下。",
   "Folders become pages with their documents below them.": "文件夹会变成页面，其中的文档位于其下。",
   "Folders can't be saved as a template. Duplicate the folder to take its content along.": "文件夹无法保存为模板。复制该文件夹即可带上其内容。",

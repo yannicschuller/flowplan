@@ -7779,6 +7779,8 @@
   "folders": "папки",
   "Folders": "Папки",
   "Folders are switched off here. The content stays readable.": "Папки здесь отключены. Содержимое по-прежнему можно читать.",
+  "Folders are switched off in this workspace.": "Папки отключены в этом рабочем пространстве.",
+  "Folders are switched off on this instance.": "Папки отключены на этом экземпляре.",
   "Folders become pages with the documents below them.": "Папки становятся страницами с документами под ними.",
   "Folders become pages with their documents below them.": "Папки становятся страницами, под которыми находятся их документы.",
   "Folders can't be saved as a template. Duplicate the folder to take its content along.": "Папки нельзя сохранить как шаблон. Дублируйте папку, чтобы взять с собой её содержимое.",

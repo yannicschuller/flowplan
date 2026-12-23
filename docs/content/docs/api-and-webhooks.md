@@ -6,7 +6,7 @@ keywords: API, REST, Token, Webhook, Idempotenz, n8n, Integration, eingehender C
 
 Mit persönlichen API-Tokens greifen Skripte, n8n oder Home Assistant auf Flowplan zu; Webhooks melden neue Einträge, Formularantworten und Seiten an andere Dienste.
 
-**Mehr zum Thema:** [OpenAPI und SDKs](/openapi) · [E-Mail-Eingang](/inbound-email) · [Chat-Benachrichtigungen](/chat-notifications)
+**Mehr zum Thema:** [OpenAPI und SDKs](/openapi) · [E-Mail-Eingang](/inbound-email) · [Chat-Benachrichtigungen](/chat-notifications) · [Ordner](/folders)
 
 ## API-Tokens
 
@@ -42,8 +42,6 @@ curl -sf -X POST https://flowplan.example.com/api/markdown-export \
 Statt `pageId` exportiert `spaceId` einen ganzen [Bereich](/export#einen-ganzen-bereich-exportieren) in ein ZIP: `{"spaceId":"<Bereichs-ID>","format":"zip","history":true}`.
 
 **Blocklinks:** `GET /api/pages/{pageId}/blocks/{blockId}` liefert Titel und Textanfang eines Blocks (mit `?row=` für Einträge), `GET /api/blocks?workspace=…&q=…` sucht Überschriften und Blöcke, und die Aktion `block.ids` gibt den Blöcken eines älteren Dokuments ihre Kennungen.
-
-**Ordner:** `GET /api/pages/{pageId}/folder` listet die Dateien eines [Ordners](/folders); `file.move`, `file.copy` und `file.moveCheck` arbeiten damit. {since=0.17.0}
 
 {since=0.14.1} **Große Datenbanken:** `GET /api/pages/{pageId}?rows=slim` schickt die Einträge einer Datenbank ohne das, was jeder wiederholt oder leer lässt (kein `page_id`, keine leeren Texte, `access` nur, wenn nicht `inherit` …), dazu `rowsCursor`; mit `&rowsSince=<cursor>` enthält die Antwort nur, was sich seither geändert hat (`rowsDelta`: geänderte Einträge und die Kennungen entfernter), oder wieder alle Einträge, wenn der Cursor zu alt ist. `GET /api/pages/{pageId}/rows?view=…&offset=…&limit=…` liefert die Einträge einer Ansicht in Ausschnitten, mit ihren Filtern, Sortierungen und der Suche `q` auf dem Server; `select=ids`, `all=1` und `format=csv` umfassen alle Einträge. Ohne `rows` behält `GET /api/pages/{pageId}` seine volle Form.
 

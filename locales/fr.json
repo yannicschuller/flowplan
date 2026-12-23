@@ -7779,6 +7779,8 @@
   "folders": "dossiers",
   "Folders": "Dossiers",
   "Folders are switched off here. The content stays readable.": "Les dossiers sont désactivés ici. Le contenu reste lisible.",
+  "Folders are switched off in this workspace.": "Les dossiers sont désactivés dans cet espace de travail.",
+  "Folders are switched off on this instance.": "Les dossiers sont désactivés sur cette instance.",
   "Folders become pages with the documents below them.": "Les dossiers deviennent des pages avec les documents en dessous.",
   "Folders become pages with their documents below them.": "Les dossiers deviennent des pages avec leurs documents en dessous.",
   "Folders can't be saved as a template. Duplicate the folder to take its content along.": "Les dossiers ne peuvent pas être enregistrés comme modèle. Duplique le dossier pour en reprendre le contenu.",

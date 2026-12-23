@@ -6,7 +6,7 @@ keywords: api, rest, token, webhook, idempotency, n8n, integration, incoming cha
 
 With personal API tokens, scripts, n8n or Home Assistant access Flowplan; webhooks report new records, form answers and pages to other services.
 
-**More on this topic:** [OpenAPI and SDKs](/openapi) · [Inbound e-mail](/inbound-email) · [Chat notifications](/chat-notifications)
+**More on this topic:** [OpenAPI and SDKs](/openapi) · [Inbound e-mail](/inbound-email) · [Chat notifications](/chat-notifications) · [Folders](/folders)
 
 ## API tokens
 
@@ -42,8 +42,6 @@ curl -sf -X POST https://flowplan.example.com/api/markdown-export \
 Instead of `pageId`, `spaceId` exports a whole [space](/export#export-a-whole-space) into one ZIP: `{"spaceId":"<space id>","format":"zip","history":true}`.
 
 **Block links:** `GET /api/pages/{pageId}/blocks/{blockId}` returns the title and the start of a block's text (with `?row=` for records), `GET /api/blocks?workspace=…&q=…` searches headings and blocks, and the `block.ids` action gives the blocks of an older document their ids.
-
-**Folders:** `GET /api/pages/{pageId}/folder` lists a [folder](/folders); see also `file.move`, `file.copy`, `file.moveCheck`. {since=0.17.0}
 
 {since=0.14.1} **Large databases:** `GET /api/pages/{pageId}?rows=slim` sends a database's records without what each one repeats or leaves empty (no `page_id`, no empty texts, `access` only when not `inherit` …), plus `rowsCursor`; with `&rowsSince=<cursor>` the answer has only what changed since (`rowsDelta`: changed records and the IDs of removed ones), or all records again when the cursor is too old. `GET /api/pages/{pageId}/rows?view=…&offset=…&limit=…` gives a view's records in windows, with its filters, sorts and search `q` applied on the server; `select=ids`, `all=1` and `format=csv` cover every record. Without `rows`, `GET /api/pages/{pageId}` keeps its full shape.
 

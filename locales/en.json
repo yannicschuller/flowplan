@@ -7779,6 +7779,8 @@
   "folders": "folders",
   "Folders": "Folders",
   "Folders are switched off here. The content stays readable.": "Folders are switched off here. The content stays readable.",
+  "Folders are switched off in this workspace.": "Folders are switched off in this workspace.",
+  "Folders are switched off on this instance.": "Folders are switched off on this instance.",
   "Folders become pages with the documents below them.": "Folders become pages with the documents below them.",
   "Folders become pages with their documents below them.": "Folders become pages with their documents below them.",
   "Folders can't be saved as a template. Duplicate the folder to take its content along.": "Folders can't be saved as a template. Duplicate the folder to take its content along.",
