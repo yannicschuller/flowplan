@@ -29,6 +29,8 @@ test.afterAll(async () => {
 });
 
 async function setup(page: Page) {
+  // A step that hangs says which one, long before the test's own limit.
+  page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async (data: Record<string, unknown>) => {
@@ -136,14 +138,17 @@ test("a file is edited in a tab of its own, by two people, and becomes one versi
     expect(await (await page.request.get(file.url)).body()).toEqual(last);
     await again.close();
 
-    // Closing in the editor closes the tab; the folder shows two versions.
+    // Closing in the editor closes the tab; the folder shows two
+    // versions (a version's number counts every save of the session).
     const closed = tab.waitForEvent("close");
     await (await editorFrame(tab)).getByRole("button", { name: "Schließen im Editor" }).click();
     await closed;
     await page.getByRole("button", { name: "Aktionen für Brief.docx" }).click();
     await page.getByRole("menuitem", { name: "Versionen …" }).click();
-    await expect(page.getByRole("dialog").getByText("Version 2", { exact: false }).first()).toBeVisible();
-    await expect(page.getByRole("dialog").getByText("Version 3", { exact: false })).toHaveCount(0);
+    const versions = page.getByRole("dialog", { name: "Versionen" }).getByRole("listitem");
+    await expect(versions).toHaveCount(2);
+    await expect(versions.first()).toContainText("Aktuell");
+    await expect(versions.last()).toContainText("Version 1");
 
     // Signed out, the token is worth nothing any more.
     const other = await visitor(browser, page);
