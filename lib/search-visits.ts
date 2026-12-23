@@ -134,7 +134,12 @@ export function personalBoost(signals: PersonalSignals, pageId: string, rowId: s
 // in them does), then titles that contain it, then hits in the text only.
 export const TITLE_EXACT = 3,
   TITLE_PREFIX = 2,
-  TITLE_CONTAINS = 1.5;
+  TITLE_CONTAINS = 1.5,
+  // Several words, all in the title but not as typed (#1608); a text that
+  // has them as typed gets PHRASE_IN_TEXT – more than the text relevance
+  // (at most 0.5, lib/search-index.ts rankHits) can make up.
+  TITLE_WORDS = 1.2,
+  PHRASE_IN_TEXT = 0.6;
 export function titleScore(foldedTitles: string[], foldedQuery: string) {
   let best = 0;
   const q = foldedQuery.trim();
