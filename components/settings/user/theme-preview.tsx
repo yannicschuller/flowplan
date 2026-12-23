@@ -134,9 +134,9 @@ function Pane({ theme, mode, fonts }: { theme: ThemeFile; mode: "light" | "dark"
                   <td>12.</td>
                 </tr>
                 <tr>
-                  <td>{t("Prüfung", "Review")}</td>
+                  <td>{t("Prüfung", "Review||page")}</td>
                   <td>
-                    <span className="tag">{t("Offen", "Open")}</span>
+                    <span className="tag">{t("Offen", "Open||status")}</span>
                   </td>
                   <td>14.</td>
                 </tr>

@@ -75,7 +75,7 @@ export const WORKSPACE_PRESETS: readonly WorkspacePreset[] = [
     off: ["flashcards", "journal", "notebooks"],
     spaces: [
       { de: "Planung", en: "Planning" },
-      { de: "Umsetzung", en: "Delivery" },
+      { de: "Umsetzung", en: "Delivery||phase" },
       { de: "Dokumentation", en: "Documentation" },
     ],
     library: false,
