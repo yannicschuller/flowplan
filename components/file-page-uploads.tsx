@@ -13,7 +13,7 @@ import { api, endedSession, Modal } from "./ui";
 import { fileReplaced } from "./file-content";
 import { UploadBar } from "./upload-bar";
 import { sameFileKind } from "@/lib/file-kinds";
-import { filesToAsk, versionTargets, type SameNameFile } from "@/lib/same-names";
+import { filesToAsk, skipped, versionTargets, type SameNameFile } from "@/lib/same-names";
 import { Select } from "./select";
 import { compressImage } from "@/lib/image-compress";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
@@ -181,7 +181,10 @@ export function useFilePageUploads({
           limits={question.limits}
           onClose={() => setQuestions((now) => now.slice(1))}
           onAnswer={(choices) => {
-            uploader.add(question.files, question.place, versionTargets(question.files.length, question.asked, choices));
+            const versions = versionTargets(question.files.length, question.asked, choices);
+            const left = skipped(question.asked, choices);
+            const keep = <V,>(list: V[]) => list.filter((_, i) => !left.has(i));
+            uploader.add(keep(question.files), question.place, keep(versions));
             setQuestions((now) => now.slice(1));
           }}
         />

@@ -50305,13 +50305,21 @@ td > span > .required-missing:only-child {
 }
 /* Files uploaded as pages (#569, components/file-page-uploads.tsx): one
    line per file at the window's bottom corner, in the look of the upload
-   placeholders of documents (#561). */
-.file-page-uploads {
+   placeholders of documents (#561). Whole folders (#1660) stack above it. */
+.upload-panels {
   position: fixed;
   inset-inline-start: calc(12px + var(--safe-left, 0px));
   bottom: calc(16px + var(--safe-bottom, 0px));
   z-index: 79;
+  display: grid;
+  gap: 8px;
   width: min(400px, calc(100vw - 24px - var(--safe-left, 0px) - var(--safe-right, 0px)));
+  pointer-events: none;
+}
+.upload-panels > * {
+  pointer-events: auto;
+}
+.file-page-uploads {
   max-height: min(360px, 60vh);
   overflow: auto;
   padding: 10px 12px;

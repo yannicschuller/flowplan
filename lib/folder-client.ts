@@ -2,6 +2,7 @@
 // between a folder's view, the sidebar's tree and the workspace's upload
 // queue, what a dragged file carries, and how the view is shown (kept on
 // this device). Free of React and the DOM apart from `window` events.
+import type { Dropped } from "./dropped-files";
 import type { MoveCheck } from "./folders";
 import type { MoveTarget } from "./move-targets";
 
@@ -9,7 +10,10 @@ import type { MoveTarget } from "./move-targets";
 // split view: the workspace uploads them with its queue
 // (components/file-page-uploads.tsx).
 export const FOLDER_UPLOAD_EVENT = "flowplan:folder-upload";
-export type FolderUpload = { folderId: string; spaceId: string; files: File[] };
+// `tree`: whole folders (#1660, components/folder-tree-uploads.tsx), dropped
+// or chosen in the browser's folder picker.
+export type TreeSource = { dropped: Dropped } | { picked: File[] };
+export type FolderUpload = { folderId: string; spaceId: string; files: File[]; tree?: TreeSource };
 export const uploadToFolder = (detail: FolderUpload) => window.dispatchEvent(new CustomEvent<FolderUpload>(FOLDER_UPLOAD_EVENT, { detail }));
 
 // The content of these folders changed in this window (an upload, a move):
@@ -76,3 +80,13 @@ export function folderTargets(options: readonly MoveTarget[], fromId: string | n
   }
   return keep;
 }
+
+// "Ordner hochladen …" only where the browser can pick folders and there
+// are any to pick: not on phones, whose browsers say they can.
+export const canPickFolders = () =>
+  typeof document !== "undefined" && "webkitdirectory" in document.createElement("input") && window.matchMedia("(any-pointer: fine)").matches;
+
+// The address of a folder as a ZIP (lib/folder-zip.ts), or of files chosen
+// in it. The first 13 characters of an id are enough there.
+export const folderZipUrl = (folderId: string, fileIds: readonly string[] = []) =>
+  `/api/pages/${folderId}/zip${fileIds.length ? `?ids=${fileIds.map((id) => id.slice(0, 13)).join(",")}` : ""}`;
