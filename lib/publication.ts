@@ -1,4 +1,5 @@
 import { withoutFlowletData } from "./flowlet-copy";
+import { inFolder } from "./folder-share";
 import { assertMayPublish } from "./public-sharing";
 import { moduleOff } from "./instance-modules";
 import { publicHiddenFieldIds, stripCells } from "./field-access";
@@ -461,6 +462,8 @@ export async function publicPage(token: string, pageId?: string) {
   // guest edits, live editing, uploads) takes its role from here.
   if (tree.role === "editor" && (await readonlyRecordPageIds(tree.pages)).has(page.id))
     return { ...tree, page, role: "commenter" as const };
+  // Folders are read-only on every link (#1658, lib/folder-share.ts).
+  if (tree.role === "editor" && page.kind === "folder") return { ...tree, page, role: "commenter" as const };
   return { ...tree, page };
 }
 // A file a link serves, with the page of the link it is shown on
@@ -510,6 +513,8 @@ export async function publicFile(token: string, fileId: string) {
 // records (documents, files, icons, covers), its cover and icon, a
 // whiteboard's items, a notebook's pages and handwriting.
 async function pageShowsFile(page: Page, fileId: string) {
+  // A shared folder shows the files that lie in it (#1658).
+  if (page.kind === "folder" && (await inFolder(page, fileId))) return true;
   const html =
     String(
       (await one("SELECT html FROM documents WHERE page_id=?", page.id))?.html ||

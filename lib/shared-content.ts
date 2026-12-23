@@ -235,7 +235,8 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
           },
         }));
       }
-  const files = await flatMapAsync(await all<{ id: string; name: string; mime: string }>(
+  // A folder lists its files itself, a window at a time (lib/folder-share.ts).
+  const files = s.page.kind === "folder" ? [] : await flatMapAsync(await all<{ id: string; name: string; mime: string }>(
     "SELECT id,name,mime FROM files WHERE page_id=? AND deleted_at IS NULL",
     s.page.id,
   ), async (f) => {

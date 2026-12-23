@@ -47,11 +47,11 @@ const PROBLEMS: Record<FileNameProblem, string> = {
 export const RENAME_ENCRYPTED = "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.";
 export const RENAME_CHAT = "Dateien aus dem Chat lassen sich nicht umbenennen.";
 
-type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null };
+type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null; in_folder: number };
 
 // Why this person may not rename the file, or null; the file and its page.
 async function renameBlocked(user: Identity, fileId: string) {
-  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id,former_names FROM files WHERE id=?", fileId);
+  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id,former_names,in_folder FROM files WHERE id=?", fileId);
   if (!file || file.deleted_at) throw new HttpError(404, "Datei fehlt.");
   if (!file.page_id) {
     if (file.chat_channel_id) return { file, page: null, blocked: "chat" as const };
@@ -104,6 +104,12 @@ export async function renameFile(user: Identity, input: Record<string, unknown>,
   const url = `/api/files/${file.id}`;
   const changed = new Set<string>([page.id]);
   await transaction(async () => {
+    // Names in a folder are unique (#1658, lib/folders.ts).
+    if (file.in_folder) {
+      const { folderEdited, nameInFolder, NAME_TAKEN } = await import("./folders");
+      if ((await nameInFolder(page.id, name, file.id)) !== name) throw new HttpError(409, NAME_TAKEN);
+      await folderEdited(user, page.id);
+    }
     await run("UPDATE files SET name=?,former_names=? WHERE id=?", name, addFormerName(file.former_names, file.name || "", name), file.id);
     // The search entry of the file (lib/search-index.ts "f:<id>").
     await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", page.id, `f:${file.id}`);

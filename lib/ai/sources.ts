@@ -135,7 +135,7 @@ export async function pageFileText(pageId: string, max = FILE_TEXT_LIMIT): Promi
 // Text chunks of a page (rowId empty) or of one record, or null when it is
 // gone. Whiteboards contribute their title only.
 export async function sourceText(pageId: string, rowId?: string | null, names = nameLookup()): Promise<SourceText | null> {
-  const page = await one<{ id: string; title: string; kind: SourceText["kind"] | "notebook" | "dashboard"; deleted_at: string | null }>("SELECT id,title,kind,deleted_at FROM pages WHERE id=?", pageId);
+  const page = await one<{ id: string; title: string; kind: SourceText["kind"] | "notebook" | "dashboard" | "folder"; deleted_at: string | null }>("SELECT id,title,kind,deleted_at FROM pages WHERE id=?", pageId);
   if (!page || page.deleted_at) return null;
   if (!rowId) {
     if (page.kind === "database") {
@@ -158,6 +158,12 @@ export async function sourceText(pageId: string, rowId?: string | null, names = 
     // The text of a PDF imported as sheets comes with its file.
     const files = await pageFileText(page.id);
     const fileChunks = files ? chunkPlain(files) : [];
+    // A folder (#1658): the names of its files, then their text.
+    if (page.kind === "folder") {
+      const names = await all<{ name: string }>("SELECT f.name FROM files f WHERE f.page_id=? AND f.in_folder=1 AND f.deleted_at IS NULL ORDER BY lower(f.name),f.id LIMIT 1000", page.id);
+      const list = names.length ? chunkPlain(`${ct("Dateien in diesem Ordner", "Files in this folder")}:\n${names.map((f) => `- ${f.name}`).join("\n")}`) : [];
+      return { pageId, rowId: null, title: page.title, kind: "document", chunks: [...list, ...fileChunks] };
+    }
     if (page.kind === "notebook")
       return { pageId, rowId: null, title: page.title, kind: "document", chunks: [...(await notebookText(page.id)).map((text) => text.slice(0, 4000)), ...fileChunks] };
     const html = (await one<{ html: string | null }>("SELECT html FROM documents WHERE page_id=?", pageId))?.html || "";

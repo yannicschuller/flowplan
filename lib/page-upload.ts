@@ -6,7 +6,7 @@
 // refused upload leaves no file behind.
 // Large uploads (lib/multipart-stream.ts) arrive as a temporary file:
 // storeUploadFile moves it into place instead of writing bytes.
-import { linkSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, linkSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { audit, onTransactionRollback, run, transaction } from "./db";
 import { enforceQuota } from "./instance-ops";
@@ -43,8 +43,9 @@ export async function storeUpload(
 export async function storeUploadFile(
   user: Identity,
   page: UploadOwner,
-  // sha256: the content hash when the caller has it already.
-  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null },
+  // sha256: the content hash when the caller has it already. folder: an
+  // entry of the folder page (#1658, lib/folders.ts).
+  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null; folder?: boolean },
 ) {
   const sha256 = file.sha256 ?? (await sha256File(file.path));
   const path = uploadPath(file.id);
@@ -62,10 +63,21 @@ export async function storeUploadFile(
   }
 }
 
+// A copy of a stored file (`from`: its local path) as an entry of a folder
+// (#1658, lib/folders.ts copyFiles), with the checks of an upload. Inside
+// the caller's transaction: copied synchronously, like the bytes above.
+export async function storeFolderCopy(
+  user: Identity,
+  page: UploadOwner,
+  file: { id: string; name: string; mime: string; size: number; sha256: string | null; from: string },
+) {
+  return await store(user, page, { ...file, folder: true }, (path) => copyFileSync(file.from, path));
+}
+
 async function store(
   user: Identity,
   page: UploadOwner,
-  file: { id: string; name: string; mime: string; size: number; sha256?: string | null },
+  file: { id: string; name: string; mime: string; size: number; sha256?: string | null; folder?: boolean },
   // Writes the file inside the transaction (null: it is in place already).
   write: ((path: string) => void) | null,
 ) {
@@ -91,17 +103,22 @@ async function store(
       // Cluster mode: into the bucket before the answer (lib/storage.ts).
       await publishUpload(file.id);
     }
+    // Names in a folder are unique: a taken one gets a number. Loaded when
+    // needed (lib/folders.ts stores its copies through this module).
+    const name = file.folder ? await (await import("./folders")).nameInFolder(pageId, file.name) : file.name;
     await run(
-      "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256) VALUES(?,?,?,?,?,?,?)",
+      "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256,in_folder) VALUES(?,?,?,?,?,?,?,?)",
       file.id,
       pageId,
-      file.name,
+      name,
       file.mime,
       file.size,
       user.id,
       file.sha256 ?? null,
+      file.folder ? 1 : 0,
     );
-    await audit(user.id, "file.upload", pageId, file.name);
+    if (file.folder) await (await import("./folders")).folderEdited(user, pageId);
+    await audit(user.id, "file.upload", pageId, name);
     return pageId;
   }, user);
 }

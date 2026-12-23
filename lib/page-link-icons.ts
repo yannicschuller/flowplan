@@ -14,6 +14,7 @@ const KIND_DEFAULTS: Record<string, string> = {
   dashboard: "dashboard",
   notebook: "notebook",
   workflow: "workflow",
+  folder: "folder",
   record: "record",
   row: "record",
 };

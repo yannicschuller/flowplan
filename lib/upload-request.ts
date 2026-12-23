@@ -11,7 +11,7 @@ import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { claimFileId } from "./client-ids";
-import { id, transaction } from "./db";
+import { id, one, transaction } from "./db";
 import { isEncryptedPage } from "./e2ee-server";
 import { createFilePage, filePagePlace } from "./file-pages";
 import { createFileRecord, fileFieldChoiceOf, resolveFileField } from "./file-records";
@@ -28,6 +28,8 @@ import { sanitizeFileName, stripLocationFile, uploadMime } from "./upload-safety
 import { reusableFile, sha256File } from "./file-hashes";
 import { fileAnswer, linkFile } from "./file-links";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
+import { pagesChanged } from "./workspace-live";
+import { requireModuleIn } from "./workspace-modules";
 
 export type UploadFields = { get(name: string): string | undefined; has(name: string): boolean };
 export type UploadedFile = { name: string; type: string; path: string; size: number; head: Buffer };
@@ -206,11 +208,16 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   if (!encrypted && (await stripLocationFile(file.path, mime))) file.size = statSync(file.path).size;
   const name = encrypted ? "encrypted.bin" : sanitizeFileName(file.name);
   const sha256 = await sha256File(file.path);
+  // Into a folder (#1658, lib/folders.ts): a file of its own there, whatever
+  // else the workspace has. A cover or a comment's attachment is not an
+  // entry of the folder.
+  const folder = p.kind === "folder" && !encrypted && !purpose;
+  if (folder) await requireModuleIn("folders", p.workspace_id);
   // The same file already in the workspace, readable by the uploader
   // (#947, lib/file-hashes.ts): used here instead of a second copy. Not for
   // a comment's attachment (its own upload, lib/comment-extras.ts), a file
   // the device named (offline, #370) or an encrypted page.
-  if (!encrypted && !claimed && purpose !== "comment") {
+  if (!encrypted && !claimed && !folder && purpose !== "comment") {
     const existing = await reusableFile(user, p, { sha256, name, size: file.size });
     if (existing) {
       if (existing.page_id !== p.id) await linkFile(existing.id, p.id, user.id);
@@ -218,11 +225,17 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     }
   }
   // Checked again with the insert (parallel uploads, lib/page-upload.ts).
-  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path, sha256 });
+  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path, sha256, folder });
   // The size and blurred picture shown while the image loads; encrypted
   // files are never looked into.
   let placeholder = null;
   if (encrypted) await storePlaceholder(fid, null);
   else placeholder = await placeholderForUpload(fid, mime, pageId, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
+  if (folder) {
+    pagesChanged([pageId]);
+    // The name it has there (lib/folder-names.ts).
+    const stored = await one<{ name: string }>("SELECT name FROM files WHERE id=?", fid);
+    return { id: fid, url: `/api/files/${fid}`, name: stored?.name || name, mime, ...(placeholder ? { placeholder } : {}), folder: { id: pageId, title: p.title } };
+  }
   return { id: fid, url: `/api/files/${fid}`, name, mime, ...(placeholder ? { placeholder } : {}) };
 }

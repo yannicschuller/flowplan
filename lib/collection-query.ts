@@ -62,10 +62,10 @@ const KEYS: Record<string, Exclude<CondType, "text" | "tag" | "prop">> = {
 const KEY_OF: Record<string, string> = { creator: "created_by", editor: "updated_by", created: "created", updated: "updated", type: "type", in: "in", title: "title" };
 export const isReservedKey = (name: string) => Object.hasOwn(KEYS, name.toLowerCase());
 
-export const ITEM_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal", "dashboard"] as const;
+export const ITEM_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal", "dashboard", "folder"] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 // Other spellings of type: values.
-const TYPE_ALIASES: Record<string, ItemType> = { row: "record", records: "record", page: "document", doc: "document", documents: "document", board: "whiteboard" };
+const TYPE_ALIASES: Record<string, ItemType> = { row: "record", records: "record", page: "document", doc: "document", documents: "document", board: "whiteboard", folders: "folder" };
 export const itemTypeOf = (value: string): ItemType | null => {
   const v = value.trim().toLowerCase();
   return (ITEM_TYPES as readonly string[]).includes(v) ? (v as ItemType) : (TYPE_ALIASES[v] ?? null);

@@ -25,14 +25,15 @@ import { splitViewSource, viewSource } from "./image-view";
 import { guestBoardItems } from "./share-canvas";
 import { writeWhiteboard } from "./whiteboard";
 import { copyNotebook, notebookSheets, writeSheetMeta } from "./notebook";
+import { exportedFiles } from "./folder-export";
 import * as Y from "yjs";
 
 // What a copy of a publication can hold (#1414): documents and databases,
 // whiteboards as their visitors see them, notebooks with their sheets, paper
-// and handwriting. Other kinds (a journal, a dashboard) are left out – their
+// and handwriting, folders with their files. Other kinds (a journal, a dashboard) are left out – their
 // sub-pages come along below the nearest copied page – and named in the
 // answer instead of failing the whole copy.
-export const COPYABLE_KINDS = new Set<Page["kind"]>(["document", "database", "whiteboard", "notebook"]);
+export const COPYABLE_KINDS = new Set<Page["kind"]>(["document", "database", "whiteboard", "notebook", "folder"]);
 // A board's element of the copy: never comments, people's stamps or votes;
 // cards and links only to copied pages; mentions and page links in texts
 // become their plain label unless the page came along.
@@ -133,18 +134,19 @@ export async function copyPublication(user: Identity, input: unknown) {
     copyFileSync(source, resolve(dir, nid));
     onTransactionRollback(() => unlinkSync(resolve(dir, nid)));
     await publishUpload(nid);
-    const meta = (await one<{ name: string; mime: string; size: number }>(
-      "SELECT name,mime,size FROM files WHERE id=?",
+    const meta = (await one<{ name: string; mime: string; size: number; in_folder: number }>(
+      "SELECT name,mime,size,in_folder FROM files WHERE id=?",
       fid,
     ))!;
     await run(
-      "INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)",
+      "INSERT INTO files(id,page_id,name,mime,size,created_by,in_folder) VALUES(?,?,?,?,?,?,?)",
       nid,
       target,
       meta.name,
       meta.mime,
       meta.size,
       user.id,
+      meta.in_folder && pageIds.get(file.page_id) === target ? 1 : 0,
     );
     fileIds.set(fid, nid);
     return `/api/files/${nid}`;
@@ -272,6 +274,10 @@ export async function copyPublication(user: Identity, input: unknown) {
       } finally {
         doc.destroy();
       }
+      continue;
+    }
+    if (p.kind === "folder") {
+      for (const file of await exportedFiles(p.id)) await copyFile(`/api/files/${file.id}`);
       continue;
     }
     if (p.kind === "notebook") {

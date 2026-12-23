@@ -801,6 +801,8 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
   // Workflows start from the gallery's templates (lib/workflows/templates.ts)
   // or an export (lib/workflows/portable.ts), not from saved page templates.
   if (p.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich noch nicht als Vorlage speichern.");
+  // A template holds texts and records, not files (#1658).
+  if (p.kind === "folder") throw new HttpError(409, "Ordner lassen sich nicht als Vorlage speichern. Dupliziere den Ordner, um seinen Inhalt mitzunehmen.");
   return templateFlowlets(
     p.kind === "database"
       ? JSON.stringify({
@@ -1047,6 +1049,21 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       present,
       backlinks,
       workflow: await workflowState(user, pid),
+      html: "",
+    };
+  // Folders (#1658): their files come a window at a time from
+  // GET /api/pages/<id>/folder (lib/folders.ts).
+  if (p.kind === "folder")
+    return {
+      page: p,
+      images: await pageImages(pid),
+      publication: await publicationSettings(pid),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
+      role,
+      comments,
+      snapshots,
+      present,
+      backlinks,
       html: "",
     };
   if (p.kind === "notebook")
@@ -2353,7 +2370,7 @@ async function runCommand(
         const kind =
           savedTemplate?.kind ||
           z
-            .enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"])
+            .enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow", "folder"])
             .parse(b.kind || "document");
         // Workflows (#168): not when switched off on the instance; no kind
         // switched off for the instance (#386).
@@ -3142,13 +3159,13 @@ async function runCommand(
       // Files in the trash (#164, lib/file-trash.ts): from the media
       // library into the trash, back, or deleted for good.
       case "file.delete":
-        result = await trashFiles(user, b);
+        result = await trashFiles(user, b, afterCommit);
         break;
       case "files.deleteUnused":
         result = await trashUnusedFiles(user, b);
         break;
       case "file.restore":
-        result = await restoreFile(user, b);
+        result = await restoreFile(user, b, afterCommit);
         break;
       case "file.purge":
         result = await purgeTrashedFile(user, b);
@@ -3156,6 +3173,17 @@ async function runCommand(
       // A new stored name, the extension kept (#1138, lib/file-rename-server.ts).
       case "file.rename":
         result = await renameFile(user, b, afterCommit);
+        break;
+      // Files of folders (#1658, lib/folders.ts): into another folder, what
+      // that would change, and copies into a folder.
+      case "file.move":
+        result = await moveFiles(user, b, afterCommit);
+        break;
+      case "file.moveCheck":
+        result = await moveCheck(user, b);
+        break;
+      case "file.copy":
+        result = await copyFiles(user, b, afterCommit);
         break;
       // Files of the media library used elsewhere, duplicates merged (#947,
       // lib/file-links.ts, lib/media-reuse.ts, lib/file-duplicates.ts).
@@ -3400,9 +3428,10 @@ async function runCommand(
         } else if (p.kind === "whiteboard") {
           if (!s.state) throw new HttpError(400, "Version ohne Inhalt.");
           await restoreWhiteboardSnapshot(p, s.state);
-        } else if (p.kind === "dashboard" || p.kind === "notebook") {
-          // Versions of a dashboard or notebook only hold its appearance
-          // (restored above); notebook sheets keep their own ink versions.
+        } else if (p.kind === "dashboard" || p.kind === "notebook" || p.kind === "folder") {
+          // Versions of a dashboard, notebook or folder only hold its
+          // appearance (restored above); notebook sheets keep their own ink
+          // versions, a folder's files are never brought back or removed.
         } else if (p.kind === "document") {
           // The current state is kept as a version first (#943), as record
           // documents do – unless the latest version holds it already.
@@ -6437,6 +6466,7 @@ import { copyPublication } from "./publication-copy";
 import { purgeTrashedRow, restoreTrashedRow, trashRow } from "./row-trash";
 import { purgeTrashedFile, restoreFile, trashFiles, trashUnusedFiles } from "./file-trash";
 import { renameFile } from "./file-rename-server";
+import { copyFiles, moveCheck, moveFiles } from "./folders";
 import { useFile } from "./file-links";
 import { mediaToPage, mediaToRecord } from "./media-reuse";
 import { mergeFiles } from "./file-duplicates";

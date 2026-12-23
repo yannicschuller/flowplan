@@ -32,6 +32,7 @@ import { safeFetch } from "./safe-fetch";
 import { uploadsDir } from "./storage";
 import type { Identity } from "./types";
 import { IN_MEMORY_FILE_MB } from "./upload-limit";
+import { FOLDER_SORTS, listFolder } from "./folders";
 import { acceptUpload, uploadTooLarge, type UploadFields } from "./upload-request";
 import { maxUploadMbFor } from "./user-limits";
 
@@ -44,7 +45,7 @@ const contentMb = (MCP_CONTENT_MAX_BYTES / 1024 / 1024).toFixed(1);
 
 const uuid = (what: string) => z.uuid().describe(what);
 export const uploadFileInput = z.object({
-  pageId: uuid("Page the file belongs to (a document, database or whiteboard you may edit); put the returned markdown into this page").optional(),
+  pageId: uuid("Page the file belongs to (a document, database or whiteboard you may edit; put the returned markdown into it), or a folder: the file is then in the folder and needs nothing else").optional(),
   content: z
     .string()
     .min(1)
@@ -65,12 +66,27 @@ export const renameFileInput = z.object({
   name: z.string().trim().min(1).max(255).describe("The new name, without the extension or with the file's own; the extension never changes"),
 });
 
+export const listFolderInput = z.object({
+  pageId: uuid("The folder (a page of the kind folder)"),
+  sort: z.enum(FOLDER_SORTS).optional().describe("Default: name"),
+  dir: z.enum(["asc", "desc"]).optional().describe("Default: asc"),
+  kind: z.enum(["all", "image", "video", "audio", "pdf", "model", "other"]).optional().describe("Only files of this kind"),
+  person: z.string().max(100).optional().describe("Only files uploaded by this person (user ID from people)"),
+  q: z.string().max(200).optional().describe("Name contains"),
+  offset: z.number().int().min(0).optional().describe("For the next window: offset + returned files"),
+  limit: z.number().int().min(1).max(500).optional().describe("Files per call (default 100)"),
+});
+export const folderFilesInput = z.object({
+  fileIds: z.array(z.uuid()).min(1).max(500).describe("The files (the id in their address /api/files/<id>)"),
+  targetId: uuid("The folder they go into"),
+});
+
 export const UPLOAD_FILE_DESCRIPTION =
   "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in Flowplan, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, a link with the file's name for other files. " +
   "Give the file as base64 `content` with its `name`, or as a public https `url` to download (no internal addresses, at most three redirects). " +
   `The MCP request is limited to ${MCP_MAX_BODY / 1_000_000} MB, so content takes files up to about ${contentMb} MB; use url for larger ones. ` +
   "The same limits as in Flowplan apply: your largest upload, your storage and the workspace's quota. The type is checked against the content: SVG, HTML and other types a browser could run are stored as a plain download (not shown as a picture); photos lose their location. " +
-  "The file belongs to the page (`pageId`, needs edit rights; not locked or encrypted pages): whoever can read that page can open it, so put the snippet into that page. With asFilePage the file becomes a page of its own (in spaceId and/or below parentId), as when uploading into the sidebar; PDFs, videos and Office files show as a card there.";
+  "The file belongs to the page (`pageId`, needs edit rights; not locked or encrypted pages): whoever can read that page can open it, so put the snippet into that page. With a folder as `pageId` (create_page kind folder) the file lies in the folder, under a free name; see list_folder. With asFilePage the file becomes a page of its own (in spaceId and/or below parentId), as when uploading into the sidebar; PDFs, videos and Office files show as a card there.";
 
 // A name from the answer's Content-Disposition, else the address's last part.
 function nameFromAnswer(url: string, headers: Record<string, string>) {
@@ -223,5 +239,33 @@ export const fileTools: FileTool[] = [
     write: true,
     run: (async (user: Identity, args: z.infer<typeof renameFileInput>) =>
       await command(user, { action: "file.rename", fileId: args.fileId, name: args.name })) as FileTool["run"],
+  },
+  // Folders (#1658, lib/folders.ts).
+  {
+    name: "list_folder",
+    title: "List a folder",
+    description:
+      "The files of a folder (a page of the kind folder) with id, name, type, size, date and uploader, and the pages directly below it that you may read. Sorted, filtered and paged: `total` files match, call again with offset for more.",
+    input: listFolderInput,
+    write: false,
+    run: (async (user: Identity, { pageId, ...query }: z.infer<typeof listFolderInput>) => await listFolder(user, pageId, query)) as FileTool["run"],
+  },
+  {
+    name: "move_files",
+    title: "Move files to a folder",
+    description:
+      "Moves files of folders into another folder of the same workspace, all or none. Needs edit rights on both folders. Addresses and links stay the same; from then on the target folder decides who can open the files. A taken name gets a number. Files of documents and other pages cannot be moved: use copy_files.",
+    input: folderFilesInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof folderFilesInput>) => await command(user, { action: "file.move", ...args })) as FileTool["run"],
+  },
+  {
+    name: "copy_files",
+    title: "Copy files to a folder",
+    description:
+      "Copies files you may read (of folders, documents or other pages) into a folder of the same workspace you may edit. Each copy has its own address and counts against the storage; the originals stay.",
+    input: folderFilesInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof folderFilesInput>) => await command(user, { action: "file.copy", ...args })) as FileTool["run"],
   },
 ];

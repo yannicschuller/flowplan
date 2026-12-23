@@ -18,6 +18,8 @@ export type MediaItem = {
   url: string;
   pageId: string;
   pageTitle: string;
+  // The page is a folder the file lies in (#1658, lib/folders.ts).
+  folder?: boolean;
   kind: Exclude<MediaKind, "all">;
   // Not referenced by any current content (lib/file-usage.ts); never for
   // files of end-to-end encrypted spaces (their content is not readable).
@@ -41,7 +43,7 @@ export type MediaItem = {
   chat?: { channelId: string; messageId: string; kind: "channel" | "direct"; name: string | null; general: boolean };
 };
 export const MEDIA_PAGE = 60;
-const kindOf = (mime: string): MediaItem["kind"] =>
+export const kindOf = (mime: string): MediaItem["kind"] =>
   mime.startsWith("image/")
     ? "image"
     : mime.startsWith("video/")
@@ -53,7 +55,7 @@ const kindOf = (mime: string): MediaItem["kind"] =>
           : mime.startsWith("model/")
             ? "model"
             : "other";
-const kindSql: Record<Exclude<MediaKind, "all">, string> = {
+export const kindSql: Record<Exclude<MediaKind, "all">, string> = {
   image: "f.mime LIKE 'image/%'",
   video: "f.mime LIKE 'video/%'",
   audio: "f.mime LIKE 'audio/%'",
@@ -66,7 +68,8 @@ const kindSql: Record<Exclude<MediaKind, "all">, string> = {
 // May this person delete files of the page (move them to the trash, restore
 // or delete them for good)? The same right as editing the page, for full
 // members only: guests, viewers and read-only tokens never; a locked page
-// keeps its files.
+// keeps its files. A folder (#1658) is there for its files: whoever may edit
+// it may rename and delete them too, also a guest it was shared with.
 export async function mayDeleteFiles(user: Identity, page: Page) {
   return !(await deleteBlockedFor(user, page));
 }
@@ -78,7 +81,7 @@ export async function deleteBlockedFor(user: Identity, page: Page): Promise<Medi
 async function mayEditFiles(user: Identity, page: Page) {
   if (page.deleted_at || user.apiScope === "read") return false;
   const member = await memberRole(user, page.workspace_id);
-  if (!member || member === "viewer" || (await isGuest(user, page.workspace_id))) return false;
+  if (!member || member === "viewer" || (page.kind !== "folder" && (await isGuest(user, page.workspace_id)))) return false;
   const role = await pageRole(user, page);
   return role === "editor" || role === "owner";
 }
@@ -109,9 +112,10 @@ export async function mediaEntries(
       file_created: string;
       encrypted: number | null;
       sha256: string | null;
+      in_folder: number;
     }
   >(
-    `SELECT p.*,f.id file_id,f.name file_name,f.mime,f.size,f.created_at file_created,s.encrypted,f.sha256
+    `SELECT p.*,f.id file_id,f.name file_name,f.mime,f.size,f.created_at file_created,s.encrypted,f.sha256,f.in_folder
      FROM files f JOIN pages p ON p.id=f.page_id LEFT JOIN spaces s ON s.id=p.space_id
      WHERE p.workspace_id=? AND p.deleted_at IS NULL AND f.deleted_at IS NULL
      ${kind === "all" ? "" : `AND ${kindSql[kind]}`}
@@ -140,7 +144,7 @@ export async function mediaEntries(
   );
   const entries: Entry[] = [];
   for (const row of visible) {
-    const { file_id, file_name, mime, size, file_created, encrypted, sha256, ...page } = row;
+    const { file_id, file_name, mime, size, file_created, encrypted, sha256, in_folder, ...page } = row;
     if (!deletable.has(page.id)) deletable.set(page.id, await deleteBlockedFor(user, page as Page));
     const blocked = deletable.get(page.id);
     entries.push({
@@ -152,6 +156,7 @@ export async function mediaEntries(
       url: `/api/files/${file_id}`,
       pageId: page.id,
       pageTitle: page.title,
+      ...(in_folder ? { folder: true } : {}),
       kind: kindOf(mime || ""),
       unused: !encrypted && !used.has(file_id.toLowerCase()),
       canDelete: !blocked,

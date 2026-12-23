@@ -486,6 +486,16 @@ const exact: Record<string, string> = {
   "Mehrere dieser Dateien haben Anmerkungen – sie lassen sich nicht zusammenführen, sonst gingen Anmerkungen verloren.": "Several of these files have annotations – they can't be merged, or annotations would be lost.",
   "Eine dieser Dateien hat Anmerkungen – nur sie kann bleiben, sonst gingen ihre Anmerkungen verloren.": "One of these files has annotations – only it can stay, or its annotations would be lost.",
   "In diese Seite lassen sich keine Blöcke einfügen.": "Blocks cannot be inserted into this page.",
+  // Folders (#1658, lib/folders.ts, lib/file-duplicates.ts).
+  "Diese Seite ist kein Ordner.": "This page is not a folder.",
+  "Nur Dateien aus Ordnern lassen sich verschieben.": "Only files in folders can be moved.",
+  "Dateien lassen sich nur innerhalb des Arbeitsbereichs verschieben.": "Files can only be moved within the workspace.",
+  "In diesem Ordner gibt es schon eine Datei mit diesem Namen.": "This folder already has a file with this name.",
+  "Dateien lassen sich nur in Ordner verschieben oder kopieren.": "Files can only be moved or copied into folders.",
+  "Dateien in Ordnern bleiben dort – sie lassen sich nicht mit anderen zusammenführen.": "Files in folders stay there – they can't be merged with others.",
+  "Eine dieser Dateien liegt in einem Ordner – nur sie kann bleiben.": "One of these files is in a folder – only it can stay.",
+  "In verschlüsselten Bereichen gibt es noch keine Ordner.": "There are no folders in encrypted spaces yet.",
+  "Ordner lassen sich nicht als Vorlage speichern. Dupliziere den Ordner, um seinen Inhalt mitzunehmen.": "Folders can't be saved as a template. Duplicate the folder to take its content along.",
   // Uploading files through MCP (#924, lib/mcp-files.ts).
   "Gib entweder den Inhalt (content) oder eine Adresse (url) an.": "Give either the content (content) or an address (url).",
   "Mit content braucht die Datei einen Namen mit Endung (name).": "With content, the file needs a name with an extension (name).",
