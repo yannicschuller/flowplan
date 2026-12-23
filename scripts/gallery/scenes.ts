@@ -2534,7 +2534,7 @@ const pages: Scene[] = [
     group: "Pages",
     title: "Settings start page: instance at a glance",
     path: "#settings/instance",
-    covers: ["components/settings/nav.tsx", "app/settings-screen.css"],
+    covers: ["components/charts.tsx", "components/settings/admin/live-panels.tsx", "components/settings/nav.tsx", "app/settings-screen.css"],
     steps: async (page) => {
       const top = page.locator(".sv-side-top");
       await top.waitFor();
