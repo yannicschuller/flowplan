@@ -590,7 +590,7 @@ const shapeNames: Record<string, [string, string]> = {
   "wf:textarea": ["Mehrzeiliges Feld", "Text area"],
   "wf:checkbox": ["Kontrollkästchen", "Checkbox"],
   "wf:radio": ["Optionsfeld", "Radio button"],
-  "wf:toggle": ["Schalter", "Toggle"],
+  "wf:toggle": ["Schalter", "Toggle||switch"],
   "wf:dropdown": ["Auswahlliste", "Dropdown"],
   "wf:tabs": ["Reiter", "Tabs"],
   "wf:navbar": ["Navigationsleiste", "Navigation bar"],

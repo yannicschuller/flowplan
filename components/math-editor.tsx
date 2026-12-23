@@ -110,7 +110,7 @@ const SNIPPETS: [de: string, en: string, latex: string, shown: string][] = [
   ["n-te Wurzel", "n-th root", "\\sqrt[|]{}", "ⁿ√"],
   ["Hochgestellt", "Superscript", "^{|}", "xⁿ"],
   ["Tiefgestellt", "Subscript", "_{|}", "xₙ"],
-  ["Mal", "Times", "\\cdot |", "·"],
+  ["Mal", "Times||maths", "\\cdot |", "·"],
   ["Vektor", "Vector", "\\begin{pmatrix}|\\\\ \\\\ \\end{pmatrix}", "(⋮)"],
   ["Vektorpfeil", "Vector arrow", "\\vec{|}", "a⃗"],
   ["Kreuzprodukt", "Cross product", "\\times |", "×"],

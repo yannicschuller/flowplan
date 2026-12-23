@@ -95,7 +95,7 @@ function StudyCounts({ counts }: { counts: { new: number; learning: number; revi
   const parts = [
     { key: "new", n: counts.new, label: t("neu", "new") },
     { key: "learning", n: counts.learning, label: t("in der Lernphase", "learning") },
-    { key: "review", n: counts.review, label: t("fällig", "due") },
+    { key: "review", n: counts.review, label: t("fällig", "due||cards") },
   ];
   return (
     <span className="study-deck-counts">

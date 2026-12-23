@@ -199,7 +199,7 @@ export function timelineDraft(t: (de: string, en: string) => string) {
     w: 900,
     h: 260,
     text: t("Roadmap", "Roadmap"),
-    timeline: defaultTimeline(todayKey(), [t("Team A", "Team A"), t("Team B", "Team B")], [t("Konzept", "Concept"), t("Umsetzung", "Delivery")]),
+    timeline: defaultTimeline(todayKey(), [t("Team A", "Team A"), t("Team B", "Team B")], [t("Konzept", "Concept"), t("Umsetzung", "Delivery||phase")]),
   };
 }
 
