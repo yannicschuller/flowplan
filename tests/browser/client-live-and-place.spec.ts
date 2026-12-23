@@ -54,8 +54,9 @@ test("a citation on a page just created elsewhere: the dialog opens without an e
   const { boot, create } = await start(page);
   await page.goto("/");
   await expect(page.locator("#main-content, main").first()).toBeVisible({ timeout: 30_000 });
-  // The tab's page list stays as it was: the page is new elsewhere.
-  await page.route("**/api/bootstrap*", (route) => route.fulfill({ json: boot }));
+  // The tab's page list stays as it was, the page is new elsewhere: a reload
+  // of the list gets no answer. An old list would close the open page.
+  await page.route("**/api/bootstrap*", () => {});
   const id = await create(`Zitat neu ${info.project.name} ${Date.now()}`);
   const asked: string[] = [];
   page.on("request", (r) => r.url().includes("/api/citations") && asked.push(new URL(r.url()).searchParams.get("workspace") || ""));
