@@ -20292,6 +20292,7 @@
   "Unknown person in a mention: {0}": "Неизвестный человек в упоминании: {0}",
   "Unknown property in the AI prompt: {0}": "Неизвестное свойство в запросе к ИИ: {0}",
   "Unknown property in the binding.": "Неизвестное свойство в привязке.",
+  "Unknown property: {0}": "Неизвестное свойство: {0}",
   "Unknown property.": "Неизвестное свойство.",
   "Unknown push action.": "Неизвестное действие push.",
   "Unknown push service.": "Неизвестный push-сервис.",

@@ -12,7 +12,6 @@ import { moduleOff, moduleOffError, modulesOff, toolModule } from "./instance-mo
 import { workspaceModuleOffError, workspaceModulesOff } from "./workspace-modules";
 import { randomBytes } from "node:crypto";
 import { isFormattedText } from "./inline-markdown";
-import { aliasList } from "./aliases";
 import * as Y from "yjs";
 import { z } from "zod";
 import { Node as PMNode } from "@tiptap/pm/model";
@@ -43,6 +42,7 @@ import { libraryOverview, searchLibrary, spaceLibrary } from "./library-server";
 import { listCollections, runCollection } from "./collections";
 import { extractTasks, myTasks, taskKey } from "./doc-tasks";
 import { lockedPageIds, requireUnlocked } from "./journal-extras";
+import { looseCellValue } from "./client-cells";
 import { validateCellPatch } from "./database-operations";
 import { readableDatabase, stripHiddenCells } from "./field-access";
 import { ensureRowDocument, requireRow, rowDocumentRevision } from "./row-documents";
@@ -1118,11 +1118,7 @@ async function cellPatch(user: Identity, page: Page, fields: Field[], input: Rec
       return people.find((m) => m.id === v || m.email.toLocaleLowerCase() === wanted || m.name.toLocaleLowerCase() === wanted)?.id || v;
     };
     if (f.type === "person") value = (Array.isArray(value) ? value.map(person) : person(value)) as typeof value;
-    if (f.type === "aliases" && typeof value === "string") value = aliasList(value);
-    if (["multiselect", "relation", "files"].includes(f.type) && typeof value === "string")
-      value = value ? [value] : [];
-    if (f.type === "number" && typeof value === "string" && value.trim() && !Number.isNaN(Number(value)))
-      value = Number(value);
+    value = looseCellValue(f, value) as typeof value;
     patch[f.id] = value;
   }
   return await validateCellPatch(user, page, fields, patch, before);

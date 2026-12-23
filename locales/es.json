@@ -20292,6 +20292,7 @@
   "Unknown person in a mention: {0}": "Persona desconocida en una mención: {0}",
   "Unknown property in the AI prompt: {0}": "Propiedad desconocida en la instrucción de IA: {0}",
   "Unknown property in the binding.": "Propiedad desconocida en la vinculación.",
+  "Unknown property: {0}": "Propiedad desconocida: {0}",
   "Unknown property.": "Propiedad desconocida.",
   "Unknown push action.": "Acción push desconocida.",
   "Unknown push service.": "Servicio push desconocido.",

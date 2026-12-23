@@ -20292,6 +20292,7 @@
   "Unknown person in a mention: {0}": "提及中的人员未知：{0}",
   "Unknown property in the AI prompt: {0}": "AI 提示中的未知属性：{0}",
   "Unknown property in the binding.": "关联中有未知属性。",
+  "Unknown property: {0}": "未知属性：{0}",
   "Unknown property.": "未知属性。",
   "Unknown push action.": "未知的推送操作。",
   "Unknown push service.": "未知的推送服务。",

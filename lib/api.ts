@@ -7,6 +7,7 @@ import { withReadMemo } from "./read-memo";
 import { withRowActivity } from "./row-activity-context";
 import { applyImportUpdates, importMatchInput, planImportMatch, previewImportMatch } from "./import-update";
 import { applyRelationMatch, previewRelationMatch, relationMatchInput } from "./import-relations";
+import { checkedNewCells, checkImportedRows, relationMatchKeys } from "./client-cells";
 import { importedAuthor, importedTime, importNotes, keepTicketNumbers, NOTES_PER_CALL, parseNotes, requireImportToken, type ImportNote } from "./record-import";
 import { duplicateNewOptions } from "./option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "./bootstrap-pages";
@@ -3896,7 +3897,11 @@ async function runCommand(
           selectedTemplate && b.rawTemplate === true
             ? { ...selectedTemplate, ...rawTemplate(selectedTemplate, (await database(pid())).fields) }
             : selectedTemplate;
-        const given = z.record(z.string(), z.unknown()).parse(b.cells || {});
+        let given = z.record(z.string(), z.unknown()).parse(b.cells || {});
+        // An API token's values are checked like every edit (#1563); not for
+        // the repeat of a call that already made the record.
+        if (user.apiScope && !withinTransaction && !(b.rowId && (await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", uuid.parse(b.rowId), pid()))))
+          given = await checkedNewCells(user, await write(), (await database(pid())).fields, given);
         await assertFieldsWritable(user, await write(), (await database(pid())).fields, Object.keys(given));
         // A date property without time takes no time (#327).
         assertNoNewTimes((await database(pid())).fields, given);
@@ -4144,6 +4149,12 @@ async function runCommand(
           .array(z.record(z.string(), z.unknown()))
           .max(5000)
           .parse(b.rows);
+        // An API token's rows are checked like every edit (#1563), before
+        // anything changes.
+        if (user.apiScope && !withinTransaction) {
+          const now = (await database(pid())).fields;
+          await checkImportedRows(user, await write(), [...now, ...importNewFields(now, b.newFields)], imported, relationMatchKeys(b.relationMatch));
+        }
         // Columns no property took become properties first (#779,
         // lib/import-mapping.ts) – with the right database.update needs to
         // add one: writing the database page (above); an embedding never
