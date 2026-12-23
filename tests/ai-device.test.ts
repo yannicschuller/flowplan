@@ -82,6 +82,7 @@ function status(patch: Partial<AiStatus> = {}): AiStatus {
       dashboards: { ok: false, reason: "off" },
       flowlets: { ok: false, reason: "off" },
       handwriting: { ok: false, reason: "off" },
+      images: { ok: false, reason: "off" },
       flashcards: { ok: false, reason: "off" },
       assistant: { ok: false, reason: "off" },
     },
@@ -96,7 +97,7 @@ function status(patch: Partial<AiStatus> = {}): AiStatus {
 const withServer = (patch: Partial<AiStatus> = {}) =>
   status({
     enabled: true,
-    features: { write: { ok: true }, summarize: { ok: true }, titles: { ok: true }, links: { ok: true }, ask: { ok: true }, database: { ok: true }, actions: { ok: true }, whiteboard: { ok: true }, workflows: { ok: true }, dashboards: { ok: true }, flowlets: { ok: true }, handwriting: { ok: true }, flashcards: { ok: true }, assistant: { ok: true } },
+    features: { write: { ok: true }, summarize: { ok: true }, titles: { ok: true }, links: { ok: true }, ask: { ok: true }, database: { ok: true }, actions: { ok: true }, whiteboard: { ok: true }, workflows: { ok: true }, dashboards: { ok: true }, flowlets: { ok: true }, handwriting: { ok: true }, images: { ok: true }, flashcards: { ok: true }, assistant: { ok: true } },
     provider: { kind: "ollama", model: "m", host: "ollama", source: "instance", local: true },
     ...patch,
   });

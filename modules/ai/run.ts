@@ -30,7 +30,7 @@ export const AI_LIMITS = {
   // Parallel answers per person – across all instances in cluster mode
   // (modules/platform/concurrency.ts).
   concurrent: 3,
-  // Pictures in a prompt (modules/ai/handwriting.ts): per request, and the
+  // Pictures in a prompt (modules/ai/handwriting.ts, modules/ai/picture.ts): per request, and the
   // base64 characters of each.
   images: 2,
   imageChars: 4_000_000,

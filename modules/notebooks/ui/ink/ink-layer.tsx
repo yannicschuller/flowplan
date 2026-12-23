@@ -71,6 +71,7 @@ import {
   type Handle,
 } from "@/modules/notebooks/ink/selection";
 import { InkSelectionBar } from "./ink-selection-bar";
+import type { InkAiInsert } from "./ai-convert";
 import {
   drawsWith,
   isEraser,
@@ -265,6 +266,7 @@ export function InkLayer({
   onZoom,
   onConvert,
   aiPageId,
+  aiInsert,
   onOutline,
   label,
   fingersScroll = false,
@@ -285,9 +287,12 @@ export function InkLayer({
   // "Convert to text" for a selection with handwriting: only where the
   // device recognises it (modules/notebooks/ink/recognition.ts).
   onConvert?: () => void;
-  // The page the surface belongs to: "Convert to text" with the instance's
-  // AI where it may read that page (modules/notebooks/ui/ink/ai-convert.tsx).
+  // The page the surface belongs to: "Convert to text" and "Mit KI
+  // auswerten" with the instance's AI where it may read that page
+  // (modules/notebooks/ui/ink/ai-convert.tsx), and where its answers can go besides
+  // the surface's text boxes.
   aiPageId?: string;
+  aiInsert?: InkAiInsert;
   // Notebooks: "Als Überschrift ins Inhaltsverzeichnis" for selected text.
   onOutline?: (title: string, y: number) => void;
   // The name of the surface for screen readers.
@@ -1172,6 +1177,8 @@ export function InkLayer({
           items={shown.filter((i) => selected.ids.includes(i.id))}
           onConvert={onConvert}
           aiPageId={aiPageId}
+          aiInsert={aiInsert}
+          imageSrc={imageSrc}
           onOutline={onOutline}
           onSticker={onSaveSticker}
           onEditText={editText}

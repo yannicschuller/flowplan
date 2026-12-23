@@ -22702,20 +22702,72 @@ h3 .block-reactions {
   border-color: var(--blue);
   outline: 1px solid var(--blue);
 }
-.ink-ai-convert-preview {
+/* "Mit KI auswerten" (#1536, modules/editor-kit/ui/ai-picture.tsx): the picture, what
+   the AI should do with it, and its answer to edit before it is inserted. */
+.ai-picture-body {
+  display: grid;
+  gap: var(--space-3);
+}
+.ai-picture-body p {
+  margin: 0;
+}
+.ai-picture-preview {
+  display: block;
+  max-width: 100%;
+  max-height: min(32dvh, 280px);
+  margin-inline: auto;
+  object-fit: contain;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
 }
-.ink-ai-convert-label {
-  font-size: var(--text-md);
+.ai-picture-preview.is-diagram {
+  max-height: min(40dvh, 360px);
+  padding: var(--space-2);
 }
-.ink-ai-convert-text {
+.ai-picture-field {
+  gap: var(--space-1);
+  margin: 0;
+}
+.ai-picture-field textarea {
   width: 100%;
-  font: inherit;
   resize: vertical;
 }
-.ink-ai-convert-actions {
+.ai-picture-field textarea.is-source {
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+}
+.ai-picture-error {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--signal) 12%, var(--bg));
+  font-size: var(--text-md);
+}
+.ai-picture-error > svg {
+  flex-shrink: 0;
+  color: var(--signal);
+}
+.ai-picture-error > span {
+  flex: 1;
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+.ai-picture-error small {
+  display: block;
+  color: var(--secondary);
+}
+.ai-picture .modal-actions {
+  flex-wrap: wrap;
+  margin-top: 0;
+}
+/* Phones: the buttons share the rows instead of one dangling. */
+@media (max-width: 600px) {
+  .ai-picture-actions > .button {
+    flex: 1 1 auto;
+  }
 }
 /* The box being typed and its handles (#856): move on the left, the
    corner scales the text. Placed from script (left/top in %). */

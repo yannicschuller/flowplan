@@ -41,7 +41,6 @@
     "modules/meetings/ui/meeting-block.tsx",
     "modules/mobile/ui/app-promo.tsx",
     "modules/notebooks/ui/custom-paper.tsx",
-    "modules/notebooks/ui/ink/ai-convert.tsx",
     "modules/notebooks/ui/ink/ink-style-picker.tsx",
     "modules/notebooks/ui/notebook-audio.tsx",
     "modules/notebooks/ui/notebook-dialogs.tsx",

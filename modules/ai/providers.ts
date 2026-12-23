@@ -27,7 +27,7 @@ export type AiConfig = {
   trusted: boolean;
 };
 // Pictures go with a user message to models that understand images
-// (handwriting recognition, modules/ai/handwriting.ts); the shapes are in modules/shared/ai-run-types.ts.
+// (modules/ai/handwriting.ts, modules/ai/picture.ts); the shapes are in modules/shared/ai-run-types.ts.
 import type { ChatMessage } from "@/modules/shared/ai-run-types";
 export type { ChatImage, ChatMessage } from "@/modules/shared/ai-run-types";
 export type ChatInput = {

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Identity } from "../modules/shared/types";
+import { actualSizeView } from "../modules/whiteboards/whiteboard-geometry";
 import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(
   join(tmpdir(), "flowplan-whiteboard-"),
@@ -195,4 +196,17 @@ test("whiteboards are copied, archived and restored with their items", async () 
   assert.ok(
     !(await whiteboardSnapshotItems(after.page)).some((i) => i.text === "Später"),
   );
+});
+
+test("100 % keeps the middle of the canvas, or goes to the nearest element (#1544)", () => {
+  const size = { width: 1000, height: 600 };
+  const box = (id: string, x: number, y: number) => ({ id, type: "rect", x, y, w: 200, h: 100 }) as unknown as WhiteboardItem;
+  // Zoomed out to 25 %, the middle of the canvas is (2000, 1200).
+  const out = { x: 0, y: 0, zoom: 0.25 };
+  assert.deepEqual(actualSizeView(out, size, [box("a", 1900, 1150)]), { x: 1500, y: 900, zoom: 1 });
+  // Reaching into the view is enough to stay.
+  assert.deepEqual(actualSizeView(out, size, [box("a", 2450, 1200), box("b", 0, 0)]), { x: 1500, y: 900, zoom: 1 });
+  // Nothing in view: the nearest one comes into the middle.
+  assert.deepEqual(actualSizeView(out, size, [box("far", -5000, 0), box("near", 3000, 1200)]), { x: 2600, y: 950, zoom: 1 });
+  assert.deepEqual(actualSizeView({ x: 100, y: 100, zoom: 2 }, size, []), { x: -150, y: -50, zoom: 1 });
 });

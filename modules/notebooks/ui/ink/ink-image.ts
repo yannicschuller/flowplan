@@ -1,7 +1,7 @@
 "use client";
 // Ink items as a picture of just their area: an SVG document (modules/notebooks/ink/svg.ts)
 // and a PNG drawn from it in a canvas. For the system clipboard and for
-// handwriting recognition by the instance's AI (modules/notebooks/ui/ink/ai-convert.tsx).
+// the instance's AI (modules/notebooks/ui/ink/ai-convert.tsx).
 import { itemBounds, unionBox, type Box } from "@/modules/notebooks/ink/geometry";
 import type { InkItem } from "@/modules/shared/ink/model";
 import { inkSvgElements } from "@/modules/notebooks/ink/svg";
@@ -10,7 +10,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 
 // The items' area with `pad` page units around it, as an SVG of `scale`
 // pixels per page unit.
-export function inkAreaSvg(items: InkItem[], { pad = 8, scale = 1, background = "" }: { pad?: number; scale?: number; background?: string } = {}) {
+export function inkAreaSvg(items: InkItem[], { pad = 8, scale = 1, background = "", imageHref }: { pad?: number; scale?: number; background?: string; imageHref?: (file: string) => string | null } = {}) {
   const bounds = unionBox(items.map(itemBounds));
   if (!bounds) return null;
   const box: Box = { x: bounds.x - pad, y: bounds.y - pad, w: bounds.w + 2 * pad, h: bounds.h + 2 * pad };
@@ -19,7 +19,7 @@ export function inkAreaSvg(items: InkItem[], { pad = 8, scale = 1, background = 
   const svg =
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${r2(box.x)} ${r2(box.y)} ${r2(box.w)} ${r2(box.h)}" width="${width}" height="${height}">` +
     (background ? `<rect x="${r2(box.x)}" y="${r2(box.y)}" width="${r2(box.w)}" height="${r2(box.h)}" fill="${background}"/>` : "") +
-    inkSvgElements(items) +
+    inkSvgElements(items, { imageHref }) +
     `</svg>`;
   return { svg, box, width, height };
 }
@@ -28,13 +28,13 @@ export function inkAreaSvg(items: InkItem[], { pad = 8, scale = 1, background = 
 // and 4 pixels per page unit), never more than `maxSide`.
 export async function inkAreaPng(
   items: InkItem[],
-  { target = 1400, maxSide = 2048, background = "#ffffff", pad = 8 }: { target?: number; maxSide?: number; background?: string; pad?: number } = {},
+  { target = 1400, maxSide = 2048, background = "#ffffff", pad = 8, imageHref }: { target?: number; maxSide?: number; background?: string; pad?: number; imageHref?: (file: string) => string | null } = {},
 ): Promise<{ blob: Blob; width: number; height: number } | null> {
   const bounds = unionBox(items.map(itemBounds));
   if (!bounds) return null;
   const long = Math.max(bounds.w, bounds.h) + 2 * pad;
   const scale = Math.min(maxSide / long, Math.max(1, Math.min(4, target / long)));
-  const area = inkAreaSvg(items, { pad, scale, background });
+  const area = inkAreaSvg(items, { pad, scale, background, imageHref });
   if (!area) return null;
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(area.svg)}`;

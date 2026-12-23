@@ -3849,10 +3849,12 @@
       "to": "modules/ui/ai-request.ts",
       "names": [
         "AiRequestError",
-        "recognizeHandwritingAi"
+        "recognizeHandwritingAi",
+        "askPictureAi"
       ],
       "importers": [
-        "modules/notebooks/ui/ink/ai-convert.tsx"
+        "modules/notebooks/ui/ink/ai-convert.tsx",
+        "modules/editor-kit/ui/ai-picture.tsx"
       ]
     },
     {

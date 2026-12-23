@@ -127,7 +127,7 @@ import {
   type PageRef,
   type RowCard,
 } from "./render";
-import { connectorLabelBox } from "@/modules/whiteboards/whiteboard-geometry";
+import { actualSizeView, connectorLabelBox } from "@/modules/whiteboards/whiteboard-geometry";
 import {
   fillColors,
   shapeKinds,
@@ -1320,6 +1320,11 @@ export default function Whiteboard({
       return { zoom, x: wx - sx / zoom, y: wy - sy / zoom };
     });
   }, [stopFollowingRef]);
+  function resetZoom() {
+    stopFollowingRef.current?.();
+    const rect = svg.current?.getBoundingClientRect();
+    if (rect) moveCamera(actualSizeView(viewRef.current ?? view, rect, read()));
+  }
   // Page cards with their document (#549): the wheel scrolls inside one
   // that is selected or that the pointer rests on (modules/whiteboards/whiteboard-page-cards.ts).
   const lastWheelPan = useRef(0);
@@ -3314,7 +3319,7 @@ export default function Whiteboard({
   const boardAi = useBoardAi({
     pageId, editable: editable && !guest, selection, read, itemsMap, change, addItem, setProps, undo, visibleRect, center, setSelection, onOpenPage,
     fit: (list) => fitToContent(list),
-    flush: flushBoard,
+    flush: flushBoard, svg: () => svg.current, lightCopy, board: () => boardApi,
   });
   // Attachments of deleted comment pins and messages (#455).
   useCommentFileCleanup({ items: allItems, pageId, userId, enabled: editable && !guest, flush: flushBoard });
@@ -4041,6 +4046,7 @@ export default function Whiteboard({
           {extras.styleButtons}
           {facilitation.selectionTools}
           <span className="wb-sep" />
+          {boardAi.pictureButton(selected)}
           {boardAi.recordsButton(selected)}
           <button
             aria-label={t("Nach vorne", "Bring forward")}
@@ -4598,7 +4604,7 @@ export default function Whiteboard({
       <button
         aria-label={t("Zoom zurücksetzen", "Reset zoom")}
         className={ZOOM_RESET}
-        onClick={() => setView((v) => ({ ...v, zoom: 1 }))}
+          onClick={resetZoom}
       >
         {Math.round(view.zoom * 100)} %
       </button>

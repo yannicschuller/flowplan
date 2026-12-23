@@ -64,7 +64,8 @@ export const PICTURE_PLACEHOLDER = `data:image/svg+xml;charset=utf-8,${encodeURI
 // The board's SVG for the box, ready to save or draw.
 // `copy` runs the copying (synchronously) – on the dark canvas while the
 // board is drawn light, so exports always have the stored colours (#399).
-export async function boardSvgSource(node: SVGSVGElement, box: Box, options: { inline?: boolean; copy?: <T>(copy: () => T) => T } = {}) {
+// `only`: just these elements, nothing else that lies in the box (#1536).
+export async function boardSvgSource(node: SVGSVGElement, box: Box, options: { inline?: boolean; copy?: <T>(copy: () => T) => T; only?: Set<string> } = {}) {
   const clone = (options.copy ?? ((copy) => copy()))(() => {
     const copy = node.cloneNode(true);
     if (!(copy instanceof (node.ownerDocument.defaultView?.Element ?? Element))) throw new Error("render");
@@ -82,6 +83,15 @@ export async function boardSvgSource(node: SVGSVGElement, box: Box, options: { i
   });
   clone.querySelectorAll("[data-ui], iframe, button").forEach((el) => el.remove());
   clone.querySelector("[data-world]")?.removeAttribute("transform");
+  if (options.only) {
+    const { only } = options;
+    // Also what is drawn beside the elements (mind map lines, other
+    // people's marks): kept is what belongs to a chosen one.
+    const elements = [...(clone.querySelector("[data-world]")?.children || [])];
+    elements.forEach((el) => {
+      if (el.tagName.toLowerCase() !== "defs" && !only.has(el.getAttribute("data-item") || "")) el.remove();
+    });
+  }
   clone.querySelectorAll(".wb-offstage, .wb-dim").forEach((el) => el.classList.remove("wb-offstage", "wb-dim"));
   clone.setAttribute("viewBox", `${box.x} ${box.y} ${box.w} ${box.h}`);
   clone.setAttribute("width", String(Math.round(box.w)));

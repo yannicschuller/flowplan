@@ -161,3 +161,27 @@ test("drawing a connector end shows the element it will attach to and the anchor
   await expect.poll(async () => z.looseObject({ id: z.string().optional() }).optional().parse((await stored(page, board.id, line))?.to)?.id).toBe(circle);
   expect(errors).toEqual([]);
 });
+
+test("100 % keeps the middle of the canvas instead of sliding to the side (#1544)", async ({ page }, info) => {
+  test.skip(info.project.name === "mobile", "The zoom bar's percentage is a desktop control");
+  const middle = () => page.getByLabel("Whiteboard", { exact: true }).locator('[data-item="one"]').boundingBox();
+  const board = await setup(page, "Zoom zurück", [{ id: "one", type: "shape", shape: "rectangle", x: 300, y: 200, w: 200, h: 120, z: 1, fill: "#ffd43b" }]);
+  const { wb } = await open(page, board.id);
+  const canvas = (await wb.locator(".wb-canvas").boundingBox())!;
+  const centred = () =>
+    expect
+      .poll(async () => {
+        const box = (await middle())!;
+        return Math.abs(box.x + box.width / 2 - canvas.x - canvas.width / 2);
+      })
+      .toBeLessThan(12);
+  // The element in the middle of the canvas, closer than 100 %. The camera
+  // glides there: a click on the way would keep the middle of that moment.
+  await boardView(wb, "Alles anzeigen");
+  const reset = wb.getByRole("button", { name: "Zoom zurücksetzen" });
+  await expect(reset).toHaveText("200 %");
+  await centred();
+  await reset.click();
+  await expect(reset).toHaveText("100 %");
+  await centred();
+});

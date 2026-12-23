@@ -6,7 +6,8 @@
 // click and in "…"), download, full screen (expand, #1046) and "…" with
 // alignment, replacing, duplicating, turning, marking up, copying the image
 // or a link to it, the masks of a flashcard (image occlusion, in records'
-// documents), and deleting. It replaces the "Add caption" button under the image
+// documents), "Mit KI auswerten" (#1536, modules/ai/ui/ai-picture-document.tsx) and
+// deleting. It replaces the "Add caption" button under the image
 // (#241) and the image buttons of the formatting toolbar, so they stay
 // reachable with the toolbar hidden (#235). The resize handles stay.
 import { elementOf } from "@/modules/ui/dom-target";
@@ -31,6 +32,7 @@ import {
   LinkSimple,
   PencilSimpleLine,
   SelectionBackground,
+  Sparkle,
   TextAa,
   TextAlignCenter,
   TextAlignLeft,
@@ -116,6 +118,7 @@ export function ImageTools({
   onCopyLink,
   onOcclusion,
   occlusionOffered,
+  onAi,
   comments = true,
 }: {
   editor: Editor;
@@ -129,6 +132,8 @@ export function ImageTools({
   // Flashcards: the image occlusion masks (where offered).
   onOcclusion?: (pos: number) => void;
   occlusionOffered?: (pos: number) => boolean;
+  // "Mit KI auswerten" (#1536): where pictures may go to the AI.
+  onAi?: (pos: number) => void;
 }) {
   // Render reads the live editor state and the image's box: every redraw
   // (scroll, resize, transaction) must run it again, not take a cached one.
@@ -273,6 +278,19 @@ export function ImageTools({
         onAnnotate(pos);
       },
     },
+    ...(onAi
+      ? [
+          {
+            icon: <Sparkle />,
+            label: t("Mit KI auswerten …", "Use AI on this …"),
+            run: () => {
+              // The dialog takes over (as for "Bild markieren").
+              annotating.current = true;
+              onAi(pos);
+            },
+          },
+        ]
+      : []),
     ...(onOcclusion && occlusionOffered?.(pos)
       ? [{ icon: <SelectionBackground />, label: t("Bildverdeckung bearbeiten (Lernkarten)", "Edit image occlusion (flashcards)"), run: () => onOcclusion(pos) }]
       : []),

@@ -77,6 +77,17 @@ export const AI_FEATURES = [
     ],
   },
   {
+    // "Mit KI auswerten" of a picture (#1536, modules/ai/picture.ts): images of
+    // documents, lasso and whiteboard selections. Unset, it follows
+    // "handwriting" (FEATURE_DEFAULTS below).
+    id: "images",
+    label: ["KI für Bilder", "AI for pictures"],
+    description: [
+      "Text in Bildern und Zeichnungen erkennen oder der KI sagen, was sie damit tun soll, z. B. als Diagramm nachzeichnen – das Bild geht an das Modell, das Bilder verstehen muss.",
+      "Recognise text in images and drawings or tell the AI what to do with them, e.g. redraw as a diagram – the picture goes to the model, which must understand images.",
+    ],
+  },
+  {
     // Flashcards from pages, selections, files and text (modules/ai/flashcards.ts).
     id: "flashcards",
     label: ["Lernkarten erstellen", "Create flashcards"],
@@ -135,9 +146,9 @@ export const AI_FEATURE_IDS = AI_FEATURES.map((f) => f.id);
 export const AI_RUN_FEATURE_IDS = AI_FEATURE_IDS.filter((f) => f !== "workflows");
 // Features newer than a stored choice: while not set themselves, they take
 // the switch of an older one – who turned the writing assistant off has
-// title suggestions off too.
+// title suggestions off too, who turned handwriting off sends no pictures.
 export type FeatureDefaults = { readonly [Feature in AiFeature]?: AiFeature };
-export const FEATURE_DEFAULTS: FeatureDefaults = { titles: "write" };
+export const FEATURE_DEFAULTS: FeatureDefaults = { titles: "write", images: "handwriting" };
 export function withFeatureDefaults<T extends Partial<Record<AiFeature, boolean>>>(features: T, stored: Partial<Record<AiFeature, boolean>> | null | undefined): T {
   const next = { ...features };
   for (const id of AI_FEATURE_IDS) {
