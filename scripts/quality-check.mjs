@@ -147,6 +147,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-16: Spanish (#1244: the language list), chat webhooks (#1234: the channel settings' Webhooks section and the webhook message look), the desktop notification test (#1241) and the sharing overview (#1232: its settings entry; the overview itself loads when it opens) – no library slipped in, the growth is spread over these features: measured document 1486.0, database 1163.3, workflow 1214.8, home 954.6, settings 989.2, settings section 1072.2, instance 988.6, monitoring 1006.8, push status 997.7 KB.
 // 2026-12-21: main had grown to 1516.0 of 1516 KB on a document. The journal views (overview, day bar, PIN lock with its passkey code), the inbox screen, the shortcut overlay and the command palette left the workspace shell; each loads when it opens (components/workspace-app.tsx), the palette with its first opening, keeping a wish to open until its handle attaches. Measured: document 1460.3, database 1122.2, workflow 1172.4, home 907.1, settings 943.3, settings section 1035.7 KB (main: 1516.0, 1177.9, 1227.8, 963.8, 998.8, 1082.0 KB). The measured values stay, so the shell has room again.
 // 2026-12-23: a document at 1516.3 KB, 0.3 KB over its budget; main was at 1515.5. Since 0.16.0 (1503.6 at 4a123b4c5) the fixes of the test rounds (#1559-#1615, about 9 KB over two batches), the administrators' server warnings in the inbox (#1558: their words, lib/ops-warnings.ts, about 3 KB) and Back for file viewers (#1639), tidying only after own edits (#1633, 0.8 KB) - no library slipped in: measured document 1516.3 KB.
+// 2026-12-23: Next.js 16.5.3 (security fixes, from 16.4.6) with the same code of ours: sign-in +2.7 KB, the signed-in pages +10 to 15 KB, spread over all of them, LCP no slower: measured database 1190.4, workflow 1237.3 KB (main: 1178.1, 1226.7).
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -198,7 +199,7 @@ const PAGES = [
   // list, the group chip with one-tap choices, the kind of a new database
   // as a select) and the limits notice in the shell. Measured: database
   // 920.3, settings section 884.3 KB; both budgets are about 3 % above.
-  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1163.3 },
+  { path: (ids) => `/#page=${ids.databaseId}`, name: "database", signedIn: true, measuredKb: 1190.4 },
   // A workflow page with its canvas (@xyflow/react, components/workflow):
   // at most a database page + 120 KB (docs/specs/workflows.md §10.1);
   // 1830 since 0.9.6: measured 1818.7 KB with tabs and frames (#279) and
@@ -208,7 +209,7 @@ const PAGES = [
   // 2026-11-18 (flashcards phase 5: 1175.2 KB after the offline sending
   // moved out of the shell; that is 3 % above the 1153.2 KB of 2026-11-17,
   // the margin the other pages have).
-  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1214.8, ready: ".react-flow__node, .wf-list-node" },
+  { path: (ids) => `/#page=${ids.workflowId}`, name: "workflow", signedIn: true, measuredKb: 1237.3, ready: ".react-flow__node, .wf-list-node" },
   // The landing pages of the settings and the administration (tiles), and a
   // settings section on a phone (components/settings/shell.tsx).
   // The start page with its widgets; customizing loads on demand
