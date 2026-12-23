@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "KI für Bilder: Ein Bild im Dokument, eine Lasso-Auswahl im Notizbuch oder Zeichenblock und eine Auswahl auf dem Whiteboard lassen sich mit KI auswerten – Text erkennen oder eine eigene Anweisung geben, z. B. eine Skizze als Diagramm nachzeichnen. Eingefügt wird erst, was du geprüft hast.",
+  "en": "AI for pictures: use AI on an image in a document, a lasso selection in a notebook or drawing block, or a selection on a whiteboard – recognise its text or give your own instruction, e.g. to redraw a sketch as a diagram. Nothing is inserted until you have checked it.",
+  "issues": [1536]
+}

@@ -55,7 +55,7 @@ function pngSize(b: Uint8Array): Size {
   const u32 = (at: number) => b[at] * 0x1000000 + (b[at + 1] << 16) + (b[at + 2] << 8) + b[at + 3];
   return [u32(16), u32(20)];
 }
-function jpegSize(b: Uint8Array): Size {
+export function jpegSize(b: Uint8Array): Size {
   if (b[0] !== 0xff || b[1] !== 0xd8) return null;
   for (let at = 2; at + 9 < b.length; ) {
     if (b[at] !== 0xff) return null;

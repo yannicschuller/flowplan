@@ -85,6 +85,27 @@ export function cleanHandwriting(answer: string) {
   return cleanRecognizedText(text, HANDWRITING_LIMITS.text);
 }
 
+// A model without vision answers a picture with an error in its provider's
+// words: say what is wrong and who can change it. Other errors stay.
+const PICTURES = /\b(?:images?|image_url|vision|multi-?modal|mmproj)\b/i;
+const UNSUPPORTED = /(?:n['’]t|\bnot|\bno|\bonly|\bwithout|\blacks?|\bmissing)\b.{0,60}\b(?:support\w*|accept\w*|vision|multi-?modal|input)|\bunsupported\b|support\w*.{0,20}\bnot\b/i;
+export const refusesPictures = (message: string) => PICTURES.test(message) && UNSUPPORTED.test(message);
+export async function readsPictures<T>(answer: Promise<T>): Promise<T> {
+  try {
+    return await answer;
+  } catch (error) {
+    if (error instanceof HttpError && error.status === 502 && refusesPictures(error.message))
+      throw new HttpError(
+        502,
+        ct(
+          "Das eingerichtete KI-Modell versteht keine Bilder. Wähle in den KI-Einstellungen ein Modell, das Bilder lesen kann, oder frage deine Administration.",
+          "The configured AI model does not understand images. Choose a model that can read images in the AI settings, or ask your administrator.",
+        ),
+      );
+    throw error;
+  }
+}
+
 export async function recognizeHandwriting(user: Identity, raw: unknown, signal?: AbortSignal) {
   const b = input.parse(raw);
   const page = await requirePage(user, b.pageId, true);
@@ -94,5 +115,5 @@ export async function recognizeHandwriting(user: Identity, raw: unknown, signal?
   // The feature and the AI's rules for this page before the picture is even read.
   await requireAi(user, "handwriting", options);
   const png = checkedPng(b.image);
-  return { text: cleanHandwriting(await aiComplete(user, "handwriting", handwritingPrompt(png), options)) };
+  return { text: cleanHandwriting(await readsPictures(aiComplete(user, "handwriting", handwritingPrompt(png), options))) };
 }

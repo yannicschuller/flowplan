@@ -209,6 +209,35 @@ async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list
   await editor.locator(".flowlet-code").waitFor();
   return editor;
 }
+// "Use AI on this …" of an image (#1536) with an instruction written, as if
+// AI were on.
+async function aiPicture(page: Page, ctx: SceneContext) {
+  const { diagramPng } = await import("../../tests/helpers/png");
+  const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
+  if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
+  const { url } = await upload.json();
+  await withBootstrap(page, ctx, await ctx.fixture({ title: "Workshop", html: `<p>Our sketch:</p><img src="${url}" alt="Sketch"><p>End</p>` }), {
+    ai: {
+      enabled: true,
+      features: { images: { ok: true } },
+      provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true },
+      userProviders: false,
+      scope: "all",
+      excludedPages: [],
+      device: null,
+    },
+  });
+  const image = editor(page).locator("img").first();
+  await image.waitFor();
+  await image.click();
+  await button(page, "More image actions").first().click();
+  await page.getByRole("menuitem", { name: "Use AI on this …" }).click();
+  const asked = dialog(page, "Use AI on this picture");
+  await asked.getByRole("img", { name: "Sketch" }).waitFor();
+  await asked.getByText("Own instruction", { exact: true }).click();
+  await asked.getByLabel("What should the AI do with the picture?").fill("Recreate this sketch as a diagram");
+  return asked;
+}
 // Days of today's run: the same ones in every picture.
 async function fixedFlowletDates(page: Page) {
   await page.route("**/api/flowlets/versions?*", async (route) => {
@@ -3113,6 +3142,31 @@ const editorScenes: Scene[] = [
       const crop = dialog(page, "Crop image");
       await crop.locator(".image-crop-box").waitFor();
       await crop.getByRole("button", { name: "16:9", exact: true }).click();
+    },
+  },
+  {
+    // #1536: an image of a document and the AI – the question, then a
+    // diagram that came back. The answer is made here: nothing is asked.
+    id: "ai-picture",
+    group: "Documents & editor",
+    title: "Use AI on a picture",
+    covers: ["components/ai-picture.tsx", "components/ai-picture-document.tsx", "components/ai-picture-image.ts", "components/image-tools.tsx"],
+    steps: async (page, ctx) => {
+      await aiPicture(page, ctx);
+    },
+  },
+  {
+    id: "ai-picture-answer",
+    group: "Documents & editor",
+    title: "Use AI on a picture: the diagram to check",
+    covers: ["components/ai-picture.tsx", "components/ink/ai-convert.tsx", "components/whiteboard/ai-picture.tsx"],
+    steps: async (page, ctx) => {
+      const asked = await aiPicture(page, ctx);
+      await page.route("**/api/ai/picture", (route) =>
+        route.fulfill({ json: { kind: "diagram", source: 'flowchart LR\n  a["Request"] --> b["Review"]\n  b --> c["Approved"]\n  b --> d["Declined"]' } }),
+      );
+      await button(asked, "Ask AI").click();
+      await asked.getByRole("img", { name: "Preview of the diagram" }).waitFor();
     },
   },
   {
