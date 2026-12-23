@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Neue Versionen von Dateien: Der Inhalt wird ersetzt, Adresse und Links bleiben; frühere Versionen ansehen, herunterladen und wiederherstellen, mit einstellbarer Anzahl und Aufbewahrung, auch bei Dateien in Dokumenten und Dateien-Eigenschaften, dazu API und MCP",
+  "en": "New versions of files: the content is replaced, address and links stay; view, download and restore earlier versions, with a configurable number and retention, also for files in documents and Files properties, with API and MCP",
+  "fr": "Nouvelles versions de fichiers : le contenu est remplacé, l’adresse et les liens restent ; afficher, télécharger et restaurer les versions antérieures, avec nombre et durée de conservation réglables, aussi pour les fichiers des documents et des propriétés Fichiers, avec API et MCP",
+  "zh": "文件新版本：替换内容，地址和链接保持不变；可查看、下载和恢复早期版本，保留数量和时间可设置，也适用于文档和“文件”属性中的文件，并支持 API 和 MCP",
+  "issues": [1659]
+}

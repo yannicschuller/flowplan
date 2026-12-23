@@ -62,6 +62,7 @@ Details: [Storage and backups](/storage-and-backups).
 | Own workspaces per person | How many workspaces a person may own. |
 | Largest upload | Per file, in MB, at most 10 GB ([large files](/en/coolify-and-proxy#uploading-large-files)) {since=0.11.3}. Also for [importing an AFFiNE workspace file](/migrate-affine) (100–1024 MB; `FLOWPLAN_IMPORT_MAX_MB` wins). |
 | Keep versions | Days after which automatic versions are deleted. |
+| Versions per file, Keep file versions | How many earlier [versions](/media-library#versions-of-a-file) of a file are kept (default 20, 0 = none) and for how many days (default 90, 0 = no limit). {since=0.17.0} |
 | Empty the trash after | Days after which deleted pages, spaces, database records and templates are deleted permanently with their files (1–3650, default 30, 0 = never automatically). See [Trash](/pages-and-spaces#trash). |
 
 Empty fields fall back to the [environment variables](/configuration). Everyone sees their limits and the storage they use under [Settings → Storage & AI](/account-limits#storage-ai-in-the-settings).

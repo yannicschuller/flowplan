@@ -44,3 +44,16 @@ Give an uploaded file a better name – a PDF called `scan-0042.pdf`, say, becom
 You edit the name; the extension stays and is shown beside the field. **Enter** renames, **Escape** cancels. The name can't be empty, can't contain `/`, `\` or control characters, can't start with a dot and is at most 200 characters long with the extension. Names don't have to be unique – only in a [folder](/folders) each name exists once {since=0.17.0}.
 
 The file keeps its content, address, permissions and every link to it. Downloads, search, Media, exports and file cards show the new name. Blocks that show the file under its name – a file card, an image's alternative text, a link whose text is the name – always show its current name, on shared and published pages too; the pages themselves don't change. A label of your own stays. People who have the page open see it right away. Anyone who may edit the file's page may rename it – as for [deleting](/media-and-files#deleting-media). Files in [encrypted spaces](/encrypted-spaces) can't be renamed, because their name is encrypted with the content. Through the [API](/api-and-webhooks) it's the command `file.rename`, for AI assistants the [MCP tool](/mcp-tools) `rename_file`.
+
+## Versions of a file {since=0.17.0}
+
+When a file has changed, upload it as a new version instead of a second file. **Its address stays**, and every page that shows it shows the new content. **Upload new version …** and **Versions …** are in the file's menu: in [folders](/folders), in **Media**, on file and image blocks, in a **Files** property and in the PDF viewer.
+
+**Versions …** shows who uploaded which version when, and how large it is. You can view, download and **restore** each one. Restoring makes a new version; the one so far is kept too.
+
+- **The same kind**: a PDF replaces a PDF, a picture a picture. The name stays, the extension follows the new content.
+- **Annotations on PDFs** stay with the version they were made on. The new one starts without them; Flowplan tells you before the upload. When you restore the old version, they are back.
+- **Who may do it?** Everyone who may edit the file's page. People who can only read always see the current version, and so does everyone with a share link.
+- **How long?** Normally the last 20 earlier versions are kept, each for 90 days. They count towards the [storage](/account-limits). Administrators [change both](/administration#limits-retention) – with 0 versions, a new version replaces the content for good – and see under **Storage & backup** how much space they take.
+
+Copies start without earlier versions, and exports contain only the current one. There are no versions for files in [encrypted spaces](/encrypted-spaces), in the chat and in comments, for recordings and clips, and for the files of notebooks.

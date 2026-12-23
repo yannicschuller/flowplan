@@ -62,6 +62,7 @@ Details: [Speicher und Sicherungen](/storage-and-backups).
 | Eigene Arbeitsbereiche je Person | Wie viele Arbeitsbereiche eine Person besitzen darf. |
 | Größte Datei beim Hochladen | Grenze je Datei in MB, höchstens 10 GB ([große Dateien](/coolify-and-proxy#grosse-dateien-hochladen)) {since=0.11.3}. Gilt auch für den [Import einer AFFiNE-Arbeitsbereichsdatei](/migrate-affine) (100–1024 MB; `FLOWPLAN_IMPORT_MAX_MB` hat Vorrang). |
 | Versionen aufbewahren | Tage, nach denen automatische Versionen gelöscht werden. |
+| Versionen je Datei, Dateiversionen aufbewahren | Wie viele frühere [Versionen](/media-library#versionen-einer-datei) einer Datei bleiben (Standard 20, 0 = keine) und wie viele Tage (Standard 90, 0 = ohne Frist). {since=0.17.0} |
 | Papierkorb leeren nach | Tage, nach denen gelöschte Seiten, Bereiche, Datenbankeinträge und Vorlagen samt Dateien endgültig gelöscht werden (1–3650, Standard 30, 0 = nie automatisch). Siehe [Papierkorb](/pages-and-spaces#papierkorb). |
 
 Leere Felder fallen auf die [Umgebungsvariablen](/configuration) zurück. Jede Person sieht ihre Grenzen und den belegten Speicher unter [Einstellungen → Speicher & KI](/account-limits#speicher-ki-in-den-einstellungen).
