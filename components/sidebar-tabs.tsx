@@ -306,13 +306,18 @@ export function SidebarTabBar({
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerCancel}
             >
-              <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
               {/* Shown or only read out as app/globals.css says for the
                   row's data-labels; the row itself always has the name. */}
               <span className="sidebar-tab-name">{names[tab]}</span>
-              {tab === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
-              {tab === "mail" && !active && <MailTabBadge />}
-              {tab === "calendar" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
+              {/* The icon stands before the name (order: -1) but comes after
+                  it here: its badges are read out after the name. They sit
+                  on the icon, however wide the tab is (#1576). */}
+              <span className="sidebar-tab-icon">
+                <Icon size={17} weight={active ? "fill" : "regular"} aria-hidden="true" />
+                {tab === "chat" && !active && <ChatTabBadge workspaceId={workspaceId} />}
+                {tab === "mail" && !active && <MailTabBadge />}
+                {tab === "calendar" && meetings && <CalendarTabDot workspaceId={workspaceId} />}
+              </span>
             </button>
           );
         })}

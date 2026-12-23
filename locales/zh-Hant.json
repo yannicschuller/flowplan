@@ -8746,6 +8746,7 @@
   "inbox push email mentions comments weekly digest chat apps messenger telegram gotify ntfy matrix": "收件匣 推播 電子郵件 提及 留言 每週摘要 聊天應用程式 即時通訊 telegram gotify ntfy matrix",
   "Inbox read": "收件匣已讀",
   "Inbox, {0} unread": "收件匣，{0} 則未讀",
+  "Inbox||tab bar": "收件匣",
   "Incident not available": "事件不可用",
   "Incident not found.": "未找到事件。",
   "Incident postmortem": "故障復盤（Postmortem）",

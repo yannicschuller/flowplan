@@ -8746,6 +8746,7 @@
   "inbox push email mentions comments weekly digest chat apps messenger telegram gotify ntfy matrix": "bandeja de entrada push correo menciones comentarios resumen semanal apps de chat mensajería telegram gotify ntfy matrix inbox email",
   "Inbox read": "Bandeja de entrada leída",
   "Inbox, {0} unread": "Bandeja de entrada, {0} sin leer",
+  "Inbox||tab bar": "Entrada",
   "Incident not available": "Incidente no disponible",
   "Incident not found.": "No se encontró el incidente.",
   "Incident postmortem": "Informe posincidente (postmortem)",

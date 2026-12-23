@@ -8746,6 +8746,7 @@
   "inbox push email mentions comments weekly digest chat apps messenger telegram gotify ntfy matrix": "skrzynka odbiorcza push e-mail wspomina komentarze cotygodniowe podsumowanie czat aplikacje komunikator telegram gotify ntfy matrix",
   "Inbox read": "Skrzynka odbiorcza przeczytana",
   "Inbox, {0} unread": "Skrzynka odbiorcza, {0} nieprzeczytane",
+  "Inbox||tab bar": "Skrzynka",
   "Incident not available": "Incydent niedostępny",
   "Incident not found.": "Nie znaleziono zdarzenia.",
   "Incident postmortem": "Sekcja zwłok incydentu",

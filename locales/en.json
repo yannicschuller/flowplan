@@ -8746,6 +8746,7 @@
   "inbox push email mentions comments weekly digest chat apps messenger telegram gotify ntfy matrix": "inbox push email mentions comments weekly digest chat apps messenger telegram gotify ntfy matrix",
   "Inbox read": "Inbox read",
   "Inbox, {0} unread": "Inbox, {0} unread",
+  "Inbox||tab bar": "Inbox",
   "Incident not available": "Incident not available",
   "Incident not found.": "Incident not found.",
   "Incident postmortem": "Incident postmortem",

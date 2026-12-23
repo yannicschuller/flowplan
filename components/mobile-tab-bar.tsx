@@ -395,7 +395,9 @@ export function MobileTabBar({
           <Bell size={22} weight={current === "inbox" ? "fill" : "regular"} />
           {unread > 0 && <span className="mobile-tab-badge">{unread > 99 ? "99+" : unread}</span>}
         </span>
-        <span aria-hidden="true">{t("Posteingang", "Inbox")}</span>
+        {/* One line of about 70 px: languages whose inbox has a long name
+            use its short word here (#1574). */}
+        <span aria-hidden="true">{t("Posteingang", "Inbox||tab bar")}</span>
       </button>
       <button
         type="button"

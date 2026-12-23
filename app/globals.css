@@ -761,7 +761,11 @@ a.icon-button {
   font-size: var(--text-md);
   cursor: pointer;
 }
-.sidebar-tab > svg {
+/* The icon with what sits on it: the badges and dots below. */
+.sidebar-tab-icon {
+  position: relative;
+  order: -1;
+  display: inline-flex;
   flex-shrink: 0;
 }
 @media (hover: hover) {
@@ -846,8 +850,8 @@ a.icon-button {
 }
 .sidebar-tab-badge {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: -5px;
+  right: -8px;
   min-width: 14px;
   height: 14px;
   padding: 0 3px;
@@ -859,8 +863,8 @@ a.icon-button {
 }
 .sidebar-tab-dot {
   position: absolute;
-  top: 4px;
-  right: 5px;
+  top: -2px;
+  right: -3px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -878,8 +882,8 @@ a.icon-button {
 /* Unread @mentions on the Chat tab: a dot of its own, below the count. */
 .sidebar-tab-mention {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  right: -8px;
+  bottom: -5px;
   min-width: 13px;
   height: 13px;
   border-radius: var(--radius-sm);
@@ -894,8 +898,8 @@ a.icon-button {
    Calendar tab. */
 .sidebar-tab-meeting {
   position: absolute;
-  top: 4px;
-  right: 5px;
+  top: -2px;
+  right: -3px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -39452,6 +39456,17 @@ tr:hover .row-open-mark,
   .mobile-tab[aria-current="page"],
   .mobile-tab[aria-expanded="true"] {
     color: var(--text);
+  }
+  /* One line each, whatever the language (#1574): a second one would push
+     the icon up. */
+  .mobile-tab > span:last-child:not(.mobile-tab-new-icon) {
+    max-width: 100%;
+    /* Room for descenders inside the clipped box, none outside. */
+    padding-block: 2px;
+    margin-block: -2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .mobile-tab[aria-current="page"] > span:last-child {
     font-weight: 600;

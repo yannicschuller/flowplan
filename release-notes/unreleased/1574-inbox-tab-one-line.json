@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Auf dem Handy bleibt „Posteingang“ in der unteren Leiste auch auf Spanisch, Französisch, Polnisch und Portugiesisch in einer Zeile.",
+  "en": "On phones, the inbox tab in the bottom bar stays on one line in Spanish, French, Polish and Portuguese too.",
+  "issues": [
+    1574
+  ]
+}
