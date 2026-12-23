@@ -29,8 +29,10 @@ test("chat: a pasted picture and a dropped file are attached", async ({ page }) 
     return response.json();
   };
   await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["chat"] });
+  // A space of its own: its "Allgemein" comes with the list of channels.
+  const spaceId = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Bilder ${uid.slice(0, 8)}` })).id as string;
   const list = await (await page.request.get(`/api/chat/channels?workspace=${boot.workspace.id}`)).json();
-  const general = list.channels.find((c: { general: boolean }) => c.general);
+  const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === spaceId);
   await page.goto(`/#chat/${general.id}`);
   const field = page.locator(".chat-composer textarea").first();
   await expect(field).toBeEnabled({ timeout: 60_000 });
