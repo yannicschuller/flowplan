@@ -213,7 +213,7 @@ function finish(title: string, fields: Field[], records: Record_[], status: Fiel
     { id: id(), name: ct("Alle", "All"), type: "table", filters: [], sorts: [], ...(parent && fields.includes(parent) ? { tree: true } : {}) },
   ];
   if (fields.includes(status) && status.options?.length)
-    views.push({ id: id(), name: "Board", type: "board", groupBy: status.id, filters: [], sorts: [] });
+    views.push({ id: id(), name: ct("Board", "Board"), type: "board", groupBy: status.id, filters: [], sorts: [] });
   return { title, fields, views, records, people: new Map([[assignee.id, assignee.name]]) };
 }
 
