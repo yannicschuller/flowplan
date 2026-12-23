@@ -92,13 +92,20 @@ export async function fileNameState(user: Identity, fileId: string) {
       canRename: !blocked,
       ...(blocked ? { blocked } : {}),
       canVersion,
+      // Whether the office server edits or shows it (#1664, lib/office-sessions.ts).
+      ...(await officeStateOf(user, fileId, readable.name)),
       ...(canVersion ? { version: Number(version?.version || 1), annotated: Number(version?.inked) > 0 } : {}),
     };
   } catch (error) {
-    if (error instanceof HttpError && error.status === 404) return { id: readable.id, name: readable.name, mime: readable.mime, canRename: false, blocked: "read-only" as const, canVersion: false };
+    if (error instanceof HttpError && error.status === 404) return { id: readable.id, name: readable.name, mime: readable.mime, canRename: false, blocked: "read-only" as const, canVersion: false, ...(await officeStateOf(user, fileId, readable.name)) };
     throw error;
   }
 }
+
+const officeStateOf = async (user: Identity, fileId: string, name: string): Promise<{ office?: "edit" | "view" }> => {
+  const office = await (await import("./office-sessions")).officeModeOf(user, fileId, name);
+  return office ? { office } : {};
+};
 
 // Inside the transaction that changes what is seen of a file (its name, its
 // content): the search entries of the file and of the documents that show

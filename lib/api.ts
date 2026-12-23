@@ -165,6 +165,7 @@ import { hiddenFileIds } from "./row-files";
 import { addBookmarks, bookmarksDatabase, parseBookmarksHtml } from "./web-clip";
 import { transcriptionEnabled } from "./transcribe";
 import { drawioServerConfig } from "./drawio-bundle";
+import { officeOffer } from "./office-server";
 import {
   dayEntry,
   inPinJournal,
@@ -737,6 +738,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       ...((await ownDisplays(user)) ? { ownDisplays: true } : {}),
       // The Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts).
       nextcloudServers: (await instanceSettings()).nextcloudServers,
+      // Which office files the instance's office server opens (#1664,
+      // lib/office-server.ts); left out without one.
+      ...(await officeOffer().then((office) => (office ? { office } : {}))),
       legal: legalLinks(),
       // The marketplace's origin and this version (lib/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
