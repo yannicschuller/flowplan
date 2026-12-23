@@ -1,0 +1,69 @@
+---
+keywords: ordner, unterordner, dateien, dateiablage, dateimanager, dms, hochladen, verschieben, kopieren, kacheln, liste, dateien teilen, freigeben
+---
+
+# Ordner
+
+Ein Ordner ist eine Seite für Dateien. Er liegt im Seitenbaum neben deinen Dokumenten und Datenbanken – mit denselben Rechten, Freigaben, Favoriten und demselben Papierkorb.
+
+## Ordner anlegen {since=0.17.0}
+
+Wähle **Neue Seite → Ordner** und lade mit **Hochladen** Dateien hinein oder zieh sie vom Computer in den Ordner, auch direkt auf seinen Namen in der Seitenleiste. Es gelten dieselbe Upload-Größe und derselbe Speicher wie für andere Dateien.
+
+**Neuer Unterordner** legt einen Ordner darunter an. Auch andere Seiten unter einem Ordner stehen darin, zum Beispiel ein Dokument mit Hinweisen.
+
+## Dateien finden und ansehen {since=0.17.0}
+
+- **Liste oder Kacheln**: Der Umschalter rechts oben wechselt die Darstellung. Das Gerät merkt sie sich, ebenso die Sortierung nach Name, Datum, Größe, Art oder Person.
+- **Filtern**: nach einem Teil des Namens, nach der Art und – wenn mehrere Leute hochgeladen haben – nach der Person.
+- **Öffnen**: Ein Klick zeigt Bilder, PDFs, Tabellen, Office-Dateien und 3D-Modelle in der gewohnten [Vorschau](/file-previews).
+
+Die [Suche](/search-and-notifications) findet die Dateien nach Namen, und [Medien](/media-library) nennt zu jeder Datei ihren Ordner.
+
+## Mit Dateien arbeiten {since=0.17.0}
+
+Das Menü einer Datei (**⋯**, Rechtsklick oder lange drücken) hat **Herunterladen**, **Link kopieren**, **In Seite einfügen …**, **Umbenennen**, **Verschieben …**, **In Ordner kopieren …** und **In den Papierkorb**. Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit <kbd>Umschalt</kbd> wählst du alle dazwischen.
+
+| Taste | Wirkung |
+| --- | --- |
+| Pfeiltasten | Zur nächsten oder vorigen Datei |
+| <kbd>Leertaste</kbd> | Auswählen, mit <kbd>Umschalt</kbd> bis hierher |
+| <kbd>Strg</kbd>/<kbd>⌘</kbd> + <kbd>A</kbd> | Alle geladenen auswählen |
+| <kbd>F2</kbd> | Umbenennen |
+| <kbd>Entf</kbd> | In den Papierkorb |
+
+In einem Ordner gibt es jeden Namen nur einmal: Eine zweite `Rechnung.pdf` wird zu `Rechnung (2).pdf`.
+
+## Verschieben {since=0.17.0}
+
+Zieh Dateien auf einen anderen Ordner, in der Ansicht oder in der Seitenleiste, oder nimm **Verschieben …** im Menü. Das geht im ganzen Arbeitsbereich, auch zwischen Bereichen, und du brauchst in beiden Ordnern Schreibrechte. **Rückgängig** holt die Dateien zurück.
+
+**Die Adresse einer Datei bleibt.** Links und Dokumente, die sie zeigen, funktionieren weiter. Wer die Datei öffnen darf, entscheidet ab dann aber der Zielordner. Ändert sich dadurch etwas, sagt Flowplan es dir vorher:
+
+- wie viele Personen Zugriff bekommen oder verlieren,
+- ob der Zielordner öffentlich geteilt ist,
+- welche Seiten die Datei weiter zeigen: Ist sie in ein Dokument eingefügt, sehen sie dort alle, die das Dokument lesen dürfen,
+- auf welchen Seiten sie für Leute ohne Zugriff auf den Zielordner fehlt.
+
+Verschieben lassen sich nur Dateien aus Ordnern. Eine Datei aus einem Dokument kopierst du in einen Ordner; die Kopie ist eine eigene Datei mit eigener Adresse und belegt eigenen Speicher.
+
+## Rechte und Teilen {since=0.17.0}
+
+Wer den Ordner lesen darf, sieht und lädt seine Dateien. Wer ihn bearbeiten darf, lädt hoch, benennt um, verschiebt und löscht, auch als eingeladener Gast. Auf einem gesperrten Ordner geht nur Lesen. Mehr dazu unter [Teilen](/sharing).
+
+Über einen Freigabelink oder [veröffentlicht](/publishing) zeigt ein Ordner seine Dateien nur zum Lesen, auch mit einem Link, der Bearbeiten erlaubt. Wer eine Datei hochgeladen hat, steht dort nicht. Unterordner sind dabei, wenn du Unterseiten mit teilst.
+
+## Löschen und Export {since=0.17.0}
+
+Gelöschte Dateien liegen im [Papierkorb](/pages-and-spaces#papierkorb) und kommen von dort in ihren Ordner zurück. Dateien in Ordnern gelten immer als verwendet: **Alle unbenutzten löschen** in den Medien lässt sie in Ruhe. Löschst du einen Ordner endgültig, bleibt eine Datei, die noch in einem Dokument steht, dort erhalten.
+
+Der [Markdown-Export](/export) als ZIP nimmt die Dateien mit, bis er etwa 60 MB groß ist; die übrigen stehen als Links darin. PDF, Word und E-Book enthalten eine Liste mit Links.
+
+## Grenzen {since=0.17.0}
+
+- In [verschlüsselten Bereichen](/encrypted-spaces) gibt es noch keine Ordner.
+- Ganze Ordner vom Computer und mehrere Dateien als ZIP gehen noch nicht: Mehrere gewählte Dateien werden einzeln heruntergeladen.
+- Ein Ordner lässt sich nicht als Vorlage speichern. **Duplizieren** nimmt seinen Inhalt mit.
+- Offline zeigt ein Ordner seine Dateien nicht.
+
+Ordner lassen sich wie andere Funktionen [ausschalten](/instance-features). Vorhandene bleiben dann lesbar.

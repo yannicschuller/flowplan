@@ -40,6 +40,7 @@ import { useItemMenu } from "./item-menu";
 import { MediaTargetDialog } from "./media-target-dialog";
 import { openPdfPanel } from "./pdf-viewer";
 import { Select } from "./select";
+import { ListSkeleton } from "./skeleton";
 import { showToast, showUndo } from "./toast";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
 import { resolveDropped, takeDropped } from "@/lib/dropped-files";
@@ -589,6 +590,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           </button>
         </p>
       )}
+      {!listing && !error && <ListSkeleton rows={6} />}
       {listing && !empty && (
         <ul ref={list} className={`folder-list as-${view}`} aria-label={t("Unterordner, Seiten und Dateien", "Subfolders, pages and files")} aria-busy={loading || undefined} {...{ [FILE_IMAGES_ATTRIBUTE]: images }} onKeyDown={keys}>
           {listing.pages.map(pageEntry)}

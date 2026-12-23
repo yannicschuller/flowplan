@@ -117,9 +117,10 @@ export const computedTypes = ["formula", "rollup", "created_at", "updated_at", "
 // lib/archive.ts) holds once Markdown is compressed.
 const MAX_BYTES = 250 * 1024 * 1024,
   MAX_TEXT = 200 * 1024 * 1024,
-  // The files of folders (#1658) leave room for the pages' own attachments,
-  // so a large folder never fails the export.
-  FOLDER_BYTES = 150 * 1024 * 1024;
+  // The files of folders (#1658) hardly compress: they stay well below the
+  // ZIP's 100 MB and leave room for the pages' own attachments, so a large
+  // folder does not fail the export.
+  FOLDER_BYTES = 60 * 1024 * 1024;
 export const MAX_MARKDOWN_EXPORT_RECORDS = MAX_ARCHIVE_ROWS,
   // Every record brings its file and, with the history, its comments and
   // versions; the Git export reads the same ZIP back (lib/git-export.ts).

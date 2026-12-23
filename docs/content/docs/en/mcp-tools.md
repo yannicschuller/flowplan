@@ -54,6 +54,8 @@ The [chat](/chat) is open to members of the workspace, not to guests, and has to
 
 `rename_file` renames an uploaded file (`fileId`, the ID in `/api/files/<ID>`, and the new `name`); the extension stays, as when you [rename in Flowplan](/media-library#renaming-files). {since=0.15.0}
 
+`list_folder` lists the files of a [folder](/folders) and the pages below it, sorted, filtered and in parts. `create_page` with `kind: "folder"` creates a folder, `upload_file` uploads into it. `move_files` moves files between folders of the same workspace – all or none, with edit rights in both –, and `copy_files` copies files you may read into a folder. {since=0.17.0}
+
 ## Workflows
 
 For [workflows](/workflows) there are `list_workflows`, `get_workflow`, `get_workflow_catalog`, `list_workflow_runs`, `get_workflow_run` (reading) and, with a write token, `save_workflow_draft` (graph JSON into the draft, also as a new workflow page – with the check), `test_workflow` (always a dry run {since=0.10.0}) and `run_workflow` (only workflows with a manual trigger). **Activating and deciding approvals are not available over MCP** – those are a person's decisions about rights. So an assistant builds drafts, and you check and activate them in Flowplan.
