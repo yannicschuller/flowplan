@@ -11,7 +11,7 @@
 // placeholder where it stands – on phones too. Only the bars themselves are
 // styled here (app/page-loading.css). Screen readers hear once that the
 // page loads (role="status"); the shapes are hidden from them.
-import { CheckSquare } from "@phosphor-icons/react";
+import { CalendarCheck, CheckSquare } from "@phosphor-icons/react";
 import { pageContentClass } from "./page-chrome";
 import { useT } from "./i18n";
 import { ListSkeleton, SettingsSkeleton, ViewShapeBody, type ViewShape } from "./skeleton";
@@ -341,12 +341,11 @@ export function SettingsScreenLoading({ home = false, marker = true }: { home?: 
 export function MeetingsLoading() {
   const t = useT();
   return (
-    <div className="meetings-screen" data-selected="false">
-      <header className="meetings-header">
-        <div>
-          <h1>{t("Meetings", "Meetings")}</h1>
-          <p>{t("Lädt …", "Loading …")}</p>
-        </div>
+    <div className="utility-content meetings-screen" data-selected="false">
+      <header className="utility-title">
+        <CalendarCheck size={30} aria-hidden />
+        <h1>{t("Meetings", "Meetings")}</h1>
+        <p>{t("Lädt …", "Loading …")}</p>
       </header>
       <div className="meetings-body">
         <ListSkeleton rows={4} />

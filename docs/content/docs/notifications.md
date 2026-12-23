@@ -50,6 +50,8 @@ Antworten in einem Textkommentar erreichen alle, die in diesem Thread schon gesc
 
 **Für Administratoren: Meldungen zu öffentlichen Inhalten.** {since=0.12.4} Meldet jemand über **Inhalt melden** eine veröffentlichte oder geteilte Seite oder ein öffentliches Formular, bekommen alle Admins eine Benachrichtigung dieser Art – standardmäßig im Posteingang, als Push und per E-Mail, nicht in Chat-Apps. Ein Klick öffnet die Meldung unter **Einstellungen → Instanz → Meldungen** ([Meldungen zu öffentlichen Inhalten](/content-reports)). Andere sehen die Zeile nicht. Wird ein eigener öffentlicher Inhalt nach einer Meldung eingeschränkt, kommt die Begründung als **Sicherheitshinweis** – per E-Mail auch dann, wenn E-Mails dafür ausgeschaltet sind.
 
+**Für Administratoren: Warnungen zum Server.** {since=0.16.1} [Warnungen](/operations#warnungen-zum-server) kommen im Posteingang, als Push und in Chat-Apps, **kritische** (eigene Zeile) auch per E-Mail.
+
 Ungelesenes ist markiert und lässt sich filtern. Ein Klick öffnet die Stelle, bei Textkommentaren direkt den Thread. Mitteilungen ohne Seite führen an ihren Ort in der App: ein Sicherheitsvorfall auf seine Seite unter **Einstellungen → Instanz → Angriffe & Vorfälle**, eine neue Anmeldung zu den angemeldeten Geräten, eine abgeschaltete Chat-App zu ihren Verbindungen – auch beim Tipp auf die Push-Mitteilung und über den Link in E-Mail und Chat-App.
 
 ### Benachrichtigungen von Workflows

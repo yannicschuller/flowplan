@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
+import { ownSettingSaved } from "./own-setting-saves";
 import { hiddenModulesOf, moduleShownIn, sameModules, type FeatureModule, type FeatureModulesBoot } from "./feature-modules";
 import { resolveLevels } from "./feature-levels";
 import { listDelta } from "./list-delta";
@@ -102,6 +103,7 @@ export function saveFeatureModules(mutate: (body: Record<string, unknown>) => Pr
     })
     .finally(() => {
       pending--;
+      ownSettingSaved();
     });
 }
 // The instance's default changed (Administration → Instanz): whoever has no

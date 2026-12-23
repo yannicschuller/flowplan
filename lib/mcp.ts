@@ -12,7 +12,6 @@ import { moduleOff, moduleOffError, modulesOff, toolModule } from "./instance-mo
 import { workspaceModuleOffError, workspaceModulesOff } from "./workspace-modules";
 import { randomBytes } from "node:crypto";
 import { isFormattedText } from "./inline-markdown";
-import { aliasList } from "./aliases";
 import * as Y from "yjs";
 import { z } from "zod";
 import { Node as PMNode } from "@tiptap/pm/model";
@@ -43,11 +42,11 @@ import { libraryOverview, searchLibrary, spaceLibrary } from "./library-server";
 import { listCollections, runCollection } from "./collections";
 import { extractTasks, myTasks, taskKey } from "./doc-tasks";
 import { lockedPageIds, requireUnlocked } from "./journal-extras";
+import { looseCellValue } from "./client-cells";
 import { validateCellPatch } from "./database-operations";
 import { readableDatabase, stripHiddenCells } from "./field-access";
 import { ensureRowDocument, requireRow, rowDocumentRevision } from "./row-documents";
-import { localizedMessage } from "./i18n-errors";
-import { contentLocale } from "./content-locale";
+import { englishMessage } from "./i18n-errors";
 import { buildInfo } from "./build-info";
 import { backendDiagnostics } from "./diagnostics";
 import type { Field, Identity, Page, Row, Space, View } from "./types";
@@ -1118,11 +1117,7 @@ async function cellPatch(user: Identity, page: Page, fields: Field[], input: Rec
       return people.find((m) => m.id === v || m.email.toLocaleLowerCase() === wanted || m.name.toLocaleLowerCase() === wanted)?.id || v;
     };
     if (f.type === "person") value = (Array.isArray(value) ? value.map(person) : person(value)) as typeof value;
-    if (f.type === "aliases" && typeof value === "string") value = aliasList(value);
-    if (["multiselect", "relation", "files"].includes(f.type) && typeof value === "string")
-      value = value ? [value] : [];
-    if (f.type === "number" && typeof value === "string" && value.trim() && !Number.isNaN(Number(value)))
-      value = Number(value);
+    value = looseCellValue(f, value) as typeof value;
     patch[f.id] = value;
   }
   return await validateCellPatch(user, page, fields, patch, before);
@@ -1252,7 +1247,7 @@ const tools: Tool[] = [
     name: "search",
     title: "Search",
     description:
-      "Full-text search across pages, database records, comments and file contents in a workspace. Returns page and record IDs with a snippet. Understands #tag, -#tag (a tag also finds the tags below it: #Health finds Health/Skin), Property:value, OR, NOT/-, parentheses, created_by:/updated_by: (name or me), created:/updated: (-7d, this-week, 2026-03, >2026-01-01), type:document|database|whiteboard|record, in:\"Space\" and title:. Tags and page properties may belong to one space (#tag names every tag of that name you may see, one per space).",
+      "Full-text search across pages, database records, comments and file contents in a workspace. Returns page and record IDs with a snippet. Several words must all appear, in any order; \"in quotes\" they are one exact phrase. Understands #tag, -#tag (a tag also finds the tags below it: #Health finds Health/Skin), Property:value, OR, NOT/-, parentheses, created_by:/updated_by: (name or me), created:/updated: (-7d, this-week, 2026-03, >2026-01-01), type:document|database|whiteboard|record, in:\"Space\" and title:. Tags and page properties may belong to one space (#tag names every tag of that name you may see, one per space).",
     input: z.object({
       workspaceId: id("Workspace ID"),
       query: z.string().min(1).max(500).describe("Search words and filters"),
@@ -1722,11 +1717,14 @@ async function createMeetingNote(
 
 type Message = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 const may = (user: Identity, tool: Tool) => (!tool.write || user.apiScope === "write") && (!tool.ai || (!!user.apiAi && user.apiScope !== "clipper"));
+// Always English, like the tools' names, descriptions and own refusals: a
+// client's calls say nothing about the person's language, and half of the
+// messages would come in the one, half in the other (#1597).
 const message = (e: unknown) =>
   e instanceof z.ZodError
     ? `Invalid arguments: ${e.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ")}`
     : e instanceof HttpError
-      ? localizedMessage(e.message, contentLocale())
+      ? englishMessage(e.message)
       : "The request could not be processed.";
 
 // The feature a tool belongs to (#386): switched off for the instance, the

@@ -11,9 +11,11 @@
 // its pages, the marker and the periodic sync (disableOffline), in the
 // desktop app the mail accounts it watches while Flowplan is closed – and what
 // the tab keeps of the person: recent pages, the Ask-AI conversation and
-// the history titles (clearAppCache, lib/tab-storage.ts).
+// the history titles (clearAppCache, lib/tab-storage.ts), and the permission
+// to submit to the marketplace (lib/marketplace-connect.ts).
 //
-// Kept: work the server does not have yet. The offline queue, the uploads
+// Kept: work the server does not have yet. The offline queue, the changes
+// noted as unsent (components/unsent-store.ts, #1561), the uploads
 // made offline (components/offline-uploads.ts), today's journal entry and
 // the handwriting written offline, flashcard ratings (lib/study-offline.ts),
 // notebook recordings (components/notebook/audio-store.ts) and the editors'
@@ -23,12 +25,15 @@
 // only to that account and sent once it signs in here again.
 import { clearAppCache } from "@/lib/swr-cache";
 import { forgetDesktopMailWatch } from "@/lib/mail-desktop-watch";
+import { forgetAllGrants } from "@/lib/marketplace-connect";
 import { disableOffline } from "./offline";
 
 export async function clearAccountData() {
   await disableOffline().catch(() => undefined);
   // The desktop app's mail watch: the sign-ins it keeps go (lib/mail-desktop-watch.ts).
   await forgetDesktopMailWatch();
+  // The connections with the marketplace (#1542).
+  forgetAllGrants();
   clearAppCache();
 }
 

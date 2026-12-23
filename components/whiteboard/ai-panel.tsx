@@ -4,13 +4,15 @@
 // whiteboard.tsx calls it once) that returns its entry points – the "KI"
 // action in the toolbar (phones: the tool sheet), "Nach Thema gruppieren
 // (KI)" in the arrange menu, "Als Einträge in Datenbank …" in the selection
-// bar – and the dialog behind them.
+// bar, "Mit KI auswerten" there (#1536, ./ai-picture.tsx) – and the dialogs
+// behind them.
 //
 // Results become ordinary board edits (one transaction each, so one undo
 // step, synced to everyone like any edit). AI entries only show when the
 // "whiteboard" feature is usable for the person; on a board closed to the
 // AI the ones that read the board are disabled with the reason. Turning
 // notes into records works without AI.
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type * as Y from "yjs";
 import { ArrowSquareOut, Database, FileText, Info, Sparkle, Stop, TreeStructure, UsersFour, Warning } from "@phosphor-icons/react";
@@ -35,6 +37,11 @@ import { useLocale, useT } from "../i18n";
 import { showToast, showUndo } from "../toast";
 import { Modal, PageIcon, api } from "../ui";
 import { Select } from "../select";
+import type { BoardApi } from "./board-context";
+import { shownPageIcon } from "@/lib/page-link-icons";
+
+// Loaded when opened.
+const BoardPictureDialog = dynamic(() => import("./ai-picture"), { ssr: false });
 
 type Rect = { x: number; y: number; w: number; h: number };
 export type BoardAiControl = {
@@ -54,6 +61,10 @@ export type BoardAiControl = {
   // Saves pending board changes (the server reads the stored board).
   flush: () => Promise<void>;
   onOpenPage: (pageId: string) => void;
+  // For a picture of the selection (#1536, ./ai-picture.tsx).
+  svg: () => SVGSVGElement | null;
+  lightCopy: <T>(copy: () => T) => T;
+  board: () => BoardApi;
 };
 type BoardAction = { key: string; label: string; title: string; icon: ReactNode; run: () => void };
 type View = "menu" | "cluster" | "summary" | "generate" | "records";
@@ -296,6 +307,35 @@ export function useBoardAi(ctl: BoardAiControl) {
       </button>
     ) : null;
 
+  // ---- A picture of the selection (#1536) ----
+  const picturesOn = ctl.editable && aiUsable(status, "images");
+  const boardReadable = aiPageReadable(status, ctl.pageId);
+  const [pictured, setPictured] = useState<WhiteboardItem[] | null>(null);
+  // Selected frames with what lies in them; without comments and without
+  // the cards of pages that are closed to the AI.
+  function pictureItems(selected: WhiteboardItem[]) {
+    const ids = new Set(selected.map((i) => i.id));
+    const frames = selected.filter((i) => i.type === "frame");
+    return ctl
+      .read()
+      .filter((i) => (ids.has(i.id) || frames.some((f) => centreIn(i, f))) && i.type !== "comment" && (!i.pageId || aiPageReadable(status, i.pageId)));
+  }
+  const pictureButton = (selected: WhiteboardItem[]) =>
+    picturesOn && selected.some((i) => i.type !== "comment") ? (
+      <button
+        aria-label={t("Mit KI auswerten", "Use AI on this")}
+        title={boardReadable ? t("Mit KI auswerten", "Use AI on this") : blockedHint}
+        disabled={!boardReadable}
+        onClick={() => {
+          const items = pictureItems(selected);
+          if (items.length) setPictured(items);
+          else showToast({ text: t("Diese Seite ist für die KI gesperrt.", "This page is closed to the AI.") });
+        }}
+      >
+        <Sparkle size={16} />
+      </button>
+    ) : null;
+
   const busy = !!running;
   const title =
     view === "cluster"
@@ -330,6 +370,8 @@ export function useBoardAi(ctl: BoardAiControl) {
   const summaryScope = view === "summary" ? scope("board") : null;
   const elements = (n: number) => (n === 1 ? t("1 Element", "1 element") : t(`${n} Elemente`, `${n} elements`));
   const dialogs = (
+    <>
+    {pictured && <BoardPictureDialog ctl={ctl} items={pictured} apply={apply} onClose={() => setPictured(null)} />}
     <Modal open={!!view} onClose={close} title={title} sheet className="wb-ai-dialog">
       {view === "menu" && (
         <div className="wb-ai-menu">
@@ -514,8 +556,9 @@ export function useBoardAi(ctl: BoardAiControl) {
         />
       )}
     </Modal>
+    </>
   );
-  return { entry, arrangeItem, recordsButton, dialogs };
+  return { entry, arrangeItem, recordsButton, pictureButton, dialogs };
 }
 
 type SplitView = Record<string, { cells: Record<string, unknown>; view: { name: string; value: string }[]; problem?: string }>;
@@ -726,7 +769,7 @@ function RecordsForm({
           shown.map((x) => (
             <label key={x.id} className="transfer-target" data-active={target === x.id}>
               <input type="radio" name="wb-records-target" checked={target === x.id} disabled={busy} onChange={() => setTarget(x.id)} />
-              <PageIcon name={x.icon} size={16} />
+              <PageIcon name={shownPageIcon(x.icon, "database")} size={16} />
               <span>{x.title || t("Ohne Titel", "Untitled")}</span>
             </label>
           ))

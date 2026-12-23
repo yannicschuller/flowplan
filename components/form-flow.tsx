@@ -9,7 +9,7 @@ import { serverMessage } from "@/lib/server-message";
 import { useT } from "./i18n";
 import FormQuestions from "./form-questions";
 import type { SuggestSource } from "./form-suggest-input";
-import { formItems, formLogicItems, validateFormValues, type FormConfig, type FormItem } from "@/lib/form-settings";
+import { EMPTY_FORM_ANSWER, emptyFormAnswer, formItems, formLogicItems, validateFormValues, type FormConfig, type FormItem } from "@/lib/form-settings";
 import { answersByName, evaluateLogic, fillPlaceholders, logicPages, redirectTarget } from "@/lib/form-logic";
 import type { Field } from "@/lib/types";
 
@@ -262,6 +262,8 @@ export function FormFlow({
         }
         if (!check()) return;
         if (!last) return go(at + 1);
+        // Nothing filled in at all (#1564): the server refuses it too.
+        if (emptyFormAnswer(fields, config, values, internal)) return setError(serverMessage(EMPTY_FORM_ANSWER));
         setBusy(true);
         try {
           // Answers of questions hidden by conditions are not sent.

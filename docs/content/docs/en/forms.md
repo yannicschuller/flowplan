@@ -26,7 +26,7 @@ A form view collects answers directly as records in the database – from member
 
 :::
 
-Flowplan checks required fields and input types in the browser and on the server. {since=0.16.0} Number questions take a decimal comma or point, whatever the browser's language (“199,99” stays 199.99, see [Properties](/database-properties#properties)); what is not a number is marked and not sent. Files properties allow uploads in the form.
+Flowplan checks required fields and input types in the browser and on the server. {since=0.16.0} Number questions take a decimal comma or point, whatever the browser's language (“199,99” stays 199.99, see [Properties](/database-properties#properties)); what is not a number is marked and not sent. Files properties allow uploads in the form. Flowplan does not take a completely empty answer, even when no question is required; a form that shows only checkboxes can be sent with none ticked {since=0.16.1}.
 
 **Formatted descriptions** {since=0.9.8}: the form's description and the questions' help texts are small editors. Selected text gets **bold**, *italic*, underline, strikethrough, `code`, a link (http, https or mailto) or a text colour from a small bar; ++⌘ B++, ++⌘ I++, ++⌘ U++, ++⌘ ⇧ X++, ++⌘ E++ and ++⌘ K++ work too. <kbd>Enter</kbd> starts a new line. It shows like that in the form in Flowplan and on the published form; existing descriptions stay as they are.
 

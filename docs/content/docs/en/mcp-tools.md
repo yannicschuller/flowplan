@@ -38,6 +38,16 @@ With `properties`, a new database from `create_page` gets exactly these [propert
 
 `duplicate_space` works like **Duplicate space** in the space's settings and is the way to make new spaces from a template: all pages, databases, records and attachments are copied, and the [sub-spaces](/subspaces) with their pages, as far as you see them. A sub-space can be duplicated itself; its copy goes into the same parent space. Without `name` the copy is named like the original with "(copy)", without `private: false` only you see it at first, as in the dialog. Comments, history, shares and the trash are not copied. It needs the right to manage the space. {since=0.16.0}
 
+## Activity of a record {since=0.14.3}
+
+`record_activity` lists who changed which property of a record and when (old → new), plus creating, duplicating, moving, importing, deleting and restoring it – newest first, and only properties you may read. `automation` names the rule or workflow that made a change. For older entries the assistant passes `next` from the answer as `before`.
+
+## Chat {since=0.14.0}
+
+The [chat](/chat) is open to members of the workspace, not to guests, and has to be switched on there. `list_chat_channels` lists the channels and direct messages you can read with their unread counts. `read_chat` returns the latest messages (older ones with `before`), `read_chat_thread` one message with all its replies, and `search_chat` the messages that contain all the words.
+
+`post_chat_message` writes a message in your name with a write token, with `threadId` as a reply in that thread. The [channel settings](/chat#channel-settings) apply as in the browser. MCP never hands out messages from [encrypted spaces](/encrypted-spaces), and nothing can be posted there.
+
 ## Upload files {since=0.13.3}
 
 `upload_file` stores a picture or file on a page – base64 `content` with a `name`, or a public https `url` (no internal addresses). It returns `/api/files/<ID>` and a `markdown` snippet (picture or link) for `update_page` or `append_to_page`; `asFilePage` makes the file a page of its own. The interface's rules apply: edit rights, your upload size, your storage and the workspace quota; SVG and HTML become downloads. A request may have 2 MB, so base64 takes about 1.4 MB – use `url` for larger files.

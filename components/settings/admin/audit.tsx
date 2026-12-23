@@ -24,6 +24,8 @@ export default function AuditSection() {
     "admin.cancelUnconfirmedDeletion": t("Vorgemerkte Löschung abgebrochen", "Pending deletion cancelled"),
     "user.unconfirmedConfirmed": t("Adresse bestätigt, Löschung abgewendet", "Address confirmed, deletion averted"),
     "user.unconfirmedDeleted": t("Gelöscht (E-Mail unbestätigt)", "Deleted (e-mail unconfirmed)"),
+    // An administrator vouched for the address (#1600).
+    "admin.confirmEmail": t("E-Mail-Adresse als bestätigt markiert", "E-mail address marked as confirmed"),
     // Someone else's name changed (#975): with both names.
     "admin.changeName": t("Name geändert (Administration)", "Name changed (administrators)"),
     "member.changeName": t("Name geändert (Eigentümer des Arbeitsbereichs)", "Name changed (workspace owner)"),

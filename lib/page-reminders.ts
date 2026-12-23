@@ -43,6 +43,7 @@ import { leaderDuty } from "./cluster/leader";
 import { workersPaused } from "./instance-read-only";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "./notification-fields";
 import type { Field, Identity, Page } from "./types";
+import { shownPageIcon } from "./page-link-icons";
 
 export const MAX_PAGE_REMINDERS = 500;
 export const PAGE_REMINDER_NOTE_MAX = 300;
@@ -157,7 +158,7 @@ export async function setPageReminder(user: Identity, input: unknown, now = Date
       now,
     );
   }
-  return { reminder: shape(stored, await titleOf(page, rowId), page.icon || "", false, !!(await tasksOfReminder(stored)).length) };
+  return { reminder: shape(stored, await titleOf(page, rowId), shownPageIcon(page.icon, page.kind), false, !!(await tasksOfReminder(stored)).length) };
 }
 
 // Command "pageReminder.delete": only the person's own.
@@ -184,8 +185,8 @@ export async function listPageReminders(user: Identity, input: unknown) {
   if (b.workspaceId) add("r.workspace_id=?", b.workspaceId);
   if (b.pageId) add("r.page_id=?", b.pageId);
   if (b.rowId !== undefined) add("r.row_id IS NOT DISTINCT FROM ?", b.rowId);
-  const rows = await all<Stored & { title: string; icon: string }>(
-    `SELECT r.*,p.title,p.icon FROM page_reminders r JOIN pages p ON p.id=r.page_id WHERE ${where.join(" AND ")} ORDER BY r.at,r.created_at LIMIT ${MAX_PAGE_REMINDERS}`,
+  const rows = await all<Stored>(
+    `SELECT r.* FROM page_reminders r JOIN pages p ON p.id=r.page_id WHERE ${where.join(" AND ")} ORDER BY r.at,r.created_at LIMIT ${MAX_PAGE_REMINDERS}`,
     ...params,
   );
   const readable = new Map<string, Page | null>();
@@ -198,7 +199,7 @@ export async function listPageReminders(user: Identity, input: unknown) {
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(shape(r, await titleOf(page, r.row_id || null), r.icon || "", await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
+    reminders.push(shape(r, await titleOf(page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
   }
   return { reminders };
 }

@@ -25,7 +25,7 @@ export type AiConfig = {
   trusted: boolean;
 };
 // Pictures go with a user message to models that understand images
-// (handwriting recognition, lib/ai/handwriting.ts): base64 without a
+// (lib/ai/handwriting.ts, lib/ai/picture.ts): base64 without a
 // data: prefix. A model without vision answers with an error or ignores them.
 export type ChatImage = { mime: "image/png" | "image/jpeg"; data: string };
 export type ChatMessage = { role: "user" | "assistant"; content: string; images?: ChatImage[] };

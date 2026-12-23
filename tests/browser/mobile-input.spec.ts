@@ -184,7 +184,10 @@ test("no shortcut hints on a phone without a keyboard – in the browser and in 
   await expect(page.locator(".home-footnote .kbd-hint")).toHaveCount(0);
 
   // A hardware keyboard gives itself away: the hints come back.
-  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true })));
+  // – a key the page sends itself (Android's back button: an Escape) does not (#1604).
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  await expect(page.locator("html")).toHaveAttribute("data-keyboard-hints", "off");
+  await page.keyboard.press("Tab");
   await expect(page.locator("html")).toHaveAttribute("data-keyboard-hints", "on");
   await expect(page.locator(".home-footnote .kbd-hint")).toHaveCount(1);
 });

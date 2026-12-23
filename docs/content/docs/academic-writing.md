@@ -22,7 +22,7 @@ Für Haus-, Abschluss- und Forschungsarbeiten zitierst du Quellen direkt im Text
 
 ::: steps
 
-1. `/zitat` (oder `/cite`) öffnet die **Literaturliste** des Arbeitsbereichs.
+1. `/literaturzitat` (oder `/cite`) öffnet die **Literaturliste** des Arbeitsbereichs.
 2. Einen Titel suchen, eine **DOI** einfügen (z. B. `10.1000/xyz123` – Flowplan holt Autoren, Titel und Jahr bei Crossref und anderen DOI-Diensten) oder über **BibTeX oder CSL-JSON importieren (Zotero) …** eine ganze Literaturliste übernehmen.
 3. Optional eine Seite angeben und einfügen.
 

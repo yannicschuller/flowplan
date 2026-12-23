@@ -1165,6 +1165,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Warteschlangen", en: "Queues" }, anchor: "queues" },
       { title: { de: "Ereignisse", en: "Events" }, anchor: "events" },
       { title: { de: "Hintergrunddienste", en: "Background workers" }, anchor: "workers" },
+      {
+        title: { de: "Warnungen zum Server", en: "Server warnings" },
+        keywords: { de: "schwellen grenzwerte arbeitsspeicher ram speicherplatz festplatte voll cpu warteschlange s3 datenbank alarm benachrichtigung", en: "thresholds limits memory ram disk space full cpu queue s3 database alarm notification" },
+        anchor: "warnings",
+      },
       { title: { de: "Warnungen per Webhook", en: "Alerts by webhook" }, anchor: "alerts" },
       { title: { de: "Nutzungsstatistik erfassen", en: "Collect usage statistics" }, anchor: "metrics" },
     ],
@@ -1386,10 +1391,12 @@ export function settingsRouteFor(parsed: ParsedSettingsHash | null, admin: boole
   const pairing = parsed.anchor === "pair";
   return { area: "settings", section: "devices", anchor: pairing ? "pair" : "displays", redirected: true, ...(pairing && parsed.tail ? { tail: parsed.tail } : {}) };
 }
+const DEVICES_WITHOUT_DISPLAYS: Text = { de: "Inhalte auf diesem Gerät für die Nutzung ohne Verbindung und Apps.", en: "Content on this device for use without a connection, and apps." };
 // The personal sections for somebody who can't have displays of their own
-// (bootstrap's instance.ownDisplays): the search does not offer them.
+// (bootstrap's instance.ownDisplays): the search does not offer them,
+// and the page's description does not promise them (#1598).
 export function settingsWithoutDisplays<S extends SectionMeta>(sections: S[]): S[] {
-  return sections.map((s) => (s.area === "settings" && s.id === "devices" ? { ...s, entries: s.entries?.filter((e) => e.anchor !== "displays") } : s));
+  return sections.map((s) => (s.area === "settings" && s.id === "devices" ? { ...s, description: DEVICES_WITHOUT_DISPLAYS, entries: s.entries?.filter((e) => e.anchor !== "displays") } : s));
 }
 
 // The address of a route; `tail` as parseSettingsHash returns it.

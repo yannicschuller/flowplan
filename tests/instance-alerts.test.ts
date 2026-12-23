@@ -93,13 +93,13 @@ test("removing admin rights is critical: incident, every admin notified, webhook
   assert.match(revoked[0].detail, /^revoked: local account /);
   // Root is still an admin and hears of it; Ada never.
   const [notice] = await noticesOf(root);
-  assert.match(notice.body, /^Kritischer Sicherheitsvorfall: Rechte oder Anmeldung der Instanz geändert – revoked: local account /);
+  assert.match(notice.body, /^Kritischer Sicherheitsvorfall: Rechte oder Anmeldung der Instanz geändert – Adminrechte entzogen: \w+\. /);
   assert.match(notice.link, /^#settings\/instance\/threats\/incident\//);
   assert.equal((await noticesOf(ada)).length, 0);
   const [hook] = webhookFor("privilege_change");
   assert.equal(hook.event, "ops.security");
   assert.equal(hook.severity, "critical");
-  assert.match(hook.detail, /Rights or sign-in of the instance changed – revoked: local account|Rechte oder Anmeldung der Instanz geändert – revoked: local account/);
+  assert.match(hook.detail, /Rights or sign-in of the instance changed – Admin rights removed: [0-9a-f-]{36}|Rechte oder Anmeldung der Instanz geändert – Adminrechte entzogen: [0-9a-f-]{36}/);
   await run("UPDATE local_accounts SET is_admin=1 WHERE user_id=?", vera.id);
 });
 
@@ -171,7 +171,7 @@ test("emergency access granted or exported through is a warning, once a day per 
   assert.equal(incident.severity, "warn");
   assert.equal(incident.key, detail);
   assert.equal(incident.actor_id, ben.id, "the contact's incident");
-  assert.match((await noticesOf(root))[0].body, /^Sicherheitsvorfall: Notfallzugriff freigegeben oder für einen Export genutzt – holder:/);
+  assert.match((await noticesOf(root))[0].body, /^Sicherheitsvorfall: Notfallzugriff freigegeben oder für einen Export genutzt – Konto von Ada, Notfallkontakt: Ben\. /);
   assert.equal(webhookFor("emergency_access")[0].severity, "warn");
   // The inactivity message grants in the holder's name: still the contact's.
   await audit(ben.id, "emergency.export", "link-1", `${detail} space:s1`);

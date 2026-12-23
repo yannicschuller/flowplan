@@ -237,6 +237,8 @@ test("sitemap, robots and canonical addresses for the custom host", async () => 
   assert.ok(sitemap.includes(`<loc>https://docs.example.org/${child}</loc>`));
   assert.ok(!sitemap.includes(await token()), "no share token in the sitemap");
   assert.match((await domains.domainRobots("docs.example.org"))!, /Sitemap: https:\/\/docs\.example\.org\/sitemap\.xml/);
+  // The drawn preview images are fetched by messengers that keep to robots.txt (#1547).
+  assert.match((await domains.domainRobots("docs.example.org"))!, /Allow: \/api\/share\/\*\/share-image\/\nDisallow: \/api\/\n/);
   assert.equal(await domains.domainSitemap("app.example.org"), null);
   assert.equal(await domains.domainRobots("unknown.example.org"), null);
   assert.equal(await domains.publicationHost(root), "docs.example.org");

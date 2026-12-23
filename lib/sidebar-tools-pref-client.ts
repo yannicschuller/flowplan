@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ownSettingSaved } from "./own-setting-saves";
 import { listDelta, type ListDelta } from "./list-delta";
 import { hiddenSidebarToolsOf, sameHiddenSidebarTools, type SidebarToolId } from "./sidebar-tools-pref";
 
@@ -63,6 +64,7 @@ export function saveHiddenSidebarTools(next: readonly SidebarToolId[], save: (de
     })
     .finally(() => {
       pending--;
+      ownSettingSaved();
     });
 }
 function subscribe(listener: () => void) {

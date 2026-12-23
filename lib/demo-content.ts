@@ -107,6 +107,8 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
   const [idea, doing, review, done] = [ct("Idee", "Idea"), ct("In Arbeit", "In progress"), "Review", ct("Erledigt", "Done||state")];
   const [high, medium, low] = [ct("Hoch", "High"), ct("Mittel", "Medium"), ct("Niedrig", "Low")];
   const tech = ct("Technik", "Engineering");
+  // The formula names these two fields, so both come from one translation.
+  const effort = ct("Aufwand (h)", "Effort (h)"), teamRate = ct("Stundensatz Team", "Team hourly rate");
   const fields: Field[] = [
     { id: "title", name: ct("Aufgabe", "Task"), type: "text" },
     { id: "status", name: "Status", type: "select", options: [idea, doing, review, done] },
@@ -116,11 +118,11 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
     { id: "assignee", name: ct("Verantwortlich", "Assignee"), type: "person" },
     { id: "tags", name: "Tags", type: "multiselect", options: ["Design", tech, "Marketing"] },
     { id: "plan", name: ct("Geplant (h)", "Planned (h)"), type: "number" },
-    { id: "hours", name: ct("Aufwand (h)", "Effort (h)"), type: "number" },
+    { id: "hours", name: effort, type: "number" },
     { id: "done", name: ct("Abgenommen", "Approved"), type: "checkbox" },
     { id: "team", name: "Team", type: "relation", relationPage: team },
-    { id: "rate", name: ct("Stundensatz Team", "Team hourly rate"), type: "rollup", relationField: "team", rollupField: "rate", aggregate: "average" },
-    { id: "cost", name: ct("Kosten", "Cost"), type: "formula", formula: ct('round(prop("Aufwand (h)") * prop("Stundensatz Team"), 0)', 'round(prop("Effort (h)") * prop("Team hourly rate"), 0)'), format: "eur" },
+    { id: "rate", name: teamRate, type: "rollup", relationField: "team", rollupField: "rate", aggregate: "average" },
+    { id: "cost", name: ct("Kosten", "Cost"), type: "formula", formula: `round(prop("${effort}") * prop("${teamRate}"), 0)`, format: "eur" },
     { id: "files", name: ct("Anhänge", "Attachments"), type: "files" },
   ];
   await setDatabase(
@@ -130,7 +132,7 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
       view("table", ct("Tabelle", "Table"), "table", { calculations: { hours: "sum", cost: "sum", done: "percent_checked" } }),
       view("board", "Board", "board", { groupBy: "status" }),
       view("calendar", ct("Kalender", "Calendar"), "calendar", { dateField: "due" }),
-      view("timeline", "Timeline", "timeline", { dateField: "start", endDateField: "due" }),
+      view("timeline", ct("Zeitleiste", "Timeline"), "timeline", { dateField: "start", endDateField: "due" }),
       view("gallery", ct("Galerie", "Gallery"), "gallery"),
       view("list", ct("Liste", "List"), "list", { groupBy: "priority" }),
       view("feed", "Feed", "feed"),
@@ -385,7 +387,7 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
       `<aside data-callout="true"><p>👉 ${ct("Lieblingsstellen", "Favourite spots")}: ${link(tour, tourName)}, ${link(projects, projectsName)} (${ct("neun Ansichten", "nine views")}), ${link(board, "Whiteboard")} ${ct("und", "and")} ${link(journal, journalName)}.</p></aside>` +
       ct("<h2>Was du hier findest</h2>", "<h2>What you find here</h2>") +
       `<ul><li><p>${link(tour, tourName)} – ${ct("alle Blöcke: Aufgaben, Code, Formeln, Diagramme, Spalten, Spoiler, Einbettungen.", "every block: tasks, code, formulas, diagrams, columns, spoilers, embeds.")}</p></li>` +
-      `<li><p>${link(projects, projectsName)} – ${ct("Tabelle, Board, Kalender, Timeline, Galerie, Liste, Feed, Diagramm und Formular; mit Relation zu", "table, board, calendar, timeline, gallery, list, feed, chart and form; with a relation to")} ${link(team, "Team")}, ${ct("Rollup und Formel.", "a rollup and a formula.")}</p></li>` +
+      `<li><p>${link(projects, projectsName)} – ${ct("Tabelle, Board, Kalender, Zeitleiste, Galerie, Liste, Feed, Diagramm und Formular; mit Relation zu", "table, board, calendar, timeline, gallery, list, feed, chart and form; with a relation to")} ${link(team, "Team")}, ${ct("Rollup und Formel.", "a rollup and a formula.")}</p></li>` +
       `<li><p>${link(board, "Whiteboard")} – ${ct("Rahmen, Zettel, Formen, Verbindungen und ein verdeckter Zettel.", "frames, notes, shapes, connectors and a hidden note.")}</p></li>` +
       `<li><p>${link(journal, journalName)} – ${ct("die offenen Aufgaben von gestern sind heute schon da.", "yesterday's open tasks are already here today.")}</p></li>` +
       `<li><p>${link(knowledge, knowledgeName)} – ${ct("Unterseiten aus der Vorlagengalerie.", "sub-pages from the template gallery.")}</p></li></ul>` +

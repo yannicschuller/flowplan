@@ -1,0 +1,5 @@
+{
+  "section": "fixes",
+  "de": "Die Beispieldatenbank „Projekte“ der Demo rechnet die Kosten jetzt auch auf Chinesisch, Hindi und Portugiesisch aus.",
+  "en": "The demo's example database \"Projects\" now also calculates the cost in Chinese, Hindi and Portuguese."
+}

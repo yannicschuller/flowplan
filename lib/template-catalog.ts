@@ -123,7 +123,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
     category: "projects",
     icon: "🚀",
     kind: "database",
-    description: "Aufgaben mit Status, Zeitraum, Aufwand und Timeline für ein Projekt.",
+    description: "Aufgaben mit Status, Zeitraum, Aufwand und Zeitleiste für ein Projekt.",
     fields: [
       { id: "title", name: "Aufgabe", type: "text" },
       { id: "status", name: "Status", type: "select", options: ["Nicht begonnen", "In Arbeit", "Erledigt"] },
@@ -136,7 +136,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
     views: [
       view("table", "Alle Aufgaben", "table"),
       view("board", "Board", "board", { groupBy: "status" }),
-      view("timeline", "Timeline", "timeline", { dateField: "start", endDateField: "date" }),
+      view("timeline", "Zeitleiste", "timeline", { dateField: "start", endDateField: "date" }),
       view("calendar", "Kalender", "calendar", { dateField: "date" }),
     ],
     rows: [
@@ -151,7 +151,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
     category: "projects",
     icon: "🎯",
     kind: "database",
-    description: "Themen nach Quartal und Status, mit Board und Timeline für die Planung.",
+    description: "Themen nach Quartal und Status, mit Board und Zeitleiste für die Planung.",
     fields: [
       { id: "title", name: "Thema", type: "text" },
       { id: "status", name: "Status", type: "select", options: ["Idee", "Geplant", "In Arbeit", "Ausgeliefert"] },
@@ -164,7 +164,7 @@ export const templateCatalog: Record<string, CatalogTemplate> = {
     views: [
       view("board", "Nach Status", "board", { groupBy: "status" }),
       view("quarters", "Nach Quartal", "board", { groupBy: "quarter" }),
-      view("timeline", "Timeline", "timeline", { dateField: "start", endDateField: "end" }),
+      view("timeline", "Zeitleiste", "timeline", { dateField: "start", endDateField: "end" }),
       view("table", "Tabelle", "table"),
     ],
     rows: [

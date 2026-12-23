@@ -7,7 +7,7 @@
 import "@/app/chat.css";
 import { useState } from "react";
 import dynamic from "next/dynamic";
-import { At, Hash, Lock, Plus, Smiley, UsersThree } from "@phosphor-icons/react";
+import { At, ChatsCircle, Hash, Lock, Plus, Smiley, UsersThree } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { Avatar } from "../ui";
 import { useChatList } from "./chat-store";
@@ -98,9 +98,10 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
     .filter((g) => g.channels.length);
   return (
     <div className="chat-overview utility-content">
-      <header className="chat-overview-head">
+      <header className="utility-title">
+        <ChatsCircle size={30} aria-hidden="true" />
         <h1>{t("Chat", "Chat")}</h1>
-        <span className="chat-overview-actions">
+        <div className="utility-title-actions">
           {mayCreate && (
             <button type="button" className="button" onClick={() => setDialog("channel")}>
               <Plus size={15} aria-hidden="true" /> {t("Neuer Kanal", "New channel")}
@@ -112,7 +113,7 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
           <button type="button" className="button" onClick={() => setDialog("status")}>
             <Smiley size={15} aria-hidden="true" /> {t("Status", "Status")}
           </button>
-        </span>
+        </div>
       </header>
       {error && <p className="muted">{error}</p>}
       {list && !list.enabled && <p className="muted">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</p>}

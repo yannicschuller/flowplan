@@ -1,8 +1,10 @@
 import { test, expect } from "@playwright/test";
+import { holdToShowHandles } from "./tree-handles";
 
 // An iPad (#1354): the tools that wait for the mouse on a computer stay on
-// screen where a touch screen is – the page's "+" in the sidebar was
-// invisible on an iPad with the sidebar docked, and with a trackpad
+// screen where a touch screen is – except a page's handle and "+", which
+// took the room of its title and come with a long press (#1607), as on a
+// phone. With a trackpad
 // attached (hover: hover) the hover-only tools were out of a finger's
 // reach. Chromium cannot report hover and a touch screen at once, so the
 // trackpad case is checked through the queries themselves.
@@ -10,7 +12,7 @@ test.use({ viewport: { width: 1024, height: 1366 }, isMobile: true, hasTouch: tr
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-test("iPad: the page's + and a space's tools show in the docked sidebar without hovering", async ({ page }, info) => {
+test("iPad: a page's title has the row, a long press shows its handle and +; a space's tools show without hovering", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "One run covers the tablet (its viewport is set here).");
   test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -30,10 +32,14 @@ test("iPad: the page's + and a space's tools show in the docked sidebar without 
   await expect(row).toBeVisible({ timeout: 30_000 });
   expect(await page.evaluate(() => matchMedia("(any-pointer: coarse)").matches)).toBe(true);
 
-  // Nothing pointed at, nothing focused: the "+" shows (quieter) …
+  // The title has the row to itself until the page is held (#1607).
+  await expect(row.locator(".nav-add")).toBeHidden();
+  const width = async () => (await row.locator(".page-nav-title").boundingBox())!.width;
+  const free = await width();
+  await holdToShowHandles(page, row);
+  expect(free).toBeGreaterThan((await width()) + 30);
+  // Nothing pointed at, nothing focused: a space's + and … show.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await expect.poll(() => row.locator(".nav-add").evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0.5);
-  // … and so do a space's + and ….
   const tools = page.locator(".sidebar .nav-section[data-space-id] > .nav-section-title > .nav-section-tools").first();
   await expect.poll(() => tools.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
 

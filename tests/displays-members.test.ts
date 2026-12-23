@@ -24,6 +24,7 @@ const { ownDisplays } = await import("../lib/displays/store");
 const { forgetDisplayRenders } = await import("../lib/displays/state");
 const { mergeAccounts } = await import("../lib/account-merge");
 const { loginReturnPath } = await import("../lib/page-location");
+const { pairingWorkspace } = await import("../components/settings/admin/displays/names");
 const { parseSettingsHash, settingsHash, settingsRouteFor, settingsWithoutDisplays, SETTINGS_SECTIONS, searchSettings } = await import("../lib/settings-sections");
 const { changeRooms } = await import("../lib/rooms/admin");
 const displayRoute = await import("../app/api/display/[...path]/handler");
@@ -311,6 +312,18 @@ test("the QR code leads administrators to the instance, everybody else to their 
   const found = (sections: typeof SETTINGS_SECTIONS) => searchSettings(sections.filter((s) => s.area === "settings"), "fernseher", (text) => text.en).map((r) => r.anchor);
   assert.deepEqual(found(SETTINGS_SECTIONS), ["displays"]);
   assert.deepEqual(found(settingsWithoutDisplays(SETTINGS_SECTIONS)), []);
+  // Nor does the page's description promise them (#1598).
+  const devices = (sections: typeof SETTINGS_SECTIONS) => sections.find((s) => s.area === "settings" && s.id === "devices")!.description;
+  assert.match(devices(SETTINGS_SECTIONS)!.de, /Displays/);
+  assert.doesNotMatch(Object.values(devices(settingsWithoutDisplays(SETTINGS_SECTIONS))!).join(" "), /display/i);
+});
+
+test("pairing suggests the open workspace, or the one the device was in (#1599)", () => {
+  const mine = [{ id: "own" }, { id: "team" }];
+  assert.equal(pairingWorkspace(mine, "team"), "team");
+  assert.equal(pairingWorkspace(mine, "team", "own"), "own", "a device that was here before keeps its place");
+  assert.equal(pairingWorkspace(mine, "guest-only"), "own", "the open one can't have displays");
+  assert.equal(pairingWorkspace([], "team"), "");
 });
 
 test("a member presents on their own display without an administrator opening it, nobody else does", async () => {

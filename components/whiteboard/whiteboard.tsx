@@ -97,6 +97,7 @@ import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type Record
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { isPendingPage } from "@/lib/offline-pending";
 import { boardStore, OFFLINE_BOARD_GENERATION } from "../offline-uploads";
+import { accountHeaders, openPartWriter, waitingParts, type BoardPart, type PartWriter } from "../unsent-store";
 import { shareBoardUrl, type ShareGuest } from "../share-guest";
 import { SHEET_HANDLE, useSheetDrag } from "../sheet-drag";
 import {
@@ -116,7 +117,7 @@ import {
   type PageRef,
   type RowCard,
 } from "./render";
-import { connectorLabelBox } from "@/lib/whiteboard-geometry";
+import { actualSizeView, connectorLabelBox, fitContentView } from "@/lib/whiteboard-geometry";
 import {
   fillColors,
   shapeKinds,
@@ -398,6 +399,8 @@ function fitActionsMenu(menu: HTMLDivElement | null) {
   menu.style.maxHeight = `${Math.max(160, bottom - menu.getBoundingClientRect().top)}px`;
 }
 
+// lib/whiteboard.ts syncWhiteboard: the board was replaced (a version restored).
+const NEW_GENERATION = "Eine neue Version des Whiteboards ist verfügbar. Es wird neu geladen.";
 // No people to mention (guests, demo boards).
 const NO_MEMBERS: { id: string; name: string }[] = [];
 export default function Whiteboard({
@@ -460,6 +463,39 @@ export default function Whiteboard({
       void persistence.destroy();
     };
   }, [localBoard, userId, pageId, doc]);
+  // Changes the server does not have yet are kept on this device (#1561)
+  // and, once the board is closed, sent in the background
+  // (components/unsent-send.ts): what everyone may see only, never private
+  // items (sharedUpdate). A board made offline has its own store above.
+  const parts = useRef<PartWriter<BoardPart> | null>(null);
+  const keepTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The last exchange failed: the next changes are kept as they are made.
+  const away = useRef(false);
+  // Own changes counted, and up to which one the device holds them.
+  const written = useRef(0),
+    keptUpTo = useRef(0);
+  const keep = useCallback(() => {
+    clearTimeout(keepTimer.current);
+    keepTimer.current = undefined;
+    if (isPendingPage(pageId) || keptUpTo.current === written.current) return;
+    keptUpTo.current = written.current;
+    void parts.current?.keep({ update: sharedUpdate(doc, lastVector.current) });
+  }, [doc, pageId]);
+  useEffect(() => {
+    parts.current = null;
+    if (guest || localBoard || !editable) return;
+    const name = `flowplan-board:${pageId}:${generation}`;
+    const writer = openPartWriter<BoardPart>({ kind: "board", name, pageId, generation });
+    parts.current = writer;
+    // Kept by an earlier window and not sent yet: shown here, sent by the sender.
+    void waitingParts<BoardPart>(name, writer?.key).then((waiting) => {
+      if (parts.current !== writer) return;
+      for (const part of waiting) Y.applyUpdate(doc, part.content.update, "remote");
+    });
+    // Closed, not forgotten: the save on leaving (below) runs after this and
+    // still keeps its changes.
+    return () => writer?.close();
+  }, [doc, editable, generation, guest, localBoard, pageId]);
   const read = useCallback(() => {
     const list: WhiteboardItem[] = [];
     itemsMap.forEach((value, key) => {
@@ -752,6 +788,8 @@ export default function Whiteboard({
       if (origin !== "remote") {
         dirty.current = true;
         setStatus("Änderungen …");
+        written.current++;
+        if (away.current || !navigator.onLine) keepTimer.current ??= setTimeout(keep, 500);
       }
     };
     doc.on("update", onUpdate);
@@ -761,7 +799,7 @@ export default function Whiteboard({
       itemsMap.unobserveDeep(update);
       doc.off("update", onUpdate);
     };
-  }, [doc, itemsMap, read]);
+  }, [doc, itemsMap, read, keep]);
   // Start with the whole board in view (or the last view on this device).
   useEffect(() => {
     try {
@@ -818,14 +856,29 @@ export default function Whiteboard({
         // Only what this board lacks comes back.
         vector: to64(vector),
         client: syncClient.current,
-      });
+      }, guestUrl ? {} : accountHeaders());
       Y.applyUpdate(doc, from64(result.state), "remote");
       if (send) lastVector.current = vector;
+      away.current = false;
+      // Everything is on the server – or drawn while it was sent: kept anew.
+      if (dirty.current) {
+        if (keepTimer.current) keep();
+      } else {
+        clearTimeout(keepTimer.current);
+        keepTimer.current = undefined;
+        keptUpTo.current = written.current;
+        void parts.current?.drop();
+      }
       setStatus(dirty.current ? "Änderungen …" : "Gespeichert");
     } catch (e) {
-      if (send) dirty.current = true;
+      if (send) {
+        dirty.current = true;
+        away.current = true;
+        if (!guest) keep();
+      }
       const message = (e as Error).message;
-      if (/neue Version/.test(message)) onReload();
+      // The server's message, in the language it is shown in.
+      if (message === serverMessage(NEW_GENERATION)) onReload();
       else {
         setStatus(navigator.onLine ? "Speichern fehlgeschlagen" : "Offline");
         if (navigator.onLine && send) onError(message);
@@ -833,7 +886,7 @@ export default function Whiteboard({
     } finally {
       inflight.current = false;
     }
-  }, [doc, editable, generation, onError, onReload, pageId, guest]);
+  }, [doc, editable, generation, onError, onReload, pageId, guest, keep]);
   // Own changes go out within the tick, others' after their signal; without
   // the live channel every tick asks, with it a full check every 20 s.
   const syncNow = useRef(() => {});
@@ -856,13 +909,21 @@ export default function Whiteboard({
         ),
         cursor: null,
       });
+      // Kept first: the request may never get through.
+      const writer = guest ? null : parts.current,
+        sent = Y.snapshot(doc);
+      if (writer) keep();
       if (sessionEnded()) return;
       void fetch(guest ? shareBoardUrl(guest) : "/api/command", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(guest ? {} : accountHeaders()) },
         body,
         keepalive: body.length < 60000,
-      }).catch(() => {});
+      })
+        .then((r) => {
+          if (r.ok && writer && Y.equalSnapshots(Y.snapshot(doc), sent)) void writer.drop();
+        })
+        .catch(() => {});
     };
     window.addEventListener("pagehide", leave);
     return () => {
@@ -870,7 +931,7 @@ export default function Whiteboard({
       window.removeEventListener("pagehide", leave);
       leave();
     };
-  }, [sync, doc, editable, generation, pageId, guest]);
+  }, [sync, doc, editable, generation, pageId, guest, keep]);
 
   // Live cursors: own position goes out up to ~15 times a second, the others
   // arrive as a server-sent event stream (polling if a proxy blocks it).
@@ -1124,21 +1185,14 @@ export default function Whiteboard({
   }
   function fitToContent(list = read(), animate = true) {
     const rect = container.current?.getBoundingClientRect();
-    const box = contentBounds(list, new Map(list.map((i) => [i.id, i])));
     // On a whiteboard page the content goes below the page's title card
     // (#994, title-card.tsx: --wb-head-h, the room it takes from the top).
     const head = container.current ? parseFloat(getComputedStyle(container.current).getPropertyValue("--wb-head-h")) || 0 : 0;
-    const target = !rect || !box ? { x: -80, y: -60 - head, zoom: 1 } : (() => {
-      const zoom = Math.max(
-        0.1,
-        Math.min(2, (rect.width - 120) / box.w, (rect.height - head - 120) / box.h),
-      );
-      return {
-        zoom,
-        x: box.x + box.w / 2 - rect.width / zoom / 2,
-        y: box.y + box.h / 2 - (rect.height + head) / zoom / 2,
-      };
-    })();
+    // The tool bar on the left, not the compact layout's bar at the bottom
+    // (measured: a phone's first view comes before that layout is drawn).
+    const bar = container.current && !boardLayout(container.current).dock ? container.current.querySelector(".wb-toolbar")?.getBoundingClientRect() : null;
+    const toolbar = rect && bar?.width ? { top: bar.top - rect.top, right: bar.right - rect.left, bottom: bar.bottom - rect.top } : null;
+    const target = (rect && fitContentView(list, rect, { head, toolbar })) || { x: -80, y: -60 - head, zoom: 1 };
     if (animate) moveCamera(target);
     else setView(target);
   }
@@ -1155,6 +1209,11 @@ export default function Whiteboard({
       return { zoom, x: wx - sx / zoom, y: wy - sy / zoom };
     });
   }, []);
+  function resetZoom() {
+    stopFollowing.current();
+    const rect = svg.current?.getBoundingClientRect();
+    if (rect) moveCamera(actualSizeView(viewRef.current, rect, read()));
+  }
   // Page cards with their document (#549): the wheel scrolls inside one
   // that is selected or that the pointer rests on (lib/whiteboard-page-cards.ts).
   const lastWheelPan = useRef(0);
@@ -3209,7 +3268,7 @@ export default function Whiteboard({
   const boardAi = useBoardAi({
     pageId, editable: editable && !guest, selection, read, itemsMap, change, addItem, setProps, undo, visibleRect, center, setSelection, onOpenPage,
     fit: (list) => fitToContent(list),
-    flush: flushBoard,
+    flush: flushBoard, svg: () => svg.current, lightCopy, board: () => boardApi,
   });
   // Attachments of deleted comment pins and messages (#455).
   useCommentFileCleanup({ items: allItems, pageId, userId, enabled: editable && !guest, flush: flushBoard });
@@ -3940,6 +3999,7 @@ export default function Whiteboard({
           {extras.styleButtons}
           {facilitation.selectionTools}
           <span className="wb-sep" />
+          {boardAi.pictureButton(selected)}
           {boardAi.recordsButton(selected)}
           <button
             aria-label={t("Nach vorne", "Bring forward")}
@@ -4496,7 +4556,7 @@ export default function Whiteboard({
       <button
         aria-label={t("Zoom zurücksetzen", "Reset zoom")}
         className="wb-zoom-value"
-        onClick={() => setView((v) => ({ ...v, zoom: 1 }))}
+        onClick={resetZoom}
       >
         {Math.round(view.zoom * 100)} %
       </button>

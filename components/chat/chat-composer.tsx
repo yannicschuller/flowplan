@@ -15,6 +15,7 @@ import { applyChoice, matchPeople, refsIn, toTokens, triggerAt, wrapSelection, t
 import type { MediaPick } from "../media-picker";
 import type { PersonPresence } from "@/lib/chat-presence";
 import { PresenceDot } from "./presence";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 const MediaPickerDialog = dynamic(() => import("../media-picker"), { ssr: false });
 const ClipRecorder = dynamic(() => import("../clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
@@ -138,7 +139,7 @@ export function ChatComposer({
     return pages
       .filter((p) => (p.title || "").toLocaleLowerCase().includes(q))
       .slice(0, 8)
-      .map((p) => ({ key: p.id, label: `#${p.title || t("Ohne Titel", "Untitled")}`, token: `<#page:${p.id}>`, icon: <PageIcon name={p.icon} /> }));
+      .map((p) => ({ key: p.id, label: `#${p.title || t("Ohne Titel", "Untitled")}`, token: `<#page:${p.id}>`, icon: <PageIcon name={shownPageIcon(p.icon, p.kind)} /> }));
   }, [trigger, people, pages, channelMention, presence, t]);
   const open = !!trigger && options.length > 0;
 

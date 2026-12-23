@@ -1,6 +1,6 @@
-/* Databases on phones (#992, components/database-phone.tsx): table views as
-   cards, the tools as chips and sheets, quick add, the selection's bar and
-   the full-screen record. Rendered only in the phone layout. */
+/* Databases on phones (#992, components/database-phone.tsx): the tools of
+   every view as chips and sheets (#1605), table views as cards, quick add,
+   the selection's bar and the full-screen record. Rendered only in the phone layout. */
 
 /* ---- Tools ---- */
 .phone-tools {
@@ -239,30 +239,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  /* Room for the round "+" and the selection's bar. */
-  padding-bottom: 96px;
-}
-.phone-cards-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  margin: 40px 16px;
-  color: var(--muted);
-  text-align: center;
-}
-.phone-cards-empty p {
-  margin: 0;
-  max-width: 28ch;
-  color: var(--secondary);
-  font-size: var(--text-base);
-  line-height: 1.45;
-}
-.phone-cards-empty small {
-  font-size: var(--text-md);
-}
-.phone-cards-empty .button {
-  min-height: 44px;
+  /* Room for the selection's bar. */
+  padding-bottom: 72px;
 }
 .phone-card-wrap {
   position: relative;
@@ -489,30 +467,6 @@
   gap: 8px;
 }
 
-/* ---- Quick add ---- */
-.phone-fab {
-  position: fixed;
-  right: 16px;
-  bottom: calc(max(var(--tab-bar-space, 0px), var(--safe-bottom, 0px)) + 16px);
-  z-index: 40;
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--blue);
-  color: var(--on-accent);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--blue) 35%, transparent), 0 2px 4px var(--shade-12);
-}
-.phone-fab:active {
-  background: var(--accent-strong);
-}
-/* The real table of a view (#1013) ends above the "+", which covered its
-   last row and the sums below it (#1354); the cards keep their own room. */
-.phone-fab + .scroll-fade {
-  margin-bottom: calc(56px + var(--space-6));
-}
 /* ---- Selection ---- */
 .phone-select-bar {
   position: fixed;

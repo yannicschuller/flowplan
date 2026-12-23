@@ -94,7 +94,7 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
     await page.keyboard.press("Escape");
   }
   // Two incidents of one rule: one row, with the severity; it opens.
-  const similar = inbox.getByRole("button", { name: /2 Sicherheitsvorfälle: Abtasten von Adressen und IDs/ });
+  const similar = inbox.locator("button.notification-row", { hasText: /2 Sicherheitsvorfälle: Abtasten von Adressen und IDs/ });
   await expect(similar).toHaveAttribute("aria-expanded", "false");
   await expect(similar).toContainText("Warnung");
   await similar.click();
@@ -106,8 +106,16 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
     if (r.url().endsWith("/api/command")) commands.push(String(r.postDataJSON()?.action));
   });
   const cluster = inbox.locator(".inbox-cluster");
-  await cluster.hover();
-  await cluster.getByRole("button", { name: "Alle davon als gelesen markieren" }).click();
+  if (testInfo.project.name === "mobile") {
+    // By touch the same ⋯ menu as a single one, no buttons beside it (#1594).
+    await expect(cluster.locator(".inbox-tools")).toBeHidden();
+    await cluster.getByRole("button", { name: /^Aktionen: 2 Sicherheitsvorfälle/ }).click();
+    await expect(page.getByRole("menu").getByRole("menuitem")).toHaveText(["Einklappen", "Alle davon als gelesen markieren", "Alle davon entfernen"]);
+    await page.getByRole("menuitem", { name: "Alle davon als gelesen markieren" }).click();
+  } else {
+    await cluster.hover();
+    await cluster.getByRole("button", { name: "Alle davon als gelesen markieren" }).click();
+  }
   await expect(cluster).not.toHaveClass(/unread/);
   expect(commands).toEqual(["notification.bulk"]);
   // Older ones page by page.

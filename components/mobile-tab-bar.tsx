@@ -6,6 +6,7 @@
 import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useT } from "./i18n";
+import { usePhoneNewAction } from "./phone-new-action";
 import { useNavDrawerShown } from "@/lib/nav-drawer";
 import { coveredBelow } from "@/lib/keyboard-caret";
 import { keyboardViewport, softKeyboardOpen } from "@/lib/soft-keyboard";
@@ -76,6 +77,8 @@ function watchKeyboard() {
   const vv = window.visualViewport;
   const root = document.documentElement;
   const coarse = window.matchMedia("(pointer: coarse)");
+  const anyCoarse = window.matchMedia("(any-pointer: coarse)");
+  const app = isMobileApp(window as unknown as { FlowplanApp?: unknown }, navigator.userAgent);
   if (viewport.width !== window.innerWidth) Object.assign(viewport, keyboardViewport(window.innerWidth, vv?.height ?? window.innerHeight));
   let frame = 0;
   let inset = -1;
@@ -89,7 +92,7 @@ function watchKeyboard() {
     shellViewportApplies({
       userAgent: navigator.userAgent,
       maxTouchPoints: navigator.maxTouchPoints || 0,
-      app: isMobileApp(window as unknown as { FlowplanApp?: unknown }, navigator.userAgent),
+      app,
       standalone: window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true,
     });
   let shell: number | null = null;
@@ -101,6 +104,7 @@ function watchKeyboard() {
       height: vv?.height ?? window.innerHeight,
       coarse: coarse.matches,
       typing: typing(),
+      touchApp: app && anyCoarse.matches,
     });
     // What of the layout viewport lies below the visible area. Zoomed in,
     // the two do not line up with the keyboard; the toolbar stays put.
@@ -339,6 +343,10 @@ export function MobileTabBar({
   // the current one.
   const menuOpen = useNavDrawerShown();
   const current = menuOpen ? null : active;
+  // On a database the "+" makes a record (#1606); with the navigation open
+  // over it, a page as everywhere.
+  const newRecord = usePhoneNewAction();
+  const record = menuOpen ? null : newRecord;
   const unreadLabel =
     unread > 0
       ? t(`Posteingang, ${unread} ungelesen`, `Inbox, ${unread} unread`)
@@ -362,7 +370,7 @@ export function MobileTabBar({
         onClick={onHome}
       >
         <House size={22} weight={current === "home" ? "fill" : "regular"} aria-hidden="true" />
-        <span>{t("Start", "Home")}</span>
+        <span>{t("Startseite", "Home")}</span>
       </button>
       <button type="button" className="mobile-tab" aria-haspopup="dialog" onClick={onSearch}>
         <MagnifyingGlass size={22} aria-hidden="true" />
@@ -371,11 +379,11 @@ export function MobileTabBar({
       <button
         type="button"
         className="mobile-tab mobile-tab-new"
-        onClick={onNew}
-        disabled={!onNew}
+        onClick={record ? record.run : onNew}
+        disabled={!record && !onNew}
         // Only the round "+" shows (#297), so the name is given here.
-        aria-label={t("Neue Seite", "New page")}
-        title={onNew ? t("Neue Seite", "New page") : t("Du kannst hier keine Seiten erstellen.", "You cannot create pages here.")}
+        aria-label={record ? t("Neuer Eintrag", "New record") : t("Neue Seite", "New page")}
+        title={record ? t("Neuer Eintrag", "New record") : onNew ? t("Neue Seite", "New page") : t("Du kannst hier keine Seiten erstellen.", "You cannot create pages here.")}
       >
         <span className="mobile-tab-new-icon" aria-hidden="true">
           <Plus size={24} weight="bold" />
@@ -392,7 +400,9 @@ export function MobileTabBar({
           <Bell size={22} weight={current === "inbox" ? "fill" : "regular"} />
           {unread > 0 && <span className="mobile-tab-badge">{unread > 99 ? "99+" : unread}</span>}
         </span>
-        <span aria-hidden="true">{t("Posteingang", "Inbox")}</span>
+        {/* One line of about 70 px: languages whose inbox has a long name
+            use its short word here (#1574). */}
+        <span aria-hidden="true">{t("Posteingang", "Inbox||tab bar")}</span>
       </button>
       <button
         type="button"

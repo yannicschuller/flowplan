@@ -534,3 +534,27 @@ test("fixed value ranges and axis titles validate and clip to the plot", async (
   });
   assert.ok(Math.abs(negative.scale(0) - 0.5) < 1e-9);
 });
+
+// #1609: counting records, the value axis has whole steps only.
+test("an axis that counts records has whole steps and ends on one", async () => {
+  const { chartDomain } = await import("../lib/database-chart");
+  const count = { kind: "bar", aggregate: "count", dateBucket: "month", order: "label_asc", includeEmpty: true, showValues: true } as ChartConfig;
+  const ticks = (values: number[], config = count) => chartDomain(values, config).ticks;
+  assert.deepEqual(ticks([7, 2]), [0, 2, 4, 6, 8]);
+  assert.deepEqual(ticks([1]), [0, 1]);
+  assert.deepEqual(ticks([3]), [0, 1, 2, 3]);
+  assert.deepEqual(ticks([0]), [0, 1]);
+  assert.deepEqual(ticks([21]), [0, 10, 20, 30]);
+  for (let max = 1; max <= 300; max++) {
+    const domain = chartDomain([max], count);
+    assert.ok(domain.ticks.every(Number.isInteger), String(max));
+    assert.ok(domain.ticks.length >= 2 && domain.ticks.length <= 6, String(max));
+    // The last line is the top of the plot, and no bar is taller.
+    assert.ok(domain.ticks.at(-1)! >= max);
+    assert.ok(Math.abs(domain.scale(domain.ticks.at(-1)!) - 1) < 1e-9);
+  }
+  // A range set by hand stays, with whole steps in it.
+  assert.deepEqual(ticks([3], { ...count, valueMax: 7 }), [0, 2, 4, 6]);
+  // Sums and averages keep their quarters.
+  assert.deepEqual(ticks([7], { ...count, aggregate: "sum" }), [0, 1.75, 3.5, 5.25, 7]);
+});

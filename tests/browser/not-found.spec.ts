@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 test("own 404 page for unknown addresses and withdrawn public pages", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  for (const path of ["/gibt-es-nicht", "/share/00000000-0000-4000-8000-000000000000"]) {
+  for (const path of ["/gibt-es-nicht", "/share/00000000-0000-4000-8000-000000000000", "/forms/doesnotexist"]) {
     const response = await page.goto(path);
     expect(response?.status(), path).toBe(404);
     await expect(page.getByRole("heading", { name: "Diese Seite gibt es hier nicht." })).toBeVisible();

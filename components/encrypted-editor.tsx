@@ -49,6 +49,7 @@ import { documentMarkdown, type JsonNode } from "@/lib/e2ee-markdown";
 import { exportName } from "@/lib/export-name";
 import type { SaveStatus } from "@/lib/save-status";
 import { beforeLock, openSpace, spaceKey } from "./e2ee-store";
+import { accountHeaders, openPartWriter, waitingParts, type PartWriter, type SealedPart } from "./unsent-store";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
 import { aiTargetPlugin } from "@/lib/ai/target";
 import { aiInsertedPlugin, selectionText } from "@/lib/ai/insert";
@@ -252,6 +253,15 @@ export default function EncryptedEditor({
     [spaceId, pageId],
   );
 
+  // Changes not on the server yet, kept on this device only as ciphertext
+  // (#1561): encrypted with the space key before they are stored, sent in
+  // the background once the page is closed (components/unsent-sync.ts).
+  const partName = `flowplan-e2ee:${pageId}`;
+  const part = useRef<PartWriter<SealedPart> | null>(null);
+  // The last change the device holds, and whether the editor is gone.
+  const kept = useRef<Uint8Array | undefined>(undefined);
+  const gone = useRef(false);
+
   // The encrypted log since the last complete position.
   const load = useCallback(async () => {
     if (loading.current) return;
@@ -270,6 +280,13 @@ export default function EncryptedEditor({
         }
       } while (log.more);
       if (!ready.current) {
+        // Written here earlier and not sent yet (#1561): shown again; the
+        // sender in the background sends the ciphertext as it is.
+        for (const part of await waitingParts<SealedPart>(partName))
+          await decrypt("update", part.content.version, part.content.data).then(
+            (update) => Y.applyUpdate(doc, update, "remote"),
+            () => {},
+          );
         ready.current = true;
         setLoaded(true);
         status("saved");
@@ -292,7 +309,7 @@ export default function EncryptedEditor({
     } finally {
       loading.current = false;
     }
-  }, [doc, pageId, spaceId, editable, decrypt, status, fail]);
+  }, [doc, pageId, spaceId, editable, decrypt, status, fail, partName]);
 
   // Local changes: merged, encrypted, appended.
   const send = useCallback(async () => {
@@ -304,14 +321,14 @@ export default function EncryptedEditor({
       let key = spaceKey(spaceId);
       if (!key) throw new Error(t("Bitte zuerst entsperren.", "Please unlock first."));
       const update = Y.mergeUpdates(batch);
-      const append = async (k: e2ee.SpaceKey) =>
-        api<{ seq: number }>("/api/command", {
-          action: "e2ee.append",
-          pageId,
-          version: k.version,
-          client: liveId,
-          data: e2ee.toBase64(await e2ee.encryptContent(k, update, e2ee.contentContext("update", pageId, k.version))),
-        });
+      const append = async (k: e2ee.SpaceKey, again = false) => {
+        const data = e2ee.toBase64(await e2ee.encryptContent(k, update, e2ee.contentContext("update", pageId, k.version)));
+        if (again || kept.current !== batch.at(-1)) {
+          part.current ??= openPartWriter<SealedPart>({ kind: "e2ee", name: partName, pageId, spaceId });
+          if (await part.current?.keep({ version: k.version, data })) kept.current = batch.at(-1);
+        }
+        return await api<{ seq: number }>("/api/command", { action: "e2ee.append", pageId, version: k.version, client: liveId, data }, accountHeaders());
+      };
       let result: { seq: number };
       try {
         result = await append(key);
@@ -321,8 +338,9 @@ export default function EncryptedEditor({
         await openSpace(spaceId, true);
         key = spaceKey(spaceId);
         if (!key) throw error;
-        result = await append(key);
+        result = await append(key, true);
       }
+      if (!pending.current.length) void part.current?.drop();
       if (result.seq === complete.current + 1) complete.current = result.seq;
       status(pending.current.length ? "unsaved" : "saved");
     } catch (error) {
@@ -331,15 +349,20 @@ export default function EncryptedEditor({
       fail((error as Error).message);
     } finally {
       sending.current = false;
-      if (pending.current.length) timer.current = setTimeout(() => void send(), 2000);
+      // Closed: what is kept is the sender's now (settle below).
+      if (pending.current.length && !(gone.current && part.current)) timer.current = setTimeout(() => void send(), 2000);
     }
-  }, [pageId, spaceId, liveId, status, fail]);
+  }, [pageId, spaceId, liveId, status, fail, partName]);
 
   // Locking (button or auto-lock) waits for unsaved changes to go out.
-  useEffect(() => beforeLock(async () => {
+  const settle = useCallback(async () => {
+    clearTimeout(timer.current);
+    // A save still running does not hold what was written since.
+    for (let i = 0; sending.current && i < 40; i++) await new Promise((done) => setTimeout(done, 50));
     clearTimeout(timer.current);
     await send();
-  }), [send]);
+  }, [send]);
+  useEffect(() => beforeLock(settle), [settle]);
   useEffect(() => {
     const listener = (update: Uint8Array, origin: unknown) => {
       if (origin === "remote" || !editable) return;
@@ -351,10 +374,20 @@ export default function EncryptedEditor({
     doc.on("update", listener);
     return () => {
       doc.off("update", listener);
-      clearTimeout(timer.current);
-      void send();
+      void settle();
     };
-  }, [doc, editable, send, status]);
+  }, [doc, editable, send, settle, status]);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      void settle().finally(() => {
+        if (!gone.current) return;
+        part.current?.close();
+        part.current = null;
+      });
+    };
+  }, [settle]);
 
   useEffect(() => {
     status("loading");

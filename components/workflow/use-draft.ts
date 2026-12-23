@@ -8,7 +8,8 @@
 // the document as changes (writeGraph), undo and redo cover only the own.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
-import { api } from "../ui";
+import { api, sessionEnded } from "../ui";
+import { accountHeaders, openPartWriter, waitingParts, type BoardPart, type PartWriter } from "../unsent-store";
 import { draftGraph, writeGraph } from "@/lib/workflows/draft";
 import type { WorkflowGraph } from "@/lib/workflows/graph";
 
@@ -71,6 +72,30 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     };
   }, [doc]);
 
+  // Changes the server does not have yet are kept on this device and sent
+  // in the background once the page is closed (#1561), as for a whiteboard.
+  const part = useRef<PartWriter<BoardPart> | null>(null);
+  const kept = useRef<Y.Snapshot | null>(null);
+  const keep = useCallback(() => {
+    const now = Y.snapshot(doc);
+    if (kept.current && Y.equalSnapshots(kept.current, now)) return;
+    kept.current = now;
+    void part.current?.keep({ update: Y.encodeStateAsUpdate(doc, lastVector.current) });
+  }, [doc]);
+  useEffect(() => {
+    part.current = null;
+    if (!editable) return;
+    const name = `flowplan-workflow:${pageId}:${generation}`;
+    const writer = openPartWriter<BoardPart>({ kind: "workflow", name, pageId, generation });
+    part.current = writer;
+    void waitingParts<BoardPart>(name, writer?.key).then((waiting) => {
+      if (part.current !== writer) return;
+      for (const p of waiting) Y.applyUpdate(doc, p.content.update, "remote");
+    });
+    // Closed, not forgotten: the save on leaving (below) runs after this and still keeps its changes.
+    return () => writer?.close();
+  }, [doc, editable, generation, pageId]);
+
   const sync = useCallback(async () => {
     if (inflight.current) return;
     inflight.current = true;
@@ -90,13 +115,22 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
         ...(update ? { update: to64(update) } : {}),
         // Present while the page is open (the position is not used here).
         ...(editable ? { cursor: document.visibilityState === "visible" ? { x: 0, y: 0 } : null } : {}),
-      });
+      }, accountHeaders());
       Y.applyUpdate(doc, from64(result.state), "remote");
-      if (send) lastVector.current = vector;
+      if (send) {
+        lastVector.current = vector;
+        if (!dirty.current) {
+          kept.current = null;
+          void part.current?.drop();
+        }
+      }
       setPresence(result.presence.map((p) => ({ user_id: p.user_id, name: p.name })));
       setSave(dirty.current ? "pending" : "saved");
     } catch (e) {
-      if (send) dirty.current = true;
+      if (send) {
+        dirty.current = true;
+        keep();
+      }
       const status = (e as { status?: number }).status;
       // A new generation of the draft (restored, replaced): load it again.
       if (status === 409) onReload();
@@ -107,14 +141,22 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     } finally {
       inflight.current = false;
     }
-  }, [doc, editable, generation, onError, onReload, pageId]);
+  }, [doc, editable, generation, keep, onError, onReload, pageId]);
   useEffect(() => {
     void sync();
     const timer = setInterval(() => void sync(), 1000);
     const leave = () => {
       if (!editable || !dirty.current) return;
       const body = JSON.stringify({ action: "workflow.sync", pageId, generation, update: to64(Y.encodeStateAsUpdate(doc, lastVector.current)), cursor: null });
-      void fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 60000 }).catch(() => {});
+      const writer = part.current,
+        sent = Y.snapshot(doc);
+      keep();
+      if (sessionEnded()) return;
+      void fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json", ...accountHeaders() }, body, keepalive: body.length < 60000 })
+        .then((r) => {
+          if (r.ok && Y.equalSnapshots(Y.snapshot(doc), sent)) void writer?.drop();
+        })
+        .catch(() => {});
     };
     window.addEventListener("pagehide", leave);
     return () => {
@@ -122,7 +164,7 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
       window.removeEventListener("pagehide", leave);
       leave();
     };
-  }, [sync, doc, editable, generation, pageId]);
+  }, [sync, doc, editable, generation, keep, pageId]);
 
   // An edit: the next graph from the current one, written as changes.
   const change = useCallback(

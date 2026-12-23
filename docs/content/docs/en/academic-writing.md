@@ -22,7 +22,7 @@ For papers, theses and research notes you cite sources right in the text:
 
 ::: steps
 
-1. `/cite` (or `/zitat`) opens the workspace's **bibliography**.
+1. `/cite` (or `/citation`) opens the workspace's **bibliography**.
 2. Search a title, paste a **DOI** (e.g. `10.1000/xyz123` – Flowplan fetches authors, title and year from Crossref and other DOI services) or bring in a whole list via **Import BibTeX or CSL-JSON (Zotero) …**.
 3. Optionally add a page and insert.
 

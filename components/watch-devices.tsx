@@ -3,12 +3,13 @@
 // Apple Watches the iPhone app signed in (#1471, lib/watch-tokens.ts) with
 // "Remove" each, and the database properties pinned as quick actions for the
 // watch (lib/watch-pins.ts; pinned from the iPhone app). Shown only while
-// there is one of them.
+// there is one of them, and only in the iPhone app.
 import { useCallback, useEffect, useState } from "react";
 import { Lightning, Watch } from "@phosphor-icons/react";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { clockOptions } from "@/lib/clock";
+import { nativeApp } from "@/lib/native-app";
 import { useT } from "./i18n";
 import { StatusBadge } from "./settings-ui";
 
@@ -38,7 +39,9 @@ export function WatchDevicesRow() {
     }
   }, []);
   useEffect(() => {
-    void load();
+    // Answered only to the iPhone app's own sign-in (lib/watch-tokens.ts):
+    // a browser would get two 403 on every visit (#1580).
+    if (nativeApp()?.platform === "ios") void load();
   }, [load]);
   if (!watches.length && !pins.length) return null;
   const when = (ms: number) => new Date(ms).toLocaleString(LOCALE_TAG, clockOptions({ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }));

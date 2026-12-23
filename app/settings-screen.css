@@ -1351,11 +1351,14 @@
   .sv-side-home li {
     justify-content: flex-end;
   }
+  /* Longer names than the German ones take a second line (#1573). */
   .sv-scope.small {
-    overflow-x: auto;
+    display: flex;
+    flex-wrap: wrap;
   }
   .sv-scope.small button {
-    flex: 0 0 auto;
+    flex: 1 0 auto;
+    justify-content: center;
   }
   .sk-settings-side,
   .sv-side {

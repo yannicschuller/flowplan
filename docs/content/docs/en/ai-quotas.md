@@ -13,7 +13,7 @@ Administrators can limit how much AI is used through the [instance's provider](/
 
 - **Tokens:** input and output together, as the provider reports them – otherwise Flowplan estimates them from the length of the text.
 - **Or cost:** with prices per model entered under **Settings → Instance → AI → Quotas & prices** {since=0.14.1} (per million tokens, input and output separately), limits can also be set as estimated cost in the instance's currency. A model without a price then does not count – administrators see a note about it.
-- **Every AI feature** with the instance's provider: writing assistant, summaries, Ask AI, AI actions, AI in databases, whiteboards, handwriting, flashcards and meeting notes. [Semantic search](/ask-ai#semantic-search-optional) counts towards the whole instance's limit, not towards a person.
+- **Every AI feature** with the instance's provider: writing assistant, summaries, Ask AI, AI actions, AI in databases, whiteboards, handwriting, pictures, flashcards and meeting notes. [Semantic search](/ask-ai#semantic-search-optional) counts towards the whole instance's limit, not towards a person.
 - **Workflows** keep their own daily budget. Whether their AI nodes count towards the whole instance's limit is a setting (default: yes); they never count towards the person a workflow runs as.
 - **Not counted** is the transcription of voice notes and meetings: it runs on its own Whisper service, not through the AI provider.
 

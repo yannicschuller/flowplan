@@ -209,6 +209,35 @@ async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list
   await editor.locator(".flowlet-code").waitFor();
   return editor;
 }
+// "Use AI on this …" of an image (#1536) with an instruction written, as if
+// AI were on.
+async function aiPicture(page: Page, ctx: SceneContext) {
+  const { diagramPng } = await import("../../tests/helpers/png");
+  const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
+  if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
+  const { url } = await upload.json();
+  await withBootstrap(page, ctx, await ctx.fixture({ title: "Workshop", html: `<p>Our sketch:</p><img src="${url}" alt="Sketch"><p>End</p>` }), {
+    ai: {
+      enabled: true,
+      features: { images: { ok: true } },
+      provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true },
+      userProviders: false,
+      scope: "all",
+      excludedPages: [],
+      device: null,
+    },
+  });
+  const image = editor(page).locator("img").first();
+  await image.waitFor();
+  await image.click();
+  await button(page, "More image actions").first().click();
+  await page.getByRole("menuitem", { name: "Use AI on this …" }).click();
+  const asked = dialog(page, "Use AI on this picture");
+  await asked.getByRole("img", { name: "Sketch" }).waitFor();
+  await asked.getByText("Own instruction", { exact: true }).click();
+  await asked.getByLabel("What should the AI do with the picture?").fill("Recreate this sketch as a diagram");
+  return asked;
+}
 // Days of today's run: the same ones in every picture.
 async function fixedFlowletDates(page: Page) {
   await page.route("**/api/flowlets/versions?*", async (route) => {
@@ -636,7 +665,7 @@ const recordPath = (c: SceneContext) => `#page=${c.ids.databaseId}&row=${c.ids.r
 // A service desk form (#1269): a subject, an e-mail address and a long
 // text "Description" that takes formatting and pictures for the record's
 // document; public and anonymous. Returns the database and the form's token.
-async function richTextForm(ctx: SceneContext) {
+async function richTextForm(ctx: SceneContext, requiredFields = ["title", "desc"]) {
   const db = await ctx.fixture({ kind: "database", title: "Service desk" });
   const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
   await ctx.command({
@@ -661,7 +690,7 @@ async function richTextForm(ctx: SceneContext) {
     enabled: true,
     internal: false,
     anonymous: true,
-    config: { title: "Report a problem", questionStyles: { desc: "long", notes: "long" }, richText: { desc: "document" }, requiredFields: ["title", "desc"] },
+    config: { title: "Report a problem", questionStyles: { desc: "long", notes: "long" }, richText: { desc: "document" }, requiredFields },
   });
   const token = (await (await ctx.api.get(`/api/pages/${db}`)).json()).form.token as string;
   return { db, token };
@@ -1259,6 +1288,7 @@ const pages: Scene[] = [
     id: "chat-overview",
     group: "Pages",
     title: "Chat – all conversations",
+    covers: ["components/chat/chat-view.tsx"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#chat");
@@ -2564,6 +2594,31 @@ const pages: Scene[] = [
       await page.locator("#system").scrollIntoViewIfNeeded();
     },
   },
+  // Überwachung → Betrieb, the server's own warnings (#1558): two that hold
+  // and the triggers with their thresholds.
+  {
+    id: "admin-monitoring-warnings",
+    group: "Admin",
+    title: "Monitoring: server warnings with their thresholds",
+    covers: ["components/settings/admin/monitoring-warnings.tsx", "lib/ops-warnings.ts", "app/admin-monitoring.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin/monitoring?view=operations*", async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        d.warnings = {
+          ...d.warnings,
+          active: [
+            { trigger: "disk", subject: "", level: "critical", since: Date.now() - 42 * 60_000, params: { trigger: "disk", level: "critical", state: "start", reason: "pace", free: 7.4 * 1024 ** 3, total: 80 * 1024 ** 3, share: 0.0925, hours: 4.6 } },
+            { trigger: "queues", subject: "mail", level: "warning", since: Date.now() - 5 * 60_000, params: { trigger: "queues", queue: "mail", level: "warning", state: "start", waiting: 12, minutes: 35 } },
+          ],
+        };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/monitoring/warnings");
+      await page.locator("#warnings .mon-warnings").waitFor();
+      await page.locator("#warnings").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    },
+  },
   // "Instance status" among three other small widgets: the heading's link
   // goes below the title instead of over it.
   {
@@ -3113,6 +3168,31 @@ const editorScenes: Scene[] = [
       const crop = dialog(page, "Crop image");
       await crop.locator(".image-crop-box").waitFor();
       await crop.getByRole("button", { name: "16:9", exact: true }).click();
+    },
+  },
+  {
+    // #1536: an image of a document and the AI – the question, then a
+    // diagram that came back. The answer is made here: nothing is asked.
+    id: "ai-picture",
+    group: "Documents & editor",
+    title: "Use AI on a picture",
+    covers: ["components/ai-picture.tsx", "components/ai-picture-document.tsx", "components/ai-picture-image.ts", "components/image-tools.tsx"],
+    steps: async (page, ctx) => {
+      await aiPicture(page, ctx);
+    },
+  },
+  {
+    id: "ai-picture-answer",
+    group: "Documents & editor",
+    title: "Use AI on a picture: the diagram to check",
+    covers: ["components/ai-picture.tsx", "components/ink/ai-convert.tsx", "components/whiteboard/ai-picture.tsx"],
+    steps: async (page, ctx) => {
+      const asked = await aiPicture(page, ctx);
+      await page.route("**/api/ai/picture", (route) =>
+        route.fulfill({ json: { kind: "diagram", source: 'flowchart LR\n  a["Request"] --> b["Review"]\n  b --> c["Approved"]\n  b --> d["Declined"]' } }),
+      );
+      await button(asked, "Ask AI").click();
+      await asked.getByRole("img", { name: "Preview of the diagram" }).waitFor();
     },
   },
   {
@@ -4928,6 +5008,38 @@ const databaseScenes: Scene[] = [
       await updates.scrollIntoViewIfNeeded();
     },
   },
+  // Submitting straight from the publish dialog (#1542): before connecting,
+  // and connected (a connection put into this browser; nothing is sent).
+  {
+    id: "marketplace-publish",
+    group: "Dialogs",
+    title: "Publish to the marketplace",
+    path: (c) => `#page=${c.ids.workflowId}`,
+    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "app/marketplace.css"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Publish to the marketplace …" }).click();
+      await page.locator(".marketplace-direct").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "marketplace-publish-connected",
+    group: "Dialogs",
+    title: "Publish to the marketplace: connected, with licence and rights",
+    path: (c) => `#page=${c.ids.workflowId}`,
+    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "app/marketplace.css"],
+    steps: async (page) => {
+      const publish = page.getByRole("button", { name: "Publish to the marketplace …" });
+      await publish.waitFor();
+      await page.evaluate(async () => {
+        const { user, instance } = await (await fetch("/api/bootstrap")).json();
+        const grant = { origin: instance.marketplace.origin, token: `mpg_${"x".repeat(43)}`, expiresAt: Date.now() + 86_400_000, name: "Mara" };
+        localStorage.setItem(`flowplan-marketplace-grant:${user.id}`, JSON.stringify(grant));
+      });
+      await publish.click();
+      await page.locator(".marketplace-account").waitFor();
+      await page.locator(".marketplace-actions").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "flowlet-marketplace-import",
     group: "Dialogs",
@@ -5584,6 +5696,20 @@ const databaseScenes: Scene[] = [
     title: "Form (public)",
     path: (c) => `/forms/${c.ids.formToken}`,
     signedOut: true,
+  },
+  // Sent without any answer (#1564): the form asks for at least one.
+  {
+    id: "form-public-empty",
+    group: "Public",
+    title: "Form (public) – sent empty",
+    signedOut: true,
+    covers: ["components/form-flow.tsx"],
+    steps: async (page, ctx) => {
+      const { token } = await richTextForm(ctx, []);
+      await ctx.open(`/forms/${token}`);
+      await button(page, "Send answer").click();
+      await page.getByText("Please fill in at least one field.").scrollIntoViewIfNeeded();
+    },
   },
   // A long text question with formatting and a picture (#1269), next to a
   // plain long text question: both use the form's full width.
@@ -7076,6 +7202,8 @@ const appUnlockScenes: Scene[] = [
     title: "Account: watches and quick actions",
     covers: ["components/watch-devices.tsx", "components/settings/user/account.tsx"],
     steps: async (page, ctx) => {
+      // Asked for in the iPhone app only (#1580).
+      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.0" })`);
       await page.route("**/api/watch/devices", (route) =>
         route.fulfill({
           json: { watches: [{ id: "w1", name: "Anna's Apple Watch", model: "Apple Watch Series 11", platform: "watchos", appVersion: "1.5.0", createdAt: Date.UTC(2026, 10, 2, 9, 30), lastUsedAt: Date.UTC(2026, 10, 20, 18, 5), approvals: true }] },
@@ -7366,7 +7494,7 @@ const presentScenes: Scene[] = [
 ];
 
 const authScenes: Scene[] = [
-  { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true },
+  { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true, covers: ["components/login.tsx"] },
   // The language menu of the sign-in page: a popover, a sheet on phones.
   {
     id: "sign-in-language",
@@ -7593,6 +7721,30 @@ const errorScenes: Scene[] = [
     },
     covers: ["components/offline-status.tsx"],
   },
+  {
+    id: "offline-unsent",
+    group: "Errors",
+    title: "Changes not sent",
+    path: docPath,
+    // Two pages whose changes wait: one for the connection, one deleted (#1561).
+    steps: async (page) => {
+      const user = await page.evaluate(async () => (await (await fetch("/api/bootstrap")).json()).user.id as string);
+      await page.route("**/api/command", (route) => (/\.sync"/.test(route.request().postData() || "") ? route.abort() : route.fallback()));
+      await page.evaluate((userId) => {
+        // Not due for a while: the sender would find no text for them.
+        const at = Date.now() + 50_000;
+        for (const [pageId, title, more] of [
+          ["00000000-0000-4000-8000-000000000001", "Travel notes", {}],
+          ["00000000-0000-4000-8000-000000000002", "Old draft", { reason: "gone", tried: Date.now() }],
+        ] as const)
+          localStorage.setItem(`flowplan:unsent:${userId}:${pageId}#scene`, JSON.stringify({ kind: "document", name: pageId, pageId, generation: "1", title, since: Date.now() - 60_000, at, ...more }));
+        window.dispatchEvent(new Event("flowplan:unsent"));
+      }, user);
+      await page.locator(".unsent-note-button").click({ timeout: 15_000 });
+      await page.locator(".unsent-list li").nth(1).waitFor();
+    },
+    covers: ["components/unsent-note.tsx", "components/unsent-panel.tsx"],
+  },
 ];
 
 const mobileScenes: Scene[] = [
@@ -7643,7 +7795,7 @@ const mobileScenes: Scene[] = [
     path: "#home",
     devices: ["phone"],
     // The drawer slides and the page dims with the tap (#1314).
-    covers: ["components/mobile-tab-bar.tsx", "components/drawer-swipe.ts", "app/drawer-swipe.css", "app/sidebar.css"],
+    covers: ["components/mobile-tab-bar.tsx", "components/phone-new-action.ts", "components/drawer-swipe.ts", "app/drawer-swipe.css", "app/sidebar.css"],
     steps: async (page) => {
       await openDrawer(page);
     },
@@ -7819,7 +7971,7 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
-      await button(page, "Quick add").click();
+      await page.locator(".mobile-tab-bar").getByRole("button", { name: "New record", exact: true }).click();
       await waitDialog(page, "New record");
       await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
     },
@@ -7831,7 +7983,7 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
-      await button(page, "Quick add").click();
+      await page.locator(".mobile-tab-bar").getByRole("button", { name: "New record", exact: true }).click();
       await waitDialog(page, "New record");
       await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
       await dialog(page, "New record").getByRole("button", { name: /^Due/ }).click();
@@ -8204,6 +8356,19 @@ const mailScenes: Scene[] = [
       await record.locator(".record-mail .record-mail-locked").waitFor();
       await record.locator(".record-mail .record-mail-row").first().waitFor();
       await record.locator(".record-mail").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    // #mail while the mail client is off, the default (#1615): administrators
+    // get the way to its switch.
+    id: "mail-off",
+    group: "Pages",
+    title: "Mail: switched off for the instance",
+    covers: ["components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("#mail");
+      await page.getByRole("heading", { name: "The mail client is switched off" }).waitFor();
+      await button(page, /Switch on the mail client/).waitFor();
     },
   },
   {

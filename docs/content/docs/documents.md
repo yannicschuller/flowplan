@@ -24,7 +24,7 @@ Am Zeilenanfang oder nach einem Leerzeichen öffnet `/` das Blockmenü direkt an
 | Überschrift 1–4 | `/h1`, `/h2`, `/h3`, `/h4` | Gliederung; erscheinen im Inhaltsverzeichnis |
 | Aufgabenliste | `/todo` | Abhakbare Aufgaben |
 | Aufzählung, Nummerierte Liste | `/ul`, `/ol` | Listen, beliebig verschachtelt |
-| Zitat | `/quote` | Hervorgehobenes Zitat (bei `/zitat` erscheint zuerst das Literaturzitat) |
+| Zitat | `/zitat`, `/quote` | Hervorgehobenes Zitat |
 | Hinweis, Tipp, Wichtig, Warnung, Achtung | `/hinweis`, `/tipp`, `/wichtig`, `/warnung`, `/achtung` | Farbiger Kasten mit Symbol und Titel – die fünf Arten der GitHub-Hinweise |
 | Aufklappbarer Block | `/toggle` | Inhalt, der sich ein- und ausklappen lässt |
 | Code | `/code` | Syntaxhervorhebung für über 240 Sprachen (wie in VS Code), Vorschau für HTML, SVG, Markdown, Mermaid, LaTeX und Typst |
@@ -51,7 +51,7 @@ Am Zeilenanfang oder nach einem Leerzeichen öffnet `/` das Blockmenü direkt an
 | Seitenumbruch | `/seitenumbruch`, `/pagebreak` | Beim Drucken, im PDF und in Word geht es auf einer neuen Seite weiter ([Seitenumbruch](/print-and-pdf#seitenumbruch)) |
 | KI | `/ki`, `/ai` | Text mit der [KI](/ai-writing#schreibassistent) schreiben lassen (wenn eingeschaltet) |
 | Fußnote | `/fußnote`, `/footnote` | Nummerierte Anmerkung am Seitenende ([Fußnoten](/academic-writing#fussnoten)) |
-| Literaturzitat | `/zitat`, `/cite` | Quelle zitieren – DOI, BibTeX oder Zotero ([Zitate](/academic-writing#zitate-und-literaturverzeichnis)) |
+| Literaturzitat | `/literaturzitat`, `/cite` | Quelle zitieren – DOI, BibTeX oder Zotero ([Zitate](/academic-writing#zitate-und-literaturverzeichnis)) |
 | Literaturverzeichnis | `/literatur`, `/bibliography` | Alle zitierten Werke als Liste |
 
 **Tabellen:** Tabellen sind kompakt – niedrige Zeilen, linksbündige Kopfzeile, so breit wie ihr Inhalt (gezogene Spaltenbreiten bleiben). Zeigst du auf eine Spaltengrenze, erscheint eine blaue Linie; zieh sie, um die Spalte breiter oder schmaler zu machen. {since=0.9.6} Zeigst du auf eine Zelle, erscheinen zwei Griffe ⋮⋮: links am Rand ihrer Zeile und oben am Rand ihrer Spalte. Ein Klick wählt die Zeile oder Spalte aus (blau umrandet) und öffnet ihr Menü: Suchfeld, **Farbe** (Text oder Hintergrund), **Zeile darüber/darunter einfügen** bzw. **Spalte links/rechts einfügen**, **Duplizieren** (++⌘ D++), **Inhalt löschen**, **Zeile/Spalte löschen**, **Kopfzeile** bzw. **Kopfspalte**, **Beschriftung** und **In Datenbank umwandeln**. Ziehst du einen Griff, verschiebst du die Zeile oder Spalte – eine Linie zeigt, wo sie landet; die Kopfzeile bleibt dabei die erste Zeile. Mit ausgewählter Zeile verschiebt ++⌘ ⇧ ↑/↓++ sie (++⌘ ⇧ ←/→++ eine Spalte). Die **+**-Leisten unter der Tabelle und an ihrem rechten Rand fügen eine Zeile bzw. Spalte am Ende an. Ziehst du über mehrere Zellen, bekommt die Auswahl oben rechts einen Knopf mit **Farbe**, **Inhalt löschen**, **Zellen verbinden** und **Zelle teilen**. Zeilen über verbundene Zellen hinweg und Spalten in Tabellen mit verbundenen Zellen lassen sich nicht verschieben. Auf Smartphone und Tablet erscheinen Griffe und **+**-Leisten an der Zelle, in die du tippst; das Menü öffnet sich als Blatt von unten. Zellfarben bleiben im Markdown-Export erhalten (als Kommentar vor der Tabelle, den andere Programme ignorieren) und werden beim Import wieder zu Farben. <kbd>Tab</kbd> springt zur nächsten Zelle und legt in der letzten Zelle eine neue Zeile an.

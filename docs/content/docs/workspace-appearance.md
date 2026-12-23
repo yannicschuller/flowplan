@@ -26,6 +26,8 @@ Hell oder dunkel wählt weiterhin jede Person selbst. Unter **Einstellungen → 
 
 **Textgröße:** Unter **Einstellungen → Darstellung & Sprache → Textgröße** wählst du, wie groß du den Text von Seiten, Einträgen und Kommentaren liest: **Klein**, **Normal** (Standard), **Groß** oder **Sehr groß**. Überschriften, Code und Bildunterschriften wachsen mit, der Zeilenabstand passt sich an; Menüs, Seitenleiste und Symbolleisten bleiben, wie sie sind. Die Wahl gilt nur für dich, auf allen Geräten und in den Apps – Seiten, die du teilst oder veröffentlichst, sehen andere unverändert, und gedruckt wird in normaler Größe. {since=0.13.2}
 
+{since=0.16.1} In den Apps für iPhone, iPad und Android folgt derselbe Text zusätzlich der **Schriftgröße des Systems**, bis 150 %. Beides zusammen wird nie größer als 150 %.
+
 **Ecken:** Unter **Einstellungen → Darstellung & Sprache → Ecken** legst du fest, wie rund die Ecken in ganz Flowplan sind – Knöpfe, Felder, Karten, Menüs, Dialoge und die Einstellungen gleichermaßen. Drei Kacheln zeigen je eine Ecke: **Eckig** (kantig wie der Fensterrahmen), **Mittel** (Standard) und **Rund**. Die Wahl wirkt sofort; Pillen und Profilbilder bleiben rund. Sie gilt für dein Konto auf allen Geräten. {since=0.16.0}
 
 Eigenes CSS ist bewusst nicht möglich: Mit CSS ließen sich Inhalte unbemerkt nach außen schicken, und es würde bei Updates der App brechen.
@@ -55,7 +57,7 @@ Klar, Lagune und Atelier sind von Notion, AppFlowy und AFFiNE inspiriert; übern
 
 **Schalter:** Seitenleiste schlicht (eine Kopfzeile mit Posteingang und neuer Seite, Startseite und Meetings als Tabs), Arbeitsbereich unten in der Seitenleiste, aktive Zeile grau und fett, Formatierungsleiste nur bei Bedarf (deine eigene Einstellung geht vor), „+ Tag / + Eigenschaft“ erst beim Zeigen auf den Kopf der Seite, Werkzeuge der Datenbank-Ansichten als Symbole neben den Tabs, eine ruhige obere Leiste mit „Bearbeitet vor …“ und „Link kopieren“ und **Loslegen mit** auf leeren Seiten. Kein Schalter entfernt eine Funktion; was er verschiebt, bleibt erreichbar.
 
-**Teilen:** **Als Datei exportieren** speichert ein Theme als JSON-Datei, **Theme aus Datei importieren …** öffnet eine solche Datei im Editor. **Veröffentlichen …** reicht es beim [Marketplace](/marketplace) ein, mit vier Vorschaubildern, die Flowplan aus dem Theme zeichnet.
+**Teilen:** **Als Datei exportieren** speichert ein Theme als JSON-Datei, **Theme aus Datei importieren …** öffnet eine solche Datei im Editor. **Veröffentlichen …** reicht es beim [Marketplace](/marketplace) ein, mit vier Vorschaubildern, die Flowplan aus dem Theme zeichnet – auf Wunsch [direkt aus dem Dialog](/marketplace#direkt-aus-flowplan-einreichen). {since=0.16.1}
 
 ## Branding der Instanz {since=0.15.0}
 

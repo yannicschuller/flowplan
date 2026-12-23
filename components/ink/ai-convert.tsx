@@ -1,28 +1,41 @@
 "use client";
-// "In Text umwandeln" of a lasso selection with the instance's AI
-// (lib/ai/handwriting.ts): the selected pen strokes as a picture, shown
-// with where it goes; on "Erkennen" the picture is sent, the text comes back
-// to edit, then
-//   – "Als Text einfügen": a text box in the strokes' place (the text
-//     tool's colour, size and face), the strokes go,
-//   – "Neben die Handschrift": the strokes stay, the text box goes next to them,
-//   – "Kopieren": the text to the clipboard.
+// The lasso selection and the instance's AI (components/ai-picture.tsx):
+//   – "Text erkennen": handwriting goes as a picture of its strokes alone
+//     (lib/ai/handwriting.ts), a selection with pictures as it looks
+//     (lib/ai/picture.ts, #1536); the text takes the strokes' place or goes
+//     next to them,
+//   – "Eigene Anweisung" (#1536): the whole selection as a picture with the
+//     person's instruction; the answer goes next to the selection, or where
+//     the surface puts it (`insert`): a drawing block below itself in the
+//     document, a notebook a diagram as a picture on the sheet.
 // Placing it is one undo step of the ink, saved like every other change.
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ClipboardText, Sparkle, TextAa, TextColumns } from "@phosphor-icons/react";
+import { useMemo, useState } from "react";
+import { FlowArrow, TextAa, TextColumns } from "@phosphor-icons/react";
 import { useT } from "../i18n";
-import { Modal } from "../ui";
-import { AiProviderFooter } from "../ai-context";
+import { AiPictureDialog, type PictureAction } from "../ai-picture";
+import { fitPicture } from "../ai-picture-image";
+import { pictureData } from "../whiteboard/board-export";
 import { recognizeHandwritingAi } from "@/lib/ai/client";
+import type { PictureAnswer, PictureMode } from "@/lib/ai/picture-shared";
+import { answerTextItems } from "@/lib/ink/answer-text";
 import type { PageSize } from "@/lib/ink/coords";
-import { itemBounds, textBox, unionBox } from "@/lib/ink/geometry";
-import { inkId, INK_LIMITS, type InkItem, type InkText } from "@/lib/ink/model";
-import { besideBox } from "@/lib/ink/selection";
+import { itemBounds, unionBox, type Box } from "@/lib/ink/geometry";
+import type { InkItem } from "@/lib/ink/model";
 import { firstRec } from "@/lib/ink/audio-sync";
-import { blobBase64, inkAreaPng } from "./ink-image";
+import { inkAreaPng } from "./ink-image";
 import type { InkEditor } from "./use-ink-editor";
 
-type State = { step: "ready" } | { step: "working" } | { step: "done"; text: string } | { step: "failed"; message: string };
+// How the surface takes an answer itself (`text`: also plain text, not only
+// diagrams).
+export type InkAiInsert = { label: string; text: boolean; run: (answer: PictureAnswer, box: Box) => void | string | Promise<void | string> };
+
+// What the AI can do with a selection: `handwriting` and `images` are the
+// features usable here (lib/ai/features.ts).
+export function inkAiModes(items: InkItem[], usable: { handwriting: boolean; images: boolean }): PictureMode[] {
+  const pens = items.some((i) => i.type === "pen" && !i.shape);
+  const pictures = items.some((i) => i.type === "image" && i.file);
+  return [...((pens && usable.handwriting) || ((pens || pictures) && usable.images) ? ["text" as const] : []), ...(usable.images ? ["prompt" as const] : [])];
+}
 
 export function AiConvertDialog({
   editor,
@@ -30,6 +43,9 @@ export function AiConvertDialog({
   size,
   pageId,
   items,
+  usable,
+  imageSrc,
+  insert,
   onClose,
 }: {
   editor: InkEditor;
@@ -37,146 +53,78 @@ export function AiConvertDialog({
   size: PageSize;
   pageId: string;
   items: InkItem[];
+  usable: { handwriting: boolean; images: boolean };
+  // The address of a picture's file.
+  imageSrc: (file: string) => string;
+  insert?: InkAiInsert;
   onClose: () => void;
 }) {
   const t = useT();
-  // The strokes as they were when the dialog opened.
-  const [pens] = useState(() => items.filter((i) => i.type === "pen" && !i.shape));
-  const [png, setPng] = useState<{ blob: Blob; url: string } | null>(null);
-  const [state, setState] = useState<State>({ step: "ready" });
-  const abort = useRef<AbortController | null>(null);
-  useEffect(() => {
-    let url = "";
-    let gone = false;
-    void inkAreaPng(pens, { background: "#ffffff" })
-      .then((result) => {
-        if (gone || !result) return;
-        url = URL.createObjectURL(result.blob);
-        setPng({ blob: result.blob, url });
-      })
-      .catch(() => !gone && setState({ step: "failed", message: t("Die Auswahl konnte nicht als Bild erstellt werden.", "The selection could not be turned into a picture.") }));
-    return () => {
-      gone = true;
-      if (url) URL.revokeObjectURL(url);
-      abort.current?.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pens]);
+  // The selection as it was when the dialog opened.
+  const [chosen] = useState(items);
+  const [modes] = useState(() => inkAiModes(items, usable));
+  const pens = useMemo(() => chosen.filter((i) => i.type === "pen" && !i.shape), [chosen]);
+  // Only handwriting: read by its own feature, from the strokes alone.
+  const [handwriting] = useState(() => usable.handwriting && pens.length > 0 && !(usable.images && items.some((i) => i.type === "image" && i.file)));
 
-  const recognize = async () => {
-    if (!png) return;
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
-    setState({ step: "working" });
-    try {
-      const text = await recognizeHandwritingAi({ pageId, image: await blobBase64(png.blob) }, controller.signal);
-      if (controller.signal.aborted) return;
-      setState(text.trim() ? { step: "done", text } : { step: "failed", message: t("In der Auswahl wurde kein Text erkannt.", "No text was recognised in the selection.") });
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      setState({ step: "failed", message: (error as Error).message || t("Die Handschrift konnte nicht erkannt werden.", "The handwriting could not be recognised.") });
-    }
+  const picture = async (mode: PictureMode) => {
+    const shown = mode === "text" && handwriting ? pens : chosen;
+    // An SVG drawn as an image loads nothing: the files go inside as data.
+    const files = [...new Set(shown.flatMap((i) => (i.type === "image" && i.file ? [i.file] : [])))];
+    const data = new Map(await Promise.all(files.map(async (file) => [file, await pictureData(imageSrc(file))] as const)));
+    const result = await inkAreaPng(shown, { background: "#ffffff", imageHref: (file) => data.get(file) ?? null });
+    return result && (await fitPicture(result.blob));
   };
 
-  const box = useMemo(() => unionBox(pens.map(itemBounds)), [pens]);
-  // A text box with the text tool's style at (x, y).
-  const textItem = (text: string, at: { x: number; y: number }): InkText => {
+  const place = (answer: PictureAnswer, mode: "replace" | "beside") => {
+    const replaced = mode === "replace" ? pens : chosen;
+    const box = unionBox(replaced.map(itemBounds));
+    const text = answer.kind === "text" ? answer.text.replace(/\s+$/, "") : "";
+    if (!box || !text.trim()) return;
     const style = editor.textStyle;
-    return {
-      id: inkId(),
-      type: "text",
-      color: style.color,
-      size: style.width,
-      x: Math.round(at.x * 100) / 100,
-      y: Math.round(at.y * 100) / 100,
-      text: text.slice(0, INK_LIMITS.textLength),
-      ...(style.font ? { font: style.font } : {}),
-      // Keeps when the handwriting was written (notebook audio).
-      ...firstRec(pens),
-    };
-  };
-  const place = (mode: "replace" | "beside") => {
-    if (state.step !== "done" || !box) return;
-    const text = state.text.replace(/\s+$/, "");
-    if (!text.trim()) return;
+    // Keeps when the handwriting was written (notebook audio).
+    const look = { color: style.color, size: style.width, ...(style.font ? { font: style.font } : {}), ...firstRec(replaced) };
+    const added = answerTextItems(text, look, box, size, mode === "beside");
     const ids = new Set(pens.map((p) => p.id));
-    let item = textItem(text, { x: box.x, y: box.y });
-    if (mode === "beside") {
-      const measured = textBox(item);
-      item = { ...item, ...besideBox(box, size, { w: measured.w, h: measured.h }) };
-    }
-    editor.change(page, (list) => (mode === "replace" ? [...list.filter((i) => !ids.has(i.id)), item] : [...list, item]));
+    editor.change(page, (list) => [...(mode === "replace" ? list.filter((i) => !ids.has(i.id)) : list), ...added]);
     // The new text stays selected: it can be moved at once.
-    editor.setSelection({ page, ids: [item.id] });
-    onClose();
+    editor.setSelection({ page, ids: added.map((i) => i.id) });
   };
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    if (state.step !== "done") return;
-    try {
-      await navigator.clipboard.writeText(state.text);
-      setCopied(true);
-    } catch {
-      // No clipboard access here: the text stays in the field to copy by hand.
-    }
+  const actions = (answer: PictureAnswer, mode: PictureMode): PictureAction[] => {
+    const own: PictureAction[] =
+      insert && (answer.kind === "diagram" || insert.text)
+        ? [
+            {
+              key: "surface",
+              label: insert.label,
+              icon: <FlowArrow size={16} />,
+              primary: answer.kind === "diagram",
+              run: () => {
+                const box = unionBox(chosen.map(itemBounds));
+                return box ? insert.run(answer, box) : undefined;
+              },
+            },
+          ]
+        : [];
+    if (answer.kind === "diagram") return own;
+    const replace = mode === "text" && pens.length > 0;
+    return [
+      ...own,
+      { key: "beside", label: replace ? t("Neben die Handschrift", "Next to the handwriting") : t("Neben die Auswahl", "Next to the selection"), icon: <TextColumns size={16} />, primary: !replace, run: () => place(answer, "beside") },
+      ...(replace ? [{ key: "replace", label: t("Als Text einfügen", "Insert as text"), icon: <TextAa size={16} />, primary: true, run: () => place(answer, "replace") }] : []),
+    ];
   };
-
   return (
-    <Modal sheet open onClose={onClose} title={t("Handschrift in Text umwandeln", "Convert handwriting to text")} className="ink-ai-convert">
-      {png && <img className="ink-ai-convert-preview" src={png.url} alt={t("Die markierte Handschrift", "The selected handwriting")} />}
-      {state.step === "done" ? (
-        <>
-          <label className="ink-ai-convert-label" htmlFor="ink-ai-convert-text">
-            {t("Erkannter Text", "Recognised text")}
-          </label>
-          <textarea
-            id="ink-ai-convert-text"
-            className="ink-ai-convert-text"
-            value={state.text}
-            maxLength={INK_LIMITS.textLength}
-            rows={Math.min(10, Math.max(3, state.text.split("\n").length + 1))}
-            onChange={(e) => {
-              setCopied(false);
-              setState({ step: "done", text: e.target.value });
-            }}
-          />
-          <div className="modal-actions ink-ai-convert-actions">
-            <button type="button" className="button" onClick={() => void copy()}>
-              <ClipboardText size={16} /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-            </button>
-            <button type="button" className="button" disabled={!state.text.trim()} onClick={() => place("beside")}>
-              <TextColumns size={16} /> {t("Neben die Handschrift", "Next to the handwriting")}
-            </button>
-            <button type="button" className="button primary" disabled={!state.text.trim()} onClick={() => place("replace")}>
-              <TextAa size={16} /> {t("Als Text einfügen", "Insert as text")}
-            </button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="muted small ink-ai-convert-hint">
-            {t(
-              "Der markierte Ausschnitt geht als Bild an das eingerichtete KI-Modell; es muss Bilder verstehen. Gespeichert wird erst, was du einfügst.",
-              "The selected snippet goes to the configured AI model as a picture; the model must understand images. Nothing is saved until you insert it.",
-            )}
-          </p>
-          {state.step === "failed" && (
-            <p className="error" role="alert">
-              {state.message}
-            </p>
-          )}
-          <div className="modal-actions">
-            <button type="button" className="button" onClick={onClose}>
-              {t("Abbrechen", "Cancel")}
-            </button>
-            <button type="button" className="button primary" disabled={!png || state.step === "working"} onClick={() => void recognize()}>
-              <Sparkle size={16} /> {state.step === "working" ? t("Wird erkannt …", "Recognising …") : t("Erkennen", "Recognise")}
-            </button>
-          </div>
-        </>
-      )}
-      <AiProviderFooter />
-    </Modal>
+    <AiPictureDialog
+      title={modes.includes("prompt") ? t("Auswahl mit KI auswerten", "Use AI on this selection") : t("Handschrift in Text umwandeln", "Convert handwriting to text")}
+      alt={modes.includes("prompt") ? t("Die Auswahl als Bild", "The selection as a picture") : t("Die markierte Handschrift", "The selected handwriting")}
+      pageId={pageId}
+      place="ink"
+      modes={modes}
+      picture={picture}
+      recognize={handwriting ? (image, signal) => recognizeHandwritingAi({ pageId, image }, signal) : undefined}
+      actions={actions}
+      onClose={onClose}
+    />
   );
 }

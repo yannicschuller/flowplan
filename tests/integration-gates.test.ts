@@ -68,7 +68,7 @@ test("while the instance moves: MCP write tools, the extension and SCIM answer 4
     const before = await pages();
     const res = await mcp(createPageCall("Written while read-only"));
     assert.equal(res.status, 423);
-    assert.match(((await res.json()) as { error: { message: string } }).error.message, /schreibgeschützt/);
+    assert.match(((await res.json()) as { error: { message: string } }).error.message, /read-only/);
     assert.equal(await pages(), before, "no page from MCP");
     // Reading tools keep working.
     const read = (await handleMcpMessage((await identityFromApiToken(`Bearer ${token}`))!, { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_workspaces", arguments: {} } })) as {

@@ -29,12 +29,26 @@ Guests never publish anything.
 
 1. Choose **Publish to the marketplace …** on the template, the workflow or in the settings.
 2. In the dialog, check the title in German (optional) and English {since=0.9.6}, the summary (German and English), category, tags and language, and add up to **four preview pictures** (PNG, JPEG or WebP, 1 MB each at most). For documents and databases a screenshot pays off – Flowplan doesn't create one itself.
-3. **Open in the marketplace**: Flowplan builds the file, opens the marketplace's submit page in a new window and hands it over there. You sign in, choose the **licence** (default CC BY 4.0, also CC0 and MIT), confirm that you hold the rights to the content and submit.
+3. Submit directly or **Open in the marketplace**: Flowplan builds the file, opens the marketplace's submit page in a new window and hands it over there. You sign in, choose the **licence** (default CC BY 4.0, also CC0 and MIT), confirm that you hold the rights to the content and submit.
 4. Or **Download as a file**: upload the `.flowplan-template` file on the submit page yourself.
 
 :::
 
 The marketplace shows visitors the title in their language – switch between **DE** and **EN** at the top right. That is why every template needs an English title; Flowplan fills the field of your interface language with the page title, and you add the other one. With the next Flowplan version the English title becomes required; until then the marketplace still accepts packages from older versions without one and shows the German title. {since=0.9.6}
+
+### Submitting straight from Flowplan {since=0.16.1}
+
+::: steps
+
+1. Choose **Connect …** in the dialog. A small window of the marketplace opens: sign in there, check the address of your Flowplan and choose **Allow**. You do this only once.
+2. Back in the dialog, choose the **licence** and confirm that you hold the rights to the content.
+3. Choose **Submit for review**. **View the submission** then leads to the state of the review.
+
+:::
+
+The permission is for new submissions only, for 90 days and only in this browser. **Disconnect** in the dialog, signing out of Flowplan or **Remove** in the marketplace under **My submissions → Connected Flowplans** ends it earlier. New versions are still submitted in the marketplace.
+
+Submitting directly works from a Flowplan with an https address (http only on your own device or in a private network). If the marketplace doesn't accept it, Flowplan opens the submit page instead; in the apps you save the file.
 
 What is never included: a workflow's credentials, runs and webhook addresses, the address of your instance, names of people, pictures uploaded to a whiteboard (only pictures with an https address go along) and record cards. A workflow's references to pages and databases are matched by name on import or stay empty. For appearances with own typefaces: only publish typefaces whose licence allows passing them on.
 
@@ -134,7 +148,7 @@ If your database's properties have the names of the template (German, such as *P
 ## Privacy
 
 - **Your instance never connects to the marketplace.** The hand-over runs in your browser between the two windows; Flowplan only sends to the configured marketplace address and only accepts something from there.
-- The marketplace's server doesn't learn your instance's address. Flowplan adds it to its marketplace links only after the `#`, a part browsers never send to a server; the marketplace keeps it in your browser and removes it from the address bar right away. It only counts anonymously how often a template was downloaded or opened in Flowplan – without IP addresses and without cookies for visitors.
+- The marketplace's server doesn't learn your instance's address – unless you [submit directly](#submitting-straight-from-flowplan): with **Connect …** it stores the address with your marketplace account until the connection ends. {since=0.16.1} Flowplan adds it to its marketplace links only after the `#`, a part browsers never send to a server; the marketplace keeps it in your browser and removes it from the address bar right away. It only counts anonymously how often a template was downloaded or opened in Flowplan – without IP addresses and without cookies for visitors.
 - When you publish, only the file you saw in the dialog goes to the marketplace.
 
 ## Switching it off
