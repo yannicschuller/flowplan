@@ -150,6 +150,7 @@
   color: var(--secondary);
 }
 .sh-hint {
+  position: relative; /* its area on touch screens (app/mobile-ux.css) */
   display: inline-flex;
   align-items: center;
   justify-content: center;

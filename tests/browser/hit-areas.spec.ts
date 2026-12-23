@@ -1,4 +1,5 @@
-import { test, expect, type Browser, type Page } from "@playwright/test";
+import { test, expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { openShare } from "./page-top-bar";
 
 // Touch targets on a phone (390 px): every button, link, tab, checkbox and
 // handle can be hit in an area of at least 44 × 44 px – its own box, its
@@ -368,6 +369,58 @@ async function drawnSizes(page: Page) {
     return sizes;
   }, DRAWN);
 }
+
+// #1612: the switches (38 × 22 px) and a feature card's arrow in Settings, and
+// the (i) beside a label in the share dialog, measured by what a finger hits –
+// and nothing drawn larger for it.
+const reachOf = (el: Element) => {
+  el.scrollIntoView({ block: "center" });
+  const r = el.getBoundingClientRect();
+  const x = r.left + r.width / 2,
+    y = r.top + r.height / 2;
+  const reach = (dx: number, dy: number) => {
+    let n = 0;
+    const hits = (by: number) => {
+      const at = document.elementFromPoint(x + dx * by, y + dy * by);
+      return !!at && (at === el || el.contains(at));
+    };
+    while (n < 60 && hits(n + 1)) n++;
+    return n;
+  };
+  return { drawn: `${Math.round(r.width)}×${Math.round(r.height)}`, width: reach(-1, 0) + reach(1, 0) + 1, height: reach(0, -1) + reach(0, 1) + 1 };
+};
+test("switches, arrows and info buttons reach 44 × 44 px on a phone", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "A phone's touch targets.");
+  test.setTimeout(120_000);
+  await setup(page);
+  const check = async (target: Locator, name: string, drawn: string) => {
+    const measured = await target.evaluate(reachOf);
+    expect(measured.drawn, name).toBe(drawn);
+    expect(measured.width, name).toBeGreaterThanOrEqual(44);
+    expect(measured.height, name).toBeGreaterThanOrEqual(44);
+  };
+  await page.goto("/#settings/features");
+  const cards = page.locator(".settings-body .feature-card");
+  await expect(cards.first()).toBeVisible({ timeout: 30_000 });
+  await check(cards.locator(".switch").first(), "switch", "38×22");
+  await check(cards.locator(".feature-card-more").first(), "arrow", "40×40");
+
+  // A page of its own, not published yet.
+  const headers = { origin: process.env.TEST_BASE_URL || "http://127.0.0.1:3000" };
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const created = await page.request.post("/api/command", { headers, data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title: `Teilen ${Date.now()}` } });
+  await page.goto(`/#page=${(await created.json()).id}`);
+  await expect(page.locator(".ProseMirror").first()).toBeVisible({ timeout: 30_000 });
+  await openShare(page);
+  const dialog = page.getByRole("dialog", { name: "Seite teilen" });
+  await dialog.getByRole("tab", { name: "Web" }).click();
+  await dialog.getByRole("switch", { name: "Im Web veröffentlichen" }).click();
+  const hints = dialog.locator(".sh-hint").filter({ visible: true });
+  await expect(hints.first()).toBeVisible();
+  // The sheet has slid in.
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  for (const hint of await hints.all()) await check(hint, "info button", "22×22");
+});
 
 test("on a touch screen of desktop width the controls keep their drawn sizes", async ({ browser }, info) => {
   test.skip(info.project.name !== "mobile", "The test sets its own viewports.");
