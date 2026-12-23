@@ -27118,13 +27118,12 @@ h3 .block-reactions {
   background: var(--hover);
   color: var(--text);
 }
-/* Symbol and cover appear with the pointer over the title. */
+/* Symbol and cover appear with the pointer over the title; "Add icon"
+   always shows while the record has none, or nobody finds it. */
 .row-title-tools {
   display: flex;
   gap: 4px;
   margin: 0 0 2px -6px;
-  opacity: 0;
-  transition: opacity var(--motion-base) var(--ease-out);
 }
 .row-title-tools .text-button {
   display: inline-flex;
@@ -27134,18 +27133,21 @@ h3 .block-reactions {
   font-size: var(--text-sm);
   color: var(--secondary);
   border-radius: var(--radius-sm);
+  opacity: 0;
+  transition: opacity var(--motion-base) var(--ease-out);
 }
 .row-title-tools .text-button:hover {
   background: var(--hover);
   color: var(--text);
 }
-.row-detail:has(> h2:hover) .row-title-tools,
-.row-title-tools:hover,
-.row-title-tools:focus-within {
+.row-title-tools .row-icon-add,
+.row-detail:has(> h2:hover) .row-title-tools .text-button,
+.row-title-tools:hover .text-button,
+.row-title-tools:focus-within .text-button {
   opacity: 1;
 }
 @media (hover: none), (any-pointer: coarse) {
-  .row-title-tools {
+  .row-title-tools .text-button {
     opacity: 1;
   }
 }

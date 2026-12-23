@@ -9643,7 +9643,7 @@ function DatabaseViewBody({
             {selectedEditable && !phoneRecord && (
               <div className="row-title-tools">
                 <button
-                  className="text-button"
+                  className={`text-button${selected.icon ? "" : " row-icon-add"}`}
                   onClick={() => setRowIconPicker(true)}
                 >
                   <Smiley size={15} />{" "}
