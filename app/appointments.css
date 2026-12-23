@@ -228,6 +228,7 @@
 }
 .booking-upcoming li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
@@ -236,6 +237,63 @@
 }
 .booking-upcoming li:first-child {
   border-top: 0;
+}
+/* The connected calendars (#1666): an account, its calendars to tick. */
+.booking-account {
+  padding: var(--space-4) 22px;
+  border-top: 1px solid var(--border);
+}
+.booking-account-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.booking-account-head strong {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.booking-account-calendars {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.booking-account-calendars li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.booking-account-calendars label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.booking-account-calendars input {
+  flex: none;
+  width: auto;
+}
+.booking-connect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: var(--space-4) 22px;
+  border-top: 1px solid var(--border);
+}
+/* Its event was changed in the calendar: a question to the member. */
+.booking-question {
+  flex: 1 1 100%;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--hover);
+}
+.booking-question p {
+  margin: 0 0 var(--space-3);
 }
 .booking-page-form > .booking-actions {
   padding: var(--space-3) 22px;

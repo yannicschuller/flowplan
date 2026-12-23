@@ -44,7 +44,8 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
   const load = useCallback(
     () =>
       api<CalendarSyncStatus>("/api/calendar-sync/status")
-        .then((s) => {
+        .then((all) => {
+          const s = { ...all, connections: all.connections.filter((c) => c.sync !== false) };
           setStatus(s);
           // The first time: start with a synced view and its calendar.
           if (started.current) return;
