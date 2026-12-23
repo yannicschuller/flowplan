@@ -234,3 +234,14 @@ test("hundreds of folders are one step and quick", async () => {
   assert.equal((await versions()) - before, 1);
   assert.deepEqual(await below(target), Array.from({ length: 10 }, (_, i) => `Jahr ${i}`));
 });
+
+test("MCP: create_folders makes a tree for writers only", async () => {
+  const { fileTools } = await import("../lib/mcp-files");
+  const tool = fileTools.find((t) => t.name === "create_folders")!;
+  assert.equal(tool.write, true);
+  const root = await page("From the assistant");
+  const answer = (await tool.run(editor, { spaceId: team, parentId: root, paths: ["Photos/2026", "Photos"] } as never)) as { folders: CreatedFolder[] };
+  assert.deepEqual(await below(root), ["Photos"]);
+  assert.equal(answer.folders.length, 2);
+  await assert.rejects((async () => await tool.run(viewer, { spaceId: team, parentId: root, paths: ["Nope"] } as never))());
+});

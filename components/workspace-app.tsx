@@ -4457,11 +4457,11 @@ export default function WorkspaceApp({
       if (folders) showNotice(t("In verschlüsselten Bereichen gibt es noch keine Ordner.", "There are no folders in encrypted spaces yet."));
       else
         showNotice(
-        t(
-          "In verschlüsselten Bereichen kannst du Dateien nur in eine Seite ziehen, nicht als eigene Seiten hochladen.",
-          "In encrypted spaces you can only drop files into a page, not upload them as pages of their own.",
-        ),
-      );
+          t(
+            "In verschlüsselten Bereichen kannst du Dateien nur in eine Seite ziehen, nicht als eigene Seiten hochladen.",
+            "In encrypted spaces you can only drop files into a page, not upload them as pages of their own.",
+          ),
+        );
       return false;
     }
     if (needsConnection()) return false;
