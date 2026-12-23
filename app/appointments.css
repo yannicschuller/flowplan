@@ -129,6 +129,11 @@
   background: var(--blue-light) padding-box;
   color: var(--accent-strong);
 }
+/* The light tint of every .selected (app/globals.css) is the free days' here. */
+.booking-calendar .booking-day.selected {
+  background: var(--blue) !important;
+  color: var(--on-accent) !important;
+}
 .booking-calendar .dp-day:focus-visible {
   position: relative;
   z-index: 1;
