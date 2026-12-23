@@ -533,6 +533,10 @@
   border-color: var(--focus-border);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
+.chat-composer[data-dropping] {
+  border-color: var(--blue);
+  background: var(--drop-tint);
+}
 /* The box shows the focus; the field inside it has no ring of its own. */
 .chat-composer textarea:focus {
   box-shadow: none;
