@@ -93,7 +93,7 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
             <SettingsRow label={t("Beschreibung", "Description")} htmlFor={`${id}-text`} wide>
               <textarea id={`${id}-text`} rows={3} maxLength={APPOINTMENT_LIMITS.description} value={value.config.description} onChange={(e) => set({ description: e.target.value })} />
             </SettingsRow>
-            <SettingsRow label={t("Dauer", "Length")} htmlFor={`${id}-length`}>
+            <SettingsRow label={t("Dauer", "Duration")} htmlFor={`${id}-length`}>
               <Select id={`${id}-length`} value={String(value.config.duration)} onChange={(e) => set({ duration: Number(e.target.value) })}>
                 {[...new Set([...DURATIONS, value.config.duration])]
                   .sort((a, b) => a - b)
@@ -346,8 +346,8 @@ function BookingTab({ config, set }: TabProps) {
       <SettingsGroup title={t("Abstand und Grenzen", "Gaps and limits")}>
         {number(t("Pause davor", "Gap before"), t("Bleibt vor dem Termin frei.", "Stays free before the appointment."), "bufferBefore", minutes, 240)}
         {number(t("Pause danach", "Gap after"), t("Bleibt nach dem Termin frei.", "Stays free after the appointment."), "bufferAfter", minutes, 240)}
-        <SettingsRow label={t("Vorlauf", "Notice")} hint={t("So lange vorher muss gebucht werden.", "How long before it has to be booked.")} htmlFor={`${id}-notice`}>
-          <NumberField id={`${id}-notice`} label={t("Vorlauf", "Notice")} unit={t("Std.", "h")} min={0} max={1440} required value={Math.round(config.notice / 60)} onChange={(n) => n !== null && set({ notice: n * 60 })} />
+        <SettingsRow label={t("Vorlauf", "Notice||booking")} hint={t("So lange vorher muss gebucht werden.", "How long before it has to be booked.")} htmlFor={`${id}-notice`}>
+          <NumberField id={`${id}-notice`} label={t("Vorlauf", "Notice||booking")} unit={t("Std.", "h")} min={0} max={1440} required value={Math.round(config.notice / 60)} onChange={(n) => n !== null && set({ notice: n * 60 })} />
         </SettingsRow>
         {number(t("Wie weit im Voraus", "How far ahead"), t("Danach bietet die Seite nichts mehr an.", "The page offers nothing after that."), "horizon", t("Tage", "days"), 365, 1)}
         {number(t("Höchstens am Tag", "At most per day"), t("0: so viele, wie passen.", "0: as many as fit."), "perDay", t("Termine", "appointments"), 100)}
