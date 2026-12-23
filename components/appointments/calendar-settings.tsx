@@ -71,7 +71,7 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
     lists[a.id]?.calendars ?? value.calendars.filter((c) => c.connection === a.id).map((c) => ({ id: c.calendar, name: c.name, writable: c.target }));
   const chosen = (a: Account, id: string) => value.calendars.find((c) => c.connection === a.id && sameCalendar(c.calendar, id));
   const target = value.calendars.find((c) => c.target);
-  const targets = value.accounts.flatMap((a) => (a.ended ? [] : calendarsIn(a).filter((c) => c.writable || chosen(a, c.id)?.target).map((c) => ({ account: a, calendar: c }))));
+  const targets = value.accounts.flatMap((a) => calendarsIn(a).filter((c) => (c.writable && !a.ended) || chosen(a, c.id)?.target).map((c) => ({ account: a, calendar: c })));
   const key = (connection: string, calendar: string) => `${connection} ${calendar.replace(/\/+$/, "")}`;
   const enterIn = async (wanted: string) => {
     const found = targets.find((x) => key(x.account.id, x.calendar.id) === wanted);
@@ -182,6 +182,8 @@ function CalDavForm({ onDone, onClose }: { onDone: (connectionId: string) => Pro
   const [error, setError] = useState("");
   return (
     <form
+      method="post"
+      action="/api/auth/no-script"
       className="booking-page-form"
       onSubmit={async (e) => {
         e.preventDefault();

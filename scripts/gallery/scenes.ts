@@ -7495,7 +7495,8 @@ const presentScenes: Scene[] = [
 
 // Settings → Appointments (#1655): one's own booking page and its types,
 // the answers made up (the gallery's server sends no e-mail).
-async function openAppointmentSettings(page: Page, ctx: SceneContext) {
+// With connected calendars (#1666); `closed`: one of them not reached for over an hour.
+async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = false) {
   // On for this page only: other scenes run in the same workspace.
   await page.route(/\/api\/bootstrap(\?|$)/, async (route) => {
     const response = await route.fetch();
@@ -7523,6 +7524,8 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext) {
     reminders: [1440, 60],
   };
   const start = Date.UTC(2026, 9, 20, 8);
+  const google = "00000000-0000-4000-8000-0000000000c1",
+    dav = "00000000-0000-4000-8000-0000000000c2";
   await page.route("**/api/scheduling/appointments?*", (route) =>
     route.fulfill({
       json: {
@@ -7533,19 +7536,41 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext) {
           { id: "00000000-0000-4000-8000-0000000000a2", slug: "visit", name: "Visit", enabled: false, config: { ...config, color: "orange", duration: 90, place: { kind: "address", value: "Main Street 1" } } },
         ],
         upcoming: [
-          { id: "b1", meetingId: "00000000-0000-4000-8000-0000000000b1", type: "Introduction", name: "Eva Guest", email: "eva@example.com", start, end: start + 1_800_000, state: "confirmed" },
-          { id: "b2", meetingId: null, type: "Introduction", name: "Jo Visitor", email: "jo@example.com", start: start + 7_200_000, end: start + 9_000_000, state: "held" },
+          { id: "b1", meetingId: "00000000-0000-4000-8000-0000000000b1", type: "Introduction", name: "Eva Guest", email: "eva@example.com", start, end: start + 1_800_000, state: "confirmed", question: { found: "moved", start: start + 3_600_000, end: start + 5_400_000, canMove: true } },
+          { id: "b2", meetingId: null, type: "Introduction", name: "Jo Visitor", email: "jo@example.com", start: start + 7_200_000, end: start + 9_000_000, state: "held", question: null },
         ],
         rooms: [],
         mail: true,
         calls: true,
+        calendars: {
+          off: false,
+          providers: ["google", "microsoft", "caldav"],
+          accounts: [
+            { id: google, provider: "google", account: "mara@example.com", reads: true, enters: true, ended: false, synced: false },
+            { id: dav, provider: "caldav", account: "mara@cloud.example.org", reads: true, enters: true, ended: closed, synced: false },
+          ],
+          calendars: [
+            { connection: google, calendar: "main", name: "Mara Plan", busy: true, target: true, failing: false, closed: false },
+            { connection: dav, calendar: "https://cloud.example.org/cal/family/", name: "Family", busy: true, target: false, failing: closed, closed },
+          ],
+        },
+      },
+    }),
+  );
+  await page.route("**/api/calendar-sync/account?*", (route) =>
+    route.fulfill({
+      json: {
+        calendars: route.request().url().includes(google)
+          ? [{ id: "main", name: "Mara Plan", writable: true }, { id: "team", name: "Team holidays", writable: false }]
+          : [{ id: "https://cloud.example.org/cal/family/", name: "Family", writable: true }, { id: "https://cloud.example.org/cal/sports/", name: "Sports", writable: true }],
       },
     }),
   );
   await ctx.open("#settings/appointments");
   await page.getByText("Eva Guest").waitFor();
+  await page.getByLabel("Team holidays").waitFor();
 }
-const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
+const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
 async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
   await openAppointmentSettings(page, ctx);
   await button(page, /^Introduction/).click();
@@ -7553,7 +7578,19 @@ async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) 
   if (tab) await dialog(page, "Introduction").getByRole("tab", { name: tab }).click();
 }
 const appointmentScenes: Scene[] = [
-  { id: "settings-appointments-page", group: "Settings", title: "Appointments – your booking page", fullPage: true, covers: appointmentSettingsCovers, steps: openAppointmentSettings },
+  { id: "settings-appointments-page", group: "Settings", title: "Appointments – your booking page", fullPage: true, covers: appointmentSettingsCovers, steps: (page, ctx) => openAppointmentSettings(page, ctx) },
+  {
+    id: "settings-appointment-calendars",
+    group: "Settings",
+    title: "Appointments – a calendar that is not reached, connecting CalDAV",
+    fullPage: true,
+    covers: ["components/appointments/calendar-settings.tsx", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openAppointmentSettings(page, ctx, true);
+      await button(page, "Connect CalDAV").click();
+      await page.getByLabel("App password").waitFor();
+    },
+  },
   {
     id: "settings-appointment-type",
     group: "Settings",

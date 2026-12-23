@@ -193,3 +193,57 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await context.close();
   }
 });
+
+// The connected calendars (#1666) in the settings. No calendar provider is
+// reached: the answers about them are made up, what the page sends is kept.
+test("choosing calendars, connecting an account and answering a change made in the calendar", async ({ page, browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(120_000);
+  const { context } = await host(page, browser, info.project.name === "mobile");
+  const google = randomUUID(),
+    start = Date.UTC(2031, 0, 13, 9);
+  const calendars = { off: false, providers: ["google", "caldav"], accounts: [{ id: google, provider: "google", account: "mara@example.test", reads: true, enters: false, ended: false, synced: false }], calendars: [] as Record<string, unknown>[] };
+  const booking = { id: randomUUID(), meetingId: null, type: "Kennenlernen", name: "Eva Gast", email: "eva@example.test", start, end: start + 1_800_000, state: "confirmed", question: { found: "moved", start: start + 3_600_000, end: start + 5_400_000, canMove: true } as unknown };
+  const sent: Record<string, unknown>[] = [];
+  try {
+    await context.route("**/api/scheduling/appointments?*", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...(await response.json()), calendars, upcoming: [booking] } });
+    });
+    await context.route("**/api/calendar-sync/account?*", (route) => route.fulfill({ json: { calendars: [{ id: "main", name: "Privat", writable: true }, { id: "team", name: "Team", writable: false }] } }));
+    await context.route("**/api/calendar-sync/connect/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Anbieter</title>" }));
+    await context.route("**/api/command", async (route) => {
+      const body = route.request().postDataJSON() as { action: string; busy?: { connection: string; calendar: string }[] };
+      if (!body.action.startsWith("appointments.calendar")) return await route.fallback();
+      sent.push(body);
+      if (body.busy) calendars.calendars = body.busy.map((c) => ({ ...c, name: c.calendar === "main" ? "Privat" : "Team", busy: true, target: false, failing: false, closed: false }));
+      if (body.action === "appointments.calendarAnswer") booking.question = null;
+      await route.fulfill({ json: { ok: true } });
+    });
+    const own = await context.newPage();
+    await own.goto(`${origin}/#settings/appointments`);
+    const group = own.locator("#appointment-calendars");
+    await group.getByLabel("Privat").click({ timeout: 30_000 });
+    await expect.poll(() => sent.at(-1)).toEqual({ action: "appointments.calendars", busy: [{ connection: google, calendar: "main" }] });
+    await expect(group.getByLabel("Privat")).toBeChecked();
+    expect(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);
+
+    // Moved in the calendar: nothing happens before the answer.
+    const question = own.getByRole("group", { name: "Im Kalender geändert" });
+    await expect(question).toContainText("Die Buchung gilt noch zur alten Zeit");
+    await question.getByRole("button", { name: "Buchung verschieben" }).click();
+    await expect(question).toBeHidden();
+    expect(sent.at(-1)).toMatchObject({ action: "appointments.calendarAnswer", bookingId: booking.id, answer: "move", start: start + 3_600_000 });
+
+    await group.getByRole("button", { name: "CalDAV verbinden" }).click();
+    await expect(group.getByLabel("App-Passwort")).toHaveAttribute("type", "password");
+    await group.getByRole("button", { name: "Abbrechen" }).click();
+
+    // Connecting for the booking page asks for busy times only.
+    const asked = own.waitForRequest(/\/api\/calendar-sync\/connect\/google/);
+    await group.getByRole("button", { name: /Google Calendar verbinden/ }).click();
+    expect(new URL((await asked).url()).searchParams.get("for")).toBe("busy");
+  } finally {
+    await context.close();
+  }
+});
