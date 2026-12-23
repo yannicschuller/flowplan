@@ -148,7 +148,7 @@ test("sections: Show N, moved to the Meetings tab, added again; kept after a rel
     .toEqual(["collections"]);
   await doneCustomizing(page);
   await sidebar.locator('[role="tab"][data-sidebar-tab="meetings"]').click();
-  await expect(sidebar.locator(".sidebar-month-grid")).toBeVisible();
+  await expect(sidebar.getByRole("group", { name: "Woche" })).toBeVisible();
   await expect(sidebar.locator('[data-section-kind="collections"]')).toBeVisible();
 
   // Removed there, then added again on Home.

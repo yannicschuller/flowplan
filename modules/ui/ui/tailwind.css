@@ -2231,7 +2231,7 @@
 @source inline("gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)]");
 @source inline("gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-14)]");
 @source inline("gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-16)] gap-fixed-1 gap-fixed-11 gap-fixed-20");
-@source inline("gap-fixed-24 gap-fixed-28 gap-fixed-7 gap-fixed-9 gap-x-fixed-20 gap-x-fixed-6 gap-y-fixed-3");
+@source inline("gap-fixed-24 gap-fixed-28 gap-fixed-9 gap-x-fixed-20 gap-x-fixed-6 gap-y-fixed-3");
 @source inline("grid-cols-[auto_minmax(0,_1fr)] grid-cols-[auto_minmax(0,_1fr)_auto]");
 @source inline("grid-cols-[max-content_minmax(0,_1fr)] grid-cols-[minmax(0,_1fr)] grid-cols-[minmax(0,_1fr)_auto]");
 @source inline("grid-cols-[minmax(0,_1fr)_auto_auto] grid-cols-[minmax(0,_1fr)_minmax(0,_1.4fr)_auto]");

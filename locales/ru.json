@@ -5809,6 +5809,7 @@
   "Delete time entry": "Удалить запись времени",
   "Delete transcript …": "Удалить расшифровку…",
   "Delete vault": "Удалить хранилище",
+  "Delete version {0}? It cannot be restored.": "",
   "Delete view": "Удалить представление",
   "Delete view {0}": "Удалить представление {0}",
   "Delete webhook": "Удалить веб-хук",

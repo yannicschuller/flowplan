@@ -70,7 +70,7 @@ test("sidebar tabs: Start and Meetings, switching, keys, remembered, setting off
   await expect(tab(/^Meetings/)).toHaveAttribute("tabindex", "0");
   await expect(tab(/^Start/)).toHaveAttribute("tabindex", "-1");
   await expect(pagesPanel).toBeHidden();
-  await expect(sidebar.locator(".sidebar-month-grid")).toBeVisible({ timeout: 30_000 });
+  await expect(sidebar.getByRole("group", { name: "Woche" })).toBeVisible({ timeout: 30_000 });
   await page.keyboard.press("Home");
   await expect(tab(/^Start/)).toHaveAttribute("aria-selected", "true");
   await expect(filter).toHaveValue("zzz");

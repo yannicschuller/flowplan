@@ -283,7 +283,7 @@ export function SettingsToggle({
 
 // Free content in a group, padded like a row.
 export function SettingsBlock({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`sd-block${className ? ` ${className}` : ""}`}>{children}</div>;
+  return <div className={`sd-block grid-cols-[minmax(0,1fr)]${className ? ` ${className}` : ""}`}>{children}</div>;
 }
 
 // The choice shown at once, before the server answered (and back to the
@@ -361,7 +361,7 @@ export function Segmented<V extends string, R = void>({
 }) {
   const [shown, pick] = usePending(value, onPick);
   return (
-    <span className="segmented sd-segmented" role="radiogroup" aria-label={label} data-disabled={disabled || undefined}>
+    <span className="segmented sd-segmented max-w-full flex-wrap" role="radiogroup" aria-label={label} data-disabled={disabled || undefined}>
       {options.map((o) => (
         <label key={o.value} data-active={shown === o.value}>
           <input type="radio" name={name} value={o.value} checked={shown === o.value} disabled={disabled} onChange={() => pick(o.value)} />

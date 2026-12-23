@@ -52,7 +52,7 @@ test("a layout with only Meetings shows its calendar, with the tab row on and of
   for (const tabs of [true, false]) {
     await command(page, { action: "profile.sidebarTabs", sidebarTabs: tabs });
     await page.goto("/#home");
-    await expect(sidebar.locator(".sidebar-month-grid"), `tabs ${tabs ? "on" : "off"}`).toBeVisible({ timeout: 30_000 });
+    await expect(sidebar.getByRole("group", { name: "Woche" }), `tabs ${tabs ? "on" : "off"}`).toBeVisible({ timeout: 30_000 });
     await expect(sidebar.getByRole("tab")).toHaveCount(0);
   }
 });

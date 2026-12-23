@@ -48,7 +48,7 @@ function SidebarPanel({ tab, active, shown, children }: { tab: string; active: b
   );
 }
 
-type SectionProps = { shell: ShellModel; section: SidebarSection; label: string };
+type SectionProps = { shell: ShellModel; section: SidebarSection; label: string; tab: SidebarLayoutTab };
 // While the filter holds text or a branch is focused (#318) only the tree shows.
 const treeOnly = (shell: ShellModel) => !!shell.spaceTree.filterMatches || !!shell.treeBranchState.branchPage;
 function FavoritesBlock({ shell, section }: SectionProps) {
@@ -81,13 +81,13 @@ function CollectionsBlock({ shell, section }: SectionProps) {
     />
   );
 }
-function ChatBlock({ shell, section }: SectionProps) {
+function ChatBlock({ shell, section, tab }: SectionProps) {
   "use no memo";
   const { core, places, sidebarPlaces, sidebarTabState, treeFolds, view } = shell;
   const { boot, screen } = core;
   const { chatPlace, setNewChat } = places;
   const { openChatPlace } = sidebarPlaces;
-  const { chatShown } = sidebarTabState;
+  const { chatShown, tabsActive } = sidebarTabState;
   const { foldGroup, groupFolded } = treeFolds;
   if (treeOnly(shell) || !chatShown) return null;
   return (
@@ -102,6 +102,7 @@ function ChatBlock({ shell, section }: SectionProps) {
       onOpen={openChatPlace}
       onNewChannel={view.canCreate ? () => setNewChat("channel") : null}
       onNewDirect={() => setNewChat("direct")}
+      inTab={tabsActive && tab.kind === "chat"}
       // Show N; "All" (stored as the cap) lists every one, unset keeps the default.
       directLimit={section.limit === undefined ? undefined : (shownLimit(section.limit) ?? Number.POSITIVE_INFINITY)}
       headingTools={<SectionMenuButton />}
@@ -332,7 +333,7 @@ function SidebarSections({ shell, tab, spaces }: { shell: ShellModel; tab: Sideb
           return (
             <div key={section.id} {...rowProps(section.id)} className="sidebar-section-row" data-section-kind={section.kind}>
               <SectionMenuContext.Provider value={editableTab ? (button) => openFor(section.id, button) : null}>
-                <Section shell={shell} section={section} label={labelOf(section)} />
+                <Section shell={shell} section={section} label={labelOf(section)} tab={tab} />
               </SectionMenuContext.Provider>
             </div>
           );

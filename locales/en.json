@@ -5809,6 +5809,7 @@
   "Delete time entry": "Delete time entry",
   "Delete transcript …": "Delete transcript …",
   "Delete vault": "Delete vault",
+  "Delete version {0}? It cannot be restored.": "Delete version {0}? It cannot be restored.",
   "Delete view": "Delete view",
   "Delete view {0}": "Delete view {0}",
   "Delete webhook": "Delete webhook",

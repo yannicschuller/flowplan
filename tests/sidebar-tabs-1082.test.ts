@@ -389,7 +389,7 @@ test("an older answer does not undo a tab choice that is still being saved", asy
 
 test("“unread first” is an icon toggle inside the Chat tab's filter field", () => {
   const nav = readFileSync(new URL("../modules/chat/ui/chat-nav.tsx", import.meta.url), "utf8");
-  const field = nav.slice(nav.indexOf('className="tree-filter chat-nav-filter"'));
+  const field = nav.slice(nav.indexOf('className="tree-filter chat-nav-filter'));
   const toggle = field.slice(field.indexOf("chat-nav-unread-first"), field.indexOf("</button>"));
   // Inside the field: the button comes before the field's closing tag.
   assert.ok(field.indexOf("chat-nav-unread-first") < field.indexOf("</div>"));

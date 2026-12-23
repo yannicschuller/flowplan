@@ -5809,6 +5809,7 @@
   "Delete time entry": "समय एंट्री हटाएँ",
   "Delete transcript …": "ट्रांसक्रिप्ट हटाएँ …",
   "Delete vault": "वॉल्ट हटाएँ",
+  "Delete version {0}? It cannot be restored.": "",
   "Delete view": "व्यू हटाएँ",
   "Delete view {0}": "व्यू {0} हटाएँ",
   "Delete webhook": "वेबहुक हटाएँ",

@@ -1642,7 +1642,8 @@ label.hit-check {
     height: 44px;
   }
   .sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:not(#sidebar-filter):has(input:placeholder-shown) {
-    display: none;
+    /* Over the field's own utility (chat-nav.tsx). */
+    display: none !important;
   }
 }
 @media (pointer: coarse) and (max-width: 767.98px) {

@@ -261,10 +261,13 @@ function System({ s }: { s: SystemOverview }) {
   ]);
   rows.push([
     t("Gemeinsame Warteschlangen", "Shared queues"),
-    t(
-      `Dateien ${num(q.storageDue)} fällig, ${num(q.storageInFlight)} in Arbeit · E-Mail ${num(q.mailDue)} · Push ${num(q.pushDue)} · Webhooks ${num(q.webhooksDue)} · Chat-Apps ${num(q.messengersDue)}`,
-      `files ${num(q.storageDue)} due, ${num(q.storageInFlight)} in progress · mail ${num(q.mailDue)} · push ${num(q.pushDue)} · webhooks ${num(q.webhooksDue)} · chat apps ${num(q.messengersDue)}`,
-    ),
+    // Wraps, so that the label keeps its room.
+    <span key="queues" className="inline-block max-w-56">
+      {t(
+        `Dateien ${num(q.storageDue)} fällig, ${num(q.storageInFlight)} in Arbeit · E-Mail ${num(q.mailDue)} · Push ${num(q.pushDue)} · Webhooks ${num(q.webhooksDue)} · Chat-Apps ${num(q.messengersDue)}`,
+        `files ${num(q.storageDue)} due, ${num(q.storageInFlight)} in progress · mail ${num(q.mailDue)} · push ${num(q.pushDue)} · webhooks ${num(q.webhooksDue)} · chat apps ${num(q.messengersDue)}`,
+      )}
+    </span>,
   ]);
   return (
     <SettingGroup

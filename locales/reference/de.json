@@ -5809,6 +5809,7 @@
   "Delete time entry": "Zeiteintrag löschen",
   "Delete transcript …": "Transkript löschen …",
   "Delete vault": "Tresor löschen",
+  "Delete version {0}? It cannot be restored.": "Version {0} löschen? Sie lässt sich nicht wiederherstellen.",
   "Delete view": "Ansicht löschen",
   "Delete view {0}": "Ansicht {0} löschen",
   "Delete webhook": "Webhook löschen",

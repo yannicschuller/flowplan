@@ -169,3 +169,20 @@ test("the settings: publisher and update of an installed Flowlet, publishing one
   await expect(update.getByText("Aktiv", { exact: true })).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("the settings: a version of a Flowlet is deleted only after a question", async ({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  const workspaceId = await start(page);
+  const first = await upload(page, workspaceId, "1.0.0");
+  await upload(page, workspaceId, "1.1.0", first.id);
+  await page.goto("/#settings/extensions");
+  const other = page.locator(`#flowlet-${first.id} .flowlet-version`).filter({ has: page.getByRole("button", { name: "Löschen" }) });
+  await expect(other).toHaveCount(1);
+  await other.getByRole("button", { name: "Löschen" }).click();
+  const question = page.getByRole("alertdialog").or(page.getByRole("dialog").filter({ hasText: "Sie lässt sich nicht wiederherstellen." }));
+  await question.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(other).toHaveCount(1);
+  await other.getByRole("button", { name: "Löschen" }).click();
+  await question.getByRole("button", { name: "Löschen" }).click();
+  await expect(other).toHaveCount(0);
+});

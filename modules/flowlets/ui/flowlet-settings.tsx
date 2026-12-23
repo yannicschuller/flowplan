@@ -307,7 +307,10 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
                         <button type="button" className="button compact" onClick={() => act({ action: "flowlet.activate", pluginId: flowlet.id, hash: v.hash }).then(flowletsChanged)}>
                           {t("Aktivieren", "Activate")}
                         </button>
-                        <button type="button" className="icon-button" aria-label={t("Löschen", "Delete")} title={t("Löschen", "Delete")} onClick={() => act({ action: "flowlet.version.delete", pluginId: flowlet.id, hash: v.hash })}>
+                        <button type="button" className="icon-button" aria-label={t("Löschen", "Delete")} title={t("Löschen", "Delete")} onClick={async () => {
+                          if (await confirmDanger(t(`Version ${v.version} löschen? Sie lässt sich nicht wiederherstellen.`, `Delete version ${v.version}? It cannot be restored.`), t("Löschen", "Delete")))
+                            await act({ action: "flowlet.version.delete", pluginId: flowlet.id, hash: v.hash });
+                        }}>
                           <Trash size={16} />
                         </button>
                       </span>

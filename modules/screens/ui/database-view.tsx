@@ -7048,7 +7048,7 @@ function DatabaseViewBody({
         >
           <SettingsGroup title={t("Eigenschaften und Spalten", "Properties and columns")} className="property-order-list">
             {orderedFields.map((f, index) => (
-              <div className="sd-row inline property-order" key={f.id}>
+              <div className="sd-row property-order" key={f.id}>
                 <label className="checkbox-label property-order-name">
                   <input
                     type="checkbox"

@@ -5809,6 +5809,7 @@
   "Delete time entry": "刪除時間記錄",
   "Delete transcript …": "刪除轉寫 …",
   "Delete vault": "刪除保險庫",
+  "Delete version {0}? It cannot be restored.": "",
   "Delete view": "刪除檢視",
   "Delete view {0}": "刪除檢視 {0}",
   "Delete webhook": "刪除Webhook",

@@ -2280,7 +2280,7 @@
     },
     "tests/ai-ask.test.ts": {
       "upstream": "ae31202493a11f69f815ad963984ae6d5deab936",
-      "fork": "d1900a1c301c1ffa6b05a78ebf30f9a219adbd68"
+      "fork": "2b7c9cc89bfa0a204337c4bba1f7ba6fc2be02f2"
     },
     "tests/ai-assist.test.ts": {
       "upstream": "bfaf6728071bf3d871895b76164a8b7a8033a741",
@@ -3412,7 +3412,7 @@
     },
     "tests/browser/flowlet-marketplace.spec.ts": {
       "upstream": "e69da5d8f7890aeeac7eaf6ee6d594e7f6891e0a",
-      "fork": "bd042c36b94547a105d3e2330ae7510bed94e278"
+      "fork": "756d151c7157ddb75b59498c47516c461fbdca1d"
     },
     "tests/browser/flowlet-snapshots.spec.ts": {
       "upstream": "c8ec259877e7d68413951db7f659731c2bf1f7ac",
@@ -4940,7 +4940,7 @@
     },
     "tests/browser/sidebar-tabs.spec.ts": {
       "upstream": "952a559aa89e0007717de79574561221fdb83a53",
-      "fork": "6bc98f532f294bcc2a548a707ee6b450d43c54d4"
+      "fork": "93fd651e353a3176ceb06acced61704fe8480c96"
     },
     "tests/browser/sidebar-tap-no-scroll.spec.ts": {
       "upstream": "32917115079d8fa4e72f3605b04e2e577b590c18",
@@ -8848,7 +8848,7 @@
     },
     "tests/sidebar-tabs-1082.test.ts": {
       "upstream": "986cd528d8933827898f63de27037c1833ce29df",
-      "fork": "72daa8cba080b242cb8322996ced507976a6b073"
+      "fork": "28b52a629b9538d48e3ce33fa9b9fadf2d291cff"
     },
     "tests/sidebar-tools-pref.test.ts": {
       "upstream": "a7e72b8c0142b5133e9b0414dd0dd36304fd490d",

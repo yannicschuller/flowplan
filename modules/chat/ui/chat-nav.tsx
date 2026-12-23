@@ -291,13 +291,19 @@ export default function ChatNav({
       </div>
       {inTab && (
         <div className="position-sticky top-0 z-4 mx-2.5 mb-1.5 bg-sidebar">
-          <div className="tree-filter chat-nav-filter">
+          <div className="tree-filter chat-nav-filter flex items-center gap-fixed-7 pl-fixed-9 text-muted-foreground">
             <MagnifyingGlass size={14} aria-hidden="true" />
             <input
               type="search"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setFilter("")}
+              onKeyDown={(e) => {
+                // Escape empties the field first; the next one closes the phone's drawer.
+                if (e.key !== "Escape" || e.nativeEvent.isComposing || !filter) return;
+                e.preventDefault();
+                e.stopPropagation();
+                setFilter("");
+              }}
               placeholder={t("Unterhaltungen filtern", "Filter conversations")}
               aria-label={t("Unterhaltungen filtern", "Filter conversations")}
             />
@@ -307,6 +313,8 @@ export default function ChatNav({
               aria-pressed={unreadFirst}
               aria-label={t("Ungelesene zuerst", "Unread first")}
               title={t("Ungelesene zuerst", "Unread first")}
+              // The field keeps the focus: leaving it empty folds this row on phones.
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
                 setUnreadFirst(!unreadFirst);
                 storeUnreadFirst(!unreadFirst);

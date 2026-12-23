@@ -5809,6 +5809,7 @@
   "Delete time entry": "删除时间记录",
   "Delete transcript …": "删除转写 …",
   "Delete vault": "删除保险库",
+  "Delete version {0}? It cannot be restored.": "",
   "Delete view": "删除视图",
   "Delete view {0}": "删除视图 {0}",
   "Delete webhook": "删除Webhook",

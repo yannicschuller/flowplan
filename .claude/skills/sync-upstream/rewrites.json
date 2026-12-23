@@ -12,6 +12,16 @@
       "note": "Use standalone K-Note tabs and the active fill across desktop and phone. Preserve 44px touch targets without an underline."
     },
     {
+      "from": "app/mobile-ux.css",
+      "names": [
+        "@media (max-width: 767.98px) › .sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:not(#sidebar-filter):has(input:placeholder-shown)"
+      ],
+      "to": [
+        "app/mobile-ux.css"
+      ],
+      "note": "display: none !important: the chat's filter row carries the Tailwind utility flex, whose layer wins over this sheet, so without it the row is never folded behind the magnifier."
+    },
+    {
       "from": "modules/databases/ui/database-toolbar.tsx",
       "names": [
         "DatabaseToolbarChips"
@@ -48151,7 +48161,7 @@
       "to": [
         "modules/ai/ask.ts"
       ],
-      "note": "Log the string message returned by errorMessage or a nonempty fallback while keeping the existing recovery path."
+      "note": "Log the string message returned by errorMessage or a nonempty fallback while keeping the existing recovery path. The prompt calls the app K-Note instead of Flowplan."
     },
     {
       "from": "modules/ai/database.ts",
@@ -67599,7 +67609,7 @@
       "to": [
         "modules/chat/ui/chat-nav.tsx"
       ],
-      "note": "Use the viewer identity for channel and presence subscriptions and status, and return the handled voice-room action."
+      "note": "Use the viewer identity for channel and presence subscriptions and status, and return the handled voice-room action. The filter field carries the utilities of the converted .tree-filter rule."
     },
     {
       "from": "modules/chat/ui/chat-upload.ts",
@@ -74268,7 +74278,7 @@
       "to": [
         "tests/sidebar-tabs-1082.test.ts"
       ],
-      "note": "The Calendar and Aufgaben tabs live in modules/scheduling/ui/sidebar-calendar.tsx and modules/tasks/ui/sidebar-tasks.tsx, so the shell's lazy imports name those paths instead of ./sidebar-calendar and ./sidebar-tasks. Strict lint: the storage stub's methods have block bodies instead of void. Untangle (workspace-app): the shell's lazy views live in modules/app-shell/ui/lazy-views.tsx, so the panel check reads workspace-app.tsx and lazy-views.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone."
+      "note": "The Calendar and Aufgaben tabs live in modules/scheduling/ui/sidebar-calendar.tsx and modules/tasks/ui/sidebar-tasks.tsx, so the shell's lazy imports name those paths instead of ./sidebar-calendar and ./sidebar-tasks. Strict lint: the storage stub's methods have block bodies instead of void. Untangle (workspace-app): the shell's lazy views live in modules/app-shell/ui/lazy-views.tsx, so the panel check reads workspace-app.tsx and lazy-views.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. The filter field's class list goes on with utilities."
     },
     {
       "from": "modules/app-shell/ui/desktop-identity.tsx",
@@ -75633,7 +75643,7 @@
       "to": [
         "tests/ai-ask.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop the redundant cast because TypeScript already infers string. Use tokenResult to check for a string token in successful token.create results and keep the original object. Use startsWith for literal string checks in place of anchored regular expressions. Type scopes and oversized alternating history through AskInput and use partial instance settings."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop the redundant cast because TypeScript already infers string. Use tokenResult to check for a string token in successful token.create results and keep the original object. Use startsWith for literal string checks in place of anchored regular expressions. Type scopes and oversized alternating history through AskInput and use partial instance settings. The help's sources are titled K-Note-Hilfe."
     },
     {
       "from": "tests/ai-database.test.ts",
@@ -90783,7 +90793,7 @@
       "to": [
         "tests/browser/sidebar-tabs.spec.ts"
       ],
-      "note": "The fork's default Home tab has no Startseite row; the spec checks that the Home tab chosen again opens #home and chosen from the Meetings tab only switches tabs. The inbox is a button of the sidebar's top row, not a shortcut row of the Home tab. The sidebar tabs are buttons as wide as their names: no equal-width check."
+      "note": "The fork's default Home tab has no Startseite row; the spec checks that the Home tab chosen again opens #home and chosen from the Meetings tab only switches tabs. The inbox is a button of the sidebar's top row, not a shortcut row of the Home tab. The sidebar tabs are buttons as wide as their names: no equal-width check. The calendar tab shows the week strip (group \"Woche\") unless the month was opened, so the spec looks for it instead of .sidebar-month-grid."
     },
     {
       "from": "tests/ai-dashboards.test.ts",
@@ -97259,7 +97269,7 @@
       "to": [
         "tests/browser/flowlet-marketplace.spec.ts"
       ],
-      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking)."
+      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking). Fork-added test: a version is deleted only after a question."
     },
     {
       "from": "tests/browser/flowlet-snapshots.spec.ts",
@@ -97750,7 +97760,7 @@
       "to": [
         "modules/flowlets/ui/flowlet-settings.tsx"
       ],
-      "note": "Sync ee1381b1: loads through useAbortableTask (a change event raises its reload counter through useSubscription) instead of upstream's two effects, act takes a union of the actions, dates are displayDate; port an upstream change of load, act or the version list by hand."
+      "note": "Sync ee1381b1: loads through useAbortableTask (a change event raises its reload counter through useSubscription) instead of upstream's two effects, act takes a union of the actions, dates are displayDate; port an upstream change of load, act or the version list by hand. Deleting a version asks first."
     },
     {
       "from": "modules/offline/ui/offline-refresh.tsx",
@@ -98964,6 +98974,203 @@
         "modules/whiteboards/ui/ai-picture.tsx"
       ],
       "note": "Sync cd3c8e4b: text beyond what a text element holds is refused with a message instead of being cut."
+    },
+    {
+      "from": "modules/ai/page-edit.ts",
+      "names": [
+        "PAGE_EDIT_SYSTEM"
+      ],
+      "to": [
+        "modules/ai/page-edit.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/ai/flowlet-builder.ts",
+      "names": [
+        "FLOWLET_AI_SYSTEM"
+      ],
+      "to": [
+        "modules/ai/flowlet-builder.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/ai/dashboard-builder.ts",
+      "names": [
+        "DASHBOARD_SYSTEM"
+      ],
+      "to": [
+        "modules/ai/dashboard-builder.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/ai/results-proposal.ts",
+      "names": [
+        "resultsSystem"
+      ],
+      "to": [
+        "modules/ai/results-proposal.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/ai/feature-suggest.ts",
+      "names": [
+        "FEATURE_SUGGEST_SYSTEM",
+        "featurePrompt"
+      ],
+      "to": [
+        "modules/ai/feature-suggest.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/ai/plan-read.ts",
+      "names": [
+        "PLAN_SYSTEM"
+      ],
+      "to": [
+        "modules/ai/plan-read.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/ai/titles.ts",
+      "names": [
+        "RULES"
+      ],
+      "to": [
+        "modules/ai/titles.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/ai/database.ts",
+      "names": [
+        "PROPOSAL_SYSTEM"
+      ],
+      "to": [
+        "modules/ai/database.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/ai/ask.ts",
+      "names": [
+        "ASK_SYSTEM"
+      ],
+      "to": [
+        "modules/ai/ask.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/ai/actions.ts",
+      "names": [
+        "ACTIONS_SYSTEM"
+      ],
+      "to": [
+        "modules/ai/actions.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/shared/prompts.ts",
+      "names": [
+        "INDEX_RULES",
+        "CAPTURE_RULES",
+        "writePrompt",
+        "summaryPrompt",
+        "journalSummaryPrompt"
+      ],
+      "to": [
+        "modules/shared/prompts.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/shared/device-prompts.ts",
+      "names": [
+        "TEXT"
+      ],
+      "to": [
+        "modules/shared/device-prompts.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/workflows/ai-builder.ts",
+      "names": [
+        "BUILDER_SYSTEM"
+      ],
+      "to": [
+        "modules/workflows/ai-builder.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/workflows/nodes/ai.ts",
+      "names": [
+        "aiTitle"
+      ],
+      "to": [
+        "modules/workflows/nodes/ai.ts"
+      ],
+      "note": "The prompt calls the app K-Note instead of Flowplan."
+    },
+    {
+      "from": "scripts/help-docs.mjs",
+      "names": [
+        "inline",
+        "sections"
+      ],
+      "to": [
+        "scripts/help-docs.mjs"
+      ],
+      "note": "The bundled help calls the app K-Note (productName); code, addresses and what upstream runs itself (hosted service, marketplace, push relay, App Store) keep Flowplan. docs/content stays upstream's."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar/sidebar-home.tsx",
+      "names": [
+        "ChatBlock"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar/sidebar-home.tsx"
+      ],
+      "note": "The Chat tab passes inTab, so its filter and \"Unread first\" show and the section does not fold there."
+    },
+    {
+      "from": "modules/settings-kit/ui/settings-dialog.tsx",
+      "names": [
+        "Segmented",
+        "SettingsBlock"
+      ],
+      "to": [
+        "modules/settings-kit/ui/settings-dialog.tsx"
+      ],
+      "note": "A segmented control wider than its block wraps instead of running past the dialog's edge on phones."
+    },
+    {
+      "from": "modules/settings/ui/admin/monitoring-operations.tsx",
+      "names": [
+        "System"
+      ],
+      "to": [
+        "modules/settings/ui/admin/monitoring-operations.tsx"
+      ],
+      "note": "The shared queues' value wraps, so its label keeps its room."
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "DatabaseViewBody"
+      ],
+      "to": [
+        "modules/screens/ui/database-view.tsx"
+      ],
+      "note": "On phones a property's controls sit below its name."
     }
   ]
 }

@@ -5809,6 +5809,7 @@
   "Delete time entry": "時間記録を削除",
   "Delete transcript …": "文字起こしを削除 …",
   "Delete vault": "Vaultを削除",
+  "Delete version {0}? It cannot be restored.": "バージョン{0}を削除しますか？元に戻すことはできません。",
   "Delete view": "ビューを削除",
   "Delete view {0}": "ビュー{0}を削除",
   "Delete webhook": "Webhookを削除",

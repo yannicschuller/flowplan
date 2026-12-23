@@ -2128,9 +2128,8 @@ const pages: Scene[] = [
       await sidebarTab(page, "Chat");
       const chat = page.locator("#sidebar-panel-chat [data-chat-nav]");
       await chat.waitFor();
-      // Phones start with the section folded.
-      const toggle = button(chat, "Chat");
-      if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+      if (ctx.phone) await button(page, "Filter conversations").click();
+      await chat.getByRole("searchbox", { name: "Filter conversations" }).waitFor();
     },
   },
   // "Agenda first" (modules/scheduling/ui/sidebar-calendar.tsx): the week strip and
