@@ -53,7 +53,11 @@ test("the account settings ask for watches in the iPhone app only (#1580)", asyn
 test("a citation on a page just created elsewhere: the dialog opens without an error (#1582)", async ({ page }, info) => {
   const { boot, create } = await start(page);
   await page.goto("/");
-  await expect(page.locator("#main-content, main").first()).toBeVisible({ timeout: 30_000 });
+  // Hydrated: a change of only the hash before that is undone by Next.js
+  // (as in file-pages.spec.ts and instance-modules.spec.ts).
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __flowplanWorkspaceRenders?: number }).__flowplanWorkspaceRenders ?? -1), { timeout: 30_000 })
+    .toBeGreaterThan(0);
   // The tab's page list stays as it was, the page is new elsewhere: a reload
   // of the list gets no answer. An old list would close the open page.
   await page.route("**/api/bootstrap*", () => {});
