@@ -46,13 +46,16 @@ function score(command: SlashCommand, query: string) {
     words = command.name.split(/[\s-]+/).map(normalize),
     keywords = command.keywords.map(normalize),
     description = normalize(command.description);
-  if (keywords.includes(query) || name === query) return 0;
-  if (name.startsWith(query)) return 1;
-  if (keywords.some((k) => k.startsWith(query))) return 2;
-  if (words.some((w) => w.startsWith(query))) return 3;
+  // The name itself, in the person's language, before anyone's alias: "/Zitat"
+  // is the quote, not the citation that is also found by that word (#1587).
+  if (name === query) return 0;
+  if (keywords.includes(query)) return 1;
+  if (name.startsWith(query)) return 2;
+  if (keywords.some((k) => k.startsWith(query))) return 3;
+  if (words.some((w) => w.startsWith(query))) return 4;
   if (name.includes(query) || keywords.some((k) => k.includes(query)))
-    return 4;
-  if (description.includes(query)) return 5;
+    return 5;
+  if (description.includes(query)) return 6;
   return -1;
 }
 

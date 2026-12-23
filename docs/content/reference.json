@@ -213,6 +213,22 @@
         ]
       },
       {
+        "id": "quote",
+        "group": "text",
+        "name": [
+          "Zitat",
+          "Quote"
+        ],
+        "keywords": [
+          "quote",
+          ">"
+        ],
+        "description": [
+          "Einen Gedanken hervorheben",
+          "Highlight a thought"
+        ]
+      },
+      {
         "id": "citation",
         "group": "blocks",
         "name": [
@@ -254,22 +270,6 @@
         "description": [
           "Alle zitierten Werke als Liste",
           "All cited works as a list"
-        ]
-      },
-      {
-        "id": "quote",
-        "group": "text",
-        "name": [
-          "Zitat",
-          "Quote"
-        ],
-        "keywords": [
-          "quote",
-          ">"
-        ],
-        "description": [
-          "Einen Gedanken hervorheben",
-          "Highlight a thought"
         ]
       },
       {

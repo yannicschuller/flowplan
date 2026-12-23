@@ -2546,7 +2546,17 @@ function DocumentEditor({
       icon: ListNumbers,
       run: () => editor?.chain().focus().toggleOrderedList().run(),
     },
-    // Before the quote block, so "/zitat" finds the citation first.
+    // Before the citation: several languages call both the same ("Cita",
+    // "Cytat", "引用"), and that word means the quote first (#1587).
+    {
+      id: "quote",
+      group: "text",
+      name: t("Zitat", "Quote"),
+      keywords: ["quote", ">"],
+      description: t("Einen Gedanken hervorheben", "Highlight a thought"),
+      icon: Quotes,
+      run: () => editor?.chain().focus().toggleBlockquote().run(),
+    },
     {
       id: "citation",
       group: "blocks",
@@ -2569,15 +2579,6 @@ function DocumentEditor({
           .focus()
           .insertContent({ type: "bibliography", attrs: { title: t("Literaturverzeichnis", "References") } })
           .run(),
-    },
-    {
-      id: "quote",
-      group: "text",
-      name: t("Zitat", "Quote"),
-      keywords: ["quote", ">"],
-      description: t("Einen Gedanken hervorheben", "Highlight a thought"),
-      icon: Quotes,
-      run: () => editor?.chain().focus().toggleBlockquote().run(),
     },
     // One callout entry; its kinds (the five GitHub alerts) are the second
     // level. Inside a callout a kind changes the callout instead.
