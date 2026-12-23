@@ -13,7 +13,7 @@ Die Administration kann begrenzen, wie viel KI über den [Anbieter der Instanz](
 
 - **Tokens:** Eingabe und Ausgabe zusammen, wie der Anbieter sie meldet – sonst schätzt Flowplan sie aus der Textlänge.
 - **Oder Kosten:** Sind unter **Einstellungen → Instanz → KI → Kontingente & Preise** {since=0.14.1} Preise je Modell eingetragen (je Million Tokens, Eingabe und Ausgabe getrennt), lassen sich die Grenzen auch als geschätzte Kosten in der Währung der Instanz setzen. Ein Modell ohne Preis zählt dann nicht mit – die Administration sieht dazu einen Hinweis.
-- **Alle KI-Funktionen** mit dem Anbieter der Instanz: Schreibassistent, Zusammenfassungen, KI fragen, KI-Aktionen, KI in Datenbanken, Whiteboards, Handschrift, Lernkarten und Besprechungsnotizen. Die [Suche nach Bedeutung](/ask-ai#suche-nach-bedeutung-optional) zählt zur Grenze der ganzen Instanz, keiner Person.
+- **Alle KI-Funktionen** mit dem Anbieter der Instanz: Schreibassistent, Zusammenfassungen, KI fragen, KI-Aktionen, KI in Datenbanken, Whiteboards, Handschrift, Bilder, Lernkarten und Besprechungsnotizen. Die [Suche nach Bedeutung](/ask-ai#suche-nach-bedeutung-optional) zählt zur Grenze der ganzen Instanz, keiner Person.
 - **Workflows** behalten ihr eigenes Tagesbudget. Ob ihre KI-Knoten zur Grenze der ganzen Instanz zählen, ist eine Einstellung (Standard: ja); zur Person, als die ein Workflow läuft, zählen sie nie.
 - **Nicht gezählt** wird die Transkription von Sprachnotizen und Besprechungen: Sie läuft über den eigenen Whisper-Dienst, nicht über den KI-Anbieter.
 

@@ -41,6 +41,8 @@ With the lasso (key ++L++), tap a stroke or text to select just it, or draw a lo
 ## Converting handwriting to text
 When AI is set up on your instance and allowed for the page, "Convert to text" turns the selected handwriting into text with the instance's AI model (it must understand images, e.g. a vision model in Ollama). The selected snippet is sent to the model as a picture. You can edit the recognised text, then insert it in place of the handwriting or next to it, or copy it. The feature is not offered in journals with a PIN or on pages closed to the AI.
 
+{since=0.16.1} With **AI for pictures** on, the button is called **Use AI on this**: it also reads pictures in the selection and takes an [own instruction](/ai-writing#ai-for-pictures), e.g. to redraw a sketch as a diagram.
+
 ## Pictures, stickers and own paper templates
 
 **Pictures and stickers.** Use **Insert** (picture icon) to put a picture from a file, straight from the camera, from the page's pictures, or a sticker on the sheet; you can also paste pictures (++⌘ V++) or drag them onto a sheet. A picture appears in a frame: drag to move, drag a corner to resize (Shift: freely), use the handle above to rotate. The frame offers crop, bring to front/send to back (over or under the handwriting), opacity, duplicate, delete and "Save as sticker". Tap a picture with the lasso to edit it again. Pictures are attachments of the page, included in search and in the PDF export. Your own stickers (from pictures or lasso selections) are visible only to you, in every notebook of the workspace.

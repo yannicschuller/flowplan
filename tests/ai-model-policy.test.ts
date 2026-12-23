@@ -29,6 +29,7 @@ const { proposeActions } = await import("../lib/ai/actions");
 const { proposeFlashcards } = await import("../lib/ai/flashcards");
 const { proposeDatabase } = await import("../lib/ai/database");
 const { recognizeHandwriting } = await import("../lib/ai/handwriting");
+const { askPicture } = await import("../lib/ai/picture");
 const { aiWriteResponse } = await import("../lib/ai/write");
 const { aiSummaryResponse } = await import("../lib/ai/summarize");
 const { forgetAiPerson } = await import("../lib/metrics");
@@ -127,6 +128,7 @@ test("enforced for every feature: the person with Opus gets Opus, the others the
     ["actions", () => proposeActions(ben, { workspaceId: wid, instruction: "Lege Aufgaben an" })],
     ["flashcards", () => proposeFlashcards(ben, { workspaceId: wid, source: { kind: "text", text: "Die Erde ist rund." } })],
     ["handwriting", () => recognizeHandwriting(ben, { pageId: notebook, image: PNG })],
+    ["pictures", () => askPicture(ben, { pageId: notebook, image: PNG, mode: "text", place: "ink" })],
     ["database", () => proposeDatabase(ben, wid, "Eine Bücherliste")],
   ];
   for (const [name, call] of calls) {
