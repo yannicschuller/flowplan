@@ -158,6 +158,37 @@ test("an empty table shows one empty state", async ({ page }, info) => {
   await expect(page.getByRole("button", { name: "Filter entfernen", exact: true })).toHaveCount(1);
 });
 
+// #1602: a title of several lines was centred by the button's own rules,
+// and the checklist's box sat above the middle of its line.
+test("titles of the list and the checklist start on the left", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database, command } = await fixture(page);
+  const db = await database({}, [
+    { id: "list", name: "Liste", type: "list", filters: [], sorts: [] },
+    { id: "check", name: "Haken", type: "checklist", filters: [], sorts: [] },
+  ]);
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Ein langer Titel, der auf dem Handy mehr als eine Zeile braucht, damit man die Ausrichtung sieht" } });
+  await page.goto(`/#page=${db.id}`);
+  const lefts = (selector: string) => page.locator(selector).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+  await page.locator(".phone-view-chips").getByRole("button", { name: "Liste", exact: true }).tap();
+  await expect(page.locator(".record-list-item")).toHaveCount(4);
+  const list = await lefts(".record-list-title");
+  expect(list).toHaveLength(4);
+  expect(new Set(list).size).toBe(1);
+  await page.locator(".phone-view-chips").getByRole("button", { name: "Haken", exact: true }).tap();
+  await expect(page.locator(".checklist-title-text")).toHaveCount(4);
+  expect(new Set(await lefts(".checklist-title-text")).size).toBe(1);
+  // The box and the title share their middle.
+  const off = await page.locator(".checklist-item").first().evaluate((li) => {
+    const middle = (s: string) => {
+      const r = li.querySelector(s)!.getBoundingClientRect();
+      return r.top + r.height / 2;
+    };
+    return Math.abs(middle("input") - middle(".checklist-title"));
+  });
+  expect(off).toBeLessThanOrEqual(2);
+});
+
 // #1013: one look on the phone – the table keeps the cards' view chips and
 // tool row (no "Karten | Tabelle" above, no desktop tabs or chips), and
 // "Auf dem Handy zeigen" lists one property per line.

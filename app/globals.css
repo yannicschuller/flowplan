@@ -12088,6 +12088,7 @@ tr.order-drop-after > td {
   }
   .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
+    align-items: flex-start;
   }
   /* Phones keep the stacked rows: no title width there. */
   .record-list-sized .record-list-title,
@@ -12104,6 +12105,7 @@ tr.order-drop-after > td {
   }
   .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
+    align-items: flex-start;
   }
   .record-list-sized .record-list-title,
   .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
