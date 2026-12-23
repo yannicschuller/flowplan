@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Workflows: Ein ungültiges Datum in einem Eintrag hält die Datumsauslöser der anderen Einträge und Workflows nicht mehr an.",
+  "en": "Workflows: an invalid date in one record no longer stops the date triggers of other records and workflows.",
+  "issues": [
+    1635
+  ]
+}

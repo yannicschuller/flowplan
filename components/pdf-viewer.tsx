@@ -15,6 +15,7 @@ import { LocaleProvider, useLocale, useT } from "./i18n";
 import type { Locale } from "@/lib/i18n";
 import { sizeText } from "@/lib/size-text";
 import { canvasSize } from "@/lib/ink/coords";
+import { useViewerEntry } from "./use-viewer-entry";
 
 export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
 // The viewer itself (pages, zoom, annotating) loads on first use, as does
@@ -453,7 +454,9 @@ export function PdfViewerHost() {
       observer.disconnect();
     };
   }, []);
-  const [open, setOpen] = useState<{ src: string; title: string; page?: number; n: number } | null>(null);
+  // Unsaved ink is saved before Back closes the viewer (#1639).
+  const beforeBack = useRef<(() => Promise<boolean>) | null>(null);
+  const [open, setOpen] = useViewerEntry<{ src: string; title: string; page?: number; n: number }>(beforeBack);
   // The side panel: kept while it is open, with the PDF it shows (another
   // one replaces it, the same one goes to the page asked for).
   const [panel, setPanel] = useState<{ src: string; title: string; page?: number; n: number } | null>(null);
@@ -478,7 +481,7 @@ export function PdfViewerHost() {
       window.removeEventListener(EVENT, show);
       window.removeEventListener(PANEL_EVENT, side);
     };
-  }, []);
+  }, [setOpen]);
   return (
     <>
       {menu && (
@@ -502,7 +505,7 @@ export function PdfViewerHost() {
       )}
       {open && (
         <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
-          <PdfViewerDialog key={open.n} src={open.src} title={open.title} page={open.page} onClose={() => setOpen(null)} />
+          <PdfViewerDialog key={open.n} src={open.src} title={open.title} page={open.page} onClose={() => setOpen(null)} beforeBack={beforeBack} />
         </Suspense>
       )}
     </>

@@ -128,7 +128,8 @@ test("open sign-ups, confirmation by e-mail accepts invitations", async () => {
   await assert.rejects(auth.passwordLogin({ email: "cem@example.test", password: "ein-langes-passwort" }, "10.0.3.9", "de"), /bestätige zuerst/);
   // Not a member before the address is confirmed.
   assert.equal(await one("SELECT 1 FROM members WHERE user_id=?", user.id), undefined);
-  await mail.flushMailQueue();
+  // Sent at once, without a round of the queue (#1648).
+  for (let i = 0; i < 200 && !sent.some((m) => m.to === "cem@example.test"); i++) await new Promise((done) => setTimeout(done, 10));
   const confirm = sent.find((m) => m.to === "cem@example.test")!;
   assert.match(confirm.subject, /bestätigen/);
   const token = new URL(linkIn(confirm.text)).searchParams.get("token")!;

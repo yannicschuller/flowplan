@@ -15,6 +15,7 @@ import { createElement, useState, type ReactNode } from "react";
 import { DownloadSimple, File as FileIcon, FilePdf, Lock, Paperclip } from "@phosphor-icons/react";
 import { LinkTargetIcon, MentionLink } from "./page-link-icons-store";
 import { ImageViewer } from "./image-viewer";
+import { useViewerEntry } from "./use-viewer-entry";
 import { openPdf, PdfThumbnail } from "./pdf-viewer";
 import { useT } from "./i18n";
 import { LOCALE_TAG } from "@/lib/locale-tag";
@@ -175,7 +176,7 @@ export function CommentFiles({
   pending?: string[];
 }) {
   const t = useT();
-  const [viewer, setViewer] = useState<{ src: string; alt: string } | null>(null);
+  const [viewer, setViewer] = useViewerEntry<{ src: string; alt: string }>();
   const remove = (index: number, name: string) =>
     onRemove && (
       <button

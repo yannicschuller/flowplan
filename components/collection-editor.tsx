@@ -579,7 +579,8 @@ const newCond = (boot: FilterBoot, type: CondType): Cond => {
   }
 };
 
-export function GroupEditor({ boot, group, depth, onChange, onRemove, t }: { boot: FilterBoot; group: BuilderGroup; depth: number; onChange: (g: BuilderGroup) => void; onRemove?: () => void; t: T }) {
+// `empty`: the note while the outermost group has no condition (the query block shows nothing then, #1646).
+export function GroupEditor({ boot, group, depth, onChange, onRemove, empty, t }: { empty?: string; boot: FilterBoot; group: BuilderGroup; depth: number; onChange: (g: BuilderGroup) => void; onRemove?: () => void; t: T }) {
   const set = (i: number, node: QueryNode) => onChange({ ...group, items: group.items.map((x, j) => (j === i ? node : x)) });
   const remove = (i: number) => onChange({ ...group, items: group.items.filter((_, j) => j !== i) });
   return (
@@ -604,7 +605,7 @@ export function GroupEditor({ boot, group, depth, onChange, onRemove, t }: { boo
           </button>
         )}
       </div>
-      {!group.items.length && <p className="muted collection-empty">{t("Noch keine Bedingung – alle Seiten und Einträge.", "No condition yet – all pages and records.")}</p>}
+      {!group.items.length && <p className="muted collection-empty">{empty ?? t("Noch keine Bedingung – alle Seiten und Einträge.", "No condition yet – all pages and records.")}</p>}
       <ul className="collection-items">
         {group.items.map((item, i) => (
           <li key={i}>

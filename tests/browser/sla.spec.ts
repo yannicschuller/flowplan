@@ -34,6 +34,11 @@ test("SLA: set up in the menu, traffic light in table and record", async ({ page
   await page.getByRole("menuitem", { name: /SLA \(Fristen\)/ }).click();
   const dialog = page.getByRole("dialog", { name: /^SLA ·/ });
   await dialog.getByLabel("SLA für neue Einträge verfolgen").check();
+  // Hours that end before they begin: said right there, nothing is sent (#1640).
+  await dialog.getByLabel("Von", { exact: true }).fill("23:00");
+  await dialog.getByLabel("Bis", { exact: true }).fill("08:00");
+  await dialog.getByRole("button", { name: "Speichern" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Die Arbeitszeit endet vor ihrem Beginn.");
   // Around the clock, so the light does not depend on when the test runs.
   for (const day of ["Sa", "So"]) await dialog.getByRole("group", { name: "Arbeitstage" }).getByText(day, { exact: true }).click();
   await dialog.getByLabel("Von", { exact: true }).fill("00:00");

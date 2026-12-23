@@ -15,7 +15,7 @@ Voice notes in the editor are always stored as audio. With a Whisper service in 
 | `WHISPER_URL` | *empty* | Address of an OpenAI-compatible Whisper server (`POST /v1/audio/transcriptions`), e.g. `http://whisper:8000`. Turns transcription on. |
 | `WHISPER_PROVIDER` | *empty* | `mistral`: Mistral's API (automatic when `WHISPER_URL` is `https://api.mistral.ai`). Otherwise OpenAI-compatible. {since=0.13.0} |
 | `WHISPER_MODEL` | `Systran/faster-whisper-small` | The model name as the service expects it. |
-| `WHISPER_LANGUAGE` | *empty* | Language of the recordings (e.g. `en`). When set, it comes first; when empty, meetings of a workspace with exactly one meeting language use that one, otherwise `de`. {since=0.12.4} |
+| `WHISPER_LANGUAGE` | *empty* | Language of the recordings (e.g. `en`). Set: always used. Empty: a workspace's only meeting language, otherwise `de`. {since=0.12.4} Without one, the service detects it for calls and clips {since=0.16.1}. |
 | `WHISPER_API_KEY` | *empty* | Only if the service requires a key. |
 | `WHISPER_MAX_MB` | `200` | Largest recording in MB. |
 | `WHISPER_UPLOAD_MAX_MB` | *empty* | Largest file the service accepts (OpenAI: `25`). Larger recordings are split into parts and transcribed one after another. {since=0.13.0} |
