@@ -30,7 +30,7 @@ const random = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   return [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
 };
-const storage = () => {
+export const unsentStorage = () => {
   try {
     return typeof localStorage === "undefined" ? null : localStorage;
   } catch {
@@ -62,7 +62,7 @@ export function openWriter(note: NoteOf): Writer | null {
   if (note.kind === "document") documents.set(note.name, (documents.get(note.name) ?? 0) + 1);
   // Notes of earlier windows of the same document: its editor loads what
   // they wrote and sends it with the first save, unless they went on writing.
-  const store = storage();
+  const store = unsentStorage();
   const earlier = note.kind === "document" && store ? unsentEntries(store, owner.userId).filter((e) => e.name === note.name) : [];
   let closed = false;
   return {
@@ -95,7 +95,7 @@ export function openWriter(note: NoteOf): Writer | null {
   };
 }
 export const otherNotes = (name: string) => {
-  const store = storage();
+  const store = unsentStorage();
   return account && store ? unsentEntries(store, account.userId).some((e) => e.name === name) : false;
 };
 
@@ -182,7 +182,7 @@ export function openPartWriter<T>(note: NoteOf): PartWriter<T> | null {
 }
 // What earlier windows (or tabs) wrote here and could not send.
 export async function waitingParts<T>(name: string, except?: string): Promise<(Part<T> & { reason?: string })[]> {
-  const store = storage();
+  const store = unsentStorage();
   if (!account || !store) return [];
   const out: (Part<T> & { reason?: string })[] = [];
   for (const entry of unsentEntries(store, account.userId)) {
@@ -194,7 +194,7 @@ export async function waitingParts<T>(name: string, except?: string): Promise<(P
 }
 // Parts whose note is missing (the window closed between the two).
 export async function restoreNotes(userId: string) {
-  const store = storage();
+  const store = unsentStorage();
   if (!store) return;
   for (const part of await allParts(userId))
     if (!writers.has(part.key) && store.getItem(part.key) === null && Date.now() - part.at > 60_000) {
@@ -212,14 +212,14 @@ export async function dropEntry(entry: Pick<UnsentEntry, "key" | "kind">) {
 }
 // A page or record made offline and thrown away.
 export function forgetUnsent(userId: string, pageId: string, rowId?: string) {
-  const store = storage();
+  const store = unsentStorage();
   if (!store) return;
   for (const e of unsentEntries(store, userId)) if (e.pageId === pageId && (!rowId || e.rowId === rowId)) void dropEntry(e);
 }
 // Stores the editor marked before the notes existed (0.16.0): noted once
 // per person and device.
 export async function noteEarlierStores(userId: string) {
-  const store = storage(),
+  const store = unsentStorage(),
     flag = `flowplan:unsent-scan:${userId}`;
   try {
     if (!store || store.getItem(flag) || typeof indexedDB.databases !== "function") return;

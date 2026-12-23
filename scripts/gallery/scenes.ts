@@ -7671,7 +7671,7 @@ const errorScenes: Scene[] = [
       await page.locator(".unsent-note-button").click({ timeout: 15_000 });
       await page.locator(".unsent-list li").nth(1).waitFor();
     },
-    covers: ["components/unsent-note.tsx"],
+    covers: ["components/unsent-note.tsx", "components/unsent-panel.tsx"],
   },
 ];
 

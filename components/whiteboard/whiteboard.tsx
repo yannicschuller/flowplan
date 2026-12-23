@@ -465,7 +465,7 @@ export default function Whiteboard({
   }, [localBoard, userId, pageId, doc]);
   // Changes the server does not have yet are kept on this device (#1561)
   // and, once the board is closed, sent in the background
-  // (components/unsent-sync.ts): what everyone may see only, never private
+  // (components/unsent-send.ts): what everyone may see only, never private
   // items (sharedUpdate). A board made offline has its own store above.
   const parts = useRef<PartWriter<BoardPart> | null>(null);
   const keepTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);

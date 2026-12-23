@@ -2,7 +2,7 @@
 // Everything it sends may arrive twice without harm: Yjs changes merge by
 // identity, handwriting by its strokes' ids (lib/ink/merge.ts). A note goes only when
 // the server has what was read for it; written in meanwhile, it stays.
-// Pure: requests, storage and time are handed in (components/unsent-sync.ts).
+// Pure: requests, storage and time are handed in (components/unsent-send.ts).
 import { dropIfUnchanged, isDue, refuse, unsentEntries, type Store, type UnsentEntry, type UnsentReason } from "./unsent";
 
 // `wait`: not now, it stays as it was – with `all` (no answer, signed out,
