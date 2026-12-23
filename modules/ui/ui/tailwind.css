@@ -1918,9 +1918,9 @@
 /* Class names of the old CSS that are also utility names: never generated,
  * so a converted file cannot put `.inline { display: inline }` next to the
  * old `.sd-row.inline` (tests/tailwind-tokens.test.ts checks every class
- * name of the old CSS). The eight of the report, and outline-popover, which
- * the colour name `popover` made a utility. */
-@source not inline("fixed font-mono font-serif grid inline size-full sr-only sticky outline-popover");
+ * name of the old CSS). The eight of the report, outline-popover, which
+ * the colour name `popover` made a utility, and ring of the displays' CSS. */
+@source not inline("fixed font-mono font-serif grid inline size-full sr-only sticky outline-popover ring");
 
 /* Files with directly migrated utilities. */
 @source "../../databases/ui/qr-labels.tsx";

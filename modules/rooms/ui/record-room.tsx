@@ -3,7 +3,7 @@
 // given back at once, and the booking follows the record's date. Shown while
 // the workspace has rooms and the record a time; a record that belongs to a
 // planned meeting shows the meeting's room and leads there.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { MapPin } from "@phosphor-icons/react";
 import type { EventRoom } from "@/modules/rooms/types";
 import { isTimed } from "@/modules/shared/date-values";
@@ -12,6 +12,7 @@ import { scheduleFields } from "@/modules/database-model/database-timeline";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { RecordPropertyValue } from "@/modules/databases/ui/record-property-value";
 import { api, reportError } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { browserZone } from "@/modules/ui/ui/meeting-format";
 import { meetingHash } from "@/modules/shared/meeting-rules";
 import { useRooms, type RoomPick } from "./room-data";
@@ -29,36 +30,28 @@ export function RecordRoom({ workspaceId, pageId, row, fields, views, view, edit
     to = row.cells[end?.id ?? ""];
   const timed = isTimed(from);
   const [answer, setAnswer] = useState<Answer | null>(null);
-  const load = useCallback(async () => {
-    try {
-      setAnswer(await api<Answer>(`/api/rooms/booking?page=${pageId}&row=${row.id}`));
-    } catch {
-      setAnswer(null);
-    }
-  }, [pageId, row.id]);
+  const [checks, setChecks] = useState(0);
   const some = rooms.length > 0;
-  useEffect(() => {
-    if (some) void load();
-    // The date moved: the room may be taken then.
-  }, [some, load, row.version]);
+  const load = useCallback(
+    async (signal: AbortSignal) => (some ? await api<Answer>(`/api/rooms/booking?page=${pageId}&row=${row.id}`, undefined, undefined, signal) : null),
+    [some, pageId, row.id],
+  );
+  // The record's version: the date moved, the room may be taken then.
+  useAbortableTask(load, { reload: row.version + checks, onSuccess: setAnswer, onError: () => setAnswer(null) });
   if (!some || !answer || !dated || (!answer.room && (!answer.canBook || !editable || !timed))) return null;
-  const zone = (dated.calendar as { timeZone?: string } | undefined)?.timeZone || browserZone();
+  const zone = dated.calendar?.timeZone || browserZone();
   const minutes = timed && isTimed(to) ? Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 60_000)) : 60;
-  const save = async (pick: RoomPick | null) => {
-    try {
-      setAnswer(
-        await api<Answer>("/api/rooms/booking", { pageId, rowId: row.id, viewId: dated.id, timeZone: zone, room: pick && { id: pick.id, show: pick.show, notes: pick.notes, ...(pick.partly ? { skipTaken: true } : {}) } }),
-      );
-    } catch (e) {
-      reportError(e);
-    }
+  const save = (pick: RoomPick | null) => {
+    api<Answer>("/api/rooms/booking", { pageId, rowId: row.id, viewId: dated.id, timeZone: zone, room: pick && { id: pick.id, show: pick.show, notes: pick.notes, ...(pick.partly && { skipTaken: true }) } })
+      .then(setAnswer)
+      .catch(reportError);
   };
   const room = answer.room;
   return (
-    <div className="row-property record-room">
-      <span className="row-property-name">
+    <div className="row-property [font-weight:400] record-room">
+      <span className="row-property-name min-w-[0]">
         <MapPin size={13} aria-hidden />
-        <span className="row-property-label">{t("Raum", "Room")}</span>
+        <span className="row-property-label min-w-[0]">{t("Raum", "Room")}</span>
       </span>
       <span className="row-property-value">
         {answer.canBook && editable ? (
@@ -76,13 +69,13 @@ export function RecordRoom({ workspaceId, pageId, row, fields, views, view, edit
                 mayShow={!room || room.mayShow}
                 onChange={(pick) => {
                   // Only what the person chose, not the picker's own note of it.
-                  if (pick?.id !== room?.id || pick?.show !== room?.show || pick?.notes !== room?.notes) void save(pick);
+                  if (pick?.id !== room?.id || pick?.show !== room?.show || pick?.notes !== room?.notes) save(pick);
                 }}
               />
             )}
           />
         ) : (
-          <span className="record-value readonly">
+          <span className="record-value box-border m-[0] [line-height:1.5] readonly">
             {room?.name}
             {answer.meetingId && (
               <>
@@ -92,7 +85,7 @@ export function RecordRoom({ workspaceId, pageId, row, fields, views, view, edit
             )}
           </span>
         )}
-        {room && (room.without.length > 0 || room.checkin) && <RoomState room={room} minutes={minutes} zone={zone} name={false} onChanged={() => void load()} />}
+        {room && (room.without.length > 0 || room.checkin) && <RoomState room={room} minutes={minutes} zone={zone} name={false} onChanged={() => setChecks((n) => n + 1)} />}
       </span>
     </div>
   );

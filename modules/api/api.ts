@@ -745,9 +745,9 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
       // Google Drive and Docs as click-to-load embeds (#1095, modules/document-model/embed-providers.ts).
       googleEmbeds: (await instanceSettings()).googleEmbeds,
       // "Show on a display" (#1479): only for members, in the browser.
-      ...((await presentDisplays(user, workspace.id)) ? { presentDisplays: true } : {}),
+      ...((await presentDisplays(user, workspace.id)) && { presentDisplays: true }),
       // Settings → Offline & devices: displays of one's own (#1516).
-      ...((await ownDisplays(user)) ? { ownDisplays: true } : {}),
+      ...((await ownDisplays(user)) && { ownDisplays: true }),
       // The Nextcloud servers whose share links become embeds (#1274, modules/nextcloud/nextcloud.ts).
       nextcloudServers: (await instanceSettings()).nextcloudServers,
       legal: legalLinks(),

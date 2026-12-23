@@ -2,6 +2,7 @@ import { test, expect, type Browser } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // Meeting rooms (#1472), on desktop and phone: an administrator adds a room
 // under Settings → Instance → Rooms, a meeting books it in the planning
@@ -35,7 +36,7 @@ async function admin(browser: Browser, phone: boolean) {
   const context = await browser.newContext({
     locale: "de-DE",
     timezoneId: "Europe/Berlin",
-    ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}),
+    ...(phone && { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }),
     storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }, { name: "flowplan-app-promo", value: "1" }] }] },
   });
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
@@ -43,7 +44,7 @@ async function admin(browser: Browser, phone: boolean) {
   await first.goto(`${origin}/#home`);
   await first.locator("aside.sidebar, .topbar").first().waitFor({ timeout: 30_000 });
   await first.close();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await context.request.post(`${origin}/api/command`, { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -55,7 +56,6 @@ async function admin(browser: Browser, phone: boolean) {
 
 test("add a room, book it for a meeting and a record, see it taken", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   const phone = info.project.name === "mobile";
   const { context, command, boot } = await admin(browser, phone);
   try {

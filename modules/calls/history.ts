@@ -204,7 +204,7 @@ export function summarise(stays: { person_id: string; name: string; guest: numbe
     const end = s.left_at ?? now;
     const seconds = Math.max(0, Math.round((end - s.joined_at) / 1000));
     const had = by.get(s.person_id);
-    if (!had) by.set(s.person_id, { name: s.name, guest: !!s.guest, ...(Number(s.guest) === 2 ? { room: true } : {}), joinedAt: Number(s.joined_at), leftAt: s.left_at === null ? null : Number(s.left_at), seconds });
+    if (!had) by.set(s.person_id, { name: s.name, guest: !!s.guest, ...(Number(s.guest) === 2 && { room: true }), joinedAt: Number(s.joined_at), leftAt: s.left_at === null ? null : Number(s.left_at), seconds });
     else {
       had.joinedAt = Math.min(had.joinedAt, Number(s.joined_at));
       had.leftAt = had.leftAt === null || s.left_at === null ? null : Math.max(had.leftAt, Number(s.left_at));
@@ -312,7 +312,7 @@ export async function callLog(user: Identity, input: { workspaceId: string | nul
       endedAt: r.ended_at === null ? null : Number(r.ended_at),
       by: r.by_name?.slice(0, 200) ?? null,
       mine,
-      people: summarise(stays, now).map((p) => ({ name: p.name, guest: p.guest, ...(p.room ? { room: true } : {}), seconds: p.seconds })),
+      people: summarise(stays, now).map((p) => ({ name: p.name, guest: p.guest, ...(!!p.room && { room: true }), seconds: p.seconds })),
     });
   }
   return { entries, missed };

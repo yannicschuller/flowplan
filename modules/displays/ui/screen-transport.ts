@@ -17,7 +17,7 @@ export async function screenTransport(media: ScreenMedia, track: MediaStreamTrac
       if (current === room && !closed) onLost();
     });
     await room.connect(url, token, { autoSubscribe: false });
-    if (closed) return void room.disconnect();
+    if (closed) return await room.disconnect();
     // Text stays sharp: detail before motion (as the calls' screens). The
     // page keeps the track when it moves to another room.
     await room.localParticipant.publishTrack(track, { source: Track.Source.ScreenShare, simulcast: false, screenShareEncoding: { maxBitrate: 4_000_000, maxFramerate: 15 } });
@@ -33,7 +33,7 @@ export async function screenTransport(media: ScreenMedia, track: MediaStreamTrac
     },
     close() {
       closed = true;
-      void current?.disconnect();
+      current?.disconnect().catch(console.error);
     },
   };
 }

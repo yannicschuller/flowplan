@@ -15,7 +15,8 @@ export function joinable(state: State, now: number): string | null {
   if (!current || current.end <= now || state.display.kind === "door" || !state.features.calls) return null;
   return current.join && current.join.kind === "flowplan" && current.join.available ? current.id : null;
 }
-export type Press = (action: "book" | "checkin" | "extend" | "end", body: Record<string, unknown>) => void;
+export type PressBody = { booking?: string; minutes?: number };
+export type Press = (action: "book" | "checkin" | "extend" | "end", body: PressBody) => void;
 // `sure`: "End" was pressed once; `busy`: a request is on its way.
 export type RoomMode = { busy: boolean; sure: boolean; lost: boolean };
 
@@ -68,7 +69,7 @@ export function roomView(state: State, mode: RoomMode, now: number, press: Press
       "later",
       h("div", "label", next.length ? say("next") : say("nothingNext")),
       ...next.slice(0, share ? (room.guestQr.length ? 2 : 3) : door ? 3 : 6).map((b) => h("div", "entry", h("div", "when", `${time(b.start)} – ${time(b.end)}`), h("div", "title", heading(b)), !b.private && b.organizer && h("div", "organizer", b.organizer))),
-      share && h("div", "guest-codes", h("div", "code-card", qrCode(share.url) as HTMLElement | null), h("div", "share-how", h("div", "title", say("shareTitle")), h("div", "text", say("shareHow", shareAddress(share))), h("div", "share-code", shareCode(share)))),
+      share && h("div", "guest-codes", h("div", "code-card", qrCode(share.url)), h("div", "share-how", h("div", "title", say("shareTitle")), h("div", "text", say("shareHow", shareAddress(share))), h("div", "share-code", shareCode(share)))),
       // At the door nobody needs the guests' Wi-Fi yet.
       !door && room.guestQr.length > 0 && h("div", "guest-codes", ...room.guestQr.slice(0, share ? 1 : 2).map((item) => qrCard(item))),
     ),

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -12,11 +13,12 @@ import { ZipFile } from "yazl";
 // action in the workflow editor; and the tool's own "dev" page in a browser.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const template = join(process.cwd(), "sdk/flowlet-cli/template");
-const command = async (page: Page, data: Record<string, unknown>) => {
+const command = async (page: Page, data: z.core.$loose["in"] & { action: string }) => {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), `${data.action}: ${response.ok() ? "" : await response.text()}`).toBe(true);
   return await response.json();
 };
+const created = z.object({ id: z.string() });
 // An account of its own (uploading Flowlets is not for the demo).
 function account() {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -42,11 +44,11 @@ function zipOf(dir: string): Promise<Buffer> {
     zip.outputStream.on("end", () => resolve(Buffer.concat(chunks)));
   });
 }
-const nodeOf = (id: string, type: string, label: string, x: number, config: Record<string, unknown>) => ({ id, type, typeVersion: 1, label, note: "", position: { x, y: 0 }, disabled: false, config });
+const nodeOf = (id: string, type: string, label: string, x: number, config: z.core.$loose["in"]) => ({ id, type, typeVersion: 1, label, note: "", position: { x, y: 0 }, disabled: false, config });
 
 async function setup(page: Page) {
   await page.context().addCookies([{ name: "flowplan_session", value: account(), url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const workspace = (await command(page, { action: "workspace.create", name: `Flowlet-Aktionen ${Date.now()}` })) as { id: string };
+  const workspace = created.parse(await command(page, { action: "workspace.create", name: `Flowlet-Aktionen ${Date.now()}` }));
   const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspace.id}`)).json();
   const where = { workspaceId: workspace.id, spaceId: boot.spaces[0].id };
   const uploaded = await page.request.post("/api/flowlets", {
@@ -54,23 +56,23 @@ async function setup(page: Page) {
     multipart: { workspaceId: workspace.id, file: { name: "checklist.zip", mimeType: "application/zip", buffer: await zipOf(template) } },
   });
   expect(uploaded.ok()).toBe(true);
-  const flowlet = (await uploaded.json()) as { id: string; hash: string };
+  const flowlet = created.extend({ hash: z.string() }).parse(await uploaded.json());
   await command(page, { action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, workspaceId: workspace.id });
-  const db = ((await command(page, { action: "page.create", ...where, title: "Einkauf", kind: "database" })) as { id: string }).id;
+  const db = created.parse(await command(page, { action: "page.create", ...where, title: "Einkauf", kind: "database" })).id;
   const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
   await command(page, { action: "database.update", pageId: db, version: database.version, fields: [{ id: "title", name: "Title", type: "text" }, { id: "done", name: "Done", type: "checkbox" }], views: database.views });
   await command(page, { action: "row.create", pageId: db, cells: { title: "Papier", done: false } });
-  const titles = async () => ((await (await page.request.get(`/api/pages/${db}`)).json()).rows as { cells: { title: string } }[]).map((r) => r.cells.title).sort();
+  const listed = z.object({ rows: z.array(z.object({ cells: z.object({ title: z.string() }) })) });
+  const titles = async () => listed.parse(await (await page.request.get(`/api/pages/${db}`)).json()).rows.map((r) => r.cells.title).sort();
   return { where, flowlet, db, titles };
 }
 
 test("ticking an item in the Flowlet starts the workflow, whose action adds a record", async ({ page }) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { where, flowlet, db, titles } = await setup(page);
-  const workflow = ((await command(page, { action: "page.create", ...where, title: "Nachfassen", kind: "workflow" })) as { id: string }).id;
+  const workflow = created.parse(await command(page, { action: "page.create", ...where, title: "Nachfassen", kind: "workflow" })).id;
   await command(page, {
     action: "workflow.draft",
     pageId: workflow,
@@ -85,7 +87,7 @@ test("ticking an item in the Flowlet starts the workflow, whose action adds a re
   const activated = await command(page, { action: "workflow.activate", pageId: workflow });
   expect(activated.ok, JSON.stringify(activated.issues)).toBe(true);
 
-  const doc = ((await command(page, { action: "page.create", ...where, title: "Liste" })) as { id: string }).id;
+  const doc = created.parse(await command(page, { action: "page.create", ...where, title: "Liste" })).id;
   const bindings = JSON.stringify({ items: { database: db, properties: { title: "title", done: "done" } } }).replace(/"/g, "&quot;");
   const { htmlState } = await import("../../modules/document-model/document-server");
   const { generation } = await (await page.request.get(`/api/pages/${doc}`)).json();
@@ -102,11 +104,10 @@ test("ticking an item in the Flowlet starts the workflow, whose action adds a re
 test("the action's settings in the workflow editor come from the Flowlet's manifest", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(info.project.name !== "desktop", "Editing is for tablets and computers.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { where, flowlet, db } = await setup(page);
-  const workflow = ((await command(page, { action: "page.create", ...where, title: "Aktion", kind: "workflow" })) as { id: string }).id;
+  const workflow = created.parse(await command(page, { action: "page.create", ...where, title: "Aktion", kind: "workflow" })).id;
   await command(page, { action: "workflow.draft", pageId: workflow, graph: { nodes: [nodeOf("n_event001", "trigger.flowlet.event", "Auslöser", 0, {})], edges: [] } });
   await page.goto(`/#page=${workflow}`);
   await page.locator(".react-flow__node", { hasText: "Auslöser" }).click();

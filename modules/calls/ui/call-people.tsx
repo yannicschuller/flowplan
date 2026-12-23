@@ -79,7 +79,7 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
           return (
             <li key={p.id} className={cn("display-grid min-h-10 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 rounded-md px-1.5 py-1.25 text-sm", hand ? "bg-call-warn-faint" : "hover-any:bg-hover")} data-person={p.id}>
               {p.kind ? (
-                <span className="display-grid size-6 place-items-center rounded-sm bg-hover text-secondary" aria-hidden>
+                <span className="display-grid size-6 place-items-center rounded-control bg-hover text-secondary" aria-hidden>
                   {p.kind === "room" ? <Door size={16} /> : <Monitor size={16} />}
                 </span>
               ) : (
@@ -130,8 +130,8 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
                 )}
               </span>
               {!view.moderator && p.sent?.by === self && (
-                <span className="call-roster-actions">
-                  <button type="button" className="icon-button" title={t(`${p.name} entfernen`, `Remove ${p.name}`)} aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => void takeBack(p.sent!.id)}>
+                <span className="no-select inline-flex items-center [&_.icon-button]:h-7 [&_.icon-button]:w-7">
+                  <button type="button" className="icon-button" title={t(`${p.name} entfernen`, `Remove ${p.name}`)} aria-label={t(`${p.name} entfernen`, `Remove ${p.name}`)} onClick={() => takeBack(p.sent!.id)}>
                     <UserMinus size={16} />
                   </button>
                 </span>

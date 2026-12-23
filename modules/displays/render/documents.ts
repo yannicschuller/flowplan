@@ -88,7 +88,11 @@ export async function nodeBlocks(nodes: readonly PMNode[], reader: Reader, optio
   return blocks;
 }
 
-const CALLOUTS: Record<CalloutType, PaletteColor> = { note: "blue", tip: "green", important: "purple", warning: "orange", caution: "red" };
+const CALLOUTS = { note: "blue", tip: "green", important: "purple", warning: "orange", caution: "red" } satisfies Record<CalloutType, PaletteColor>;
+// Control characters but tabs and line ends, and characters without a width.
+const INVISIBLE = /(?![\t\n\r\u0080-\u009f])[\p{Cc}\u200b\ufeff]/gu;
+// "media" blocks by their kind; anything else is a file.
+const MEDIA = new Map([["audio", "Audio"], ["video", "Video"], ["embed", "Video"], ["pdf", "PDF"]]);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 type Style = Omit<Span, "text">;
 
@@ -150,8 +154,12 @@ class Converter {
   private async spans(node: PMNode, base: Style = {}): Promise<Span[]> {
     const out: Span[] = [];
     const add = (raw: string, style: Style = {}) => {
-      const text = raw.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u200b\ufeff]/g, "");
-      if (!text || this.state.text <= 0) return void (text && (this.state.cut = true));
+      const text = raw.replace(INVISIBLE, "");
+      if (!text) return;
+      if (this.state.text <= 0) {
+        this.state.cut = true;
+        return;
+      }
       const span: Span = { text: this.take(text), ...base, ...style };
       const last = out[out.length - 1];
       if (last && sameStyle(last, span)) last.text += span.text;
@@ -182,7 +190,7 @@ class Converter {
           add(statusText(a.text), { ...style, bold: true, color: paletteColor(statusColor(a.color)) ?? "gray" });
           break;
         case "dateChip": {
-          const value = cleanDateChip(a as { date?: unknown });
+          const value = cleanDateChip(a);
           const { lang, zone, hour12, now } = this.reader.ctx;
           if (value) add(formatDateChip(value, { tag: localeTag(lang), zone, hours: hour12 ? 12 : 24, today: new Date(now).toISOString().slice(0, 10) }).label, style);
           break;
@@ -209,21 +217,23 @@ class Converter {
     return out;
   }
   private async person(id: string, label: string) {
+    const { t } = this;
     const member = (await this.reader.members()).get(id);
     if (member) return member;
     // Somebody the display may not name; a group or an older mention without
     // an account keeps its text.
-    return /^[0-9a-f-]{36}$/i.test(id) ? this.t("Unbekannte Person", "Unknown person") : label;
+    return /^[0-9a-f-]{36}$/i.test(id) ? t("Unbekannte Person", "Unknown person") : label;
   }
   // A page link chip: the page's or record's current name, when readable.
   private async pageName(href: string) {
-    const unavailable = this.t("Seite nicht verfügbar", "Page not available");
+    const { t } = this;
+    const unavailable = t("Seite nicht verfügbar", "Page not available");
     const at = href.indexOf("#page=");
     const target = at < 0 ? null : parsePageLocation(href.slice(at));
     const page = target && (await this.reader.source(target.pageId));
     if (!page) return unavailable;
     if (target.rowId) return (await recordName(this.reader, page, target.rowId)) ?? unavailable;
-    return line(page.title) || this.t("Ohne Titel", "Untitled");
+    return line(page.title) || t("Ohne Titel", "Untitled");
   }
 
   // ---- blocks ----
@@ -244,7 +254,7 @@ class Converter {
       }
       case "heading": {
         const spans = await this.spans(node, colored(a.blockColor));
-        if (spans.length) this.push(out, { type: "heading", level: headingLevel(a.level), spans });
+        if (spans.length) this.push(out, { type: "heading", level: headingLevel(Number(a.level)), spans });
         return;
       }
       case "bulletList":
@@ -260,7 +270,7 @@ class Converter {
         const icon = calloutIcon(a.icon);
         const color = calloutColor(a.color) ?? CALLOUTS[calloutType(a.type)];
         const blocks = await this.children(node);
-        this.push(out, { type: "callout", color, ...(icon ? { icon } : {}), blocks });
+        this.push(out, { type: "callout", color, ...(!!icon && { icon }), blocks });
         return;
       }
       case "toggle": {
@@ -274,7 +284,7 @@ class Converter {
       case "codeBlock": {
         const language = String(a.language || "").toLowerCase().replace(/[^a-z0-9+#.-]/g, "").slice(0, 40);
         const text = this.take(node.textContent.replace(/\n+$/, ""));
-        if (text) this.push(out, { type: "code", text, ...(language ? { language } : {}) });
+        if (text) this.push(out, { type: "code", text, ...(!!language && { language }) });
         return;
       }
       case "horizontalRule":
@@ -300,7 +310,7 @@ class Converter {
         const src = String(a.src || "");
         const picture = this.source && this.state.images-- > 0 ? await filePicture(this.reader, src, viewOf(a), this.source.pageId) : null;
         if (!picture) return this.unsupported(out, t("Bild", "Image"), alt);
-        this.push(out, { type: "image", ...picture, ...(alt ? { alt } : {}) });
+        this.push(out, { type: "image", ...picture, ...(!!alt && { alt }) });
         const caption = line(String(a.caption || ""), 400);
         if (caption) this.push(out, { type: "paragraph", spans: [{ text: this.take(caption), color: "gray" }] });
         return;
@@ -317,7 +327,7 @@ class Converter {
       case "whiteboardEmbed": {
         const page = this.state.sources-- > 0 ? await this.reader.source(String(a.pageId || "")) : null;
         const picture = page?.kind === "whiteboard" && this.state.images-- > 0 ? await boardPicture(this.reader, page) : null;
-        if (picture) this.push(out, { type: "image", ...picture, ...(page!.title ? { alt: line(page!.title) } : {}) });
+        if (picture) this.push(out, { type: "image", ...picture, ...(!!page?.title && { alt: line(page.title) }) });
         else this.unsupported(out, "Whiteboard", page?.title);
         return;
       }
@@ -358,22 +368,22 @@ class Converter {
         const label = t("Datenbank", "Database");
         const page = this.state.sources-- > 0 ? await this.reader.source(String(a.source || "")) : null;
         if (page?.kind !== "database") return this.unsupported(out, label);
-        const view = linkedView(a.views);
+        const view = linkedView(String(a.views || ""));
         const db = await openDatabase(this.reader, page, view ?? undefined);
         const table = db && view?.type !== "form" && view?.type !== "flowlet" ? await recordTable(db) : null;
         if (!table) return this.unsupported(out, label, page.title);
         this.push(out, { type: "heading", level: 3, spans: [{ text: this.take(line(page.title) || label) }] });
-        const rows = [table.columns.map((c): Span[] => [{ text: c.name }]), ...table.rows.map((r) => r.cells.map((c): Span[] => (c.text ? [{ text: c.text, ...(c.color ? { color: c.color } : {}) }] : [])))];
+        const rows = [table.columns.map((c): Span[] => [{ text: c.name }]), ...table.rows.map((r) => r.cells.map((c): Span[] => (c.text ? [{ text: c.text, ...(!!c.color && { color: c.color }) }] : [])))];
         this.state.text -= rows.flat(2).reduce((sum, span) => sum + span.text.length, 0);
         this.push(out, { type: "table", header: true, rows });
-        if (table.more) this.push(out, { type: "paragraph", spans: [{ text: this.t(`${table.more} weitere`, `${table.more} more`), color: "gray" }] });
+        if (table.more) this.push(out, { type: "paragraph", spans: [{ text: t(`${table.more} weitere`, `${table.more} more`), color: "gray" }] });
         return;
       }
       case "bibliography": {
         const works = citedWorks(this.cited);
         if (!works.length) return;
         this.push(out, { type: "heading", level: 2, spans: [{ text: line(String(a.title || "")) || t("Literaturverzeichnis", "References") }] });
-        const items = works.slice(0, 100).map((item): ListItem => ({ spans: formatReference(item, t).map((part) => ({ text: this.take(part.text), ...(part.italic ? { italic: true as const } : {}) })), depth: 0 }));
+        const items = works.slice(0, 100).map((item): ListItem => ({ spans: formatReference(item, t).map((part) => ({ text: this.take(part.text), ...(!!part.italic && { italic: true as const }) })), depth: 0 }));
         this.push(out, { type: "list", ordered: false, items });
         return;
       }
@@ -383,10 +393,8 @@ class Converter {
         if (title) this.push(out, { type: "paragraph", spans: [{ text: this.take(title), bold: true }, ...(provider ? [{ text: ` · ${provider}`, color: "gray" as const }] : [])] });
         return;
       }
-      case "media": {
-        const kinds: Record<string, string> = { audio: "Audio", video: "Video", embed: "Video", pdf: "PDF" };
-        return this.unsupported(out, kinds[String(a.kind)] ?? t("Datei", "File"), String(a.title || ""));
-      }
+      case "media":
+        return this.unsupported(out, MEDIA.get(String(a.kind)) ?? t("Datei", "File"), String(a.title || ""));
       case "meeting": {
         const title = line(String(a.title || "")) || t("Besprechung", "Meeting");
         this.push(out, { type: "heading", level: 2, spans: [{ text: this.take(title) }] });
@@ -427,7 +435,7 @@ class Converter {
     let number = ordered ? Math.max(1, Math.floor(Number(node.attrs.start)) || 1) : 1;
     let first = number;
     const flush = () => {
-      if (items.length) this.push(out, { type: "list", ordered, ...(ordered && first !== 1 ? { start: first } : {}), items });
+      if (items.length) this.push(out, { type: "list", ordered, ...(ordered && first !== 1 && { start: first }), items });
       items = [];
       first = number;
     };
@@ -441,7 +449,7 @@ class Converter {
         for (let k = 0; k < item.childCount && !this.full(); k++) {
           const child = item.child(k);
           if (k === 0 && child.type.name === "paragraph") {
-            entry = { spans: await this.spans(child, base), depth: Math.min(depth, 8), ...(own !== ordered ? { ordered: own } : {}) };
+            entry = { spans: await this.spans(child, base), depth: Math.min(depth, 8), ...(own !== ordered && { ordered: own }) };
             if (task) {
               entry.checked = isClosedStatus(shownStatusOf(item.attrs));
               const details = await this.taskDetails(item);
@@ -550,9 +558,9 @@ class Converter {
   }
 }
 
-const headingLevel = (level: unknown) => Math.max(1, Math.min(3, Number(level) || 1)) as 1 | 2 | 3;
+const headingLevel = (level: number) => (level >= 3 ? 3 : level >= 2 ? 2 : 1);
 // A block's text colour; a background colour stays the page's.
-const colored = (value: unknown): Style => {
+const colored = (value: Parameters<typeof blockColor>[0]): Style => {
   const name = blockColor(value);
   const color = name && !name.includes("-") ? paletteColor(name) : undefined;
   return color ? { color } : {};
@@ -606,9 +614,9 @@ function blockLines(block: Block): Span[][] {
       return [];
   }
 }
-function linkedView(raw: unknown) {
+function linkedView(raw: string) {
   try {
-    return linkedViewsSchema.parse(JSON.parse(String(raw || "")))[0];
+    return linkedViewsSchema.parse(JSON.parse(raw))[0];
   } catch {
     return null;
   }

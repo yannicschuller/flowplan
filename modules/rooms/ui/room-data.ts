@@ -1,14 +1,16 @@
 // The rooms' interface (#1472): the workspace's bookable rooms, asked for
 // once per page load (an instance without rooms shows nothing of them), and
 // what their equipment is called.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import type { RoomChoice } from "@/modules/rooms/types";
 import { api } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 
 type T = (de: string, en: string) => string;
 export type RoomPick = { id: string; name: string; show: boolean; notes: boolean; partly: boolean };
 
 const KEEP_MS = 5 * 60_000;
+const NONE: RoomChoice[] = [];
 const known = new Map<string, { at: number; rooms: Promise<RoomChoice[]> }>();
 export function loadRooms(workspaceId: string) {
   const entry = known.get(workspaceId);
@@ -20,18 +22,9 @@ export function loadRooms(workspaceId: string) {
   return rooms;
 }
 export function useRooms(workspaceId: string | null | undefined): RoomChoice[] {
-  const [rooms, setRooms] = useState<RoomChoice[]>([]);
-  useEffect(() => {
-    if (!workspaceId) return;
-    let on = true;
-    loadRooms(workspaceId).then(
-      (list) => on && setRooms(list),
-      () => {},
-    );
-    return () => {
-      on = false;
-    };
-  }, [workspaceId]);
+  const [rooms, setRooms] = useState(NONE);
+  const load = useCallback(async () => (workspaceId ? await loadRooms(workspaceId) : NONE), [workspaceId]);
+  useAbortableTask(load, { onSuccess: setRooms, onError: () => setRooms(NONE) });
   return rooms;
 }
 

@@ -1,6 +1,6 @@
 // Pairing (docs/specs/displays.md §2): a code for an administrator, asked
 // for anew without a word when it ran out.
-import { Failure, request } from "./api";
+import { failureOf, report, request } from "./api";
 import { say } from "./clock";
 import { qrCode } from "./content";
 import { h } from "./dom";
@@ -68,7 +68,7 @@ export class Pairing {
   }
   // Every second.
   tick() {
-    if (this.active && !this.working && performance.now() >= this.due) void this.step();
+    if (this.active && !this.working && performance.now() >= this.due) this.step().catch(report);
   }
   private async step() {
     this.working = true;
@@ -90,7 +90,7 @@ export class Pairing {
         this.set({ pair, note: say("pairWaiting"), again: false });
       }
     } catch (error) {
-      const { code, status, retryAfter } = error as Failure;
+      const { code, status, retryAfter, message } = failureOf(error);
       if (status === 0) {
         // The code stays: it still works when the connection is back.
         wait = 5000;
@@ -107,7 +107,7 @@ export class Pairing {
       } else {
         // Expired (410), or a server that forgot it: a new code.
         wait = pair ? 500 : 15_000;
-        this.set({ pair: null, note: pair ? "" : (error as Failure).message, again: false });
+        this.set({ pair: null, note: pair ? "" : message, again: false });
       }
     } finally {
       this.working = false;
@@ -131,7 +131,7 @@ export class Pairing {
     const full = h("button", "", say("fullScreen"));
     full.type = "button";
     full.onclick = () => {
-      if (root.requestFullscreen) Promise.resolve(root.requestFullscreen()).catch(() => {});
+      if (root.requestFullscreen) Promise.resolve(root.requestFullscreen()).catch(report);
     };
     const code = pair ? `${pair.code.slice(0, 4)} ${pair.code.slice(4)}` : "";
     this.show(
@@ -139,7 +139,7 @@ export class Pairing {
         "div",
         "pair",
         h("div", "main", h("div", "h h1", say("pairTitle")), h("p", "how", say("pairHow")), code && h("div", "code-text", code), h("div", "note", note), h("div", "buttons", again && again_, !!root.requestFullscreen && !document.fullscreenElement && full)),
-        pair && h("div", "side", qrCode(pair.url) as HTMLElement | null, h("div", "host", location.host)),
+        pair && h("div", "side", qrCode(pair.url), h("div", "host", location.host)),
       ),
     );
   }

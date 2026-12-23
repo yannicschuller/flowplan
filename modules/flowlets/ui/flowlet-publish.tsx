@@ -2,11 +2,13 @@
 // Publishing a draft from the Flowlet editor (#1318, modules/flowlets/flowlet-drafts.ts
 // publishDraft): what changed since the active version, the permissions the
 // blocks will ask for – new ones marked –, the version number and a note.
-import { useEffect, useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
+import { errorText } from "@/modules/platform/error-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { Modal, api } from "@/modules/ui/ui/ui";
+import { Modal, api, reportError } from "@/modules/ui/ui/ui";
 import { grantLabel } from "./flowlet-block";
-import type { FlowletState } from "./flowlet-editor";
+import type { FlowletState } from "./flowlet-editor-state";
 
 // The manifest's number, or the next free one after it.
 export function nextVersion(current: string, taken: string[]) {
@@ -28,16 +30,14 @@ export function FlowletPublish({ state, manifest, onClose, onPublished }: { stat
     [problem, setProblem] = useState(""),
     [before, setBefore] = useState<FlowletState["files"] | null>(null);
   const active = state.active;
-  useEffect(() => {
-    if (!active) return;
-    let gone = false;
-    void api<FlowletState>(`/api/flowlets/editor?plugin=${state.pluginId}&version=${active.hash}`)
-      .then((r) => !gone && setBefore(r.files))
-      .catch(() => {});
-    return () => {
-      gone = true;
-    };
-  }, [active, state.pluginId]);
+  const { pluginId } = state;
+  const activeHash = active?.hash;
+  const loadActive = useCallback(
+    async (signal: AbortSignal) => (activeHash ? (await api<FlowletState>(`/api/flowlets/editor?plugin=${pluginId}&version=${activeHash}`, undefined, {}, signal)).files : null),
+    [activeHash, pluginId],
+  );
+  // Without the active version's files the list of changes stays away.
+  useAbortableTask(loadActive, { onSuccess: setBefore, onError: console.error });
   const old = new Map((before || []).map((f) => [f.path, f.sum]));
   const changes = before
     ? [
@@ -53,7 +53,7 @@ export function FlowletPublish({ state, manifest, onClose, onPublished }: { stat
       await api("/api/flowlets/drafts/publish", { pluginId: state.pluginId, hash: state.draft!.hash, version: version.trim(), note: note.trim(), activate });
       onPublished();
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
       setBusy(false);
     }
   }
@@ -63,7 +63,7 @@ export function FlowletPublish({ state, manifest, onClose, onPublished }: { stat
         className="flowlet-publish"
         onSubmit={(e) => {
           e.preventDefault();
-          void publish();
+          publish().catch(reportError);
         }}
       >
         {state.draft?.source === "ai" && (

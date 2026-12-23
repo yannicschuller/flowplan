@@ -33,6 +33,7 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { callDevicesTable } from "./db-schema/call-devices";
 import { callQuestionVotesTable } from "./db-schema/call-question-votes";
 import { callQuestionsTable } from "./db-schema/call-questions";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { Identity } from "@/modules/shared/types";
 import { deliver } from "./hub";
 import { revokeCallTokens } from "./app-tokens";
@@ -72,7 +73,7 @@ export async function muteAll(user: Identity, callId: string, clientId: string) 
 }
 // The microphone of a meeting room (#1475) off: nobody there may be near the
 // remote. People mute themselves (or everyone is muted).
-export async function muteRoom(user: Identity, callId: string, clientId: string, targetId: unknown) {
+export async function muteRoom(user: Identity, callId: string, clientId: string, targetId: JsonValue | undefined) {
   await requireModerator(user, callId, clientId, MEDIA_TEXTS.moderators);
   const { muteExtra } = await import("./extras");
   if (!(await muteExtra(callId, z.uuid().parse(targetId)))) throw new HttpError(409, MEDIA_TEXTS.notInCall);

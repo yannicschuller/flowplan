@@ -2,6 +2,7 @@
 // leaves for visitors (docs/specs/flowlets.md "Snapshots, templates"). Still
 // pictures never need handling here: they are not part of the document
 // (modules/flowlets/flowlet-snapshots.ts).
+import { z } from "zod";
 import { all } from "@/modules/platform/db";
 import { cleanHtml } from "./document-server";
 import { escapeText } from "./flowlet-snapshot";
@@ -10,7 +11,7 @@ import { decodeBindings } from "@/modules/shared/flowlet-manifest";
 // The bindings of a copied block: a database copied along is followed,
 // every other one is cleared. View and property ids stay, as copies of a
 // database keep them.
-export function remapBindings(text: unknown, pages: ReadonlyMap<string, string>) {
+export function remapBindings(text: Parameters<typeof decodeBindings>[0], pages: ReadonlyMap<string, string>) {
   const next = Object.fromEntries(
     Object.entries(decodeBindings(text)).flatMap(([source, binding]) =>
       pages.has(binding.database) ? [[source, { ...binding, database: pages.get(binding.database)! }]] : [],
@@ -26,17 +27,19 @@ export function remapFlowletBindings(attrs: Record<string, string>, pages: Reado
   else delete attrs["data-plugin-bindings"];
   return attrs;
 }
+type TemplatePayload = { html?: string; database?: { page_id?: string }; rows?: { content?: string }[]; rowTemplates?: { html?: string }[] };
+const isText = (value: string | undefined): value is string => z.util.getParsedType(value) === "string";
 // A page template's content (modules/templates/page-templates.ts): only bindings to the
 // template's own database stay; used, they follow it to the new page (`to`).
 export function templateFlowlets(payload: string, to?: string) {
   if (!payload.includes("data-plugin-bindings")) return payload;
-  const data = JSON.parse(payload) as { html?: string; database?: { page_id?: string }; rows?: { content?: string }[]; rowTemplates?: { html?: string }[] };
+  const data: TemplatePayload = JSON.parse(payload);
   const own = data.database?.page_id;
   const pages = new Map(own ? [[own, to ?? own]] : []);
   const html = (value: string) => (value.includes("data-plugin-bindings") ? cleanHtml(value, (tagName, attribs) => ({ tagName, attribs: remapFlowletBindings({ ...attribs }, pages) })) : value);
-  if (typeof data.html === "string") data.html = html(data.html);
-  for (const row of data.rows ?? []) if (typeof row.content === "string") row.content = html(row.content);
-  for (const template of data.rowTemplates ?? []) if (typeof template.html === "string") template.html = html(template.html);
+  if (isText(data.html)) data.html = html(data.html);
+  for (const row of data.rows ?? []) if (isText(row.content)) row.content = html(row.content);
+  for (const template of data.rowTemplates ?? []) if (isText(template.html)) template.html = html(template.html);
   return JSON.stringify(data);
 }
 

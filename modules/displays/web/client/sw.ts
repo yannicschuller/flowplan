@@ -3,8 +3,12 @@
 // "Reload". The page and its files come from the network and from the last
 // copy without it; pictures from the copy first – their address changes with
 // what they show. No other request passes here.
-const sw = self as unknown as {
-  addEventListener(type: string, listener: (event: any) => void): void;
+export {};
+// The parts of a worker's own interfaces used here: the page's types know
+// only the window.
+type WorkerEvent = { data?: string; request: Request; waitUntil(work: Promise<void | boolean>): void; respondWith(answer: Promise<Response>): void };
+declare const self: {
+  addEventListener(type: string, listener: (event: WorkerEvent) => void): void;
   skipWaiting(): Promise<void>;
   clients: { claim(): Promise<void> };
 };
@@ -13,13 +17,13 @@ const CACHE = "flowplan-display-1",
   MEDIA_MAX = 80,
   WAIT_MS = 8000;
 
-sw.addEventListener("install", (event) => event.waitUntil(sw.skipWaiting()));
-sw.addEventListener("activate", (event) => event.waitUntil(sw.clients.claim()));
-sw.addEventListener("message", (event) => {
+self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()));
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("message", (event) => {
   if (event.data === "forget") event.waitUntil(caches.delete(MEDIA));
 });
-sw.addEventListener("fetch", (event) => {
-  const request: Request = event.request;
+self.addEventListener("fetch", (event) => {
+  const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin) return;
   if (url.searchParams.has("live")) return;
@@ -32,7 +36,7 @@ async function fresh(request: Request, url: URL): Promise<Response> {
   // One copy per file, whatever version its address names.
   const key = url.pathname;
   const network = fetch(request).then((response) => {
-    if (response.ok && response.type === "basic") void cache.put(key, response.clone());
+    if (response.ok && response.type === "basic") cache.put(key, response.clone()).catch((error: Error) => console.error("Display: no copy of", key, error));
     return response;
   });
   const slow = new Promise<null>((resolve) => setTimeout(() => resolve(null), WAIT_MS));

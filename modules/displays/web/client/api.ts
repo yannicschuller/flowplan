@@ -1,5 +1,7 @@
 // The requests of the display (docs/specs/displays.md). The token is an
 // HttpOnly cookie: this page never sees it.
+import type { JsonValue } from "@/modules/shared/json-value";
+
 export type Answer = { status: number; data: any; etag: string | null; headers: Headers };
 export class Failure extends Error {
   // status 0: the server could not be reached.
@@ -13,8 +15,16 @@ export class Failure extends Error {
     super(message);
   }
 }
+// What a "catch" holds: a refusal as it is, an error of the page itself with
+// the status -1, which is no answer of the server.
+export const failureOf = (cause: unknown) => (cause instanceof Failure ? cause : new Failure(-1, "error", cause instanceof Error ? cause.message : String(cause)));
+// Nobody reads it on a television, but a remote console does.
+export const report = (error: Error) => console.error("Display:", error);
+export const isText = (value: JsonValue | undefined): value is string => typeof value === "string";
 let lang = "en";
-export const setRequestLang = (next: string) => void (lang = next);
+export function setRequestLang(next: string) {
+  lang = next;
+}
 export const address = (path: string) => `/api/display/${path}${path.indexOf("?") < 0 ? "?" : "&"}lang=${encodeURIComponent(lang)}`;
 
 const TIMEOUT_MS = 20_000;
@@ -31,11 +41,11 @@ export async function request(method: string, path: string, options: { body?: un
         cache: "no-store",
         signal: control.signal,
         headers: {
-          ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
-          ...(options.key ? { "Idempotency-Key": options.key } : {}),
-          ...(options.etag ? { "If-None-Match": options.etag } : {}),
+          ...(options.body !== undefined && { "Content-Type": "application/json" }),
+          ...(!!options.key && { "Idempotency-Key": options.key }),
+          ...(!!options.etag && { "If-None-Match": options.etag }),
         },
-        ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+        ...(options.body !== undefined && { body: JSON.stringify(options.body) }),
       });
       const text = response.status === 304 ? "" : await response.text();
       data = null;

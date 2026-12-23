@@ -132,7 +132,8 @@ test("the demo's cost formula names the fields as they are called in every langu
       await seedDemoShowcase(wid, space, uid);
     });
     const schemas = await all<{ fields: string }>("SELECT ds.fields FROM databases ds JOIN pages p ON p.id=ds.page_id JOIN members m ON m.workspace_id=p.workspace_id WHERE m.user_id=?", uid);
-    const fields = schemas.map((s) => JSON.parse(s.fields) as { id: string; name: string; formula?: string }[]).find((f) => f.some((x) => x.id === "cost"))!;
+    const costFields = z.array(z.object({ id: z.string(), name: z.string(), formula: z.string().optional() }));
+    const fields = schemas.map((s) => costFields.parse(JSON.parse(s.fields))).find((f) => f.some((x) => x.id === "cost"))!;
     const names = [...fields.find((f) => f.id === "cost")!.formula!.matchAll(/prop\("([^"]+)"\)/g)].map((m) => m[1]);
     assert.equal(names.length, 2, locale);
     for (const name of names) assert.ok(fields.some((f) => f.name === name), `${locale}: ${name}`);

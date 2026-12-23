@@ -27,7 +27,7 @@ import { checkCall, endSend, roomCall, sentInCall } from "./call-rooms";
 import { signalDisplay } from "./events";
 import { presentationOn } from "./present-store";
 import { fullMember, heldSlot, isOwn, receivesCalls, sendById, senderAccess, senderName, sendOn, sendsOf } from "./send-store";
-import { displayRow, displaysOn, memberDisplaysOn, ONLINE_MS, OWN, tooMany, type DisplayRow } from "./store";
+import { DisplayError, displayRow, displaysOn, memberDisplaysOn, ONLINE_MS, OWN, tooMany, type DisplayRow } from "./store";
 
 // A call nobody scheduled, or that began well before its meeting.
 const DEFAULT_MS = 60 * MINUTE;
@@ -40,7 +40,7 @@ const notReached = () => new HttpError(409, ct("Dieser Bildschirm ist gerade nic
 const taken = () => new HttpError(409, ct("Der Raum wurde gerade belegt. Wähle einen anderen.", "The room has just been taken. Choose another one."));
 
 const inCall = z.object({ call: z.uuid(), client: z.uuid() });
-async function sender(user: Identity, input: unknown) {
+async function sender(user: Identity, input: Parameters<typeof inCall.parse>[0]) {
   const { call, client } = inCall.parse(input);
   if (user.apiScope || user.demo) throw new HttpError(403, ct("An ein Display sendest du nur angemeldet im Browser oder in der App.", "You send to a display only signed in, in the browser or the app."));
   const { row, right, member } = await participant(user, call, client);
@@ -74,14 +74,14 @@ export type SendTargets = {
   // Where this call was sent already.
   sent: { id: string; displayId: string; name: string; own: boolean; by: string; joined: boolean; mayEnd: boolean }[];
 };
-export async function sendTargets(user: Identity, input: unknown, now = Date.now()): Promise<SendTargets> {
+export async function sendTargets(user: Identity, input: Parameters<typeof inCall.parse>[0], now = Date.now()): Promise<SendTargets> {
   const { row, speaks, moderates } = await sender(user, input);
   await mayLookFor(user, row);
   const out: SendTargets = { rooms: [], own: [], sent: [] };
   if (!(await displaysOn())) return out;
   await checkCall(row).catch((error) => {
     // Full: what was sent already can still be ended here.
-    if ((error as { code?: string }).code !== "full") throw error;
+    if (!(error instanceof DisplayError) || error.code !== "full") throw error;
   });
   const busy = new Set<string>();
   for (const send of await sendsOf(row.id)) {
@@ -114,8 +114,9 @@ export async function sendTargets(user: Identity, input: unknown, now = Date.now
   return out;
 }
 
-export async function sendCall(user: Identity, input: unknown, now = Date.now()): Promise<{ id: string }> {
-  const { display: displayId } = z.object({ display: z.uuid() }).parse(input);
+const toDisplay = z.object({ display: z.uuid() });
+export async function sendCall(user: Identity, input: Parameters<typeof toDisplay.parse>[0], now = Date.now()): Promise<{ id: string }> {
+  const { display: displayId } = toDisplay.parse(input);
   const { row, speaks } = await sender(user, input);
   await mayLookFor(user, row);
   if (!allow(`display-send:${user.id}`, 20, 60_000, now)) throw tooMany(60);
@@ -164,7 +165,7 @@ async function bookRoom(roomId: string, slotId: string, by: { call: CallRow; dis
   roomChanged(roomId);
 }
 
-export async function takeBack(user: Identity, sendId: string, input: unknown) {
+export async function takeBack(user: Identity, sendId: string, input: Parameters<typeof inCall.parse>[0]) {
   const { row, moderates } = await sender(user, input);
   const send = await sendById(z.uuid().parse(sendId));
   // Over already: nothing left to do.

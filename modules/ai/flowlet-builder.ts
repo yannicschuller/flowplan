@@ -30,6 +30,7 @@ import { checkedBundle } from "@/modules/flowlets/flowlet-bundle";
 import { BUNDLE_PATH, COMPATIBLE_FIELDS, PROPERTY_TYPES } from "@/modules/shared/flowlet-manifest";
 import { FLOWLET_SDK_REFERENCE } from "@/modules/flowlets/flowlet-sdk-reference";
 import { draftFileMap, draftFilesSchema, expectDraft, flowletEditorState, requireFlowletEditor, storeDraft, textOf } from "@/modules/flowlets/flowlet-drafts";
+import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import type { Field, Identity } from "@/modules/shared/types";
 import { requireAiRead } from "./access";
 import { aiJson } from "./json";
@@ -37,7 +38,7 @@ import { AI_LIMITS, requireAi } from "./run";
 
 export const FLOWLET_AI_LIMITS = { prompt: 2000, sourceChars: 60_000, fields: 60, files: 20, fileChars: 60_000, explanation: 800 } as const;
 const LOCALES = ["de", "en", "fr", "pl", "pt", "zh", "ru", "es", "hi"] as const;
-const LANGUAGE: Record<(typeof LOCALES)[number], string> = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi" };
+const LANGUAGE = { de: "German", en: "English", fr: "French", pl: "Polish", pt: "Portuguese", zh: "Chinese", ru: "Russian", es: "Spanish", hi: "Hindi" } satisfies Record<(typeof LOCALES)[number], string>;
 // What the model may write.
 const AI_FILE = /\.(html|js|mjs|css|json|svg|md|txt)$/;
 
@@ -52,12 +53,12 @@ export const flowletAiInput = z.object({
   base: z.string().regex(/^[0-9a-f]{64}$/).nullable().default(null),
   expect: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
 });
-const answerShape = z.object({
+const answerSchema = z.object({
   explanation: z.string().max(4000).optional(),
   files: z.array(z.object({ path: z.string().max(900), content: z.string().max(FLOWLET_AI_LIMITS.fileChars) })).max(FLOWLET_AI_LIMITS.files).default([]),
   remove: z.array(z.string().max(900)).max(FLOWLET_AI_LIMITS.files).default([]),
 });
-export type FlowletAnswer = z.infer<typeof answerShape>;
+export type FlowletAnswer = z.infer<typeof answerSchema>;
 
 export const FLOWLET_AI_SYSTEM = [
   "You write Flowlets for Flowplan (a workspace with pages and databases): small blocks of plain HTML, CSS and JavaScript that run in a sandboxed frame.",
@@ -74,7 +75,7 @@ export const FLOWLET_AI_SYSTEM = [
 
 const clean = (value: string, max: number) =>
   value
-    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ")
+    .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max);
@@ -105,26 +106,26 @@ export function applyFlowletAnswer(current: Map<string, Buffer>, answer: Flowlet
   checkedBundle(files);
   return { files, changed, removed: removed.filter((path) => !files.has(path)), skipped, network };
 }
-function manifestIn(files: Map<string, Buffer>): Record<string, unknown> | null {
+const anyManifest = z.looseObject({});
+function manifestIn(files: Map<string, Buffer>) {
   try {
-    const json = JSON.parse(files.get(MANIFEST_FILE)?.toString("utf8") || "") as unknown;
-    return json && typeof json === "object" && !Array.isArray(json) ? (json as Record<string, unknown>) : null;
+    return anyManifest.parse(JSON.parse(files.get(MANIFEST_FILE)?.toString("utf8") || ""));
   } catch {
     return null;
   }
 }
-const versionIn = (files: Map<string, Buffer>) => manifestIn(files)?.version;
+const versionIn = (files: Map<string, Buffer>) => z.string().safeParse(manifestIn(files)?.version).data;
+const networkGrant = z.string().regex(/^\s*network:/i);
 // Takes every network permission out of the manifest, whoever put it there,
 // and keeps the version number (publishing sets it). Returns what was taken.
-function stripNetwork(files: Map<string, Buffer>, version: unknown): string[] {
+function stripNetwork(files: Map<string, Buffer>, version: string | undefined): string[] {
   const manifest = manifestIn(files);
   if (!manifest) return [];
   const grants = Array.isArray(manifest.grants) ? manifest.grants : [];
-  const isNetwork = (g: unknown) => typeof g === "string" && /^\s*network:/i.test(g);
-  const network = grants.filter(isNetwork).map((g) => clean(String(g), 200));
-  const keepVersion = typeof version === "string" && manifest.version !== version;
+  const network = grants.flatMap((g) => networkGrant.safeParse(g).data ?? []).map((g) => clean(g, 200));
+  const keepVersion = version !== undefined && manifest.version !== version;
   if (network.length || keepVersion)
-    files.set(MANIFEST_FILE, Buffer.from(JSON.stringify({ ...manifest, ...(keepVersion ? { version } : {}), ...(network.length ? { grants: grants.filter((g) => !isNetwork(g)) } : {}) }, null, 2) + "\n", "utf8"));
+    files.set(MANIFEST_FILE, Buffer.from(JSON.stringify({ ...manifest, ...(keepVersion && { version }), ...(!!network.length && { grants: grants.filter((g) => !networkGrant.safeParse(g).success) }) }, null, 2) + "\n", "utf8"));
   return network;
 }
 
@@ -134,7 +135,7 @@ async function databaseText(user: Identity, workspaceId: string, pageId: string)
   if (page.kind !== "database" || page.workspace_id !== workspaceId) throw new HttpError(404, "Datenbank nicht gefunden.");
   await requireUnlocked(user, page);
   await requireAiRead(user, page.id);
-  const stored = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]") as Field[];
+  const stored = storedFieldsSchema.parse(JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))?.fields || "[]"));
   const properties = (await visibleFields(user, page, stored)).flatMap((field) => {
     const type = flowletType(field);
     return type ? [{ name: clean(field.name, 60), type }] : [];
@@ -155,7 +156,7 @@ function filesText(files: Map<string, Buffer>) {
 
 // POST /api/ai/flowlet: the files changed as described, stored as the
 // person's draft.
-export async function aiFlowlet(user: Identity, raw: unknown, signal?: AbortSignal) {
+export async function aiFlowlet(user: Identity, raw: Parameters<typeof flowletAiInput.parse>[0], signal?: AbortSignal) {
   const b = flowletAiInput.parse(raw);
   const row = await requireFlowletEditor(user, b.pluginId);
   await requireAi(user, "flowlets", { workspaceId: row.workspace_id });
@@ -165,7 +166,7 @@ export async function aiFlowlet(user: Identity, raw: unknown, signal?: AbortSign
   const block = (name: string, text: string) => `<${name}-${mark}>\n${text}\n</${name}-${mark}>`;
   // An answer that is no valid bundle gets the one more try aiJson gives,
   // with the problem named.
-  const schema = answerShape.superRefine((answer, ctx) => {
+  const schema = answerSchema.superRefine((answer, ctx) => {
     if (!answer.files.length && !answer.remove.length) return ctx.addIssue({ code: "custom", path: ["files"], message: "Es fehlen geänderte Dateien." });
     try {
       applyFlowletAnswer(current, answer);

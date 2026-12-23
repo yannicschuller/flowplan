@@ -3,8 +3,10 @@
 // page, somebody writes in the notes of the running meeting, a recording
 // started. Looked up while a stream is open and only after something was
 // written (modules/platform/db.ts writeGeneration; with several processes every time).
+import { z } from "zod";
 import { hasPeers } from "@/modules/platform/cluster/processes";
 import { writeGeneration } from "@/modules/platform/db-write-notes";
+import { HttpError } from "@/modules/platform/http-error";
 import { withReadMemo } from "@/modules/platform/read-memo";
 import { eventText } from "./events";
 import { displayNotes, notesMark } from "./notes";
@@ -14,6 +16,7 @@ import { displayRow } from "./store";
 export const WATCH_MS = 5_000;
 // The clock moves things as well: a booking begins, a presenter falls silent.
 const ANYWAY = 6;
+const closedStream = z.looseObject({ code: z.literal("ERR_INVALID_STATE") });
 
 type Seen = { present: string; notes: string };
 async function look(id: string, now: number): Promise<Seen | null> {
@@ -43,12 +46,15 @@ export function watchDisplay(id: string, send: (chunk: string) => void): () => v
       }
     } catch (error) {
       // A closed stream, or the notes went in between: the next look tells.
-      if (!(error as { status?: number }).status && (error as { code?: string }).code !== "ERR_INVALID_STATE") console.error("A display could not be looked after", error);
+      if (!(error instanceof HttpError) && !closedStream.safeParse(error).success) console.error("A display could not be looked after", error);
     } finally {
       busy = false;
     }
   };
-  const timer = setInterval(() => void tick(), WATCH_MS);
-  void tick();
+  const next = () => {
+    tick().catch(console.error);
+  };
+  const timer = setInterval(next, WATCH_MS);
+  next();
   return () => clearInterval(timer);
 }

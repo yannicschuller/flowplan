@@ -6,23 +6,75 @@
 // opened with the QR code). Steps and moves go through the person's own
 // session; the slides are the display's own models, so the pointer lands
 // where it is seen.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Cursor, DeviceMobile, MagnifyingGlassMinus, MagnifyingGlassPlus, Monitor, Stop, Timer } from "@phosphor-icons/react";
 import type { RemoteSlide, RemoteState } from "@/modules/displays/present";
 import { QR_QUIET_ZONE, qrModules, qrPath } from "@/modules/shared/qr";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useDocumentListener, useInterval, useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { api, ApiError, Modal, reportError } from "@/modules/ui/ui/ui";
 import { Blocks } from "./render-blocks";
 import "@/modules/displays/ui/present-remote.css";
 
 type Point = { x: number; y: number };
 type Zoom = Point & { scale: number };
+// What the remote's requests and listeners read between two renders.
+type Live = { index: number; count: number; pointer: Point | null; zoom: Zoom; moved: number; ended: boolean };
+const WHOLE: Zoom = { x: 0.5, y: 0.5, scale: 1 };
 const ALIVE_MS = 25_000;
 const MOVE_MS = 70;
 const SCALES = [1, 1.5, 2, 3, 4];
 // A step of one's own comes back over the stream: not taken for a new one.
 const ECHO_MS = 800;
-const isEnded = (e: unknown) => e instanceof ApiError && (e.status === 410 || e.status === 404);
+const isEnded = (cause: unknown) => cause instanceof ApiError && (cause.status === 410 || cause.status === 404);
+
+// Holds the screen on until the returned function is called; a browser that
+// cannot, or refuses, changes nothing.
+function keepAwake() {
+  let held: WakeLockSentinel | null = null;
+  let gone = false;
+  const hold = async () => {
+    if (!("wakeLock" in navigator) || document.visibilityState !== "visible") return;
+    try {
+      held = await navigator.wakeLock.request("screen");
+      if (gone) await held.release();
+    } catch {}
+  };
+  const start = () => {
+    hold().catch(console.error);
+  };
+  start();
+  document.addEventListener("visibilitychange", start);
+  return () => {
+    gone = true;
+    document.removeEventListener("visibilitychange", start);
+    held?.release().catch(console.error);
+  };
+}
+
+// The slide a key leads to; null for a key that is not the remote's.
+function stepOf({ key, shiftKey }: KeyboardEvent, { index, count }: Live) {
+  switch (key) {
+    case "ArrowRight":
+    case "ArrowDown":
+    case "PageDown":
+      return index + 1;
+    case " ":
+      return shiftKey ? index - 1 : index + 1;
+    case "ArrowLeft":
+    case "ArrowUp":
+    case "PageUp":
+      return index - 1;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
 
 export function PresentRemote({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useT();
@@ -33,12 +85,11 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
     [offline, setOffline] = useState(false),
     [slides, setSlides] = useState<Record<number, RemoteSlide>>({}),
     [pointer, setPointer] = useState<Point | null>(null),
-    [zoom, setZoom] = useState<Zoom>({ x: 0.5, y: 0.5, scale: 1 }),
+    [zoom, setZoom] = useState(WHOLE),
     [stopping, setStopping] = useState(false),
     [phone, setPhone] = useState(false),
-    [now, setNow] = useState(0);
-  const live = useRef({ index: 0, count: 1, pointer: null as Point | null, zoom, moved: 0, ended: false });
-  live.current.count = info?.count ?? 1;
+    [now, setNow] = useState(() => Date.now());
+  const live = useRef<Live>({ index: 0, count: 1, pointer: null, zoom: WHOLE, moved: 0, ended: false });
   const finish = useCallback(() => {
     live.current.ended = true;
     setEnded(true);
@@ -46,98 +97,76 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
 
   /* ---------- What runs ---------- */
 
-  const alive = useCallback(async () => {
-    if (live.current.ended) return;
-    try {
-      const next = await api<RemoteState>(`${base}/alive`, {});
+  const alive = useCallback((signal: AbortSignal) => api<RemoteState>(`${base}/alive`, {}, {}, signal), [base]);
+  const [round, setRound] = useState(0);
+  const again = useCallback(() => {
+    if (!live.current.ended) setRound((n) => n + 1);
+  }, []);
+  useAbortableTask(alive, {
+    reload: round,
+    onSuccess: (next) => {
       setOffline(false);
       setInfo(next);
+      live.current.count = next.count;
       if (Date.now() - live.current.moved > ECHO_MS) {
         live.current.index = next.index;
         setIndex(next.index);
       }
-    } catch (e) {
+    },
+    onError: (e) => {
       if (isEnded(e)) finish();
       else setOffline(true);
-    }
-  }, [base, finish]);
-  useEffect(() => {
-    void alive();
-    const timer = setInterval(() => void alive(), ALIVE_MS);
-    const back = () => document.visibilityState === "visible" && void alive();
-    document.addEventListener("visibilitychange", back);
-    window.addEventListener("online", back);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", back);
-      window.removeEventListener("online", back);
-    };
-  }, [alive]);
+    },
+  });
+  useInterval(again, ended ? null : ALIVE_MS);
+  const back = () => {
+    if (document.visibilityState === "visible") again();
+  };
+  useDocumentListener("visibilitychange", back);
+  useWindowListener("online", back);
   // Another remote, the phone's or the display's, moved on.
-  useEffect(() => {
-    if (ended) return;
+  useSubscription(() => {
+    if (ended) return () => {};
     const source = new EventSource(`${base}/events`);
     source.addEventListener("present", (event) => {
-      const moved = JSON.parse((event as MessageEvent<string>).data) as { index: number };
+      const moved: { index: number } = JSON.parse(event.data);
       if (moved.index === live.current.index || Date.now() - live.current.moved < ECHO_MS) return;
-      live.current = { ...live.current, index: moved.index, pointer: null, zoom: { x: 0.5, y: 0.5, scale: 1 } };
+      live.current = { ...live.current, index: moved.index, pointer: null, zoom: WHOLE };
       setIndex(moved.index);
       setPointer(null);
-      setZoom(live.current.zoom);
+      setZoom(WHOLE);
     });
     // Closed for good: it ended, or this device is signed out.
-    source.onerror = () => source.readyState === EventSource.CLOSED && void alive();
+    source.onerror = () => {
+      if (source.readyState === EventSource.CLOSED) again();
+    };
     return () => source.close();
-  }, [base, ended, alive]);
+  }, [base, ended, again]);
   // The screen of a phone stays on while it is the remote.
-  useEffect(() => {
-    if (ended) return;
-    const lock = (navigator as Navigator & { wakeLock?: { request(type: "screen"): Promise<{ release(): Promise<void> }> } }).wakeLock;
-    let held: { release(): Promise<void> } | null = null;
-    let gone = false;
-    const hold = async () => {
-      if (!lock || document.visibilityState !== "visible") return;
-      try {
-        held = await lock.request("screen");
-        if (gone) await held.release();
-      } catch {}
-    };
-    void hold();
-    document.addEventListener("visibilitychange", hold);
-    return () => {
-      gone = true;
-      document.removeEventListener("visibilitychange", hold);
-      void held?.release().catch(() => {});
-    };
-  }, [ended]);
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+  useSubscription(() => (ended ? () => {} : keepAwake()), [ended]);
+  useInterval(() => setNow(Date.now()), 1000);
 
   /* ---------- Slides ---------- */
 
   const count = info?.count;
-  useEffect(() => {
-    if (ended || count === undefined) return;
-    let on = true;
-    void (async () => {
+  const around = useCallback(
+    async (signal: AbortSignal) => {
+      if (ended || count === undefined) return;
       for (const i of [index, index + 1])
         if (i < count)
           try {
-            const slide = await api<RemoteSlide>(`${base}/slides/${i}`);
-            if (!on) return;
+            const slide = await api<RemoteSlide>(`${base}/slides/${i}`, undefined, {}, signal);
+            if (signal.aborted) return;
             // Only what is around: a long deck stays small.
             setSlides((all) => ({ ...Object.fromEntries(Object.entries(all).filter(([n]) => Math.abs(Number(n) - i) < 4)), [i]: slide }));
           } catch (e) {
-            if (on && isEnded(e)) void alive();
+            if (signal.aborted) return;
+            if (isEnded(e)) again();
           }
-    })();
-    return () => {
-      on = false;
-    };
-  }, [base, index, count, ended, alive]);
+    },
+    [base, index, count, ended, again],
+  );
+  useAbortableTask(around, { onError: reportError });
 
   /* ---------- Moves ---------- */
 
@@ -146,14 +175,17 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
   const sending = useRef<{ busy: boolean; again: boolean }>({ busy: false, again: false });
   const send = useCallback(async () => {
     const s = sending.current;
-    if (s.busy) return void (s.again = true);
+    if (s.busy) {
+      s.again = true;
+      return;
+    }
     s.busy = true;
     try {
       do {
         s.again = false;
         const { index: at, pointer: point, zoom: seen } = live.current;
         const started = Date.now();
-        await api(base, { index: at, ...(point ? { pointer: point } : {}), ...(seen.scale > 1 ? { zoom: seen } : {}) });
+        await api(base, { index: at, ...(point && { pointer: point }), ...(seen.scale > 1 && { zoom: seen }) });
         setOffline(false);
         await new Promise((done) => setTimeout(done, Math.max(0, MOVE_MS - (Date.now() - started))));
       } while (s.again && !live.current.ended);
@@ -168,11 +200,11 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
     (to: number) => {
       const next = Math.max(0, Math.min(live.current.count - 1, to));
       if (next === live.current.index || live.current.ended) return;
-      live.current = { ...live.current, index: next, pointer: null, zoom: { x: 0.5, y: 0.5, scale: 1 }, moved: Date.now() };
+      live.current = { ...live.current, index: next, pointer: null, zoom: WHOLE, moved: Date.now() };
       setIndex(next);
       setPointer(null);
-      setZoom(live.current.zoom);
-      void send();
+      setZoom(WHOLE);
+      send().catch(console.error);
     },
     [send],
   );
@@ -181,15 +213,15 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
       if (live.current.ended || (!to && !live.current.pointer)) return;
       live.current.pointer = to;
       setPointer(to);
-      void send();
+      send().catch(console.error);
     },
     [send],
   );
   const zoomTo = (scale: number) => {
     const at = live.current.pointer ?? live.current.zoom;
-    live.current.zoom = scale > 1 ? { x: at.x, y: at.y, scale } : { x: 0.5, y: 0.5, scale: 1 };
+    live.current.zoom = scale > 1 ? { x: at.x, y: at.y, scale } : WHOLE;
     setZoom(live.current.zoom);
-    void send();
+    send().catch(console.error);
   };
   // While zoomed in, the enlarged part follows the finger or the mouse.
   const follow = (at: Point | null) => {
@@ -199,31 +231,18 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
     }
     point(at);
   };
-  const goRef = useRef(go);
-  goRef.current = go;
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
+  useWindowListener(
+    "keydown",
+    (e) => {
       if (e.metaKey || e.ctrlKey || e.altKey || document.querySelector("[role=dialog]:not(.present-remote), [role=alertdialog]")) return;
-      const at = live.current.index;
-      const step: Record<string, number> = {
-        ArrowRight: at + 1,
-        ArrowDown: at + 1,
-        PageDown: at + 1,
-        " ": e.shiftKey ? at - 1 : at + 1,
-        ArrowLeft: at - 1,
-        ArrowUp: at - 1,
-        PageUp: at - 1,
-        Home: 0,
-        End: live.current.count - 1,
-      };
-      if (!(e.key in step) || (e.key === " " && (e.target as HTMLElement | null)?.closest?.("button, a"))) return;
+      const to = stepOf(e, live.current);
+      if (to === null || (e.key === " " && e.target instanceof Element && e.target.closest("button, a"))) return;
       e.preventDefault();
       e.stopPropagation();
-      goRef.current(step[e.key]);
-    };
-    window.addEventListener("keydown", key, true);
-    return () => window.removeEventListener("keydown", key, true);
-  }, []);
+      go(to);
+    },
+    true,
+  );
   const stop = async () => {
     setStopping(true);
     try {
@@ -254,7 +273,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
     );
   const slide = slides[index],
     next = slides[index + 1];
-  const elapsed = now ? Math.max(0, Math.floor((now - info.startedAt) / 1000)) : 0;
+  const elapsed = Math.max(0, Math.floor((now - info.startedAt) / 1000));
   const clock = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
   const at = SCALES.findIndex((s) => s >= zoom.scale);
   return (
@@ -265,7 +284,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
           <Monitor size={16} aria-hidden="true" />
           {info.display}
         </span>
-        <span className="presenter-time" role="timer" aria-label={t("Verstrichene Zeit", "Elapsed time")}>
+        <span className="presenter-time inline-flex items-center gap-fixed-6 [font-size:var(--text-heading-2)] [font-variant-numeric:tabular-nums]" role="timer" aria-label={t("Verstrichene Zeit", "Elapsed time")}>
           <Timer size={16} aria-hidden="true" />
           {clock}
         </span>
@@ -274,7 +293,7 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
             <DeviceMobile size={16} />
             {t("Mit dem Handy steuern", "Control with a phone")}
           </button>
-          <button type="button" className="button danger compact" onClick={() => void stop()} disabled={stopping}>
+          <button type="button" className="button danger compact" onClick={stop} disabled={stopping}>
             <Stop size={16} />
             {t("Beenden", "Stop||presenting")}
           </button>
@@ -341,11 +360,11 @@ function SlideStage({ slide, pointer = null, zoom, onPoint }: { slide?: RemoteSl
     area = useRef<HTMLDivElement>(null),
     text = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0, text: 1 });
-  useEffect(() => {
+  useSubscription(() => {
     const outer = stage.current;
-    if (!outer) return;
+    if (!outer) return () => {};
     const fit = () => {
-      const inner = text.current;
+      const inner = slide?.type === "slide" ? text.current : null;
       const scale = outer.clientWidth / WIDTH;
       setSize({
         width: outer.clientWidth,
@@ -398,7 +417,7 @@ function SlideStage({ slide, pointer = null, zoom, onPoint }: { slide?: RemoteSl
             // eslint-disable-next-line @next/next/no-img-element
             <img src={`${picture.imageUrl}?w=${onPoint ? 1920 : 960}`} alt={t("Rahmen des Whiteboards", "Frame of the whiteboard")} draggable={false} />
           ) : slide?.type === "slide" ? (
-            <div className="presentation-slide" ref={text} style={{ transform: `translate(-50%, -50%) scale(${size.text})` }}>
+            <div className="presentation-slide absolute top-[50%] left-[50%] [transform-origin:center_center]" ref={text} style={{ transform: `translate(-50%, -50%) scale(${size.text})` }}>
               <div className="document-editor presentation-document">
                 <Blocks blocks={slide.blocks} />
               </div>

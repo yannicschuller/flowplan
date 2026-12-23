@@ -28,6 +28,7 @@ import { pickLocale, translate, type Locale } from "@/modules/i18n/i18n";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { safeFetch } from "@/modules/platform/safe-fetch";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { Identity } from "@/modules/shared/types";
 import { userLocale } from "@/modules/platform/user-locale";
 import { adminRooms, requireRoomAdmin } from "./admin";
@@ -36,7 +37,7 @@ import { shownDetails } from "./privacy";
 import { DAY, HOLDS, MINUTE, ROOM_TEXTS, lockRoom, roomChanged, roomRow, type BookingRow, type SlotRow } from "./store";
 import { HORIZON_MS, freshen } from "./sync";
 
-const EVERY: Record<CalendarKind, number> = { caldav: 2 * MINUTE, ics: 10 * MINUTE };
+const EVERY = { caldav: 2 * MINUTE, ics: 10 * MINUTE } satisfies Record<CalendarKind, number>;
 // Unchanged by its ctag, a calendar is read whole all the same now and then:
 // series go on.
 const WHOLE_MS = 6 * 60 * MINUTE;
@@ -52,12 +53,12 @@ class CalendarFailed extends Error {
     super(code);
   }
 }
-function errorCode(error: unknown): CalendarError {
-  if (error instanceof CalendarFailed) return error.code;
-  if (error instanceof DavAuthError) return "auth";
-  if (error instanceof DavChanged) return "write";
-  if (error instanceof DavFailed) return error.status === 404 || error.status === 410 ? "gone" : error.status === 403 ? "forbidden" : "unreachable";
-  if (error instanceof HttpError) return /zu groß/.test(error.message) ? "too_large" : error.status === 400 || /Interne Adressen/.test(error.message) ? "address" : "unreachable";
+function errorCode(cause: unknown): CalendarError {
+  if (cause instanceof CalendarFailed) return cause.code;
+  if (cause instanceof DavAuthError) return "auth";
+  if (cause instanceof DavChanged) return "write";
+  if (cause instanceof DavFailed) return cause.status === 404 || cause.status === 410 ? "gone" : cause.status === 403 ? "forbidden" : "unreachable";
+  if (cause instanceof HttpError) return /zu groß/.test(cause.message) ? "too_large" : cause.status === 400 || /Interne Adressen/.test(cause.message) ? "address" : "unreachable";
   return "unreachable";
 }
 
@@ -72,6 +73,16 @@ type Provider = {
   // Writes one event (`ics` null: takes it out); answers where it is now.
   writer?: (secret: IcsSecret | CalDavSecret) => { save(e: Pick<ExportRow, "href" | "etag">, uid: string, ics: string): Promise<{ href: string; etag: string }>; remove(href: string, etag: string): Promise<void> };
 };
+
+function icsSecret(secret: IcsSecret | CalDavSecret): IcsSecret {
+  if ("url" in secret) return secret;
+  throw new CalendarFailed("address");
+}
+function davSecret(secret: IcsSecret | CalDavSecret): CalDavSecret {
+  if ("calendar" in secret) return secret;
+  throw new CalendarFailed("address");
+}
+const addressOf = (secret: IcsSecret | CalDavSecret) => ("url" in secret ? secret.url : secret.calendar);
 
 const uidOf = (slotId: string) => `flowplan-room-${slotId}@flowplan`;
 const slotOf = (uid: string) => /^flowplan-room-([0-9a-f-]{36})@flowplan$/i.exec(uid)?.[1]?.toLowerCase() ?? null;
@@ -103,7 +114,7 @@ function limited(read: Read): Read {
 
 const ics: Provider = {
   async read(secret, { zone, now }) {
-    const { url } = secret as IcsSecret;
+    const { url } = icsSecret(secret);
     const answer = await safeFetch(url, { maxBytes: MAX_BYTES, timeout: 20_000, accept: "text/calendar, text/plain;q=0.8", allowPrivate: caldavAllowPrivate() });
     if (answer.status === 401 || answer.status === 403) throw new CalendarFailed("forbidden");
     if (answer.status === 404 || answer.status === 410) throw new CalendarFailed("gone");
@@ -120,7 +131,7 @@ const davClient = (s: CalDavSecret) => new CalDavClient(davSend(s, [new URL(s.ho
 const davTime = (ms: number) => `${new Date(ms).toISOString().slice(0, 19).replace(/[-:]/g, "")}Z`;
 const caldav: Provider = {
   async read(secret, { zone, ctag, now }) {
-    const s = secret as CalDavSecret;
+    const s = davSecret(secret);
     const client = davClient(s);
     const state = await client.state(s.calendar);
     const version = state.ctag || state.syncToken;
@@ -146,7 +157,7 @@ const caldav: Provider = {
     return limited(read);
   },
   writer(secret) {
-    const s = secret as CalDavSecret;
+    const s = davSecret(secret);
     const client = davClient(s);
     return {
       async save(e, uid, text) {
@@ -170,7 +181,7 @@ const caldav: Provider = {
     };
   },
 };
-const providers: Record<CalendarKind, Provider> = { ics, caldav };
+const providers = { ics, caldav } satisfies Record<CalendarKind, Provider>;
 
 // ---- One round of one calendar ----
 
@@ -385,14 +396,14 @@ export async function roomCalendarsRound(now?: number) {
   );
   return due.length;
 }
-const runtime = globalThis as unknown as { flowplanRoomCalendars?: ReturnType<typeof setInterval> };
+const runtime: typeof globalThis & { flowplanRoomCalendars?: ReturnType<typeof setInterval> } = globalThis;
 export function startRoomCalendarWorker() {
   if (runtime.flowplanRoomCalendars) return;
   let running = false;
   runtime.flowplanRoomCalendars = setInterval(() => {
     if (running) return;
     running = true;
-    void leaderDuty("room-calendars", () => roomCalendarsRound())
+    leaderDuty("room-calendars", () => roomCalendarsRound())
       .catch((error) => console.error("Room calendar worker", error))
       .finally(() => (running = false));
   }, 15_000);
@@ -421,7 +432,7 @@ const TEXTS = {
   empty: "Dieses Konto hat keine Kalender.",
   demo: "Mit einem Demokonto lassen sich keine Kalender verbinden.",
 };
-const ERRORS: Record<CalendarError, string> = {
+const ERRORS = {
   auth: "Der CalDAV-Server hat Benutzername oder App-Passwort abgelehnt.",
   unreachable: "Der Kalenderserver ist nicht erreichbar.",
   not_calendar: "Die Adresse liefert keinen Kalender.",
@@ -430,7 +441,7 @@ const ERRORS: Record<CalendarError, string> = {
   gone: "Unter dieser Adresse gibt es keinen Kalender.",
   forbidden: "Der Kalenderserver erlaubt den Zugriff nicht.",
   write: "In diesen Kalender darf Flowplan nicht schreiben.",
-};
+} satisfies Record<CalendarError, string>;
 const fail = (status: number, message: string): never => {
   throw new HttpError(status, message);
 };
@@ -465,7 +476,7 @@ async function firstRead(kind: CalendarKind, secret: IcsSecret | CalDavSecret, z
   }
 }
 
-export async function changeRoomCalendar(user: Identity, body: unknown, now = Date.now()) {
+export async function changeRoomCalendar(user: Identity, body: JsonValue, now = Date.now()) {
   requireRoomAdmin(user);
   if (user.demo) fail(403, TEXTS.demo);
   const b = input.parse(body);
@@ -504,7 +515,7 @@ export async function changeRoomCalendar(user: Identity, body: unknown, now = Da
       const before = await calendarOf(b.room);
       const known = before && openCalendar(before);
       // The same calendar again (a new password): what is written there stays known.
-      const same = before?.kind === b.kind && !!known && (b.kind === "ics" ? (known as IcsSecret).url === (secret as IcsSecret).url : (known as CalDavSecret).calendar === (secret as CalDavSecret).calendar);
+      const same = before?.kind === b.kind && !!known && addressOf(known) === addressOf(secret);
       const id = same ? before!.id : newId();
       if (same) await run("UPDATE room_calendars SET secret=?,label=?,host=?,show_details=?,writes=?,ctag='',next_at=0,failures=0,error=NULL WHERE id=?", sealCalendar(id, secret), label, host, b.showDetails ? 1 : 0, writes ? 1 : 0, id);
       else {

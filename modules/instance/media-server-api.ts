@@ -20,11 +20,11 @@ export const inside = (room: string | null | undefined, config: MediaServerConfi
 //   screen    a laptop shared to a room's display (#1477, modules/displays/
 //             share.ts): its screen only, and it receives nothing
 export type MediaRole = "speaker" | "room" | "screen";
-export const SOURCES: Record<MediaRole, TrackSource[]> = {
+export const SOURCES = {
   speaker: [TrackSource.MICROPHONE, TrackSource.CAMERA, TrackSource.SCREEN_SHARE, TrackSource.SCREEN_SHARE_AUDIO],
   room: [TrackSource.MICROPHONE, TrackSource.CAMERA],
   screen: [TrackSource.SCREEN_SHARE],
-};
+} satisfies Record<MediaRole, TrackSource[]>;
 
 export type EgressStarted = { egressId: string };
 export type MediaServerApi = {

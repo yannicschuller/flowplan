@@ -58,14 +58,16 @@ const within = (list: Range[], at: number) => list.some((r) => at >= r.start && 
 
 // `value` at `now` and the first later moment at which it differs (null:
 // not within the next week).
-function follow<T>(all: Range[], now: number, value: (at: number) => T): { value: T; until: number | null } {
+type Followed<T> = { value: T; until: number | null };
+function follow<T>(all: Range[], now: number, value: (at: number) => T): Followed<T> {
   const current = value(now);
   const edges = [...new Set(all.flatMap((r) => [r.start, r.end]))].filter((at) => at > now).sort((a, b) => a - b);
   for (const at of edges) if (value(at) !== current) return { value: current, until: at };
   return { value: current, until: null };
 }
 
-export function powerAt(schedule: DisplaySchedule, zone: string, now: number): { on: boolean; until: number | null } {
+export type Power = { on: boolean; until: number | null };
+export function powerAt(schedule: DisplaySchedule, zone: string, now: number): Power {
   if (!schedule.power.length) return { on: true, until: null };
   const all = schedule.power.flatMap((w) => ranges(w, zone, now));
   const { value, until } = follow(all, now, (at) => within(all, at));
@@ -74,7 +76,8 @@ export function powerAt(schedule: DisplaySchedule, zone: string, now: number): {
 
 // Which playlist is due: a slot's id, or "" for the default one. `filled`:
 // the slots that have items; an empty one never replaces the default.
-export function slotAt(schedule: DisplaySchedule, zone: string, now: number, filled: ReadonlySet<string>): { slot: string; until: number | null } {
+export type DueSlot = { slot: string; until: number | null };
+export function slotAt(schedule: DisplaySchedule, zone: string, now: number, filled: ReadonlySet<string>): DueSlot {
   const slots = schedule.slots.filter((s) => filled.has(s.id)).map((s) => ({ id: s.id, ranges: ranges(s, zone, now) }));
   const { value, until } = follow(slots.flatMap((s) => s.ranges), now, (at) => slots.find((s) => within(s.ranges, at))?.id ?? "");
   return { slot: value, until };

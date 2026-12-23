@@ -43,19 +43,29 @@ const ROOM_PER_SECOND = 100;
 
 // clientId → who, until when.
 type Room = { workspaceId: string; pageId: string; members: Map<string, { user: string; until: number }> };
-const holder = globalThis as unknown as { flowplanFlowletLive?: { rooms: Map<string, Room>; checked: Map<string, { until: number; workspaceId: string }>; bus: boolean } };
+type LiveState = { rooms: Map<string, Room>; checked: Map<string, { until: number; workspaceId: string }>; bus: boolean };
+const holder: typeof globalThis & { flowplanFlowletLive?: LiveState } = globalThis;
 const state = (holder.flowplanFlowletLive ??= { rooms: new Map(), checked: new Map(), bus: false });
 
-type Meta = { room: string; workspaceId: string; pageId: string; rowId?: string };
-type BusMessage = ({ k: "join"; client: string; user: string } & Meta) | ({ k: "leave"; client: string } & Meta) | ({ k: "message"; client: string; from: string; data: unknown } & Meta);
+const meta = { room: z.string(), workspaceId: z.string(), pageId: z.string(), rowId: z.string().optional(), client: z.string() };
+const busMessage = z.discriminatedUnion("k", [
+  z.object({ ...meta, k: z.literal("join"), user: z.string() }),
+  z.object({ ...meta, k: z.literal("leave") }),
+  z.object({ ...meta, k: z.literal("message"), from: z.string(), data: z.unknown() }),
+]);
+type BusMessage = z.infer<typeof busMessage>;
+type Meta = Pick<BusMessage, "room" | "workspaceId" | "pageId" | "rowId">;
+type LiveData = Extract<BusMessage, { k: "message" }>["data"];
 function listen() {
   if (state.bus) return;
   state.bus = true;
   onBus("flowlet-live", (payload) => {
-    const m = payload as BusMessage;
+    const received = busMessage.safeParse(payload);
+    if (!received.success) return;
+    const m = received.data;
     if (m.k === "join") join(m, m.client, m.user);
     else if (m.k === "leave") state.rooms.get(m.room)?.members.delete(m.client);
-    else if (m.k === "message") void deliver(m, m.client, m.from, m.data);
+    else deliver(m, m.client, m.from, m.data).catch((error) => console.error("Flowlet live: a message was not delivered", error));
   });
 }
 function sweep(now = Date.now()) {
@@ -80,7 +90,7 @@ function join(meta: Meta, client: string, user: string, now = Date.now()) {
   room.members.set(client, { user, until: now + MEMBER_MS });
   return true;
 }
-async function deliver(meta: Meta, client: string, from: string, data: unknown) {
+async function deliver(meta: Meta, client: string, from: string, data: LiveData) {
   const room = state.rooms.get(meta.room);
   if (!room) return;
   const now = Date.now();
@@ -119,7 +129,7 @@ const hostKey = (pageId: string, rowId?: string) => (rowId ? `${pageId}/${rowId}
 const roomKey = (pluginId: string, pageId: string, block: string, rowId?: string) => `${pluginId}|${hostKey(pageId, rowId)}|${block}`;
 
 // POST /api/flowlets/live {op, pluginId, pageId, rowId?, block, client, data?}
-export async function flowletLive(user: Identity, body: unknown) {
+export async function flowletLive(user: Identity, body: Parameters<typeof input.parse>[0]) {
   const b = input.parse(body);
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht verfügbar.");

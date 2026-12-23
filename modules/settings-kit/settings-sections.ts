@@ -1362,7 +1362,7 @@ export function parseSettingsHash(hash: string): ParsedSettingsHash | null {
 export function settingsRouteFor(parsed: ParsedSettingsHash | null, admin: boolean): ParsedSettingsHash | null {
   if (admin || parsed?.area !== "admin" || parsed.section !== "displays") return parsed;
   const pairing = parsed.anchor === "pair";
-  return { area: "settings", section: "devices", anchor: pairing ? "pair" : "displays", redirected: true, ...(pairing && parsed.tail ? { tail: parsed.tail } : {}) };
+  return { area: "settings", section: "devices", anchor: pairing ? "pair" : "displays", redirected: true, ...(pairing && !!parsed.tail && { tail: parsed.tail }) };
 }
 // The personal sections for somebody who can't have displays of their own
 // (bootstrap's instance.ownDisplays): the search does not offer them.

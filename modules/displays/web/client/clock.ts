@@ -21,7 +21,7 @@ export function jumped() {
 }
 
 let locale: Pick<State, "lang" | "zone" | "hour12"> = { lang: "en", zone: "UTC", hour12: false };
-let texts = {} as DisplayTexts;
+let texts: Partial<DisplayTexts> = {};
 const formats = new Map<string, Intl.DateTimeFormat>();
 export function setLocale(next: Pick<State, "lang" | "zone" | "hour12">) {
   if (next.lang !== locale.lang || next.zone !== locale.zone || next.hour12 !== locale.hour12) formats.clear();

@@ -29,7 +29,9 @@ const takers = new Set<SnapshotTaker>();
 export const openTakers = (pageId: string) => [...takers].filter((x) => x.pageId === pageId && !x.rowId && x.blockId());
 export function registerTaker(taker: SnapshotTaker) {
   takers.add(taker);
-  return () => void takers.delete(taker);
+  return () => {
+    takers.delete(taker);
+  };
 }
 
 const cache = new Map<string, { at: number; list: Promise<StoredSnapshot[]> }>();
@@ -38,14 +40,17 @@ export function storedSnapshots(pageId: string, rowId?: string): Promise<StoredS
   const key = keyOf(pageId, rowId);
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < 60_000) return cached.list;
+  const none: StoredSnapshot[] = [];
   const list = fetch(`/api/flowlets/snapshots?page=${encodeURIComponent(pageId)}${rowId ? `&row=${encodeURIComponent(rowId)}` : ""}`, { cache: "no-store" })
     .then((r) => (r.ok ? r.json() : { snapshots: [] }))
     .then((data: { snapshots?: StoredSnapshot[] }) => data.snapshots || [])
-    .catch(() => [] as StoredSnapshot[]);
+    .catch(() => none);
   cache.set(key, { at: Date.now(), list });
   return list;
 }
-export const forgetSnapshots = (pageId: string, rowId?: string) => void cache.delete(keyOf(pageId, rowId));
+export const forgetSnapshots = (pageId: string, rowId?: string) => {
+  cache.delete(keyOf(pageId, rowId));
+};
 
 export const snapshotWords = () => ({ only: tr("Nur in Flowplan", "Only in Flowplan"), taken: (day: string) => tr(`Standbild vom ${day}`, `Still picture from ${day}`) });
 export const figureOf = (name: string, snapshot: FlowletSnapshot | null, at = Date.now()) =>

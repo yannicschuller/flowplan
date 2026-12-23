@@ -9,6 +9,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import type { JsonMembers } from "../modules/shared/json-value";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-display-send-"));
 process.env.APP_URL = "http://localhost:3000";
@@ -60,15 +62,17 @@ livekit.setMediaServerApi({
 
 const ORIGIN = "http://localhost:3000";
 const MIN = 60_000;
-type Json = Record<string, any>;
-type Answer = { status: number; body: Json };
-const answer = async (res: Response): Promise<Answer> => ({ status: res.status, body: JSON.parse((await res.text()) || "null") });
+const answer = async (res: Response) => ({ status: res.status, body: JSON.parse((await res.text()) || "null") });
 // As the display asks.
-async function tv(token: string, path: string, body?: Json) {
-  const req = new Request(`${ORIGIN}/api/display/${path}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${token}`, "Accept-Language": "en" }, ...(body ? { body: JSON.stringify(body) } : {}) });
+async function tv(token: string, path: string, body?: JsonMembers) {
+  const req = new Request(`${ORIGIN}/api/display/${path}`, { method: body ? "POST" : "GET", headers: { Authorization: `Bearer ${token}`, "Accept-Language": "en" }, ...(body && { body: JSON.stringify(body) }) });
   return await answer(await (body ? display.POST : display.GET)(req, { params: Promise.resolve({ path: path.split("/") }) }));
 }
-const grants = async (token: string) => (await new TokenVerifier(process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!).verify(token)) as { video: Json; sub: string; name: string };
+async function grants(token: string) {
+  const { video, sub, name } = await new TokenVerifier(process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!).verify(token);
+  assert.ok(video && sub);
+  return { video, sub, name };
+}
 
 type Person = Identity & { cookie: string };
 async function person(name: string, isAdmin = false): Promise<Person> {
@@ -78,11 +82,11 @@ async function person(name: string, isAdmin = false): Promise<Person> {
   return { id: uid, name, email: `${uid}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "", cookie: `${cookieName}=${token}` };
 }
 // As the browser asks.
-async function web(who: Partial<Person>, path: string, body?: Json, headers: Record<string, string> = {}) {
+async function web(who: Partial<Person>, path: string, body?: JsonMembers, headers: Record<string, string> = {}) {
   // More sending here than anybody's minute has room for.
   allow(`display-send:${who.id}`, 1000, 0);
   const url = new URL(`${ORIGIN}/api/displays/${path}`);
-  const req = new Request(url, { method: body ? "POST" : "GET", headers: { "Accept-Language": "en", Origin: ORIGIN, ...(who.cookie ? { Cookie: who.cookie } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const req = new Request(url, { method: body ? "POST" : "GET", headers: { "Accept-Language": "en", Origin: ORIGIN, ...(!!who.cookie && { Cookie: who.cookie }), ...headers }, ...(body && { body: JSON.stringify(body) }) });
   return await answer(await (body ? people.POST : people.GET)(req, { params: Promise.resolve({ path: url.pathname.split("/").slice(3) }) }));
 }
 
@@ -106,18 +110,20 @@ async function newRoom(name: string, only: string | null = null) {
   return roomId;
 }
 type Tv = { id: string; token: string };
-async function newDisplay(set: Json): Promise<Tv> {
+type Column = string | number | null;
+type Columns = { [column: string]: Column };
+async function newDisplay(set: Columns): Promise<Tv> {
   const displayId = randomUUID();
   const { hashDisplayToken, newDisplayToken } = await import("../modules/displays/tokens");
   const token = newDisplayToken();
-  const row = { id: displayId, workspace_id: wid, room_id: null, name: "TV", kind: "wall", token_hash: hashDisplayToken(token), created_by: anna.id, created_at: Date.now(), paired_at: Date.now(), first_used_at: Date.now(), last_seen_at: Date.now(), ...set };
-  await run(`INSERT INTO displays(${Object.keys(row).join(",")}) VALUES(${Object.keys(row).map(() => "?").join(",")})`, ...(Object.values(row) as string[]));
+  const row = { id: displayId, workspace_id: wid, room_id: null, name: "TV", kind: "wall", lang: "en", token_hash: hashDisplayToken(token), created_by: anna.id, created_at: Date.now(), paired_at: Date.now(), first_used_at: Date.now(), last_seen_at: Date.now(), ...set } satisfies Columns;
+  await run(`INSERT INTO displays(${Object.keys(row).join(",")}) VALUES(${Object.keys(row).map(() => "?").join(",")})`, ...Object.values(row));
   return { id: displayId, token };
 }
-const roomTv = async (roomId: string, set: Json = {}) => await newDisplay({ kind: "room", room_id: roomId, name: "Room TV", ...set });
-const ownTv = async (who: Identity, set: Json = {}) => await newDisplay({ created_by: who.id, name: "Living room", ...set });
+const roomTv = async (roomId: string, set: Columns = {}) => await newDisplay({ kind: "room", room_id: roomId, name: "Room TV", ...set });
+const ownTv = async (who: Identity, set: Columns = {}) => await newDisplay({ created_by: who.id, name: "Living room", ...set });
 async function page(title = "Plan") {
-  return ((await command(mara, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document" })) as { id: string }).id;
+  return createdResult(await command(mara, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document" })).id;
 }
 type At = { call: string; client: string };
 async function joinCall(who: Identity, context: { kind: "page" | "meeting"; id: string }): Promise<At> {
@@ -143,7 +149,8 @@ async function sentRoom(name: string, enter = true) {
   const sent = await web(mara, "send", { ...at, display: screen.id });
   assert.equal(sent.status, 200, sent.body.error);
   if (enter) assert.equal((await tv(screen.token, "call/join", { callId: at.call })).status, 200);
-  return { roomId, screen, at, id: sent.body.id as string };
+  const sendId: string = sent.body.id;
+  return { roomId, screen, at, id: sendId };
 }
 beforeEach(async () => {
   await saveInstanceSettings({ displays: true, memberDisplays: true });
@@ -157,7 +164,7 @@ test("the list: free rooms with a room display that is on, and one's own display
   const names = ["Free", "Soon", "Later", "Taken", "Asleep", "Opted out", "Door", "Other workspace"];
   const ids: Record<string, string> = {};
   for (const name of names) ids[name] = await newRoom(name, name === "Other workspace" ? elsewhere : null);
-  for (const name of names) await roomTv(ids[name], { name, ...(name === "Asleep" ? { last_seen_at: Date.now() - 10 * MIN } : {}), ...(name === "Opted out" ? { receive_calls: 0 } : {}), ...(name === "Door" ? { kind: "door" } : {}) });
+  for (const name of names) await roomTv(ids[name], { name, ...(name === "Asleep" && { last_seen_at: Date.now() - 10 * MIN }), ...(name === "Opted out" && { receive_calls: 0 }), ...(name === "Door" && { kind: "door" }) });
   await hold(ids.Soon, 3, 30);
   await hold(ids.Later, 20, 50);
   await hold(ids.Taken, -5, 30);
@@ -165,7 +172,7 @@ test("the list: free rooms with a room display that is on, and one's own display
   await ownTv(ben, { name: "Ben's" });
   await ownTv(mara, { name: "In the other workspace", workspace_id: elsewhere });
   const at = await calling();
-  const list = (await targets(mara, at)).body as Awaited<ReturnType<typeof send.sendTargets>>;
+  const list: Awaited<ReturnType<typeof send.sendTargets>> = (await targets(mara, at)).body;
   assert.deepEqual(list.rooms.map((r) => r.name), ["Free", "Later"]);
   assert.equal(list.rooms[0].until, null);
   assert.ok(list.rooms[1].until! > Date.now() + 19 * MIN);
@@ -201,13 +208,13 @@ test("refused: nobody signed in, a token, a demo, a stranger, a guest, somebody 
   assert.equal((await web(gus, "send", { ...guest, display: (await ownTv(gus)).id })).status, 403);
   // Somebody who only listens brings no room that speaks.
   await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, ben.id);
-  await setWorkspaceModules(mara, { workspaceId: wid, turnOff: ["comments"] } as never);
+  await setWorkspaceModules(mara, { workspaceId: wid, turnOff: ["comments"] });
   const listener = await joinCall(ben, { kind: "page", id: pageId });
   assert.deepEqual((await targets(ben, listener)).body.rooms, []);
   assert.equal((await web(ben, "send", { ...listener, display: screen.id })).status, 404);
   assert.equal((await web(ben, "send", { ...listener, display: (await ownTv(ben)).id })).status, 200, "their own TV only listens as well");
   await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, ben.id);
-  await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["comments"] } as never);
+  await setWorkspaceModules(mara, { workspaceId: wid, turnOn: ["comments"] });
   assert.deepEqual(await slots(roomId), [], "nothing was booked");
   assert.equal((await tv(screen.token, "state")).body.sent, null);
 });
@@ -261,7 +268,7 @@ test("a display somebody uses without a booking is left alone: a laptop, a call 
   const screen = await roomTv(roomId, { screen_share: 1 });
   const at = await calling();
   const { code } = (await tv(screen.token, "state")).body.share;
-  const post = async (action: string, body: Json) => await answer(await laptop.POST(new Request(`${ORIGIN}/api/share-screen/${action}`, { method: "POST", headers: { Origin: ORIGIN, "X-Forwarded-For": "198.51.100.7" }, body: JSON.stringify(body) }), { params: Promise.resolve({ action }) }));
+  const post = async (action: string, body: JsonMembers) => await answer(await laptop.POST(new Request(`${ORIGIN}/api/share-screen/${action}`, { method: "POST", headers: { Origin: ORIGIN, "X-Forwarded-For": "198.51.100.7" }, body: JSON.stringify(body) }), { params: Promise.resolve({ action }) }));
   const { ticket } = (await post("open", { code })).body;
   await post("start", { ticket, name: "Ben" });
   assert.deepEqual((await targets(mara, at)).body.rooms, []);
@@ -299,7 +306,7 @@ test("the room is held until the meeting's end, at most until the next booking, 
   const roomId = await newRoom("Times");
   const screen = await roomTv(roomId);
   const start = new Date(Date.now() - 10 * MIN).toISOString().slice(0, 16);
-  const { id: meeting } = (await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: space, title: "Sprint", start, timeZone: "UTC", duration: 45, members: [ben.id] })) as { id: string };
+  const { id: meeting } = createdResult(await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: space, title: "Sprint", start, timeZone: "UTC", duration: 45, members: [ben.id] }));
   const at = await joinCall(mara, { kind: "meeting", id: meeting });
   const { id: first } = (await web(mara, "send", { ...at, display: screen.id })).body;
   const [slot] = await slots(roomId);
@@ -343,7 +350,7 @@ test("the display is told, joins by itself and says who sent it; an app that doe
   const entry = (await inCall(s.at.call)).find((p) => p.id === s.roomId)!;
   assert.deepEqual([entry.kind, entry.name, entry.speaker, entry.sent], ["room", "Alster", false, { id: s.id, by: mara.id }]);
   assert.equal((await tv(s.screen.token, "state")).body.call.callId, s.at.call);
-  assert.deepEqual((await targets(mara, s.at)).body.sent.map((x: Json) => [x.name, x.own, x.by, x.joined, x.mayEnd]), [["Alster", false, "Mara", true, true]]);
+  assert.deepEqual((await targets(mara, s.at)).body.sent.map((x: JsonMembers) => [x.name, x.own, x.by, x.joined, x.mayEnd]), [["Alster", false, "Mara", true, true]]);
   // Another display cannot use what was sent to this one.
   const other = await roomTv(await newRoom("Not asked"));
   assert.equal((await tv(other.token, "call/join", { callId: s.at.call })).body.code, "not_allowed");
@@ -358,7 +365,7 @@ test("nobody listens into the room from afar: the server lets it send only after
   // Nothing in the call changes that: keepalives, or a moderator letting it speak.
   await store.keepalive(mara, callId, client);
   await tv(s.screen.token, "call/alive", { callId });
-  await store.allowSpeaking(mara, callId, client, s.roomId, true).catch(() => {});
+  await assert.rejects(store.allowSpeaking(mara, callId, client, s.roomId, true), /nicht mehr im Anruf/);
   assert.equal((await token()).canPublish, false);
   assert.ok(!asked.some((a) => a.startsWith("publish")), asked.join());
 
@@ -441,7 +448,8 @@ test("the sender and the moderators take it out, nobody else; the room is free a
     const sent = await web(who, "send", { ...at, display: screen.id });
     assert.equal(sent.status, 200, sent.body.error);
     assert.equal((await tv(screen.token, "call/join", { callId: at.call })).status, 200);
-    return sent.body.id as string;
+    const sendId: string = sent.body.id;
+    return sendId;
   };
   const out = async () => {
     await free(roomId);
@@ -469,20 +477,44 @@ test("the sender and the moderators take it out, nobody else; the room is free a
 
 test("it ends by itself: access lost, removed, opted out, switched off, given back, silent, the call over", async () => {
   type Sent = Awaited<ReturnType<typeof sentRoom>>;
-  const save = (s: Sent, extra: Json) => displayAdminAction(anna, null, { action: "save", id: s.screen.id, name: "TV", kind: "room", roomId: s.roomId, appearance: "dark", lang: null, zone: "UTC", ...extra });
-  const cases: [string, (s: Sent) => Promise<unknown>][] = [
-    ["the sender's account is disabled", async () => await run("UPDATE users SET disabled=1 WHERE id=?", mara.id)],
-    ["the sender leaves the workspace", async () => await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, mara.id)],
-    ["the sender becomes a guest", async () => await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, mara.id)],
-    ["a moderator removed the sender", async (s) => await run("UPDATE calls SET removed=? WHERE id=?", JSON.stringify([mara.id]), s.at.call)],
-    ["opted out", async (s) => await save(s, { receiveCalls: false })],
-    ["made a door", async (s) => await save(s, { kind: "door" })],
-    ["another room", async (s) => await save(s, { roomId: null })],
-    ["removed", async (s) => await displayAdminAction(anna, null, { action: "remove", id: s.screen.id })],
-    ["displays off", async () => await saveInstanceSettings({ displays: false })],
-    ["the room closed to the workspace", async (s) => await run("UPDATE rooms SET all_workspaces=0 WHERE id=?", s.roomId)],
-    ["ended at the display", async (s) => await roomAction(s.roomId, "end", { booking: (await tv(s.screen.token, "state")).body.room.current.id }, { displayId: s.screen.id, displayName: "TV" }, Date.now())],
-    ["silent", async (s) => await run("UPDATE call_rooms SET seen_at=? WHERE call_id=?", Date.now() - store.STALE_MS - 1000, s.at.call)],
+  const save = (s: Sent, extra: JsonMembers) => displayAdminAction(anna, null, { action: "save", id: s.screen.id, name: "TV", kind: "room", roomId: s.roomId, appearance: "dark", lang: null, zone: "UTC", ...extra });
+  const cases: [string, (s: Sent) => Promise<void>][] = [
+    ["the sender's account is disabled", async () => {
+      await run("UPDATE users SET disabled=1 WHERE id=?", mara.id);
+    }],
+    ["the sender leaves the workspace", async () => {
+      await run("DELETE FROM members WHERE workspace_id=? AND user_id=?", wid, mara.id);
+    }],
+    ["the sender becomes a guest", async () => {
+      await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, mara.id);
+    }],
+    ["a moderator removed the sender", async (s) => {
+      await run("UPDATE calls SET removed=? WHERE id=?", JSON.stringify([mara.id]), s.at.call);
+    }],
+    ["opted out", async (s) => {
+      await save(s, { receiveCalls: false });
+    }],
+    ["made a door", async (s) => {
+      await save(s, { kind: "door" });
+    }],
+    ["another room", async (s) => {
+      await save(s, { roomId: null });
+    }],
+    ["removed", async (s) => {
+      await displayAdminAction(anna, null, { action: "remove", id: s.screen.id });
+    }],
+    ["displays off", async () => {
+      await saveInstanceSettings({ displays: false });
+    }],
+    ["the room closed to the workspace", async (s) => {
+      await run("UPDATE rooms SET all_workspaces=0 WHERE id=?", s.roomId);
+    }],
+    ["ended at the display", async (s) => {
+      await roomAction(s.roomId, "end", { booking: (await tv(s.screen.token, "state")).body.room.current.id }, { displayId: s.screen.id, displayName: "TV" }, Date.now());
+    }],
+    ["silent", async (s) => {
+      await run("UPDATE call_rooms SET seen_at=? WHERE call_id=?", Date.now() - store.STALE_MS - 1000, s.at.call);
+    }],
   ];
   for (const [name, change] of cases) {
     const s = await sentRoom(name);

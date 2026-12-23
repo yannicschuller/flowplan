@@ -10,23 +10,23 @@ import { picture } from "./media";
 import type { Content, View } from "./model";
 
 export function contentView(content: Content): View | null {
-  const body = content.body as any;
+  const { type, body } = content;
   if (!body) return null;
-  switch (content.type) {
+  switch (type) {
     case "dashboard":
       return dashboard(body);
     case "board":
-      return paged(chunks((body as BoardBody).columns || [], perScreen(5, 2)), (part) => boardColumns(part), "board-pages");
+      return paged(chunks(body.columns || [], perScreen(5, 2)), (part) => boardColumns(part), "board-pages");
     case "calendar":
       return single(calendar(body), fitDays);
     case "announcements":
-      return paged((body as DisplayBodies["announcements"]).items || [], announcement, "news", fitNews);
+      return paged(body.items || [], announcement, "news", fitNews);
     case "roomPlan":
-      return paged(chunks((body as DisplayBodies["roomPlan"]).rooms || [], perScreen(9, 6)), (part) => h("div", "rooms", ...part.map(roomCard)), "rooms-pages");
+      return paged(chunks(body.rooms || [], perScreen(9, 6)), (part) => h("div", "rooms", ...part.map(roomCard)), "rooms-pages");
     case "welcome":
       return single(welcome(body), (el) => sizeImages(el, el.clientWidth * 0.4, el.clientHeight * 0.4));
     case "qr":
-      return paged(chunks((body as DisplayBodies["qr"]).items || [], perScreen(3, 2)), (part) => h("div", "codes", ...part.map((item) => qrCard(item))), "qr-pages");
+      return paged(chunks(body.items || [], perScreen(3, 2)), (part) => h("div", "codes", ...part.map((item) => qrCard(item))), "qr-pages");
     case "page":
       return body.blocks && body.blocks.length ? flow(body.blocks) : null;
     case "picture": {
@@ -144,7 +144,7 @@ function welcome(body: DisplayBodies["welcome"]) {
   );
 }
 // A QR code on white, whatever the theme; null when it is too long for one.
-export function qrCode(content: string): Element | null {
+export function qrCode(content: string): HTMLElement | null {
   try {
     const modules = qrModules(content);
     const size = modules.length + 8;
@@ -153,24 +153,23 @@ export function qrCode(content: string): Element | null {
     return null;
   }
 }
-export const qrCard = (item: { title: string; text: string; qr: string }) => h("div", "code-card", qrCode(item.qr) as HTMLElement | null, h("div", "title", item.title), item.text && h("div", "text", item.text));
+export const qrCard = (item: { title: string; text: string; qr: string }) => h("div", "code-card", qrCode(item.qr), h("div", "title", item.title), item.text && h("div", "text", item.text));
 
 // ---- Dashboard ----
 
-const WIDTH: Record<string, number> = { small: 1, medium: 2, large: 3, full: 4 };
+const WIDTH = { small: 1, medium: 2, large: 3, full: 4 } satisfies Record<Tile["size"], number>;
 function tile(t: Tile): HTMLElement | null {
-  const data = t as any;
   switch (t.type) {
     case "number":
-      return h("div", "number", h("div", "value", t.text), typeof t.progress === "number" && progress(t.progress), t.caption && h("div", "caption", t.caption));
+      return h("div", "number", h("div", "value", t.text), t.progress !== undefined && progress(t.progress), t.caption && h("div", "caption", t.caption));
     case "chart":
-      return chart(data);
+      return chart(t);
     case "table":
-      return table(data);
+      return table(t);
     case "board":
-      return h("div", "in-tile", boardColumns((data.columns || []).slice(0, 5)));
+      return h("div", "in-tile", boardColumns((t.columns || []).slice(0, 5)));
     case "calendar":
-      return h("div", "in-tile", calendar(data));
+      return h("div", "in-tile", calendar(t));
     case "text": {
       const list = h("div", "blocks", ...(t.blocks || []).map(block).filter((el): el is HTMLElement => !!el));
       return list;

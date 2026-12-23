@@ -51,7 +51,7 @@ export async function muteExtra(callId: string, id: string) {
 }
 export async function extrasChanged(call: CallRow, ended: boolean) {
   await loadExtras();
-  for (const source of sources.values()) await source.changed?.(call, ended).catch((error: unknown) => console.error("Call participants without an account", error));
+  for (const source of sources.values()) await source.changed?.(call, ended).catch((error: Error) => console.error("Call participants without an account", error));
 }
 export async function extrasRound(now: number) {
   await loadExtras();

@@ -14,18 +14,14 @@
 //   the trigger "Flowlet event". Its values are written by the Flowlet's
 //   code: workflows treat them as data from outside (modules/workflows/provenance.ts).
 import { z } from "zod";
-import { all, audit, one, transaction } from "@/modules/platform/db";
+import { all, audit } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
-import { allow } from "@/modules/platform/action-limits";
 import { isGuest, requireMember } from "@/modules/workspaces/permissions";
 import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
-import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
-import { requirePlaintext } from "@/modules/auth/e2ee-server";
-import { personIds } from "@/modules/database-model/person-values";
-import { activeFlowlet, flowletRecords, flowletsOn, hostSchema, requireHost, type RecordsOptions } from "./flowlets";
+import { activeFlowlet, flowletRecords, flowletsOn, type RecordsOptions } from "./flowlets";
 import { COMPATIBLE_FIELDS, recordValuesSchema, type FlowletAction, type FlowletManifest } from "@/modules/shared/flowlet-manifest";
 import { bindingSchema } from "@/modules/shared/flowlet-bindings";
-import { actionValues, noValue, own, valuesProblem, type ValueSpec } from "./flowlet-values";
+import { actionValues, own, valuesProblem, type ValueSpec } from "./flowlet-values";
 import type { Field, Identity } from "@/modules/shared/types";
 
 export const uuid = z.uuid();
@@ -33,7 +29,7 @@ export const name = z.string().max(40);
 type Spec = ValueSpec;
 
 // The values of an action's inputs or an event, checked against the manifest.
-export function declaredValues(specs: Record<string, Spec>, given: Record<string, unknown>) {
+export function declaredValues(specs: Record<string, Spec>, given: Parameters<typeof recordValuesSchema.parse>[0]) {
   const values = recordValuesSchema.parse(given);
   const problem = valuesProblem(specs, values);
   if (problem) throw new HttpError(400, problem);
@@ -67,14 +63,16 @@ export async function runFlowletAction(user: Identity, input: ActionInput, optio
   if (!action) throw new HttpError(404, "Diese Aktion gibt es in der aktiven Version des Flowlets nicht.");
   if (action.op === "update" && !b.recordId) throw new HttpError(400, "Datensatz fehlt.");
   const values = actionValues(action, declaredValues(action.inputs, b.inputs));
-  const result = (await flowletRecords(
+  const result = await flowletRecords(
     user,
-    { pluginId: row.id, workspaceId: b.workspaceId, source: action.source, binding: b.binding, op: action.op, ...(action.op === "update" ? { recordId: b.recordId } : {}), values },
+    { pluginId: row.id, workspaceId: b.workspaceId, source: action.source, binding: b.binding, op: action.op, ...(action.op === "update" && { recordId: b.recordId }), values },
     // The version the action was read from: activated anew in between, nothing happens.
     { ...options, hash: version.hash },
-  )) as { record: { id: string; values: Record<string, unknown> } | null; recordId: string | null; cells: Record<string, unknown> };
+  );
+  // With `hash` every write answers with its record and cells.
+  if (!("record" in result) || result.recordId === undefined || !result.cells) throw new Error("A Flowlet action answered without its record.");
   if (!options.dry) await audit(user.id, "flowlet.action", row.id, `${b.action} ${b.binding.database} ${result.recordId}`);
-  return result;
+  return { record: result.record, recordId: result.recordId, cells: result.cells };
 }
 
 export type FlowletPowers = {
@@ -104,6 +102,14 @@ const powersOf = (id: string, manifest: FlowletManifest, approved: string[] | nu
   })),
   events: Object.entries(manifest.events).map(([key, e]) => ({ key, name: e.name, description: e.description || "", values: e.values })),
 });
+// null: gone, switched off, blocked or without a version.
+async function activeOrNull(id: string) {
+  try {
+    return await activeFlowlet(id);
+  } catch {
+    return null;
+  }
+}
 // The enabled Flowlets of a workspace that declare actions or events, for
 // the workflow editor and MCP. Members only, as the start page's list.
 export async function flowletPowers(user: Identity, workspaceId: string): Promise<FlowletPowers[]> {
@@ -112,7 +118,7 @@ export async function flowletPowers(user: Identity, workspaceId: string): Promis
   if (!(await flowletsOn())) return [];
   const out: FlowletPowers[] = [];
   for (const { id } of await all<{ id: string }>("SELECT id FROM plugins WHERE workspace_id=? AND kind='bundle' AND enabled=1 AND blocked=0 ORDER BY created_at,id", workspaceId)) {
-    const found = await activeFlowlet(id).catch(() => null);
+    const found = await activeOrNull(id);
     if (found && (Object.keys(found.manifest.actions).length || Object.keys(found.manifest.events).length)) out.push(powersOf(id, found.manifest, found.consent.approved));
   }
   return out;
@@ -121,15 +127,19 @@ export async function flowletPowers(user: Identity, workspaceId: string): Promis
 // ---- The workflow editor's check (modules/workflows/validate.ts) ----
 
 export type FlowletIssue = { level: "error" | "warning"; code: string; params?: Record<string, string> };
-export async function flowletActionIssues(workspaceId: string, config: Record<string, unknown>, fields: Field[] | null): Promise<{ issues: FlowletIssue[]; op?: FlowletAction["op"] }> {
+// A workflow step's settings as stored: checked here, value by value.
+type NodeConfig = z.infer<typeof actionInput>["inputs"];
+// The members of a step's `inputs` or `properties`; anything else has none.
+const entriesOf = (value: NodeConfig[string]) => (z.util.isObject(value) ? value : {});
+export async function flowletActionIssues(workspaceId: string, config: NodeConfig, fields: Field[] | null): Promise<{ issues: FlowletIssue[]; op?: FlowletAction["op"] }> {
   const { found, issues } = await nodeFlowlet(workspaceId, config.flowlet);
   if (!found) return { issues };
   const action = own(found.manifest.actions, String(config.action || ""));
   if (!action) return { issues: [...issues, { level: "error", code: "unknown_flowlet_action" }] };
   if (found.consent.approved && !found.consent.approved.includes(`records.${action.op}`)) issues.push({ level: "error", code: "flowlet_not_approved" });
-  const inputs = (config.inputs || {}) as Record<string, unknown>;
+  const inputs = entriesOf(config.inputs);
   for (const [key, spec] of Object.entries(action.inputs)) if (spec.required && !String(own(inputs, key) ?? "").trim()) issues.push({ level: "error", code: "flowlet_input", params: { field: spec.name } });
-  const mapping = (config.properties || {}) as Record<string, string>;
+  const mapping = entriesOf(config.properties);
   const properties = found.manifest.dataSources[action.source].properties;
   for (const key of Object.keys(action.values)) {
     const field = fields?.find((f) => f.id === own(mapping, key));
@@ -137,14 +147,20 @@ export async function flowletActionIssues(workspaceId: string, config: Record<st
   }
   return { issues, op: action.op };
 }
-export async function flowletEventIssues(workspaceId: string, config: Record<string, unknown>): Promise<FlowletIssue[]> {
+export async function flowletEventIssues(workspaceId: string, config: NodeConfig): Promise<FlowletIssue[]> {
   const { found, issues } = await nodeFlowlet(workspaceId, config.flowlet);
   if (!found) return issues;
   if (!own(found.manifest.events, String(config.event || ""))) issues.push({ level: "error", code: "unknown_flowlet_event" });
   return issues;
 }
-async function nodeFlowlet(workspaceId: string, flowlet: unknown) {
-  const found = uuid.safeParse(flowlet).success ? await activeFlowlet(String(flowlet)).catch(() => null) : null;
-  if (!found || found.row.workspace_id !== workspaceId) return { found: null, issues: [{ level: "error", code: "unknown_flowlet" }] as FlowletIssue[] };
-  return { found, issues: (found.consent.approved ? [] : [{ level: "error", code: "flowlet_not_approved" }]) as FlowletIssue[] };
+async function nodeFlowlet(workspaceId: string, flowlet: NodeConfig[string]) {
+  const id = uuid.safeParse(flowlet);
+  const found = id.success ? await activeOrNull(id.data) : null;
+  const issues: FlowletIssue[] = [];
+  if (!found || found.row.workspace_id !== workspaceId) {
+    issues.push({ level: "error", code: "unknown_flowlet" });
+    return { found: null, issues };
+  }
+  if (!found.consent.approved) issues.push({ level: "error", code: "flowlet_not_approved" });
+  return { found, issues };
 }

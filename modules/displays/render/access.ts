@@ -144,7 +144,11 @@ export class Reader {
       if (!(await this.hidden.get(owner.id)!).has(file.id)) return file;
     }
     if (!source || !(await this.source(source)) || !(await one("SELECT 1 FROM file_links WHERE file_id=? AND page_id=?", file.id, source))) return null;
-    return (await readableFile(this.user, file.id).catch(() => null)) && file;
+    try {
+      return (await readableFile(this.user, file.id)) && file;
+    } catch {
+      return null;
+    }
   }
 
   // The names of the workspace's members, by id.

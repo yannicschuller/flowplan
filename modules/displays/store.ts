@@ -131,7 +131,7 @@ export function scheduleOf(row: Pick<DisplayRow, "schedule">): DisplaySchedule {
 export function messageOf(row: Pick<DisplayRow, "message">, now: number): DisplayMessage | null {
   if (!row.message) return null;
   try {
-    const message = JSON.parse(row.message) as DisplayMessage;
+    const message: DisplayMessage = JSON.parse(row.message);
     return message.until > now ? message : null;
   } catch {
     return null;
@@ -141,9 +141,10 @@ type ItemRow = { id: string; display_id: string; slot: string; type: DisplayItem
 export async function displayItems(displayId: string): Promise<DisplayItem[]> {
   const rows = await all<ItemRow>("SELECT id,display_id,slot,type,config,seconds,shared_by FROM display_items WHERE display_id=? ORDER BY position,id", displayId);
   return rows.flatMap((r) => {
-    if (!(DISPLAY_ITEM_TYPES as readonly string[]).includes(r.type)) return [];
+    if (!DISPLAY_ITEM_TYPES.includes(r.type)) return [];
     try {
-      return [{ id: r.id, displayId: r.display_id, slot: r.slot, type: r.type, config: JSON.parse(r.config) as ItemConfig, seconds: r.seconds === null ? null : Number(r.seconds), sharedBy: r.shared_by }];
+      const config: ItemConfig = JSON.parse(r.config);
+      return [{ id: r.id, displayId: r.display_id, slot: r.slot, type: r.type, config, seconds: r.seconds === null ? null : Number(r.seconds), sharedBy: r.shared_by }];
     } catch {
       return [];
     }

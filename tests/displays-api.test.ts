@@ -9,6 +9,10 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
 import type { AdminDisplays } from "../modules/displays/admin";
+import type { PendingDisplay } from "../modules/displays/pairing";
+import type { JsonMembers } from "../modules/shared/json-value";
+import { createdResult } from "./helpers/created-result";
+import { isZodRejection } from "./helpers/rejection";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-displays-"));
 process.env.APP_URL = "http://localhost:3000";
@@ -36,40 +40,46 @@ const route = await import("../app/api/display/[...path]/handler");
 
 const ORIGIN = "http://localhost:3000";
 let address = 1;
+const HANDLERS = new Map([
+  ["GET", route.GET],
+  ["POST", route.POST],
+  ["DELETE", route.DELETE],
+]);
 type Call = { method?: string; token?: string; cookie?: string; origin?: string; body?: unknown; headers?: Record<string, string>; ip?: string; signal?: AbortSignal };
 async function raw(path: string, c: Call = {}) {
   const method = c.method ?? (c.body !== undefined ? "POST" : "GET");
-  const headers: Record<string, string> = { "Accept-Language": "en", "X-Forwarded-For": c.ip ?? "203.0.113.200", ...(c.headers ?? {}) };
-  if (c.token) headers.Authorization = `Bearer ${c.token}`;
-  if (c.cookie) headers.Cookie = `${DISPLAY_COOKIE}=${c.cookie}`;
-  if (c.origin) headers.Origin = c.origin;
-  const req = new Request(`${ORIGIN}/api/display/${path}`, { method, headers, signal: c.signal, ...(c.body !== undefined ? { body: JSON.stringify(c.body) } : {}) });
-  const handler = (route as unknown as Record<string, (r: Request, ctx: unknown) => Promise<Response>>)[method];
-  return await handler(req, { params: Promise.resolve({ path: path.split("?")[0].split("/") }) });
+  const headers = new Headers({ "Accept-Language": "en", "X-Forwarded-For": c.ip ?? "203.0.113.200", ...c.headers });
+  if (c.token) headers.set("Authorization", `Bearer ${c.token}`);
+  if (c.cookie) headers.set("Cookie", `${DISPLAY_COOKIE}=${c.cookie}`);
+  if (c.origin) headers.set("Origin", c.origin);
+  const req = new Request(`${ORIGIN}/api/display/${path}`, { method, headers, signal: c.signal, ...(c.body !== undefined && { body: JSON.stringify(c.body) }) });
+  return await HANDLERS.get(method)!(req, { params: Promise.resolve({ path: path.split("?")[0].split("/") }) });
 }
 async function call(path: string, c: Call = {}) {
   const res = await raw(path, c);
-  const text = await res.text();
-  return { status: res.status, headers: res.headers, body: (text ? JSON.parse(text) : null) as Record<string, any> };
+  const body = JSON.parse((await res.text()) || "null");
+  return { status: res.status, headers: res.headers, body };
 }
-async function account(name: string, isAdmin = false) {
+async function account(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" };
 }
-const act = async (user: Identity, body: Record<string, unknown>) => (await displayAdminAction(user, null, body)) as AdminDisplays & Record<string, any>;
-const status = async (work: () => Promise<unknown>) => {
+// The answer as the browser reads it; what an action does not give is missing.
+type AdminAnswer = AdminDisplays & { paired: string; device: PendingDisplay; targets: { title: string }[] };
+const act = async (user: Identity, body: JsonMembers): Promise<AdminAnswer> => JSON.parse(JSON.stringify(await displayAdminAction(user, null, body)));
+const status = async <T>(work: () => Promise<T>) => {
   try {
     await work();
     return 200;
   } catch (e) {
-    return e instanceof HttpError ? e.status : (e as { name?: string }).name === "ZodError" ? 400 : 500;
+    return e instanceof HttpError ? e.status : isZodRejection(e) ? 400 : 500;
   }
 };
-const device = (extra: Record<string, unknown> = {}) => ({ deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "de", ...extra });
+const device = (extra: JsonMembers = {}) => ({ deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "de", ...extra });
 // Every pairing from an address of its own (ten an hour per address).
-const ask = async (extra: Record<string, unknown> = {}, c: Call = {}) => await call("pair", { body: device(extra), ip: `198.51.100.${address++}`, ...c });
-const poll = async (pairing: Record<string, any>, c: Call = {}) => await call("pair/poll", { body: { pairId: pairing.pairId, secret: pairing.secret }, ...c });
+const ask = async (extra: JsonMembers = {}, c: Call = {}) => await call("pair", { body: device(extra), ip: `198.51.100.${address++}`, ...c });
+const poll = async (pairing: { pairId: string; secret: string }, c: Call = {}) => await call("pair/poll", { body: { pairId: pairing.pairId, secret: pairing.secret }, ...c });
 
 const anna = await account("Anna", true),
   ben = await account("Ben", true),
@@ -77,18 +87,18 @@ const anna = await account("Anna", true),
 const wid = await createWorkspace(anna.id, "Office");
 const sid = (await bootstrap(anna, wid)).spaces[0].id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "viewer");
-const page = async (title: string) => ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })) as { id: string }).id;
+const page = async (title: string) => createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })).id;
 const news = await page("News");
 const sales = await page("Sales");
 const pairFields = { name: "Lobby", kind: "wall", workspaceId: wid, roomId: null, zone: "Europe/Berlin" };
-async function paired(extra: Record<string, unknown> = {}, dev: Record<string, unknown> = {}) {
+async function paired(extra: JsonMembers = {}, dev: JsonMembers = {}) {
   const asked = (await ask(dev)).body;
   const { paired: displayId } = await act(anna, { action: "pair", code: asked.code, ...pairFields, ...extra });
-  const answer = (await poll(asked)).body;
-  return { id: displayId as string, token: answer.token as string, asked };
+  const { token }: { token: string } = (await poll(asked)).body;
+  return { id: displayId, token, asked };
 }
-const item = (pageId: string, extra: Record<string, unknown> = {}) => ({ type: "page", config: { pageId }, seconds: null, slot: "", ...extra });
-const content = (displayId: string, items: object[], schedule: object = { power: [], slots: [] }, rotateSeconds = 30) => ({ action: "content", id: displayId, items, schedule, rotateSeconds });
+const item = (pageId: string, extra: JsonMembers = {}) => ({ type: "page", config: { pageId }, seconds: null, slot: "", ...extra });
+const content = (displayId: string, items: JsonMembers[], schedule: JsonMembers = { power: [], slots: [] }, rotateSeconds = 30) => ({ action: "content", id: displayId, items, schedule, rotateSeconds });
 after(() => forgetDisplayRenders());
 
 test("displays are off until an administrator switches them on", async () => {
@@ -135,7 +145,7 @@ test("pairing: a code, an administrator, the token until it is used once", async
   const late = await poll(p);
   assert.equal(late.status, 410);
   assert.equal(late.body.code, "expired");
-  assert.equal(await one("SELECT 1 FROM display_pairs WHERE display_id=?", view.paired as string), undefined, "the sealed token is gone");
+  assert.equal(await one("SELECT 1 FROM display_pairs WHERE display_id=?", view.paired), undefined, "the sealed token is gone");
 });
 
 test("a code: wrong secret, used twice, declined, expired, unknown", async () => {
@@ -201,7 +211,8 @@ test("the token opens nothing but the displays' routes, and no other token opens
   assert.equal(await identityFromApiToken(authorization), null);
   assert.equal(await identityFromDeviceToken(authorization), null);
   assert.equal(await watchCaller(authorization), null);
-  assert.equal(await identityFromRequest(new Request(`${ORIGIN}/api/bootstrap`, { headers: { Authorization: authorization } })).catch(() => null), null);
+  const elsewhere = new Request(`${ORIGIN}/api/bootstrap`, { headers: { Authorization: authorization } });
+  assert.equal(await status(async () => assert.equal(await identityFromRequest(elsewhere), null, "signed in")), 200);
   for (const token of ["fp_".padEnd(46, "a"), "fpd_".padEnd(47, "a"), "fpw_".padEnd(47, "a"), "fpt_".padEnd(47, "a"), "fpt_short"]) {
     const refused = await call("state", { token });
     assert.equal(refused.status, 401, token);
@@ -234,7 +245,7 @@ test("the state: the contract's shape, an ETag, and only what an administrator a
   const full = await call("state", { token: d.token, headers: { "If-None-Match": etag } });
   assert.equal(full.status, 200);
   assert.deepEqual(full.body.playlist.items.map((i: any) => [i.type, i.title, i.seconds]), [["page", "News", 45], ["page", "Sales", null]]);
-  assert.ok(full.body.playlist.items.every((i: any) => typeof i.rev === "string" && i.rev));
+  assert.ok(full.body.playlist.items.every((i: any) => /^\S+$/.test(i.rev)));
 
   const shown = await call(`content/${stored.items[0].id}`, { token: d.token });
   assert.deepEqual([shown.status, shown.body.type, shown.body.title, shown.body.rev], [200, "page", "News", full.body.playlist.items[0].rev]);
@@ -441,13 +452,11 @@ test("events: an edited page and a lost right are noticed without anybody tellin
   forgetDisplayRenders();
   t.mock.timers.tick(20_000);
   assert.equal(await read(), ": ping\n\n");
-  // The first look is over once its ping is out.
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  // The first look is over once its ping is out, the second with its state.
   t.mock.timers.tick(20_000);
   assert.equal(await read(), ": ping\n\n");
   assert.match(await read(), new RegExp(`^event: content\\ndata: {"id":"${stored.id}","rev":"[^"]+"}\\n\\n$`));
   assert.equal(await read(), "event: state\ndata: {}\n\n");
-  await new Promise((resolve) => setTimeout(resolve, 50));
   await saveInstanceSettings({ displays: false });
   t.mock.timers.tick(20_000);
   assert.equal((await reader.read()).done, true, "switched off: the stream ends");

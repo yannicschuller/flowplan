@@ -64,7 +64,7 @@
       "default": true,
       "modules": {
         "calls": "calls and the server side of scheduled meetings, which is built on calls: the meetings (meetings.ts), their guests and guest links (guests.ts, guest-call.ts, call-guest-link.ts, tokens.ts), the call context \"meeting\" (call-context.ts), the iCalendar invitations (ics.ts), the live signal of the meeting lists (live.ts) and what the meetings' interface shares with the server, pure: the limits of a meeting and its address #meeting/<id> (meeting-rules.ts); rights.ts, extras.ts and recording.ts load those with import() on first use",
-        "scheduling": "what is left of scheduling above calls: the meeting commands (commands.ts), free/busy (freebusy.ts), polls (poll.ts), the public answer links (public.ts), the reminders (reminders.ts) and the meeting UI (ui/); imports calls and the people picker of chat, no feature imports it (notifications/page-reminders.ts loads its reminders: an upward edge)"
+        "scheduling": "what is left of scheduling above calls: the meeting commands (commands.ts), free/busy (freebusy.ts), polls (poll.ts), the public answer links (public.ts), the reminders (reminders.ts) and the meeting UI (ui/); imports calls and the people picker of chat, only displays (the page that shares a screen) imports it (notifications/page-reminders.ts loads its reminders: an upward edge)"
       }
     },
     {

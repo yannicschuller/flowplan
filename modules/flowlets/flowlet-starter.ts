@@ -12,7 +12,7 @@ export function starterFiles(name: string): Map<string, Buffer> {
     grants: ["records.read", "records.subscribe"],
     size: { height: 220, maxHeight: 800 },
   };
-  const files: Record<string, string> = {
+  const files = {
     "flowplan-plugin.json": JSON.stringify(manifest, null, 2) + "\n",
     "index.html": `<!doctype html>
 <html>

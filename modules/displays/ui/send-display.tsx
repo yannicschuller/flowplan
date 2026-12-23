@@ -3,13 +3,16 @@
 // that is on, the person's own displays, and where the call is already. One
 // click books the room and the display joins by itself; loaded when opened
 // (modules/calls/ui/call-panel.tsx).
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Door, Monitor } from "@phosphor-icons/react";
 import type { SendTargets } from "@/modules/displays/send";
 import { clockOptions } from "@/modules/ui/clock";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { errorText } from "@/modules/platform/error-message";
 import { api, Modal, reportError } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { hint } from "@/modules/calls/ui/call-parts";
 import type { CallSession, SessionView } from "@/modules/calls/ui/call-session";
 import "@/modules/displays/ui/present-remote.css";
 
@@ -19,36 +22,34 @@ export default function SendDisplay({ view, session, onClose }: { view: SessionV
   const [list, setList] = useState<SendTargets | null>(null),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
-  const load = useCallback(async () => {
-    if (!call) return onClose();
-    try {
-      setList(await api<SendTargets>(`/api/displays/send?call=${encodeURIComponent(call)}&client=${encodeURIComponent(session.client)}`));
-    } catch (e) {
-      reportError(e);
-      onClose();
-    }
-  }, [call, session.client, onClose]);
   // Read again when a display comes into the call or leaves it.
   const there = (view.call?.people ?? [])
     .filter((p) => p.kind)
     .map((p) => p.id)
     .join();
-  useEffect(() => void load(), [load, there]);
-  const run = async (id: string, path: string, more: Record<string, unknown> = {}) => {
+  const load = useCallback(async (): Promise<SendTargets | null> => (call ? await api<SendTargets>(`/api/displays/send?call=${encodeURIComponent(call)}&client=${encodeURIComponent(session.client)}`) : null), [call, session.client]);
+  const show = (found: SendTargets | null) => (found ? setList(found) : onClose());
+  const failed = (e: Error) => {
+    reportError(e);
+    onClose();
+  };
+  const look = useCallback(async () => ({ there, found: await load() }), [load, there]);
+  useAbortableTask(look, { onSuccess: ({ found }) => show(found), onError: failed });
+  const run = async (id: string, path: string, more: { display?: string } = {}) => {
     setBusy(id);
     setError("");
     try {
       await api(`/api/displays/${path}`, { call, client: session.client, ...more });
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorText(e));
     }
-    await load();
+    await load().then(show, failed);
     setBusy("");
   };
   const time = (at: number) => new Date(at).toLocaleTimeString(LOCALE_TAG, clockOptions({ timeStyle: "short" }));
   const target = (id: string, name: string, room: boolean, details: (string | null | false)[]) => (
     <li key={id}>
-      <button type="button" onClick={() => void run(id, "send", { display: id })} disabled={!!busy}>
+      <button type="button" onClick={() => run(id, "send", { display: id })} disabled={!!busy}>
         {room ? <Door size={20} aria-hidden="true" /> : <Monitor size={20} aria-hidden="true" />}
         <span>
           <strong>{name}</strong>
@@ -60,7 +61,7 @@ export default function SendDisplay({ view, session, onClose }: { view: SessionV
   return (
     <Modal open onClose={onClose} title={t("An Display senden", "Send to a display")} className="present-dialog send-display">
       {error && (
-        <p className="call-hint warn" role="alert">
+        <p className={hint("warn")} role="alert">
           {error}
         </p>
       )}
@@ -80,7 +81,7 @@ export default function SendDisplay({ view, session, onClose }: { view: SessionV
                       <small>{[s.joined ? t("Im Anruf", "In the call") : t("Kommt gleich dazu …", "Joining in a moment …"), s.by && t(`gesendet von ${s.by}`, `sent by ${s.by}`)].filter(Boolean).join(" · ")}</small>
                     </span>
                     {s.mayEnd && (
-                      <button type="button" className="button compact" aria-label={t(`${s.name} aus dem Anruf nehmen`, `Take ${s.name} out of the call`)} onClick={() => void run(s.id, `send/${s.id}/end`)} disabled={!!busy}>
+                      <button type="button" className="button compact" aria-label={t(`${s.name} aus dem Anruf nehmen`, `Take ${s.name} out of the call`)} onClick={() => run(s.id, `send/${s.id}/end`)} disabled={!!busy}>
                         {t("Beenden", "End||stop showing")}
                       </button>
                     )}

@@ -71,7 +71,7 @@ export function useUnmountOnClose(open: boolean): RefObject<{ unmount: () => voi
 // opened a menu).
 let usingKeyboard = false;
 let pressAt = 0;
-if (typeof window !== "undefined") {
+if (typeof document !== "undefined") {
   document.addEventListener("keydown", () => { usingKeyboard = true; }, true);
   // On the window: before Base UI's outside-press listeners on the document.
   window.addEventListener(

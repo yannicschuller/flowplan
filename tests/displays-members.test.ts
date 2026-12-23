@@ -8,7 +8,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { Identity } from "../modules/shared/types";
-import type { AdminDisplay, AdminDisplays } from "../modules/displays/admin";
+import type { AdminDisplay } from "../modules/displays/admin";
+import type { JsonMembers } from "../modules/shared/json-value";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-own-displays-"));
 process.env.APP_URL = "http://localhost:3000";
@@ -30,14 +32,12 @@ const displayRoute = await import("../app/api/display/[...path]/handler");
 const peopleRoute = await import("../app/api/displays/[[...path]]/handler");
 
 const ORIGIN = "http://localhost:3000";
-type Json = Record<string, any>;
-type Route = Record<string, (r: Request, ctx: unknown) => Promise<Response>>;
 let address = 1;
-async function tv(path: string, c: { token?: string; body?: unknown } = {}) {
-  const method = c.body === undefined ? "GET" : "POST";
-  const headers: Record<string, string> = { "Accept-Language": "en", "X-Forwarded-For": `198.51.100.${(address++ % 250) + 1}`, ...(c.token ? { Authorization: `Bearer ${c.token}` } : {}) };
-  const res = await (displayRoute as unknown as Route)[method](new Request(`${ORIGIN}/api/display/${path}`, { method, headers, ...(c.body === undefined ? {} : { body: JSON.stringify(c.body) }) }), { params: Promise.resolve({ path: path.split("/") }) });
-  return { status: res.status, body: (await res.json()) as Json };
+async function tv(path: string, c: { token?: string; body?: JsonMembers } = {}) {
+  const method = c.body ? "POST" : "GET";
+  const headers = new Headers({ "Accept-Language": "en", "X-Forwarded-For": `198.51.100.${(address++ % 250) + 1}`, ...(!!c.token && { Authorization: `Bearer ${c.token}` }) });
+  const res = await displayRoute[method](new Request(`${ORIGIN}/api/display/${path}`, { method, headers, ...(c.body && { body: JSON.stringify(c.body) }) }), { params: Promise.resolve({ path: path.split("/") }) });
+  return { status: res.status, body: await res.json() };
 }
 type Person = Identity & { cookie: string };
 async function signIn(user: Identity): Promise<Person> {
@@ -47,16 +47,17 @@ async function signIn(user: Identity): Promise<Person> {
 async function account(name: string, isAdmin = false) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return await signIn({ id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity);
+  return await signIn({ id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" });
 }
 // Through the route, as the browser asks.
-async function own(who: { cookie?: string }, body?: Json, headers: Record<string, string> = {}) {
+async function own(who: { cookie?: string }, body?: JsonMembers, headers: Record<string, string> = {}) {
   const method = body ? "POST" : "GET";
-  const req = new Request(`${ORIGIN}/api/displays`, { method, headers: { "Accept-Language": "en", Origin: ORIGIN, ...(who.cookie ? { Cookie: who.cookie } : {}), ...headers }, ...(body ? { body: JSON.stringify(body) } : {}) });
-  const res = await (peopleRoute as unknown as Route)[method](req, { params: Promise.resolve({}) });
-  return { status: res.status, body: (await res.json()) as AdminDisplays & Json };
+  const req = new Request(`${ORIGIN}/api/displays`, { method, headers: { "Accept-Language": "en", Origin: ORIGIN, ...(!!who.cookie && { Cookie: who.cookie }), ...headers }, ...(body && { body: JSON.stringify(body) }) });
+  const res = await peopleRoute[method](req, { params: Promise.resolve({}) });
+  return { status: res.status, body: await res.json() };
 }
-const admin = async (user: Identity, body: Json) => (await displayAdminAction(user, null, body)) as AdminDisplays & Json;
+// The answer as the browser reads it.
+const admin = async (user: Identity, body: JsonMembers) => JSON.parse(JSON.stringify(await displayAdminAction(user, null, body)));
 
 const anna = await account("Anna", true),
   ben = await account("Ben"),
@@ -69,9 +70,9 @@ await join_(ben);
 await join_(cleo);
 await join_(gus, "viewer");
 await run("INSERT INTO workspace_guests(workspace_id,user_id) VALUES(?,?)", wid, gus.id);
-const page = async (title: string) => ((await command(anna, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })) as { id: string }).id;
+const page = async (title: string) => createdResult(await command(anna, { action: "page.create", workspaceId: wid, spaceId: sid, title, kind: "document" })).id;
 const closedSpace = async (name: string) => {
-  const space = (await command(anna, { action: "space.create", workspaceId: wid, name })) as { id: string };
+  const space = createdResult(await command(anna, { action: "space.create", workspaceId: wid, name }));
   await run("UPDATE spaces SET visibility='private',owner_id=? WHERE id=?", anna.id, space.id);
   return space;
 };
@@ -84,20 +85,21 @@ const code = async (deviceId: string = randomUUID()) => {
   return asked.body;
 };
 const fields = { name: "Living room", kind: "wall", workspaceId: wid, roomId: null, zone: "Europe/Berlin" };
-async function paired(who: Person, extra: Json = {}, deviceId?: string) {
+async function paired(who: Person, extra: JsonMembers = {}, deviceId?: string) {
   const asked = await code(deviceId);
   const answer = await own(who, { action: "pair", code: asked.code, ...fields, ...extra });
   assert.equal(answer.status, 200, answer.body.error);
-  const { token } = (await tv("pair/poll", { body: { pairId: asked.pairId, secret: asked.secret } })).body;
-  return { id: answer.body.paired as string, token: token as string };
+  const { token }: { token: string } = (await tv("pair/poll", { body: { pairId: asked.pairId, secret: asked.secret } })).body;
+  const displayId: string = answer.body.paired;
+  return { id: displayId, token };
 }
-const item = (pageId: string, extra: Json = {}) => ({ type: "page", config: { pageId }, seconds: null, slot: "", ...extra });
+const item = (pageId: string, extra: JsonMembers = {}) => ({ type: "page", config: { pageId }, seconds: null, slot: "", ...extra });
 const greeting = { type: "welcome", config: { headline: "Hello family", guests: [], text: "" }, seconds: null, slot: "" };
-const content = (displayId: string, items: Json[]) => ({ action: "content", id: displayId, items, schedule: { power: [], slots: [] }, rotateSeconds: 30 });
-const save = (d: AdminDisplay, extra: Json = {}) => ({ action: "save", id: d.id, name: d.name, kind: d.kind, roomId: null, appearance: d.appearance, lang: d.lang, zone: d.zone, screenShare: d.screenShare, present: d.present, ...extra });
+const content = (displayId: string, items: JsonMembers[]) => ({ action: "content", id: displayId, items, schedule: { power: [], slots: [] }, rotateSeconds: 30 });
+const save = (d: AdminDisplay, extra: JsonMembers = {}) => ({ action: "save", id: d.id, name: d.name, kind: d.kind, roomId: null, appearance: d.appearance, lang: d.lang, zone: d.zone, screenShare: d.screenShare, present: d.present, ...extra });
 const titles = async (token: string) => {
   forgetDisplayRenders();
-  return ((await tv("state", { token })).body.playlist.items as { title: string }[]).map((i) => i.title);
+  return (await tv("state", { token })).body.playlist.items.map((i: { title: string }) => i.title);
 };
 beforeEach(async () => {
   await saveInstanceSettings({ displays: true, memberDisplays: true });
@@ -108,9 +110,9 @@ after(() => forgetDisplayRenders());
 test("a member pairs a display, fills it, sends it a message, renames and removes it", async () => {
   const d = await paired(ben);
   const mine = (await own(ben)).body;
-  assert.deepEqual([mine.own, mine.pairing, mine.rooms, mine.workspaces.map((w) => w.name)], [true, true, [], ["Office"]]);
+  assert.deepEqual([mine.own, mine.pairing, mine.rooms, mine.workspaces.map((w: JsonMembers) => w.name)], [true, true, [], ["Office"]]);
   assert.equal(mine.displays[0].owner?.name, "Ben");
-  assert.deepEqual((await own(ben, { action: "targets", workspaceId: wid, type: "page", query: "new" })).body.targets.map((x: Json) => x.title), ["News"]);
+  assert.deepEqual((await own(ben, { action: "targets", workspaceId: wid, type: "page", query: "new" })).body.targets.map((x: JsonMembers) => x.title), ["News"]);
   assert.equal((await own(ben, content(d.id, [item(news), greeting]))).status, 200);
   assert.deepEqual(await titles(d.token), ["News", "Hello family"]);
   assert.equal((await own(ben, save(mine.displays[0], { name: "Kitchen", appearance: "light" }))).body.displays[0].name, "Kitchen");
@@ -140,7 +142,7 @@ test("refused: nobody signed in, an API token, a demo account, a foreign origin,
   // A guest here who is a member somewhere else pairs only there.
   const home = await createWorkspace(gus.id, "Home");
   assert.equal((await own(gus, pair)).status, 403);
-  assert.deepEqual((await own(gus)).body.workspaces.map((w) => w.name), ["Home"]);
+  assert.deepEqual((await own(gus)).body.workspaces.map((w: JsonMembers) => w.name), ["Home"]);
   assert.equal((await own(ben, { ...pair, workspaceId: home })).status, 403);
   assert.equal((await own(gus, { ...pair, workspaceId: home })).status, 200);
   assert.deepEqual([await ownDisplays(ben), await ownDisplays({ ...ben, apiScope: "read" }), await ownDisplays({ ...ben, demo: true })], [true, false, false]);
@@ -316,21 +318,21 @@ test("the QR code leads administrators to the instance, everybody else to their 
 test("a member presents on their own display without an administrator opening it, nobody else does", async () => {
   await saveInstanceSettings({ displays: true, memberDisplays: true });
   const doc = await page("Talk");
-  const ask = async (who: { cookie: string }, path: string, body?: Json) => {
+  const ask = async (who: { cookie: string }, path: string, body?: JsonMembers) => {
     const method = body ? "POST" : "GET";
-    const req = new Request(`${ORIGIN}/api/displays/${path}`, { method, headers: { "Accept-Language": "en", Origin: ORIGIN, Cookie: who.cookie }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    const res = await (peopleRoute as unknown as Route)[method](req, { params: Promise.resolve({ path: path.split("?")[0].split("/") }) });
-    return { status: res.status, body: (await res.json()) as Json };
+    const req = new Request(`${ORIGIN}/api/displays/${path}`, { method, headers: { "Accept-Language": "en", Origin: ORIGIN, Cookie: who.cookie }, ...(body && { body: JSON.stringify(body) }) });
+    const res = await peopleRoute[method](req, { params: Promise.resolve({ path: path.split("?")[0].split("/") }) });
+    return { status: res.status, body: await res.json() };
   };
-  const offered = async (who: Identity) => ((await bootstrap(who, wid)) as Json).instance.presentDisplays;
+  const offered = async (who: Identity) => (await bootstrap(who, wid)).instance.presentDisplays;
   await run("DELETE FROM displays");
   assert.equal(await offered(ben), undefined);
   const pairing = (await tv("pair", { body: { deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.6.0", osVersion: "19.1", lang: "en" } })).body;
-  const mine = (await own(ben, { action: "pair", code: pairing.code, name: "Living room", kind: "wall", workspaceId: wid, roomId: null, zone: "Europe/Berlin" })).body.paired as string;
+  const mine: string = (await own(ben, { action: "pair", code: pairing.code, name: "Living room", kind: "wall", workspaceId: wid, roomId: null, zone: "Europe/Berlin" })).body.paired;
   const { token } = (await tv("pair/poll", { body: { pairId: pairing.pairId, secret: pairing.secret } })).body;
   assert.equal((await tv("state", { token })).status, 200);
   assert.equal(await offered(ben), true);
-  assert.deepEqual((await ask(ben, `present?page=${doc}`)).body.displays.map((d: Json) => d.id), [mine]);
+  assert.deepEqual((await ask(ben, `present?page=${doc}`)).body.displays.map((d: JsonMembers) => d.id), [mine]);
   const started = await ask(ben, "present", { displayId: mine, pageId: doc });
   assert.equal(started.status, 200);
   assert.equal((await tv("state", { token })).body.present.title, "Talk");

@@ -4,6 +4,7 @@
 // tvOS app is built against the same contract.
 import type { Locale } from "@/modules/i18n/i18n";
 import type { Identity } from "@/modules/shared/types";
+import type { GuestQr, RoomPlanEntry } from "@/modules/rooms/types";
 
 export type DisplayItemType = "dashboard" | "board" | "calendar" | "announcements" | "roomPlan" | "welcome" | "qr" | "page" | "picture";
 
@@ -76,7 +77,7 @@ export type Tile = { id: string; size: "small" | "medium" | "large" | "full"; ti
 export type BoardBody = { columns: BoardColumn[] };
 export type CalendarBody = { from: string; days: number; events: CalendarEvent[] };
 export type Announcement = { id: string; title: string; blocks: Block[]; imageUrl?: string; author?: string; at: number };
-export type RoomPlanEntry = { id: string; name: string; capacity: number | null; status: RoomStatus; statusUntil: number | null; label?: string };
+
 export type DisplayBodies = {
   dashboard: { tiles: Tile[] };
   board: BoardBody;
@@ -96,31 +97,5 @@ export type MediaWidth = 480 | 960 | 1920 | 3840;
 
 // ---- §4 Room ----
 
-export type RoomStatus = "free" | "busy" | "checkin";
-export type GuestQr = { id: string; title: string; text: string; qr: string };
-export type Booking = {
-  id: string;
-  start: number;
-  end: number;
-  private: boolean;
-  // Absent for a private booking.
-  title?: string;
-  organizer?: string;
-  checkin: { required: boolean; done: boolean; by: number } | null;
-  join: { kind: "flowplan" | "external"; available: boolean; reason?: "not_started" | "no_media_server" | "listeners_only" } | null;
-  canEnd: boolean;
-  canExtend: number[];
-};
-export type Room = {
-  id: string;
-  name: string;
-  capacity: number | null;
-  equipment: string[];
-  status: RoomStatus;
-  statusUntil: number | null;
-  current: Booking | null;
-  next: Booking[];
-  book: { minutes: number[]; maxMinutes: number };
-  guestQr: GuestQr[];
-  source: "flowplan" | "external";
-};
+// The rooms' own shapes (modules/rooms/types.ts): the displays are built on them.
+export type { RoomBooking as Booking, GuestQr, Room, RoomPlanEntry, RoomStatus } from "@/modules/rooms/types";

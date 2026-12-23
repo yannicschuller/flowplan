@@ -10,10 +10,12 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
-import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
+import { tcpAddress } from "./helpers/tcp-address";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-room-calendars-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -50,18 +52,19 @@ const event = (uid: string, start: number, end: number, ...more: string[]) => [`
 
 async function user(name: string, admin = false): Promise<Identity> {
   const uid = id();
-  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.com`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as unknown as Identity;
+  await run("INSERT INTO users(id,subject,name,email,locale) VALUES(?,?,?,?,'de')", uid, uid, name, `${name.toLowerCase()}@example.com`);
+  return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
 const anna = await user("Anna", true),
   ben = await user("Ben");
 const wid = await createWorkspace(anna.id, "Team");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
+const act = async (who: Identity, body: JsonMembers): Promise<any> => await command(who, body);
 await act(anna, { action: "workspace.modules", workspaceId: wid, turnOn: ["scheduling", "calls"] });
-const plan = async (who: Identity, start: number, minutes: number, extra: Record<string, unknown> = {}) =>
-  ({ meeting: (await act(who, { action: "scheduling.create", workspaceId: wid, title: "Sprint planning", start: local(start), timeZone: ZONE, duration: minutes, ...extra })) as { id: string } });
-async function room(over: Record<string, unknown> = {}) {
+const madeId = z.object({ id: z.string() });
+const plan = async (who: Identity, start: number, minutes: number, extra: JsonMembers = {}) =>
+  ({ meeting: madeId.parse(await act(who, { action: "scheduling.create", workspaceId: wid, title: "Sprint planning", start: local(start), timeZone: ZONE, duration: minutes, ...extra })) });
+async function room(over: JsonMembers = {}) {
   const name = `Room ${id().slice(0, 6)}`;
   const answer = await changeRooms(anna, { action: "create", room: { name, capacity: 8, timeZone: ZONE, ...over } });
   return answer.rooms.find((r) => r.name === name)!.id;
@@ -76,7 +79,7 @@ const busy = async (roomId: string, from: number, to: number) => {
   const r = (await roomDay(anna, { workspaceId: wid, from, to })).rooms.find((x) => x.id === roomId)!;
   return r.busy.map((b) => [(b.start - from) / MIN, (b.end - from) / MIN]);
 };
-const notices = async (who: Identity) => (await all<{ params: string }>("SELECT params FROM notifications WHERE user_id=? AND subtype='room_released' ORDER BY created_at,seq", who.id)).map((n) => JSON.parse(n.params) as Record<string, string>);
+const notices = async (who: Identity) => (await all<{ params: string }>("SELECT params FROM notifications WHERE user_id=? AND subtype='room_released' ORDER BY created_at,seq", who.id)).map((n): Record<string, string> => JSON.parse(n.params));
 const display = { displayId: "d1", displayName: "Door" };
 // The next poll, whatever the pause.
 const again = async (roomId: string, now?: number) => {
@@ -90,11 +93,14 @@ let asked = 0;
 const web = createServer((req, res) => {
   asked++;
   const f = feeds.get((req.url || "").split("?")[0]);
-  if (!f) return void res.writeHead(404).end();
-  res.writeHead(f.status ?? 200, { "content-type": "text/calendar", ...(f.location ? { location: f.location } : {}) }).end(f.body ?? "");
+  if (!f) {
+    res.writeHead(404).end();
+    return;
+  }
+  res.writeHead(f.status ?? 200, { "content-type": "text/calendar", ...(!!f.location && { location: f.location }) }).end(f.body ?? "");
 });
 await new Promise<void>((r) => web.listen(0, "127.0.0.1", r));
-const webOrigin = `http://127.0.0.1:${(web.address() as AddressInfo).port}`;
+const webOrigin = `http://127.0.0.1:${tcpAddress(web.address()).port}`;
 const username = `room${randomBytes(3).toString("hex")}`;
 const password = randomBytes(18).toString("base64url");
 const mock = new CalDavMock(username, password);
@@ -104,10 +110,13 @@ after(async () => {
   await new Promise((r) => web.close(r));
 });
 const logged: string[] = [];
-console.error = (...args: unknown[]) => void (logged.push(args.map(String).join(" ")), process.env.SHOW_ERRORS && console.log(...args));
+console.error = (...args) => {
+  logged.push(args.map(String).join(" "));
+  if (process.env.SHOW_ERRORS) console.log(...args);
+};
 
 let feedCount = 0;
-async function feedRoom(body: string, options: Record<string, unknown> = {}, over: Record<string, unknown> = {}) {
+async function feedRoom(body: string, options: JsonMembers = {}, over: JsonMembers = {}) {
   const path = `/feed${++feedCount}.ics`;
   feeds.set(path, { body });
   const roomId = await room(over);
@@ -115,7 +124,7 @@ async function feedRoom(body: string, options: Record<string, unknown> = {}, ove
   return { roomId, path };
 }
 let calendars = 0;
-async function davRoom(options: Record<string, unknown> = {}, seed: (calendar: string) => void = () => {}, over: Record<string, unknown> = {}) {
+async function davRoom(options: JsonMembers = {}, seed: (calendar: string) => void = () => {}, over: JsonMembers = {}) {
   const calendar = `room${++calendars}`;
   mock.addCalendar(calendar, { name: `Raum ${calendars}` });
   seed(calendar);
@@ -272,7 +281,7 @@ test("a calendar that fails: its last times stay, the pauses grow, it is said", 
   const { roomId, path } = await feedRoom(ics(event("a", T, T + HOUR)));
   const held = async () => await busy(roomId, T, T + 2 * HOUR);
   const start = Date.now();
-  const fails: [Record<string, unknown>, string][] = [
+  const fails: [{ status?: number; body?: string }, string][] = [
     [{ status: 500 }, "unreachable"],
     [{ status: 404 }, "gone"],
     [{ status: 403 }, "forbidden"],
@@ -342,12 +351,12 @@ test("refused addresses: internal ones, redirects to them, other schemes; only a
   feeds.set("/there.ics", { body: ics() });
   await connect(`${webOrigin}/hop.ics`);
   await assert.rejects(connect(`${webOrigin}/there.ics`, ben), refused(403));
-  await assert.rejects(connect(`${webOrigin}/there.ics`, { ...anna, apiScope: "write" } as Identity), refused(403));
+  await assert.rejects(connect(`${webOrigin}/there.ics`, { ...anna, apiScope: "write" }), refused(403));
   await assert.rejects(changeRoomCalendar(anna, { action: "disconnect", room: id() }), refused(404));
 });
 
 test("CalDAV: find the calendars, wrong credentials, read only", async () => {
-  const found = (await changeRoomCalendar(anna, { action: "test", kind: "caldav", url: mock.origin, username, password })) as { calendars: { name: string; writable: boolean }[] };
+  const found = z.object({ calendars: z.array(z.object({ name: z.string(), writable: z.boolean() })) }).parse(await changeRoomCalendar(anna, { action: "test", kind: "caldav", url: mock.origin, username, password }));
   assert.deepEqual(found.calendars.slice(0, 2).map((c) => [c.name, c.writable]), [["Arbeit", true], ["Geteilt (nur lesen)", false]]);
   await assert.rejects(changeRoomCalendar(anna, { action: "test", kind: "caldav", url: mock.origin, username, password: "wrong" }), refused(409, /abgelehnt/));
   const roomId = await room();

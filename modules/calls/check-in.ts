@@ -3,6 +3,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { one } from "@/modules/platform/db";
 import { requireRow } from "@/modules/record-access/require-row";
 import { requireMeeting } from "@/modules/calls/meetings";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { Identity } from "@/modules/shared/types";
 import { roomAction } from "@/modules/rooms/state";
 import type { BookingRow, SlotRow } from "@/modules/rooms/store";
@@ -10,7 +11,7 @@ import type { BookingRow, SlotRow } from "@/modules/rooms/store";
 // Checking in without a display: at a meeting whoever takes part, at a record
 // the organizer and whoever may change it. The meeting page and the record
 // offer it.
-export async function checkIn(user: Identity, input: unknown, now = Date.now()) {
+export async function checkIn(user: Identity, input: JsonValue, now = Date.now()) {
   const { id } = z.object({ id: z.uuid() }).parse(input);
   const slot = await one<SlotRow>("SELECT * FROM room_slots WHERE id=?", id);
   const booking = slot && (await one<BookingRow>("SELECT * FROM room_bookings WHERE id=?", slot.booking_id));

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
@@ -51,7 +52,7 @@ async function start(page: Page) {
   await page.context().addCookies([{ name: "flowplan_session", value: account(), url: origin, httpOnly: true, sameSite: "Lax" }]);
   const response = await page.request.post("/api/command", { headers: { origin }, data: { action: "workspace.create", name: `Flowlets ${Date.now()}` } });
   expect(response.ok()).toBe(true);
-  const { id } = (await response.json()) as { id: string };
+  const { id } = z.object({ id: z.string() }).parse(await response.json());
   // The one the app opens.
   await page.request.get(`/api/bootstrap?workspace=${id}`);
   return id;
@@ -59,16 +60,15 @@ async function start(page: Page) {
 const upload = async (page: Page, workspaceId: string, version: string, flowletId?: string) => {
   const response = await page.request.post("/api/flowlets", {
     headers: { origin },
-    multipart: { workspaceId, ...(flowletId ? { flowletId } : {}), file: { name: "flowlet.zip", mimeType: "application/zip", buffer: await example(version) } },
+    multipart: { workspaceId, ...(!!flowletId && { flowletId }), file: { name: "flowlet.zip", mimeType: "application/zip", buffer: await example(version) } },
   });
   expect(response.ok()).toBe(true);
-  return (await response.json()) as { id: string; hash: string };
+  return z.object({ id: z.string(), hash: z.string() }).parse(await response.json());
 };
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
 test("importing a Flowlet: refused without a trusted signature; a signed update says what is new", async ({ page }) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await start(page);
@@ -99,8 +99,8 @@ test("importing a Flowlet: refused without a trusted signature; a signed update 
   await expect(dialog).toHaveCount(0);
 
   // A signed update: the answer of a server that trusts the key.
-  const boot = await (await page.request.get("/api/bootstrap")).json();
-  const all = Object.fromEntries((boot.workspaces as { id: string }[]).map((w) => [w.id, { state: "update", installed: "1.0.0", wider: ["network:https://api.example.org"], may: true }]));
+  const boot = z.object({ workspaces: z.array(z.object({ id: z.string() })) }).parse(await (await page.request.get("/api/bootstrap")).json());
+  const all = Object.fromEntries(boot.workspaces.map((w) => [w.id, { state: "update", installed: "1.0.0", wider: ["network:https://api.example.org"], may: true }]));
   let imported = 0;
   await page.route("**/api/marketplace/import", async (route) => {
     if (!(route.request().postData() || "").includes('name="preview"')) {
@@ -131,7 +131,6 @@ test("importing a Flowlet: refused without a trusted signature; a signed update 
 
 test("the settings: publisher and update of an installed Flowlet, publishing one's own", async ({ page }) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const workspaceId = await start(page);

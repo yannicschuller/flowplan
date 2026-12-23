@@ -1,22 +1,23 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonMembers, JsonValue } from "../../modules/shared/json-value";
 
 // #1517: the relation picker offers to create the record that is missing –
 // also below partial matches, not once a record has exactly that title –
 // and links it while the person stays in the record they edit. A repeated
 // Enter or a double click makes one record; a refusal keeps the text.
-type Rows = { id: string; cells: Record<string, unknown> }[];
+type Rows = { id: string; cells: JsonMembers }[];
 async function setup(page: Page, tag: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const rows = async (id: string) => (await (await page.request.get(`/api/pages/${id}`)).json()).rows as Rows;
-  const database = async (title: string, fields: unknown[]) => {
-    const id = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" })).id as string;
+  const rows = async (id: string): Promise<Rows> => (await (await page.request.get(`/api/pages/${id}`)).json()).rows;
+  const database = async (title: string, fields: JsonValue[]) => {
+    const { id }: { id: string } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "database" });
     const { database: db } = await (await page.request.get(`/api/pages/${id}`)).json();
     await command({ action: "database.update", pageId: id, version: db.version, fields, views: [{ id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] }] });
     return id;
@@ -27,12 +28,11 @@ async function setup(page: Page, tag: string) {
     { id: "customer", name: "Kunde", type: "relation", relationPage: customers },
   ]);
   await command({ action: "row.create", pageId: customers, cells: { title: "Beispiel-Stiftung" } });
-  const order = (await command({ action: "row.create", pageId: orders, cells: { title: "Kampagne" } })).id as string;
+  const { id: order }: { id: string } = await command({ action: "row.create", pageId: orders, cells: { title: "Kampagne" } });
   return { command, rows, customers, orders, order };
 }
 
 test("a missing record is created in the relation picker and linked", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const tag = `${info.project.name}${Date.now()}`;
@@ -109,7 +109,6 @@ test("a missing record is created in the relation picker and linked", async ({ p
 
 test("a table cell creates and links the missing record too", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Phones show the records as a list.");
-  test.setTimeout(120_000);
   const tag = `zelle${Date.now()}`;
   const { command, rows, customers, orders, order } = await setup(page, tag);
   await page.goto(`/#page=${orders}`);

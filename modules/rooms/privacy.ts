@@ -10,7 +10,7 @@ import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { pageShielded } from "@/modules/workspaces/page-locks";
 import { cellText } from "@/modules/shared/cell-text";
 import { translate, type Locale } from "@/modules/i18n/i18n";
-import type { Field } from "@/modules/shared/types";
+import type { Field, Row } from "@/modules/shared/types";
 import type { BookingRow, SlotRow } from "./store";
 
 type Shown = { title: string; organizer?: string };
@@ -26,7 +26,7 @@ async function hidden(pageIds: (string | null | undefined)[]) {
 export async function shownDetails(b: BookingRow, lang: Locale, slot: Pick<SlotRow, "title" | "organizer"> | null = null): Promise<Shown | null> {
   // From an external calendar: kept only when the administrators let the
   // room show it, never of a private event (modules/rooms/external.ts).
-  if (b.external) return slot?.title ? { title: slot.title, ...(slot.organizer ? { organizer: slot.organizer } : {}) } : null;
+  if (b.external) return slot?.title ? { title: slot.title, ...(!!slot.organizer && { organizer: slot.organizer }) } : null;
   if (!b.show_details || b.display_id) return null;
   let title: string;
   if (b.meeting_id) {
@@ -38,9 +38,10 @@ export async function shownDetails(b: BookingRow, lang: Locale, slot: Pick<SlotR
       ? await one<{ page_id: string; cells: string; access: string | null; fields: string }>("SELECT r.page_id,r.cells,r.access,d.fields FROM rows r JOIN databases d ON d.page_id=r.page_id WHERE r.id=?", b.row_id)
       : undefined;
     if (!r || r.access === "private" || (await hidden([r.page_id]))) return null;
-    const fields = JSON.parse(r.fields) as Field[];
-    title = cellText((JSON.parse(r.cells) as Record<string, unknown>)[fields[0]?.id || "title"]);
+    const fields: Field[] = JSON.parse(r.fields);
+    const cells: Row["cells"] = JSON.parse(r.cells);
+    title = cellText(cells[fields[0]?.id || "title"]);
   }
   const organizer = b.organizer_id ? (await one<{ name: string }>("SELECT name FROM users WHERE id=?", b.organizer_id))?.name : undefined;
-  return { title: title.replace(/\s+/g, " ").trim().slice(0, 200) || translate(lang)("Ohne Titel", "Untitled"), ...(organizer ? { organizer } : {}) };
+  return { title: title.replace(/\s+/g, " ").trim().slice(0, 200) || translate(lang)("Ohne Titel", "Untitled"), ...(!!organizer && { organizer }) };
 }

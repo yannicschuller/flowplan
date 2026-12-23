@@ -1,7 +1,7 @@
 // The event stream (§3), read with fetch: an EventSource hides the comments
 // that are the sign of life, and reconnects without growing pauses. The
 // stream only says "read again"; while it is down main.ts reads by itself.
-import { address } from "./api";
+import { address, report } from "./api";
 
 const SILENCE_MS = 60_000,
   FIRST_MS = 1000,
@@ -41,7 +41,7 @@ export class Events {
     if (!this.wanted) return;
     if (this.control) {
       if (at - this.heard > SILENCE_MS) this.close();
-    } else if (at >= this.again) void this.open();
+    } else if (at >= this.again) this.open().catch(report);
   }
   private async open() {
     const control = (this.control = new AbortController());

@@ -3,11 +3,12 @@
 // writes a slot takes the room's lock first (lockRoom, inside the
 // transaction) and looks at what is held then – SQLite has one writer, on
 // PostgreSQL the advisory lock makes them take turns.
+import { z } from "zod";
 import { all, lockFor, one, run } from "@/modules/platform/db";
 import { afterTransaction } from "@/modules/platform/db-driver/context";
 import { onBus, publish } from "@/modules/platform/cluster/bus";
 import { HttpError } from "@/modules/platform/http-error";
-import type { GuestQr } from "@/modules/displays/types";
+import type { GuestQr } from "./types";
 
 export type RoomRow = {
   id: string;
@@ -138,7 +139,7 @@ export const checkinBy = (room: Pick<RoomRow, "checkin" | "checkin_min">, start:
 // ---- "This room changed" ----
 
 type Listener = (roomId: string) => void;
-const holder = globalThis as unknown as { flowplanRoomLive?: { listeners: Set<Listener>; bus: boolean } };
+const holder: typeof globalThis & { flowplanRoomLive?: { listeners: Set<Listener>; bus: boolean } } = globalThis;
 const live = (holder.flowplanRoomLive ??= { listeners: new Set(), bus: false });
 function tell(roomId: string) {
   for (const listener of live.listeners)
@@ -154,11 +155,14 @@ export function onRoomChange(listener: Listener): () => void {
   if (!live.bus) {
     live.bus = true;
     onBus("rooms", (payload) => {
-      if (typeof payload === "string") tell(payload);
+      const roomId = z.string().safeParse(payload);
+      if (roomId.success) tell(roomId.data);
     });
   }
   live.listeners.add(listener);
-  return () => void live.listeners.delete(listener);
+  return () => {
+    live.listeners.delete(listener);
+  };
 }
 // Of these rooms, those open to the workspace (now: an administrator may
 // close one any time).

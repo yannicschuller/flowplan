@@ -24,4 +24,4 @@ function scopeOf(user: Identity): DisplayScope {
 }
 
 export const memberDisplays = async (user: Identity, now = Date.now()): Promise<AdminDisplays> => await displaysView(scopeOf(user), now);
-export const memberDisplayAction = async (user: Identity, headers: Headers | null, input: unknown, now = Date.now()) => await manageDisplays(scopeOf(user), headers, input, now);
+export const memberDisplayAction = async (user: Identity, headers: Headers | null, input: Parameters<typeof manageDisplays>[2], now = Date.now()) => await manageDisplays(scopeOf(user), headers, input, now);

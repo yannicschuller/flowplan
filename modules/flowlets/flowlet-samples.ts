@@ -3,13 +3,18 @@
 // alone, kept in the browser, never anything real. They answer the queries
 // a Flowlet may send (modules/shared/flowlet-manifest.ts recordQuerySchema) well enough
 // to try it out; the server stays the reference. No server imports.
-import { DEFAULT_PAGE_ROWS, type DataSource, type PropertyType, type RecordQuery } from "@/modules/shared/flowlet-manifest";
+import { z } from "zod";
+import { DEFAULT_PAGE_ROWS, type DataSource, type PropertyType, type RecordQuery, type recordValuesSchema } from "@/modules/shared/flowlet-manifest";
+import { anyNumber } from "@/modules/shared/stored-object";
 
-export type SampleRecord = { id: string; values: Record<string, unknown> };
+type Person = { id: string; name: string };
+type SampleValue = z.infer<typeof recordValuesSchema>[string] | Person[];
+type SampleValues = { [property: string]: SampleValue };
+export type SampleRecord = { id: string; values: SampleValues };
 const COUNT = 8;
 const uuidOf = (source: number, n: number) => `00000000-0000-4000-8000-${String(source).padStart(4, "0")}${String(n).padStart(8, "0")}`;
 
-function sampleValue(type: PropertyType, name: string, n: number, word: string): unknown {
+function sampleValue(type: PropertyType, name: string, n: number, word: string): SampleValue {
   const day = new Date(Date.UTC(2026, 0, 5 + n * 3)).toISOString().slice(0, 10);
   switch (type) {
     case "text":
@@ -30,18 +35,20 @@ function sampleValue(type: PropertyType, name: string, n: number, word: string):
       return [{ id: uuidOf(9, n % 3), name: ["Ada", "Ben", "Chris"][n % 3] }];
   }
 }
-const textOf = (value: unknown): string =>
-  value === null || value === undefined ? "" : Array.isArray(value) ? value.map((v) => (v && typeof v === "object" ? String((v as { name?: unknown }).name ?? "") : String(v))).join(", ") : String(value);
-function compare(a: unknown, b: unknown) {
-  if (typeof a === "number" && typeof b === "number") return a - b;
+const isPerson = (value: string | Person): value is Person => z.util.isObject(value);
+const textOf = (value: SampleValue | undefined): string =>
+  value === null || value === undefined ? "" : Array.isArray(value) ? value.map((v) => (isPerson(v) ? v.name : v)).join(", ") : String(value);
+const isNumber = (value: SampleValue | undefined): value is number => anyNumber.safeParse(value).success;
+function compare(a: SampleValue | undefined, b: SampleValue | undefined) {
+  if (isNumber(a) && isNumber(b)) return a - b;
   return textOf(a).localeCompare(textOf(b), undefined, { numeric: true, sensitivity: "base" });
 }
 type Rule = NonNullable<RecordQuery["filter"]>["rules"][number];
-function matches(value: unknown, rule: Rule): boolean {
+function matches(value: SampleValue | undefined, rule: Rule): boolean {
   const text = textOf(value).toLowerCase(),
     wanted = textOf(rule.value).toLowerCase();
-  const parts = Array.isArray(value) ? value.map((v) => textOf([v]).toLowerCase()) : [text];
-  const order = () => compare(value, typeof value === "number" ? Number(rule.value) : rule.value);
+  const parts = Array.isArray(value) ? value.map((v) => (isPerson(v) ? v.name : v).toLowerCase()) : [text];
+  const order = () => compare(value, isNumber(value) ? Number(rule.value) : rule.value);
   switch (rule.op) {
     case "eq":
       return text === wanted;
@@ -104,7 +111,7 @@ export function sampleRecords(sources: Record<string, DataSource>, word: string)
         next = offset + (query.limit ?? DEFAULT_PAGE_ROWS);
       return { records: structuredClone(rows.slice(offset, next)), total: rows.length, cursor: next < rows.length ? String(next) : null };
     },
-    create(source: string, values: Record<string, unknown>) {
+    create(source: string, values: SampleValues) {
       const table = tableOf(source);
       known(source, Object.keys(values));
       const empty = Object.fromEntries(Object.entries(sources[source].properties).map(([p, spec]) => [p, spec.type === "checkbox" ? false : spec.type === "multiSelect" || spec.type === "person" ? [] : null]));
@@ -112,7 +119,7 @@ export function sampleRecords(sources: Record<string, DataSource>, word: string)
       table.push(record);
       return structuredClone(record);
     },
-    update(source: string, recordId: string, values: Record<string, unknown>) {
+    update(source: string, recordId: string, values: SampleValues) {
       const record = tableOf(source).find((r) => r.id === recordId);
       if (!record) throw new Error("not-found");
       known(source, Object.keys(values));

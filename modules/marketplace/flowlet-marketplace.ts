@@ -24,6 +24,7 @@ import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import { marketplaceConfig } from "./marketplace-config";
 import { readBundle, type Bundle } from "@/modules/flowlets/flowlet-bundle";
 import { isNetworkGrant, networkOrigin, widerGrants } from "@/modules/shared/flowlet-manifest";
+import type { FlowletPreview, InstallState } from "@/modules/flowlets/flowlet-preview";
 import { BLOCKED_KEY, blockedPackages } from "@/modules/flowlets/flowlet-blocked";
 import { SIGNATURE_PROBLEMS, flowletOrigin, verifyFlowlet, type FlowletOrigin } from "@/modules/flowlets/flowlet-signature";
 import {
@@ -49,7 +50,7 @@ type SignedManifest = Parameters<typeof verifyFlowlet>[0];
 // The active version of a Flowlet, for whoever manages it – not one that
 // came from the Marketplace itself (it is somebody else's work). The ZIP is
 // written anew from the version's files, so nothing else travels along.
-export async function flowletForPackage(user: Identity, workspaceId: string, pluginId: unknown) {
+export async function flowletForPackage(user: Identity, workspaceId: string, pluginId: Parameters<typeof requireFlowletRow>[0]) {
   const row = await requireFlowletRow(pluginId);
   if (row.workspace_id !== workspaceId) throw new HttpError(404, "Flowlet nicht gefunden.");
   await requireManager(user, row);
@@ -64,13 +65,14 @@ export async function flowletForPackage(user: Identity, workspaceId: string, plu
 
 // ---- Installing ----
 
-export type InstallState = "new" | "update" | "current" | "older" | "other-publisher" | "blocked";
-const REFUSALS: Partial<Record<InstallState, string>> = {
+export type { InstallState };
+const REFUSALS = {
   current: "Diese Version ist in diesem Arbeitsbereich schon installiert.",
   older: "In diesem Arbeitsbereich ist schon eine neuere Version dieses Flowlets installiert.",
   "other-publisher": "Das installierte Flowlet stammt von jemand anderem. Es wird nicht ersetzt.",
   blocked: "Dieses Flowlet ist von der Administration gesperrt.",
-};
+} satisfies Partial<Record<InstallState, string>>;
+const refused = (state: InstallState): state is keyof typeof REFUSALS => Object.hasOwn(REFUSALS, state);
 async function installedPackage(workspaceId: string, slug: string) {
   const rows = await all<Installed>("SELECT id,active_version,created_by,marketplace FROM plugins WHERE workspace_id=? AND kind='bundle' AND marketplace IS NOT NULL ORDER BY created_at", workspaceId);
   return rows.find((row) => flowletOrigin(row.marketplace)?.slug === slug) ?? null;
@@ -92,7 +94,7 @@ export async function installFlowlet(user: Identity, workspaceId: string, manife
   if (!check.ok) throw new HttpError(403, SIGNATURE_PROBLEMS[check.problem]);
   const { signed, stored } = check;
   const refuse = (state: InstallState) => {
-    if (REFUSALS[state]) throw new HttpError(state === "blocked" ? 403 : 409, REFUSALS[state]);
+    if (refused(state)) throw new HttpError(state === "blocked" ? 403 : 409, REFUSALS[state]);
   };
   refuse(await installState(signed, await installedPackage(workspaceId, signed.slug)));
   // Only what was signed is kept: the files, not the ZIP around them.
@@ -154,15 +156,16 @@ export async function installFlowlet(user: Identity, workspaceId: string, manife
 // What installing would do, per workspace the person belongs to: a new
 // Flowlet or an update, what an update asks for beyond what is approved,
 // and whether they may.
-export async function flowletPreview(user: Identity, manifest: SignedManifest, bundle: Bundle) {
+export async function flowletPreview(user: Identity, manifest: SignedManifest, bundle: Bundle): Promise<FlowletPreview> {
   const check = verifyFlowlet(manifest, bundle.hash);
   const allow = await networkAllowList();
   const on = await flowletsOn();
   const grants = bundle.manifest.grants;
-  const workspaces: Record<string, { state: InstallState; installed: string | null; wider: string[]; may: boolean }> = {};
+  const workspaces: FlowletPreview["workspaces"] = {};
   const memberships = await all<{ workspace_id: string }>("SELECT workspace_id FROM members WHERE user_id=? AND role IN ('owner','editor') ORDER BY workspace_id LIMIT 200", user.id);
-  for (const { workspace_id: wid } of check.ok ? memberships : []) {
-    const installed = await installedPackage(wid, check.ok ? check.signed.slug : "");
+  for (const { workspace_id: wid } of memberships) {
+    if (!check.ok) break;
+    const installed = await installedPackage(wid, check.signed.slug);
     let may = on && (await canCreateFlowlets(user, wid));
     if (may)
       may = await (async () => {
@@ -175,7 +178,7 @@ export async function flowletPreview(user: Identity, manifest: SignedManifest, b
     const before = installed ? await one<{ grants: string }>("SELECT grants FROM plugin_consents WHERE plugin_id=? ORDER BY approved_at DESC LIMIT 1", installed.id) : null;
     const version = installed ? await versionOf(installed.id, installed.active_version) : null;
     workspaces[wid] = {
-      state: await installState((check as { signed: FlowletOrigin }).signed, installed),
+      state: await installState(check.signed, installed),
       installed: version ? z.object({ version: z.string() }).catch({ version: "" }).parse(JSON.parse(version.manifest)).version : null,
       wider: before ? widerGrants(grants, z.array(z.string()).catch([]).parse(JSON.parse(before.grants))) : [],
       may,

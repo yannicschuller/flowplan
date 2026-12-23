@@ -4,17 +4,17 @@ import type { ItemConfig } from "@/modules/displays/store";
 import type { DisplayItemType } from "@/modules/displays/types";
 
 type T = (de: string, en: string) => string;
-export const kindNames = (t: T): Record<AdminDisplay["kind"], string> => ({
+export const kindNames = (t: T) => ({
   wall: t("Anzeige im Büro", "Office screen"),
   room: t("Im Besprechungsraum", "In a meeting room"),
   door: t("An der Tür", "Next to a door"),
-});
-export const platformNames = (t: T): Record<AdminDisplay["platform"], string> => ({
+}) satisfies Record<AdminDisplay["kind"], string>;
+export const platformNames = (t: T) => ({
   tvos: t("Apple TV", "Apple TV"),
   web: t("Browser", "Browser"),
   ipados: t("iPad", "iPad"),
-});
-export const typeNames = (t: T): Record<DisplayItemType, string> => ({
+}) satisfies Record<AdminDisplay["platform"], string>;
+export const typeNames = (t: T) => ({
   dashboard: t("Dashboard", "Dashboard"),
   announcements: t("Ankündigungen", "Announcements"),
   calendar: t("Kalender", "Calendar"),
@@ -24,7 +24,7 @@ export const typeNames = (t: T): Record<DisplayItemType, string> => ({
   roomPlan: t("Raumübersicht", "Room overview"),
   welcome: t("Willkommen", "Welcome"),
   qr: t("QR-Codes", "QR codes"),
-});
+}) satisfies Record<DisplayItemType, string>;
 export function itemName(item: { type: DisplayItemType; title: string | null; config: ItemConfig | null }, names: Record<DisplayItemType, string>, t: T) {
   if (!item.config) return names[item.type];
   if ("headline" in item.config) return item.config.headline || names[item.type];

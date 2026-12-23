@@ -12,7 +12,7 @@
 //   - Emoji: no font of the image has them; left out rather than drawn as
 //     empty boxes (as in the PDF files, modules/import-export/export-typst.ts plainText).
 import { DomUtils, parseDocument } from "htmlparser2";
-import { Element, Text, type ChildNode, type ParentNode } from "domhandler";
+import { Element, isTag, isText, Text, type ChildNode, type ParentNode } from "domhandler";
 import { cssUrlAddress, MAX_INLINE_CSS, replaceCssCalls } from "@/modules/shared/css-calls";
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -20,11 +20,11 @@ type Look = { size: number; bold: boolean; italic: boolean; underline: boolean; 
 type Run = { text: string; look: Look };
 type Line = { runs: Run[]; indent: number };
 
-const PICTOGRAPHS = /[\u{1F000}-\u{1FAFF}\u200D\uFE0F\u{E0020}-\u{E007F}]/gu;
+const PICTOGRAPHS = /[\u{1F000}-\u{1FAFF}\u{E0020}-\u{E007F}]|\u200D|\uFE0F/gu;
 const RASTER = /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/=\s]*$/;
 const isElement = (node: ChildNode): node is Element => node.type === "tag" || node.type === "style" || node.type === "script";
-const num = (value: unknown, fallback = 0) => {
-  const n = parseFloat(String(value ?? ""));
+const num = (value: string | undefined, fallback = 0) => {
+  const n = parseFloat(value ?? "");
   return Number.isFinite(n) ? n : fallback;
 };
 const r = (n: number) => Math.round(n * 100) / 100;
@@ -67,9 +67,9 @@ function clean(node: Element) {
       else node.attribs[name] = safeCss(value);
     }
   }
-  for (const child of [...node.children]) {
-    if (child.type === "text") {
-      (child as Text).data = (child as Text).data.replace(PICTOGRAPHS, "");
+  for (const child of node.children.slice()) {
+    if (isText(child)) {
+      child.data = child.data.replace(PICTOGRAPHS, "");
       continue;
     }
     if (!isElement(child) || DROPPED.has(child.name)) {
@@ -87,7 +87,7 @@ function clean(node: Element) {
       continue;
     }
     if (child.name === "style") {
-      for (const text of child.children) if (text.type === "text") (text as Text).data = safeCss((text as Text).data);
+      for (const text of child.children) if (isText(text)) text.data = safeCss(text.data);
       continue;
     }
     clean(child);
@@ -106,20 +106,20 @@ const styleOf = (node: Element) => {
   return out;
 };
 // What the classes of a whiteboard's texts say (modules/whiteboards/whiteboard-svg.ts STYLE).
-const CLASSES: Record<string, { size?: number; bold?: true; color?: string; align?: Look["align"]; middle?: true }> = {
+const CLASSES = new Map<string, { size?: number; bold?: true; color?: string; align?: Look["align"]; middle?: true }>(Object.entries({
   "wb-frame-title": { size: 14, bold: true, color: "#495057" },
   "wb-card-body": { size: 14, middle: true },
   "wb-connector-label": { size: 13, middle: true, align: "center" },
   "wb-emoji-glyph": { middle: true, align: "center" },
   "wb-frame-folded": { size: 12, color: "#868e96", middle: true },
   "wb-table-grid": { size: 14 },
-};
+}));
 const COLOR = /^(#[0-9a-f]{3,8}|[a-z]{3,20}|rgba?\([\d.,\s%]+\))$/i;
 function lookOf(node: Element, base: Look): Look {
   const look = { ...base };
   for (const name of (node.attribs.class || "").split(/\s+/)) {
-    const known = CLASSES[name];
-    if (known) Object.assign(look, { ...(known.size ? { size: known.size } : {}), ...(known.bold ? { bold: true } : {}), ...(known.color ? { color: known.color } : {}), ...(known.align ? { align: known.align } : {}) });
+    const known = CLASSES.get(name);
+    if (known) Object.assign(look, { ...(!!known.size && { size: known.size }), ...(!!known.bold && { bold: true }), ...(!!known.color && { color: known.color }), ...(!!known.align && { align: known.align }) });
   }
   if (["b", "strong", "th"].includes(node.name)) look.bold = true;
   if (["i", "em"].includes(node.name)) look.italic = true;
@@ -138,7 +138,9 @@ function lookOf(node: Element, base: Look): Look {
   if (style["font-style"]) look.italic = style["font-style"] === "italic";
   if (style["text-decoration"]?.includes("underline")) look.underline = true;
   if (style.color && COLOR.test(style.color) && !/^(inherit|currentcolor|initial|unset)$/i.test(style.color)) look.color = style.color;
-  if (/^(left|center|right|justify)$/.test(style["text-align"] || "")) look.align = style["text-align"] === "justify" ? "left" : (style["text-align"] as Look["align"]);
+  const align = style["text-align"];
+  if (align === "left" || align === "center" || align === "right") look.align = align;
+  else if (align === "justify") look.align = "left";
   if (style["font-family"]) look.family = /mono|courier/i.test(style["font-family"]) ? "monospace" : /serif/i.test(style["font-family"].replace(/sans-serif/gi, "")) ? "serif" : "sans-serif";
   const leading = num(style["line-height"]);
   if (leading > 0 && leading < 4) look.leading = leading;
@@ -146,7 +148,7 @@ function lookOf(node: Element, base: Look): Look {
 }
 const BLOCKS = new Set(["div", "p", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "table", "blockquote", "pre"]);
 const hasClass = (node: Element, name: string) => (node.attribs.class || "").split(/\s+/).includes(name);
-const find = (node: ParentNode, name: string) => DomUtils.findOne((e) => hasClass(e, name), node.children as Element[], true);
+const find = (node: ParentNode, name: string) => DomUtils.findOne((e) => hasClass(e, name), node.children, true);
 
 function replaceLabel(node: Element) {
   const a = node.attribs;
@@ -170,7 +172,7 @@ function replaceLabel(node: Element) {
 }
 
 // The lines of a label with their looks.
-function linesOf(node: Element, look: Look): { lines: Line[]; look: Look; middle: boolean; padding: number } {
+function linesOf(node: Element, look: Look) {
   const lines: Line[] = [{ runs: [], indent: 0 }];
   let middle = false,
     padding = 0,
@@ -183,19 +185,22 @@ function linesOf(node: Element, look: Look): { lines: Line[]; look: Look; middle
     const own = lookOf(element, inherited),
       style = styleOf(element);
     if (!["span", "b", "i", "u", "a", "strong", "em", "small"].includes(element.name) || hasClass(element, "wb-connector-pill")) first = own;
-    if (/center/.test(`${style["justify-content"] ?? ""}${style["align-items"] ?? ""}`) || (element.attribs.class || "").split(/\s+/).some((name) => CLASSES[name]?.middle)) middle = true;
+    if (/center/.test(`${style["justify-content"] ?? ""}${style["align-items"] ?? ""}`) || (element.attribs.class || "").split(/\s+/).some((name) => CLASSES.get(name)?.middle)) middle = true;
     if (style["align-items"] === "center" && style["text-align"] === undefined && hasClass(element, "wb-card-body")) own.align = "center";
     padding = Math.max(padding, num(style.padding));
-    if (element.name === "br") return void lines.push({ runs: [], indent });
+    if (element.name === "br") {
+      lines.push({ runs: [], indent });
+      return;
+    }
     // Inside a card every element is a line of its own (a column).
-    const block = BLOCKS.has(element.name) || (!!element.parent && isElement(element.parent as ChildNode) && hasClass(element.parent as Element, "wb-card-body"));
+    const block = BLOCKS.has(element.name) || (!!element.parent && isTag(element.parent) && hasClass(element.parent, "wb-card-body"));
     const deeper = element.name === "ul" || element.name === "ol" ? indent + 1 : indent;
     if (block) next(deeper);
     if (element.name === "li") lines[lines.length - 1].runs.push({ text: counter ? `${counter.n++}. ` : "• ", look: own });
     const count = element.name === "ol" ? { n: num(element.attribs.start, 1) } : undefined;
     for (const child of element.children) {
-      if (child.type === "text")
-        (child as Text).data
+      if (isText(child))
+        child.data
           .replace(PICTOGRAPHS, "")
           .replace(/ {2,}/g, " ")
           .split("\n")
@@ -320,9 +325,9 @@ const tspan = ({ text, look }: Run) =>
       "font-family": look.family,
       "font-size": String(r(look.size)),
       fill: look.color,
-      ...(look.bold ? { "font-weight": "700" } : {}),
-      ...(look.italic ? { "font-style": "italic" } : {}),
-      ...(look.underline ? { "text-decoration": "underline" } : {}),
+      ...(look.bold && { "font-weight": "700" }),
+      ...(look.italic && { "font-style": "italic" }),
+      ...(look.underline && { "text-decoration": "underline" }),
     },
     [new Text(text)],
   );

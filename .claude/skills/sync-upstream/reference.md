@@ -130,6 +130,10 @@ Retained rules can still be `auto` even when another fork rule overrides them; t
 
 When upstream adds or changes the English word `Record`, check its context before updating translations or running `pnpm run i18n`. A database item uses `Record||database noun` (for example `modules/import-export/export-content.ts`, `recordWord`); the recording action uses `Record` as a verb. Keep the contextual key for the noun and verify the generated locale entries instead of replacing every occurrence alike.
 
+### Upstream's design token sweep (#1354), left out
+
+Sync `ee1381b1` did not take upstream's token sweep of v0.16.0 (`3a344f0bb`, `29152d6c8`, `bea4448f4`, `bbf15edc1`, `3090bafbb`: `app/palette.css`, `--display-*`, `--badge-text`, `--caption-text`, new sizes in every style sheet): K-Note owns its look. For that merge the commits were reverted on a scratch branch of the tip before it was moved, so the sweep never met the fork's CSS. The merge's second parent is the real tip, so the next range starts after the sweep: its CSS lines read as already merged, and an upstream edit of a swept rule conflicts on the old value. Resolve such a conflict to the fork's value plus the behaviour the edit adds, and replace a sweep-only token in new code by the fork's.
+
 ## Declarations the fork keeps twice
 
 A cut sometimes copies a small private declaration instead of moving it, because the file it left still uses it. An upstream edit of it arrives only in the upstream file (`auto`); port it to the copy too.

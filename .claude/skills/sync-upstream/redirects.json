@@ -4148,12 +4148,10 @@
       "from": "modules/platform/db-driver/index.ts",
       "to": "modules/platform/db-driver/connection.ts",
       "names": [
-        "poolSize",
         "OpeningState",
         "openingState",
         "databaseEpoch",
-        "closeDatabase",
-        "poolStats"
+        "closeDatabase"
       ],
       "importers": []
     },

@@ -4,7 +4,8 @@
 // writes, the record to change, the inputs with placeholders) and "Flowlet
 // event" (the Flowlet, its event, where). What they offer comes from the
 // active versions' manifests (GET /api/workflows/{id}/resources).
-import { useEffect, useId } from "react";
+import { useCallback, useId } from "react";
+import { z } from "zod";
 import { Warning } from "@phosphor-icons/react";
 import { Select } from "@/modules/ui/ui/select";
 import { COMPATIBLE_FIELDS } from "@/modules/shared/flowlet-manifest";
@@ -13,23 +14,26 @@ import { DatabaseSelect, FieldSelect, Labeled, ScopeEditor, useResources, type F
 import { TemplateInput } from "./template-input";
 import { useStableT } from "./model";
 import { cn } from "@/modules/ui/cn";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import type { WorkflowNode } from "@/modules/workflows/graph";
 import { GROUP, WARNING_BOX } from "./styles";
 
-type Config = Record<string, unknown>;
-type Props = { ctx: FormContext; onChange: (config: Config) => void };
-const EVENT_TYPES: Record<string, string> = { number: "number", checkbox: "boolean", date: "date", multiSelect: "list", person: "list" };
+type NodeConfig = WorkflowNode["config"];
+type Props = { ctx: FormContext; onChange: (config: NodeConfig) => void };
+const EVENT_TYPES = new Map(Object.entries({ number: "number", checkbox: "boolean", date: "date", multiSelect: "list", person: "list" }));
+const entriesOf = (value: NodeConfig[string]) => (z.util.isObject(value) ? value : {});
 
 export function FlowletConfig({ ctx, onChange }: Props) {
   const t = useStableT();
   const id = useId();
   const { res } = useResources(ctx.pageId);
   const trigger = ctx.node.type === "trigger.flowlet.event";
-  const c = ctx.node.config as Config;
+  const c = ctx.node.config;
   const flowlets = (res?.flowlets || []).filter((f) => (trigger ? f.events : f.actions).length);
   const flowlet = flowlets.find((f) => f.id === c.flowlet);
   const chosen = String(c.flowlet || "");
   return (
-    <div className="wf-form flex flex-col gap-3">
+    <div className="flex flex-col gap-3">
       <Labeled id={`${id}-flowlet`} label="Flowlet *">
         <Select id={`${id}-flowlet`} value={chosen} disabled={ctx.disabled} onChange={(e) => onChange(trigger ? { ...c, flowlet: e.target.value, event: "", fields: [] } : { ...c, flowlet: e.target.value, action: "", properties: {}, inputs: {} })}>
           <option value="">{t("Flowlet wählen …", "Choose a Flowlet …")}</option>
@@ -45,7 +49,7 @@ export function FlowletConfig({ ctx, onChange }: Props) {
         )}
       </Labeled>
       {flowlet && !flowlet.approved && (
-        <p className={cn("wf-warning", WARNING_BOX, "flex items-start gap-1.75 text-sm-plus")}>
+        <p className={cn(WARNING_BOX, "flex items-start gap-1.75 text-sm-plus")}>
           <Warning aria-hidden /> {t("Die Berechtigungen dieses Flowlets sind noch nicht freigegeben. Füge es in eine Seite ein und wähle dort „Erlauben“.", "This Flowlet’s permissions are not approved yet. Insert it into a page and choose “Allow” there.")}
         </p>
       )}
@@ -57,7 +61,7 @@ export function FlowletConfig({ ctx, onChange }: Props) {
 function EventSettings({ flowlet, ctx, onChange }: Props & { flowlet?: FlowletPowers }) {
   const t = useStableT();
   const id = useId();
-  const c = ctx.node.config as Config;
+  const c = ctx.node.config;
   const event = flowlet?.events.find((e) => e.key === c.event);
   return (
     <>
@@ -69,7 +73,7 @@ function EventSettings({ flowlet, ctx, onChange }: Props & { flowlet?: FlowletPo
           onChange={(e) => {
             const next = flowlet?.events.find((x) => x.key === e.target.value);
             // The event's values, for the placeholder picker.
-            onChange({ ...c, event: e.target.value, fields: Object.entries(next?.values || {}).map(([name, v]) => ({ name, label: v.name, type: EVENT_TYPES[v.type] || "text" })) });
+            onChange({ ...c, event: e.target.value, fields: Object.entries(next?.values || {}).map(([name, v]) => ({ name, label: v.name, type: EVENT_TYPES.get(v.type) ?? "text" })) });
           }}
         >
           <option value="">{t("Ereignis wählen …", "Choose an event …")}</option>
@@ -86,23 +90,25 @@ function EventSettings({ flowlet, ctx, onChange }: Props & { flowlet?: FlowletPo
 function ActionSettings({ flowlet, ctx, onChange }: Props & { flowlet?: FlowletPowers }) {
   const t = useStableT();
   const id = useId();
-  const c = ctx.node.config as Config;
+  const c = ctx.node.config;
   const action = flowlet?.actions.find((a) => a.key === c.action);
   const database = String(c.database || "");
   const fields = ctx.databases.get(database)?.fields;
-  const mapping = (c.properties || {}) as Record<string, string>;
-  const inputs = (c.inputs || {}) as Record<string, string>;
+  const mapping = entriesOf(c.properties);
+  const inputs = entriesOf(c.inputs);
   const fitting = (key: string) => (fields || []).filter((f) => action && COMPATIBLE_FIELDS[action.properties[key].type].includes(f.type));
   // A fresh choice: properties of the same name are suggested, once the
   // database's properties are there (as in the block's data sources).
   const loaded = !!fields;
-  useEffect(() => {
-    if (ctx.disabled || !action || !loaded || Object.keys(mapping).length) return;
+  const choice = loaded && action && database ? `${action.key} ${database}` : "";
+  // Only when the choice changes: a cleared mapping stays cleared.
+  const fresh = useCallback(async () => choice, [choice]);
+  const suggest = (chosen: string) => {
+    if (!chosen || ctx.disabled || !action || Object.keys(mapping).length) return;
     const guess = Object.fromEntries(action.uses.map((key) => [key, fitting(key).find((f) => f.name.toLowerCase() === action.properties[key].name.toLowerCase())?.id || ""] as const).filter(([, v]) => v));
     if (Object.keys(guess).length) onChange({ ...c, properties: guess });
-    // Only when the choice changes: a cleared mapping stays cleared.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [database, action?.key, loaded]);
+  };
+  useAbortableTask(fresh, { onSuccess: suggest, onError: console.error });
   return (
     <>
       <Labeled id={`${id}-action`} label={t("Aktion *", "Action *")}>
@@ -123,7 +129,7 @@ function ActionSettings({ flowlet, ctx, onChange }: Props & { flowlet?: FlowletP
               <legend>{t("Eigenschaften, die sie schreibt", "Properties it writes")}</legend>
               {action.uses.map((key) => (
                 <Labeled key={key} id={`${id}-p-${key}`} label={`${action.properties[key].name} *`}>
-                  <FieldSelect id={`${id}-p-${key}`} fields={fitting(key)} value={mapping[key] || ""} disabled={ctx.disabled} onChange={(v) => onChange({ ...c, properties: { ...mapping, [key]: v } })} t={t} />
+                  <FieldSelect id={`${id}-p-${key}`} fields={fitting(key)} value={String(mapping[key] || "")} disabled={ctx.disabled} onChange={(v) => onChange({ ...c, properties: { ...mapping, [key]: v } })} t={t} />
                 </Labeled>
               ))}
             </fieldset>

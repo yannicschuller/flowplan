@@ -13,14 +13,14 @@ import { join } from "node:path";
 
 const text = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const FALLBACK = ["Noto Sans SC", "Noto Sans TC", "Noto Sans Devanagari", "DejaVu Sans Mono"];
-const ALIASES: Record<string, string> = {
+const ALIASES = {
   "sans-serif": "Liberation Sans",
   "system-ui": "Liberation Sans",
   Helvetica: "Liberation Sans",
   Arial: "Liberation Sans",
   serif: "Libertinus Serif",
   monospace: "DejaVu Sans Mono",
-};
+} satisfies Record<string, string>;
 
 export function fontConfig(root: string, cache: string) {
   const dirs = [

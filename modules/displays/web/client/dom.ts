@@ -2,7 +2,7 @@
 type Child = Node | string | number | null | undefined | false;
 
 export function append(el: Element, children: Child[]) {
-  for (const child of children) if (child !== null && child !== undefined && child !== false) el.appendChild(typeof child === "object" ? child : document.createTextNode(String(child)));
+  for (const child of children) if (child !== null && child !== undefined && child !== false) el.appendChild(child instanceof Node ? child : document.createTextNode(String(child)));
 }
 export function h<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", ...children: Child[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
@@ -23,7 +23,7 @@ export function clear(el: Element) {
 export function fit(box: HTMLElement): number {
   const limit = box.clientHeight + 1,
     top = box.getBoundingClientRect().top;
-  const children = Array.from(box.children) as HTMLElement[];
+  const children = Array.from(box.children).filter((child): child is HTMLElement => child instanceof HTMLElement);
   let hidden = 0;
   children.forEach((child, i) => {
     if (i && child.getBoundingClientRect().bottom - top > limit) hidden++;

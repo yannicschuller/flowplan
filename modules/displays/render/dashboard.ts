@@ -6,6 +6,7 @@
 // the dashboard. A Flowlet's tile (#1318) is left out altogether: a display
 // runs no foreign code and has no account a frame could ask as.
 import { dashboardTiles } from "@/modules/document-model/dashboard-tiles";
+import { errorMessage } from "@/modules/platform/error-message";
 import type { Tile as StoredTile } from "@/modules/shared/dashboard-schema";
 import { markdownToHtml } from "@/modules/document-model/markdown-import";
 import { board, calendar, chart, metric, openDatabase, recordTable, type Source } from "./records";
@@ -27,7 +28,7 @@ export async function dashboard(reader: Reader, page: Page): Promise<{ tiles: Ti
       shown = showsOnDisplay(tile) ? await tileOf(reader, page, tile) : null;
     } catch (error) {
       // A failing source never takes the dashboard down nor tells why.
-      console.error("Display: dashboard tile:", (error as Error).message);
+      console.error("Display: dashboard tile:", errorMessage(error));
     }
     tiles.push(shown ? { id: tile.id, size: tile.size, title: line(tile.title || shown.title, 120), ...shown.data } : { id: tile.id, size: tile.size, title: "", type: "unavailable" });
   }
@@ -71,7 +72,7 @@ async function tileOf(reader: Reader, page: Page, tile: StoredTile): Promise<{ t
     return data && { title: database.title, data };
   }
   if (tile.type === "chart") {
-    const data = await chart(source, { kind: tile.kind, aggregate: tile.aggregate, ...(tile.xField ? { xField: tile.xField } : {}), ...(tile.yField ? { yField: tile.yField } : {}) });
+    const data = await chart(source, { kind: tile.kind, aggregate: tile.aggregate, ...(!!tile.xField && { xField: tile.xField }), ...(!!tile.yField && { yField: tile.yField }) });
     return data && { title: database.title, data };
   }
   const result = await metric(source, tile.aggregate, tile.field);
@@ -83,9 +84,9 @@ async function tileOf(reader: Reader, page: Page, tile: StoredTile): Promise<{ t
       type: "number",
       text: result.text,
       value: result.value,
-      ...(tile.target !== null ? { target: tile.target } : {}),
-      ...(tile.target && result.value !== null ? { progress: Math.max(0, Math.min(1, result.value / tile.target)) } : {}),
-      ...(caption ? { caption } : {}),
+      ...(tile.target !== null && { target: tile.target }),
+      ...(!!tile.target && result.value !== null && { progress: Math.max(0, Math.min(1, result.value / tile.target)) }),
+      ...(!!caption && { caption }),
     },
   };
 }

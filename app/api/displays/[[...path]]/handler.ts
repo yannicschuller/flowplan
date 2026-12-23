@@ -34,25 +34,22 @@ import { sendCall, sendTargets, takeBack } from "@/modules/displays/send";
 import { remoteChannel } from "@/modules/displays/present-store";
 import { MEDIA_WIDTHS } from "@/modules/displays/render";
 import { DisplayError } from "@/modules/displays/store";
-import type { MediaWidth } from "@/modules/displays/types";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 const noStore = { headers: { "Cache-Control": "no-store" } };
 type Context = { params: Promise<{ path?: string[] }> };
 
-function failure(e: unknown) {
-  if (e instanceof z.ZodError || e instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
-  if (!(e instanceof HttpError)) console.error(e);
+function failure(cause: unknown) {
+  if (cause instanceof z.ZodError || cause instanceof SyntaxError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
+  if (!(cause instanceof HttpError)) console.error(cause);
   return Response.json(
     {
-      error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.",
-      ...(e instanceof DisplayError ? { code: e.code } : {}),
+      error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden.",
+      ...(cause instanceof DisplayError && { code: cause.code }),
       // Whom the question before taking over names.
-      ...(e instanceof PresentBusy ? { running: { id: e.presentation, by: e.by } } : {}),
+      ...(cause instanceof PresentBusy && { running: { id: cause.presentation, by: cause.by } }),
     },
-    { status: e instanceof HttpError ? e.status : serverError(e), ...noStore },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause), ...noStore },
   );
 }
 async function presenter(req: Request): Promise<Presenter> {
@@ -63,7 +60,7 @@ async function presenter(req: Request): Promise<Presenter> {
   return { user, session: hash(decodeURIComponent(cookie.slice(cookieName.length + 1))) };
 }
 const notFound = () => new HttpError(404, "Nicht gefunden.");
-const body = async (req: Request, limit = 4_000) => JSON.parse((await readTextLimited(req, limit)) || "{}") as unknown;
+const body = async (req: Request, limit = 4_000): Promise<JsonValue> => JSON.parse((await readTextLimited(req, limit)) || "{}");
 
 const PING_MS = 20_000;
 async function events(req: Request, who: Presenter, id: string) {
@@ -113,9 +110,10 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     if (what === "events" && !item) return await events(req, who, id);
     if (what === "slides" && /^\d{1,6}$/.test(item ?? "")) return Response.json(await remoteSlide(who, id, Number(item)), noStore);
     if (what === "media" && item) {
-      const width = Number(query.get("w") ?? 1920);
-      if (!(MEDIA_WIDTHS as readonly number[]).includes(width)) throw notFound();
-      const picture = await remoteMedia(who, id, item, width as MediaWidth);
+      const wanted = Number(query.get("w") ?? 1920);
+      const width = MEDIA_WIDTHS.find((w) => w === wanted);
+      if (!width) throw notFound();
+      const picture = await remoteMedia(who, id, item, width);
       if (!picture) throw notFound();
       const headers = { ETag: picture.etag, "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff" };
       if (req.headers.get("if-none-match") === picture.etag) return new Response(null, { status: 304, headers });

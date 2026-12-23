@@ -25,29 +25,38 @@ import { displayMove, presentSlide } from "@/modules/displays/present";
 import { MEDIA_WIDTHS, displayContent, displayLocale, displayMedia, displayState, etagOf } from "@/modules/displays/state";
 import { DisplayError, displayRow, tooMany, type DisplayRow } from "@/modules/displays/store";
 import { displayAlive, displayCookie, displayFromRequest } from "@/modules/displays/tokens";
-import type { MediaWidth } from "@/modules/displays/types";
 import { watchDisplay } from "@/modules/displays/watch";
-
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+import { isOneOf } from "@/modules/shared/is-one-of";
+import { jsonMembers, type JsonMembers, type JsonValue } from "@/modules/shared/json-value";
 
 // The displays' own API (#1473, docs/specs/displays.md): everything under
 // /api/display, with the display's token (fpt_…, modules/displays/tokens.ts) –
 // except pairing, which has no credential yet. No person signs in here and
 // no other token is read.
 const noStore = { "Cache-Control": "no-store" };
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...noStore, ...headers } });
+const json = (body: JsonValue, status = 200, headers: Record<string, string> = {}) => Response.json(body, { status, headers: { ...noStore, ...headers } });
 
 // The `code` of refusals that carry none of their own.
-const CODES: Record<number, string> = { 400: "invalid", 401: "unauthorized", 403: "not_allowed", 404: "not_found", 409: "conflict", 410: "ended", 413: "too_large", 423: "read_only", 429: "rate_limited" };
-function failure(e: unknown, locale: Locale, extra: Record<string, unknown> = {}) {
-  const invalid = e instanceof z.ZodError || e instanceof SyntaxError;
-  const status = e instanceof HttpError ? e.status : invalid ? 400 : serverError(e);
-  if (!(e instanceof HttpError) && !invalid) console.error(e);
-  const message = invalid ? "Ungültige Anfrage." : e instanceof HttpError ? e.message : "Fehler";
-  const own = (e as { code?: unknown }).code;
-  const code = e instanceof HttpError && typeof own === "string" ? own : (CODES[status] ?? "error");
-  const retry = e instanceof DisplayError && e.retryAfter ? e.retryAfter : status === 429 ? 60 : 0;
+const CODES = new Map([
+  [400, "invalid"],
+  [401, "unauthorized"],
+  [403, "not_allowed"],
+  [404, "not_found"],
+  [409, "conflict"],
+  [410, "ended"],
+  [413, "too_large"],
+  [423, "read_only"],
+  [429, "rate_limited"],
+]);
+const withCode = z.object({ code: z.string() });
+function failure(cause: unknown, locale: Locale, extra: JsonMembers = {}) {
+  const invalid = cause instanceof z.ZodError || cause instanceof SyntaxError;
+  const status = cause instanceof HttpError ? cause.status : invalid ? 400 : serverError(cause);
+  if (!(cause instanceof HttpError) && !invalid) console.error(cause);
+  const message = invalid ? "Ungültige Anfrage." : cause instanceof HttpError ? cause.message : "Fehler";
+  const own = cause instanceof HttpError ? withCode.safeParse(cause).data?.code : undefined;
+  const code = own ?? CODES.get(status) ?? "error";
+  const retry = cause instanceof DisplayError && cause.retryAfter ? cause.retryAfter : status === 429 ? 60 : 0;
   return json({ error: localizedMessage(message, locale), code, ...extra }, status, retry ? { "Retry-After": String(retry) } : {});
 }
 
@@ -72,11 +81,11 @@ async function signedIn(req: Request) {
   if (!allow(`display:${found.display.id}`, 120, 60_000)) throw tooMany(60);
   return found;
 }
-const body = async (req: Request, limit = 8_000) => JSON.parse((await readTextLimited(req, limit)) || "{}") as Record<string, unknown>;
+const body = async (req: Request, limit = 8_000): Promise<JsonValue> => JSON.parse((await readTextLimited(req, limit)) || "{}");
 const notFound = () => new DisplayError(404, "not_found", "Nicht gefunden.");
 
 const notModified = (req: Request, etag: string) => (req.headers.get("if-none-match") ?? "").split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag);
-function withEtag(req: Request, etag: string, value: unknown) {
+function withEtag(req: Request, etag: string, value: JsonValue) {
   const headers = { ETag: etag, "Cache-Control": "private, no-cache" };
   return notModified(req, etag) ? new Response(null, { status: 304, headers }) : json(value, 200, headers);
 }
@@ -132,7 +141,9 @@ async function events(req: Request, display: DisplayRow, tokenHash: string) {
           stop();
         }
       });
-      const follow = () => void calls.follow().catch((error) => console.error("A display does not follow its call", error));
+      const follow = () => {
+        calls.follow().catch((error) => console.error("A display does not follow its call", error));
+      };
       // Presentations and live notes show at once what changed.
       const unwatch = watchDisplay(display.id, send);
       const close = openDisplayStream(display.id, { send, stop: () => stop(), onState: follow });
@@ -186,8 +197,9 @@ export async function GET(req: Request, { params }: Context) {
     }
     if (path.length === 2 && path[0] === "media") {
       const wanted = Number(new URL(req.url).searchParams.get("w") ?? 1920);
-      if (!(MEDIA_WIDTHS as readonly number[]).includes(wanted)) throw new DisplayError(400, "invalid", "Ungültige Anfrage.");
-      const picture = await displayMedia(display, path[1], wanted as MediaWidth);
+      const width = MEDIA_WIDTHS.find((known) => known === wanted);
+      if (!width) throw new DisplayError(400, "invalid", "Ungültige Anfrage.");
+      const picture = await displayMedia(display, path[1], width);
       if (!picture) throw notFound();
       const headers = { ETag: picture.etag, "Cache-Control": "private, no-cache", "X-Content-Type-Options": "nosniff" };
       if (notModified(req, picture.etag)) return new Response(null, { status: 304, headers });
@@ -197,23 +209,23 @@ export async function GET(req: Request, { params }: Context) {
   });
 }
 
-const line = (max: number) => z.preprocess((v) => (typeof v === "string" ? v.slice(0, max) : ""), z.string());
+const line = (max: number) => z.string().catch("").transform((text) => text.slice(0, max));
 const heartbeat = z.object({
   appVersion: line(40),
   osVersion: line(40),
   showing: line(64),
   error: line(120),
-  uptime: z.preprocess((v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(Math.round(v), 1e10) : null), z.number().nullable()),
+  uptime: z.number().min(0).transform((seconds) => Math.min(Math.round(seconds), 1e10)).nullable().catch(null),
 });
-const CALL_ACTIONS: Record<string, (display: DisplayRow, input: unknown) => Promise<unknown>> = {
-  "call/join": (display, input) => joinRoomCall(display, input, displayLocale(display)),
-  "call/token": (display, input) => roomCallToken(display, input),
-  "call/media": (display, input) => roomCallMedia(display, input),
-  "call/speak": (display, input) => roomCallSpeak(display, input),
-  "call/alive": (display, input) => roomCallAlive(display, input),
-  "call/leave": (display, input) => roomCallLeave(display, input),
-};
-const ROOM_ACTIONS: readonly string[] = ["book", "checkin", "extend", "end"] satisfies RoomAction[];
+const CALL_ACTIONS = new Map<string, (display: DisplayRow, input: JsonValue) => Promise<JsonValue>>([
+  ["call/join", (display, input) => joinRoomCall(display, input, displayLocale(display))],
+  ["call/token", (display, input) => roomCallToken(display, input)],
+  ["call/media", (display, input) => roomCallMedia(display, input)],
+  ["call/speak", (display, input) => roomCallSpeak(display, input)],
+  ["call/alive", (display, input) => roomCallAlive(display, input)],
+  ["call/leave", (display, input) => roomCallLeave(display, input)],
+]);
+const ROOM_ACTIONS = ["book", "checkin", "extend", "end"] as const satisfies readonly RoomAction[];
 
 export async function POST(req: Request, context: Context) {
   const path = (await context.params).path;
@@ -224,7 +236,7 @@ export async function POST(req: Request, context: Context) {
       const input = await body(req, 4_000);
       // A browser names its origin: only the instance's own page pairs one
       // (and gets the cookie). The app sends none.
-      if (req.headers.get("origin") !== null || input.platform === "web") await checkOrigin(req);
+      if (req.headers.get("origin") !== null || jsonMembers(input).platform === "web") await checkOrigin(req);
       if (address === "pair") return json(await startPairing(req.headers, input), 201);
       const polled = await pollPairing(input);
       if (polled.state === "waiting") return json(polled);
@@ -244,7 +256,8 @@ export async function POST(req: Request, context: Context) {
       await refuseWhileReadOnly(req);
       return json(await displayMove(display, path[1], await body(req)));
     }
-    if (path.length === 2 && path[0] === "room" && ROOM_ACTIONS.includes(path[1])) {
+    const action = path[1];
+    if (path.length === 2 && path[0] === "room" && isOneOf(ROOM_ACTIONS, action)) {
       await refuseWhileReadOnly(req);
       if (!isIdempotencyKey(req.headers.get(IDEMPOTENCY_HEADER))) throw new DisplayError(400, "idempotency_key_required", ct("Der Header Idempotency-Key fehlt.", "The Idempotency-Key header is missing."));
       const roomId = display.room_id;
@@ -254,7 +267,7 @@ export async function POST(req: Request, context: Context) {
       // answer is always the current one.
       const acted = await withIdempotency(async (request: Request) => {
         try {
-          await roomAction(roomId, path[1] as RoomAction, await body(request), { displayId: display.id, displayName: display.name }, Date.now());
+          await roomAction(roomId, action, await body(request), { displayId: display.id, displayName: display.name }, Date.now());
           return json({ ok: true });
         } catch (e) {
           const conflict = e instanceof HttpError && e.status === 409;
@@ -263,7 +276,7 @@ export async function POST(req: Request, context: Context) {
       })(req);
       return acted.status === 200 ? json({ ok: true, state: await fresh() }) : acted;
     }
-    const inCall = CALL_ACTIONS[address];
+    const inCall = CALL_ACTIONS.get(address);
     if (inCall) {
       await refuseWhileReadOnly(req);
       return json(await inCall(display, await body(req)));

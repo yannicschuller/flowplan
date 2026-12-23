@@ -19,7 +19,7 @@ import { TimelineItemView } from "./timeline-item";
 import { hasRichText } from "@/modules/whiteboards/whiteboard-richtext";
 import { cleanCrop } from "@/modules/whiteboards/whiteboard-embeds";
 import { LinkBadge, RichText, TagChips } from "./rich-text";
-import { FlowletShape } from "./flowlet-item";
+import { BoardFlowletItem } from "./flowlet-item";
 import { isBoardFlowlet } from "@/modules/shared/flowlet-surfaces";
 import { EmbedItem } from "./embed-item";
 import { boardCommentBadge, boardCommentColor } from "@/modules/whiteboards/whiteboard-comments";
@@ -591,7 +591,7 @@ function ItemBody({
       return <TimelineItemView item={item} transform={transform} />;
     case "embed":
       // Only the canvas itself runs a Flowlet's frame (#1318).
-      if (isBoardFlowlet(item)) return <FlowletShape item={item} transform={transform} live={!!deviceCards} />;
+      if (isBoardFlowlet(item)) return <BoardFlowletItem item={item} transform={transform} live={!!deviceCards} />;
       return <EmbedItem item={item} transform={transform} interactive={!!cards} />;
     case "emoji":
       return (

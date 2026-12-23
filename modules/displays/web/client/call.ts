@@ -4,7 +4,7 @@
 // them on, nobody and nothing else does. A call that somebody sent here
 // (#1518) it joins by itself, and there the server takes nothing from the
 // room before that either (call/speak).
-import { address, Failure, request } from "./api";
+import { address, Failure, failureOf, report, request } from "./api";
 import { say } from "./clock";
 import { h } from "./dom";
 import type { Connect, Live, Seen } from "./live";
@@ -23,7 +23,10 @@ const ALIVE_MS = 15_000,
 /* ---------- Loading ---------- */
 
 let version = "";
-export const setLiveVersion = (v: string) => void (version = v);
+export function setLiveVersion(v: string) {
+  version = v;
+}
+const loaded: typeof globalThis & { flowplanLive?: Connect } = window;
 let loading: Promise<Connect> | null = null;
 function live(): Promise<Connect> {
   if (!loading) {
@@ -31,7 +34,7 @@ function live(): Promise<Connect> {
       const script = document.createElement("script");
       script.src = `/display/live.js?v=${encodeURIComponent(version)}`;
       script.onload = () => {
-        const connect = (window as unknown as { flowplanLive?: Connect }).flowplanLive;
+        const connect = loaded.flowplanLive;
         // Loaded, but this browser is too old for it.
         if (connect && window.RTCPeerConnection) resolve(connect);
         else reject(new Failure(0, "too_old", say("liveTooOld")));
@@ -42,14 +45,14 @@ function live(): Promise<Connect> {
       };
       document.head.appendChild(script);
     });
-    loading.catch((error) => {
+    loading.catch((error: Failure) => {
       // Too old it stays; a failed request is tried again.
-      if ((error as Failure).code !== "too_old") loading = null;
+      if (error.code !== "too_old") loading = null;
     });
   }
   return loading;
 }
-const unreachable = (error: unknown) => (error instanceof Failure ? error : new Failure(0, "media_unreachable", say("mediaFailed")));
+const unreachable = (cause: unknown) => (cause instanceof Failure ? cause : new Failure(0, "media_unreachable", say("mediaFailed")));
 
 /* ---------- Pictures ---------- */
 
@@ -60,7 +63,7 @@ function put(video: HTMLVideoElement, track: MediaStreamTrack) {
   if (video.srcObject !== stream) {
     video.srcObject = stream;
     const playing = video.play();
-    if (playing) playing.catch(() => {});
+    if (playing) playing.catch(report);
   }
 }
 function film(className: string) {
@@ -122,7 +125,7 @@ export class Call {
     if (!sent || this.phase !== "none" || (sent.id === this.tried.id && performance.now() < this.tried.until)) return;
     this.tried = { id: sent.id, until: performance.now() + AGAIN_MS };
     this.sent = sent;
-    void this.join("");
+    this.join("").catch(report);
   }
   async join(booking: string, consent = false) {
     if (this.phase === "joining" || this.phase === "in") return;
@@ -136,7 +139,7 @@ export class Call {
     try {
       const connect = await live();
       if (turn !== this.turn) return;
-      const { data } = await request("POST", "call/join", { body: { ...(sent ? { callId: sent.callId } : { booking }), ...(consent ? { consent } : {}) } });
+      const { data } = await request("POST", "call/join", { body: { ...(sent ? { callId: sent.callId } : { booking }), ...(consent && { consent }) } });
       joined = data.callId;
       if (turn !== this.turn) return this.tellLeft(joined);
       const media = await this.connect(connect, data.media, turn);
@@ -177,7 +180,7 @@ export class Call {
         this.page.changed();
       },
       lost: () => {
-        if (turn === this.turn && this.phase === "in") void this.again(turn);
+        if (turn === this.turn && this.phase === "in") this.again(turn).catch(report);
       },
     });
   }
@@ -200,14 +203,14 @@ export class Call {
         this.report();
         return this.page.changed();
       } catch (error) {
-        const status = (error as Failure).status;
+        const { status } = failureOf(error);
         if (status === 410 || status === 401 || status === 403) return this.over();
       }
     }
     if (turn === this.turn) this.leave(say("mediaFailed"));
   }
   private tellLeft(callId: string) {
-    void request("POST", "call/leave", { body: { callId } }).catch(() => {});
+    request("POST", "call/leave", { body: { callId } }).catch(report);
   }
   leave(text = "") {
     // What was sent here ends with it, also before it began.
@@ -239,7 +242,7 @@ export class Call {
   gone() {
     if (!this.call) return;
     try {
-      void fetch(address("call/leave"), { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callId: this.call.callId }) } as RequestInit).catch(() => {});
+      fetch(address("call/leave"), { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ callId: this.call.callId }) }).catch(report);
     } catch {}
   }
 
@@ -322,8 +325,9 @@ export class Call {
     } catch (error) {
       if (turn !== this.turn) return;
       this.answered = false;
-      if ((error as Failure).status === 410) return this.over();
-      this.page.tell((error as Failure).message || say("failed"));
+      const failure = failureOf(error);
+      if (failure.status === 410) return this.over();
+      this.page.tell(failure.message || say("failed"));
     }
     this.page.changed();
   }
@@ -331,7 +335,7 @@ export class Call {
   view(): View {
     if (this.phase === "asking") {
       const booking = this.booking;
-      return ask(this.sent ? `${say("sentBy", this.sent.by || say("somebody"))}. ${say("recordedJoin")}` : say("recordedJoin"), button("agree", say("agreeJoin"), () => void this.join(booking, true), "primary"), button("refuse", say("cancel"), () => this.leave()));
+      return ask(this.sent ? `${say("sentBy", this.sent.by || say("somebody"))}. ${say("recordedJoin")}` : say("recordedJoin"), button("agree", say("agreeJoin"), () => this.join(booking, true).catch(report), "primary"), button("refuse", say("cancel"), () => this.leave()));
     }
     if (this.phase === "joining") return ask(this.sent ? say("sentComing", this.sent.by || say("somebody")) : say("connecting"), button("refuse", say("cancel"), () => this.leave()));
     const stage = new Stage();
@@ -342,13 +346,13 @@ export class Call {
       sender = h("div", "call-sender"),
       record = h("div", "recording"),
       code = h("div", "call-code");
-    const mic = button("mic", "", () => this.live && void this.set("microphone", !this.live.mine().mic)),
-      cam = button("cam", "", () => this.live && void this.set("camera", !this.live.mine().cam)),
+    const mic = button("mic", "", () => this.live && this.set("microphone", !this.live.mine().mic).catch(report)),
+      cam = button("cam", "", () => this.live && this.set("camera", !this.live.mine().cam).catch(report)),
       stop = button("stop", say("shareStop"), () => stopSharing(this.page)),
       sound = button("sound", say("soundOn"), () => this.live && this.live.play(), "primary"),
       out = button("leave", say(this.sent ? "sentEnd" : "leave"), () => this.leave(), "danger");
     question.appendChild(asks);
-    question.appendChild(h("div", "buttons", button("agree", say("agree"), () => void this.consent(true), "primary"), button("refuse", say("refuse"), () => void this.consent(false))));
+    question.appendChild(h("div", "buttons", button("agree", say("agree"), () => this.consent(true).catch(report), "primary"), button("refuse", say("refuse"), () => this.consent(false).catch(report))));
     const update = () => {
       if (!this.call) return;
       const seen: Seen = this.live ? this.live.seen() : { people: [], screens: [], more: 0 };
@@ -502,12 +506,12 @@ export class Watch {
     this.drop();
     this.media = media;
     this.room = room;
-    if (media) void this.connect();
+    if (media) this.connect().catch(report);
   }
   tick() {
     if (!this.retryAt || performance.now() < this.retryAt) return;
     this.retryAt = 0;
-    void this.connect();
+    this.connect().catch(report);
   }
   private async connect() {
     const { media } = this;

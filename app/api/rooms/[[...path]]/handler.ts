@@ -23,19 +23,16 @@ import { checkIn } from "@/modules/calls/check-in";
 import { changeRoomCalendar } from "@/modules/rooms/external";
 import { RoomError } from "@/modules/rooms/store";
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
-
 const noStore = { headers: { "Cache-Control": "no-store" } };
 type Context = { params: Promise<{ path?: string[] }> };
 const ms = z.coerce.number().int();
 
-function failure(e: unknown) {
-  if (e instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
-  if (!(e instanceof HttpError)) console.error(e);
+function failure(cause: unknown) {
+  if (cause instanceof z.ZodError) return Response.json({ error: "Ungültige Eingabe." }, { status: 400, ...noStore });
+  if (!(cause instanceof HttpError)) console.error(cause);
   return Response.json(
-    { error: e instanceof HttpError ? e.message : "Die Anfrage konnte nicht verarbeitet werden.", ...(e instanceof RoomError ? { code: e.code } : {}) },
-    { status: e instanceof HttpError ? e.status : serverError(e), ...noStore },
+    { error: cause instanceof HttpError ? cause.message : "Die Anfrage konnte nicht verarbeitet werden.", ...(cause instanceof RoomError && { code: cause.code }) },
+    { status: cause instanceof HttpError ? cause.status : serverError(cause), ...noStore },
   );
 }
 

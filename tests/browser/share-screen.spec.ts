@@ -1,4 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonMembers } from "../../modules/shared/json-value";
+
+declare global {
+  interface Window {
+    __screen?: MediaStreamTrack;
+  }
+}
 
 // The page a laptop shares its screen from (#1477, /share-screen/<code>):
 // no account; the server's refusals, then – with its answers played, the
@@ -11,10 +18,11 @@ function fakeScreen() {
     const canvas = document.createElement("canvas");
     canvas.getContext("2d")!.fillRect(0, 0, 10, 10);
     const stream = canvas.captureStream(5);
-    (window as unknown as { __screen: MediaStreamTrack }).__screen = stream.getVideoTracks()[0];
+    window.__screen = stream.getVideoTracks()[0];
     return stream;
   };
 }
+type Answer = { status: number; json: JsonMembers };
 const next = (page: Page) => page.getByRole("button", { name: "Weiter" });
 
 test("a wrong code is refused by the server, without an account or a hint", async ({ page }) => {
@@ -34,11 +42,12 @@ test("a wrong code is refused by the server, without an account or a hint", asyn
 
 test("code, name, screen; stopped at the display, the page says so", async ({ page }) => {
   await page.addInitScript(fakeScreen);
-  const asked: Record<string, unknown>[] = [];
-  let start: { status: number; json: object } = { status: 200, json: { display: "Alster", room: "share.x", media: { url: "ws://127.0.0.1:9", token: "none" } } };
+  const asked: JsonMembers[] = [];
+  let start: Answer = { status: 200, json: { display: "Alster", room: "share.x", media: { url: "ws://127.0.0.1:9", token: "none" } } };
   await page.route("**/api/share-screen/*", async (route) => {
     const action = new URL(route.request().url()).pathname.split("/").pop();
-    asked.push({ action, ...(route.request().postDataJSON() as object) });
+    const body: JsonMembers = route.request().postDataJSON();
+    asked.push({ action, ...body });
     if (action === "open") return route.fulfill({ json: { ticket: "ticket-1", display: "Alster", expiresAt: 0 } });
     if (action === "start") return route.fulfill(start);
     return route.fulfill({ json: { ok: true } });
@@ -57,7 +66,7 @@ test("code, name, screen; stopped at the display, the page says so", async ({ pa
   // the screen is not captured meanwhile.
   await expect(page.getByRole("alert").filter({ hasText: "Der Medienserver ist gerade nicht erreichbar" })).toBeVisible({ timeout: 40_000 });
   expect(asked).toContainEqual({ action: "start", ticket: "ticket-1", name: "Ben" });
-  expect(await page.evaluate(() => (window as unknown as { __screen: MediaStreamTrack }).__screen.readyState)).toBe("ended");
+  expect(await page.evaluate(() => window.__screen?.readyState)).toBe("ended");
 
   start = { status: 410, json: { error: "Das Teilen ist beendet.", code: "ended" } };
   await choose.click();

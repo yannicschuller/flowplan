@@ -47,7 +47,6 @@ const setTheme = (page: Page, theme: "light" | "dark") =>
   }, theme);
 
 test("highlights, inline code and Mermaid follow light and dark", async ({ page }, info) => {
-  test.setTimeout(180_000);
   test.skip(info.project.name !== "desktop", "Colours: desktop.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

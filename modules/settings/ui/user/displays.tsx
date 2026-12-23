@@ -87,7 +87,7 @@ function Displays() {
                   showNotice(t("Display gekoppelt. Lege jetzt fest, was es zeigt.", "Display paired. Now choose what it shows."));
                   setOpen(id);
                   // Pages offer "Show on a display" from now on.
-                  void onRefresh();
+                  onRefresh().catch(console.error);
                 },
               })
             ) : (
@@ -111,7 +111,7 @@ function Displays() {
                 )}
               </p>
             )}
-            {view.displays.length > 0 && <DisplayList view={view} onOpen={setOpen} onRemove={(d) => void remove(d)} />}
+            {view.displays.length > 0 && <DisplayList view={view} onOpen={setOpen} onRemove={remove} />}
             {view.pairing && !view.displays.length && (
               <p className="setting-note">
                 {t("Im Browser eines Fernsehers öffnest du dafür die Adresse dieser Instanz mit „/display“ am Ende.", "In a TV's browser, open this instance's address with “/display” at the end.")}

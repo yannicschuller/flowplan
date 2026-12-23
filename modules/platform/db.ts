@@ -2526,7 +2526,7 @@ export function migrateDisplays(d: DatabaseSync) {
   // to it; call_rooms – a room in a call, through one of its displays;
   // call_room_consents – its answers to recordings; display_share_codes – the
   // code a display shows now; display_shares – the laptops that used one.
-  if (!(d.prepare("PRAGMA table_info(displays)").all() as { name: string }[]).some((c) => c.name === "screen_share")) d.exec("ALTER TABLE displays ADD COLUMN screen_share INTEGER NOT NULL DEFAULT 0");
+  if (!pragmaColumnNames(d, "PRAGMA table_info(displays)").includes("screen_share")) d.exec("ALTER TABLE displays ADD COLUMN screen_share INTEGER NOT NULL DEFAULT 0");
   d.exec(`CREATE TABLE IF NOT EXISTS call_rooms(call_id TEXT NOT NULL REFERENCES calls(id) ON DELETE CASCADE,room_id TEXT NOT NULL,display_id TEXT NOT NULL REFERENCES displays(id) ON DELETE CASCADE,slot_id TEXT NOT NULL,name TEXT NOT NULL,speaker INTEGER NOT NULL DEFAULT 1,media TEXT,joined_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,PRIMARY KEY(call_id,room_id));
     CREATE INDEX IF NOT EXISTS call_rooms_display ON call_rooms(display_id);
     CREATE INDEX IF NOT EXISTS call_rooms_room ON call_rooms(room_id);
@@ -2571,7 +2571,7 @@ export function migrateRooms(d: DatabaseSync) {
   // there, and the times read from it as slots of one booking per room.
   // room_calendars has no foreign key: a connection that ends (closing) still
   // takes its own events out of the other calendar, also after the room.
-  const has = (table: string, name: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === name);
+  const has = (table: string, name: string) => pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes(name);
   if (!has("room_bookings", "external")) d.exec("ALTER TABLE room_bookings ADD COLUMN external INTEGER NOT NULL DEFAULT 0");
   if (!has("room_slots", "title")) d.exec("ALTER TABLE room_slots ADD COLUMN title TEXT");
   if (!has("room_slots", "organizer")) d.exec("ALTER TABLE room_slots ADD COLUMN organizer TEXT");
@@ -2586,7 +2586,7 @@ export function migrateRooms(d: DatabaseSync) {
 // presenter's last sign of life (modules/displays/present.ts).
 export function migrateDisplayPresent(d: DatabaseSync) {
   for (const [table, column] of [["displays", "present"], ["room_bookings", "show_notes"]])
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes(column)) d.exec(`ALTER TABLE ${table} ADD COLUMN ${column} INTEGER NOT NULL DEFAULT 0`);
   d.exec(`CREATE TABLE IF NOT EXISTS display_presentations(id TEXT PRIMARY KEY,display_id TEXT NOT NULL UNIQUE REFERENCES displays(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,session_token TEXT NOT NULL REFERENCES sessions(token) ON DELETE CASCADE,slide INTEGER NOT NULL DEFAULT 0,started_at INTEGER NOT NULL,seen_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS display_presentations_page ON display_presentations(page_id);
     CREATE INDEX IF NOT EXISTS display_presentations_user ON display_presentations(user_id);
@@ -2598,7 +2598,7 @@ export function migrateDisplayPresent(d: DatabaseSync) {
 // one per display, with the room's time held for it. call_id has no foreign
 // key: the row outlives its call until the room is free again.
 export function migrateDisplaySends(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(displays)").all() as { name: string }[]).some((c) => c.name === "receive_calls")) d.exec("ALTER TABLE displays ADD COLUMN receive_calls INTEGER NOT NULL DEFAULT 1");
+  if (!pragmaColumnNames(d, "PRAGMA table_info(displays)").includes("receive_calls")) d.exec("ALTER TABLE displays ADD COLUMN receive_calls INTEGER NOT NULL DEFAULT 1");
   d.exec(`CREATE TABLE IF NOT EXISTS display_sends(id TEXT PRIMARY KEY,call_id TEXT NOT NULL,display_id TEXT NOT NULL UNIQUE REFERENCES displays(id) ON DELETE CASCADE,room_id TEXT,slot_id TEXT,sent_by TEXT REFERENCES users(id) ON DELETE SET NULL,voice INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS display_sends_call ON display_sends(call_id);
     CREATE INDEX IF NOT EXISTS display_sends_sender ON display_sends(sent_by);`);
@@ -2702,7 +2702,7 @@ export function migrateFlowlets(d: DatabaseSync) {
   // 'marketplace'; signature – the marketplace's, over the hash;
   // plugins.marketplace – the package it came from (JSON: slug, version).
   // An older version ignores the columns, so no new number.
-  const versions = (d.prepare("PRAGMA table_info(plugin_versions)").all() as { name: string }[]).map((c) => c.name);
+  const versions = pragmaColumnNames(d, "PRAGMA table_info(plugin_versions)");
   if (!versions.includes("draft_by")) d.exec("ALTER TABLE plugin_versions ADD COLUMN draft_by TEXT");
   if (!versions.includes("note")) d.exec("ALTER TABLE plugin_versions ADD COLUMN note TEXT NOT NULL DEFAULT ''");
   if (!versions.includes("source")) d.exec("ALTER TABLE plugin_versions ADD COLUMN source TEXT NOT NULL DEFAULT 'upload'");

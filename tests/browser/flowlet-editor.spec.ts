@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -9,11 +10,12 @@ import { join } from "node:path";
 // keeps it. And the AI's area (the model's answer stands in for the server's:
 // tests/flowlet-editor.test.ts covers that) with "Änderung zurücknehmen".
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const post = async (page: Page, url: string, data: Record<string, unknown>) => {
+const post = async (page: Page, url: string, data: z.core.$loose["in"]) => {
   const response = await page.request.post(url, { headers: { origin }, data });
   expect(response.ok(), `${url} ${await response.text()}`).toBe(true);
   return await response.json();
 };
+const created = z.object({ id: z.string() });
 // An account of its own (Flowlets are not written in the demo).
 function account() {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -30,9 +32,9 @@ function account() {
 }
 async function start(page: Page) {
   await page.context().addCookies([{ name: "flowplan_session", value: account(), url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const workspace = (await post(page, "/api/command", { action: "workspace.create", name: `Editor ${Date.now()}` })) as { id: string };
+  const workspace = created.parse(await post(page, "/api/command", { action: "workspace.create", name: `Editor ${Date.now()}` }));
   const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspace.id}`)).json();
-  return { workspace: workspace.id as string, space: boot.spaces[0].id as string };
+  return { workspace: workspace.id, space: created.parse(boot.spaces[0]).id };
 }
 // The settings of the block extensions; they belong to the level "Experte".
 async function openSettings(page: Page) {
@@ -49,7 +51,6 @@ async function area(page: Page, mobile: boolean, name: string) {
 
 test("Flowlet editor: write with a live preview, publish, edit from a block, pin and roll back", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(180_000);
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -107,9 +108,9 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
   expect(records).toEqual([]);
 
   // In a page: approved, then edited from the block.
-  const plugin = (await (await page.request.get(`/api/plugins?workspace=${workspace}`)).json()).plugins[0] as { id: string; hash: string };
-  const doc = (await post(page, "/api/command", { action: "page.create", workspaceId: workspace, spaceId: space, title: "Bücher", kind: "document" })) as { id: string };
-  const db = (await post(page, "/api/command", { action: "page.create", workspaceId: workspace, spaceId: space, title: "Regal", kind: "database" })) as { id: string };
+  const plugin = created.extend({ hash: z.string() }).parse((await (await page.request.get(`/api/plugins?workspace=${workspace}`)).json()).plugins[0]);
+  const doc = created.parse(await post(page, "/api/command", { action: "page.create", workspaceId: workspace, spaceId: space, title: "Bücher", kind: "document" }));
+  const db = created.parse(await post(page, "/api/command", { action: "page.create", workspaceId: workspace, spaceId: space, title: "Regal", kind: "database" }));
   await post(page, "/api/command", { action: "row.create", pageId: db.id, cells: { title: "Momo" } });
   await post(page, "/api/command", { action: "flowlet.approve", pluginId: plugin.id, hash: plugin.hash, pageId: doc.id });
   const { htmlState } = await import("../../modules/document-model/document-server");
@@ -153,7 +154,6 @@ test("Flowlet editor: write with a live preview, publish, edit from a block, pin
 
 test("Flowlet editor: a change from a description lands in the draft and can be taken back", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const mobile = info.project.name === "mobile";
   const { workspace } = await start(page);
   const made = await post(page, "/api/flowlets/drafts/new", { workspaceId: workspace, name: "Karten" });
@@ -164,13 +164,17 @@ test("Flowlet editor: a change from a description lands in the draft and can be 
     await route.fulfill({ response, json: { ...(await response.json()), ai: { enabled: true, features: { flowlets: { ok: true } }, provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true }, userProviders: false, scope: "all", excludedPages: [], device: null } } });
   });
   await page.route("**/api/ai/flowlet", async (route) => {
-    const sent = route.request().postDataJSON() as { prompt: string; pluginId: string; files: { path: string; text?: string }[]; base: string; expect: string };
+    const sent = z
+      .object({ prompt: z.string(), pluginId: z.string(), files: z.array(z.looseObject({ path: z.string() })), base: z.string().nullable(), expect: z.string() })
+      .parse(route.request().postDataJSON());
     expect(sent.prompt).toBe("Zeig Karten");
     const state = await post(page, "/api/flowlets/drafts", { pluginId: sent.pluginId, base: sent.base, expect: sent.expect, files: sent.files.map((f) => (f.path === "app.js" ? { path: f.path, text: "// Karten" } : f)) });
     await route.fulfill({ json: { state, explanation: "Karten statt Liste.", changed: ["app.js"], removed: [], skipped: [], network: ["network:https://api.example.org"] } });
   });
   await page.goto("/#tasks");
-  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/bootstrap?")), page.evaluate(() => void (location.hash = "home"))]);
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/api/bootstrap?")), page.evaluate(() => {
+    location.hash = "home";
+  })]);
   await page.evaluate((pluginId) => window.dispatchEvent(new CustomEvent("flowplan:flowlet-editor", { detail: { pluginId } })), made.pluginId);
   const editor = editorOf(page);
   const code = editor.getByRole("textbox", { name: "Code von app.js" });

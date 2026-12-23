@@ -624,7 +624,9 @@ test("the agenda's timed events are instants, their day is the watch's", async (
   await run("INSERT INTO rows(id,page_id,cells,position) VALUES(?,?,?,0)", row, page, JSON.stringify({ title: "Early", when: start.toISOString() }));
   const { watchSnapshot } = await import("../modules/mobile/watch-snapshot");
   const now = Date.parse(`${TODAY}T03:00:00Z`);
-  const agenda = async (zone: string) => (await watchSnapshot({ user: eve.user } as never, { today: TODAY, zone }, now)).body.agenda;
+  const { deviceToken } = await registerMobileDevice(eve.user, eve.session, { installationId: randomUUID(), platform: "ios" });
+  const caller = (await watchCaller(bearer(deviceToken)))!;
+  const agenda = async (zone: string) => (await watchSnapshot(caller, { today: TODAY, zone }, now)).body.agenda;
   assert.deepEqual((await agenda("Asia/Tokyo")).map((e) => [e.start, e.day]), [[start.toISOString(), "tomorrow"]]);
   assert.deepEqual((await agenda("UTC")).map((e) => [e.start, e.day]), [[start.toISOString(), "today"]]);
 });

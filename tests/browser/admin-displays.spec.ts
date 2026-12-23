@@ -2,6 +2,7 @@ import { test, expect, type APIRequestContext, type Locator, type Page } from "@
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
 
 // Settings → Instance → Displays (#1473): the switch, pairing with the code
 // of a screen (through the address in its QR code), what the display shows,
@@ -29,13 +30,14 @@ async function signIn(page: Page, name: string, groups: string[] = []) {
   d.close();
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin(), httpOnly: true, sameSite: "Lax" }]);
 }
-type Pairing = { pairId: string; secret: string; code: string; url: string };
+const pairing = z.object({ pairId: z.string(), secret: z.string(), code: z.string(), url: z.string() });
+type Pairing = z.infer<typeof pairing>;
 async function askForCode(request: APIRequestContext): Promise<Pairing> {
   // Ten codes an hour per address: every screen here has its own.
   const headers = { "X-Forwarded-For": `10.${[...randomBytes(3)].join(".")}` };
   const response = await request.post("/api/display/pair", { headers, data: { deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "de" } });
   expect(response.status()).toBe(201);
-  return (await response.json()) as Pairing;
+  return pairing.parse(await response.json());
 }
 
 // General and content go one after the other: the button stays until both are stored.
@@ -153,7 +155,7 @@ test("times: windows and playlists by time of day are saved", async ({ page, pla
   await dialog.getByRole("tab", { name: "Inhalte" }).click();
   await expect(dialog.getByRole("group", { name: /^Frühstück/ })).toBeVisible();
   const d = db();
-  const stored = JSON.parse((d.prepare("SELECT schedule FROM displays WHERE name='Küche'").get() as { schedule: string }).schedule);
+  const stored = JSON.parse(z.object({ schedule: z.string() }).parse(d.prepare("SELECT schedule FROM displays WHERE name='Küche'").get()).schedule);
   d.prepare("DELETE FROM displays WHERE name='Küche'").run();
   d.close();
   expect(stored.power).toEqual([{ days: [1, 2, 3, 4, 5], from: "22:00", to: "06:00" }]);

@@ -3,26 +3,32 @@
 // processes on one host, every signal also goes over the bus
 // (modules/platform/cluster/bus.ts). Signals, not storage: an event says "read again",
 // and a display that misses one catches up with its next state.
+import { z } from "zod";
 import { all } from "@/modules/platform/db";
 import { onBus, publish } from "@/modules/platform/cluster/bus";
 import { onRoomChange } from "@/modules/rooms";
+import { parsedJson, type JsonValue } from "@/modules/shared/json-value";
 
-export type DisplayEvent = "state" | "content" | "present" | "notes" | "call" | "identify" | "reload";
+const DISPLAY_EVENTS = ["state", "content", "present", "notes", "call", "identify", "reload"] as const;
+export type DisplayEvent = (typeof DISPLAY_EVENTS)[number];
 // `onState`: the stream also follows the call its room may be in now.
 type Stream = { send: (chunk: string) => void; stop: () => void; onState?: () => void };
 // `end`: the display's token ended; its streams close, and the reconnect
 // gets the 401 that sends the display to its pairing screen.
-type Signal = { id: string; event: DisplayEvent | "end"; data?: unknown };
+const signalSchema = z.object({ id: z.string(), event: z.enum([...DISPLAY_EVENTS, "end"]), data: parsedJson.optional() });
+type Signal = { id: string; event: DisplayEvent | "end"; data?: JsonValue };
 // A device that reconnects before its old connection is known to be gone.
 const MAX_STREAMS = 3;
 
-const runtime = globalThis as { flowplanDisplayStreams?: Map<string, Set<Stream>>; flowplanDisplayBus?: boolean };
+const runtime: typeof globalThis & { flowplanDisplayStreams?: Map<string, Set<Stream>>; flowplanDisplayBus?: boolean } = globalThis;
 const streams = (runtime.flowplanDisplayStreams ??= new Map());
 
-export const eventText = (event: DisplayEvent, data: unknown = {}) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+export const eventText = (event: DisplayEvent, data: JsonValue = {}) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
 function here({ id, event, data }: Signal) {
-  for (const stream of [...(streams.get(id) ?? [])])
+  // A stream that stops leaves the set.
+  const open = [...(streams.get(id) ?? [])];
+  for (const stream of open)
     try {
       if (event === "end") stream.stop();
       else {
@@ -33,8 +39,8 @@ function here({ id, event, data }: Signal) {
       stream.stop();
     }
 }
-export function signalDisplay(id: string, event: Signal["event"], data?: unknown) {
-  const signal: Signal = { id, event, ...(data === undefined ? {} : { data }) };
+export function signalDisplay(id: string, event: Signal["event"], data?: JsonValue) {
+  const signal: Signal = { id, event, ...(data !== undefined && { data }) };
   here(signal);
   publish("display", signal);
 }
@@ -47,18 +53,20 @@ async function roomChanged(roomId: string) {
 if (!runtime.flowplanDisplayBus) {
   runtime.flowplanDisplayBus = true;
   onBus("display", (payload) => {
-    const signal = payload as Signal;
-    if (signal && typeof signal.id === "string") here(signal);
+    const signal = signalSchema.safeParse(payload);
+    if (signal.success) here(signal.data);
   });
-  onRoomChange((roomId) => void roomChanged(roomId).catch((error) => console.error("Display events: a room's displays were not told", error)));
+  onRoomChange((roomId) => {
+    roomChanged(roomId).catch((error) => console.error("Display events: a room's displays were not told", error));
+  });
 }
 
 // Adds a display's stream; the oldest one goes when it has too many.
 export function openDisplayStream(id: string, stream: Stream) {
   let own = streams.get(id);
   if (!own) streams.set(id, (own = new Set()));
-  while (own.size >= MAX_STREAMS) {
-    const oldest = own.values().next().value as Stream;
+  for (const oldest of own) {
+    if (own.size < MAX_STREAMS) break;
     own.delete(oldest);
     oldest.stop();
   }

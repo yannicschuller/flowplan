@@ -11,6 +11,7 @@
 // mark their booking stale and the slots are worked out before the room is
 // next looked at. The change of the record stands; where somebody else has
 // the room, that time has none ("taken") and its organizer is told.
+import { z } from "zod";
 import { all, id as newId, one, run, transaction } from "@/modules/platform/db";
 import { calendarRange } from "@/modules/database-model/database-calendar";
 import { scheduleFields } from "@/modules/database-model/database-timeline";
@@ -18,7 +19,7 @@ import { Temporal, validZone } from "@/modules/shared/date-values";
 import { workersPaused } from "@/modules/instance/instance-read-only";
 import { localDay, occurrenceDates, occurrenceValue, parseRecurrence } from "@/modules/shared/recurrence";
 import { occurrenceStarts, parseRule } from "@/modules/shared/time";
-import type { Field, View } from "@/modules/shared/types";
+import type { Field, Row, View } from "@/modules/shared/types";
 import { tellOrganizer } from "./notify";
 import { DAY, MINUTE, ROOM_TEXTS, RoomError, checkinBy, heldSlots, lockRoom, overlapping, roomChanged, roomRow, type BookingRow, type SlotRow } from "./store";
 
@@ -32,7 +33,7 @@ const NONE: EventTimes = { times: [], series: false };
 // A calendar's record: its timed start and end in [from, to), as the
 // calendar shows it – an occurrence keeps its local time across a clock
 // change. All-day records have no hours a room could be held for.
-export function recordTimes(row: { cells: Record<string, unknown>; recurrence?: string | null }, fields: Field[], view: View, zone: string, from: number, to: number): EventTimes {
+export function recordTimes(row: { cells: Row["cells"]; recurrence?: string | null }, fields: Field[], view: View, zone: string, from: number, to: number): EventTimes {
   const { start, end } = scheduleFields(fields, view);
   const range = calendarRange(row, fields, view, zone);
   if (!start || !range?.timed) return NONE;
@@ -44,12 +45,12 @@ export function recordTimes(row: { cells: Record<string, unknown>; recurrence?: 
   add({ start: range.startMs, end: range.endMs });
   if (rule) {
     const first = String(row.cells[start.id]);
-    const last = end ? row.cells[end.id] : undefined;
+    const last = end ? z.string().safeParse(row.cells[end.id]).data : undefined;
     const day = (ms: number) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(zone).toPlainDate().toString();
     const since = Math.max(range.startMs, from - (range.endMs - range.startMs) - DAY);
     if (since < to)
       for (const date of occurrenceDates(localDay(first, zone), rule, day(since), day(to), MAX_SLOTS)) {
-        const cells = { ...row.cells, [start.id]: occurrenceValue(first, first, date, zone), ...(end && typeof last === "string" && last ? { [end.id]: occurrenceValue(last, first, date, zone) } : {}) };
+        const cells = { ...row.cells, [start.id]: occurrenceValue(first, first, date, zone), ...(!!end && !!last && { [end.id]: occurrenceValue(last, first, date, zone) }) };
         const shifted = calendarRange({ cells }, fields, view, zone);
         if (shifted?.timed) add({ start: shifted.startMs, end: shifted.endMs });
       }
@@ -79,11 +80,13 @@ export async function eventTimes(event: Follows, from: number, to: number): Prom
     event.row_id,
   );
   if (!row) return NONE;
-  const view = calendarView(JSON.parse(row.views) as View[], event.view_id);
+  const fields: Field[] = JSON.parse(row.fields);
+  const views: View[] = JSON.parse(row.views);
+  const view = calendarView(views, event.view_id);
   if (!view) return { ...NONE, pageId: row.page_id };
-  const shown = (view.calendar as { timeZone?: string } | undefined)?.timeZone;
+  const shown = view.calendar?.timeZone;
   const zone = [shown, event.time_zone].find((z) => z && validZone(z)) ?? "UTC";
-  return { ...recordTimes({ cells: JSON.parse(row.cells), recurrence: row.recurrence }, JSON.parse(row.fields) as Field[], view, zone, from, to), pageId: row.page_id };
+  return { ...recordTimes({ cells: JSON.parse(row.cells), recurrence: row.recurrence }, fields, view, zone, from, to), pageId: row.page_id };
 }
 
 export type SyncOptions = {

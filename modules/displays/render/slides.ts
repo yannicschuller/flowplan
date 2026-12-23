@@ -57,7 +57,8 @@ function cut(html: string): Promise<Cut> {
   if (!kept) work.catch(() => cuts.delete(key));
   cuts.delete(key);
   cuts.set(key, work);
-  if (cuts.size > KEEP) cuts.delete(cuts.keys().next().value as string);
+  const [oldest] = cuts.keys();
+  if (cuts.size > KEEP) cuts.delete(oldest);
   return work;
 }
 
@@ -91,7 +92,9 @@ async function documentDeck(reader: Reader, page: Page): Promise<SlideDeck> {
       const at = plans[index]?.notes ?? null;
       if (at === null) return [];
       const notes: PMNode[] = [];
-      nodes[at].forEach((node) => void notes.push(node));
+      nodes[at].forEach((node) => {
+        notes.push(node);
+      });
       return await nodeBlocks(notes, reader, { ...LIMIT, source: { pageId: page.id } });
     },
   };

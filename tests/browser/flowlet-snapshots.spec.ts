@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
@@ -9,12 +10,13 @@ import { ZipFile } from "yazl";
 // notice and a preview, visitors and the print view get exactly that, and a
 // member removes it again. Fixed task dates, nothing depends on today.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const command = async (page: Page, data: Record<string, unknown>) => {
+const command = async (page: Page, data: z.core.$loose["in"] & { action: string }) => {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), JSON.stringify(data.action)).toBe(true);
   return await response.json();
 };
 
+const created = z.object({ id: z.string() });
 // An account of its own (uploading Flowlets is not for the demo).
 function account() {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -44,20 +46,19 @@ function exampleZip(): Promise<Buffer> {
 
 test("a Flowlet's still picture: the notice, the preview, the published page, removed again", async ({ page, browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.context().addCookies([{ name: "flowplan_session", value: account(), url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const workspace = (await command(page, { action: "workspace.create", name: `Stills ${Date.now()}` })) as { id: string };
+  const workspace = created.parse(await command(page, { action: "workspace.create", name: `Stills ${Date.now()}` }));
   const boot = await (await page.request.get(`/api/bootstrap?workspace=${workspace.id}`)).json();
   const uploaded = await page.request.post("/api/flowlets", {
     headers: { origin },
     multipart: { workspaceId: workspace.id, file: { name: "flowlet-tasks.zip", mimeType: "application/zip", buffer: await exampleZip() } },
   });
   expect(uploaded.ok()).toBe(true);
-  const { id: pluginId, hash } = (await uploaded.json()) as { id: string; hash: string };
-  const create = async (title: string, extra: Record<string, unknown> = {}) =>
-    ((await command(page, { action: "page.create", workspaceId: workspace.id, spaceId: boot.spaces[0].id, title, kind: "document", ...extra })) as { id: string }).id;
+  const { id: pluginId, hash } = created.extend({ hash: z.string() }).parse(await uploaded.json());
+  const create = async (title: string, extra: { kind?: string } = {}) =>
+    created.parse(await command(page, { action: "page.create", workspaceId: workspace.id, spaceId: boot.spaces[0].id, title, kind: "document", ...extra })).id;
   const db = await create("Launch tasks", { kind: "database" });
   const { database } = await (await page.request.get(`/api/pages/${db}`)).json();
   await command(page, {
@@ -93,7 +94,7 @@ test("a Flowlet's still picture: the notice, the preview, the published page, re
   await info.attach("dialog", { body: await page.screenshot(), contentType: "image/png" });
   // Nothing is stored before the confirmation.
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
-  const stored = async () => ((await (await page.request.get(`/api/flowlets/snapshots?page=${doc}`)).json()) as { snapshots: unknown[] }).snapshots.length;
+  const stored = async () => (await (await page.request.get(`/api/flowlets/snapshots?page=${doc}`)).json()).snapshots.length;
   expect(await stored()).toBe(0);
   await refresh.click();
   await dialog.getByRole("button", { name: "Standbild verwenden" }).click();
@@ -101,10 +102,10 @@ test("a Flowlet's still picture: the notice, the preview, the published page, re
   expect(await stored()).toBe(1);
 
   // The block's new id is saved with the document.
-  await expect.poll(async () => ((await (await page.request.get(`/api/pages/${doc}`)).json()) as { html: string }).html, { timeout: 15_000 }).toMatch(/<div[^>]*data-block-id="[^>]*data-plugin="/);
+  await expect.poll(async () => (await (await page.request.get(`/api/pages/${doc}`)).json()).html, { timeout: 15_000 }).toMatch(/<div[^>]*data-block-id="[^>]*data-plugin="/);
   // A visitor sees the picture, no frame and no way to the database.
   await command(page, { action: "page.publish", pageId: doc, enabled: true });
-  const token = (await (await page.request.get(`/api/pages/${doc}`)).json()).page.public_token as string;
+  const token = z.string().parse((await (await page.request.get(`/api/pages/${doc}`)).json()).page.public_token);
   const visitor = await browser.newContext({ baseURL: origin, viewport: page.viewportSize() });
   const guest = await visitor.newPage();
   await guest.goto(`/share/${token}`);

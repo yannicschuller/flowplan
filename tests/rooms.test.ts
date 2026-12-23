@@ -10,7 +10,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import { Temporal } from "@js-temporal/polyfill";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Field, Identity, View } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-rooms-"));
 process.env.APP_URL = "https://flowplan.example.test";
@@ -27,12 +29,12 @@ const { checkIn } = await import("../modules/calls/check-in");
 const { adminRooms, changeRooms } = await import("../modules/rooms/admin");
 const { roomsRound } = await import("../modules/rooms/round");
 const { recordTimes } = await import("../modules/rooms/sync");
-const { setJournalLock } = (await import("../modules/journal/journal-extras")) as unknown as Record<string, any>;
-void setJournalLock;
 
 type Mail = { to: string; text: string; icalEvent?: { method: string; content: string } };
 const sent: Mail[] = [];
-setMailSender(async (m) => void sent.push(m as Mail));
+setMailSender(async (m) => {
+  sent.push(m);
+});
 
 const MIN = 60_000,
   HOUR = 60 * MIN,
@@ -47,11 +49,11 @@ const iso = (ms: number) => new Date(ms).toISOString();
 async function user(name: string, admin = false): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.com`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: admin, disabled: 0, created_at: "" } as unknown as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: admin, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
-const refused = (status: number, code?: string) => (e: { status?: number; code?: string }) => {
-  assert.equal(e.status, status, String((e as Error).message));
+const act = async (who: Identity, body: JsonMembers): Promise<any> => await command(who, body);
+const refused = (status: number, code?: string) => (e: { status?: number; code?: string; message?: string }) => {
+  assert.equal(e.status, status, String(e.message));
   if (code) assert.equal(e.code, code);
   return true;
 };
@@ -68,21 +70,22 @@ const spaceId = (await bootstrap(anna, wid)).spaces[0].id;
 for (const [who, w] of [[anna, wid], [olaf, otherWid]] as const) await act(who, { action: "workspace.modules", workspaceId: w, turnOn: ["scheduling", "calls"] });
 
 const roomFields = { name: "Alster", capacity: 8, equipment: ["screen", "camera"], timeZone: ZONE };
-async function room(over: Record<string, unknown> = {}) {
+async function room(over: JsonMembers = {}) {
   const name = `Room ${id().slice(0, 6)}`;
   const answer = await changeRooms(anna, { action: "create", room: { ...roomFields, name, ...over } });
   return answer.rooms.find((r) => r.name === (over.name ?? name))!.id;
 }
-const plan = async (who: Identity, start: number, minutes: number, extra: Record<string, unknown> = {}) =>
+const plan = async (who: Identity, start: number, minutes: number, extra: JsonMembers = {}) =>
   await act(who, { action: "scheduling.create", workspaceId: wid, title: "Sprint planning", start: local(start), timeZone: ZONE, duration: minutes, ...extra });
 const slotsOf = async (roomId: string) =>
-  (await all<{ start_ms: number; end_ms: number; state: string }>("SELECT start_ms,end_ms,state FROM room_slots WHERE room_id=? ORDER BY start_ms", roomId)).map((s) => [Number(s.start_ms), Number(s.end_ms), s.state]);
+  (await all<{ start_ms: number; end_ms: number; state: string }>("SELECT start_ms,end_ms,state FROM room_slots WHERE room_id=? ORDER BY start_ms", roomId)).map((s): [number, number, string] => [Number(s.start_ms), Number(s.end_ms), s.state]);
 const display = { displayId: "d1", displayName: "Door" };
-const notices = async (who: Identity) => (await all<{ params: string }>("SELECT params FROM notifications WHERE user_id=? AND subtype='room_released' ORDER BY created_at,seq", who.id)).map((n) => JSON.parse(n.params) as Record<string, string>);
+const notices = async (who: Identity) => (await all<{ params: string }>("SELECT params FROM notifications WHERE user_id=? AND subtype='room_released' ORDER BY created_at,seq", who.id)).map((n): Record<string, string> => JSON.parse(n.params));
 
+const madeId = z.object({ id: z.string() });
 // A calendar: a database with a start and an end property and its view.
 async function calendar(space = spaceId) {
-  const pageId = (await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Events", kind: "database" })).id as string;
+  const pageId = madeId.parse(await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, title: "Events", kind: "database" })).id;
   const fields = [
     { id: "title", name: "Name", type: "title" },
     { id: "from", name: "Start", type: "date" },
@@ -93,17 +96,17 @@ async function calendar(space = spaceId) {
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(fields), JSON.stringify(views), pageId);
   return pageId;
 }
-async function record(pageId: string, start: number, end: number, cells: Record<string, unknown> = {}) {
+async function record(pageId: string, start: number, end: number, cells: JsonMembers = {}) {
   const rowId = id();
   await act(anna, { action: "row.create", pageId, rowId, cells: { title: "Workshop", from: iso(start), to: iso(end), ...cells } });
   return rowId;
 }
-const book = async (who: Identity, pageId: string, rowId: string, roomId: string | null, extra: Record<string, unknown> = {}) =>
+const book = async (who: Identity, pageId: string, rowId: string, roomId: string | null, extra: JsonMembers = {}) =>
   await setRecordRoom(who, { pageId, rowId, viewId: "cal", timeZone: ZONE, room: roomId && { id: roomId, ...extra } });
 
 test("administrators keep the rooms; a workspace books only those opened to it", async () => {
   await assert.rejects(() => adminRooms(ben), refused(403));
-  await assert.rejects(() => changeRooms({ ...anna, apiScope: "write" } as Identity, { action: "create", room: roomFields }), refused(403));
+  await assert.rejects(() => changeRooms({ ...anna, apiScope: "write" }, { action: "create", room: roomFields }), refused(403));
   const open = await room({ name: "Open", building: "Main", floor: "3" });
   const closed = await room({ name: "Closed", allWorkspaces: false, workspaces: [otherWid] });
   const names = async (who: Identity, w: string) => (await listRooms(who, w)).rooms.map((r) => r.name);
@@ -178,8 +181,8 @@ test("a series holds the room for every occurrence, keeps its local time and giv
   const slots = await slotsOf(r);
   assert.equal(slots.length, 30);
   // 30 weeks always cross a clock change: 10:00 stays 10:00.
-  assert.ok(slots.every(([start, end]) => local(start as number).endsWith("T10:00") && (end as number) - (start as number) === HOUR));
-  assert.ok(new Set(slots.map(([s]) => ((s as number) - T) % (7 * DAY))).size > 1);
+  assert.ok(slots.every(([start, end]) => local(start).endsWith("T10:00") && end - start === HOUR));
+  assert.ok(new Set(slots.map(([s]) => (s - T) % (7 * DAY))).size > 1);
   // Another series that meets it only sometimes.
   const daily = { freq: "daily", interval: 5, count: 20 } as const;
   await assert.rejects(() => plan(ben, T + DAY + 30 * MIN, 60, { room: { id: r }, rule: daily }), refused(409, "conflict"));
@@ -191,7 +194,7 @@ test("a series holds the room for every occurrence, keeps its local time and giv
   assert.equal(partly.room.without.length, Math.min(5, seen.taken));
   assert.equal((await slotsOf(r)).filter((s) => s[2] === "taken").length, seen.taken);
   // One occurrence cancelled: free for others.
-  const second = slots[1][0] as number;
+  const second = slots[1][0];
   await act(anna, { action: "scheduling.cancel", meetingId: m.id, occurrence: second });
   await plan(ben, second, 60, { room: { id: r } });
   // Nothing free at all is no booking, also with skipTaken.
@@ -206,7 +209,7 @@ test("a series without an end is held a year ahead and goes on with the round", 
   const later = Date.now() + 100 * DAY;
   await roomsRound(later);
   const last = (await slotsOf(r)).at(-1)!;
-  assert.ok((last[0] as number) > Date.now() + 366 * DAY);
+  assert.ok(last[0] > Date.now() + 366 * DAY);
   await act(anna, { action: "scheduling.cancel", meetingId: m.id });
 });
 
@@ -264,15 +267,15 @@ test("a record that is a meeting has the meeting's room", async () => {
   const r = await room();
   const pageId = await calendar();
   const m = await plan(anna, T, 60, { room: { id: r }, calendar: { pageId, viewId: "cal" } });
-  const rowId = m.calendar.rowId as string;
+  const rowId: string = m.calendar.rowId;
   const seen = await recordRoom(anna, { pageId, rowId });
   assert.deepEqual([seen.meetingId, seen.room!.id, seen.canBook], [m.id, r, false]);
   await assert.rejects(() => book(anna, pageId, rowId, r), refused(409));
 });
 
 test("repeating records keep their local time across a clock change", () => {
-  const fields = [{ id: "title", type: "title" }, { id: "from", type: "date" }, { id: "to", type: "date" }] as unknown as Field[];
-  const view = { id: "cal", type: "calendar", dateField: "from", endDateField: "to" } as unknown as View;
+  const fields: Field[] = [{ id: "title", name: "Name", type: "text" }, { id: "from", name: "Start", type: "date" }, { id: "to", name: "End", type: "date" }];
+  const view: View = { id: "cal", name: "Calendar", type: "calendar", dateField: "from", endDateField: "to", filters: [], sorts: [] };
   const row = { cells: { from: "2026-10-20T08:00:00Z", to: "2026-10-20T09:30:00Z" }, recurrence: JSON.stringify({ freq: "weekly", interval: 1, count: 3, exclude: [] }) };
   const at = (s: string) => Date.parse(s);
   // Berlin leaves summer time on 25 October 2026: 10:00 is 08:00Z before, 09:00Z after.
@@ -298,7 +301,7 @@ test("bookings at the same moment: exactly one gets the room", async () => {
     roomAction(r, "book", { minutes: 30 }, display, T + 20 * MIN),
   ]);
   assert.equal(results.filter((x) => x.status === "fulfilled").length, 1);
-  for (const x of results) if (x.status === "rejected") assert.equal((x.reason as { code?: string }).code, "conflict", String(x.reason));
+  for (const x of results) if (x.status === "rejected") assert.equal(x.reason.code, "conflict", String(x.reason));
   assert.equal((await slotsOf(r)).length, 1);
 });
 
@@ -352,7 +355,7 @@ test("title and organizer only when the organizer shows them, never of protected
   assert.equal(await leaks(), false);
   await run("UPDATE pages SET protected_at=NULL WHERE id=?", hidden);
   // In a journal with a PIN.
-  const journal = (await act(anna, { action: "page.create", workspaceId: wid, spaceId, title: "Journal", kind: "journal" })).id as string;
+  const journal = madeId.parse(await act(anna, { action: "page.create", workspaceId: wid, spaceId, title: "Journal", kind: "journal" })).id;
   await run("UPDATE pages SET parent_id=? WHERE id=?", journal, hidden);
   await run("INSERT INTO journal_settings(page_id,lock_hash) VALUES(?,'x') ON CONFLICT(page_id) DO UPDATE SET lock_hash='x'", journal);
   assert.equal(await leaks(), false);

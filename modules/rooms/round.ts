@@ -9,7 +9,7 @@ import { DAY, roomChanged } from "./store";
 import { HORIZON_MS, releaseDue, syncStale } from "./sync";
 
 const KEEP_MS = 2 * DAY;
-const memory = globalThis as unknown as { flowplanRoomRound?: { at: number; tidied: number } };
+const memory: typeof globalThis & { flowplanRoomRound?: { at: number; tidied: number } } = globalThis;
 
 export async function roomsRound(now = Date.now()) {
   if (!(await one("SELECT 1 FROM rooms LIMIT 1"))) return 0;

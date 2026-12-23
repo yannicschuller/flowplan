@@ -70,14 +70,15 @@ export async function presentHost(display: DisplayRow, now: number) {
   return row && ctx ? { host: row.page_id, ctx } : null;
 }
 // POST /api/display/present/{id}: the display's own remote.
-export async function displayMove(display: DisplayRow, presentId: string, body: unknown, now = Date.now()) {
-  const { index } = z.object({ index: slideIndex }).parse(body);
+export async function displayMove(display: DisplayRow, presentId: string, body: Parameters<typeof stepInput.parse>[0], now = Date.now()) {
+  const { index } = stepInput.parse(body);
   const row = await presentationOn(display.id, now);
   if (!row || row.id !== presentId) throw ended();
   return { ok: true, index: await step(display, row, { index }, now) };
 }
 
 const slideIndex = z.number().int().min(0).max(100_000);
+const stepInput = z.object({ index: slideIndex });
 const place = z.number().min(0).max(1);
 const moveInput = z
   .object({
@@ -99,7 +100,7 @@ async function step(display: DisplayRow, row: PresentationRow, move: z.infer<typ
     index = clamp(move.index, count);
     await run("UPDATE display_presentations SET slide=? WHERE id=?", index, row.id);
   }
-  const moved = { id: row.id, index, ...(move.pointer ? { pointer: move.pointer } : {}), ...(move.zoom && move.zoom.scale > 1 ? { zoom: move.zoom } : {}) };
+  const moved = { id: row.id, index, ...(move.pointer && { pointer: move.pointer }), ...(move.zoom && move.zoom.scale > 1 && { zoom: move.zoom }) };
   signalDisplay(display.id, "present", moved);
   signalDisplay(remoteChannel(row.id), "present", moved);
   return index;
@@ -142,7 +143,7 @@ const startInput = z.object({
   // The presentation of somebody else that this one ends: confirmed by name.
   takeover: z.uuid().optional(),
 });
-export async function startPresenting(who: Presenter, input: unknown, now = Date.now()): Promise<{ id: string }> {
+export async function startPresenting(who: Presenter, input: Parameters<typeof startInput.parse>[0], now = Date.now()): Promise<{ id: string }> {
   requirePresenter(who);
   const b = startInput.parse(input);
   if (!allow(`present-start:${who.user.id}`, 30, 60_000, now)) throw tooMany(60);
@@ -201,7 +202,7 @@ export async function remoteState(who: Presenter, presentId: string, alive: bool
   if (alive) await run("UPDATE display_presentations SET seen_at=? WHERE id=?", now, row.id);
   return { ...present, display: display.name, pageId: row.page_id, startedAt: row.started_at };
 }
-export async function remoteMove(who: Presenter, presentId: string, body: unknown, now = Date.now()) {
+export async function remoteMove(who: Presenter, presentId: string, body: Parameters<typeof moveInput.parse>[0], now = Date.now()) {
   if (!allow(`present-move:${who.user.id}`, 1800, 60_000, now)) throw tooMany(10);
   const move = moveInput.parse(body);
   const { row, display } = await own(who, presentId, now);
@@ -214,18 +215,26 @@ export async function stopPresenting(who: Presenter, presentId: string, now = Da
 }
 // The slide as the display draws it, its pictures under the remote's own
 // address, and the notes.
-export async function remoteSlide(who: Presenter, presentId: string, index: number, now = Date.now()) {
+export async function remoteSlide(who: Presenter, presentId: string, index: number, now = Date.now()): Promise<RemoteSlide> {
   const { row, display } = await own(who, presentId, now);
   const found = await deckFor(display, row, now, async (deck) => (index < deck.count ? { index, ...(await deck.slide(index)), notes: await deck.notes(index) } : undefined));
   if (found === null) throw ended();
   if (!found) throw new DisplayError(404, "not_found", "Nicht gefunden.");
-  return readdressed(found, (url) => url.replace("/api/display/media/", `/api/displays/present/${row.id}/media/`));
+  const address = (url: string) => url.replace("/api/display/media/", `/api/displays/present/${row.id}/media/`);
+  const notes = found.notes.map((block) => readdressed(block, address));
+  return found.type === "picture" ? { ...found, imageUrl: address(found.imageUrl), notes } : { ...found, blocks: found.blocks.map((block) => readdressed(block, address)), notes };
 }
-export type RemoteSlide = ({ index: number; notes: Block[] } & Awaited<ReturnType<SlideDeck["slide"]>>);
-function readdressed<T>(value: T, address: (url: string) => string): T {
-  if (Array.isArray(value)) return value.map((v) => readdressed(v, address)) as T;
-  if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([key, v]) => [key, key === "imageUrl" && typeof v === "string" ? address(v) : readdressed(v, address)])) as T;
+export type RemoteSlide = { index: number; notes: Block[] } & Awaited<ReturnType<SlideDeck["slide"]>>;
+function readdressed(block: Block, address: (url: string) => string): Block {
+  switch (block.type) {
+    case "image":
+      return { ...block, imageUrl: address(block.imageUrl) };
+    case "quote":
+    case "callout":
+      return { ...block, blocks: block.blocks.map((inner) => readdressed(inner, address)) };
+    default:
+      return block;
+  }
 }
 export async function remoteMedia(who: Presenter, presentId: string, mediaId: string, width: MediaWidth, now = Date.now()) {
   const { display } = await own(who, presentId, now);

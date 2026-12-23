@@ -1,30 +1,31 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // #1438: galleries group like tables and lists – groups that fold, with
 // sub-groups and further levels, cards dragged from one group to another.
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-async function setup(page: Page, title: string, view: Record<string, unknown>, rows: Record<string, unknown>[]) {
+type Stored = {
+  database: { version: number; views: { groupBy?: string; groupSettings?: { collapsed?: string[] } }[] };
+  rows: { id: string; cells: JsonMembers }[];
+};
+async function setup(page: Page, title: string, view: JsonMembers, rows: JsonMembers[]) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const p = await command({
+  const p: { id: string } = await command({
     action: "page.create",
     workspaceId: boot.workspace.id,
     spaceId: boot.spaces[0].id,
     title: `${title} ${Date.now()}`,
     kind: "database",
   });
-  const read = async () =>
-    (await (await page.request.get(`/api/pages/${p.id}`)).json()) as {
-      database: { version: number; views: Record<string, unknown>[] };
-      rows: { id: string; cells: Record<string, unknown> }[];
-    };
+  const read = async (): Promise<Stored> => await (await page.request.get(`/api/pages/${p.id}`)).json();
   await command({
     action: "database.update",
     pageId: p.id,
@@ -38,7 +39,7 @@ async function setup(page: Page, title: string, view: Record<string, unknown>, r
     views: [{ id: "gallery", name: "Galerie", type: "gallery", filters: [], sorts: [], gallery: { cover: "none", fit: "cover", size: "small" }, ...view }],
   });
   for (const cells of rows) await command({ action: "row.create", pageId: p.id, cells });
-  return { id: p.id as string, read };
+  return { id: p.id, read };
 }
 
 const ROWS = [
@@ -70,14 +71,14 @@ test("a gallery is grouped from the toolbar, folds its groups and keeps that", a
 
   await page.getByRole("button", { name: "Gruppe Open einklappen", exact: true }).click();
   await expect(cards(page, "Open")).toHaveCount(0);
-  await expect.poll(async () => ((await db.read()).database.views[0].groupSettings as { collapsed: string[] }).collapsed).toEqual(['"Open"']);
+  await expect.poll(async () => (await db.read()).database.views[0].groupSettings?.collapsed).toEqual(['"Open"']);
   await page.reload();
   await expect(cards(page, "Done")).toHaveText(["Gamma"]);
   await expect(cards(page, "Open")).toHaveCount(0);
   await page.getByRole("button", { name: "Alle einklappen", exact: true }).click();
-  await expect(page.locator(".database-gallery-group .record-card")).toHaveCount(0);
+  await expect(page.locator(".gallery-group .record-card")).toHaveCount(0);
   await page.getByRole("button", { name: "Alle ausklappen", exact: true }).click();
-  await expect(page.locator(".database-gallery-group .record-card")).toHaveCount(4);
+  await expect(page.locator(".gallery-group .record-card")).toHaveCount(4);
 
   // A new record takes the group's value.
   await page.getByTitle("Eintrag in Done hinzufügen", { exact: true }).click();
@@ -115,7 +116,6 @@ test("a card dragged into another group takes its value", async ({ page }, info)
 });
 
 test("a large group shows its cards a step at a time", async ({ page }) => {
-  test.setTimeout(120_000);
   const rows = Array.from({ length: 103 }, (_, i) => ({ title: `Karte ${i + 1}`, status: "Open" }));
   const db = await setup(page, "Galerie Viele", { groupBy: "status" }, rows);
   await page.goto(`/#page=${db.id}`);

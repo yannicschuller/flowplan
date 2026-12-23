@@ -102,11 +102,15 @@ const RUNTIME: [string, string[], string][] = [
 // Set by Radix on its menu content (@radix-ui/react-dropdown-menu).
 const LIBRARY_PREFIXES = ["--radix-"];
 
+// The browser display's page is a bundle of its own (scripts/display-page.mjs)
+// with its own tokens, which no other sheet may read; tests/display-web.test.ts
+// checks them.
+const DISPLAY_CSS = join("modules", "displays/web/client/display.css");
 // app/*.css and the component style sheets next to their components (modules/**/*.css).
 const stylesheets = () => [
   ...readdirSync("app").filter((f) => f.endsWith(".css")).map((f) => join("app", f)),
   ...readdirSync("modules", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css")).map((f) => join("modules", f)),
-];
+].filter((f) => f !== DISPLAY_CSS);
 // Comments blanked, line breaks kept (for the line numbers).
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
 const sheets = stylesheets().map((file) => ({ file, css: strip(readFileSync(file, "utf8")) }));

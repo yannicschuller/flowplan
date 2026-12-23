@@ -8,7 +8,10 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import type { Identity } from "../modules/shared/types";
+import type { JsonMembers } from "../modules/shared/json-value";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-display-calls-"));
 process.env.APP_URL = "http://localhost:3000";
@@ -62,22 +65,25 @@ livekit.setMediaServerApi({
 });
 
 const ORIGIN = "http://localhost:3000";
-type Answer = { status: number; body: Record<string, any>; headers: Headers };
-async function answer(res: Response): Promise<Answer> {
-  const text = await res.text();
-  return { status: res.status, headers: res.headers, body: text ? JSON.parse(text) : null };
+async function answer(res: Response) {
+  const body = JSON.parse((await res.text()) || "null");
+  return { status: res.status, headers: res.headers, body };
 }
-async function api(token: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-  const req = new Request(`${ORIGIN}/api/display/${path}`, { method: body === undefined ? "GET" : "POST", headers: { Authorization: `Bearer ${token}`, "Accept-Language": "en", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+async function api(token: string, path: string, body?: JsonMembers, headers: Record<string, string> = {}) {
+  const req = new Request(`${ORIGIN}/api/display/${path}`, { method: body === undefined ? "GET" : "POST", headers: { Authorization: `Bearer ${token}`, "Accept-Language": "en", ...headers }, ...(body && { body: JSON.stringify(body) }) });
   return await answer(await (body === undefined ? display.GET : display.POST)(req, { params: Promise.resolve({ path: path.split("/") }) }));
 }
 let address = 1;
-async function page(action: string, body: unknown, c: { ip?: string; origin?: string | null } = {}) {
-  const headers: Record<string, string> = { "Accept-Language": "en", "X-Forwarded-For": c.ip ?? `198.51.100.${address++ % 250}` };
-  if (c.origin !== null) headers.Origin = c.origin ?? ORIGIN;
+async function page(action: string, body: JsonMembers, c: { ip?: string; origin?: string | null } = {}) {
+  const headers = new Headers({ "Accept-Language": "en", "X-Forwarded-For": c.ip ?? `198.51.100.${address++ % 250}` });
+  if (c.origin !== null) headers.set("Origin", c.origin ?? ORIGIN);
   return await answer(await laptop.POST(new Request(`${ORIGIN}/api/share-screen/${action}`, { method: "POST", headers, body: JSON.stringify(body) }), { params: Promise.resolve({ action }) }));
 }
-const grants = async (token: string) => (await new TokenVerifier(process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!).verify(token)) as { video: Record<string, any>; sub: string; name: string; metadata?: string };
+async function grants(token: string) {
+  const { video, sub, name, metadata } = await new TokenVerifier(process.env.LIVEKIT_API_KEY!, process.env.LIVEKIT_API_SECRET!).verify(token);
+  assert.ok(video && sub);
+  return { video, sub, name, metadata };
+}
 
 async function person(name: string, isAdmin = false): Promise<Identity> {
   const uid = id();
@@ -101,21 +107,23 @@ async function newRoom(name: string) {
   return roomId;
 }
 // A paired display in a room (kind "room"), seen just now.
-async function newDisplay(roomId: string | null, extra: Record<string, unknown> = {}) {
+async function newDisplay(roomId: string | null, extra: { screenShare?: boolean } = {}) {
   const pairing = await answer(
     await display.POST(new Request(`${ORIGIN}/api/display/pair`, { method: "POST", headers: { "X-Forwarded-For": `203.0.113.${address++ % 250}` }, body: JSON.stringify({ deviceId: randomUUID(), platform: "tvos", lang: "en" }) }), { params: Promise.resolve({ path: ["pair"] }) }),
   );
-  const { paired } = (await displayAdminAction(anna, null, { action: "pair", code: pairing.body.code, name: "TV", kind: "room", workspaceId: wid, roomId, zone: "UTC" })) as { paired: string };
+  const pair = await displayAdminAction(anna, null, { action: "pair", code: pairing.body.code, name: "TV", kind: "room", workspaceId: wid, roomId, zone: "UTC" });
+  assert.ok("paired" in pair);
+  const { paired } = pair;
   const polled = await answer(await display.POST(new Request(`${ORIGIN}/api/display/pair/poll`, { method: "POST", body: JSON.stringify({ pairId: pairing.body.pairId, secret: pairing.body.secret }) }), { params: Promise.resolve({ path: ["pair", "poll"] }) }));
   await run("UPDATE displays SET screen_share=? WHERE id=?", extra.screenShare === false ? 0 : 1, paired);
-  const token = polled.body.token as string;
+  const token: string = polled.body.token;
   assert.equal((await api(token, "state")).status, 200);
   return { id: paired, token };
 }
 // A meeting that has the room from `from` to `to` (minutes from now).
 async function booked(roomId: string, from = -5, to = 25, title = "Sprint planning", show = 0) {
   const start = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 16);
-  const { id: meeting } = (await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: space, title, start, timeZone: "UTC", duration: 30, members: [ben.id] })) as { id: string };
+  const { id: meeting } = createdResult(await command(mara, { action: "scheduling.create", workspaceId: wid, spaceId: space, title, start, timeZone: "UTC", duration: 30, members: [ben.id] }));
   const booking = randomUUID(),
     slot = randomUUID(),
     now = Date.now();
@@ -144,7 +152,7 @@ test("refused: no room, not its booking, not begun, over, no call, an encrypted 
     other = await newRoom("Elsewhere");
   const tv = await newDisplay(roomId);
   const alone = await newDisplay(null);
-  const join = async (body: object, token = tv.token) => {
+  const join = async (body: JsonMembers, token = tv.token) => {
     const r = await api(token, "call/join", body);
     assert.equal(r.body.media, undefined);
     return [r.status, r.body.code];
@@ -281,17 +289,29 @@ test("a recording needs the room's consent: 428 to join, asked while it is in th
 });
 
 test("the room is out: silent, display removed, room changed, given back, over, the call ended", async () => {
-  const cases: [string, (s: Awaited<ReturnType<typeof setting>>, callId: string) => Promise<unknown>][] = [
-    ["silent", async (s, callId) => await run("UPDATE call_rooms SET seen_at=? WHERE call_id=?", Date.now() - store.STALE_MS - 1000, callId)],
-    ["given back", async (s) => await run("UPDATE room_slots SET state='ended',end_ms=? WHERE id=?", Date.now(), s.slot)],
-    ["long over", async (s) => await run("UPDATE room_slots SET end_ms=? WHERE id=?", Date.now() - 11 * MIN, s.slot)],
+  const cases: [string, (s: Awaited<ReturnType<typeof setting>>, callId: string) => Promise<void>][] = [
+    ["silent", async (s, callId) => {
+      await run("UPDATE call_rooms SET seen_at=? WHERE call_id=?", Date.now() - store.STALE_MS - 1000, callId);
+    }],
+    ["given back", async (s) => {
+      await run("UPDATE room_slots SET state='ended',end_ms=? WHERE id=?", Date.now(), s.slot);
+    }],
+    ["long over", async (s) => {
+      await run("UPDATE room_slots SET end_ms=? WHERE id=?", Date.now() - 11 * MIN, s.slot);
+    }],
     ["just over, the next one has begun", async (s) => {
       await run("UPDATE room_slots SET end_ms=? WHERE id=?", Date.now() - MIN, s.slot);
       await booked(s.roomId, -1, 20);
     }],
-    ["moved", async (s) => await displayAdminAction(anna, null, { action: "save", id: s.tv.id, name: "TV", kind: "room", roomId: null, appearance: "dark", lang: null, zone: "UTC" })],
-    ["removed", async (s) => await displayAdminAction(anna, null, { action: "remove", id: s.tv.id })],
-    ["switched off", async () => await saveInstanceSettings({ displays: false })],
+    ["moved", async (s) => {
+      await displayAdminAction(anna, null, { action: "save", id: s.tv.id, name: "TV", kind: "room", roomId: null, appearance: "dark", lang: null, zone: "UTC" });
+    }],
+    ["removed", async (s) => {
+      await displayAdminAction(anna, null, { action: "remove", id: s.tv.id });
+    }],
+    ["switched off", async () => {
+      await saveInstanceSettings({ displays: false });
+    }],
   ];
   for (const [name, leave] of cases) {
     const s = await setting(name);
@@ -339,14 +359,20 @@ test("events: captions, recordings and the end reach the display that is in the 
   let text = "";
   const until = async (wanted: string) => {
     while (!text.includes(wanted)) {
-      const late = new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no ${wanted} in ${text}`)), 5000).unref());
-      text += new TextDecoder().decode((await Promise.race([reader.read(), late])).value);
+      const { done, value } = await reader.read();
+      assert.ok(!done, `no ${wanted} in ${text}`);
+      text += new TextDecoder().decode(value);
     }
   };
   await until(": connected");
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  deliver({ callId, payload: { type: "caption", from: mara.id, name: "Mara", text: "Hello room", at: 1 } });
-  await until(`event: call\ndata: {"callId":"${callId}","type":"captions","name":"Mara","text":"Hello room"}`);
+  // Said until the display hears it: it follows the call a moment after the stream opened.
+  let heard = false;
+  const caption = until(`event: call\ndata: {"callId":"${callId}","type":"captions","name":"Mara","text":"Hello room"}`).finally(() => (heard = true));
+  while (!heard) {
+    deliver({ callId, payload: { type: "caption", from: mara.id, name: "Mara", text: "Hello room", at: 1 } });
+    await setImmediate();
+  }
+  await caption;
   await recording.requestRecording(mara, callId, client, { kind: "audio" });
   await until('"type":"recording","recording":{"status":"asking","kind":"audio","by":"Mara"}');
   await store.leaveCall(mara, callId, client);
@@ -434,7 +460,7 @@ test("sharing: one laptop per code, a screen and nothing else, the display watch
 test("a ticket runs out, sharing ends with the switch and with the display", async () => {
   const roomId = await newRoom("Ends");
   const tv = await newDisplay(roomId);
-  const open = async () => (await page("open", { code: (await share(tv)).code })).body.ticket as string;
+  const open = async (): Promise<string> => (await page("open", { code: (await share(tv)).code })).body.ticket;
   const late = await open();
   await run("UPDATE display_shares SET created_at=? WHERE display_id=?", Date.now() - 4 * MIN, tv.id);
   assert.equal((await page("start", { ticket: late, name: "Ben" })).status, 410);

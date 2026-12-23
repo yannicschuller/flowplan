@@ -58,7 +58,7 @@ test("what is typed as the account and is none never shows in the log or the lim
   await reset();
   const { loginKey, passwordLogin } = await import("../modules/auth/local-auth");
   const { ldapPasswordLogin } = await import("../modules/auth/ldap-auth");
-  assert.equal(typeof ldapPasswordLogin, "function");
+  assert.ok(ldapPasswordLogin);
   const known = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", known, known, "Vera", "vera@example.test");
   assert.equal(await loginKey("email", " Vera@Example.test "), "email:vera@example.test");

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { JsonMembers } from "../../modules/shared/json-value";
 import { routeSend, sendList } from "../../scripts/gallery/display-seed";
 import { switchOn } from "./workspace-modules";
 
@@ -20,7 +21,7 @@ async function inCall(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   restore = await switchOn(page.request, boot.workspace.id, ["calls"]);
-  const command = async (body: object) => await (await page.request.post("/api/command", { headers: { origin }, data: body })).json();
+  const command = async (body: JsonMembers) => await (await page.request.post("/api/command", { headers: { origin }, data: body })).json();
   const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Weekly ${Date.now()}`, kind: "document" });
   await page.goto(`/#page=${id}`);
   await expect(page.locator(".page-top-actions")).toBeVisible({ timeout: 30_000 });

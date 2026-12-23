@@ -1,7 +1,8 @@
 "use client";
 // Choosing a Flowlet's block for a dashboard tile, a database view or a
 // whiteboard element (#1318): only blocks whose `surfaces` name the place.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { FlowletSurface } from "@/modules/shared/flowlet-manifest";
 import type { FlowletPlacement } from "@/modules/shared/flowlet-surfaces";
 import type { surfaceBlocks } from "@/modules/editor-kit/ui/plugin-block";
@@ -12,18 +13,18 @@ export type SurfaceBlock = Awaited<ReturnType<typeof surfaceBlocks>>[number];
 // null while loading; empty where nothing fits or Flowlets are switched off.
 export function useSurfaceBlocks(pageId: string | undefined, surface: FlowletSurface, enabled = true) {
   const [blocks, setBlocks] = useState<SurfaceBlock[] | null>(null);
-  useEffect(() => {
-    if (!enabled || !pageId) return;
-    let live = true;
+  const load = useCallback(async () => {
+    if (!enabled || !pageId) return null;
     // The block's own code (and the editor's with it) only when it is needed.
-    void import("@/modules/editor-kit/ui/plugin-block").then((m) => m.surfaceBlocks(pageId, surface)).then(
-      (list) => live && setBlocks(list),
-      () => live && setBlocks([]),
-    );
-    return () => {
-      live = false;
-    };
+    const { surfaceBlocks } = await import("@/modules/editor-kit/ui/plugin-block");
+    return await surfaceBlocks(pageId, surface);
   }, [pageId, surface, enabled]);
+  useAbortableTask(load, {
+    onSuccess: (list) => {
+      if (list) setBlocks(list);
+    },
+    onError: () => setBlocks([]),
+  });
   return blocks;
 }
 export const newPlacement = ({ plugin, block }: SurfaceBlock, bindings = ""): FlowletPlacement => ({

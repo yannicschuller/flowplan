@@ -13,7 +13,7 @@ function Spans({ spans }: { spans: Span[] }) {
     if (span.italic) node = <em>{node}</em>;
     if (span.bold) node = <strong>{node}</strong>;
     return (
-      <span key={i} {...(span.color ? { "data-block-color": span.color } : {})}>
+      <span key={i} data-block-color={span.color}>
         {node}
       </span>
     );
@@ -33,7 +33,7 @@ function List({ items, ordered, start, depth = 0 }: { items: ListBlock["items"];
   const boxes = items[0]?.checked !== undefined;
   const Tag = own && !boxes ? "ol" : "ul";
   return (
-    <Tag className={boxes ? "display-tasks" : undefined} {...(Tag === "ol" && start ? { start } : {})}>
+    <Tag className={boxes ? "display-tasks" : undefined} {...(Tag === "ol" && !!start && { start })}>
       {entries.map(({ item, below }, i) => (
         <li key={i} className={item.checked ? "done" : undefined}>
           <p>
@@ -46,12 +46,13 @@ function List({ items, ordered, start, depth = 0 }: { items: ListBlock["items"];
     </Tag>
   );
 }
-const CALLOUT: Partial<Record<PaletteColor, string>> = { green: "tip", purple: "important", orange: "warning", yellow: "warning", red: "caution", pink: "caution" };
+const CALLOUT = { gray: "note", brown: "note", blue: "note", green: "tip", purple: "important", orange: "warning", yellow: "warning", red: "caution", pink: "caution" } satisfies Record<PaletteColor, string>;
+const HEADING = { 1: "h1", 2: "h2", 3: "h3" } as const;
 
 function BlockView({ block }: { block: Block }): ReactNode {
   switch (block.type) {
     case "heading": {
-      const Tag = `h${block.level}` as "h1" | "h2" | "h3";
+      const Tag = HEADING[block.level];
       return (
         <Tag>
           <Spans spans={block.spans} />
@@ -74,7 +75,7 @@ function BlockView({ block }: { block: Block }): ReactNode {
       );
     case "callout":
       return (
-        <aside data-callout={CALLOUT[block.color] ?? "note"}>
+        <aside data-callout={CALLOUT[block.color]}>
           <Blocks blocks={block.blocks} />
         </aside>
       );

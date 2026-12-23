@@ -3,7 +3,7 @@
 // member paired themselves (../../user/displays.tsx, #1516) share: loading
 // and changing them, pairing with the code a screen shows (also from its QR
 // code), and the list. `view.own` tells the two apart.
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { Monitor } from "@phosphor-icons/react";
 import type { AdminDisplay, AdminDisplays } from "@/modules/displays/admin";
 import type { PendingDisplay } from "@/modules/displays/pairing";
@@ -14,31 +14,23 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { useInterval, useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { api } from "@/modules/ui/ui/ui";
 import { itemName, kindNames, platformNames, roomOpenTo, showingName, typeNames } from "./names";
 
-export type DisplaysData = { view: AdminDisplays | null; post: (body: Record<string, unknown>) => Promise<AdminDisplays & { paired?: string }> };
+export type DisplaysData = { view: AdminDisplays | null; post: (body: Parameters<typeof api>[1]) => Promise<AdminDisplays & { paired?: string }> };
 // `fresh`: loads again when it changes.
-export function useDisplays(endpoint: string, onError: (message: string) => void, fresh?: unknown): DisplaysData {
+export function useDisplays(endpoint: string, onError: (message: string) => void, fresh?: boolean): DisplaysData {
   const [view, setView] = useState<AdminDisplays | null>(null);
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
-  const load = useCallback(async () => {
-    try {
-      setView(await api<AdminDisplays>(endpoint));
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    }
-  }, [endpoint]);
-  useEffect(() => {
-    void load();
-  }, [load, fresh]);
+  const [round, setRound] = useState(0);
+  const load = useCallback(async (signal: AbortSignal) => ({ fresh, view: await api<AdminDisplays>(endpoint, undefined, {}, signal) }), [endpoint, fresh]);
+  useAbortableTask(load, { reload: round, onSuccess: (answer) => setView(answer.view), onError: (e) => onError(e.message) });
   // Who is online changes without anybody clicking here.
-  useEffect(() => {
-    const timer = setInterval(() => document.visibilityState === "visible" && void load(), 30_000);
-    return () => clearInterval(timer);
-  }, [load]);
-  const post = async (body: Record<string, unknown>) => {
+  useInterval(() => {
+    if (document.visibilityState === "visible") setRound((n) => n + 1);
+  }, 30_000);
+  const post: DisplaysData["post"] = async (body) => {
     const next = await api<AdminDisplays & { paired?: string }>(endpoint, body);
     if (next.displays) setView(next);
     return next;
@@ -153,17 +145,12 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
   const [device, setDevice] = useState<PendingDisplay | null>(null);
   const [status, run] = useSaveState();
   // Another QR code scanned while the page is open.
-  useEffect(() => {
-    const follow = () => {
-      const linked = linkedCode();
-      if (linked) {
-        setCode(linked);
-        setDevice(null);
-      }
-    };
-    window.addEventListener("hashchange", follow);
-    return () => window.removeEventListener("hashchange", follow);
-  }, []);
+  useWindowListener("hashchange", () => {
+    const linked = linkedCode();
+    if (!linked) return;
+    setCode(linked);
+    setDevice(null);
+  });
   const reset = () => {
     setCode("");
     setDevice(null);
@@ -177,14 +164,14 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
         className="setting-row"
         onSubmit={(e) => {
           e.preventDefault();
-          void run(async () => setDevice((await api<{ device: PendingDisplay }>(endpoint, { action: "pair.check", code: plain(code) })).device));
+          return run(async () => setDevice((await api<{ device: PendingDisplay }>(endpoint, { action: "pair.check", code: plain(code) })).device));
         }}
       >
-        <div className="setting-text">
+        <div className="setting-text display-grid min-w-[0]">
           <label htmlFor={fieldId}>{t("Code auf dem Display", "Code on the display")}</label>
           <small>{t("Oder scanne den QR-Code auf dem Display mit deinem Handy.", "Or scan the QR code on the display with your phone.")}</small>
         </div>
-        <div className="setting-control">
+        <div className="setting-control min-w-[0]">
           <input
             id={fieldId}
             className="control-sm display-code"
@@ -207,13 +194,13 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
         busy={status.state === "saving"}
         onCancel={() => setDevice(null)}
         onDecline={() =>
-          void run(async () => {
+          run(async () => {
             await post({ action: "pair.decline", code: plain(code) });
             reset();
           })
         }
         onPair={(fields) =>
-          void run(async () => {
+          run(async () => {
             const { paired } = await post({ action: "pair", code: plain(code), ...fields });
             reset();
             if (paired) onPaired(paired);
@@ -223,6 +210,9 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
     );
   return { rows, error: status.state === "error" ? <SaveState status={status} /> : null };
 }
+
+type PairFields = { name: string; kind: AdminDisplay["kind"]; workspaceId: string; roomId: string | null; zone: string; displayId: string | null };
+export const KINDS = ["wall", "room", "door"] as const;
 
 function PairForm({
   view,
@@ -235,7 +225,7 @@ function PairForm({
   view: AdminDisplays;
   device: PendingDisplay;
   busy: boolean;
-  onPair: (fields: Record<string, unknown>) => void;
+  onPair: (fields: PairFields) => void;
   onDecline: () => void;
   onCancel: () => void;
 }) {
@@ -337,8 +327,8 @@ function PairForm({
       </SettingRow>
       {!view.own && (
         <SettingRow id={`${id}-kind`} label={t("Art", "Kind")}>
-          <Select id={`${id}-kind`} className="control-md" value={kind} onChange={(e) => setKind(e.target.value as AdminDisplay["kind"])}>
-            {(["wall", "room", "door"] as const).map((k) => (
+          <Select id={`${id}-kind`} className="control-md" value={kind} onChange={(e) => setKind(KINDS.find((k) => k === e.target.value) ?? kind)}>
+            {KINDS.map((k) => (
               <option key={k} value={k}>
                 {kinds[k]}
               </option>
@@ -358,7 +348,7 @@ function PairForm({
           </Select>
         </SettingRow>
       )}
-      <div className="setting-row admin-form-actions">
+      <div className="setting-row admin-form-actions flex-wrap justify-end">
         <button type="button" className="button" onClick={onCancel}>
           {t("Zurück", "Back")}
         </button>

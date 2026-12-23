@@ -275,9 +275,9 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
     case "trigger.mention":
       return scope(c.scope);
     case "trigger.flowlet.event":
-      return c.event ? `${c.event} · ${scope(c.scope)}` : t("Ereignis des Flowlets wählen", "Choose the Flowlet’s event");
+      return isConfigText(c.event) && c.event ? `${c.event} · ${scope(c.scope)}` : t("Ereignis des Flowlets wählen", "Choose the Flowlet’s event");
     case "action.flowlet.run":
-      return c.action ? `${c.action}${c.database ? ` · „${page(c.database)}“` : ""}` : t("Aktion wählen", "Choose an action");
+      return isConfigText(c.action) && c.action ? `${c.action}${c.database ? ` · „${page(c.database)}“` : ""}` : t("Aktion wählen", "Choose an action");
     case "trigger.schedule": {
       // The zone when it is not the viewer's: "täglich · 23:55 (UTC)" is 00:55 in Berlin.
       const zone = (isConfigText(c.timeZone) && c.timeZone) || ctx.timeZone || "UTC";

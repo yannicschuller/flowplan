@@ -2,6 +2,7 @@
 // notices, apart from ./records.ts because a notice shows its record's page
 // (./documents.ts), which shows records itself.
 import { one } from "@/modules/platform/db";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { fileUrls } from "@/modules/shared/file-cells";
 import { isTimed, Temporal, validDateValue, instantOf } from "@/modules/shared/date-values";
 import { PLAIN_VIEW, splitViewSource } from "@/modules/shared/image-view";
@@ -36,7 +37,7 @@ export async function announcements(source: Source): Promise<{ items: Announceme
   const days = rows
     .map((row) => {
       const value = dateField ? row.cells[dateField.id] : null;
-      return { row, day: String(typeof value === "string" && value ? value : row.cells[CREATED]).slice(0, 10) };
+      return { row, day: String(isCellText(value) && value ? value : row.cells[CREATED]).slice(0, 10) };
     })
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   const last = days[RECORD_LIMITS.announcements - 1]?.day ?? "";
@@ -63,14 +64,17 @@ export async function announcements(source: Source): Promise<{ items: Announceme
     // The first picture leads: the record's cover, one in its text, a file.
     let imageUrl = (await uploaded(reader, String(row.cover || ""), page.id))?.imageUrl;
     if (!imageUrl) {
-      const first = blocks.findIndex((block) => block.type === "image");
-      if (first >= 0) imageUrl = (blocks.splice(first, 1)[0] as { imageUrl: string }).imageUrl;
+      const first = blocks.find((block) => block.type === "image");
+      if (first) {
+        imageUrl = first.imageUrl;
+        blocks = blocks.filter((block) => block !== first);
+      }
     }
     if (!imageUrl)
       for (const url of shown.filter((f) => f.type === "files").flatMap((f) => fileUrls(row.cells[f.id])).slice(0, 5))
         if ((imageUrl = (await uploaded(reader, url, page.id))?.imageUrl)) break;
     const author = (personField && people(personField.type === "person" ? row.cells[personField.id] : row.created_by, cells.members)[0]) || cells.members.get(row.created_by);
-    items.push({ id: opaqueId("row", row.id), title: recordTitle(fields, row, cells), blocks, ...(imageUrl ? { imageUrl } : {}), ...(author ? { author } : {}), at });
+    items.push({ id: opaqueId("row", row.id), title: recordTitle(fields, row, cells), blocks, ...(!!imageUrl && { imageUrl }), ...(!!author && { author }), at });
   }
   return { items };
 }

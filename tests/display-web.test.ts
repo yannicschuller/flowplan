@@ -6,11 +6,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { z } from "zod";
 import { displayPage, displayPolicy } from "../modules/displays/web/page";
 import { displayTexts } from "../modules/displays/web/texts";
 import { nextChange, sceneOf } from "../modules/displays/web/client/scene";
 import { ensureCatalog } from "../modules/i18n/i18n-catalogs-server";
-import { LOCALES, type Locale } from "../modules/i18n/i18n";
+import { LOCALES } from "../modules/i18n/i18n";
+import { displayFiles } from "../scripts/display-page.mjs";
 import { AT, PRESENT, booking, room, share, state } from "../scripts/gallery/display-seed";
 
 const MINUTE = 60_000;
@@ -52,7 +54,6 @@ test("the state is read again when it says that something changes", () => {
 });
 
 test("public/display is built from modules/displays/web/client (npm run regen)", async () => {
-  const { displayFiles } = (await import("../scripts/display-page.mjs" as string)) as { displayFiles: () => Promise<Record<string, string>> };
   for (const [path, text] of Object.entries(await displayFiles())) assert.ok(readFileSync(path, "utf8") === text, `${path} is out of date`);
   // Small: a television loads and runs it.
   assert.ok(readFileSync("public/display/display.js").length < 60_000);
@@ -62,10 +63,10 @@ test("the script uses nothing newer than ES2018", () => {
   try {
     execFileSync(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "modules/displays/web/client/tsconfig.json"], { stdio: "pipe" });
   } catch (error) {
-    out = String((error as { stdout?: Buffer }).stdout);
+    out = String(z.object({ stdout: z.instanceof(Buffer) }).parse(error).stdout);
   }
   // The server's types it names bring files along that may use more.
-  assert.deepEqual(out.split("\n").filter((line) => /^lib\/(displays\/web|qr)/.test(line)), []);
+  assert.deepEqual(out.split("\n").filter((line) => /^modules\/(displays\/web|shared\/qr)/.test(line)), []);
   // Interfaces a type check does not know the age of.
   const script = readFileSync("public/display/display.js", "utf8");
   assert.doesNotMatch(script, /randomUUID|structuredClone|\.replaceAll\(|\.at\(|allSettled|ResizeObserver|\.replaceChildren\(|innerHTML/);
@@ -77,6 +78,12 @@ test("the styles use nothing newer than Chrome 68", () => {
   // one would lose the whole declaration.
   assert.doesNotMatch(css.replace(/@supports[\s\S]*?\n\}\n/g, ""), /env\(/);
   assert.doesNotMatch(css, /url\(|@import/);
+});
+test("the styles read only properties of their own, or those the script sets", () => {
+  const css = readFileSync("modules/displays/web/client/display.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const known = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
+  for (const file of ["main", "call"]) for (const m of readFileSync(`modules/displays/web/client/${file}.ts`, "utf8").matchAll(/setProperty\("(--[\w-]+)"/g)) known.add(m[1]);
+  assert.deepEqual([...css.matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]).filter((name) => !known.has(name)), []);
 });
 test("the page: its own files, no inline style or script, texts that end no element", () => {
   const html = displayPage("en", 'A "<b>" & Co', "1.0.0");
@@ -90,13 +97,12 @@ test("the page: its own files, no inline style or script, texts that end no elem
   assert.match(displayPolicy(["wss://lk.example", "https://lk.example"]), /; connect-src 'self' wss:\/\/lk\.example https:\/\/lk\.example;/);
 });
 test("every language has the display's texts with their placeholders", async () => {
-  const english = displayTexts("en") as Record<string, string>;
-  for (const locale of LOCALES as Locale[]) {
+  const english = new Map(Object.entries(displayTexts("en")));
+  for (const locale of LOCALES) {
     await ensureCatalog(locale);
-    const texts = displayTexts(locale) as Record<string, string>;
-    for (const [key, text] of Object.entries(texts)) {
+    for (const [key, text] of Object.entries(displayTexts(locale))) {
       assert.ok(text, `${locale} ${key}`);
-      assert.deepEqual((text.match(/\{\d\}/g) || []).sort(), (english[key].match(/\{\d\}/g) || []).sort(), `${locale} ${key}`);
+      assert.deepEqual((text.match(/\{\d\}/g) || []).sort(), (english.get(key)!.match(/\{\d\}/g) || []).sort(), `${locale} ${key}`);
     }
   }
 });

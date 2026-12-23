@@ -33,7 +33,7 @@ export const redact = (text, token) => (token ? String(text).split(token).join("
 function links(dir) {
   try {
     const value = JSON.parse(readFileSync(join(dir, LINK_FILE), "utf8"));
-    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+    return Object(value) === value && !Array.isArray(value) ? value : {};
   } catch {
     return {};
   }
@@ -100,7 +100,7 @@ export async function publish(dir, options, { env = process.env, ask = promptHid
   } catch (error) {
     throw new Error(redact(`${server} could not be reached: ${error.cause?.message || error.message}`, token));
   }
-  if (!response.ok) throw new Error(redact(`The server refused (${response.status}): ${typeof body.error === "string" ? body.error.slice(0, 300) : "no reason given"}`, token));
+  if (!response.ok) throw new Error(redact(`The server refused (${response.status}): ${body.error === String(body.error) ? body.error.slice(0, 300) : "no reason given"}`, token));
   if (!UUID.test(body.id || "")) throw new Error("The server's answer is not one of Flowplan's.");
   writeFileSync(join(dir, LINK_FILE), JSON.stringify({ ...stored, [server]: { workspace, flowlet: body.id } }, null, 2) + "\n");
   return { server, workspace, id: body.id, created: !!body.created, existed: !!body.existed, version: manifest.version, name: manifest.name, warnings };

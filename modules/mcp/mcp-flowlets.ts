@@ -16,9 +16,19 @@ export type FlowletTool = {
   input: z.ZodObject;
   write: boolean;
   thirdParty?: boolean;
-  run: (user: Identity, args: never) => unknown;
+  run: (user: Identity, args: never) => Promise<object>;
 };
 const id = (what: string) => z.uuid().describe(what);
+
+const runInput = z.object({
+  workspaceId: id("Workspace ID from list_workspaces"),
+  flowletId: id("Flowlet ID from list_flowlet_actions"),
+  action: z.string().min(1).max(40).describe("The action's key"),
+  databaseId: id("The database to write to, in the same workspace"),
+  properties: z.record(z.string().max(40), z.string().max(100)).describe("The action's property key → the database's property ID"),
+  recordId: z.uuid().optional().describe("The record to change (op “update”)"),
+  inputs: z.record(z.string().max(40), z.unknown()).optional().describe("The action's input key → value"),
+});
 
 export const flowletTools: FlowletTool[] = [
   {
@@ -29,7 +39,7 @@ export const flowletTools: FlowletTool[] = [
     input: z.object({ workspaceId: id("Workspace ID from list_workspaces") }),
     write: false,
     thirdParty: true,
-    run: (async (user: Identity, args: { workspaceId: string }) => ({
+    run: async (user: Identity, args: { workspaceId: string }) => ({
       flowlets: (await flowletPowers(user, args.workspaceId))
         .filter((f) => f.actions.length)
         .map((f) => ({
@@ -40,31 +50,23 @@ export const flowletTools: FlowletTool[] = [
           actions: f.actions.map((a) => ({
             action: a.key,
             name: a.name,
-            ...(a.description ? { description: a.description } : {}),
+            ...(!!a.description && { description: a.description }),
             op: a.op,
             inputs: a.inputs,
             properties: Object.fromEntries(a.uses.map((key) => [key, { name: a.properties[key].name, type: a.properties[key].type }])),
           })),
         })),
-    })) as FlowletTool["run"],
+    }),
   },
   {
     name: "run_flowlet_action",
     title: "Run a Flowlet action",
     description:
       "Runs one action from list_flowlet_actions with your rights: it creates one record, or updates the one in `recordId` (actions with op “update”). `databaseId` is the database, `properties` maps the action's properties to that database's property IDs, `inputs` are the action's values (dates as YYYY-MM-DD, people as user IDs). Needs a write token; deleting is not possible.",
-    input: z.object({
-      workspaceId: id("Workspace ID from list_workspaces"),
-      flowletId: id("Flowlet ID from list_flowlet_actions"),
-      action: z.string().min(1).max(40).describe("The action's key"),
-      databaseId: id("The database to write to, in the same workspace"),
-      properties: z.record(z.string().max(40), z.string().max(100)).describe("The action's property key → the database's property ID"),
-      recordId: z.uuid().optional().describe("The record to change (op “update”)"),
-      inputs: z.record(z.string().max(40), z.unknown()).optional().describe("The action's input key → value"),
-    }),
+    input: runInput,
     write: true,
     thirdParty: true,
-    run: (async (user: Identity, a: { workspaceId: string; flowletId: string; action: string; databaseId: string; properties: Record<string, string>; recordId?: string; inputs?: Record<string, unknown> }) => {
+    run: async (user: Identity, a: z.infer<typeof runInput>) => {
       const { recordId, record } = await runFlowletAction(user, {
         workspaceId: a.workspaceId,
         flowletId: a.flowletId,
@@ -74,6 +76,6 @@ export const flowletTools: FlowletTool[] = [
         inputs: a.inputs ?? {},
       });
       return { recordId, record };
-    }) as FlowletTool["run"],
+    },
   },
 ];

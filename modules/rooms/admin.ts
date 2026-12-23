@@ -6,6 +6,7 @@ import { all, audit, id as newId, one, run, transaction } from "@/modules/platfo
 import { HttpError } from "@/modules/platform/http-error";
 import { requireAdmin } from "@/modules/workspaces/permissions";
 import { validZone } from "@/modules/shared/date-values";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { Identity } from "@/modules/shared/types";
 import { qrFits } from "@/modules/shared/qr";
 import { calendarStatus, closeCalendar } from "./external-store";
@@ -74,7 +75,7 @@ export async function adminRooms(user: Identity, now = Date.now()): Promise<{ ro
   };
 }
 
-export async function changeRooms(user: Identity, body: unknown, now = Date.now()) {
+export async function changeRooms(user: Identity, body: JsonValue, now = Date.now()) {
   requireRoomAdmin(user);
   const b = input.parse(body);
   await transaction(async () => {

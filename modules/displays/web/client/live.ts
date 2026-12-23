@@ -4,6 +4,8 @@
 // client is ten times the size of the page. It draws nothing and has no
 // texts: call.ts asks for the people and screens and shows them.
 import { Room, RoomEvent, Track, VideoQuality, type Participant, type RemoteTrack } from "livekit-client";
+import type { JsonValue } from "@/modules/shared/json-value";
+import { isText, report } from "./api";
 
 export type Person = { id: string; name: string; speaking: boolean; camera: MediaStreamTrack | null };
 export type Screen = { id: string; name: string; own: boolean; track: MediaStreamTrack };
@@ -24,11 +26,11 @@ export type Connect = (media: { url: string; token: string }, on: { change(): vo
 
 // More cameras than this nobody recognises, and a television decodes.
 const CAMERAS = 9;
-type Meta = { person?: unknown };
+type Meta = { person?: JsonValue };
 function personOf(p: Participant): string {
   try {
-    const { person } = JSON.parse(p.metadata || "{}") as Meta;
-    if (typeof person === "string" && person) return person;
+    const { person }: Meta = JSON.parse(p.metadata || "{}");
+    if (isText(person) && person) return person;
   } catch {}
   return p.identity;
 }
@@ -103,7 +105,7 @@ const connect: Connect = async (media, on) => {
   } catch (error) {
     // Said by the caller, not by `lost`.
     closed = true;
-    void room.disconnect();
+    room.disconnect().catch(report);
     throw error;
   }
   decide();
@@ -119,8 +121,9 @@ const connect: Connect = async (media, on) => {
       // Several devices of a person are one.
       const people = new Map<string, Person>();
       const screens: Screen[] = [];
+      const everybody: Participant[] = [me, ...others()];
       let more = 0;
-      for (const p of [me as Participant].concat(others())) {
+      for (const p of everybody) {
         const id = personOf(p);
         const camera = video(p, Track.Source.Camera);
         const known = people.get(id);
@@ -151,11 +154,14 @@ const connect: Connect = async (media, on) => {
       await room.localParticipant.setCameraEnabled(enabled);
     },
     sounds: () => room.canPlaybackAudio,
-    play: () => void room.startAudio().catch(() => {}),
+    play() {
+      room.startAudio().catch(report);
+    },
     close() {
       closed = true;
-      void room.disconnect();
+      room.disconnect().catch(report);
     },
   };
 };
-(window as unknown as { flowplanLive: Connect }).flowplanLive = connect;
+const page: typeof globalThis & { flowplanLive?: Connect } = window;
+page.flowplanLive = connect;

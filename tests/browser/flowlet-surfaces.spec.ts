@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { z } from "zod";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readdirSync, readFileSync } from "node:fs";
@@ -12,13 +13,14 @@ import * as Y from "yjs";
 // leave with the picture, and live messages between two tabs. Fixed task
 // dates, nothing depends on today.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
-const command = async (page: Page, data: Record<string, unknown>) => {
+const command = async (page: Page, data: z.core.$loose["in"] & { action: string }) => {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
   expect(response.ok(), `${data.action}: ${response.status()}`).toBe(true);
   return await response.json();
 };
 // The select in a label (whose name also holds the options' texts).
 const field = (dialog: Locator, name: string) => dialog.locator("label").filter({ hasText: new RegExp(`^\\s*${name}`) }).locator("select");
+const created = z.object({ id: z.string() });
 // An account of its own (uploading Flowlets is not for the demo).
 function account() {
   const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
@@ -72,21 +74,21 @@ const probe = () =>
 
 async function setup(page: Page) {
   await page.context().addCookies([{ name: "flowplan_session", value: account(), url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const workspace = (await command(page, { action: "workspace.create", name: `Surfaces ${Date.now()}` })).id as string;
-  const spaceId = (await (await page.request.get(`/api/bootstrap?workspace=${workspace}`)).json()).spaces[0].id as string;
+  const workspace = created.parse(await command(page, { action: "workspace.create", name: `Surfaces ${Date.now()}` })).id;
+  const spaceId = created.parse((await (await page.request.get(`/api/bootstrap?workspace=${workspace}`)).json()).spaces[0]).id;
   const upload = async (buffer: Buffer) => {
     const response = await page.request.post("/api/flowlets", { headers: { origin }, multipart: { workspaceId: workspace, file: { name: "flowlet.zip", mimeType: "application/zip", buffer } } });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()).id as string;
+    return created.parse(await response.json()).id;
   };
-  const create = async (title: string, kind: string) => (await command(page, { action: "page.create", workspaceId: workspace, spaceId, title, kind })).id as string;
+  const create = async (title: string, kind: string) => created.parse(await command(page, { action: "page.create", workspaceId: workspace, spaceId, title, kind })).id;
   const approve = async (pluginId: string, pageId: string) => {
     const { plugins } = await (await page.request.get(`/api/plugins?page=${pageId}`)).json();
     await command(page, { action: "flowlet.approve", pluginId, hash: plugins.find((p: { id: string }) => p.id === pluginId).hash, pageId });
   };
   return { upload, create, approve };
 }
-async function putOnBoard(page: Page, board: string, items: Record<string, Record<string, unknown>>) {
+async function putOnBoard(page: Page, board: string, items: Record<string, z.core.$loose["in"]>) {
   const data = await (await page.request.get(`/api/pages/${board}`)).json();
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
@@ -98,12 +100,11 @@ async function boardItem(page: Page, board: string, id: string) {
   const data = await (await page.request.get(`/api/pages/${board}`)).json();
   const doc = new Y.Doc();
   Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
-  return (doc.getMap("items").get(id) as Y.Map<unknown>).toJSON() as Record<string, any>;
+  return doc.getMap<Y.Map<unknown>>("items").get(id)!.toJSON();
 }
 
 test.beforeEach(() => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(150_000);
 });
 
 test("dashboard: add a Flowlet as a tile, approve it there; its state survives, live messages reach the other tab", async ({ page }) => {

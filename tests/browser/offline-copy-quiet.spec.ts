@@ -5,7 +5,6 @@ import { test, expect } from "@playwright/test";
 // settings.
 test("the offline copy updates quietly, an old one that cannot be updated is said", async ({ page, context }, info) => {
   test.skip(info.project.name !== "desktop", "The same code in the phone's drawer.");
-  test.setTimeout(300_000);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.goto("/#settings/devices");

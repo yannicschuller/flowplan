@@ -56,7 +56,7 @@
   font-size: var(--text-sm);
 }
 /* "Send to a display" from a call (#1518): the same rows, in sections. */
-.send-display .call-hint + section,
+.send-display [role="alert"] + section,
 .send-display section + section,
 .send-display section + p {
   margin-top: var(--space-4);

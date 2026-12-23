@@ -5,6 +5,7 @@
 // records (access.ts). Records are read whole only as far as they
 // are shown: what groups, sorts or adds up all of them reads just those
 // cells.
+import { z } from "zod";
 import { one, sql } from "@/modules/platform/db";
 import { translate, localeTag } from "@/modules/i18n/i18n";
 import { queryDatabaseRows, type DatabaseQuery } from "@/modules/databases/database-query";
@@ -17,20 +18,19 @@ import { scheduleFields } from "@/modules/database-model/database-timeline";
 import { configuredGroups, databaseGroups, groupingField } from "@/modules/database-model/database-groups";
 import { chartPoints, chartDateField, defaultChart, type ChartConfig } from "@/modules/database-model/database-chart";
 import { cardFields } from "@/modules/database-model/card-fields";
+import { isCellText } from "@/modules/database-model/empty-value";
 import { currencies } from "@/modules/i18n/currencies";
 import { doneRule, isDone, settingsSchema, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { dueDates, recordDueField, shownDue } from "@/modules/shared/done-rule";
 import { fieldUnit } from "@/modules/database-model/field-format";
-import { fileUrls } from "@/modules/shared/file-cells";
-import { isTimed, localValue, Temporal, validDateValue, instantOf } from "@/modules/shared/date-values";
+import { localValue, Temporal, validDateValue } from "@/modules/shared/date-values";
 import { optionColor } from "@/modules/shared/option-colors";
 import { occurrenceDates, parseRecurrence } from "@/modules/shared/recurrence";
 import { metricSchema } from "@/modules/databases/dashboard-metric";
-import { rowRole } from "@/modules/record-access/row-access";
 import { cell, line, millis, monthText, numberText, opaqueId, paletteColor, people, recordTitle, shortDay, type CellContext } from "./format";
 import type { Reader } from "./access";
 import type { Field, Page, Row, View } from "@/modules/shared/types";
-import type { Announcement, BoardBody, CalendarBody, CalendarEvent, Card, ChartPoint, PaletteColor, Span, TileData } from "../types";
+import type { BoardBody, CalendarBody, CalendarEvent, Card, ChartPoint, PaletteColor, Span, TileData } from "../types";
 
 export const RECORD_LIMITS = { tableRows: 20, tableColumns: 8, boardColumns: 20, boardCards: 30, cardFields: 4, events: 200, points: 40, announcements: 10, announcementBlocks: 12, announcementText: 1500 } as const;
 export const ALL_RECORDS: View = { id: "all", name: "", type: "table", filters: [], sorts: [] };
@@ -54,7 +54,8 @@ export type Source = {
 };
 const parse = <T>(text: string | null | undefined, fallback: T): T => {
   try {
-    return (JSON.parse(text || "") as T) ?? fallback;
+    const value: T | null = JSON.parse(text || "");
+    return value ?? fallback;
   } catch {
     return fallback;
   }
@@ -71,7 +72,7 @@ export async function openDatabase(reader: Reader, page: Page, view?: View | str
   if (!raw) return null;
   const all = parse<Field[]>(raw.fields, []),
     views = parse<View[]>(raw.views, []);
-  const chosen = typeof view === "string" ? views.find((v) => v.id === view) : (view ?? ALL_RECORDS);
+  const chosen = view === undefined || z.util.isObject(view) ? (view ?? ALL_RECORDS) : views.find((v) => v.id === view);
   if (!chosen || !all.length) return null;
   // A property only some may read is never on a display: who looks at the
   // wall is not known, and whoever edits a page chooses what it embeds.
@@ -133,7 +134,7 @@ export async function records(source: Source, options: DatabaseQuery & { ids?: s
   return await queryDatabaseRows(source.reader.user, source.page, source.all, ids ? ALL_RECORDS : source.view, {
     now: new Date(source.reader.ctx.now),
     hidden: source.hidden,
-    ...(source.related ? { related: source.related } : {}),
+    ...(source.related && { related: source.related }),
     ...rest,
     within: { sql: conditions.map((c) => `(${c.sql})`).join(" AND "), params: conditions.flatMap((c) => c.params) },
   });
@@ -195,16 +196,16 @@ export async function board(source: Source): Promise<BoardBody | null> {
     const fields = cardFields(rest, row.cells)
       .flatMap((f) => {
         const value = f.type === "checkbox" && row.cells[f.id] !== true ? null : cell(f, row.cells[f.id], cells, 80);
-        return value ? [{ name: line(f.name, 80), text: value.text, ...(value.color ? { color: value.color } : {}) }] : [];
+        return value ? [{ name: line(f.name, 80), text: value.text, ...(!!value.color && { color: value.color }) }] : [];
       })
       .slice(0, RECORD_LIMITS.cardFields);
     return {
       id: opaqueId("row", row.id),
       title: recordTitle(source.fields, row, cells),
-      ...(day ? { due: day } : {}),
-      ...(day && day < today && !isDone(done, row.cells) ? { overdue: true as const } : {}),
-      ...(names.length ? { people: names } : {}),
-      ...(fields.length ? { fields } : {}),
+      ...(!!day && { due: day }),
+      ...(!!day && day < today && !isDone(done, row.cells) && { overdue: true as const }),
+      ...(!!names.length && { people: names }),
+      ...(!!fields.length && { fields }),
     };
   };
   return {
@@ -268,7 +269,7 @@ export async function calendar(source: Source, days = CALENDAR_DAYS): Promise<Ca
         end: start === null ? null : start + (range.endMs - range.startMs),
         title,
         color,
-        ...(location ? { location } : {}),
+        ...(!!location && { location }),
       });
     }
   }
@@ -279,10 +280,7 @@ export async function calendar(source: Source, days = CALENDAR_DAYS): Promise<Ca
 
 // ---- Numbers and charts ----
 
-const numeric = (value: unknown) => {
-  const n = typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value) : NaN;
-  return Number.isFinite(n) ? n : null;
-};
+const numeric = z.union([z.number(), z.string().trim().min(1).pipe(z.coerce.number())]).nullable().catch(null).parse;
 type Aggregate = "count" | "sum" | "average" | "min" | "max";
 export async function metric(source: Source, aggregate: Aggregate, fieldId: string) {
   if (aggregate === "count") {
@@ -317,7 +315,8 @@ const SERIES: PaletteColor[] = ["blue", "green", "orange", "purple", "pink", "ye
 export async function chart(source: Source, config: Partial<ChartConfig> & { kind: ChartConfig["kind"] }): Promise<Extract<TileData, { type: "chart" }> | null> {
   const { fields, cells } = source;
   const t = translate(cells.lang);
-  if (config.kind === "flow") return null;
+  const { kind } = config;
+  if (kind === "flow") return null;
   const readable = (id?: string) => (id && fields.some((f) => f.id === id) ? id : undefined);
   const base = defaultChart(fields);
   const aggregate = config.aggregate ?? "count";
@@ -342,8 +341,8 @@ export async function chart(source: Source, config: Partial<ChartConfig> & { kin
   const label = (point: (typeof all)[number]) => {
     if (!x) return t("Alle Einträge", "All records");
     if (point.key === "empty") return t("Ohne Wert", "No value");
-    const value = JSON.parse(point.key) as unknown;
-    if (chartDateField(x) && typeof value === "string")
+    const value: Row["cells"][string] = JSON.parse(point.key);
+    if (chartDateField(x) && isCellText(value))
       return chosen.dateBucket === "year" ? value : chosen.dateBucket === "month" ? monthText(value, cells) : chosen.dateBucket === "week" ? t(`Woche ab ${shortDay(value, cells)}`, `Week of ${shortDay(value, cells)}`) : shortDay(value, cells);
     if (x.type === "checkbox") return value ? t("Abgehakt", "Checked") : t("Nicht abgehakt", "Not checked");
     if (["person", "created_by", "updated_by"].includes(x.type)) return cells.members.get(String(value)) ?? t("Unbekannte Person", "Unknown person");
@@ -352,7 +351,7 @@ export async function chart(source: Source, config: Partial<ChartConfig> & { kin
   const point = (name: string, value: number, color: PaletteColor | null): ChartPoint => ({ label: line(name, 60), value, text: numberText(value, y, cells), color });
   const optionOf = (p: (typeof all)[number]) => (x && ["select", "multiselect"].includes(x.type) && p.key !== "empty" ? paletteColor(optionColor(x, String(JSON.parse(p.key)))) : undefined);
   const colorOf = (p: (typeof all)[number], index: number): PaletteColor | null =>
-    p.key === "empty" ? "gray" : (optionOf(p) ?? (chosen.kind === "donut" ? SERIES[index % SERIES.length] : null));
+    p.key === "empty" ? "gray" : (optionOf(p) ?? (kind === "donut" ? SERIES[index % SERIES.length] : null));
   const max = RECORD_LIMITS.points;
   let points: ChartPoint[];
   if (all.length <= max) points = all.map((p, i) => point(label(p), p.value, colorOf(p, i)));
@@ -365,11 +364,11 @@ export async function chart(source: Source, config: Partial<ChartConfig> & { kin
     points = all.filter((p) => kept.has(p)).map((p, i) => point(label(p), p.value, colorOf(p, i)));
     if (adds) points.push(point(t("Weitere", "Other"), all.reduce((sum, p) => (kept.has(p) ? sum : sum + p.value), 0), "gray"));
   }
-  return { type: "chart", kind: chosen.kind as "bar", unit: unitOf(y, cells), points };
+  return { type: "chart", kind, unit: unitOf(y, cells), points };
 }
 function unitOf(field: Field | undefined, c: CellContext) {
   if (!field) return "";
-  const currency = currencies[field.format as keyof typeof currencies];
+  const currency = Object.entries(currencies).find(([key]) => key === field.format)?.[1];
   if (currency) return new Intl.NumberFormat(localeTag(c.lang), { style: "currency", currency: currency[1] }).formatToParts(0).find((part) => part.type === "currency")?.value ?? "";
   return field.format === "percent" ? "%" : fieldUnit(field);
 }

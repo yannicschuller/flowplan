@@ -21,8 +21,9 @@ import { emitWorkflowEvent } from "./events";
 // frame (modules/flowlets/ui/flowlet-block.ts), counted here for every client.
 export const EVENTS_PER_MINUTE = 10;
 export const EVENT_BYTES = 10 * 1024;
-export async function emitFlowletEvent(user: Identity, input: unknown) {
-  const b = z.object({ pluginId: uuid, version: z.string().max(64).optional(), event: name, values: z.record(name, z.unknown()).default({}) }).and(hostSchema).parse(input);
+const eventInput = z.object({ pluginId: uuid, version: z.string().max(64).optional(), event: name, values: z.record(name, z.unknown()).default({}) }).and(hostSchema);
+export async function emitFlowletEvent(user: Identity, input: Parameters<typeof eventInput.parse>[0]) {
+  const b = eventInput.parse(input);
   const { row, manifest, consent } = await activeFlowlet(b.pluginId, b.version);
   await requireModuleIn("marketplace", row.workspace_id);
   // As for its state: only where the person may edit (never viewers, read
@@ -40,7 +41,7 @@ export async function emitFlowletEvent(user: Identity, input: unknown) {
   const event = own(manifest.events, b.event);
   if (!event) throw new HttpError(400, "Dieses Ereignis steht nicht im Manifest des Flowlets.");
   if (Buffer.byteLength(JSON.stringify(b.values)) > EVENT_BYTES) throw new HttpError(413, "Die Werte des Ereignisses sind zu groß.");
-  const values: Record<string, unknown> = declaredValues(event.values, b.values);
+  const values = declaredValues(event.values, b.values);
   // People: members of the workspace only.
   for (const [key, spec] of Object.entries(event.values))
     if (spec.type === "person" && !noValue(values[key])) {

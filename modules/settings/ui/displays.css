@@ -9,13 +9,6 @@
 .display-code::placeholder {
   color: var(--muted);
 }
-/* The code a laptop enters (modules/displays/ui/share-screen.tsx). */
-.share-screen-code {
-  font-family: var(--font-mono);
-  font-size: var(--text-xl);
-  letter-spacing: 0.12em;
-  text-align: center;
-}
 .display-list {
   display: grid;
   margin: 0;

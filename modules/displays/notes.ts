@@ -101,7 +101,8 @@ async function recording({ booking }: Running, { places, events }: Awaited<Retur
     );
   return found.some(({ sessions }) => {
     try {
-      return (JSON.parse(sessions) as { state: string; kind?: string; at: number }[]).some((s) => s.state === "recording" && s.kind !== "text" && now - s.at < RECORDING_MS);
+      const list: { state: string; kind?: string; at: number }[] = JSON.parse(sessions);
+      return list.some((s) => s.state === "recording" && s.kind !== "text" && now - s.at < RECORDING_MS);
     } catch {
       return true;
     }
@@ -184,7 +185,7 @@ async function collect(source: Source, ctx: RenderContext, notes: Notes) {
     if (node.type.name === "meeting") meetings.push(node);
     else if (node.isTextblock || !hasMeeting(node, meetings)) top.push(node);
   }
-  const options = { ...LIMIT, source: { pageId: source.page, ...(source.row ? { rowId: source.row } : {}) } };
+  const options = { ...LIMIT, source: { pageId: source.page, ...(!!source.row && { rowId: source.row }) } };
   const add = async (nodes: PMNode[], into: "agenda" | "summary") => {
     const parts = sections(nodes, ctx);
     notes[into].push(...(await nodeBlocks(parts.rest, reader, options)));
@@ -206,13 +207,15 @@ async function collect(source: Source, ctx: RenderContext, notes: Notes) {
     const members = await reader.members();
     const people = parseTaskAssignees(item.attrs.assignees).flatMap((person) => members.get(person.id) ?? []);
     const due = String(item.attrs.due || "").slice(0, 10);
-    notes.tasks.push({ text, ...(people.length ? { person: people.join(", ") } : {}), ...(/^\d{4}-\d{2}-\d{2}$/.test(due) ? { due } : {}), done: isClosedStatus(shownStatusOf(item.attrs)) });
+    notes.tasks.push({ text, ...(!!people.length && { person: people.join(", ") }), ...(/^\d{4}-\d{2}-\d{2}$/.test(due) && { due }), done: isClosedStatus(shownStatusOf(item.attrs)) });
   };
   if (source.own) await add(top, "agenda");
   for (const meeting of meetings) {
     const part = (name: string) => {
       const nodes: PMNode[] = [];
-      meeting.forEach((child) => void (child.type.name === name && child.forEach((node) => void nodes.push(node))));
+      meeting.forEach((child) => {
+        if (child.type.name === name) nodes.push(...child.children);
+      });
       return nodes;
     };
     await add(part("meetingAgenda"), "agenda");
@@ -236,7 +239,9 @@ const names = (ctx: RenderContext, pairs: [string, string][]) =>
 const DECISIONS = Object.values(MEETING_TEXT).map((labels) => labels.decisions.toLowerCase());
 const holds = (node: PMNode) => {
   let content = !!node.textContent.trim();
-  if (!content) node.descendants((child) => void (content ||= child.isAtom && !child.isText && child.type.name !== "hardBreak"));
+  if (!content) node.descendants((child) => {
+      content ||= child.isAtom && !child.isText && child.type.name !== "hardBreak";
+    });
   return content || (node.isAtom && !node.isText);
 };
 // Tasks and decisions have fields of their own; what is left keeps its
@@ -255,9 +260,9 @@ function sections(nodes: PMNode[], ctx: RenderContext) {
       const text = node.textContent.trim().toLowerCase();
       section = decided.has(text) ? "decisions" : invited.has(text) ? "people" : "";
       waiting = [...waiting.filter((h) => Number(h.attrs.level) < Number(node.attrs.level)), node];
-    } else if (name === "taskList") node.forEach((item) => void tasks.push(item));
+    } else if (name === "taskList") tasks.push(...node.children);
     else if (section === "people" || !holds(node) || opensMeeting(node)) continue;
-    else if (section === "decisions" && (name === "bulletList" || name === "orderedList")) node.forEach((item) => void decisions.push(item));
+    else if (section === "decisions" && (name === "bulletList" || name === "orderedList")) decisions.push(...node.children);
     else {
       rest.push(...waiting, node);
       waiting = [];

@@ -44,16 +44,16 @@ export function mediaId(ref: MediaRef): string {
 export const mediaUrl = (ref: MediaRef) => `/api/display/media/${mediaId(ref)}`;
 
 // What an id names; null for anything this instance did not make.
-export function readMediaId(id: unknown): MediaRef | null {
-  if (typeof id !== "string" || id.length > MAX_ID || !/^[A-Za-z0-9_-]+$/.test(id)) return null;
+export function readMediaId(id: string): MediaRef | null {
+  if (id.length > MAX_ID || !/^[A-Za-z0-9_-]+$/.test(id)) return null;
   const bytes = Buffer.from(id, "base64url");
   if (bytes.length <= MAC_BYTES || bytes.toString("base64url") !== id) return null;
   const mac = bytes.subarray(0, MAC_BYTES);
   const decipher = createDecipheriv("aes-256-ctr", signingKey("display-media"), mac);
   const text = Buffer.concat([decipher.update(bytes.subarray(MAC_BYTES)), decipher.final()]).toString("utf8");
   if (!timingSafeEqual(seal(text), mac)) return null;
-  const [kind, host, ...rest] = JSON.parse(text) as string[];
+  const [kind, host, ...rest]: string[] = JSON.parse(text);
   if (kind === "f") return { kind: "file", host, source: rest[0], file: rest[1], view: rest[2] };
-  if (kind === "b") return { kind: "board", host, board: rest[0], stamp: rest[1], ...(rest[2] ? { frame: rest[2] } : {}) };
+  if (kind === "b") return { kind: "board", host, board: rest[0], stamp: rest[1], ...(!!rest[2] && { frame: rest[2] }) };
   return { kind: "block", host, source: rest[0], row: rest[1], block: rest[2], stamp: rest[3] };
 }

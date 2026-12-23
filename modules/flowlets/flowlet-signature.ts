@@ -51,12 +51,12 @@ export function marketplaceKeys(raw: string | undefined = process.env.FLOWPLAN_M
 }
 
 export type SignatureProblem = "no-keys" | "unsigned" | "unknown-key" | "invalid";
-export const SIGNATURE_PROBLEMS: Record<SignatureProblem, string> = {
+export const SIGNATURE_PROBLEMS = {
   "no-keys": "Diese Instanz kennt keinen Schlüssel des Marketplace und übernimmt deshalb keine Flowlets von dort.",
   unsigned: "Dieses Flowlet ist nicht vom Marketplace signiert und lässt sich nicht installieren.",
   "unknown-key": "Dieses Flowlet ist mit einem Schlüssel signiert, den diese Instanz nicht kennt.",
   invalid: "Die Signatur des Marketplace passt nicht zu diesem Flowlet. Es wird nicht installiert.",
-};
+} satisfies Record<SignatureProblem, string>;
 
 const claimSchema = z.object({ hash: z.string().max(64), key: z.string().regex(/^[0-9a-f]{16}$/), signature: z.string().regex(/^[A-Za-z0-9+/]{86}==$/) });
 // Does a package's template.json carry a signature for exactly these files?

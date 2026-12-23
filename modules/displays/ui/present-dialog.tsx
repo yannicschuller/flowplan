@@ -2,28 +2,34 @@
 // "Show on a display" (#1479): the workspace's displays that are on and
 // opened for presenting. One where somebody presents already is taken over
 // only after a question that names them.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { z } from "zod";
 import { Monitor } from "@phosphor-icons/react";
 import type { PresentTarget } from "@/modules/displays/present";
 import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, ApiError, Modal, reportError } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { ShowRequest } from "@/modules/ui/ui/show-on-display";
 import "@/modules/displays/ui/present-remote.css";
+
+// The refusal of a display where somebody presents names them.
+const taken = z.object({ running: z.object({ id: z.string(), by: z.string() }) });
 
 export function PresentDialog({ request, onStart, onClose }: { request: ShowRequest; onStart: (id: string) => void; onClose: () => void }) {
   const t = useT();
   const [displays, setDisplays] = useState<PresentTarget[] | null>(null),
+    [reload, setReload] = useState(0),
     [busy, setBusy] = useState("");
-  const load = useCallback(async () => {
-    try {
-      setDisplays((await api<{ displays: PresentTarget[] }>(`/api/displays/present?page=${encodeURIComponent(request.pageId)}`)).displays);
-    } catch (e) {
+  const load = useCallback((signal: AbortSignal) => api<{ displays: PresentTarget[] }>(`/api/displays/present?page=${encodeURIComponent(request.pageId)}`, undefined, {}, signal), [request.pageId]);
+  useAbortableTask(load, {
+    reload,
+    onSuccess: (found) => setDisplays(found.displays),
+    onError: (e) => {
       reportError(e);
       onClose();
-    }
-  }, [request.pageId, onClose]);
-  useEffect(() => void load(), [load]);
+    },
+  });
   const start = async (display: PresentTarget) => {
     setBusy(display.id);
     let running = display.running?.mine ? null : display.running;
@@ -31,18 +37,18 @@ export function PresentDialog({ request, onStart, onClose }: { request: ShowRequ
       for (;;) {
         if (running && !(await confirmAsk(t(`${running.by} präsentiert gerade auf „${display.name}“. Möchtest du übernehmen?`, `${running.by} is presenting on “${display.name}” right now. Do you want to take over?`), t("Übernehmen", "Take over")))) return;
         try {
-          const { id } = await api<{ id: string }>("/api/displays/present", { displayId: display.id, pageId: request.pageId, index: request.index ?? 0, ...(running ? { takeover: running.id } : {}) });
+          const { id } = await api<{ id: string }>("/api/displays/present", { displayId: display.id, pageId: request.pageId, index: request.index ?? 0, ...(running && { takeover: running.id }) });
           return onStart(id);
         } catch (e) {
           // Somebody began in the meantime: asked again, with their name.
-          const other = e instanceof ApiError && e.status === 409 ? (e.data?.running as { id: string; by: string } | undefined) : undefined;
+          const other = e instanceof ApiError && e.status === 409 ? taken.safeParse(e.data).data : undefined;
           if (!other) throw e;
-          running = { ...other, mine: false };
+          running = { ...other.running, mine: false };
         }
       }
     } catch (e) {
       reportError(e);
-      void load();
+      setReload((n) => n + 1);
     } finally {
       setBusy("");
     }
@@ -57,7 +63,7 @@ export function PresentDialog({ request, onStart, onClose }: { request: ShowRequ
         <ul className="present-dialog-list">
           {displays.map((display) => (
             <li key={display.id}>
-              <button type="button" onClick={() => void start(display)} disabled={!!busy}>
+              <button type="button" onClick={() => start(display)} disabled={!!busy}>
                 <Monitor size={20} aria-hidden="true" />
                 <span>
                   <strong>{display.name}</strong>

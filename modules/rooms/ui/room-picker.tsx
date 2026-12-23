@@ -4,12 +4,14 @@
 // times –, with the times in the way but never whose they are; and whether
 // the room's display may show the title and the organizer (off). Used by
 // the meeting dialogs and by a calendar's record.
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import type { RoomAvailability } from "@/modules/rooms/types";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { useT } from "@/modules/i18n/ui/i18n";
+import type { JsonMembers } from "@/modules/shared/json-value";
 import { Select } from "@/modules/ui/ui/select";
 import { api, reportError } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { formatMoment, formatWhen } from "@/modules/ui/ui/meeting-format";
 import { roomDetails, seats, type RoomPick } from "./room-data";
 import "@/modules/rooms/ui/rooms.css";
@@ -23,7 +25,7 @@ export function RoomPicker({
   disabled = false,
 }: {
   // The body of POST /api/rooms/available: the event's times.
-  query: Record<string, unknown>;
+  query: JsonMembers;
   zone: string;
   value: RoomPick | null;
   onChange: (value: RoomPick | null) => void;
@@ -35,29 +37,18 @@ export function RoomPicker({
   const id = useId();
   const key = JSON.stringify(query);
   const [rooms, setRooms] = useState<RoomAvailability[] | null>(null);
-  const change = useRef({ value, onChange });
-  change.current = { value, onChange };
-  useEffect(() => {
-    let on = true;
+  const read = useCallback(async (signal: AbortSignal) => (await api<{ rooms: RoomAvailability[] }>("/api/rooms/available", JSON.parse(key), undefined, signal)).rooms, [key]);
+  useAbortableTask(read, {
     // The time is still being typed.
-    const timer = window.setTimeout(async () => {
-      try {
-        const next = (await api<{ rooms: RoomAvailability[] }>("/api/rooms/available", JSON.parse(key))).rooms;
-        if (!on) return;
-        setRooms(next);
-        const chosen = change.current.value;
-        const room = chosen && next.find((r) => r.id === chosen.id);
-        const partly = !!room && room.taken > 0 && room.taken < room.times;
-        if (chosen && partly !== chosen.partly) change.current.onChange({ ...chosen, partly });
-      } catch (e) {
-        if (on) reportError(e);
-      }
-    }, 250);
-    return () => {
-      on = false;
-      window.clearTimeout(timer);
-    };
-  }, [key]);
+    delay: 250,
+    onSuccess: (next) => {
+      setRooms(next);
+      const room = value && next.find((r) => r.id === value.id);
+      const partly = !!room && room.taken > 0 && room.taken < room.times;
+      if (value && partly !== value.partly) onChange({ ...value, partly });
+    },
+    onError: reportError,
+  });
   const chosen = value && rooms?.find((r) => r.id === value.id);
   const full = (r: RoomAvailability) => r.taken > 0 && r.taken === r.times;
   const state = (r: RoomAvailability) => (!r.taken ? t("frei", "free") : full(r) ? t("belegt", "taken") : t(`${r.taken} von ${r.times} Terminen belegt`, `taken at ${r.taken} of ${r.times} times`));

@@ -804,7 +804,7 @@ export function served(body: Buffer | string, type: string, policy: string, cach
 }
 // Where a file is asked for and who may frame it: served from the extension
 // origin, the app frames it; on the app's own origin, the app itself ('self').
-export function framing(req: Request): { origin: string; ancestors: string[] } {
+export function framing(req: Request) {
   const origin = requestOrigin(req);
   const ext = extensionOrigin();
   return { origin, ancestors: ext && origin === ext ? [...new Set([appOrigin(), ...appAliasOrigins()])] : [] };

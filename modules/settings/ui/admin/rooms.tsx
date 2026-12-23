@@ -2,10 +2,11 @@
 // Administration → Räume (#1472, modules/rooms/admin.ts, /api/rooms/admin): the
 // instance's meeting rooms – name, seats, equipment, where they are, which
 // workspaces book them, the check-in and booking at the display.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ArrowDown, ArrowUp, CalendarBlank, MapPin, PencilSimple, Plus, Trash } from "@phosphor-icons/react";
 import type { AdminRoom } from "@/modules/rooms/types";
 import { useT } from "@/modules/i18n/ui/i18n";
+import type { JsonMembers } from "@/modules/shared/json-value";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { equipmentLabel, roomDetails, seats } from "@/modules/rooms/ui/room-data";
 import { browserZone, timeZones } from "@/modules/ui/ui/meeting-format";
@@ -14,6 +15,7 @@ import { DialogFooter, SettingsBlock, SettingsGroup, SettingsRow, SettingsToggle
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, NumberField, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { Modal, api } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useAdmin } from "../admin-context";
 import { AdminLoading } from "../shell";
 import { AdminStatus, FixLink, useDocs } from "./parts";
@@ -27,34 +29,25 @@ const MAX_MINUTES = [0, 15, 30, 60, 90, 120, 240];
 
 const draftOf = ({ upcoming: _upcoming, source: _source, calendar: _calendar, ...room }: AdminRoom): Draft => room;
 
+const loadRoomsAdmin = async (signal: AbortSignal) => await api<Data>("/api/rooms/admin", undefined, undefined, signal);
+
 export default function RoomsSection() {
   const t = useT();
   const docs = useDocs();
   const { onError } = useAdmin();
-  const errorRef = useRef(onError);
-  errorRef.current = onError;
   const [data, setData] = useState<Data | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [calendarRoom, setCalendarRoom] = useState<string | null>(null);
   const [saveState, run] = useSaveState();
-  const load = useCallback(async () => {
-    try {
-      setData(await api<Data>("/api/rooms/admin"));
-    } catch (e) {
-      errorRef.current((e as Error).message);
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  useAbortableTask(loadRoomsAdmin, { onSuccess: setData, onError: (e) => onError(e.message) });
   if (!data) return <AdminLoading />;
-  const post = (body: Record<string, unknown>) => run(async () => setData(await api<Data>("/api/rooms/admin", body)));
+  const post = (body: JsonMembers) => run(async () => setData(await api<Data>("/api/rooms/admin", body)));
   const add = () =>
     setDraft({ id: null, name: "", capacity: 6, equipment: ["screen"], building: "", floor: "", allWorkspaces: true, workspaces: [], timeZone: browserZone(), checkin: false, checkinMin: 10, spontaneousMax: 60, guestQr: [] });
   const move = (index: number, by: number) => {
     const ids = data.rooms.map((r) => r.id);
     [ids[index], ids[index + by]] = [ids[index + by], ids[index]];
-    void post({ action: "order", ids });
+    return post({ action: "order", ids });
   };
   const n = data.rooms.length;
   const troubled = data.rooms.filter((r) => r.calendar && calendarNote(t, r.calendar)).length;
@@ -88,19 +81,19 @@ export default function RoomsSection() {
         }
       >
         {n ? (
-          <ul className="ws-list" aria-label={t("Räume", "Rooms")}>
+          <ul className="ws-list display-grid m-0 p-0 list-none" aria-label={t("Räume", "Rooms")}>
             {data.rooms.map((r, i) => (
-              <li className="ws-item" key={r.id}>
-                <span className="ws-item-icon" aria-hidden>
+              <li className="ws-item border-t border-t-border" key={r.id}>
+                <span className="ws-item-icon display-grid place-items-center rounded-fixed-10 bg-surface text-secondary-text" aria-hidden>
                   <MapPin size={18} />
                 </span>
-                <div className="ws-item-text">
+                <div className="ws-item-text display-grid gap-fixed-3 min-w-0 text-md-plus">
                   <strong>{r.name}</strong>
                   <small>{[seats(t, r.capacity), roomDetails(t, r), r.allWorkspaces ? "" : r.workspaces.length === 1 ? t("1 Arbeitsbereich", "1 workspace") : t(`${r.workspaces.length} Arbeitsbereiche`, `${r.workspaces.length} workspaces`)].filter(Boolean).join(" · ")}</small>
                   {r.calendar && <small>{calendarLine(t, r.calendar)}</small>}
                   {r.calendar && calendarNote(t, r.calendar) && <small className="room-taken">{calendarNote(t, r.calendar)}</small>}
                 </div>
-                <div className="ws-item-controls">
+                <div className="ws-item-controls min-w-0">
                   <button type="button" className="icon-button" disabled={i === 0} aria-label={t(`${r.name} nach oben`, `Move ${r.name} up`)} onClick={() => move(i, -1)}>
                     <ArrowUp size={16} aria-hidden />
                   </button>
@@ -121,7 +114,7 @@ export default function RoomsSection() {
                       const text = r.upcoming
                         ? t(`Kommende Buchungen: ${r.upcoming}. Die Termine bleiben ohne Raum bestehen, wer sie organisiert, bekommt eine Nachricht.`, `Upcoming bookings: ${r.upcoming}. The events stay without a room, their organizers are told.`)
                         : t("Der Raum hat keine kommenden Buchungen.", "The room has no upcoming bookings.");
-                      if (await confirmDanger(text, t("Raum löschen", "Delete room"))) void post({ action: "delete", id: r.id });
+                      if (await confirmDanger(text, t("Raum löschen", "Delete room"))) await post({ action: "delete", id: r.id });
                     }}
                   >
                     <Trash size={16} aria-hidden />
@@ -169,16 +162,16 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
   const toggle = (list: string[], item: string, on: boolean) => (on ? [...list, item] : list.filter((x) => x !== item));
   const valid = d.name.trim() && d.capacity >= 1 && (d.allWorkspaces || d.workspaces.length > 0) && d.guestQr.every(qrReady);
   const save = () =>
-    void run(async () => {
+    run(async () => {
       const words = own.split(",").map((w) => w.trim()).filter(Boolean);
       await onSave({ ...d, name: d.name.trim(), equipment: [...data.equipment.filter((e) => d.equipment.includes(e)), ...words] });
     });
   return (
     <Modal open onClose={onClose} title={d.id ? t("Raum bearbeiten", "Edit room") : t("Raum hinzufügen", "Add a room")} className="room-dialog">
       <form
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (valid) save();
+          if (valid) await save();
         }}
       >
         <SettingsGroup title={t("Raum", "Room")}>

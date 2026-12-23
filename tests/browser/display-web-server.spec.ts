@@ -6,6 +6,9 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { z } from "zod";
+
+const idRow = z.object({ id: z.string() });
 
 const origin = () => process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const db = () => {
@@ -33,12 +36,12 @@ test("pairs, shows what is assigned, follows changes at once, and ends", async (
     token = randomBytes(32).toString("hex");
   d.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, `display-web:${uid}`, "Dana Display", `${uid}@example.test`, Date.now());
   d.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, JSON.stringify(["flowplan-admins"]), Date.now() + 600_000);
-  const workspaceId = (d.prepare("SELECT id FROM workspaces LIMIT 1").get() as { id: string }).id;
+  const workspaceId = idRow.parse(d.prepare("SELECT id FROM workspaces LIMIT 1").get()).id;
   // Whose rights the content is read with: a member.
   d.prepare("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')").run(workspaceId, uid);
   d.close();
   const admin = await playwright.request.newContext({ baseURL: origin(), extraHTTPHeaders: { cookie: `flowplan_session=${token}`, origin: origin() } });
-  const act = async (data: Record<string, unknown>) => {
+  const act = async (data: object) => {
     const response = await admin.post("/api/admin/displays", { data });
     expect(response.ok(), await response.text()).toBe(true);
     return await response.json();
@@ -64,7 +67,7 @@ test("pairs, shows what is assigned, follows changes at once, and ends", async (
   expect(await page.evaluate(() => document.cookie + JSON.stringify(localStorage))).not.toContain("fpt_");
 
   const e = db();
-  const id = (e.prepare("SELECT id FROM displays WHERE name=?").get(name) as { id: string }).id;
+  const id = idRow.parse(e.prepare("SELECT id FROM displays WHERE name=?").get(name)).id;
   e.close();
   // Over the event stream: well before the next poll.
   await act({ action: "content", id, rotateSeconds: 30, schedule: { power: [], slots: [] }, items: [{ type: "welcome", config: { headline: "Welcome to the house", guests: ["Ms. Novak, ACME"], text: "Coffee is **left**." }, seconds: null, slot: "" }] });
@@ -82,7 +85,7 @@ test("pairs, shows what is assigned, follows changes at once, and ends", async (
   // A real room (modules/rooms/): booked, seen by the server, ended.
   const added = await admin.post("/api/rooms/admin", { data: { action: "create", room: { name: roomName, capacity: 4, timeZone: "UTC", guestQr: [{ title: "Guest Wi-Fi", text: "", qr: "WIFI:T:WPA;S:Guests;P:example;;" }] } } });
   expect(added.ok(), await added.text()).toBe(true);
-  const roomId = ((await added.json()).rooms as { id: string; name: string }[]).find((r) => r.name === roomName)!.id;
+  const roomId = z.object({ rooms: z.array(z.object({ id: z.string(), name: z.string() })) }).parse(await added.json()).rooms.find((r) => r.name === roomName)!.id;
   await act({ action: "save", id, name, kind: "room", roomId, appearance: "auto", lang: null, zone: "UTC" });
   const room = page.locator(".scene:last-child .room");
   // Free: the playlist goes on until somebody touches the screen.

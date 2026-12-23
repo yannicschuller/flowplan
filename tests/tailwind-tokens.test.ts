@@ -124,7 +124,7 @@ test("the blocked names would be utilities without the block", async () => {
   // The block is what keeps them out: each one is a utility name of this theme.
   const entry = readFileSync(ENTRY, "utf8");
   const blocked = /@source not inline\("([^"]+)"\)/.exec(entry)?.[1].split(" ") ?? [];
-  assert.deepEqual(blocked.toSorted(), ["fixed", "font-mono", "font-serif", "grid", "inline", "outline-popover", "size-full", "sr-only", "sticky"]);
+  assert.deepEqual(blocked.toSorted(), ["fixed", "font-mono", "font-serif", "grid", "inline", "outline-popover", "ring", "size-full", "sr-only", "sticky"]);
   const css = await build(blocked, entry.replace(/@source not inline\([^)]*\);/, ""));
   // font-serif has no font of that name here; the others are utilities.
   assert.deepEqual(blocked.filter((name) => !rule(css, name)), ["font-serif"]);

@@ -3,35 +3,46 @@
 // them, the pictures as they would be stored, and only then "Standbild
 // verwenden". Opened by a block's "Standbild aktualisieren" and after a page
 // was published (modules/flowlets/ui/flowlet-snapshots.ts).
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { errorText } from "@/modules/platform/error-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { createRoot } from "react-dom/client";
 import type { FlowletSnapshot } from "@/modules/document-model/flowlet-snapshot";
 import { PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { LocaleProvider, useT } from "@/modules/i18n/ui/i18n";
 import { showToast } from "@/modules/ui/ui/toast";
-import { api, Modal } from "@/modules/ui/ui/ui";
+import { api, Modal, reportError } from "@/modules/ui/ui/ui";
 import { figureOf, forgetSnapshots, storedSnapshots, type SnapshotTaker, type StoredSnapshot } from "./flowlet-snapshots";
 
 type Taken = { state: "asking" } | { state: "none" } | { state: "ready"; snapshot: FlowletSnapshot };
+
+async function pictureOf(taker: SnapshotTaker): Promise<Taken> {
+  try {
+    const snapshot = await taker.take();
+    return snapshot ? { state: "ready", snapshot } : { state: "none" };
+  } catch {
+    return { state: "none" };
+  }
+}
 
 export function FlowletSnapshotDialog({ takers, published, onClose }: { takers: SnapshotTaker[]; published: boolean; onClose: () => void }) {
   const t = useT();
   const [taken, setTaken] = useState<Taken[]>(() => takers.map(() => ({ state: "asking" })));
   const [stored, setStored] = useState<StoredSnapshot[]>([]);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let gone = false;
-    takers.forEach((taker, i) =>
-      taker.take().then(
-        (snapshot) => !gone && setTaken((list) => list.map((x, at) => (at === i ? (snapshot ? { state: "ready", snapshot } : { state: "none" }) : x))),
-        () => !gone && setTaken((list) => list.map((x, at) => (at === i ? { state: "none" } : x))),
+  const takeAll = useCallback(
+    (signal: AbortSignal) =>
+      Promise.all(
+        takers.map(async (taker, i) => {
+          const picture = await pictureOf(taker);
+          if (!signal.aborted) setTaken((list) => list.map((x, at) => (at === i ? picture : x)));
+        }),
       ),
-    );
-    if (takers.length === 1) void storedSnapshots(takers[0].pageId, takers[0].rowId).then((list) => !gone && setStored(list));
-    return () => {
-      gone = true;
-    };
-  }, [takers]);
+    [takers],
+  );
+  useAbortableTask(takeAll, { onError: reportError });
+  const loadStored = useCallback(async () => (takers.length === 1 ? await storedSnapshots(takers[0].pageId, takers[0].rowId) : []), [takers]);
+  useAbortableTask(loadStored, { onSuccess: setStored, onError: reportError });
   const asking = taken.some((x) => x.state === "asking");
   const ready = taken.filter((x) => x.state === "ready").length;
   const existing = takers.length === 1 && stored.some((s) => s.blockId === takers[0].blockId() && s.pluginId === takers[0].pluginId);
@@ -43,9 +54,9 @@ export function FlowletSnapshotDialog({ takers, published, onClose }: { takers: 
         if (!remove && mine.state !== "ready") continue;
         await api("/api/flowlets/snapshot", {
           pluginId: taker.pluginId,
-          ...(taker.version ? { version: taker.version } : {}),
+          ...(!!taker.version && { version: taker.version }),
           pageId: taker.pageId,
-          ...(taker.rowId ? { rowId: taker.rowId } : {}),
+          ...(!!taker.rowId && { rowId: taker.rowId }),
           blockId: taker.blockId(),
           blockType: taker.blockType,
           snapshot: remove || mine.state !== "ready" ? null : mine.snapshot,
@@ -56,7 +67,7 @@ export function FlowletSnapshotDialog({ takers, published, onClose }: { takers: 
       showToast({ text: remove ? t("Standbild entfernt.", "Still picture removed.") : t("Standbild gespeichert.", "Still picture saved."), tone: "info" });
       onClose();
     } catch (e) {
-      showToast({ text: (e as Error).message, tone: "error" });
+      showToast({ text: errorText(e), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -90,14 +101,14 @@ export function FlowletSnapshotDialog({ takers, published, onClose }: { takers: 
         })}
         <div className="flowlet-snapshot-actions">
           {existing && (
-            <button type="button" className="button danger" disabled={busy} onClick={() => void save(true)}>
+            <button type="button" className="button danger" disabled={busy} onClick={() => { save(true).catch(reportError); }}>
               {t("Standbild entfernen", "Remove still picture")}
             </button>
           )}
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button type="button" className="button primary" disabled={busy || asking || !ready} onClick={() => void save(false)}>
+          <button type="button" className="button primary" disabled={busy || asking || !ready} onClick={() => { save(false).catch(reportError); }}>
             {ready > 1 ? t("Standbilder verwenden", "Use still pictures") : t("Standbild verwenden", "Use still picture")}
           </button>
         </div>

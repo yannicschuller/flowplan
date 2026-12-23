@@ -16,12 +16,15 @@ const token = (block: string, name: string) => {
   assert.ok(m, `--${name}`);
   return m[1].trim();
 };
+// The browser display's page is a bundle of its own (scripts/display-page.mjs)
+// with its own tokens; tests/display-web.test.ts checks them.
+const DISPLAY_CSS = join("modules", "displays/web/client/display.css");
 // app/*.css and the component style sheets next to their components (modules/**/*.css).
 const stylesheets = () =>
   [
     ...readdirSync("app").filter((f) => f.endsWith(".css")).map((f) => join("app", f)),
     ...readdirSync("modules", { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css")).map((f) => join("modules", f)),
-  ].map((f) => [f, readFileSync(f, "utf8")] as const);
+  ].filter((f) => f !== DISPLAY_CSS).map((f) => [f, readFileSync(f, "utf8")] as const);
 
 test("--danger keeps 4.5:1 as text and --on-danger 4.5:1 on --danger-solid, light and dark (#678)", () => {
   for (const block of [light, dark]) {

@@ -6,6 +6,7 @@
 import type { Page, Route } from "@playwright/test";
 import type { Block, Booking, DisplayBodies, DisplayItemType, Room } from "../../modules/displays/types";
 import type { Notes, Present, Slide, State } from "../../modules/displays/web/client/model";
+import type { JsonMembers } from "../../modules/shared/json-value";
 import { diagramPng } from "../../tests/helpers/png";
 
 // A Tuesday, 10:20 in Berlin.
@@ -54,7 +55,7 @@ const EVENTS: DisplayBodies["calendar"]["events"] = [
   { id: "e1", day: "2027-03-09", endDay: "2027-03-09", start: AT + 40 * MINUTE, end: AT + 70 * MINUTE, title: "Sprint planning", color: "blue", location: "Alster" },
   { id: "e2", day: "2027-03-10", endDay: "2027-03-12", start: null, end: null, title: "Trade fair", color: "orange" },
 ];
-export const BODIES: { [T in DisplayItemType]: { title: string; body: DisplayBodies[T] } } = {
+export const BODIES = {
   dashboard: {
     title: "Sales",
     body: {
@@ -108,7 +109,7 @@ export const BODIES: { [T in DisplayItemType]: { title: string; body: DisplayBod
     },
   },
   picture: { title: "Whiteboard", body: { imageUrl: "/api/display/media/photo", width: 640, height: 400 } },
-};
+} satisfies { [T in DisplayItemType]: { title: string; body: DisplayBodies[T] } };
 const item = (type: DisplayItemType, rev = "1") => ({ id: type, type, title: BODIES[type].title, rev, seconds: null });
 export function state(more: Partial<State> = {}, items: DisplayItemType[] = []): State {
   return {
@@ -194,7 +195,7 @@ export async function routeDisplay(page: Page, first: State | null): Promise<Dis
         const rev = server.state.playlist.items.find((i) => i.id === id)?.rev ?? "1";
         return await route.fulfill(found ? { json: found.type === "unavailable" ? { id, type: "unavailable" } : { id, type: found.type ?? id, title: found.title, rev, updatedAt: 0, body: found.body } } : { status: 403, json: { error: "Not assigned.", code: "not_assigned" } });
       }
-      return await route.fulfill({ json: { ok: true, ...(path.startsWith("room/") ? { state: server.state } : {}) } });
+      return await route.fulfill({ json: { ok: true, ...(path.startsWith("room/") && { state: server.state }) } });
     },
   );
   return server;
@@ -205,6 +206,8 @@ export async function routeDisplay(page: Page, first: State | null): Promise<Dis
 // Instead of public/display/live.js: the people and screens a test names,
 // with drawn pictures. window.__live says what the page asked of it.
 export type Cast = { me: string; people?: string[]; cameras?: string[]; speaking?: string; screens?: { name: string; own?: boolean }[]; more?: number; noMicrophone?: boolean; quiet?: boolean };
+type LiveEvents = { change(): void; lost(): void };
+type LiveState = { mic: boolean; cam: boolean; may: boolean; silent: boolean; closed: number; connects: string[]; on: LiveEvents | null; cast: Cast };
 function fakeLive(cast: Cast) {
   const drawn = (name: string, wide: boolean, at: number) => {
     const canvas = document.createElement("canvas");
@@ -230,15 +233,14 @@ function fakeLive(cast: Cast) {
     setInterval(draw, 200);
     return canvas.captureStream(5).getVideoTracks()[0];
   };
-  const it = { mic: false, cam: false, may: !cast.quiet, silent: false, closed: 0, connects: [] as string[], on: null as { change(): void; lost(): void } | null, cast };
+  const it: LiveState = { mic: false, cam: false, may: !cast.quiet, silent: false, closed: 0, connects: [], on: null, cast };
   const tracks = new Map<string, MediaStreamTrack>();
   const track = (name: string, wide: boolean, at = 0) => {
     const key = `${name} ${wide}`;
     if (!tracks.has(key)) tracks.set(key, drawn(name, wide, at));
     return tracks.get(key)!;
   };
-  (window as any).__live = it;
-  (window as any).flowplanLive = async (media: { token: string }, on: { change(): void; lost(): void }) => {
+  const flowplanLive = async (media: { token: string }, on: LiveEvents) => {
     it.connects.push(media.token);
     it.on = on;
     [it.mic, it.cam] = [false, false];
@@ -265,9 +267,12 @@ function fakeLive(cast: Cast) {
         it.silent = false;
         on.change();
       },
-      close: () => void it.closed++,
+      close: () => {
+        it.closed++;
+      },
     };
   };
+  Object.assign(window, { __live: it, flowplanLive });
 }
 // The function goes over as text; tsx names its inner ones with a helper.
 export async function routeLive(page: Page, cast: Cast) {
@@ -275,11 +280,11 @@ export async function routeLive(page: Page, cast: Cast) {
 }
 export const CALL_FEATURES = { book: true, checkin: true, calls: true, screenShare: true };
 export const callBooking = (more: Partial<Booking> = {}) => booking({ join: { kind: "flowplan", available: true }, ...more });
-export const joined = (more: Record<string, unknown> = {}) => ({ callId: "call", title: "Sprint planning", media: { url: "wss://livekit.example", token: "t", expiresAt: 0 }, me: "room", publish: { microphone: true, camera: true, screen: false }, captions: false, recording: null, ...more });
+export const joined = (more: JsonMembers = {}) => ({ callId: "call", title: "Sprint planning", media: { url: "wss://livekit.example", token: "t", expiresAt: 0 }, me: "room", publish: { microphone: true, camera: true, screen: false }, captions: false, recording: null, ...more });
 // Somebody sent their call here (#1518): the state says it, the display
 // joins, and may send nothing until somebody in the room presses.
 export const sent = (more: Partial<NonNullable<State["sent"]>> = {}): NonNullable<State["sent"]> => ({ id: "sent", callId: "call", title: "Meeting", by: "Ben Short", listens: false, ...more });
-export const joinedSent = (speak = true, more: Record<string, unknown> = {}) => joined({ title: "Meeting", publish: { microphone: false, camera: false, screen: false }, sent: { by: "Ben Short", speak }, ...more });
+export const joinedSent = (speak = true, more: JsonMembers = {}) => joined({ title: "Meeting", publish: { microphone: false, camera: false, screen: false }, sent: { by: "Ben Short", speak }, ...more });
 export const share = (active: string | null = null, room = "share.1"): NonNullable<State["share"]> => ({
   code: "7K4M2QXP",
   url: "https://flowplan.example/share-screen/7K4M2QXP",

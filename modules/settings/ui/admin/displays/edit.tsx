@@ -13,13 +13,14 @@ import { LANGUAGES, LOCALES } from "@/modules/i18n/i18n";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { Select } from "@/modules/ui/ui/select";
-import { Segmented, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
+import { Segmented, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsNote, SettingsRow, SettingsSection, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
 import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { showNotice } from "@/modules/ui/ui/ui";
 import { ItemForm, type ItemDraft } from "./item-form";
 import { itemName, kindNames, roomOpenTo, typeNames } from "./names";
+import { KINDS, type DisplaysData } from "./shared";
 
-type Post = (body: Record<string, unknown>) => Promise<unknown>;
+type Post = DisplaysData["post"];
 type Tab = "general" | "content" | "times" | "actions";
 type General = { name: string; kind: AdminDisplay["kind"]; roomId: string; appearance: AdminDisplay["appearance"]; lang: string; zone: string; screenShare: boolean; present: boolean; receiveCalls: boolean };
 // `assign`: "show as me"; `fresh`: not stored yet.
@@ -51,7 +52,7 @@ export function DisplayEditor({ display, view, endpoint, post, onClose }: { disp
           id: display.id,
           rotateSeconds: content.rotateSeconds,
           schedule: content.schedule,
-          items: content.items.map((i) => ({ ...(i.fresh ? {} : { id: i.id }), type: i.type, config: i.config, seconds: i.seconds, slot: i.slot, assign: !!i.assign })),
+          items: content.items.map((i) => ({ ...(!i.fresh && { id: i.id }), type: i.type, config: i.config, seconds: i.seconds, slot: i.slot, assign: !!i.assign })),
         });
         setContent(null);
       }
@@ -84,7 +85,7 @@ export function DisplayEditor({ display, view, endpoint, post, onClose }: { disp
                 >
                   {t("Verwerfen", "Discard")}
                 </button>
-                <button type="button" className="button primary" disabled={status.state === "saving" || !shownGeneral.name.trim()} onClick={() => void save()}>
+                <button type="button" className="button primary" disabled={status.state === "saving" || !shownGeneral.name.trim()} onClick={save}>
                   {t("Speichern", "Save")}
                 </button>
               </>
@@ -115,8 +116,8 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
         </SettingsRow>
         {!view.own && (
           <SettingsRow label={t("Art", "Kind")} htmlFor={`${id}-kind`}>
-            <Select id={`${id}-kind`} value={value.kind} onChange={(e) => onChange({ kind: e.target.value as General["kind"] })}>
-              {(["wall", "room", "door"] as const).map((k) => (
+            <Select id={`${id}-kind`} value={value.kind} onChange={(e) => onChange({ kind: KINDS.find((k) => k === e.target.value) ?? value.kind })}>
+              {KINDS.map((k) => (
                 <option key={k} value={k}>
                   {kinds[k]}
                 </option>
@@ -259,9 +260,9 @@ function ContentTab({ value, onChange, display, view, endpoint }: { endpoint: st
       )}
     >
       {display.workspace && !display.workspace.member && (
-        <p className="sd-note" role="note">
+        <SettingsNote>
           {t(`Du bist kein Mitglied von „${display.workspace.name}“ und kannst nur Reihenfolge und Zeiten ändern.`, `You are not a member of “${display.workspace.name}” and can only change order and times.`)}
-        </p>
+        </SettingsNote>
       )}
       {playlists.map((playlist) => {
         const items = value.items.filter((i) => slotOf(i) === playlist.id);
@@ -285,7 +286,7 @@ function ContentTab({ value, onChange, display, view, endpoint }: { endpoint: st
                     </button>
                   )}
                   <span className="display-item-tools">
-                    <span className="number-field">
+                    <span className="number-field inline-flex items-center [background:var(--bg)] overflow-hidden">
                       <input
                         type="number"
                         inputMode="numeric"
@@ -327,7 +328,7 @@ function ContentTab({ value, onChange, display, view, endpoint }: { endpoint: st
       })}
       <SettingsGroup>
         <SettingsRow label={t("Wechsel", "Rotation")} htmlFor={`${id}-rotate`} hint={t("Wie lange ein Inhalt ohne eigene Zeit steht.", "How long an item without a time of its own stays.")}>
-          <span className="number-field">
+          <span className="number-field inline-flex items-center [background:var(--bg)] overflow-hidden">
             <input
               id={`${id}-rotate`}
               type="number"
@@ -452,15 +453,15 @@ function ActionsTab({ display, post, onClose }: { display: AdminDisplay; post: P
   return (
     <SettingsSection title={t("Aktionen", "Actions")} status={status}>
       {away && (
-        <p className="sd-note" role="note">
+        <SettingsNote>
           <WarningCircle size={14} aria-hidden /> {t("Das Display ist gerade nicht erreichbar. Eine Nachricht sieht man, sobald es wieder da ist.", "The display can't be reached right now. A message shows once it is back.")}
-        </p>
+        </SettingsNote>
       )}
       <SettingsGroup
         title={t("Nachricht", "Message")}
         onSubmit={(e) => {
           e.preventDefault();
-          void run(async () => {
+          return run(async () => {
             await post({ action: "message", id: display.id, text, level, minutes: Number(minutes) });
             setText("");
           });
@@ -468,7 +469,7 @@ function ActionsTab({ display, post, onClose }: { display: AdminDisplay; post: P
       >
         {display.message && (
           <SettingsRow label={display.message.text} hint={t("Steht gerade auf dem Display.", "On the display right now.")}>
-            <button type="button" className="button compact" onClick={() => void run(() => post({ action: "message.clear", id: display.id }))}>
+            <button type="button" className="button compact" onClick={() => run(() => post({ action: "message.clear", id: display.id }))}>
               {t("Ausblenden", "Hide")}
             </button>
           </SettingsRow>
@@ -502,12 +503,14 @@ function ActionsTab({ display, post, onClose }: { display: AdminDisplay; post: P
       </SettingsGroup>
       <SettingsGroup title={t("Gerät", "Device")}>
         <SettingsRow label={t("Identifizieren", "Identify")} hint={t("Zeigt zehn Sekunden lang groß den Namen.", "Shows its name in large letters for ten seconds.")}>
-          <button type="button" className="button compact" disabled={away} onClick={() => void run(() => post({ action: "identify", id: display.id })).then((ok) => ok && showNotice(t("Der Name steht jetzt auf dem Display.", "The name is on the display now.")))}>
+          <button type="button" className="button compact" disabled={away} onClick={async () => {
+              if (await run(() => post({ action: "identify", id: display.id }))) showNotice(t("Der Name steht jetzt auf dem Display.", "The name is on the display now."));
+            }}>
             {t("Identifizieren", "Identify")}
           </button>
         </SettingsRow>
         <SettingsRow label={t("Neu laden", "Reload")} hint={t("Verwirft alles Zwischengespeicherte und beginnt von vorn.", "Drops everything cached and starts over.")}>
-          <button type="button" className="button compact" disabled={away} onClick={() => void run(() => post({ action: "reload", id: display.id }))}>
+          <button type="button" className="button compact" disabled={away} onClick={() => run(() => post({ action: "reload", id: display.id }))}>
             {t("Neu laden", "Reload")}
           </button>
         </SettingsRow>
@@ -518,7 +521,7 @@ function ActionsTab({ display, post, onClose }: { display: AdminDisplay; post: P
       </SettingsGroup>
       <SettingsGroup danger>
         <SettingsRow label={t("Display entfernen", "Remove display")} hint={t("Sein Zugang endet sofort.", "Its access ends at once.")}>
-          <button type="button" className="button sd-danger-button" onClick={() => void remove()}>
+          <button type="button" className="button sd-danger-button" onClick={remove}>
             {t("Entfernen", "Remove")}
           </button>
         </SettingsRow>

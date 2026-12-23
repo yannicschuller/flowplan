@@ -474,7 +474,7 @@ test("actions, events and surfaces of the manifest (#1318)", () => {
     actions: { add: { name: "Add", source: "tasks", op: "create", inputs: { what: { name: "What", type: "text", required: true } }, values: { title: { input: "what" }, done: { value: false } } } },
     events: { finished: { name: "Finished", values: { count: { name: "Count", type: "number" } } } },
   };
-  const parse = (change: Record<string, unknown>) => manifestLib.flowletManifestSchema.safeParse({ ...base, ...change });
+  const parse = (change: z.core.$loose["in"]) => manifestLib.flowletManifestSchema.safeParse({ ...base, ...change });
   const ok = parse({});
   assert.ok(ok.success);
   assert.deepEqual([...manifestLib.blockSurfaces(ok.data, "tasks")], ["page", "dashboard"]);

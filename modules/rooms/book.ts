@@ -14,6 +14,7 @@ import { recurrenceSchema } from "@/modules/shared/recurrence";
 import { requireRow } from "@/modules/record-access/require-row";
 import { occurrenceStarts, validLocal } from "@/modules/shared/time";
 import { MAX_DURATION_MIN } from "@/modules/shared/meeting-rules";
+import type { JsonValue } from "@/modules/shared/json-value";
 import type { Identity } from "@/modules/shared/types";
 import { DAY, MINUTE, ROOM_TEXTS, RoomError, dropBooking, equipmentOf, heldSlots, lockRoom, overlapping, roomChanged, roomRow, type BookingRow, type RoomRow, type SlotRow } from "./store";
 import { externalRooms, readSoon } from "./external-store";
@@ -42,7 +43,7 @@ type External = Awaited<ReturnType<typeof externalRooms>>;
 const choice = (r: RoomRow, external: External): RoomChoice => ({ id: r.id, name: r.name, capacity: r.capacity, equipment: equipmentOf(r), building: r.building, floor: r.floor, checkinMin: r.checkin ? r.checkin_min : null, external: external.get(r.id) ?? null });
 const roomsOf = async (workspaceId: string) => await all<RoomRow>(`SELECT r.* FROM rooms r WHERE ${OPEN_TO} ORDER BY r.position,lower(r.name),r.id LIMIT 500`, workspaceId);
 
-export async function listRooms(user: Identity, workspaceId: unknown): Promise<{ rooms: RoomChoice[] }> {
+export async function listRooms(user: Identity, workspaceId: string | null): Promise<{ rooms: RoomChoice[] }> {
   const wid = uuid.parse(workspaceId);
   await requireMember(user, wid);
   const external = await externalRooms(Date.now());
@@ -58,7 +59,7 @@ export const availabilityQuery = z.union([
   timeQuery.extend({ workspaceId: uuid, meetingId: uuid.optional() }),
   z.object({ workspaceId: uuid, pageId: uuid, rowId: uuid, viewId: z.string().max(100).optional(), timeZone: zone }),
 ]);
-export async function availability(user: Identity, input: unknown, now = Date.now()): Promise<{ rooms: RoomAvailability[]; times: number }> {
+export async function availability(user: Identity, input: JsonValue, now = Date.now()): Promise<{ rooms: RoomAvailability[]; times: number }> {
   const q = availabilityQuery.parse(input);
   await requireMember(user, q.workspaceId);
   let times: Times[];
@@ -91,7 +92,7 @@ export async function availability(user: Identity, input: unknown, now = Date.no
 }
 
 // The rooms of a day: when each is taken, nothing else.
-export async function roomDay(user: Identity, input: unknown, now = Date.now()): Promise<{ rooms: RoomDay[] }> {
+export async function roomDay(user: Identity, input: JsonValue, now = Date.now()): Promise<{ rooms: RoomDay[] }> {
   const q = z.object({ workspaceId: uuid, from: z.number().int(), to: z.number().int() }).refine((b) => b.to > b.from && b.to - b.from <= 2 * DAY).parse(input);
   await requireMember(user, q.workspaceId);
   const rooms = await roomsOf(q.workspaceId);
@@ -205,9 +206,18 @@ export const meetingRoom = async (user: Identity, meetingId: string, now: number
 export const meetingRoomName = async (meetingId: string) => (await one<{ name: string }>("SELECT r.name FROM room_bookings b JOIN rooms r ON r.id=b.room_id WHERE b.meeting_id=?", meetingId))?.name ?? null;
 
 const meetingOfRow = async (rowId: string) => (await one<{ id: string }>("SELECT id FROM sched_meetings WHERE row_id=?", rowId))?.id ?? null;
+async function mayChange(user: Identity, pageId: string, rowId: string) {
+  try {
+    await requireRow(user, pageId, rowId, true);
+    return true;
+  } catch (error) {
+    if (error instanceof HttpError) return false;
+    throw error;
+  }
+}
 // The room of a calendar's record, for whoever reads the record. A record a
 // meeting put into the calendar has the meeting's room, changed there.
-export async function recordRoom(user: Identity, input: unknown, now = Date.now()): Promise<{ room: EventRoom | null; meetingId: string | null; canBook: boolean }> {
+export async function recordRoom(user: Identity, input: JsonValue, now = Date.now()): Promise<{ room: EventRoom | null; meetingId: string | null; canBook: boolean }> {
   const q = z.object({ pageId: uuid, rowId: uuid }).parse(input);
   const { page } = await requireRow(user, q.pageId, q.rowId);
   const meetingId = await meetingOfRow(q.rowId);
@@ -216,11 +226,11 @@ export async function recordRoom(user: Identity, input: unknown, now = Date.now(
   const member = !!(await memberRole(user, page.workspace_id)) && !(await isGuest(user, page.workspace_id));
   const room = await eventRoom(user, booking && (await bookingOf(booking.meeting_id ? { meeting_id: booking.meeting_id } : { row_id: q.rowId })), now);
   // Whoever only reads the record does not check in (check-in.ts).
-  if (room?.checkin && !meetingId && !room.mayShow && !(await requireRow(user, q.pageId, q.rowId, true).catch(() => null))) room.checkin = null;
+  if (room?.checkin && !meetingId && !room.mayShow && !(await mayChange(user, q.pageId, q.rowId))) room.checkin = null;
   return { room, meetingId, canBook: member && !meetingId && !(await isEncryptedPage(page)) };
 }
 const recordInput = z.object({ pageId: uuid, rowId: uuid, viewId: z.string().max(100).nullable().optional(), timeZone: zone, room: roomInput.nullable() });
-export async function setRecordRoom(user: Identity, input: unknown, now = Date.now()) {
+export async function setRecordRoom(user: Identity, input: JsonValue, now = Date.now()) {
   const b = recordInput.parse(input);
   await transaction(async () => {
     const { page } = await requireRow(user, b.pageId, b.rowId, true);

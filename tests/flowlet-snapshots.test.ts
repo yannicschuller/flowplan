@@ -2,6 +2,7 @@
 // (#1318, modules/document-model/flowlet-snapshot.ts, modules/flowlets/flowlet-snapshots.ts,
 // modules/document-model/flowlet-copy.ts): who may take one, what a tree may hold, what
 // visitors get and what never leaves with a page.
+import { z } from "zod";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
@@ -9,6 +10,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Field, Identity, Page } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { tokenResult } from "./helpers/token-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-flowlet-snapshots-"));
 process.env.APP_URL = "https://app.example.org";
@@ -21,7 +24,8 @@ const flowlets = await import("../modules/flowlets/flowlets");
 const tree = await import("../modules/document-model/flowlet-snapshot");
 const { saveFlowletSnapshot, flowletSnapshots, MAX_FLOWLET_SNAPSHOTS } = await import("../modules/flowlets/flowlet-snapshots");
 const { pluginBlocks, templateFlowlets } = await import("../modules/document-model/flowlet-copy");
-const { flowletRefusal } = await import("../modules/flowlets/flowlet-protocol").then((m) => ({ flowletRefusal: m }));
+const { flowletMessageSchema, flowletPermissionError } = await import("../modules/flowlets/flowlet-protocol");
+const { withContentLocale } = await import("../modules/platform/content-locale");
 const { publicDocumentHtml } = await import("../modules/publishing/public-document");
 const { publicTree } = await import("../modules/publishing/publication");
 const { publicationSearch } = await import("../modules/publishing/public-site");
@@ -33,9 +37,10 @@ const { cleanHtml, stateHtml } = await import("../modules/document-model/documen
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-async function fails(fn: () => unknown, status: number, message?: RegExp) {
+const as = (who: Identity, more: Partial<Identity>): Identity => ({ ...who, ...more });
+async function fails<T>(fn: () => T, status: number, message?: RegExp) {
   await assert.rejects(
     async () => fn(),
     (error: { status?: number; name?: string; message?: string }) =>
@@ -49,12 +54,13 @@ const owner = await person("sn-owner"),
 const wid = await createWorkspace(owner.id, "Still pictures");
 for (const [who, role] of [[editor, "editor"], [viewer, "viewer"]] as const) await run("INSERT INTO members VALUES(?,?,?)", wid, who.id, role);
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const create = async (title: string, extra: Record<string, unknown> = {}) =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document", ...extra })) as { id: string }).id;
+type Patch = z.core.$loose["in"];
+const create = async (title: string, extra: Patch = {}) =>
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind: "document", ...extra })).id;
 
 const dir = "examples/flowlet-tasks";
 const manifest = JSON.parse(readFileSync(join(dir, "flowplan-plugin.json"), "utf8"));
-const upload = async (patch: Record<string, unknown> = {}) => {
+const upload = async (patch: Patch = {}) => {
   const files = new Map(readdirSync(dir).map((name) => [name, readFileSync(join(dir, name))]));
   files.set("flowplan-plugin.json", Buffer.from(JSON.stringify({ ...manifest, ...patch })));
   return await flowlets.uploadFlowlet(owner, { workspaceId: wid, zip: await writeZip(files) });
@@ -65,7 +71,7 @@ const STATE = "STATE-SECRET",
   TEXT = "TEXT-SECRET",
   PICTURE = "Order <b>now</b> & \"later\"";
 const attr = (value: string) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const blockHtml = (blockId: string, bindings: Record<string, unknown> | null, extra = "", pluginId = flowlet.id) =>
+const blockHtml = (blockId: string, bindings: Patch | null, extra = "", pluginId = flowlet.id) =>
   `<div data-block-id="${blockId}" data-plugin="${pluginId}" data-plugin-type="tasks" data-plugin-label="Task list" data-plugin-data="${attr(JSON.stringify({ note: STATE }))}"${bindings ? ` data-plugin-bindings="${attr(JSON.stringify(bindings))}"` : ""}${extra} class="plugin-block">${TEXT}</div>`;
 const setHtml = async (pageId: string, html: string) => {
   const { storedDocument } = await import("../modules/document-model/document-server");
@@ -90,7 +96,7 @@ const doc = await create("Page");
 await setHtml(doc, `<p>Before</p>${blockHtml("block-1", binding)}<p>After</p>`);
 await command(editor, { action: "flowlet.approve", pluginId: flowlet.id, hash: flowlet.hash, pageId: doc });
 const good = { parts: [{ type: "text", text: PICTURE }, { type: "table", columns: ["A|B", "<i>"], rows: [["=1+1", 2]] }, { type: "bars", unit: "h", items: [{ label: "Mo", value: 3 }] }, { type: "image", src: PNG, alt: "A chart" }] };
-const save = (who: Identity, extra: Record<string, unknown> = {}) =>
+const save = (who: Identity, extra: Patch = {}) =>
   saveFlowletSnapshot(who, { pluginId: flowlet.id, pageId: doc, blockId: "block-1", blockType: "tasks", snapshot: good, ...extra });
 
 test("the tree: only plain parts, no unknown keys, no SVG, no address, limits", () => {
@@ -149,20 +155,19 @@ test("the figure escapes every text", () => {
 });
 
 test("the message: only with the grant, never from a frame that only reads", () => {
-  const protocol = flowletRefusal as Record<string, unknown>;
-  const refusal = Object.values(protocol).find((f) => typeof f === "function" && /snapshot\.set/.test(String(f))) as (message: unknown, frame: unknown) => string | null;
-  const message = { type: "snapshot.set", id: "1", nonce: "n", snapshot: good };
-  assert.equal(refusal(message, { readOnly: true, grants: ["snapshot"] }), "read-only");
-  assert.ok(refusal(message, { readOnly: false, grants: [] }));
-  assert.equal(refusal(message, { readOnly: false, grants: ["snapshot"] }), null);
+  const message = flowletMessageSchema.parse({ protocol: "flowplan-plugin/2", type: "snapshot.set", id: "1", nonce: "n".repeat(16), snapshot: good });
+  assert.equal(message.type, "snapshot.set");
+  assert.equal(flowletPermissionError(message, { readOnly: true, grants: ["snapshot"], bound: [] }), "read-only");
+  assert.ok(flowletPermissionError(message, { readOnly: false, grants: [], bound: [] }));
+  assert.equal(flowletPermissionError(message, { readOnly: false, grants: ["snapshot"], bound: [] }), null);
 });
 
 test("who may take one: refused for everyone and everywhere else", async () => {
   await fails(() => save(viewer), 403);
   await fails(() => save(stranger), 403);
-  await fails(() => save({ ...editor, apiScope: "read" } as Identity), 403);
-  await fails(() => save({ ...editor, apiScope: "write" } as Identity), 403);
-  await fails(() => save({ ...editor, demo: true } as Identity), 403, /Demo/);
+  await fails(() => save(as(editor, { apiScope: "read" })), 403);
+  await fails(() => save(as(editor, { apiScope: "write" })), 403);
+  await fails(() => save(as(editor, { demo: true })), 403, /Demo/);
   await fails(() => save(editor, { blockType: "other" }), 404);
   await fails(() => save(editor, { pluginId: id() }), 404);
   await fails(() => save(editor, { blockId: "a/b" }), 400);
@@ -225,7 +230,7 @@ test("at most 50 per page; those of deleted blocks make room", async () => {
 });
 
 const { readExportZip } = await import("./helpers/read-export-zip");
-async function published(pageId: string, locale?: "en") {
+async function published(pageId: string, locale: "de" | "en" = "de") {
   const token = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", pageId))!.public_token;
   const { pages } = await publicTree(token);
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
@@ -260,7 +265,7 @@ test("published: the still picture, never state, bindings or text; a placeholder
 test("a forged picture in the document does nothing, pasted or through live editing", async () => {
   const page = await create("Forged");
   const forged = attr(JSON.stringify({ parts: [{ type: "text", text: "FORGED" }] }));
-  const { generation } = (await pageData(editor, page)) as { generation: string };
+  const { generation } = z.object({ generation: z.string() }).parse(await pageData(editor, page));
   const { htmlState } = await import("../modules/document-model/document-server");
   const state = new Y.Doc();
   Y.applyUpdate(state, htmlState(blockHtml("block-1", binding, ` data-plugin-snapshot="${forged}" data-snapshot="${forged}"`)));
@@ -283,10 +288,11 @@ test("a forged picture in the document does nothing, pasted or through live edit
 test("a guest who edits through a link sees no state or bindings, and the members keep them", async () => {
   const page = await create("Shared");
   await setHtml(page, `<p>Hello</p>${blockHtml("g-1", binding)}`);
-  const token = ((await command(owner, { action: "share.create", pageId: page, role: "editor", name: "Guest" })) as { token: string }).token;
-  const data = (await sharedContent(token)) as unknown as { html: string; version: string; title: string };
+  const { token } = tokenResult(await command(owner, { action: "share.create", pageId: page, role: "editor", name: "Guest" }));
+  const shared = z.object({ html: z.string(), version: z.string(), title: z.string() });
+  const data = shared.parse(await sharedContent(token));
   clean(data.html);
-  const live = (await mutateSharedContent(token, { action: "live", pageId: page })) as { update: string };
+  const live = z.object({ update: z.string() }).parse(await mutateSharedContent(token, { action: "live", pageId: page }));
   const guest = new Y.Doc();
   Y.applyUpdate(guest, Buffer.from(live.update, "base64"));
   clean(stateHtml(guest));
@@ -296,13 +302,13 @@ test("a guest who edits through a link sees no state or bindings, and the member
   assert.ok(saved.includes(STATE) && saved.includes(TEXT));
   assert.deepEqual(bindingsOf(saved).map((b) => JSON.parse(b!).tasks.database), [db]);
   // A guest cannot bind a Flowlet to a database either.
-  const now = (await sharedContent(token)) as unknown as { html: string; version: string; title: string };
+  const now = shared.parse(await sharedContent(token));
   await mutateSharedContent(token, { action: "save", pageId: page, version: now.version, title: now.title, html: now.html + blockHtml("g-2", binding) });
   assert.deepEqual(bindingsOf(await htmlOf(page)).map((b) => !!b), [true, false]);
 });
 
 test("exports: Word, Markdown and its ZIP show the picture, escaped", async () => {
-  const word = (await readExportZip((await exportDocx(editor, { pageId: doc })).bytes as Buffer)).get("word/document.xml")!.toString("utf8");
+  const word = (await readExportZip(z.instanceof(Buffer).parse((await exportDocx(editor, { pageId: doc })).bytes))).get("word/document.xml")!.toString("utf8");
   assert.match(word, /Order &lt;b&gt;now&lt;\/b&gt; &amp;/);
   assert.ok(!word.includes(STATE) && !word.includes(db));
   const markdown = String((await exportMarkdown(editor, { pageId: doc, format: "markdown", includeSubpages: false, queryResults: true })).bytes);
@@ -311,11 +317,11 @@ test("exports: Word, Markdown and its ZIP show the picture, escaped", async () =
   assert.match(markdown, /A\\\|B/);
   assert.ok(!markdown.includes("base64") && !markdown.includes(STATE));
   // In the ZIP the picture's image is a file next to the text.
-  const zip = await readExportZip((await exportMarkdown(editor, { pageId: doc, format: "zip", includeSubpages: false, queryResults: true })).bytes as Buffer);
+  const zip = await readExportZip(z.instanceof(Buffer).parse((await exportMarkdown(editor, { pageId: doc, format: "zip", includeSubpages: false, queryResults: true })).bytes));
   assert.ok([...zip.keys()].some((name) => /assets\/flowlet-[0-9a-f]{8}\.png$/.test(name)), [...zip.keys()].join());
   // Without one: the name, "only in Flowplan" and the member's own search text.
   await save(editor, { snapshot: null });
-  const bare = String((await exportMarkdown(editor, { pageId: doc, format: "markdown", includeSubpages: false, queryResults: true })).bytes);
+  const bare = String((await withContentLocale("de", async () => await exportMarkdown(editor, { pageId: doc, format: "markdown", includeSubpages: false, queryResults: true }))).bytes);
   assert.match(bare, /Task list \(Nur in Flowplan\)/);
   assert.match(bare, /TEXT-SECRET/);
   await save(editor);
@@ -326,7 +332,7 @@ test("page copies: a database copied along is followed, others are cleared, no p
   const child = await create("Own tasks", { kind: "database", parentId: parent });
   await setHtml(parent, blockHtml("p-1", { tasks: { ...binding.tasks, database: child } }) + blockHtml("p-2", binding));
   await save(editor, { pageId: parent, blockId: "p-1" });
-  const copy = ((await command(editor, { action: "page.duplicate", pageId: parent })) as { id: string }).id;
+  const copy = createdResult(await command(editor, { action: "page.duplicate", pageId: parent })).id;
   const copied = (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND kind='database'", copy))!.id;
   const bound = bindingsOf(await htmlOf(copy));
   assert.equal(JSON.parse(bound[0]!).tasks.database, copied);
@@ -337,7 +343,7 @@ test("page copies: a database copied along is followed, others are cleared, no p
 });
 
 test("templates: bindings cleared, those to the template's own database follow it", async () => {
-  const template = ((await command(owner, { action: "template.save", pageId: doc, name: "With Flowlet", spaceId: null })) as { id: string }).id;
+  const template = createdResult(await command(owner, { action: "template.save", pageId: doc, name: "With Flowlet", spaceId: null })).id;
   const payload = (await one<{ payload: string }>("SELECT payload FROM templates WHERE id=?", template))!.payload;
   assert.ok(!payload.includes(db) && !payload.includes("now"));
   const made = await create("From template", { templateId: template });
@@ -364,7 +370,7 @@ test("a copied publication: the block without state, bindings or picture", async
   const token = (await one<{ public_token: string }>("SELECT public_token FROM pages WHERE id=?", doc))!.public_token;
   const theirs = await createWorkspace(stranger.id, "Theirs");
   const theirSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", theirs))!.id;
-  const copy = ((await command(stranger, { action: "publication.copy", token, workspaceId: theirs, spaceId: theirSpace })) as { id: string }).id;
+  const copy = createdResult(await command(stranger, { action: "publication.copy", token, workspaceId: theirs, spaceId: theirSpace })).id;
   clean(await htmlOf(copy));
   assert.equal(await pictures(copy), 0);
 });

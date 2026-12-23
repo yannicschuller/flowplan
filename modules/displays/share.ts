@@ -29,7 +29,6 @@ import { clientAddress } from "@/modules/platform/client-address";
 import { registerCallExtras } from "@/modules/calls/extras";
 import { SCREENS_FULL, screensFull } from "@/modules/shared/limits";
 import { bestEffort, livekitToken, roomName, TOKEN_TTL_SECONDS } from "@/modules/calls/livekit";
-import { mediaServerApi } from "@/modules/instance/media-server-api";
 import { mediaServerConfig, mediaServerConfigured } from "@/modules/instance/media-config";
 import { announceCall, callViewOf, STALE_MS } from "@/modules/calls/store";
 import { ct } from "@/modules/platform/content-locale";
@@ -77,8 +76,9 @@ async function currentCode(display: DisplayRow, now: number) {
   return null;
 }
 export type ShareState = { code: string; url: string; expiresAt: number; active: { id: string; name: string; media: { url: string; token: string; expiresAt: number } } | null };
+type ShareTag = Omit<ShareState, "active"> & { active: { id: string; name: string } | null };
 // `tag`: what of it is a change for the display (the token is new on every read).
-export async function shareState(display: DisplayRow, now: number): Promise<{ share: ShareState | null; tag: unknown }> {
+export async function shareState(display: DisplayRow, now: number): Promise<{ share: ShareState | null; tag: ShareTag | null }> {
   if (!shareAllowed(display) || (await readOnlyState()).readOnly) return { share: null, tag: null };
   const active = await activeShare(display.id, now);
   if (!active && !awake({ ...display, last_seen_at: now }, now)) return { share: null, tag: null };
@@ -124,9 +124,10 @@ export async function endShares(displayId: string) {
 const gone = () => new DisplayError(410, "ended", ct("Das Teilen ist beendet.", "Sharing has ended."));
 const wrong = () => new DisplayError(404, "wrong_code", ct("Diesen Code gibt es nicht (mehr). Sieh auf dem Display nach dem aktuellen.", "This code doesn't exist (any more). Look at the display for the current one."));
 
-export async function openShare(headers: Headers, input: unknown, now = Date.now()) {
+const codeInput = z.object({ code: z.string().max(40) });
+export async function openShare(headers: Headers, input: Parameters<typeof codeInput.parse>[0], now = Date.now()) {
   if (!(await displaysOn())) throw displaysOff();
-  const { code } = z.object({ code: z.string().max(40) }).parse(input);
+  const { code } = codeInput.parse(input);
   const address = clientAddress(headers);
   // Every try counts, right or wrong. No limit for the whole instance, which
   // strangers could use up for everybody: the code is too long to guess.
@@ -147,8 +148,9 @@ export async function openShare(headers: Headers, input: unknown, now = Date.now
   return { ticket, display: display.name, expiresAt: now + START_MS };
 }
 
-async function shareOf(input: unknown, now: number) {
-  const { ticket } = z.object({ ticket: z.string().min(1).max(100) }).parse(input);
+const ticketInput = z.object({ ticket: z.string().min(1).max(100) });
+async function shareOf(input: Parameters<typeof ticketInput.parse>[0], now: number) {
+  const { ticket } = ticketInput.parse(input);
   const share = await one<ShareRow>("SELECT * FROM display_shares WHERE ticket_hash=?", hashTicket(ticket));
   const alive = share && (share.started_at === null ? now - Number(share.created_at) < START_MS : now - Number(share.seen_at) < STALE_MS);
   const display = alive ? await displayRow(share.display_id) : undefined;
@@ -175,7 +177,7 @@ async function laptopMedia(share: ShareRow, display: DisplayRow, call: Awaited<R
       role: "screen",
       identity: call ? `${call.room_id}:${share.id}` : laptopIdentity(share),
       name: call ? `${call.name} · ${share.name}` : share.name,
-      ...(call ? { metadata: JSON.stringify({ person: call.room_id, device: share.id, room: true }) } : {}),
+      ...(call && { metadata: JSON.stringify({ person: call.room_id, device: share.id, room: true }) }),
     },
     config,
   );
@@ -186,8 +188,9 @@ async function checkScreens(callId: string) {
   const sharing = people.reduce((n, p) => n + (p.media.screen ? 1 : 0) + (p.devices ?? []).filter((d) => d.media.screen).length, 0);
   if (screensFull(sharing)) throw new DisplayError(409, "full", SCREENS_FULL);
 }
-export async function startShare(input: unknown, now = Date.now()) {
-  const { name } = z.object({ name: z.string().transform((v) => v.replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 60)).pipe(z.string().min(1)) }).parse(input);
+const nameInput = z.object({ name: z.string().transform((v) => v.replace(/[\p{C}\s]+/gu, " ").trim().slice(0, 60)).pipe(z.string().min(1)) });
+export async function startShare(input: Parameters<typeof nameInput.parse>[0], now = Date.now()) {
+  const { name } = nameInput.parse(input);
   const { share, display } = await shareOf(input, now);
   const other = await activeShare(display.id, now);
   if (other && other.id !== share.id) throw new DisplayError(409, "busy", ct("Auf diesem Display wird schon geteilt. Beende es dort zuerst.", "Somebody is already sharing to this display. Stop it there first."));
@@ -201,8 +204,9 @@ export async function startShare(input: unknown, now = Date.now()) {
 }
 // Every five seconds. `room`: where the page sends now; `media` comes along
 // when that is no longer the place (the room joined or left a call).
-export async function aliveShare(input: unknown, now = Date.now()) {
-  const { room } = z.object({ room: z.string().max(100) }).parse(input);
+const roomInput = z.object({ room: z.string().max(100) });
+export async function aliveShare(input: Parameters<typeof roomInput.parse>[0], now = Date.now()) {
+  const { room } = roomInput.parse(input);
   const { share, display } = await shareOf(input, now);
   if (share.started_at === null) throw gone();
   const call = await place(display, now);
@@ -214,8 +218,8 @@ export async function aliveShare(input: unknown, now = Date.now()) {
   const next = await laptopMedia(share, display, call, now);
   return next.room === room ? { ok: true, room } : { ok: true, ...next };
 }
-export async function stopShare(input: unknown) {
-  const { ticket } = z.object({ ticket: z.string().min(1).max(100) }).parse(input);
+export async function stopShare(input: Parameters<typeof ticketInput.parse>[0]) {
+  const { ticket } = ticketInput.parse(input);
   const share = await one<ShareRow>("SELECT * FROM display_shares WHERE ticket_hash=?", hashTicket(ticket));
   if (share) await endShare(share);
   return { ok: true };
@@ -226,7 +230,7 @@ export async function stopShare(input: unknown) {
 async function screenJoined(room: string, identity: string) {
   const share = await one<ShareRow>("SELECT * FROM display_shares WHERE id=? AND started_at IS NOT NULL", room.slice("share.".length));
   if (share && !share.call_id && (identity === laptopIdentity(share) || identity === `display:${share.display_id}`)) return { handled: true };
-  await mediaServerApi()?.remove(room, identity).catch(() => {});
+  await bestEffort("remove", (api) => api.remove(room, identity));
   return { handled: true, removed: true };
 }
 registerCallExtras("shares", { list: async () => [], connected: async (room, identity) => (room.startsWith("share.") ? await screenJoined(room, identity) : null) });

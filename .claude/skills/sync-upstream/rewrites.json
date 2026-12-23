@@ -79,7 +79,7 @@
       "to": [
         "tests/nextcloud-embeds.test.ts"
       ],
-      "note": "Validate response structures and check the network restriction across locales."
+      "note": "Validate response structures and check the network restriction across locales. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/caption-speed.test.ts",
@@ -212,7 +212,7 @@
       "to": [
         "tests/fixtures/css-scale-allowlist.json"
       ],
-      "note": "Tighten the upstream CSS counts to the fork’s module styles and Tailwind conversions. Tighten the counts after adopting K-Note tokens for the new controls. Tighten the globals.css radius count after adopting the shared radius and title tokens in record views."
+      "note": "Tighten the upstream CSS counts to the fork’s module styles and Tailwind conversions. Tighten the counts after adopting K-Note tokens for the new controls. Tighten the globals.css radius count after adopting the shared radius and title tokens in record views. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
     },
     {
       "from": "app/sidebar.css",
@@ -230,7 +230,7 @@
       "to": [
         "tests/css-scale.test.ts"
       ],
-      "note": "Assert the fork’s even type scale and named aliases while preserving the upstream radius, spacing, control and raw-value checks. Validate the CSS allowlist before checking style limits."
+      "note": "Assert the fork’s even type scale and named aliases while preserving the upstream radius, spacing, control and raw-value checks. Validate the CSS allowlist before checking style limits. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
     },
     {
       "from": "tests/browser/ai-results.spec.ts",
@@ -312,7 +312,7 @@
       "to": [
         "tests/flowlets.test.ts"
       ],
-      "note": "Read publicPluginIds from document-model/public-plugins, where the fork checks which block extensions can appear on public pages. Check response structures before reading plugin fields."
+      "note": "Read publicPluginIds from document-model/public-plugins, where the fork checks which block extensions can appear on public pages. Check response structures before reading plugin fields. Sync ee1381b1: The manifest change is typed as zod's loose input instead of an open dictionary."
     },
     {
       "from": "tests/ai-markdown.test.ts",
@@ -561,7 +561,7 @@
       "to": [
         "tests/calls-media.test.ts"
       ],
-      "note": "Recording permission coverage includes a stored moderator flag with a current listen-only context right. Layers (admin upward edges): imports follow files that moved out of modules/calls: transcription → modules/shared/call-transcription.ts, turn and media-status → modules/instance. Use createdResult to verify a string id on page.create, scheduling.create results while keeping each original object. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate guest links and schema tables and wait up to five seconds for the stored recording, propagating query and processing failures."
+      "note": "Recording permission coverage includes a stored moderator flag with a current listen-only context right. Layers (admin upward edges): imports follow files that moved out of modules/calls: transcription → modules/shared/call-transcription.ts, turn and media-status → modules/instance. Use createdResult to verify a string id on page.create, scheduling.create results while keeping each original object. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate guest links and schema tables and wait up to five seconds for the stored recording, propagating query and processing failures. Sync ee1381b1: The LiveKit stand-in's port through tcpAddress; muting a participant without tracks must resolve."
     },
     {
       "from": "modules/calls/page-share.ts",
@@ -904,7 +904,7 @@
       "to": [
         "tests/affine-large-import.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Error. no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Error. no-fixed-sleep: Awaits the background job's run (launchJob's schedule parameter) instead of polling its outcome with sleeps. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "modules/capture/inbound-mail.ts",
@@ -1027,7 +1027,7 @@
       "to": [
         "tests/ai-device.test.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type bridge replies and failures, retain malformed availability answers and count server calls and outgoing requests for encrypted summaries without replacing fetch."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type bridge replies and failures, retain malformed availability answers and count server calls and outgoing requests for encrypted summaries without replacing fetch. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/app-devices.test.ts",
@@ -1197,7 +1197,7 @@
       "to": [
         "tests/code-blocks.test.ts"
       ],
-      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): the Dockerfile sample of detectLanguage installs with pnpm instead of npm ci. Require a string action in code-blocks act input while preserving fields for page.create, page.duplicate, template.save and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it."
+      "note": "Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): the Dockerfile sample of detectLanguage installs with pnpm instead of npm ci. Require a string action in code-blocks act input while preserving fields for page.create, page.duplicate, template.save and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/colour-tokens.test.ts",
@@ -1205,7 +1205,7 @@
       "to": [
         "tests/colour-tokens.test.ts"
       ],
-      "note": "Layout: also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Check destructive text contrast against the current surface tokens."
+      "note": "Layout: also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Check destructive text contrast against the current surface tokens. Sync ee1381b1: Exempts modules/displays/web/client/display.css, a bundle of its own with its own tokens; upstream's file lies outside the folders the test reads."
     },
     {
       "from": "tests/columns-block.test.ts",
@@ -1237,7 +1237,7 @@
       "to": [
         "tests/content-locale.test.ts"
       ],
-      "note": "Japanese default (3c60a0169, 627db4d93): the request language falls back to Japanese and only ja and en are offered (offeredLocalesOnly); the first workspace is built with German content. Upward cut: the demo content is modules/api/demo-content.ts, not modules/auth/demo-content.ts. Expect the K-Note display name or fork link in the user interface."
+      "note": "Japanese default (3c60a0169, 627db4d93): the request language falls back to Japanese and only ja and en are offered (offeredLocalesOnly); the first workspace is built with German content. Upward cut: the demo content is modules/api/demo-content.ts, not modules/auth/demo-content.ts. Expect the K-Note display name or fork link in the user interface. Sync ee1381b1: The showcase's fields are read with zod."
     },
     {
       "from": "tests/content-reports.test.ts",
@@ -1469,7 +1469,7 @@
       "to": [
         "tests/gallery-coverage.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/helpers/cleanup.mjs",
@@ -1669,7 +1669,7 @@
       "to": [
         "tests/limits-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings."
+      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets."
     },
     {
       "from": "tests/list-indent.test.ts",
@@ -1685,7 +1685,7 @@
       "to": [
         "tests/local-auth.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 7387d59fc refactor(auth): password sign-in, login failures, e-mail tokens and passkeys use the Drizzle query builder. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Check each expected wrong-password rejection in the original loops and narrow the registration error by class."
+      "note": "Fork-added tests or assertions (upstream's stay): 7387d59fc refactor(auth): password sign-in, login failures, e-mail tokens and passkeys use the Drizzle query builder. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Check each expected wrong-password rejection in the original loops and narrow the registration error by class. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/markdown-export.test.ts",
@@ -2077,7 +2077,7 @@
       "to": [
         "tests/plugins.test.ts"
       ],
-      "note": "Layout: publicPluginIds moved out of the plugins module (redirects.json); redirect-imports.mjs re-points named imports only, not a namespace import's member (plugins.publicPluginIds). Japanese default: the test pins German. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Type invalid manifest patches and protocol messages and keep the malformed manifest string unchanged."
+      "note": "Layout: publicPluginIds moved out of the plugins module (redirects.json); redirect-imports.mjs re-points named imports only, not a namespace import's member (plugins.publicPluginIds). Japanese default: the test pins German. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Type invalid manifest patches and protocol messages and keep the malformed manifest string unchanged. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/protected-pages.test.ts",
@@ -2181,7 +2181,7 @@
       "to": [
         "tests/settings-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings."
+      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets."
     },
     {
       "from": "tests/settings-level.test.ts",
@@ -2477,7 +2477,7 @@
       "to": [
         "tests/workspace-theme.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): a7f3f6ba9 refactor(appearance): the SQL of appearance is the Drizzle query builder. Check the default :root rule independently of the stylesheet length. Layout: workspaceBytes moved from modules/admin/instance-ops.ts to modules/instance/workspace-quota.ts (cc09f7dc0, redirects.json), so this test reads it there. Check contrast and focus against the neutral workspace palette. Parse root and dark rules for the inline-code contrast tokens instead of limiting each source slice by length. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400. Check raw workspace theme and font replies and compute the RGB tuple directly while keeping all role and quota assertions."
+      "note": "Fork-added tests or assertions (upstream's stay): a7f3f6ba9 refactor(appearance): the SQL of appearance is the Drizzle query builder. Check the default :root rule independently of the stylesheet length. Layout: workspaceBytes moved from modules/admin/instance-ops.ts to modules/instance/workspace-quota.ts (cc09f7dc0, redirects.json), so this test reads it there. Check contrast and focus against the neutral workspace palette. Parse root and dark rules for the inline-code contrast tokens instead of limiting each source slice by length. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Match the expected numeric rejection status first and accept ZodError only when expecting 400. Check raw workspace theme and font replies and compute the RGB tuple directly while keeping all role and quota assertions. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
     },
     {
       "from": "tests/zip-import.test.ts",
@@ -5135,7 +5135,7 @@
       "to": [
         "tests/css-tokens.test.ts"
       ],
-      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script. The compact comment composer sets --comment-placeholder while empty. The calendar grid sets --calendar-span at runtime for multi-day entries. Keep the K-Note toolbar and upstream scale token coverage together."
+      "note": "Tailwind: \"the runtime list is current\" also counts a property as read when converted code (the @source files of modules/ui/ui/tailwind.css) reads it in its classes (convertedReads): the viewers' --viewcube-transform, --viewer3d-menu-x, --dimension-x/-y, --sheet-before/-after/-width and --w are no longer read by a style sheet. Unit U4+ (comments): a folder @source counts its .ts/.tsx files too (the comment margin's --card-top, --margin-extent and the popover's --popover-left/-top, --popover-max-height, --sheet-bottom, --sheet-height; U4+ ai: the Ask panel’s --ask-field-height, --ask-vv-height, --ask-vv-top). Port an upstream edit of that test keeping convertedReads. The side panel's path is modules/settings-kit/ui/side-panel.tsx (pushed below the shell), the resize handle's modules/ui/ui/sidebar-resize.tsx. Partial migrations register utilities such as left-(--list-title-edge) with @source inline(). Keep the regression and count shorthand and var() reads in emitted utilities, skipping excluded and invalid candidates. The block menu sets --float-x and --float-y in modules/ui/ui/block-menu.tsx and its flyout's max-height directly (no --float-max-height). The view settings panel's top edge (--view-settings-top) is set from script. The compact comment composer sets --comment-placeholder while empty. The calendar grid sets --calendar-span at runtime for multi-day entries. Keep the K-Note toolbar and upstream scale token coverage together. Sync ee1381b1: Exempts modules/displays/web/client/display.css, a bundle of its own with its own tokens; upstream's file lies outside the folders the test reads."
     },
     {
       "from": "modules/workflows/engine.ts",
@@ -14552,7 +14552,7 @@
       "to": [
         "tests/journal-pin-readers.test.ts"
       ],
-      "note": "Untangle contacts: the CardDAV profile link (createCardDavProfileLink) and the vCard import are checked ways too; behind a journal PIN both are now refused (requireContactsPage, requireUnlocked). Check complete fixtures against Identity without casting or changing their fields. Require a string action in journal-pin-readers act input while preserving fields for row.create, journal.lock, journal.relock and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details. Read the real whiteboard page, check created IDs and sync errors, and retain the complete serialized data in the leak probes."
+      "note": "Untangle contacts: the CardDAV profile link (createCardDavProfileLink) and the vCard import are checked ways too; behind a journal PIN both are now refused (requireContactsPage, requireUnlocked). Check complete fixtures against Identity without casting or changing their fields. Require a string action in journal-pin-readers act input while preserving fields for row.create, journal.lock, journal.relock and other commands. Validate the numeric rejection status and keep missing statuses nonnumeric without stringifying rejection details. Read the real whiteboard page, check created IDs and sync errors, and retain the complete serialized data in the leak probes. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "modules/contacts/contacts.ts",
@@ -14886,7 +14886,7 @@
       "to": [
         "tests/clock.test.ts"
       ],
-      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Untangle (meetings): the event picker (with clockOptions) moved from meeting-block.tsx to modules/meetings/ui/meeting-pickers.tsx. Untangle (tasks): the add field's reminder chip (with clockOptions) moved from my-tasks.tsx to modules/tasks/ui/my-tasks-add.tsx. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Strict lint: browser() takes string[] and string instead of unknown, and the window object uses && spreads instead of empty-object spreads."
+      "note": "Absolute dates and times in the UI use YYYY-MM-DD and HH:mm across locales and legacy device preferences. Untangle (meetings): the event picker (with clockOptions) moved from meeting-block.tsx to modules/meetings/ui/meeting-pickers.tsx. Untangle (tasks): the add field's reminder chip (with clockOptions) moved from my-tasks.tsx to modules/tasks/ui/my-tasks-add.tsx. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Strict lint: browser() takes string[] and string instead of unknown, and the window object uses && spreads instead of empty-object spreads. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "app/api/meetings/[[...path]]/handler.ts",
@@ -15641,7 +15641,7 @@
       "to": [
         "tests/chat-calls.test.ts"
       ],
-      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. The thread note is asserted (it was an if) and `quiet` is false. Use createdResult to verify a string id on chat.channel.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Identity values without casts. Remove the redundant cast through unknown for the call ID and text in chat.send results while retaining the target type. Require a string action in chat-calls act input while preserving fields for chat.dm.open, chat.send, chat.dnd and other commands. Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or redacted nonnumeric fallback. Validate call announcements, message IDs and workspace event payloads before checking recipients. Type rejection callbacks and preserve ring hook side effects without void expressions."
+      "note": "Untangle chat: chat.ts was cut into chat-access.ts and chat-messages.ts, so the chat namespace spreads the three files. The thread note is asserted (it was an if) and `quiet` is false. Use createdResult to verify a string id on chat.channel.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Identity values without casts. Remove the redundant cast through unknown for the call ID and text in chat.send results while retaining the target type. Require a string action in chat-calls act input while preserving fields for chat.dm.open, chat.send, chat.dnd and other commands. Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or redacted nonnumeric fallback. Validate call announcements, message IDs and workspace event payloads before checking recipients. Type rejection callbacks and preserve ring hook side effects without void expressions. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/chat-extras.test.ts",
@@ -16701,7 +16701,7 @@
       "to": [
         "tests/browser/mobile-edges.spec.ts"
       ],
-      "note": "Tailwind my tasks (9ec8bdedd): the record search and a saved view's name are styled by Tailwind classes (modules/tasks/ui/my-records.tsx, TOOL_FIELD), no longer by .record-search input / .record-view-name input; fieldSizes gives its two fields those classes. The desktop TOOL_FIELD now uses the 14px text-md token. Phone and touch fields still require 16px."
+      "note": "Tailwind my tasks (9ec8bdedd): the record search and a saved view's name are styled by Tailwind classes (modules/tasks/ui/my-records.tsx, TOOL_FIELD), no longer by .record-search input / .record-view-name input; fieldSizes gives its two fields those classes. The desktop TOOL_FIELD now uses the 14px text-md token. Phone and touch fields still require 16px. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "app/whiteboard-diagrams.css",
@@ -17617,7 +17617,7 @@
       "to": [
         "tests/browser/safe-areas.spec.ts"
       ],
-      "note": "Landscape without the sidebar: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Check the related page title at the inherited 16px touch size. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Landscape without the sidebar: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Check the related page title at the inherited 16px touch size. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
     },
     {
       "from": "tests/browser/sidebar-and-records.spec.ts",
@@ -21279,7 +21279,7 @@
       "to": [
         "tests/markup-escaping.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/page-appearance, modules/document-model/markdown-html, modules/import-export/markdown-html). Only import paths and grouping differ."
+      "note": "Local main keeps its test imports after module splits (modules/ui/page-appearance, modules/document-model/markdown-html, modules/import-export/markdown-html). Only import paths and grouping differ. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/math-dollars.test.ts",
@@ -21923,7 +21923,7 @@
       "to": [
         "tests/text-size-pref.test.ts"
       ],
-      "note": "Check the 16px document base and 1.5 line height while preserving user text scaling. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input."
+      "note": "Check the 16px document base and 1.5 line height while preserving user text scaling. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
     },
     {
       "from": "tests/browser/mobile-text-size.spec.ts",
@@ -22019,7 +22019,7 @@
       "to": [
         "tests/browser/workspace-menu.spec.ts"
       ],
-      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher."
+      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/browser/sidebar-tools.ts",
@@ -33446,7 +33446,7 @@
       "to": [
         "tests/ink-selection-accent.test.ts"
       ],
-      "note": "Check the ink selection accent in compiled Tailwind utilities and the remaining global rules."
+      "note": "Check the ink selection accent in compiled Tailwind utilities and the remaining global rules. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
     },
     {
       "from": "app/ai-quota.css",
@@ -36036,7 +36036,7 @@
       "to": [
         "tests/calls.test.ts"
       ],
-      "note": "Assert camera, microphone and screen permissions on an actual HTTP response from the Start host. Use createdResult to verify a string id on page.create results while keeping each original object. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Keep the TURN warning visible, type the call events and restore the exported resolver registry after cross-bundle refusal checks."
+      "note": "Assert camera, microphone and screen permissions on an actual HTTP response from the Start host. Use createdResult to verify a string id on page.create results while keeping each original object. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Keep the TURN warning visible, type the call events and restore the exported resolver registry after cross-bundle refusal checks. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/custom-domains.test.ts",
@@ -37474,7 +37474,7 @@
       "to": [
         "tests/browser/content-colors.spec.ts"
       ],
-      "note": "Check the higher-contrast dark inline code colour and the dark card surface used by both diagram renderers. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Check the higher-contrast dark inline code colour and the dark card surface used by both diagram renderers. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync ee1381b1: No raised test timeout (no-flake-masking); nothing else of this sync."
     },
     {
       "from": "tests/browser/database-search-field.spec.ts",
@@ -40081,7 +40081,7 @@
       "to": [
         "tests/browser/publication-copy.spec.ts"
       ],
-      "note": "Create the published page in a non-library space and select that space as the copy destination because a library opens the book overview without a title field. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Create the published page in a non-library space and select that space as the copy destination because a library opens the book overview without a title field. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/browser/trash.spec.ts",
@@ -40089,7 +40089,7 @@
       "to": [
         "tests/browser/trash.spec.ts"
       ],
-      "note": "Create and select a temporary workspace, verify its ID and delete it after the test so emptying the trash leaves the shared demo workspace and its PIN-locked journals untouched. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright cmd helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Create and select a temporary workspace, verify its ID and delete it after the test so emptying the trash leaves the shared demo workspace and its PIN-locked journals untouched. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright cmd helper a generic input type that requires a string action and infers the remaining fields. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/browser/workspace-icon.spec.ts",
@@ -41492,7 +41492,7 @@
       "to": [
         "tests/release-notes.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Check the ZodError name before matching numeric 400 for rejected release-note preferences. Infer each valid or intentionally malformed note, restore the scoped warning mock and validate the release list reply."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Check the ZodError name before matching numeric 400 for rejected release-note preferences. Infer each valid or intentionally malformed note, restore the scoped warning mock and validate the release list reply. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/reminder-done-pause.test.ts",
@@ -41580,7 +41580,7 @@
       "to": [
         "tests/security-events.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Look up playbooks by rule with a typed optional entry while retaining the missing-playbook and route assertions."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Look up playbooks by rule with a typed optional entry while retaining the missing-playbook and route assertions. Sync ee1381b1: assert.ok instead of typeof."
     },
     {
       "from": "tests/settings-lost-update.test.ts",
@@ -41934,7 +41934,7 @@
       "to": [
         "tests/whiteboard-canvas-pref.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Infer the rejected command result while preserving the status and Zod failure predicate."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Infer the rejected command result while preserving the status and Zod failure predicate. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
     },
     {
       "from": "tests/whiteboard-import.test.ts",
@@ -43485,7 +43485,7 @@
       "to": [
         "tests/browser/voice-rooms.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that chat.channel.create returns a string ID. Notion-style sidebar: the chat is a section of the default Home tab, so the spec no longer clicks a sidebar Chat tab before using [data-chat-nav]."
+      "note": "Use createdResult in Playwright setup to check that chat.channel.create returns a string ID. Notion-style sidebar: the chat is a section of the default Home tab, so the spec no longer clicks a sidebar Chat tab before using [data-chat-nav]. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/browser/whiteboard-mentions.spec.ts",
@@ -44649,7 +44649,7 @@
       "to": [
         "tests/database-groups.test.ts"
       ],
-      "note": "Require a string action in database-groups act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type grouped sample cells with the Row contract."
+      "note": "Require a string action in database-groups act input while preserving fields for page.create, database.update, row.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Type grouped sample cells with the Row contract. Sync ee1381b1: JsonMembers for the extra move values."
     },
     {
       "from": "tests/form-suggestion-lists.test.ts",
@@ -67454,7 +67454,7 @@
       "to": [
         "tests/settings-sections.test.ts"
       ],
-      "note": "Narrow each legacy settings area before checking all existing destinations and redirects."
+      "note": "Narrow each legacy settings area before checking all existing destinations and redirects. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/users-live-1056.test.ts",
@@ -74429,7 +74429,7 @@
       "to": [
         "tests/desktop-chrome.test.ts"
       ],
-      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/shared/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Check the inset on the K-Note sidebar toolbar. The overlay top bar's padding floor is K-Note's 14 px (upstream 27 px)."
+      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/shared/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Check the inset on the K-Note sidebar toolbar. The overlay top bar's padding floor is K-Note's 14 px (upstream 27 px). Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/chip-type-icons-1121.test.ts",
@@ -78398,7 +78398,7 @@
       "to": [
         "tests/browser/notification-format.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The inbox opens by a fresh load (the panel is not kept in the address)."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The inbox opens by a fresh load (the panel is not kept in the address). Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/browser/notification-sound.spec.ts",
@@ -78600,7 +78600,7 @@
       "to": [
         "tests/browser/study-phase2.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Use the account command signature and the tested deck settings in the deck fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Use the account command signature and the tested deck settings in the deck fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/browser/study.spec.ts",
@@ -86914,7 +86914,7 @@
       "to": [
         "tests/browser/database-view-switch-click.spec.ts"
       ],
-      "note": "The fork updates database-view-switch-click.spec to narrow DOM elements and event targets and validate values before consuming them."
+      "note": "The fork updates database-view-switch-click.spec to narrow DOM elements and event targets and validate values before consuming them. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/browser/database-windows.spec.ts",
@@ -88715,7 +88715,7 @@
       "to": [
         "tests/browser/pdf-templates.spec.ts"
       ],
-      "note": "anti-slop/no-flake-masking: test.setTimeout(150_000) dropped. The welcome dialog is closed with the fork's if (await welcome.waitFor(…).then(() => true, () => false)) instead of an empty rejection handler (anti-slop/no-empty-catch-handler). The preview width check verifies that the element is a canvas before reading its width. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "anti-slop/no-flake-masking: test.setTimeout(150_000) dropped. The welcome dialog is closed with the fork's if (await welcome.waitFor(…).then(() => true, () => false)) instead of an empty rejection handler (anti-slop/no-empty-catch-handler). The preview width check verifies that the element is a canvas before reading its width. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
     },
     {
       "from": "modules/calls/meetings.ts",
@@ -90896,7 +90896,7 @@
       "to": [
         "tests/visual/__screenshots__/home-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
       "from": "tests/visual/__screenshots__/home.png",
@@ -90904,7 +90904,7 @@
       "to": [
         "tests/visual/__screenshots__/home.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
       "from": "tests/visual/__screenshots__/phone-document.png",
@@ -90912,7 +90912,7 @@
       "to": [
         "tests/visual/__screenshots__/phone-document.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding, default locale and editor styles (quote, callout, code block); upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding, default locale and editor styles (quote, callout, code block); upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
       "from": "tests/visual/__screenshots__/phone-drawer-dark.png",
@@ -90928,7 +90928,7 @@
       "to": [
         "tests/visual/__screenshots__/phone-home.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
       "from": "tests/visual/__screenshots__/phone-settings-home.png",
@@ -90936,7 +90936,7 @@
       "to": [
         "tests/visual/__screenshots__/phone-settings-home.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
       "from": "tests/visual/__screenshots__/settings-account.png",
@@ -90944,7 +90944,7 @@
       "to": [
         "tests/visual/__screenshots__/settings-account.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow)."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow). Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
       "from": "tests/visual/__screenshots__/settings-home.png",
@@ -90952,7 +90952,7 @@
       "to": [
         "tests/visual/__screenshots__/settings-home.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop overview at #settings/overview now opens inside the settings dialog with its own navigation (Linux visual workflow)."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop overview at #settings/overview now opens inside the settings dialog with its own navigation (Linux visual workflow). Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
       "from": "tests/visual/__screenshots__/settings-workspace.png",
@@ -90960,7 +90960,7 @@
       "to": [
         "tests/visual/__screenshots__/settings-workspace.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow)."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop settings section now opens in a dialog with its own navigation (Linux visual workflow). Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
       "from": "tests/visual/__screenshots__/sign-in.png",
@@ -90968,7 +90968,7 @@
       "to": [
         "tests/visual/__screenshots__/sign-in.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
     },
     {
       "from": "tests/browser/home-activity.spec.ts",
@@ -93615,7 +93615,7 @@
       "to": [
         "tests/ai-off.test.ts"
       ],
-      "note": "The fork's UI lives in modules/, so the AI entry-point scan reads files(\"modules\") instead of components/. The fork's UI lives in modules/: the entry-point scan reads files(\"modules\"), uiAi is checked in use-shell-preferences.ts (the split shell); strict lint: a full AiStatus object, OPENED_BY as a Map. Strict lint: the device availability and the feature module boots are typed DeviceAvailability and Partial<FeatureModulesBoot> instead of `as never`."
+      "note": "The fork's UI lives in modules/, so the AI entry-point scan reads files(\"modules\") instead of components/. The fork's UI lives in modules/: the entry-point scan reads files(\"modules\"), uiAi is checked in use-shell-preferences.ts (the split shell); strict lint: a full AiStatus object, OPENED_BY as a Map. Strict lint: the device availability and the feature module boots are typed DeviceAvailability and Partial<FeatureModulesBoot> instead of `as never`. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/corners-pref.test.ts",
@@ -93671,7 +93671,7 @@
       "to": [
         "tests/scheduling-grid.test.ts"
       ],
-      "note": "icsShow and icsOccurrences both from modules/calendar/ical-event.ts, where the fork keeps them. Strict lint: the people and the meeting are typed as the functions' parameters instead of tuple casts."
+      "note": "icsShow and icsOccurrences both from modules/calendar/ical-event.ts, where the fork keeps them. Strict lint: the people and the meeting are typed as the functions' parameters instead of tuple casts. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
     },
     {
       "from": "tests/device-calendars.test.ts",
@@ -94530,7 +94530,7 @@
       "to": [
         "tests/watch-api.test.ts"
       ],
-      "note": "Sync 2778fd2c: Every answer of the watch routes is parsed with a zod schema instead of read as any. Sync 2778fd2c: requests are Fetch Requests, no next/server."
+      "note": "Sync 2778fd2c: Every answer of the watch routes is parsed with a zod schema instead of read as any. Sync 2778fd2c: requests are Fetch Requests, no next/server. Sync ee1381b1: The agenda test asks as a registered phone instead of a cast caller."
     },
     {
       "from": "tests/watch-approvals.test.ts",
@@ -96304,6 +96304,2115 @@
         "tests/document-preview.test.ts"
       ],
       "note": "Review of sync 0b56ce93: no toolbar room: K-Note hides the toolbar by default."
+    },
+    {
+      "from": "app/api/display/[...path]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic",
+        "json",
+        "CODES",
+        "failure",
+        "body",
+        "withEtag",
+        "events",
+        "GET",
+        "line",
+        "heartbeat",
+        "CALL_ACTIONS",
+        "ROOM_ACTIONS",
+        "POST"
+      ],
+      "to": [
+        "app/api/display/[...path]/handler.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint: CODES and CALL_ACTIONS are Maps, the body is a JsonValue checked with zod (a pairing body of null answers 400), room actions through isOneOf."
+    },
+    {
+      "from": "modules/displays/render/access.ts",
+      "names": [
+        "Reader"
+      ],
+      "to": [
+        "modules/displays/render/access.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (no casts, guards instead), no change of behaviour."
+    },
+    {
+      "from": "modules/displays/render/announcements.ts",
+      "names": [
+        "announcements"
+      ],
+      "to": [
+        "modules/displays/render/announcements.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (no casts, guards instead), no change of behaviour."
+    },
+    {
+      "from": "modules/displays/render/dashboard.ts",
+      "names": [
+        "dashboard",
+        "tileOf"
+      ],
+      "to": [
+        "modules/displays/render/dashboard.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (no casts, guards instead), no change of behaviour."
+    },
+    {
+      "from": "modules/displays/render/documents.ts",
+      "names": [
+        "CALLOUTS",
+        "Converter",
+        "headingLevel",
+        "colored",
+        "linkedView"
+      ],
+      "to": [
+        "modules/displays/render/documents.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint; the translator is called directly so scripts/i18n-parts.mjs sees its texts."
+    },
+    {
+      "from": "modules/displays/render/format.ts",
+      "names": [
+        "paletteColor",
+        "nearestColor",
+        "dateText",
+        "cell",
+        "people",
+        "millis"
+      ],
+      "to": [
+        "modules/displays/render/format.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (no casts, guards instead), no change of behaviour."
+    },
+    {
+      "from": "modules/displays/render/index.ts",
+      "names": [
+        "KINDS",
+        "config",
+        "strings",
+        "mediaHosts",
+        "checkContent",
+        "renderContent",
+        "Shown",
+        "render",
+        "qrItems"
+      ],
+      "to": [
+        "modules/displays/render/index.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint: the item config is read with a zod schema (itemConfig) instead of a cast, KINDS is a Map, Shown a union per type."
+    },
+    {
+      "from": "modules/displays/render/media-id.ts",
+      "names": [
+        "readMediaId"
+      ],
+      "to": [
+        "modules/displays/render/media-id.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (no casts, guards instead), no change of behaviour."
+    },
+    {
+      "from": "modules/displays/render/picture.ts",
+      "names": [
+        "fileSize",
+        "boardPicture",
+        "findBlock",
+        "store",
+        "drawnOnce"
+      ],
+      "to": [
+        "modules/displays/render/picture.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (no casts, guards instead), no change of behaviour."
+    },
+    {
+      "from": "modules/displays/render/records.ts",
+      "names": [
+        "parse",
+        "openDatabase",
+        "records",
+        "board",
+        "calendar",
+        "numeric",
+        "chart",
+        "unitOf"
+      ],
+      "to": [
+        "modules/displays/render/records.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint; an unknown number format key such as constructor leaves a chart without a unit."
+    },
+    {
+      "from": "modules/displays/render/slides.ts",
+      "names": [
+        "cut",
+        "documentDeck"
+      ],
+      "to": [
+        "modules/displays/render/slides.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (no casts, guards instead), no change of behaviour."
+    },
+    {
+      "from": "modules/displays/render/svg.ts",
+      "names": [
+        "PICTOGRAPHS",
+        "num",
+        "clean",
+        "CLASSES",
+        "lookOf",
+        "find",
+        "linesOf",
+        "tspan"
+      ],
+      "to": [
+        "modules/displays/render/svg.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (no casts, guards instead), no change of behaviour."
+    },
+    {
+      "from": "modules/displays/web/client/api.ts",
+      "names": [
+        "setRequestLang",
+        "request"
+      ],
+      "to": [
+        "modules/displays/web/client/api.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint: failureOf(cause) replaces casts to Failure, report() catches promises that upstream leaves with void, isText guards strings."
+    },
+    {
+      "from": "modules/displays/web/client/call.ts",
+      "names": [
+        "setLiveVersion",
+        "live",
+        "unreachable",
+        "put",
+        "Call",
+        "Watch"
+      ],
+      "to": [
+        "modules/displays/web/client/call.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/clock.ts",
+      "names": [
+        "texts"
+      ],
+      "to": [
+        "modules/displays/web/client/clock.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/content.ts",
+      "names": [
+        "contentView",
+        "qrCode",
+        "qrCard",
+        "WIDTH",
+        "tile"
+      ],
+      "to": [
+        "modules/displays/web/client/content.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/dom.ts",
+      "names": [
+        "append",
+        "fit"
+      ],
+      "to": [
+        "modules/displays/web/client/dom.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/events.ts",
+      "names": [
+        "Events"
+      ],
+      "to": [
+        "modules/displays/web/client/events.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/live.ts",
+      "names": [
+        "Meta",
+        "personOf",
+        "connect"
+      ],
+      "to": [
+        "modules/displays/web/client/live.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/main.ts",
+      "names": [
+        "data",
+        "(module scope)",
+        "show",
+        "usable",
+        "load",
+        "rotate",
+        "slides",
+        "moved",
+        "step",
+        "readNotes",
+        "paint",
+        "press",
+        "watch",
+        "read",
+        "loadAll",
+        "apply",
+        "loadTexts",
+        "events",
+        "pairing",
+        "beat",
+        "lock",
+        "stayAwake",
+        "buttons",
+        "move",
+        "tick"
+      ],
+      "to": [
+        "modules/displays/web/client/main.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/pair.ts",
+      "names": [
+        "Pairing"
+      ],
+      "to": [
+        "modules/displays/web/client/pair.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/present.ts",
+      "names": [
+        "Slides"
+      ],
+      "to": [
+        "modules/displays/web/client/present.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/room.ts",
+      "names": [
+        "Press",
+        "roomView"
+      ],
+      "to": [
+        "modules/displays/web/client/room.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/displays/web/client/sw.ts",
+      "names": [
+        "sw",
+        "(module scope)",
+        "fresh"
+      ],
+      "to": [
+        "modules/displays/web/client/sw.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
+    },
+    {
+      "from": "modules/platform/svg-fonts.ts",
+      "names": [
+        "ALIASES"
+      ],
+      "to": [
+        "modules/platform/svg-fonts.ts"
+      ],
+      "note": "Sync ee1381b1: ALIASES uses satisfies for the fork's strict lint, no change of behaviour."
+    },
+    {
+      "from": "modules/displays/web/client/tsconfig.json",
+      "names": [],
+      "to": [
+        "modules/displays/web/client/tsconfig.json"
+      ],
+      "note": "Sync ee1381b1: paths maps @/* to the repository root."
+    },
+    {
+      "from": "tests/display-render.test.ts",
+      "names": [],
+      "to": [
+        "tests/display-render.test.ts"
+      ],
+      "note": "Typed helpers for the fork's strict lint; the date chip expects the fork's format."
+    },
+    {
+      "from": "tests/display-web.test.ts",
+      "names": [],
+      "to": [
+        "tests/display-web.test.ts"
+      ],
+      "note": "Typed for the fork's strict lint; the ES2018 type check filters on modules/displays/web instead of lib/; display.css is checked here for properties nobody sets, because the token tests exempt it."
+    },
+    {
+      "from": "tests/displays-api.test.ts",
+      "names": [],
+      "to": [
+        "tests/displays-api.test.ts"
+      ],
+      "note": "Typed answers for the fork's strict lint; two 50 ms sleeps that waited for nothing are gone."
+    },
+    {
+      "from": "tests/browser/display-web.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/display-web.spec.ts"
+      ],
+      "note": "Typed for the fork's strict lint."
+    },
+    {
+      "from": "app/api/admin/displays/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic",
+        "failure"
+      ],
+      "to": [
+        "app/api/admin/displays/handler.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "app/api/displays/[[...path]]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic",
+        "failure",
+        "body",
+        "GET"
+      ],
+      "to": [
+        "app/api/displays/[[...path]]/handler.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "app/api/share-screen/[action]/handler.ts",
+      "names": [
+        "runtime",
+        "dynamic",
+        "failure",
+        "POST"
+      ],
+      "to": [
+        "app/api/share-screen/[action]/handler.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/admin.ts",
+      "names": [
+        "same",
+        "sorted",
+        "targets",
+        "displayAdminAction",
+        "manageDisplays"
+      ],
+      "to": [
+        "modules/displays/admin.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/call-rooms.ts",
+      "names": [
+        "mediaOf",
+        "recordingOf",
+        "joinRoomCall",
+        "roomCallSpeak",
+        "enter",
+        "present",
+        "roomCallToken",
+        "roomCallMedia",
+        "roomCallAlive",
+        "roomCallLeave",
+        "callFollower"
+      ],
+      "to": [
+        "modules/displays/call-rooms.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/events.ts",
+      "names": [
+        "DisplayEvent",
+        "Signal",
+        "runtime",
+        "eventText",
+        "here",
+        "signalDisplay",
+        "openDisplayStream"
+      ],
+      "to": [
+        "modules/displays/events.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/member.ts",
+      "names": [
+        "memberDisplayAction"
+      ],
+      "to": [
+        "modules/displays/member.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/notes.ts",
+      "names": [
+        "recording",
+        "collect",
+        "holds",
+        "sections"
+      ],
+      "to": [
+        "modules/displays/notes.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/pairing.ts",
+      "names": [
+        "startPairing",
+        "pollPairing",
+        "waitingPair",
+        "pendingDisplay",
+        "acceptPairing",
+        "declinePairing"
+      ],
+      "to": [
+        "modules/displays/pairing.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/present.ts",
+      "names": [
+        "displayMove",
+        "step",
+        "startPresenting",
+        "remoteMove",
+        "remoteSlide",
+        "RemoteSlide",
+        "readdressed"
+      ],
+      "to": [
+        "modules/displays/present.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/schedule.ts",
+      "names": [
+        "follow",
+        "powerAt",
+        "slotAt"
+      ],
+      "to": [
+        "modules/displays/schedule.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/send.ts",
+      "names": [
+        "sender",
+        "sendTargets",
+        "sendCall",
+        "takeBack"
+      ],
+      "to": [
+        "modules/displays/send.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/share.ts",
+      "names": [
+        "shareState",
+        "openShare",
+        "shareOf",
+        "laptopMedia",
+        "startShare",
+        "aliveShare",
+        "stopShare",
+        "screenJoined"
+      ],
+      "to": [
+        "modules/displays/share.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/state.ts",
+      "names": [
+        "itemTitle",
+        "holder",
+        "rendered",
+        "etagOf",
+        "displayContent",
+        "logo"
+      ],
+      "to": [
+        "modules/displays/state.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/store.ts",
+      "names": [
+        "messageOf",
+        "displayItems"
+      ],
+      "to": [
+        "modules/displays/store.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/ui/present-dialog.tsx",
+      "names": [
+        "PresentDialog"
+      ],
+      "to": [
+        "modules/displays/ui/present-dialog.tsx"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/ui/present-host.tsx",
+      "names": [
+        "PresentHost"
+      ],
+      "to": [
+        "modules/displays/ui/present-host.tsx"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/ui/present-remote.css",
+      "names": [],
+      "to": [
+        "modules/displays/ui/present-remote.css"
+      ],
+      "note": "Sync ee1381b1: The error above a list of the send dialog keeps its distance."
+    },
+    {
+      "from": "modules/displays/ui/present-remote.tsx",
+      "names": [
+        "isEnded",
+        "PresentRemote",
+        "SlideStage"
+      ],
+      "to": [
+        "modules/displays/ui/present-remote.tsx"
+      ],
+      "note": "Sync ee1381b1: Strict types and effects; presenter-time and the slide use utilities."
+    },
+    {
+      "from": "modules/displays/ui/render-blocks.tsx",
+      "names": [
+        "Spans",
+        "List",
+        "CALLOUT",
+        "BlockView"
+      ],
+      "to": [
+        "modules/displays/ui/render-blocks.tsx"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/ui/screen-transport.ts",
+      "names": [
+        "screenTransport"
+      ],
+      "to": [
+        "modules/displays/ui/screen-transport.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/displays/ui/send-display.tsx",
+      "names": [
+        "SendDisplay"
+      ],
+      "to": [
+        "modules/displays/ui/send-display.tsx"
+      ],
+      "note": "Sync ee1381b1: Strict types and effects; the warning uses the call panel's hint()."
+    },
+    {
+      "from": "modules/displays/ui/share-screen.tsx",
+      "names": [
+        "Refused",
+        "ask",
+        "ShareScreen"
+      ],
+      "to": [
+        "modules/displays/ui/share-screen.tsx"
+      ],
+      "note": "Sync ee1381b1: Strict types and effects; the meet-* classes became the utilities of modules/scheduling/ui/meet-page."
+    },
+    {
+      "from": "modules/displays/watch.ts",
+      "names": [
+        "watchDisplay"
+      ],
+      "to": [
+        "modules/displays/watch.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/settings/ui/admin/displays/edit.tsx",
+      "names": [
+        "Post",
+        "DisplayEditor",
+        "GeneralTab",
+        "ContentTab",
+        "ActionsTab"
+      ],
+      "to": [
+        "modules/settings/ui/admin/displays/edit.tsx"
+      ],
+      "note": "Sync ee1381b1: Strict types; SettingsNote instead of sd-note, number fields as utilities."
+    },
+    {
+      "from": "modules/settings/ui/admin/displays/item-form.tsx",
+      "names": [
+        "ItemForm",
+        "TargetPicker"
+      ],
+      "to": [
+        "modules/settings/ui/admin/displays/item-form.tsx"
+      ],
+      "note": "Sync ee1381b1: Strict types; search and choices as utilities."
+    },
+    {
+      "from": "modules/settings/ui/admin/displays/names.ts",
+      "names": [
+        "kindNames",
+        "platformNames",
+        "typeNames"
+      ],
+      "to": [
+        "modules/settings/ui/admin/displays/names.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/settings/ui/admin/displays/shared.tsx",
+      "names": [
+        "DisplaysData",
+        "useDisplays",
+        "usePairing",
+        "PairForm"
+      ],
+      "to": [
+        "modules/settings/ui/admin/displays/shared.tsx"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/settings/ui/displays.css",
+      "names": [],
+      "to": [
+        "modules/settings/ui/displays.css"
+      ],
+      "note": "Sync ee1381b1: The code's rule moved into utilities in share-screen.tsx."
+    },
+    {
+      "from": "modules/settings/ui/user/displays.tsx",
+      "names": [
+        "Displays"
+      ],
+      "to": [
+        "modules/settings/ui/user/displays.tsx"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "modules/ui/ui/show-on-display.ts",
+      "names": [
+        "showOnDisplay",
+        "usePresentDisplays"
+      ],
+      "to": [
+        "modules/ui/ui/show-on-display.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "scripts/gallery/display-seed.ts",
+      "names": [
+        "BODIES",
+        "routeDisplay",
+        "fakeLive",
+        "joined",
+        "joinedSent"
+      ],
+      "to": [
+        "scripts/gallery/display-seed.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "scripts/gallery/present-display.ts",
+      "names": [
+        "FakeDisplay",
+        "fakeDisplay"
+      ],
+      "to": [
+        "scripts/gallery/present-display.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
+    },
+    {
+      "from": "tests/browser/calls-send-display.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/calls-send-display.spec.ts"
+      ],
+      "note": "Typed fixtures and answers for the strict rules. Sync ee1381b1: Sync ee1381b1: a comment names the dialog's place in the fork (modules/displays/ui/send-display.tsx)."
+    },
+    {
+      "from": "tests/browser/present-display.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/present-display.spec.ts"
+      ],
+      "note": "Typed bodies; no raised test timeout (strict rules)."
+    },
+    {
+      "from": "tests/browser/share-screen.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/share-screen.spec.ts"
+      ],
+      "note": "Typed fixtures and answers for the strict rules."
+    },
+    {
+      "from": "tests/displays-calls.test.ts",
+      "names": [],
+      "to": [
+        "tests/displays-calls.test.ts"
+      ],
+      "note": "Typed fixtures and answers for the strict rules; the caption is repeated until the display hears it instead of a fixed sleep."
+    },
+    {
+      "from": "tests/displays-members.test.ts",
+      "names": [],
+      "to": [
+        "tests/displays-members.test.ts"
+      ],
+      "note": "Typed fixtures and answers for the strict rules."
+    },
+    {
+      "from": "tests/displays-present.test.ts",
+      "names": [],
+      "to": [
+        "tests/displays-present.test.ts"
+      ],
+      "note": "Typed fixtures and answers for the strict rules; the notes watcher is driven without a fixed sleep."
+    },
+    {
+      "from": "tests/displays-rooms-routes.test.ts",
+      "names": [],
+      "to": [
+        "tests/displays-rooms-routes.test.ts"
+      ],
+      "note": "Typed fixtures and answers for the strict rules."
+    },
+    {
+      "from": "tests/displays-send.test.ts",
+      "names": [],
+      "to": [
+        "tests/displays-send.test.ts"
+      ],
+      "note": "Typed fixtures and answers for the strict rules; the test's displays speak English, because the fork's content language is Japanese; a refused allowSpeaking is asserted instead of swallowed."
+    },
+    {
+      "from": "modules/flowlets/flowlet-actions.ts",
+      "names": [
+        "declaredValues",
+        "runFlowletAction",
+        "flowletPowers",
+        "flowletActionIssues",
+        "flowletEventIssues",
+        "nodeFlowlet"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-actions.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged. activeOrNull and entriesOf are the fork's helpers; unused imports removed."
+    },
+    {
+      "from": "modules/flowlets/flowlet-values.ts",
+      "names": [
+        "noValue",
+        "fitsType",
+        "valuesProblem"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-values.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/flowlet-rules.ts",
+      "names": [
+        "BUNDLE_TYPES",
+        "bundleType",
+        "checkBundle"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-rules.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged. BUNDLE_TYPES is a Map and no longer exported."
+    },
+    {
+      "from": "modules/flowlets/flowlet-samples.ts",
+      "names": [
+        "SampleRecord",
+        "sampleValue",
+        "textOf",
+        "compare",
+        "matches",
+        "sampleRecords"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-samples.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/flowlet-starter.ts",
+      "names": [
+        "starterFiles"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-starter.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/flowlet-signature.ts",
+      "names": [
+        "SIGNATURE_PROBLEMS"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-signature.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/flowlet-view.ts",
+      "names": [
+        "saveFlowletView"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-view.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/flowlet-snapshots.ts",
+      "names": [
+        "saveFlowletSnapshot",
+        "blockLabel"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-snapshots.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/flowlet-live.ts",
+      "names": [
+        "holder",
+        "Meta",
+        "BusMessage",
+        "listen",
+        "deliver",
+        "flowletLive"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-live.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged. Bus messages are checked with a zod schema."
+    },
+    {
+      "from": "modules/flowlets/flowlet-drafts.ts",
+      "names": [
+        "requireFlowletEditor",
+        "saveDraft",
+        "createDraftFlowlet",
+        "deleteDraft",
+        "publishDraft",
+        "previewDraft",
+        "draftRecords",
+        "draftFileResponse"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-drafts.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged. Input schemas are named so callers can type their input."
+    },
+    {
+      "from": "modules/flowlets/flowlets.ts",
+      "names": [
+        "framing"
+      ],
+      "to": [
+        "modules/flowlets/flowlets.ts"
+      ],
+      "note": "Sync ee1381b1: Return type inferred."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-block.ts",
+      "names": [
+        "FlowletMount",
+        "FlowletPreview",
+        "mountFlowlet"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-block.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged. FlowletViewState is the fork's type of a block's view state."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-preview.ts",
+      "names": [
+        "mountPreview"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-preview.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-code-field.tsx",
+      "names": [
+        "LANGUAGE",
+        "FlowletCodeField"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-code-field.tsx"
+      ],
+      "note": "Sync ee1381b1: Effects through useAbortableTask, useSubscription and useLayoutSync; failed loads are reported instead of swallowed."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-editor-host.tsx",
+      "names": [
+        "FlowletEditorHost"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-editor-host.tsx"
+      ],
+      "note": "Sync ee1381b1: Effects through useAbortableTask, useSubscription and useLayoutSync; failed loads are reported instead of swallowed."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-picker.tsx",
+      "names": [
+        "useSurfaceBlocks"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-picker.tsx"
+      ],
+      "note": "Sync ee1381b1: Effects through useAbortableTask, useSubscription and useLayoutSync; failed loads are reported instead of swallowed."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-snapshots.ts",
+      "names": [
+        "registerTaker",
+        "storedSnapshots",
+        "forgetSnapshots"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-snapshots.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-live.ts",
+      "names": [
+        "joinFlowletLive"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-live.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-publish.tsx",
+      "names": [
+        "FlowletPublish"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-publish.tsx"
+      ],
+      "note": "Sync ee1381b1: Effects through useAbortableTask, useSubscription and useLayoutSync; failed loads are reported instead of swallowed."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-snapshot-dialog.tsx",
+      "names": [
+        "FlowletSnapshotDialog"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-snapshot-dialog.tsx"
+      ],
+      "note": "Sync ee1381b1: Effects through useAbortableTask, useSubscription and useLayoutSync; failed loads are reported instead of swallowed."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-host.tsx",
+      "names": [
+        "running",
+        "release",
+        "FlowletHost"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-host.tsx"
+      ],
+      "note": "Sync ee1381b1: Effects through useAbortableTask, useSubscription and useLayoutSync; failed loads are reported instead of swallowed. The frame's life runs in runFrame."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-editor.tsx",
+      "names": [
+        "editorFiles",
+        "readManifest",
+        "words",
+        "grantsOf",
+        "FlowletEditor",
+        "ManifestForm",
+        "Preview",
+        "AiPanel"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-editor.tsx"
+      ],
+      "note": "Sync ee1381b1: Effects through useAbortableTask, useSubscription and useLayoutSync; failed loads are reported instead of swallowed. Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-import.tsx",
+      "names": [
+        "WARNINGS"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-import.tsx"
+      ],
+      "note": "Sync ee1381b1: Tailwind utilities instead of the marketplace-warnings class, whose CSS the fork converted."
+    },
+    {
+      "from": "modules/shared/flowlet-fields.ts",
+      "names": [
+        "COMPATIBLE_FIELDS",
+        "guessProperties"
+      ],
+      "to": [
+        "modules/shared/flowlet-fields.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/shared/flowlet-surfaces.ts",
+      "names": [
+        "isBoardFlowlet",
+        "boardFlowletLabel",
+        "boardFlowletData"
+      ],
+      "to": [
+        "modules/shared/flowlet-surfaces.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/document-model/flowlet-copy.ts",
+      "names": [
+        "remapBindings",
+        "templateFlowlets"
+      ],
+      "to": [
+        "modules/document-model/flowlet-copy.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/document-model/flowlet-snapshot.ts",
+      "names": [
+        "UNWANTED",
+        "readSnapshotImage",
+        "parseFlowletSnapshot"
+      ],
+      "to": [
+        "modules/document-model/flowlet-snapshot.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/marketplace/flowlet-marketplace.ts",
+      "names": [
+        "flowletForPackage",
+        "REFUSALS",
+        "installFlowlet",
+        "flowletPreview"
+      ],
+      "to": [
+        "modules/marketplace/flowlet-marketplace.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/mcp/mcp-flowlets.ts",
+      "names": [
+        "FlowletTool",
+        "flowletTools"
+      ],
+      "to": [
+        "modules/mcp/mcp-flowlets.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/workflows/flowlet-events.ts",
+      "names": [
+        "emitFlowletEvent"
+      ],
+      "to": [
+        "modules/workflows/flowlet-events.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/workflows/nodes/flowlet.ts",
+      "names": [
+        "AS_FIELD",
+        "inputValue",
+        "flowletAction"
+      ],
+      "to": [
+        "modules/workflows/nodes/flowlet.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged. Errors are recognised by their status, not by instanceof (they may come from another bundle copy)."
+    },
+    {
+      "from": "modules/workflows/ui/flowlet-config.tsx",
+      "names": [
+        "Config",
+        "Props",
+        "EVENT_TYPES",
+        "FlowletConfig",
+        "EventSettings",
+        "ActionSettings"
+      ],
+      "to": [
+        "modules/workflows/ui/flowlet-config.tsx"
+      ],
+      "note": "Sync ee1381b1: Effects through useAbortableTask, useSubscription and useLayoutSync; failed loads are reported instead of swallowed. Tailwind utilities instead of wf-form and wf-warning, whose CSS the fork converted."
+    },
+    {
+      "from": "modules/whiteboards/ui/flowlet-item.tsx",
+      "names": [
+        "flowletPress"
+      ],
+      "to": [
+        "modules/whiteboards/ui/flowlet-item.tsx"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "modules/ai/flowlet-builder.ts",
+      "names": [
+        "LANGUAGE",
+        "answerShape",
+        "FlowletAnswer",
+        "clean",
+        "manifestIn",
+        "versionIn",
+        "stripNetwork",
+        "databaseText",
+        "aiFlowlet"
+      ],
+      "to": [
+        "modules/ai/flowlet-builder.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "sdk/flowlet-cli/build/host.ts",
+      "names": [
+        "Sample",
+        "sample",
+        "plain",
+        "parts",
+        "matches",
+        "query",
+        "write",
+        "data",
+        "render",
+        "mount",
+        "actionForms",
+        "poll"
+      ],
+      "to": [
+        "sdk/flowlet-cli/build/host.ts"
+      ],
+      "note": "Sync ee1381b1: Typed inputs and answers (zod, type guards) instead of casts, typeof and open dictionaries; behaviour unchanged."
+    },
+    {
+      "from": "sdk/flowlet-cli/src/publish.mjs",
+      "names": [
+        "links",
+        "publish"
+      ],
+      "to": [
+        "sdk/flowlet-cli/src/publish.mjs"
+      ],
+      "note": "Sync ee1381b1: Stored links are read through typed lookups; behaviour unchanged."
+    },
+    {
+      "from": "tests/flowlet-actions.test.ts",
+      "names": [],
+      "to": [
+        "tests/flowlet-actions.test.ts"
+      ],
+      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries. MCP answers are read with the mcp-response helper. Sync ee1381b1: Sync ee1381b1: emitFlowletEvent and EVENTS_PER_MINUTE come from modules/workflows/flowlet-events.ts."
+    },
+    {
+      "from": "tests/flowlet-cli.test.ts",
+      "names": [],
+      "to": [
+        "tests/flowlet-cli.test.ts"
+      ],
+      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries. The prompt without a terminal is tested by running the tool with piped input."
+    },
+    {
+      "from": "tests/flowlet-editor.test.ts",
+      "names": [],
+      "to": [
+        "tests/flowlet-editor.test.ts"
+      ],
+      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries. The unused writeZip import is dropped. Sync ee1381b1: Sync ee1381b1: /ext/ paths are answered by extensionFileResponse of modules/flowlets/flowlet-drafts.ts."
+    },
+    {
+      "from": "tests/flowlet-marketplace.test.ts",
+      "names": [],
+      "to": [
+        "tests/flowlet-marketplace.test.ts"
+      ],
+      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries."
+    },
+    {
+      "from": "tests/flowlet-snapshots.test.ts",
+      "names": [],
+      "to": [
+        "tests/flowlet-snapshots.test.ts"
+      ],
+      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries. German texts are asked for by locale because the fork's default language is Japanese; the frame rule is called by its name (flowletPermissionError) with a schema-valid message."
+    },
+    {
+      "from": "tests/flowlet-surfaces.test.ts",
+      "names": [],
+      "to": [
+        "tests/flowlet-surfaces.test.ts"
+      ],
+      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries. The clock moves with t.mock.timers instead of replacing Date.now."
+    },
+    {
+      "from": "tests/browser/flowlet-actions.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/flowlet-actions.spec.ts"
+      ],
+      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking)."
+    },
+    {
+      "from": "tests/browser/flowlet-editor.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/flowlet-editor.spec.ts"
+      ],
+      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking)."
+    },
+    {
+      "from": "tests/browser/flowlet-marketplace.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/flowlet-marketplace.spec.ts"
+      ],
+      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking)."
+    },
+    {
+      "from": "tests/browser/flowlet-snapshots.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/flowlet-snapshots.spec.ts"
+      ],
+      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking)."
+    },
+    {
+      "from": "tests/browser/flowlet-surfaces.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/flowlet-surfaces.spec.ts"
+      ],
+      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking)."
+    },
+    {
+      "from": "app/api/rooms/[[...path]]/handler.ts",
+      "names": [
+        "(module scope)",
+        "failure"
+      ],
+      "to": [
+        "app/api/rooms/[[...path]]/handler.ts"
+      ],
+      "note": "Sync ee1381b1: No route config exports (the fork's routes are TanStack file routes); the error of `failure` is a `cause`."
+    },
+    {
+      "from": "app/api/admin/displays/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/admin/displays/handler.ts"
+      ],
+      "note": "Sync ee1381b1: No route config exports (runtime, dynamic): the fork's routes are TanStack file routes."
+    },
+    {
+      "from": "app/api/display/[...path]/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/display/[...path]/handler.ts"
+      ],
+      "note": "Sync ee1381b1: No route config exports (runtime, dynamic): the fork's routes are TanStack file routes."
+    },
+    {
+      "from": "app/api/displays/[[...path]]/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/displays/[[...path]]/handler.ts"
+      ],
+      "note": "Sync ee1381b1: No route config exports (runtime, dynamic): the fork's routes are TanStack file routes."
+    },
+    {
+      "from": "app/api/share-screen/[action]/handler.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "app/api/share-screen/[action]/handler.ts"
+      ],
+      "note": "Sync ee1381b1: No route config exports (runtime, dynamic): the fork's routes are TanStack file routes."
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "bootstrapOnce"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/calls/check-in.ts",
+      "names": [
+        "checkIn"
+      ],
+      "to": [
+        "modules/calls/check-in.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/calls/extras.ts",
+      "names": [
+        "extrasChanged"
+      ],
+      "to": [
+        "modules/calls/extras.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/calls/history.ts",
+      "names": [
+        "summarise",
+        "callLog"
+      ],
+      "to": [
+        "modules/calls/history.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/calls/media.ts",
+      "names": [
+        "muteRoom"
+      ],
+      "to": [
+        "modules/calls/media.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/calls/ui/call-people.tsx",
+      "names": [
+        "CallPeople"
+      ],
+      "to": [
+        "modules/calls/ui/call-people.tsx"
+      ],
+      "note": "Sync ee1381b1: The room and display icon uses the fork's radius token; the click handler starts takeBack without void."
+    },
+    {
+      "from": "modules/instance/media-server-api.ts",
+      "names": [
+        "SOURCES"
+      ],
+      "to": [
+        "modules/instance/media-server-api.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/platform/svg-fonts.ts",
+      "names": [
+        "ALIASES"
+      ],
+      "to": [
+        "modules/platform/svg-fonts.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/platform/db.ts",
+      "names": [
+        "migrateDisplays",
+        "migrateRooms",
+        "migrateDisplayPresent",
+        "migrateDisplaySends",
+        "migrateFlowlets"
+      ],
+      "to": [
+        "modules/platform/db.ts"
+      ],
+      "note": "Sync ee1381b1: The displays and plugin migrations read column names through pragmaColumnNames instead of a cast."
+    },
+    {
+      "from": "modules/settings-kit/settings-sections.ts",
+      "names": [
+        "settingsRouteFor"
+      ],
+      "to": [
+        "modules/settings-kit/settings-sections.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/workflows/ui/model.ts",
+      "names": [
+        "nodeSummary"
+      ],
+      "to": [
+        "modules/workflows/ui/model.ts"
+      ],
+      "note": "Sync ee1381b1: The Flowlet nodes' texts read the config through isConfigText."
+    },
+    {
+      "from": "modules/workspaces/workspace-live.ts",
+      "names": [
+        "sendInWorkspace"
+      ],
+      "to": [
+        "modules/workspaces/workspace-live.ts"
+      ],
+      "note": "Sync ee1381b1: sendInWorkspace takes a typed message (generic with `type`) instead of an unknown record."
+    },
+    {
+      "from": "modules/rooms/admin.ts",
+      "names": [
+        "changeRooms"
+      ],
+      "to": [
+        "modules/rooms/admin.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/rooms/book.ts",
+      "names": [
+        "listRooms",
+        "availability",
+        "roomDay",
+        "mayChange",
+        "recordRoom",
+        "setRecordRoom"
+      ],
+      "to": [
+        "modules/rooms/book.ts"
+      ],
+      "note": "Sync ee1381b1: Inputs are JsonValue; recordRoom asks mayChange, which passes on errors that are no refusal (upstream swallows every error)."
+    },
+    {
+      "from": "modules/rooms/external.ts",
+      "names": [
+        "EVERY",
+        "errorCode",
+        "icsSecret",
+        "davSecret",
+        "addressOf",
+        "ics",
+        "caldav",
+        "providers",
+        "runtime",
+        "startRoomCalendarWorker",
+        "ERRORS",
+        "changeRoomCalendar"
+      ],
+      "to": [
+        "modules/rooms/external.ts"
+      ],
+      "note": "Sync ee1381b1: Secrets are told apart by their keys (icsSecret, davSecret, addressOf) instead of casts; tables with satisfies; inputs are JsonValue."
+    },
+    {
+      "from": "modules/rooms/privacy.ts",
+      "names": [
+        "shownDetails"
+      ],
+      "to": [
+        "modules/rooms/privacy.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/rooms/round.ts",
+      "names": [
+        "memory"
+      ],
+      "to": [
+        "modules/rooms/round.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/rooms/state.ts",
+      "names": [
+        "RoomMoment",
+        "status",
+        "joinOf",
+        "view",
+        "roomPlan",
+        "BookingAction",
+        "roomAction"
+      ],
+      "to": [
+        "modules/rooms/state.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/rooms/store.ts",
+      "names": [
+        "holder",
+        "onRoomChange"
+      ],
+      "to": [
+        "modules/rooms/store.ts"
+      ],
+      "note": "Sync ee1381b1: The global holder is typed without casts; the bus payload is checked with zod."
+    },
+    {
+      "from": "modules/rooms/sync.ts",
+      "names": [
+        "recordTimes",
+        "eventTimes"
+      ],
+      "to": [
+        "modules/rooms/sync.ts"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/rooms/ui/record-room.tsx",
+      "names": [
+        "RecordRoom"
+      ],
+      "to": [
+        "modules/rooms/ui/record-room.tsx"
+      ],
+      "note": "Sync ee1381b1: Loads through useAbortableTask; the fork's Tailwind classes of the record's property rows."
+    },
+    {
+      "from": "modules/rooms/ui/room-data.ts",
+      "names": [
+        "NONE",
+        "useRooms"
+      ],
+      "to": [
+        "modules/rooms/ui/room-data.ts"
+      ],
+      "note": "Sync ee1381b1: useRooms loads through useAbortableTask; a failed load shows no rooms."
+    },
+    {
+      "from": "modules/rooms/ui/room-picker.tsx",
+      "names": [
+        "RoomPicker"
+      ],
+      "to": [
+        "modules/rooms/ui/room-picker.tsx"
+      ],
+      "note": "Sync ee1381b1: The availability request runs through useAbortableTask (250 ms delay, an outdated one is aborted)."
+    },
+    {
+      "from": "modules/rooms/ui/room-state.tsx",
+      "names": [
+        "RoomState"
+      ],
+      "to": [
+        "modules/rooms/ui/room-state.tsx"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/rooms/ui/rooms-day.tsx",
+      "names": [
+        "hoursOf",
+        "RoomsDay"
+      ],
+      "to": [
+        "modules/rooms/ui/rooms-day.tsx"
+      ],
+      "note": "Sync ee1381b1: The day loads through useAbortableTask; hoursOf works out its start and end."
+    },
+    {
+      "from": "modules/settings/ui/admin/room-calendar.tsx",
+      "names": [
+        "post",
+        "Connected",
+        "Connect"
+      ],
+      "to": [
+        "modules/settings/ui/admin/room-calendar.tsx"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
+    },
+    {
+      "from": "modules/settings/ui/admin/rooms.tsx",
+      "names": [
+        "loadRoomsAdmin",
+        "RoomsSection",
+        "RoomDialog"
+      ],
+      "to": [
+        "modules/settings/ui/admin/rooms.tsx"
+      ],
+      "note": "Sync ee1381b1: Loads through useAbortableTask; the list uses the fork's Tailwind classes beside ws-list and ws-item."
+    },
+    {
+      "from": "modules/ui/ui/escape-layers.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/ui/ui/escape-layers.ts"
+      ],
+      "note": "Sync ee1381b1: The guard asks for document instead of window: tests set a window without a document."
+    },
+    {
+      "from": "modules/meetings/meeting-reminders.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/meetings/meeting-reminders.ts"
+      ],
+      "note": "Sync ee1381b1: The table definition lives in modules/platform/db-schema: the displays' notes (modules/displays/notes.ts) read the table too."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "flowletEditor",
+        "fixedFlowletDates",
+        "databaseScenes",
+        "appUnlockScenes",
+        "onDisplay",
+        "presentScenes",
+        "inCall"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "Sync ee1381b1: Answers are read with zod or typed declarations; covers name the fork's route files."
+    },
+    {
+      "from": "tests/app-biometric.test.ts",
+      "names": [],
+      "to": [
+        "tests/app-biometric.test.ts"
+      ],
+      "note": "The window stand-in is set with defineProperty instead of a cast global."
+    },
+    {
+      "from": "tests/browser/gallery-groups.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/gallery-groups.spec.ts"
+      ],
+      "note": "No raised test timeout (no-flake-masking); the fork's class .gallery-group; typed answers. Sync ee1381b1: Sync ee1381b1: a gallery's group is the fork's .gallery-group (upstream: .database-gallery-group)."
+    },
+    {
+      "from": "tests/browser/offline-copy-quiet.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/offline-copy-quiet.spec.ts"
+      ],
+      "note": "No raised test timeout (no-flake-masking); nothing else."
+    },
+    {
+      "from": "tests/browser/relation-create.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/relation-create.spec.ts"
+      ],
+      "note": "No raised test timeout (no-flake-masking); typed answers."
+    },
+    {
+      "from": "tests/browser/room-calendars.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/room-calendars.spec.ts"
+      ],
+      "note": "No raised test timeout (no-flake-masking); typed command bodies."
+    },
+    {
+      "from": "tests/browser/rooms.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/rooms.spec.ts"
+      ],
+      "note": "No raised test timeout (no-flake-masking); typed command bodies."
+    },
+    {
+      "from": "tests/call-registries.test.ts",
+      "names": [],
+      "to": [
+        "tests/call-registries.test.ts"
+      ],
+      "note": "The fork's module paths (modules/calls, modules/displays, modules/chat); typed global registries. Sync ee1381b1: Sync ee1381b1: the fork's files of the registries (modules/, the guests' source is calls/guest-extras)."
+    },
+    {
+      "from": "tests/page-open-readers.test.ts",
+      "names": [],
+      "to": [
+        "tests/page-open-readers.test.ts"
+      ],
+      "note": "Lint rules of the fork: fixtures typed without casts, answers read with zod, JsonMembers for bodies."
+    },
+    {
+      "from": "tests/relation-create.test.ts",
+      "names": [],
+      "to": [
+        "tests/relation-create.test.ts"
+      ],
+      "note": "Lint rules of the fork: fixtures typed without casts, answers read with zod, JsonMembers for bodies."
+    },
+    {
+      "from": "tests/room-calendars.test.ts",
+      "names": [],
+      "to": [
+        "tests/room-calendars.test.ts"
+      ],
+      "note": "The people have German as their language: the fork's default is Japanese and the bookings' titles are checked in German. Lint rules of the fork: fixtures typed without casts, answers read with zod, JsonMembers for bodies."
+    },
+    {
+      "from": "tests/rooms.test.ts",
+      "names": [],
+      "to": [
+        "tests/rooms.test.ts"
+      ],
+      "note": "Lint rules of the fork: fixtures typed without casts, answers read with zod, JsonMembers for bodies."
+    },
+    {
+      "from": "tests/react-roots-locale.test.ts",
+      "names": [],
+      "to": [
+        "tests/react-roots-locale.test.ts"
+      ],
+      "note": "Looks for React roots in modules/ (upstream: components/). Sync ee1381b1: Sync ee1381b1: searches modules/ instead of components/."
+    },
+    {
+      "from": "modules/whiteboards/ui/flowlet-item.tsx",
+      "names": [
+        "setActiveFlowlet",
+        "subscribe"
+      ],
+      "to": [
+        "modules/whiteboards/ui/flowlet-item.tsx",
+        "modules/whiteboards/ui/whiteboard.tsx"
+      ],
+      "note": "Sync ee1381b1: no effects around the active Flowlet: the board's setTool clears it when a tool other than \"select\" is taken, and the store clears it when its last subscriber goes, instead of upstream's two effects in Whiteboard."
+    },
+    {
+      "from": "modules/home/dashboard.ts",
+      "names": [
+        "saveFlowletTile"
+      ],
+      "to": [
+        "modules/home/dashboard.ts"
+      ],
+      "note": "Sync ee1381b1: Drizzle queries instead of upstream's SQL; same checks and answers."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-settings.tsx",
+      "names": [
+        "FlowletSettings"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-settings.tsx"
+      ],
+      "note": "Sync ee1381b1: loads through useAbortableTask (a change event raises its reload counter through useSubscription) instead of upstream's two effects, act takes a union of the actions, dates are displayDate; port an upstream change of load, act or the version list by hand."
+    },
+    {
+      "from": "modules/offline/ui/offline-refresh.tsx",
+      "names": [
+        "shortDate",
+        "OfflineCopyWarning"
+      ],
+      "to": [
+        "modules/offline/ui/offline-refresh.tsx",
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
+        "modules/app-shell/ui/shell-data/use-offline-setup.ts"
+      ],
+      "note": "Sync ee1381b1: shortDate is gone, the copy's date is displayDate of modules/shared/display-date.ts; the notice is placed in shell-sidebar.tsx and fed by use-offline-setup.ts."
+    },
+    {
+      "from": "modules/api/server-workers.ts",
+      "names": [
+        "startWorkers"
+      ],
+      "to": [
+        "modules/api/server-workers.ts",
+        "modules/api/instance-duties.ts"
+      ],
+      "note": "Sync ee1381b1: one sendPush (its errors are logged) for every worker that upstream gives () => void dispatchPush(); the retention, mail, backup and ops workers get their duties as arguments (prune functions, queueWeeklyDigests, backupFollowUps and opsSweeps of modules/api/instance-duties.ts). A new worker goes in here, a new ops sweep into instance-duties.ts."
+    },
+    {
+      "from": "modules/api/server-core.ts",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/api/server-core.ts",
+        "modules/mail/mail-relay-install.ts"
+      ],
+      "note": "Sync ee1381b1: no handleMailRelayUpgrade here: the mail module stays below the api layer and loads its own modules/mail/mail-relay.ts."
+    },
+    {
+      "from": "modules/calls/extras.ts",
+      "names": [
+        "loadExtras"
+      ],
+      "to": [
+        "modules/calls/extras.ts",
+        "modules/calls/call-extras-registry.ts",
+        "modules/displays/call-registration.ts"
+      ],
+      "note": "Sync ee1381b1: the displays are built on the calls, so nothing imports them from here: modules/displays/call-registration.ts registers them (loaded by modules/api/api.ts and modules/api/data-steps.ts) and loadExtras only checks that this happened."
+    },
+    {
+      "from": "modules/displays/ui/send-display.tsx",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        "modules/displays/ui/send-display.tsx",
+        "modules/calls/ui/call-panel.tsx",
+        "modules/app-shell/ui/host-registration.ts"
+      ],
+      "note": "Sync ee1381b1: the dialog belongs to the displays, above the calls: the call panel gets it through the host slot SendDisplay that host-registration.ts fills."
+    },
+    {
+      "from": "modules/workflows/ui/flowlet-config.tsx",
+      "names": [
+        "FlowletConfig"
+      ],
+      "to": [
+        "modules/workflows/ui/flowlet-config.tsx",
+        "modules/workflows/ui/node-panel.tsx"
+      ],
+      "note": "Sync ee1381b1: node-panel.tsx chooses between ConfigForm and FlowletConfig (upstream: ConfigForm itself), so the two files do not import each other; styles are Tailwind utilities."
+    },
+    {
+      "from": "modules/flowlets/flowlets.ts",
+      "names": [
+        "flowletFileResponse"
+      ],
+      "to": [
+        "modules/flowlets/flowlets.ts",
+        "modules/flowlets/flowlet-drafts.ts"
+      ],
+      "note": "Sync ee1381b1: answers installed versions only; the part that finds the origin and its ancestors is framing(). The route app/ext/[...path] calls extensionFileResponse of flowlet-drafts.ts, which serves draft/ paths itself and hands everything else here."
+    },
+    {
+      "from": "modules/flowlets/flowlet-drafts.ts",
+      "names": [
+        "draftFileResponse"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-drafts.ts"
+      ],
+      "note": "Sync ee1381b1: private; extensionFileResponse is the way in for the route (upstream: flowletFileResponse imports this file)."
+    },
+    {
+      "from": "modules/rooms/state.ts",
+      "names": [
+        "joinOf"
+      ],
+      "to": [
+        "modules/rooms/state.ts",
+        "modules/rooms/meeting-calls.ts",
+        "modules/calls/room-calls.ts"
+      ],
+      "note": "Sync ee1381b1: the meeting's running call and its media route are asked through meetingCall() of meeting-calls.ts, which modules/calls/room-calls.ts registers (the calls are built on the rooms)."
+    },
+    {
+      "from": "modules/displays/render/records.ts",
+      "names": [
+        "announcements",
+        "uploaded"
+      ],
+      "to": [
+        "modules/displays/render/announcements.ts"
+      ],
+      "note": "Sync ee1381b1: cut into its own file because records.ts and documents.ts imported each other; recordName is in record-name.ts (redirects.json)."
+    },
+    {
+      "from": "modules/flowlets/flowlet-actions.ts",
+      "names": [
+        "nodeFlowlet",
+        "flowletActionIssues",
+        "flowletEventIssues"
+      ],
+      "to": [
+        "modules/flowlets/flowlet-actions.ts"
+      ],
+      "note": "Sync ee1381b1: typed issue list and a zod read of the node's config instead of casts; emitFlowletEvent is in modules/workflows/flowlet-events.ts (redirects.json)."
+    },
+    {
+      "from": "app/remote/[id]/page.tsx",
+      "names": [
+        "(module scope)",
+        "RemotePresentationPage"
+      ],
+      "to": [
+        "src/routes/remote.$id.tsx",
+        "src/server/displays.ts"
+      ],
+      "note": "Sync ee1381b1: the page is a TanStack Start route; its server part is src/server/displays.ts."
+    },
+    {
+      "from": "app/share-screen/[[...code]]/page.tsx",
+      "names": [
+        "(module scope)",
+        "Page"
+      ],
+      "to": [
+        "src/routes/share-screen.index.tsx",
+        "src/routes/share-screen.$code.tsx",
+        "src/share-screen.ts"
+      ],
+      "note": "Sync ee1381b1: the page is two TanStack Start routes (without and with a code) over src/share-screen.ts (title, headers, the code as typed)."
+    },
+    {
+      "from": ".github/workflows/docker.yml",
+      "names": [
+        "(module scope)"
+      ],
+      "to": [
+        ".github/workflows/docker.yml"
+      ],
+      "note": "Sync ee1381b1: no \"More swap\" step: it is there for Turbopack's memory, the fork builds with Vite."
+    },
+    {
+      "from": "tests/server-core.test.ts",
+      "names": [],
+      "to": [
+        "tests/server-core.test.ts"
+      ],
+      "note": "Sync ee1381b1: the early modules' paths below modules/; mail-relay-install loads its own mail-relay, not the api layer's server-core."
+    },
+    {
+      "from": "tests/browser/session-ended.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/session-ended.spec.ts"
+      ],
+      "note": "Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+    },
+    {
+      "from": "tests/calls-media.test.ts",
+      "names": [],
+      "to": [
+        "tests/calls-media.test.ts"
+      ],
+      "note": "Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+    },
+    {
+      "from": "tests/whiteboard-label-gap-1053.test.ts",
+      "names": [],
+      "to": [
+        "tests/whiteboard-label-gap-1053.test.ts"
+      ],
+      "note": "Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
+    },
+    {
+      "from": "tests/browser/admin-displays.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/admin-displays.spec.ts"
+      ],
+      "note": "Lint: rows and answers are read with zod instead of type assertions."
+    },
+    {
+      "from": "tests/browser/display-web-server.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/display-web-server.spec.ts"
+      ],
+      "note": "Lint: rows and answers are read with zod instead of type assertions."
     }
   ]
 }

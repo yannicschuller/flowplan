@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { expect, test, type Browser } from "@playwright/test";
 import * as Y from "yjs";
+import type { JsonMembers } from "../../modules/shared/json-value";
 import { fakeDisplay } from "../../scripts/gallery/present-display";
 
 // "Show on a display" (#1479) on desktop and phone: from the page menu to a
@@ -47,7 +48,6 @@ const DECK =
 
 test("present a page on a display, control it, and hand it over", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   const phone = info.project.name === "mobile";
   setDisplays(true);
   const { context } = await person(browser, "Dana Presents", phone, ["flowplan-admins"]);
@@ -55,9 +55,9 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await page.goto(`${origin}/#home`);
   await page.locator("aside.sidebar, .topbar").first().waitFor({ timeout: 30_000 });
   const boot = await (await context.request.get(`${origin}/api/bootstrap`)).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId: string = boot.workspace.id;
   const made = await context.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: "Review", kind: "document" } });
-  const pageId = (await made.json()).id as string;
+  const pageId: string = (await made.json()).id;
   const db = database();
   db.prepare("UPDATE documents SET html=?,state=NULL,generation=? WHERE page_id=?").run(DECK, randomUUID(), pageId);
   db.close();
@@ -98,7 +98,7 @@ test("present a page on a display, control it, and hand it over", async ({ brows
     await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: box.x + box.width / 3, y: box.y + box.height / 2 }] });
     await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: box.x + box.width / 4, y: box.y + box.height / 2 }] });
   } else await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2, { steps: 3 });
-  const { pointer } = (await pointed).postDataJSON() as { pointer: { x: number; y: number } };
+  const { pointer }: { pointer: { x: number; y: number } } = (await pointed).postDataJSON();
   expect(pointer.x).toBeGreaterThanOrEqual(0);
   expect(pointer.x).toBeLessThanOrEqual(1);
   await page.screenshot({ path: info.outputPath("remote.png") });
@@ -145,17 +145,16 @@ test("present a page on a display, control it, and hand it over", async ({ brows
 
 test("a whiteboard on a display: its frames one after the other", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(120_000);
   setDisplays(true);
   const { context } = await person(browser, "Dana Draws", info.project.name === "mobile", ["flowplan-admins"]);
   const page = await context.newPage();
   await page.goto(`${origin}/#home`);
   await page.locator("aside.sidebar, .topbar").first().waitFor({ timeout: 30_000 });
   const boot = await (await context.request.get(`${origin}/api/bootstrap`)).json();
-  const workspaceId = boot.workspace.id as string;
+  const workspaceId: string = boot.workspace.id;
   const made = await context.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "page.create", workspaceId, spaceId: boot.spaces[0].id, title: "Map", kind: "whiteboard" } });
-  const pageId = (await made.json()).id as string;
-  const frame = (id: string, x: number, more: object) => ({ id, type: "frame", x, y: 0, w: 400, h: 300, text: id, ...more });
+  const pageId: string = (await made.json()).id;
+  const frame = (id: string, x: number, more: JsonMembers) => ({ id, type: "frame", x, y: 0, w: 400, h: 300, text: id, ...more });
   const doc = new Y.Doc();
   for (const item of [
     frame("Second", 0, { slide: 2, notes: "Only for me" }),

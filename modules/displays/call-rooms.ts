@@ -34,7 +34,8 @@ import { mediaServerConfig, mediaServerConfigured } from "@/modules/instance/med
 import { joinNeedsConsent, type RecordingStatus } from "@/modules/calls/media-rules";
 import { answerRoomConsent, settleCallConsent } from "@/modules/calls/recording";
 import { routeMaxPeople, routeOfRow, usesMediaServer } from "@/modules/calls/route";
-import { announce, callOf, callRow, contextOf, RECORDING_CONSENT, registerCallTick, removedFrom, runningCall, STALE_MS, type CallMedia, type CallRow } from "@/modules/calls/store";
+import { announce, callOf, callRow, RECORDING_CONSENT, registerCallTick, removedFrom, runningCall, STALE_MS, type CallMedia, type CallRow } from "@/modules/calls/store";
+import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
 import type { Locale } from "@/modules/i18n/i18n";
 import { shownDetails } from "@/modules/rooms/privacy";
@@ -57,7 +58,7 @@ const over = () => new DisplayError(410, "ended", ct("Der Raum ist nicht (mehr) 
 
 function mediaOf(row: CallRoomRow): CallMedia {
   try {
-    const m = JSON.parse(row.media || "null") as { mic?: unknown; cam?: unknown } | null;
+    const m: { mic?: unknown; cam?: unknown } | null = JSON.parse(row.media || "null");
     return { mic: m?.mic === true, cam: m?.cam === true, screen: false };
   } catch {
     return { mic: false, cam: false, screen: false };
@@ -90,7 +91,7 @@ registerCallExtras("rooms", {
     for (const row of await all<CallRoomRow>("SELECT * FROM call_rooms WHERE call_id=? AND seen_at>=? ORDER BY joined_at,room_id", callId, Date.now() - STALE_MS)) {
       const devices = (await sharesIn(row)).map((s) => ({ peer: s.id, media: { mic: false, cam: false, screen: true }, hand: null, joinedAt: Number(s.started_at) }));
       const send = await sentTo(row);
-      out.push({ id: row.room_id, name: row.name, media: mediaOf(row), joinedAt: Number(row.joined_at), kind: isRoom(row) ? ("room" as const) : ("display" as const), speaker: !!Number(row.speaker), devices, ...(send ? { sent: { id: send.id, by: send.sent_by } } : {}) });
+      out.push({ id: row.room_id, name: row.name, media: mediaOf(row), joinedAt: Number(row.joined_at), kind: isRoom(row) ? ("room" as const) : ("display" as const), speaker: !!Number(row.speaker), devices, ...(send && { sent: { id: send.id, by: send.sent_by } }) });
     }
     return out;
   },
@@ -233,11 +234,11 @@ async function mediaFor(row: CallRoomRow, now: number): Promise<RoomMedia> {
 }
 type Recording = { status: "asking" | "recording" | "stopping"; kind: "av" | "audio"; by: string | null };
 async function recordingOf(callId: string): Promise<(Recording & { id: string; stored: RecordingStatus }) | null> {
-  const r = await one<{ id: string; status: RecordingStatus; kind: "av" | "audio"; name: string | null }>(
+  const r = await one<{ id: string; status: "consent" | "recording" | "stopping"; kind: "av" | "audio"; name: string | null }>(
     "SELECT r.id,r.status,r.kind,u.name FROM call_recordings r LEFT JOIN users u ON u.id=r.requested_by WHERE r.call_id=? AND r.status IN ('consent','recording','stopping') ORDER BY r.requested_at DESC LIMIT 1",
     callId,
   );
-  return r ? { id: r.id, stored: r.status, status: r.status === "consent" ? "asking" : (r.status as "recording" | "stopping"), kind: r.kind, by: r.name?.slice(0, 200) ?? null } : null;
+  return r ? { id: r.id, stored: r.status, status: r.status === "consent" ? "asking" : r.status, kind: r.kind, by: r.name?.slice(0, 200) ?? null } : null;
 }
 const shownRecording = (r: Recording | null) => (r ? { status: r.status, kind: r.kind, by: r.by } : null);
 // The meeting's title where the room may show it, else only that there is
@@ -270,7 +271,7 @@ export async function displayCalls(display: DisplayRow, now: number, lang: Local
 const joinBody = z
   .object({ booking: z.string().min(1).max(100).optional(), callId: z.uuid().optional(), consent: z.boolean().optional() })
   .refine((b) => !!b.booking || !!b.callId);
-export async function joinRoomCall(display: DisplayRow, input: unknown, lang: Locale, now = Date.now()) {
+export async function joinRoomCall(display: DisplayRow, input: Parameters<typeof joinBody.parse>[0], lang: Locale, now = Date.now()) {
   const b = joinBody.parse(input);
   const send = b.booking ? null : await sendOn(display.id);
   if (send && send.call_id === b.callId) return await joinSent(display, send, b.consent, lang, now);
@@ -292,7 +293,10 @@ export async function joinRoomCall(display: DisplayRow, input: unknown, lang: Lo
   if (!existing) await checkSize(call);
   await checkConsent(call, roomId, !!existing, b.consent, now);
   // Somebody is there: that counts as the check-in.
-  if (h.slot.checkin_until !== null && h.slot.checkin_at === null) await roomAction(roomId, "checkin", { booking: h.slot.id }, { displayId: display.id, displayName: display.name }, now).catch(() => {});
+  if (h.slot.checkin_until !== null && h.slot.checkin_at === null) await roomAction(roomId, "checkin", { booking: h.slot.id }, { displayId: display.id, displayName: display.name }, now).catch((error) => {
+      // Refused (somebody else just checked in): the call is joined all the same.
+      if (!(error instanceof HttpError)) console.error("A room's booking could not be checked in", error);
+    });
   const room = await one<{ name: string }>("SELECT name FROM rooms WHERE id=?", roomId);
   return await enter(display, call, { slotId: h.slot.id, name: room?.name || display.name, speaker: call.webinar ? 0 : 1, fresh: false }, existing, lang, now);
 }
@@ -351,7 +355,7 @@ export async function takesScreen(row: CallRoomRow) {
   return !!call && !call.webinar && !!(await sentTo(row))?.room_id;
 }
 // Somebody in the room wants to speak or be seen: from now on it may.
-export async function roomCallSpeak(display: DisplayRow, input: unknown, now = Date.now()) {
+export async function roomCallSpeak(display: DisplayRow, input: Parameters<typeof inCall.parse>[0], now = Date.now()) {
   const { row, call } = await present(display, input, now);
   const send = await sentTo(row);
   if (call.webinar || !isRoom(row)) throw notAllowed();
@@ -391,7 +395,7 @@ async function enter(display: DisplayRow, call: CallRow, { slotId, name, speaker
     me: roomId,
     publish: publishOf(row),
     // Sent here: who by, and whether the room may ask to speak (call/speak).
-    ...(send ? { sent: { by: await senderName(send), speak: isRoom(row) && !call.webinar } } : {}),
+    ...(send && { sent: { by: await senderName(send), speak: isRoom(row) && !call.webinar } }),
     captions: !!captionsOf(call),
     recording: shownRecording(await recordingOf(call.id)),
   };
@@ -399,7 +403,7 @@ async function enter(display: DisplayRow, call: CallRow, { slotId, name, speaker
 
 // This display's room in this call, still allowed; 410 else.
 const inCall = z.object({ callId: z.uuid() });
-async function present(display: DisplayRow, input: unknown, now: number) {
+async function present(display: DisplayRow, input: Parameters<typeof inCall.parse>[0], now: number) {
   const { callId } = inCall.parse(input);
   const [row, call] = [await rowIn(callId, seatOf(display)), await callRow(callId)];
   if (!row || !call || row.display_id !== display.id) throw over();
@@ -409,19 +413,20 @@ async function present(display: DisplayRow, input: unknown, now: number) {
   }
   return { row, call };
 }
-export async function roomCallToken(display: DisplayRow, input: unknown, now = Date.now()) {
+export async function roomCallToken(display: DisplayRow, input: Parameters<typeof inCall.parse>[0], now = Date.now()) {
   const { row } = await present(display, input, now);
   return { media: await mediaFor(row, now) };
 }
-export async function roomCallMedia(display: DisplayRow, input: unknown, now = Date.now()) {
-  const { mic, cam } = z.object({ mic: z.boolean(), cam: z.boolean() }).parse(input);
+const mediaInput = z.object({ mic: z.boolean(), cam: z.boolean() });
+export async function roomCallMedia(display: DisplayRow, input: Parameters<typeof mediaInput.parse>[0], now = Date.now()) {
+  const { mic, cam } = mediaInput.parse(input);
   const { row, call } = await present(display, input, now);
   if ((mic || cam) && !Number(row.speaker)) throw notAllowed();
   await run("UPDATE call_rooms SET media=?,seen_at=? WHERE call_id=? AND room_id=?", JSON.stringify({ mic, cam }), now, row.call_id, row.room_id);
   await announce(call);
   return { ok: true };
 }
-export async function roomCallAlive(display: DisplayRow, input: unknown, now = Date.now()) {
+export async function roomCallAlive(display: DisplayRow, input: Parameters<typeof inCall.parse>[0], now = Date.now()) {
   const { row, call } = await present(display, input, now);
   await run("UPDATE call_rooms SET seen_at=? WHERE call_id=? AND room_id=?", now, row.call_id, row.room_id);
   await followSpeaking(row, call);
@@ -429,7 +434,7 @@ export async function roomCallAlive(display: DisplayRow, input: unknown, now = D
   if (send) await keepRoom(send, now);
   return { ok: true };
 }
-export async function roomCallLeave(display: DisplayRow, input: unknown) {
+export async function roomCallLeave(display: DisplayRow, input: Parameters<typeof inCall.parse>[0]) {
   const { callId } = inCall.parse(input);
   const row = await rowIn(callId, seatOf(display));
   if (row && row.display_id === display.id) await takeOut(row);
@@ -444,7 +449,11 @@ export async function roomCallLeave(display: DisplayRow, input: unknown) {
 // A display's stream follows the call its room is in through it: captions,
 // recordings and the end. `send` gets the contract's `call` events. Asked
 // again with every `state` signal.
-export function callFollower(displayId: string, send: (data: Record<string, unknown>) => void) {
+type SeenRecording = { status: "asking" | Exclude<RecordingStatus, "consent">; kind: "av" | "audio"; by: string | null };
+export type CallEvent = { callId: string } & ({ type: "ended" } | { type: "captions"; name: string; text: string } | { type: "recording"; recording: SeenRecording | null });
+// What of a call's own events (modules/calls/hub.ts) a display is told.
+type HubEvent = { type: string; name?: string; text?: string; call?: { recording: { status: RecordingStatus; kind: "av" | "audio"; by: string | null } | null } };
+export function callFollower(displayId: string, send: (data: CallEvent) => void) {
   let current: { callId: string; stop: () => void } | null = null;
   let closed = false;
   const stop = () => {
@@ -465,14 +474,14 @@ export function callFollower(displayId: string, send: (data: Record<string, unkn
       const unwatch = watchCall(callId, row.room_id, displayId, (chunk) => {
         for (const line of chunk.split("\n")) {
           if (!line.startsWith("data: ")) continue;
-          const event = JSON.parse(line.slice(6)) as { type: string; name?: string; text?: string; call?: { recording: { status: RecordingStatus; kind: "av" | "audio"; by: string | null } | null } };
+          const event: HubEvent = JSON.parse(line.slice(6));
           if (event.type === "caption") send({ callId, type: "captions", name: event.name ?? "", text: event.text ?? "" });
           else if (event.type === "ended") {
             send({ callId, type: "ended" });
             stop();
           } else if (event.type === "state") {
             const r = event.call?.recording;
-            const next = r ? { status: r.status === "consent" ? "asking" : r.status, kind: r.kind, by: r.by } : null;
+            const next: SeenRecording | null = r ? { status: r.status === "consent" ? "asking" : r.status, kind: r.kind, by: r.by } : null;
             if (JSON.stringify(next) === recording) continue;
             recording = JSON.stringify(next);
             send({ callId, type: "recording", recording: next });

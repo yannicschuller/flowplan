@@ -11,6 +11,7 @@
 // it, and nothing outside the picture is ever loaded.
 import { createHash } from "node:crypto";
 import type { Node as PMNode } from "@tiptap/pm/model";
+import type { Sharp } from "sharp";
 import { one } from "@/modules/platform/db";
 import { localeTag, translate } from "@/modules/i18n/i18n";
 import { drawImageView } from "@/modules/files/image-view-render";
@@ -79,7 +80,7 @@ async function fileSize(file: MediaFile) {
   if (file.mime === "image/svg+xml") size = svgSize(bytes.toString("utf8"));
   else {
     const sharp = await sharpModule();
-    const meta = sharp && (await sharp(bytes, { limitInputPixels: MAX_PIXELS }).metadata().catch(() => null));
+    const meta = sharp && (await metadataOf(sharp(bytes, { limitInputPixels: MAX_PIXELS })));
     if (meta) size = { width: meta.autoOrient?.width ?? meta.width, height: meta.autoOrient?.height ?? meta.height };
   }
   if (sizes.size > 5000) sizes.clear();
@@ -87,11 +88,19 @@ async function fileSize(file: MediaFile) {
   return size;
 }
 
+async function metadataOf(image: Sharp) {
+  try {
+    return await image.metadata();
+  } catch {
+    return null;
+  }
+}
+
 // `frame`: only that frame with what lies in it, as a slide shows it.
 export async function boardPicture(reader: Reader, page: Page, frame = ""): Promise<ModelPicture | null> {
   const svg = await boardSvg(reader, page, false, frame);
   const size = svg && svgSize(svg);
-  return size ? { imageUrl: mediaUrl({ kind: "board", host: reader.host, board: page.id, stamp: stampOf(svg), ...(frame ? { frame } : {}) }), ...size } : null;
+  return size ? { imageUrl: mediaUrl({ kind: "board", host: reader.host, board: page.id, stamp: stampOf(svg), ...(!!frame && { frame }) }), ...size } : null;
 }
 // A flow diagram, a draw.io diagram or a drawing of a document.
 export async function blockPicture(reader: Reader, node: PMNode, source: { pageId: string; rowId?: string }): Promise<ModelPicture | null> {
@@ -127,7 +136,7 @@ async function findBlock(reader: Reader, ref: Extract<MediaRef, { kind: "block" 
       if (!found && wanted(node) && blockKey(node) === ref.block) found = node;
       return !found;
     });
-    if (found) return await blockSvg(reader, found, { pageId: page.id, ...(ref.row ? { rowId: ref.row } : {}) });
+    if (found) return await blockSvg(reader, found, { pageId: page.id, ...(!!ref.row && { rowId: ref.row }) });
   }
   return null;
 }
@@ -190,7 +199,7 @@ async function embedded(file: MediaFile): Promise<string | null> {
 // ---- Drawing them ----
 
 type Drawn = { bytes: Buffer; mime: string };
-const store = globalThis as unknown as { flowplanDisplayMedia?: { kept: Map<string, Drawn>; size: number; queue: Promise<unknown>; running: Map<string, Promise<Drawn | null>> } };
+const store: typeof globalThis & { flowplanDisplayMedia?: { kept: Map<string, Drawn>; size: number; queue: Promise<unknown>; running: Map<string, Promise<Drawn | null>> } } = globalThis;
 const state = () => (store.flowplanDisplayMedia ??= { kept: new Map(), size: 0, queue: Promise.resolve(), running: new Map() });
 export function forgetMedia() {
   store.flowplanDisplayMedia = undefined;
@@ -222,7 +231,7 @@ function drawnOnce(key: string, draw: () => Promise<Drawn | null>): Promise<Draw
     })
     .finally(() => s.running.delete(key));
   s.running.set(key, job);
-  s.queue = job.catch(() => {});
+  s.queue = Promise.allSettled([job]);
   return job;
 }
 

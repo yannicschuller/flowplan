@@ -24,7 +24,7 @@ import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { rowDocumentsTable } from "@/modules/platform/db-schema/row-documents";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
-import { meetingRemindersTable } from "./db-schema/meeting-reminders";
+import { meetingRemindersTable } from "@/modules/platform/db-schema/meeting-reminders";
 import { MEETING_COPY, documentNode, findMeeting, storedPageDocument } from "./meeting-store";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole, requirePage } from "@/modules/workspaces/permissions";

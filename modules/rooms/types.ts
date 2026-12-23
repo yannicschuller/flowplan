@@ -6,7 +6,35 @@ export const SPONTANEOUS_MINUTES = [15, 30, 60] as const;
 export const EXTEND_MINUTES = [15, 30] as const;
 export const DEFAULT_CHECKIN_MIN = 10;
 
-export type { Booking as RoomBooking, Room, RoomPlanEntry, RoomStatus } from "@/modules/displays/types";
+export type RoomStatus = "free" | "busy" | "checkin";
+export type GuestQr = { id: string; title: string; text: string; qr: string };
+export type RoomBooking = {
+  id: string;
+  start: number;
+  end: number;
+  private: boolean;
+  // Absent for a private booking.
+  title?: string;
+  organizer?: string;
+  checkin: { required: boolean; done: boolean; by: number } | null;
+  join: { kind: "flowplan" | "external"; available: boolean; reason?: "not_started" | "no_media_server" | "listeners_only" } | null;
+  canEnd: boolean;
+  canExtend: number[];
+};
+export type Room = {
+  id: string;
+  name: string;
+  capacity: number | null;
+  equipment: string[];
+  status: RoomStatus;
+  statusUntil: number | null;
+  current: RoomBooking | null;
+  next: RoomBooking[];
+  book: { minutes: number[]; maxMinutes: number };
+  guestQr: GuestQr[];
+  source: "flowplan" | "external";
+};
+export type RoomPlanEntry = { id: string; name: string; capacity: number | null; status: RoomStatus; statusUntil: number | null; label?: string };
 
 // What members see of a room when they book one (GET /api/rooms, never who
 // has it or what for). `external`: another calendar holds the room as well;

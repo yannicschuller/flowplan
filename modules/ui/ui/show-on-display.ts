@@ -5,7 +5,14 @@ import { useSyncExternalStore } from "react";
 
 export type ShowRequest = { pageId: string; index?: number };
 export const SHOW_EVENT = "flowplan:show-on-display";
-export const showOnDisplay = (request: ShowRequest) => void window.dispatchEvent(new CustomEvent<ShowRequest>(SHOW_EVENT, { detail: request }));
+export class ShowOnDisplayEvent extends Event {
+  constructor(readonly request: ShowRequest) {
+    super(SHOW_EVENT);
+  }
+}
+export function showOnDisplay(request: ShowRequest) {
+  window.dispatchEvent(new ShowOnDisplayEvent(request));
+}
 
 // Whether this workspace has a display this person may present on (the
 // bootstrap's instance.presentDisplays); without one nothing offers it.
@@ -20,7 +27,9 @@ export const usePresentDisplays = () =>
   useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
-      return () => void listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     () => available,
     () => false,

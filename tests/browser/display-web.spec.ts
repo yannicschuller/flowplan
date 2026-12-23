@@ -155,7 +155,7 @@ test("the playlist turns through every type and stays small", async ({ page }) =
   const types = ["dashboard", "board", "calendar", "announcements", "roomPlan", "welcome", "qr", "page", "picture"] as const;
   const server = await routeDisplay(page, state({ display: { id: "d", name: "Foyer", kind: "wall" } }, [...types]));
   // One that may not be shown any more, one this page does not know.
-  server.state!.playlist.items.push({ id: "gone", type: "page", title: "Gone", rev: "1", seconds: null }, { id: "new", type: "hologram" as never, title: "New", rev: "1", seconds: null });
+  server.state!.playlist.items.push({ id: "gone", type: "page", title: "Gone", rev: "1", seconds: null }, { id: "new", type: JSON.parse('"hologram"'), title: "New", rev: "1", seconds: null });
   server.bodies.gone = { title: "Gone", body: {}, type: "unavailable" };
   server.bodies.new = { title: "New", body: {}, type: "hologram" };
   await open(page);
@@ -335,7 +335,7 @@ test("the page is its own: a strict policy, none of the app's files", async ({ r
 
 /* ---------- Calls and shared screens (§8), with a stand-in for the media server ---------- */
 
-const live = (page: Page, act: (it: any) => unknown) => page.evaluate(`(${act.toString()})(window.__live)`);
+const live = <T>(page: Page, act: (it: any) => T) => page.evaluate(`(${act.toString()})(window.__live)`);
 test("the room joins its meeting's call: microphone and camera only by hand, consent, captions, leaving", async ({ page }) => {
   await routeLive(page, { me: "Alster", people: ["Ben Short"], cameras: ["Ben Short"], speaking: "Ben Short" });
   const server = await routeDisplay(page, state({ room: room(callBooking()), features: CALL_FEATURES }));
@@ -523,7 +523,7 @@ test("the media server's client loads under the page's policy and names what it 
   server.answer = (path) => (path === "call/join" ? { status: 200, json: joined({ media: { url: "wss://livekit.invalid", token: "none", expiresAt: 0 } }) } : null);
   await open(page);
   await button(page, "Join the meeting").click();
-  await expect.poll(() => page.evaluate(() => typeof (window as any).flowplanLive)).toBe("function");
+  await expect.poll(() => page.evaluate("typeof window.flowplanLive")).toBe("function");
   await pass(page, 60_000);
   await expect(button(page, "Join the meeting")).toBeVisible();
   await expect.poll(() => server.requests.filter((r) => r.path === "call/leave").length).toBe(1);

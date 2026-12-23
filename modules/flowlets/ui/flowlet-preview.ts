@@ -6,7 +6,6 @@
 import { tr } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { sampleRecords } from "@/modules/flowlets/flowlet-samples";
-import type { RecordQuery } from "@/modules/shared/flowlet-manifest";
 import { mountFlowlet } from "./flowlet-block";
 import { showToast } from "@/modules/ui/ui/toast";
 import type { PluginInfo } from "@/modules/shared/plugin-info";
@@ -38,13 +37,13 @@ export function mountPreview(element: HTMLElement, options: { plugin: PluginInfo
           if (!response.ok) throw new Error(serverMessage(body.error) || `http-${response.status}`);
           return body;
         }
-        if (op === "query") return samples.query(source, extra.query || ({} as RecordQuery));
-        const values = (extra.values || {}) as Record<string, unknown>;
+        if (op === "query") return samples.query(source, extra.query ?? {});
+        const values = extra.values ?? {};
         return { record: op === "create" ? samples.create(source, values) : samples.update(source, extra.recordId || "", values) };
       },
       context: () => ({
-        ...(grants.includes("page.read") ? { page: { id: "00000000-0000-4000-8000-000000000000", title: tr("Beispielseite", "Example page") } } : {}),
-        ...(grants.includes("user.self") ? { user: { id: "00000000-0000-4000-8000-000000000001", name: "Ada" } } : {}),
+        ...(grants.includes("page.read") && { page: { id: "00000000-0000-4000-8000-000000000000", title: tr("Beispielseite", "Example page") } }),
+        ...(grants.includes("user.self") && { user: { id: "00000000-0000-4000-8000-000000000001", name: "Ada" } }),
       }),
       opened: () => showToast({ text: tr("Vorschau: Im Block öffnet sich hier eine Seite.", "Preview: in the block, a page opens here.") }),
     },

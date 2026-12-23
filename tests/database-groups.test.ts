@@ -12,6 +12,7 @@ import {
 } from "../modules/database-model/database-groups";
 import { queryRows } from "../modules/database-model/database";
 import { view as viewSchema } from "../modules/databases/database-schema";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Field, View, Row, Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 const fields: Field[] = [
@@ -395,7 +396,7 @@ test("a grouped gallery moves records between groups and subgroups with the righ
     { ...view, id: "plain", type: "gallery", groupBy: undefined },
   ]);
   // Alpha is in A and B, Beta in C: from B to C it keeps A.
-  const move = async (extra: Record<string, unknown> = {}, as = owner) =>
+  const move = async (extra: JsonMembers = {}, as = owner) =>
     await act(
       {
         action: "row.move",

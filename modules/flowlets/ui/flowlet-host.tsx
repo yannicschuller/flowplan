@@ -7,23 +7,25 @@
 //
 // A whiteboard may hold many: there a frame that is out of sight for a
 // while is taken away again, and only MAX_BOARD_FRAMES run at a time.
-import { useEffect, useRef, useState } from "react";
+import { useEffectEvent, useRef, useState } from "react";
 import { WarningCircle } from "@phosphor-icons/react";
 import { MAX_SURFACE_DATA, type FlowletSurface } from "@/modules/shared/flowlet-manifest";
 import { viewBindings, type FlowletPlacement } from "@/modules/shared/flowlet-surfaces";
-import { mountFlowlet } from "./flowlet-block";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { mountFlowlet, type FlowletViewState } from "./flowlet-block";
 import { forgetPagePlugins, pagePlugins } from "@/modules/editor-kit/ui/plugin-block";
 import { useT } from "@/modules/i18n/ui/i18n";
+import type { PluginInfo } from "@/modules/shared/plugin-info";
 
 export const MAX_BOARD_FRAMES = 12;
 const OFFSCREEN_MS = 10_000;
 const SAVE_MS = 600;
 
 // The frames that run on whiteboards, and who waits for one to end.
-const running = new Set<object>();
+const running = new Set<symbol>();
 const waiting = new Set<() => void>();
-function release(slot: object) {
-  if (running.delete(slot)) for (const retry of [...waiting]) retry();
+function release(slot: symbol) {
+  if (running.delete(slot)) for (const retry of Array.from(waiting)) retry();
 }
 
 // What was saved last while the page's own copy is still the older one: a
@@ -31,6 +33,43 @@ function release(slot: object) {
 const saved = new Map<string, { from: string; to: string }>();
 
 type Status = "idle" | "loading" | "ready" | "missing" | "waiting";
+type Run = { name: string; limited: boolean; find: () => Promise<PluginInfo | undefined>; show: (plugin: PluginInfo) => void; onStatus: (status: Status) => void };
+// One frame until the returned function runs: a `limited` one waits for a
+// free place first.
+function runFrame({ name, limited, find, show, onStatus }: Run) {
+  const slot = Symbol(name);
+  let live = true;
+  const start = async () => {
+    if (limited) {
+      if (running.size >= MAX_BOARD_FRAMES) {
+        waiting.add(retry);
+        return onStatus("waiting");
+      }
+      running.add(slot);
+    }
+    onStatus("loading");
+    const plugin = await find();
+    if (!live) return;
+    if (!plugin) {
+      release(slot);
+      return onStatus("missing");
+    }
+    onStatus("ready");
+    show(plugin);
+  };
+  const retry = () => {
+    if (running.size >= MAX_BOARD_FRAMES) return;
+    waiting.delete(retry);
+    start().catch(console.error);
+  };
+  start().catch(console.error);
+  return () => {
+    live = false;
+    waiting.delete(retry);
+    release(slot);
+  };
+}
+
 export function FlowletHost({
   pageId,
   blockId,
@@ -52,10 +91,10 @@ export function FlowletHost({
   fill?: boolean;
   // A database view: the first data source is this view, searched and
   // filtered as the reader does.
-  view?: { databaseId: string; viewId: string; state: () => Record<string, unknown> };
+  view?: { databaseId: string; viewId: string; state: () => FlowletViewState };
   // The records or the reader's search changed: subscriptions ask again.
-  revision?: unknown;
-  onSave: (patch: { data?: string; bindings?: string }) => Promise<unknown> | void;
+  revision?: string;
+  onSave: (patch: { data?: string; bindings?: string }) => Promise<void> | void;
 }) {
   const t = useT();
   const root = useRef<HTMLDivElement>(null),
@@ -63,8 +102,6 @@ export function FlowletHost({
   const [seen, setSeen] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
   const [round, setRound] = useState(0);
-  const latest = useRef({ placement, onSave, view });
-  latest.current = { placement, onSave, view };
   const handle = useRef<ReturnType<typeof mountFlowlet> | null>(null);
   // The state written since the last save, and saves on their way.
   const pending = useRef<string | null>(null),
@@ -72,29 +109,31 @@ export function FlowletHost({
     timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The bindings the running frame has: only others start it again.
   const shownBindings = useRef(placement.bindings);
-  const save = (patch: { data?: string; bindings?: string }) => {
+  const save = useEffectEvent(async (patch: { data?: string; bindings?: string }) => {
     saving.current++;
-    void Promise.resolve(latest.current.onSave(patch))
-      .catch(() => {})
-      .finally(() => saving.current--);
-  };
+    try {
+      await onSave(patch);
+    } catch (error) {
+      // The page itself says that saving failed.
+      console.error("Flowlet state was not saved", error);
+    }
+    saving.current--;
+  });
   const key = `${pageId}|${blockId}|${placement.pluginId}`;
-  const flush = useRef(() => {});
-  flush.current = () => {
+  const flush = useEffectEvent(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     if (pending.current === null) return;
     const data = pending.current;
     pending.current = null;
-    const from = latest.current.placement.data;
-    if (from !== data) saved.set(key, { from, to: data });
-    save({ data });
-  };
+    if (placement.data !== data) saved.set(key, { from: placement.data, to: data });
+    save({ data }).catch(console.error);
+  });
 
   const unload = surface === "whiteboard";
-  useEffect(() => {
+  useSubscription(() => {
     const element = root.current;
-    if (!element) return;
+    if (!element) return () => {};
     let gone: ReturnType<typeof setTimeout> | null = null;
     const observer = new IntersectionObserver(
       (entries) => {
@@ -114,95 +153,81 @@ export function FlowletHost({
   }, [unload]);
 
   const { pluginId, blockType } = placement;
-  useEffect(() => {
+  const viewState = useEffectEvent(() => view?.state() ?? {});
+  const mount = useEffectEvent((element: HTMLElement, plugin: PluginInfo) => {
+    const source = plugin.blocks.find((b) => b.type === blockType)?.dataSources?.[0];
+    const newer = saved.get(key);
+    shownBindings.current = placement.bindings;
+    return mountFlowlet(element, {
+      plugin,
+      blockType,
+      label: placement.label,
+      data: newer?.from === placement.data ? newer.to : placement.data,
+      bindings: view ? viewBindings(placement.bindings, source, view.databaseId, view.viewId) : placement.bindings,
+      editable,
+      pageId,
+      surface,
+      fill,
+      block: () => blockId,
+      maxData: MAX_SURFACE_DATA,
+      ...(!!view && !!source && { viewSource: { source, state: () => viewState() } }),
+      onData: (data) => {
+        pending.current = data;
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => flush(), SAVE_MS);
+      },
+      onBindings: (bindings) => {
+        shownBindings.current = bindings;
+        save({ bindings }).catch(console.error);
+      },
+      // After an approval: the Flowlet's approval afresh.
+      reload: () => {
+        forgetPagePlugins(pageId);
+        setRound((n) => n + 1);
+      },
+    });
+  });
+  useSubscription(() => {
     const element = box.current;
-    if (!element || !seen) return;
-    const slot = {};
-    let live = true;
-    const start = async () => {
-      if (unload) {
-        if (running.size >= MAX_BOARD_FRAMES) {
-          waiting.add(retry);
-          return setStatus("waiting");
-        }
-        running.add(slot);
-      }
-      setStatus("loading");
-      const plugin = (await pagePlugins(pageId)).find((p) => p.id === pluginId && p.kind === "bundle" && p.blocks.some((b) => b.type === blockType));
-      if (!live) return;
-      if (!plugin) {
-        release(slot);
-        return setStatus("missing");
-      }
-      setStatus("ready");
-      const now = latest.current;
-      const source = plugin.blocks.find((b) => b.type === blockType)!.dataSources?.[0];
-      shownBindings.current = now.placement.bindings;
-      handle.current = mountFlowlet(element, {
-        plugin,
-        blockType,
-        label: now.placement.label,
-        data: saved.get(key)?.from === now.placement.data ? saved.get(key)!.to : now.placement.data,
-        bindings: now.view ? viewBindings(now.placement.bindings, source, now.view.databaseId, now.view.viewId) : now.placement.bindings,
-        editable,
-        pageId,
-        surface,
-        fill,
-        block: () => blockId,
-        maxData: MAX_SURFACE_DATA,
-        ...(now.view && source ? { viewSource: { source, state: () => latest.current.view?.state() ?? {} } } : {}),
-        onData: (data) => {
-          pending.current = data;
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => flush.current(), SAVE_MS);
-        },
-        onBindings: (bindings) => {
-          shownBindings.current = bindings;
-          save({ bindings });
-        },
-        // After an approval: the Flowlet's approval afresh.
-        reload: () => {
-          forgetPagePlugins(pageId);
-          setRound((n) => n + 1);
-        },
-      });
-    };
-    const retry = () => {
-      if (running.size >= MAX_BOARD_FRAMES) return;
-      waiting.delete(retry);
-      void start();
-    };
-    void start();
+    if (!element || !seen) return () => {};
+    const stop = runFrame({
+      name: `${key}|${editable}|${surface}|${fill}|${round}`,
+      limited: unload,
+      find: async () => (await pagePlugins(pageId)).find((p) => p.id === pluginId && p.kind === "bundle" && p.blocks.some((b) => b.type === blockType)),
+      show: (plugin) => {
+        handle.current = mount(element, plugin);
+      },
+      onStatus: setStatus,
+    });
     return () => {
-      live = false;
-      waiting.delete(retry);
-      flush.current();
+      flush();
       handle.current?.destroy();
       handle.current = null;
-      release(slot);
+      stop();
       setStatus("idle");
     };
-  }, [seen, pageId, pluginId, blockType, editable, surface, fill, unload, blockId, key, round]);
+  }, [seen, pageId, pluginId, blockType, editable, surface, fill, unload, key, round]);
   // Changed elsewhere meanwhile: the frame gets the new state, unless its
   // own change waits to be saved or is on its way.
   const copy = useRef(placement.data);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (copy.current !== placement.data) saved.delete(key);
     copy.current = placement.data;
     if (pending.current === null && !saving.current) handle.current?.update(placement.data);
   }, [placement.data, key]);
-  useEffect(() => {
+  useLayoutSync(() => {
     if (!handle.current || shownBindings.current === placement.bindings) return;
     shownBindings.current = placement.bindings;
     setRound((n) => n + 1);
   }, [placement.bindings]);
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) first.current = false;
-    else handle.current?.refresh();
+  const shownRevision = useRef(revision);
+  useLayoutSync(() => {
+    if (shownRevision.current === revision) return;
+    shownRevision.current = revision;
+    handle.current?.refresh();
   }, [revision]);
-  useEffect(() => {
-    const leave = () => flush.current();
+  useSubscription(() => {
+    const leave = () => flush();
     window.addEventListener("pagehide", leave);
     return () => window.removeEventListener("pagehide", leave);
   }, []);

@@ -3,6 +3,7 @@
 // the view's filter and sort applied by the server, displays, share links
 // and assistants that meet one, and the live messages – who hears whom,
 // their limits, and that nothing of them stays.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
@@ -10,7 +11,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Field, Identity, Page, View } from "../modules/shared/types";
-import type { Tile } from "../modules/shared/dashboard-schema";
+import type { LiveEvent } from "../modules/ui/ui/workspace-live";
+import { createdResult } from "./helpers/created-result";
+import { isZodRejection, rejectionStatus } from "./helpers/rejection";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-flowlet-surfaces-"));
 process.env.APP_URL = "https://app.example.org";
@@ -34,15 +37,15 @@ const { wantedFor } = await import("../modules/ui/ui/use-workspace-signals");
 async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const status = async (fn: () => unknown) => {
+const as = (who: Identity, more: Partial<Identity>): Identity => ({ ...who, ...more });
+const status = async <T>(fn: () => T) => {
   try {
     await fn();
     return 200;
   } catch (error) {
-    const e = error as { status?: number; name?: string };
-    return e.status ?? (e.name === "ZodError" ? 400 : 500);
+    return rejectionStatus(error) ?? (isZodRejection(error) ? 400 : 500);
   }
 };
 const owner = await person("s-owner"),
@@ -52,8 +55,9 @@ const owner = await person("s-owner"),
 const wid = await createWorkspace(owner.id, "Surfaces");
 for (const [who, role] of [[editor, "editor"], [viewer, "viewer"]] as const) await run("INSERT INTO members VALUES(?,?,?)", wid, who.id, role);
 const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
-const act = async (body: Record<string, unknown>, who = owner): Promise<any> => await command(who, body);
-const create = async (title: string, kind = "document", more: Record<string, unknown> = {}) => (await act({ action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...more })).id as string;
+type Patch = z.core.$loose["in"];
+const act = async (body: Parameters<typeof command>[1], who = owner): Promise<any> => await command(who, body);
+const create = async (title: string, kind = "document", more: Patch = {}) => createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title, kind, ...more })).id;
 const pageRow = async (pid: string) => (await one<Page>("SELECT * FROM pages WHERE id=?", pid))!;
 
 const db = await create("Aufgaben", "database");
@@ -67,18 +71,25 @@ const fields: Field[] = [
 const dir = "examples/flowlet-tasks";
 const bundle = new Map(readdirSync(dir).map((name) => [name, readFileSync(join(dir, name))]));
 const manifest = JSON.parse(readFileSync(join(dir, "flowplan-plugin.json"), "utf8"));
-const flowletZip = async (patch: Record<string, unknown>) => {
+const flowletZip = async (patch: Patch) => {
   const files = new Map(bundle);
   files.set("flowplan-plugin.json", Buffer.from(JSON.stringify({ ...manifest, ...patch })));
   return await writeZip(files);
 };
-const pluginId = ((await flowlets.uploadFlowlet(owner, { workspaceId: wid, zip: await flowletZip({ grants: [...manifest.grants, "live"] }) })) as { id: string }).id;
+const uploaded = async (patch: Patch) => (await flowlets.uploadFlowlet(owner, { workspaceId: wid, zip: await flowletZip(patch) })).id;
+const pluginId = await uploaded({ grants: [...manifest.grants, "live"] });
 const doc = await create("Seite");
-const infoOf = async (who: Identity, pageId: string) => (await (await import("../modules/marketplace/plugins")).pluginsForPage(who, pageId)).plugins.find((p) => p.id === pluginId) as any;
-await act({ action: "flowlet.approve", pluginId, hash: (await infoOf(owner, doc)).hash, pageId: doc, optional: [] });
+const { pluginsForPage } = await import("../modules/marketplace/plugins");
+const infoOf = async (who: Identity, pageId: string, of = pluginId) => (await pluginsForPage(who, pageId)).plugins.find((p) => p.kind === "bundle" && p.id === of);
+const bundleOf = async (who: Identity, pageId: string, of = pluginId) => {
+  const info = await infoOf(who, pageId, of);
+  assert.ok(info?.kind === "bundle");
+  return info;
+};
+await act({ action: "flowlet.approve", pluginId, hash: (await bundleOf(owner, doc)).hash, pageId: doc, optional: [] });
 
-const placement = (more: Record<string, unknown> = {}) => ({ pluginId, blockType: "tasks", label: "Task list", bindings: "", data: "null", ...more });
-const binding = (view?: string) => ({ database: db, ...(view ? { view } : {}), properties: { title: "title", done: "done", due: "due" } });
+const placement = (more: { bindings?: string } = {}) => ({ pluginId, blockType: "tasks", label: "Task list", bindings: "", data: "null", ...more });
+const binding = (view?: string) => ({ database: db, ...(!!view && { view }), properties: { title: "title", done: "done", due: "due" } });
 {
   const d = await database(db);
   const view = (vid: string, more: Partial<View> = {}): View => ({ id: vid, name: vid, type: "table", filters: [], sorts: [], ...more });
@@ -95,17 +106,17 @@ const binding = (view?: string) => ({ database: db, ...(view ? { view } : {}), p
   });
 }
 const rows: Record<string, string> = {};
-for (const [title, cells] of Object.entries<Record<string, unknown>>({ Apple: { done: false, salary: "secret" }, Banana: { done: true }, Cherry: { done: false }, Hidden: { done: false } }))
+for (const [title, cells] of Object.entries({ Apple: { done: false, salary: "secret" }, Banana: { done: true }, Cherry: { done: false }, Hidden: { done: false } }))
   rows[title] = (await act({ action: "row.create", pageId: db, cells: { title, ...cells } })).id;
 await act({ action: "row.access", pageId: db, rowId: rows.Hidden, access: "private", grants: [] });
-const query = async (who: Identity, more: Record<string, unknown> = {}, bound: Record<string, unknown> = binding("flow"), pageId = db) =>
-  ((await flowlets.flowletRecords(who, { pluginId, pageId, source: "tasks", binding: bound, op: "query", ...more })) as unknown as { records: { values: { title: string } }[] }).records.map((r) => r.values.title);
+const titled = z.object({ records: z.array(z.object({ values: z.object({ title: z.string() }) })) });
+const query = async (who: Identity, more: Patch = {}, bound = binding("flow"), pageId = db) =>
+  titled.parse(await flowlets.flowletRecords(who, { pluginId, pageId, source: "tasks", binding: bound, op: "query", ...more })).records.map((r) => r.values.title);
 
 test("the page's list says where a block can stand", async () => {
-  assert.deepEqual((await infoOf(owner, doc)).blocks[0].surfaces, ["page", "home", "dashboard", "database", "whiteboard"]);
-  const plain = ((await flowlets.uploadFlowlet(owner, { workspaceId: wid, zip: await flowletZip({ name: "Plain", blocks: manifest.blocks.map(({ surfaces: _surfaces, ...block }: Record<string, unknown>) => block) }) })) as { id: string }).id;
-  const { pluginsForPage } = await import("../modules/marketplace/plugins");
-  assert.deepEqual(((await pluginsForPage(owner, doc)).plugins.find((p) => p.id === plain) as any).blocks[0].surfaces, ["page", "home"], "said nothing: pages and the start page");
+  assert.deepEqual((await bundleOf(owner, doc)).blocks[0].surfaces, ["page", "home", "dashboard", "database", "whiteboard"]);
+  const plain = await uploaded({ name: "Plain", blocks: manifest.blocks.map((block: Patch) => ({ ...block, surfaces: undefined })) });
+  assert.deepEqual((await bundleOf(owner, doc, plain)).blocks[0].surfaces, ["page", "home"], "said nothing: pages and the start page");
 });
 
 test("a bound view: its filter and its sort, the reader's search and own filters on top, the reader's rights", async () => {
@@ -133,7 +144,11 @@ test("dashboard: a tile, its state apart from the tiles, editors only", async ()
   const tile = { id: "t1", type: "flowlet", size: "medium", title: "", ...placement() };
   await act({ action: "dashboard.save", pageId: dash, tiles: [tile] });
   await act({ action: "dashboard.flowlet", pageId: dash, tileId: "t1", data: '{"n":1}', bindings: JSON.stringify({ tasks: binding() }) }, editor);
-  const stored = async () => (await dashboardTiles(dash))[0] as Extract<Tile, { type: "flowlet" }>;
+  const stored = async () => {
+    const [shown] = await dashboardTiles(dash);
+    assert.ok(shown.type === "flowlet");
+    return shown;
+  };
   assert.equal((await stored()).data, '{"n":1}');
   // An editor's older copy of the tiles keeps the state; its size changes.
   await act({ action: "dashboard.save", pageId: dash, tiles: [{ ...tile, size: "large", data: '{"n":99}' }] });
@@ -144,20 +159,20 @@ test("dashboard: a tile, its state apart from the tiles, editors only", async ()
   await act({ action: "dashboard.save", pageId: dash, tiles: [{ ...tile, blockType: "other" }] });
   assert.equal((await stored()).data, "null");
   await act({ action: "dashboard.save", pageId: dash, tiles: [tile] });
-  const save = (who: Identity, more: Record<string, unknown> = {}) => status(() => act({ action: "dashboard.flowlet", pageId: dash, tileId: "t1", data: "1", ...more }, who));
+  const save = (who: Identity, more: Patch = {}) => status(() => act({ action: "dashboard.flowlet", pageId: dash, tileId: "t1", data: "1", ...more }, who));
   assert.equal(await save(viewer), 403);
   assert.equal(await save(stranger), 403);
   assert.equal(await save(owner, { tileId: "t2" }), 404);
   assert.equal(await save(owner, { data: "{" }), 400);
   assert.equal(await save(owner, { data: JSON.stringify("x".repeat(17_000)) }), 400);
   assert.equal(await save(owner, { data: undefined }), 400, "nothing to save");
-  assert.equal(await save({ ...editor, apiScope: "read" } as Identity), 403, "a read token");
+  assert.equal(await save(as(editor, { apiScope: "read" })), 403, "a read token");
   await run("UPDATE pages SET locked=1 WHERE id=?", dash);
   assert.notEqual(await save(editor), 200, "a locked page");
   await run("UPDATE pages SET locked=0 WHERE id=?", dash);
   // Unknown bindings and settings never get in.
   assert.equal(await status(() => act({ action: "dashboard.save", pageId: dash, tiles: [{ ...tile, id: "t3", pluginId: "nope" }] })), 400);
-  assert.deepEqual(((await dashboardData(viewer, await pageRow(dash), "viewer")) as any).data.t1, { available: true });
+  assert.deepEqual((await dashboardData(viewer, await pageRow(dash), "viewer")).data.t1, { available: true });
   // Duplicated: its own state, the bindings follow databases copied along.
   assert.equal(surfaces.movedBindings(JSON.stringify({ tasks: binding() }), new Map([[db, doc]])), JSON.stringify({ tasks: { ...binding(), database: doc } }));
 });
@@ -173,7 +188,7 @@ test("database view: state without a new version, a schema save keeps it, not in
   d = await database(db);
   assert.equal(flow().name, "Renamed");
   assert.equal(flow().flowlet!.data, '{"tab":2}');
-  const save = (who: Identity, more: Record<string, unknown> = {}) => status(() => act({ action: "database.flowlet", pageId: db, viewId: "flow", data: "1", ...more }, who));
+  const save = (who: Identity, more: Patch = {}) => status(() => act({ action: "database.flowlet", pageId: db, viewId: "flow", data: "1", ...more }, who));
   assert.equal(await save(viewer), 403);
   assert.equal(await save(stranger), 403);
   assert.equal(await save(owner, { viewId: "all" }), 404, "no Flowlet view");
@@ -196,7 +211,7 @@ test("switched off: Flowlets cannot be saved, what is stored stays", async () =>
 });
 
 test("displays leave Flowlets out and show the rest", async () => {
-  const ctx = { sharer: owner, workspaceId: wid, lang: "en", zone: "UTC", hour12: false, now: Date.parse("2026-12-22T12:00:00Z") } as Parameters<typeof renderContent>[2];
+  const ctx: Parameters<typeof renderContent>[2] = { sharer: owner, workspaceId: wid, lang: "en", zone: "UTC", hour12: false, now: Date.parse("2026-12-22T12:00:00Z") };
   const dash = await create("Screen", "dashboard");
   const tile = { id: "f", type: "flowlet", size: "medium", title: "Mine", ...placement() };
   await act({ action: "dashboard.save", pageId: dash, tiles: [tile] });
@@ -232,7 +247,7 @@ test("whiteboard: stored as an embed older clients keep; exports and displays sh
   assert.equal(surfaces.boardFlowletData(item), element.flowletData);
   assert.equal(surfaces.boardFlowlet({ type: "embed", flowlet: { pluginId: "x", blockType: "tasks" } }), null);
   assert.equal(surfaces.boardFlowletData({ type: "embed", flowletData: "{broken" }), "null");
-  const svg = (await whiteboardSvg([item], { page: () => null, record: () => null, image: () => null, label: (_de: string, en: string) => en } as never)) || "";
+  const svg = whiteboardSvg([item], { page: () => null, record: () => null, image: () => null, label: (_de: string, en: string) => en }) || "";
   assert.match(svg, /Tasks &lt;b&gt;/);
   assert.ok(!svg.includes("iframe") && !svg.includes("secret") && !svg.includes(pluginId));
   assert.equal(surfaces.isBoardFlowlet(item), true);
@@ -264,9 +279,9 @@ test("share links: guests see the name, never the state, the data sources or a f
 
 // ---- Live messages ----
 const client = (n: string) => n.repeat(24);
-const say = (who: Identity, op: string, more: Record<string, unknown> = {}) => live.flowletLive(who, { op, pluginId, pageId: doc, block: "b1", client: client(who.name.slice(2, 3)), ...more }) as Promise<any>;
+const say = async (who: Identity, op: string, more: Patch = {}) => await live.flowletLive(who, { op, pluginId, pageId: doc, block: "b1", client: client(who.name.slice(2, 3)), ...more });
 function listen(who: Identity) {
-  const got: any[] = [];
+  const got: LiveEvent[] = [];
   const stop = watchWorkspace(who, wid, (event) => {
     const message = JSON.parse(event.replace(/^data: /, ""));
     if (message.type === "flowlet") got.push(message);
@@ -281,7 +296,7 @@ test("live: only who has the same block open hears it, under an id that names no
   await say(editor, "join");
   await say(owner, "send", { data: { x: 1 } });
   assert.equal(a.got.length, 0, "not the sender");
-  assert.deepEqual(b.got, [{ type: "flowlet", room: `${pluginId}|${doc}|b1`, from: joined.id, data: { x: 1 } }]);
+  assert.deepEqual(b.got, [{ type: "flowlet", room: `${pluginId}|${doc}|b1`, from: z.object({ id: z.string() }).parse(joined).id, data: { x: 1 } }]);
   assert.equal(c.got.length, 0, "has the page, not the block, open");
   assert.ok(!JSON.stringify(b.got).includes(owner.id) && !JSON.stringify(b.got).includes(owner.name));
   // Another block of the same page is another room; a viewer may send.
@@ -296,15 +311,15 @@ test("live: only who has the same block open hears it, under an id that names no
   // Nobody takes over somebody else's id.
   assert.notEqual(await status(() => say(editor, "join", { client: client("o") })), 200);
   assert.equal(live.liveMembers(pluginId, doc, "b1"), 2);
-  assert.equal(wantedFor(b.got[0] as Parameters<typeof wantedFor>[0], doc), null, "and the tab fetches nothing");
+  assert.equal(wantedFor(b.got[0], doc), null, "and the tab fetches nothing");
   for (const l of [a, b, c]) l.stop();
 });
 
 test("live: refused without rights, grant, account or in the wrong shape", async () => {
   live.resetFlowletLive();
   assert.notEqual(await status(() => say(stranger, "join")), 200);
-  assert.equal(await status(() => say({ ...editor, demo: true } as Identity, "join")), 403);
-  for (const apiScope of ["read", "write"]) assert.equal(await status(() => say({ ...editor, apiScope } as Identity, "send", { data: 1 })), 403);
+  assert.equal(await status(() => say(as(editor, { demo: true }), "join")), 403);
+  for (const apiScope of ["read", "write"] as const) assert.equal(await status(() => say(as(editor, { apiScope }), "send", { data: 1 })), 403);
   assert.equal(await status(() => say(editor, "send", { data: "x".repeat(2100) })), 413);
   assert.equal(await status(() => say(editor, "join", { block: "a|b" })), 400);
   assert.equal(await status(() => say(editor, "join", { client: "short" })), 400);
@@ -316,7 +331,7 @@ test("live: refused without rights, grant, account or in the wrong shape", async
   assert.equal(await status(() => say(owner, "join", { pageId: secret })), 200);
   assert.notEqual(await status(() => say(editor, "join", { pageId: secret })), 200);
   // A Flowlet without the grant.
-  const plain = ((await flowlets.uploadFlowlet(owner, { workspaceId: wid, zip: await flowletZip({ name: "No live" }) })) as { id: string }).id;
+  const plain = await uploaded({ name: "No live" });
   assert.equal(await status(() => say(owner, "join", { pluginId: plain })), 403);
   // Blocked by the administrators, or an encrypted space.
   live.resetFlowletLive();
@@ -348,7 +363,7 @@ test("live: a block in a private record is only for who may read the record", as
   ear.stop();
 });
 
-test("live: who lost the page meanwhile hears nothing more", async () => {
+test("live: who lost the page meanwhile hears nothing more", async (t) => {
   live.resetFlowletLive();
   const guest = await person("s-guest");
   await run("INSERT INTO members VALUES(?,?,?)", wid, guest.id, "viewer");
@@ -357,13 +372,9 @@ test("live: who lost the page meanwhile hears nothing more", async () => {
   await say(owner, "send", { data: 1 });
   assert.equal(ear.got.length, 1);
   await run("DELETE FROM members WHERE user_id=?", guest.id);
-  const realNow = Date.now;
-  Date.now = () => realNow() + 4_000;
-  try {
-    await say(owner, "send", { data: 2 });
-  } finally {
-    Date.now = realNow;
-  }
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() + 4_000 });
+  await say(owner, "send", { data: 2 });
+  t.mock.timers.reset();
   assert.equal(ear.got.length, 1);
   ear.stop();
 });
@@ -374,11 +385,11 @@ test("live: at most ten messages a second, and nothing is stored", async () => {
   const results: number[] = [];
   for (let i = 0; i < 14; i++) results.push(await status(() => say(editor, "send", { block: "rate", data: marker })));
   assert.ok(results.filter((s) => s === 200).length <= 10 && results.includes(429), results.join(" "));
-  const tables = /^postgres/.test(process.env.DATABASE_URL || "")
+  const tables = process.env.DATABASE_URL?.startsWith("postgres")
     ? await all<{ name: string }>("SELECT table_name AS name FROM information_schema.tables WHERE table_schema=current_schema()")
     : await all<{ name: string }>("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'");
   for (const { name } of tables) {
-    const rows = await all<Record<string, unknown>>(`SELECT * FROM "${name}"`).catch(() => []);
+    const rows = await all(`SELECT * FROM "${name}"`).catch(() => []);
     assert.ok(!JSON.stringify(rows).includes(marker), name);
   }
 });
@@ -388,13 +399,13 @@ test("copies: bindings of tiles, views and board elements follow databases copie
   assert.equal(surfaces.movedBindings(bindings, new Map()), "");
   assert.equal(surfaces.movedViews([{ flowlet: placement({ bindings }) }], new Map([[db, doc]]))[0].flowlet!.bindings, JSON.stringify({ tasks: { ...binding(), database: doc } }));
   const { writeWhiteboard } = await import("../modules/whiteboards/whiteboard");
-  const page = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Copy", kind: "whiteboard" })).id as string;
+  const page = await create("Copy", "whiteboard");
   const from = new Y.Doc();
   from.getMap("items").set("f", new Y.Map<unknown>(Object.entries({ type: "embed", x: 0, y: 0, w: 300, h: 200, z: 1, flowlet: { pluginId, blockType: "tasks", label: "Task list" }, flowletBindings: bindings, flowletData: '{"n":1}' })));
   const read = async () => {
     const copy = new Y.Doc();
     Y.applyUpdate(copy, (await one<{ state: Uint8Array }>("SELECT state FROM whiteboards WHERE page_id=?", page))!.state);
-    return (copy.getMap("items").get("f") as Y.Map<unknown>).toJSON();
+    return copy.getMap<Y.Map<unknown>>("items").get("f")!.toJSON();
   };
   await writeWhiteboard(page, Y.encodeStateAsUpdate(from), new Map([[db, doc]]));
   assert.equal((await read()).flowletBindings, JSON.stringify({ tasks: { ...binding(), database: doc } }));

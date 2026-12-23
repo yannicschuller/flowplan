@@ -1,7 +1,7 @@
 "use client";
 // "Räume" on the meetings page (#1472): one day, each room with the times it
 // is taken – not by whom or for what.
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import type { RoomDay } from "@/modules/rooms/types";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -9,6 +9,7 @@ import { addDays } from "@/modules/shared/date-grid";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 import { Modal, api, reportError } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { browserZone, formatDay, formatTime, localOf, zonedMs } from "@/modules/ui/ui/meeting-format";
 import { roomDetails, seats } from "./room-data";
 import "@/modules/rooms/ui/rooms.css";
@@ -17,30 +18,30 @@ import "@/modules/rooms/ui/rooms.css";
 const FROM = 7,
   TO = 21;
 const HOUR = 3_600_000;
+const hoursOf = (day: string, zone: string) => ({ start: zonedMs(`${day}T00:00`, zone), end: zonedMs(`${addDays(day, 1)}T00:00`, zone) });
 
 export function RoomsDay({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
   const t = useT();
-  const zone = browserZone();
+  const [zone] = useState(browserZone);
   const today = localOf(Date.now(), zone).slice(0, 10);
   const [day, setDay] = useState(today);
   const [rooms, setRooms] = useState<RoomDay[] | null>(null);
-  const start = zonedMs(`${day}T00:00`, zone),
-    end = zonedMs(`${addDays(day, 1)}T00:00`, zone);
-  useEffect(() => {
-    let on = true;
-    setRooms(null);
-    api<{ rooms: RoomDay[] }>(`/api/rooms/day?${new URLSearchParams({ workspace: workspaceId, from: String(start), to: String(end) })}`).then(
-      (answer) => on && setRooms(answer.rooms),
-      (e) => {
-        if (!on) return;
-        setRooms([]);
-        reportError(e);
-      },
-    );
-    return () => {
-      on = false;
-    };
-  }, [workspaceId, start, end]);
+  const { start, end } = hoursOf(day, zone);
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const { start: from, end: to } = hoursOf(day, zone);
+      return (await api<{ rooms: RoomDay[] }>(`/api/rooms/day?${new URLSearchParams({ workspace: workspaceId, from: String(from), to: String(to) })}`, undefined, undefined, signal)).rooms;
+    },
+    [workspaceId, day, zone],
+  );
+  useAbortableTask(load, {
+    onStart: () => setRooms(null),
+    onSuccess: setRooms,
+    onError: (e) => {
+      setRooms([]);
+      reportError(e);
+    },
+  });
   const open = zonedMs(`${day}T${String(FROM).padStart(2, "0")}:00`, zone);
   const share = (ms: number) => `${Math.min(100, Math.max(0, ((ms - open) / ((TO - FROM) * HOUR)) * 100))}%`;
   const time = (ms: number) => formatTime(ms, LOCALE_TAG);

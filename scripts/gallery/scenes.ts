@@ -198,10 +198,11 @@ async function flowletPage(ctx: SceneContext, flowlet: FlowletInfo, bind: boolea
 // seeded account, with the AI's area as if AI were on – nothing is asked.
 async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list") {
   const { flowlets } = await (await ctx.api.get(`/api/plugins?workspace=${ctx.ids.workspaceId}`)).json();
-  let pluginId = (flowlets.drafts as { pluginId: string; name: string }[]).find((d) => d.name === name)?.pluginId;
+  const drafts: { pluginId: string; name: string }[] = flowlets.drafts;
+  let pluginId = drafts.find((d) => d.name === name)?.pluginId;
   if (!pluginId) {
     const made = await ctx.api.post("/api/flowlets/drafts/new", { headers: { origin: ctx.origin }, data: { workspaceId: ctx.ids.workspaceId, name } });
-    pluginId = ((await made.json()) as { pluginId: string }).pluginId;
+    pluginId = z.object({ pluginId: z.string() }).parse(await made.json()).pluginId;
   }
   await withBootstrap(page, ctx, await ctx.fixture({ title: "Reading list", html: "<p>What we read next.</p>" }), {
     ai: {
@@ -223,13 +224,13 @@ async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list
 async function fixedFlowletDates(page: Page) {
   await page.route("**/api/flowlets/versions?*", async (route) => {
     const response = await route.fetch();
-    const json = (await response.json()) as { versions?: object[] };
+    const json: { versions?: JsonMembers[] } = await response.json();
     await route.fulfill({ response, json: { ...json, versions: json.versions?.map((v) => ({ ...v, createdAt: Date.UTC(2026, 2, 10, 12) })) } });
   });
   await page.route("**/api/plugins?workspace=*", async (route) => {
     const response = await route.fetch();
     const json = await response.json();
-    if (json.flowlets?.drafts) json.flowlets.drafts = json.flowlets.drafts.map((d: object) => ({ ...d, savedAt: Date.UTC(2026, 2, 11, 12) }));
+    if (json.flowlets?.drafts) json.flowlets.drafts = json.flowlets.drafts.map((d: JsonMembers) => ({ ...d, savedAt: Date.UTC(2026, 2, 11, 12) }));
     await route.fulfill({ response, json });
   });
 }
@@ -4941,7 +4942,7 @@ const databaseScenes: Scene[] = [
     id: "flowlet-marketplace-import",
     group: "Dialogs",
     title: "Install a Flowlet from the Marketplace (an update that asks for more)",
-    covers: ["modules/flowlets/ui/flowlet-import.tsx", "modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/marketplace.css"],
+    covers: ["modules/flowlets/ui/flowlet-import.tsx", "modules/editor-kit/ui/marketplace.tsx"],
     steps: async (page, ctx) => {
       await page.route("**/api/marketplace/import", (route) =>
         route.fulfill({
@@ -7285,7 +7286,7 @@ const appUnlockScenes: Scene[] = [
     title: "Share a screen to a display: the code",
     path: "/share-screen/7K4M2QXP",
     signedOut: true,
-    covers: ["modules/displays/ui/share-screen.tsx", "app/share-screen/[[...code]]/page.tsx"],
+    covers: ["modules/displays/ui/share-screen.tsx", "src/routes/share-screen.$code.tsx", "src/routes/share-screen.index.tsx"],
     steps: async (page) => {
       await page.getByRole("heading", { name: "Share to a display" }).waitFor();
     },
@@ -7329,7 +7330,7 @@ async function onDisplay(page: Page, ctx: SceneContext) {
   // Not those of the scenes beside this one.
   await page.route("**/api/displays/present?page=*", async (route) => {
     const answer = await route.fetch();
-    const { displays } = (await answer.json()) as { displays: { id: string }[] };
+    const { displays }: { displays: { id: string }[] } = await answer.json();
     await route.fulfill({ response: answer, json: { displays: displays.filter((d) => d.id === display.id) } });
   });
   const pageId = await ctx.fixture({ title: "Quarterly review", html: PRESENTED });
@@ -7346,7 +7347,7 @@ const presentScenes: Scene[] = [
     instanceSettings: { displays: true },
     covers: ["modules/displays/ui/present-dialog.tsx", "modules/displays/ui/present-host.tsx", "modules/ui/ui/show-on-display.ts", "modules/displays/ui/present-remote.css"],
     steps: async (page, ctx) => {
-      await (await onDisplay(page, ctx)).remove().catch(() => {});
+      await (await onDisplay(page, ctx)).remove().catch((error) => console.warn("The scene's display was not removed", error));
     },
   },
   {
@@ -7354,7 +7355,7 @@ const presentScenes: Scene[] = [
     group: "Pages",
     title: "The remote of a presentation on a display",
     instanceSettings: { displays: true },
-    covers: ["modules/displays/ui/present-remote.tsx", "modules/displays/ui/remote-page.tsx", "modules/displays/ui/render-blocks.tsx", "app/remote/[id]/page.tsx", "modules/displays/ui/present-remote.css"],
+    covers: ["modules/displays/ui/present-remote.tsx", "modules/displays/ui/remote-page.tsx", "modules/displays/ui/render-blocks.tsx", "src/routes/remote.$id.tsx", "modules/displays/ui/present-remote.css"],
     steps: async (page, ctx) => {
       const display = await onDisplay(page, ctx);
       await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
@@ -7380,7 +7381,7 @@ const presentScenes: Scene[] = [
         if (route.request().url().endsWith("/events")) return await route.fulfill({ contentType: "text/event-stream", body: ": connected\n\n" });
         const answer = await route.fetch({ url: route.request().url().replace(fixed, real) });
         const text = await answer.text();
-        if (!real) real = (JSON.parse(text) as { id?: string }).id ?? "";
+        if (!real) real = z.object({ id: z.string().optional() }).parse(JSON.parse(text)).id ?? "";
         await route.fulfill({ response: answer, body: real ? text.replaceAll(real, fixed) : text });
       });
       await page.getByRole("dialog").getByRole("button", { name: display.name }).first().click();
@@ -8969,7 +8970,7 @@ function withVideo([scene]: Scene[]): Scene[] {
   };
   return [shown];
 }
-function inCall(id: string, title: string, more: Record<string, unknown>, screen = false): Scene[] {
+function inCall(id: string, title: string, more: JsonMembers, screen = false): Scene[] {
   const [scene] = displayScene(id, title, "Join the meeting", () => displayState({ room: displayRoom(callBooking()), features: CALL_FEATURES, share: displayShare() }), [], false, null, async (page, server) => {
     await routeLive(page, { me: "Alster", people: ["Ben Short", "Cem Yilmaz", "Dora Lind", "Eva Novak"], cameras: ["Ben Short", "Cem Yilmaz", "Dora Lind"], speaking: "Cem Yilmaz", screens: screen ? [{ name: "Ben Short" }] : [] });
     server.answer = (path) => (path === "call/join" ? { status: 200, json: joined(more) } : null);

@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";
 import { tcpAddress } from "./helpers/tcp-address";
@@ -204,7 +205,7 @@ test("webhooks: only with a valid signature over this very body", async () => {
 test("instances sharing a LiveKit keep apart by LIVEKIT_ROOM_PREFIX", async () => {
   mediaServerOn();
   // What LiveKit is asked, over HTTP.
-  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  const calls: { path: string; body: JsonMembers }[] = [];
   const callId = id();
   const server = createServer(async (req, res) => {
     let body = "";
@@ -214,7 +215,7 @@ test("instances sharing a LiveKit keep apart by LIVEKIT_ROOM_PREFIX", async () =
     res.end(JSON.stringify(req.url!.endsWith("ListRooms") ? { rooms: [{ name: callId }, { name: `beta.${callId}` }] } : { participants: [] }));
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  process.env.LIVEKIT_API_URL = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  process.env.LIVEKIT_API_URL = `http://127.0.0.1:${tcpAddress(server.address()).port}`;
   const hook = async (room: string) => {
     const body = JSON.stringify({ event: "participant_joined", room: { name: room }, participant: { identity: "stranger" } });
     return await livekit.receiveMediaWebhook(body, await signed(body));
@@ -238,7 +239,7 @@ test("instances sharing a LiveKit keep apart by LIVEKIT_ROOM_PREFIX", async () =
     await api.remove(callId, "a");
     await api.setPublish(callId, "a", false);
     await api.muteAll(callId, "a");
-    await api.mute!(callId, "a").catch(() => {});
+    await api.mute!(callId, "a");
     await api.startRecording(callId, "x.mp4", false);
     assert.deepEqual(calls.map((c) => [c.path, c.body.room ?? c.body.roomName ?? c.body.room_name]), [
       ["RemoveParticipant", `beta.${callId}`],

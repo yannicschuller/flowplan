@@ -78,10 +78,11 @@ export function boardFlowlet(item: BoardItem | null | undefined): BoardFlowlet |
 }
 // Whether the element is a Flowlet at all, also one shown without its ids
 // (a share link's visitors get only the label, modules/publishing/share-canvas.ts).
-export const isBoardFlowlet = (item: BoardItem | null | undefined) => item?.type === "embed" && !!item.flowlet && typeof item.flowlet === "object";
+export const isBoardFlowlet = (item: BoardItem | null | undefined) => item?.type === "embed" && (z.util.isObject(item.flowlet) || Array.isArray(item.flowlet));
+const labelled = z.object({ label: z.string() });
 export const boardFlowletLabel = (item: BoardItem) => {
-  const label = (item.flowlet as { label?: unknown } | undefined)?.label;
-  return (typeof label === "string" ? label.trim().slice(0, 60) : "") || "Flowlet";
+  const named = labelled.safeParse(item.flowlet);
+  return (named.success ? named.data.label.trim().slice(0, 60) : "") || "Flowlet";
 };
-export const boardFlowletData = (item: BoardItem) => (stateText.safeParse(item.flowletData).success ? (item.flowletData as string) : "null");
+export const boardFlowletData = (item: BoardItem) => stateText.safeParse(item.flowletData).data ?? "null";
 export const boardFlowletBindings = (item: BoardItem) => storedBindings(item.flowletBindings);

@@ -16,6 +16,7 @@
 //   are security events, without page titles.
 // - `own` narrows all of it to the office screens (no room, no door) this
 //   person paired: every other id answers 404 as if it did not exist.
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
 import { all, audit, id, lockFor, one, run, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
@@ -391,9 +392,8 @@ async function pair(scope: DisplayScope, headers: Headers | null, b: z.infer<typ
   return display.id;
 }
 
-const same = (a: unknown, b: unknown) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
-const sorted = (value: unknown): unknown =>
-  Array.isArray(value) ? value.map(sorted) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, sorted(v)])) : value;
+// As stored: the order of the keys and a field left out make no difference.
+const same = (stored: ItemConfig, config: ItemConfig) => isDeepStrictEqual(stored, JSON.parse(JSON.stringify(config)));
 
 async function saveContent(scope: DisplayScope, b: z.infer<typeof contentAction>, now: number) {
   const { user } = scope;
@@ -479,20 +479,21 @@ async function targets(scope: DisplayScope, b: z.infer<typeof targetsAction>): P
     let views: DisplayTarget["views"] = [];
     if (KIND_OF[b.type] === "database") {
       try {
-        views = (JSON.parse(stored || "[]") as { id: string; name: string; type: string }[]).filter((v) => b.type === "announcements" || v.type === b.type).map((v) => ({ id: v.id, name: v.name }));
+        const all: { id: string; name: string; type: string }[] = JSON.parse(stored || "[]");
+        views = all.filter((v) => b.type === "announcements" || v.type === b.type).map((v) => ({ id: v.id, name: v.name }));
       } catch {}
       if (!views.length) continue;
     }
-    if (!(await pageRole(me, page as Page)) || (await isEncryptedPage(page as Page)) || (await behindJournalPin(page as Page))) continue;
+    if (!(await pageRole(me, page)) || (await isEncryptedPage(page)) || (await behindJournalPin(page))) continue;
     found.push({ id: page.id, title: page.title, place: space, views });
   }
   return found;
 }
 
-export const displayAdminAction = async (actor: Identity, headers: Headers | null, input: unknown, now = Date.now()) =>
+export const displayAdminAction = async (actor: Identity, headers: Headers | null, input: Parameters<typeof actions.parse>[0], now = Date.now()) =>
   await manageDisplays({ user: requireOpsAdmin(actor), own: false }, headers, input, now);
 
-export async function manageDisplays(scope: DisplayScope, headers: Headers | null, input: unknown, now: number): Promise<unknown> {
+export async function manageDisplays(scope: DisplayScope, headers: Headers | null, input: Parameters<typeof actions.parse>[0], now: number) {
   const { user, own } = scope;
   const b = actions.parse(input);
   // Switched off for members, or a guest everywhere: only what is there goes.
@@ -543,7 +544,7 @@ export async function manageDisplays(scope: DisplayScope, headers: Headers | nul
     case "message": {
       const row = await requireDisplay(scope, b.id);
       if (!allow(`display-message:${user.id}`, 60, 60_000, now)) throw new HttpError(429, ct("Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.", "Too many requests in a short time. Please try again later."));
-      const message: DisplayMessage = { id: id(), text: b.text, level: b.level, until: now + b.minutes * 60_000, ...(own ? { by: user.id } : {}) };
+      const message: DisplayMessage = { id: id(), text: b.text, level: b.level, until: now + b.minutes * 60_000, ...(own && { by: user.id }) };
       await run("UPDATE displays SET message=? WHERE id=?", JSON.stringify(message), row.id);
       await audit(user.id, "display.message", row.id, b.level);
       signalDisplay(row.id, "state");

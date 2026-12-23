@@ -11,9 +11,11 @@
 // is kept for a few seconds per person, content and language, so fifty TVs
 // with the same dashboard render it once.
 import { createHash } from "node:crypto";
+import { HttpError } from "@/modules/platform/http-error";
 import { ct, withContentLocale } from "@/modules/platform/content-locale";
 import { brandAsset, brandFor } from "@/modules/publishing/branding";
 import { languageHours } from "@/modules/shared/clock-pref";
+import type { JsonValue } from "@/modules/shared/json-value";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
 import { localeTag, type Locale } from "@/modules/i18n/i18n";
 import { FLOWPLAN_THEME } from "@/modules/mobile/mobile-widget-theme";
@@ -38,7 +40,7 @@ export async function itemTitle(item: Pick<DisplayItem, "type" | "config">, ctx:
     return (await checkContent(item.type, item.config, ctx)).title;
   } catch (e) {
     // A refusal; anything else is a fault worth a line in the log.
-    if (!(e as { status?: number }).status) console.error("Display content could not be checked", e);
+    if (!(e instanceof HttpError)) console.error("Display content could not be checked", e);
     return null;
   }
 }
@@ -48,7 +50,7 @@ export async function itemTitle(item: Pick<DisplayItem, "type" | "config">, ctx:
 type Rendered = RenderedContent | { type: "unavailable" };
 const KEEP_MS = 20_000;
 const KEEP_MAX = 300;
-const holder = globalThis as { flowplanDisplayRenders?: Map<string, { at: number; content: Promise<Rendered> }> };
+const holder: typeof globalThis & { flowplanDisplayRenders?: Map<string, { at: number; content: Promise<Rendered> }> } = globalThis;
 const renders = (holder.flowplanDisplayRenders ??= new Map());
 export const forgetDisplayRenders = () => renders.clear();
 
@@ -57,13 +59,16 @@ function rendered(type: DisplayItemType, config: ItemConfig, ctx: RenderContext)
   const kept = renders.get(key);
   if (kept && ctx.now - kept.at < KEEP_MS && ctx.now >= kept.at) return kept.content;
   const content = renderContent(type, config, ctx).catch((e): Rendered => {
-    if (!(e as { status?: number }).status) console.error("Display content could not be rendered", e);
+    if (!(e instanceof HttpError)) console.error("Display content could not be rendered", e);
     renders.delete(key);
     return { type: "unavailable" };
   });
   renders.delete(key);
   renders.set(key, { at: ctx.now, content });
-  if (renders.size > KEEP_MAX) renders.delete(renders.keys().next().value as string);
+  for (const oldest of renders.keys()) {
+    if (renders.size <= KEEP_MAX) break;
+    renders.delete(oldest);
+  }
   return content;
 }
 async function itemContent(display: DisplayRow, item: DisplayItem, now: number): Promise<Rendered> {
@@ -153,11 +158,12 @@ export async function displayState(display: DisplayRow, now = Date.now()): Promi
     return { state, etag: etagOf({ ...state, at: 0, share: tag }) };
   });
 }
-export const etagOf = (value: unknown) => `"${createHash("sha256").update(JSON.stringify(value)).digest("base64url").slice(0, 27)}"`;
+export const etagOf = (value: JsonValue) => `"${createHash("sha256").update(JSON.stringify(value)).digest("base64url").slice(0, 27)}"`;
 
 /* ---------- Content and pictures ---------- */
 
-export async function displayContent(display: DisplayRow, itemId: string, now = Date.now()): Promise<{ body: Record<string, unknown>; etag: string }> {
+export type DisplayContent = { id: string } & Rendered;
+export async function displayContent(display: DisplayRow, itemId: string, now = Date.now()): Promise<{ body: DisplayContent; etag: string }> {
   const item = (await displayItems(display.id)).find((i) => i.id === itemId);
   if (!item) throw new DisplayError(403, "not_assigned", ct("Dieser Inhalt gehört nicht zu diesem Display.", "This content does not belong to this display."));
   const lang = displayLocale(display);
@@ -175,7 +181,7 @@ async function logo(width: MediaWidth): Promise<{ bytes: Buffer; mime: string; e
   if (!address || !sharp) return null;
   const stored = await brandAsset(address[1], "logo");
   const svg = stored.mime === "image/svg+xml";
-  const bytes = await sharp(stored.data, { limitInputPixels: 8192 * 8192, ...(svg ? { density: 300 } : {}) })
+  const bytes = await sharp(stored.data, { limitInputPixels: 8192 * 8192, ...(svg && { density: 300 }) })
     .resize({ width, height: width, fit: "inside", withoutEnlargement: !svg })
     .png()
     .toBuffer();

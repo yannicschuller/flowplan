@@ -47,13 +47,13 @@ async function requireSnapshotHost(user: Identity, pageId: string, rowId: string
 const documentHtml = async (pageId: string, rowId?: string | null) =>
   (await one<{ html: string }>(rowId ? "SELECT html FROM row_documents WHERE row_id=?" : "SELECT html FROM documents WHERE page_id=?", rowId || pageId))?.html || "";
 
+const snapshotInput = z
+  .object({ pluginId: uuid, version: z.string().max(64).optional(), pageId: uuid, rowId: uuid.optional(), blockId, blockType: z.string().max(40), snapshot: z.unknown() })
+  .strict();
 // POST /api/flowlets/snapshot: `snapshot` the tree the frame answered with,
 // or null to remove the block's still picture (allowed without the grant).
-export async function saveFlowletSnapshot(user: Identity, input: unknown) {
-  const b = z
-    .object({ pluginId: uuid, version: z.string().max(64).optional(), pageId: uuid, rowId: uuid.optional(), blockId, blockType: z.string().max(40), snapshot: z.unknown() })
-    .strict()
-    .parse(input);
+export async function saveFlowletSnapshot(user: Identity, input: Parameters<typeof snapshotInput.parse>[0]) {
+  const b = snapshotInput.parse(input);
   // Only in the app, where the notice says who will see it.
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar. Registriere dich, um das zu nutzen.");
@@ -194,7 +194,7 @@ export async function flowletSnapshots(user: Identity, input: { pageId: unknown;
 }
 function blockLabel(manifest: string, type: string) {
   try {
-    const parsed = JSON.parse(manifest) as { name?: string; blocks?: { type: string; label: string }[] };
+    const parsed: { name?: string; blocks?: { type: string; label: string }[] } = JSON.parse(manifest);
     return String(parsed.blocks?.find((b) => b.type === type)?.label || parsed.name || "Flowlet");
   } catch {
     return "Flowlet";

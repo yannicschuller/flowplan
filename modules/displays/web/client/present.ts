@@ -1,6 +1,6 @@
 // Presenting (docs/specs/displays.md §7): one slide as large as it fits, the
 // pointer and the zoom that arrive as events, and the next slide ahead.
-import { request, type Failure } from "./api";
+import { failureOf, report, request, type Failure } from "./api";
 import { blocks, sizeImages } from "./blocks";
 import { h } from "./dom";
 import { live, picture } from "./media";
@@ -33,7 +33,9 @@ export class Slides {
       this.id = present.id;
     }
     for (const index of Array.from(this.slides.keys())) if (Math.abs(index - present.index) > 2) this.slides.delete(index);
-    void this.load(present, present.index).then(() => (present.index + 1 < present.count ? this.load(present, present.index + 1) : undefined));
+    this.load(present, present.index)
+      .then(() => (present.index + 1 < present.count ? this.load(present, present.index + 1) : undefined))
+      .catch(report);
   }
   private async load(present: Present, index: number) {
     if (this.loading.has(index)) return;
@@ -47,7 +49,7 @@ export class Slides {
       if (answer.data.type === "picture") live(() => picture(answer.data.imageUrl, window.innerWidth));
       this.changed();
     } catch (error) {
-      if (this.id === present.id) this.failed(error as Failure);
+      if (this.id === present.id) this.failed(failureOf(error));
     } finally {
       this.loading.delete(index);
     }

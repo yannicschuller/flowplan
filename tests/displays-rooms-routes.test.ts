@@ -5,6 +5,7 @@
 // check-in, a private booking – and the end of it when the display is
 // removed. Nothing here calls a library function of either part.
 import { inRequestScope } from "./helpers/next-request";
+import type { JsonMembers } from "../modules/shared/json-value";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -18,17 +19,16 @@ process.env.APP_URL = "http://localhost:3000";
 process.env.FLOWPLAN_SECURITY_LOG = "off";
 const { id, run } = await import("../modules/platform/db");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const route = (await import("../app/api/[...path]/route")) as unknown as Record<string, (req: Request, ctx: unknown) => Promise<Response>>;
+const route = await import("../app/api/[...path]/route");
 
 const ORIGIN = "http://localhost:3000";
 const ZONE = "Europe/Berlin";
-type Answer = { status: number; headers: Headers; body: Record<string, any> };
-async function send(path: string, headers: Record<string, string>, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<Answer> {
+async function send(path: string, headers: Record<string, string>, body?: JsonMembers) {
   const url = new URL(`/api/${path}`, ORIGIN);
-  const req = Object.assign(new Request(url, { method, headers: { "Accept-Language": "en", "Content-Type": "application/json", "X-Forwarded-For": "203.0.113.9", ...headers }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) }), { nextUrl: url });
-  const { value } = await inRequestScope(req, () => route[method](req, { params: Promise.resolve({ path: url.pathname.split("/").slice(2) }) }));
-  const text = await value.text();
-  return { status: value.status, headers: value.headers, body: text ? JSON.parse(text) : {} };
+  const req = Object.assign(new Request(url, { method: body ? "POST" : "GET", headers: { "Accept-Language": "en", "Content-Type": "application/json", "X-Forwarded-For": "203.0.113.9", ...headers }, ...(body && { body: JSON.stringify(body) }) }), { nextUrl: url });
+  const { value } = await inRequestScope(req, () => route[body ? "POST" : "GET"](req, { params: Promise.resolve({ path: url.pathname.split("/").slice(2) }) }));
+  const answer = JSON.parse((await value.text()) || "{}");
+  return { status: value.status, headers: value.headers, body: answer };
 }
 async function person(name: string, groups: string[] = []) {
   const uid = id(),
@@ -36,18 +36,18 @@ async function person(name: string, groups: string[] = []) {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(cookie).digest("hex"), uid, JSON.stringify(groups), Date.now() + 3_600_000);
   const headers = { cookie: `flowplan_session=${cookie}`, origin: ORIGIN };
-  const ok = async (path: string, body?: unknown) => {
+  const ok = async (path: string, body?: JsonMembers) => {
     const answer = await send(path, headers, body);
     assert.equal(answer.status, 200, `${path}: ${JSON.stringify(answer.body).slice(0, 300)}`);
     return answer.body;
   };
-  return { uid, headers, ok, act: (body: object) => ok("command", body) };
+  return { uid, headers, ok, act: (body: JsonMembers) => ok("command", body) };
 }
 const anna = await person("Anna", ["flowplan-admins"]);
 const ben = await person("Ben");
 const wid = await createWorkspace(anna.uid, "Office");
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.uid, "editor");
-const sid = (await anna.ok(`bootstrap?workspace=${wid}`)).spaces[0].id as string;
+const sid: string = (await anna.ok(`bootstrap?workspace=${wid}`)).spaces[0].id;
 await anna.act({ action: "workspace.modules", workspaceId: wid, turnOn: ["scheduling"] });
 const local = (ms: number) => Temporal.Instant.fromEpochMilliseconds(ms).toZonedDateTimeISO(ZONE).toPlainDateTime().toString({ smallestUnit: "minute" });
 const MIN = 60_000;
@@ -59,11 +59,11 @@ test("from the code on the screen to the booking at the door, and its end", asyn
   const page = (await anna.act({ action: "page.create", workspaceId: wid, spaceId: sid, title: "House rules", kind: "document" })).id;
   const wifi = { title: "Guest Wi-Fi", text: "Network: Guests", qr: "WIFI:T:WPA;S:Guests;P:example;;" };
   const created = await anna.ok("rooms/admin", { action: "create", room: { name: "Alster", capacity: 8, equipment: ["screen"], timeZone: ZONE, checkin: true, guestQr: [wifi] } });
-  const roomId = created.rooms[0].id as string;
+  const roomId: string = created.rooms[0].id;
   // Longer than a display's code holds, in bytes: refused.
   assert.equal((await send("rooms/admin", anna.headers, { action: "create", room: { name: "Elbe", capacity: 4, timeZone: ZONE, guestQr: [{ ...wifi, qr: "ü".repeat(107) }] } })).status, 400);
   // Members choose the room without learning its codes, and may not administer.
-  assert.deepEqual((await ben.ok(`rooms?workspace=${wid}`)).rooms.map((r: object) => Object.keys(r).sort()), [["building", "capacity", "checkinMin", "equipment", "external", "floor", "id", "name"]]);
+  assert.deepEqual((await ben.ok(`rooms?workspace=${wid}`)).rooms.map((r: JsonMembers) => Object.keys(r).sort()), [["building", "capacity", "checkinMin", "equipment", "external", "floor", "id", "name"]]);
   assert.equal((await send("rooms/admin", ben.headers)).status, 403);
 
   // Pairing: off, on, a code, an administrator.
@@ -72,7 +72,7 @@ test("from the code on the screen to the booking at the door, and its end", asyn
   await anna.act({ action: "admin.settings", settings: { displays: true } });
   const asked = (await send("display/pair", {}, device)).body;
   assert.equal((await send("admin/displays", ben.headers, { action: "pair", code: asked.code, name: "Alster", kind: "room", workspaceId: wid, roomId, zone: ZONE })).status, 403);
-  const display = (await anna.ok("admin/displays", { action: "pair", code: asked.code, name: "Alster", kind: "room", workspaceId: wid, roomId, zone: ZONE })).paired as string;
+  const display: string = (await anna.ok("admin/displays", { action: "pair", code: asked.code, name: "Alster", kind: "room", workspaceId: wid, roomId, zone: ZONE })).paired;
   const { token } = (await send("display/pair/poll", {}, { pairId: asked.pairId, secret: asked.secret })).body;
   const tv = { Authorization: `Bearer ${token}` };
   // The token opens nothing else.
@@ -105,7 +105,7 @@ test("from the code on the screen to the booking at the door, and its end", asyn
   assert.deepEqual((await send(`display/content/${planItem.id}`, tv)).body.body.rooms.map((r: { name: string; status: string }) => [r.name, r.status]), [["Alster", "free"]]);
 
   // Book at the door; somebody is faster the second time.
-  const act = async (action: string, body: object, headers = tv) => await send(`display/room/${action}`, { ...headers, "Idempotency-Key": randomUUID() }, body);
+  const act = async (action: string, body: JsonMembers, headers = tv) => await send(`display/room/${action}`, { ...headers, "Idempotency-Key": randomUUID() }, body);
   const booked = await act("book", { minutes: 15 });
   assert.deepEqual([booked.status, booked.body.state.room.status, booked.body.state.room.current.private, booked.body.state.room.current.checkin.done], [200, "busy", true, true]);
   const conflict = await act("book", { minutes: 15 });

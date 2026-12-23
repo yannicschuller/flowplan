@@ -23,7 +23,7 @@ import { tr, PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { blockText, byteLength, clampFrameHeight, createNonce, decodeBlockData, encodeBlockData, trustedSource } from "@/modules/shared/plugin-protocol";
 import { applyStatePatch, flowletPermissionError, openableUrl, parseFlowletMessage } from "@/modules/flowlets/flowlet-protocol";
-import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type FlowletSurface, type RecordQuery } from "@/modules/shared/flowlet-manifest";
+import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type FlowletSurface, type RecordQuery, type recordValuesSchema } from "@/modules/shared/flowlet-manifest";
 import { FLOWLET_TOKENS } from "@/modules/flowlets/flowlet-sdk";
 import { guessProperties } from "@/modules/shared/flowlet-fields";
 import { joinFlowletLive } from "./flowlet-live";
@@ -62,7 +62,7 @@ export type FlowletMount = {
   block?: () => string | null | undefined;
   // A database view (surface "database"): this data source is always the
   // view itself; `state` is what the reader searches and filters by.
-  viewSource?: { source: string; state: () => Record<string, unknown> };
+  viewSource?: { source: string; state: () => FlowletViewState };
   // The page asks for a fresh list of plugins (after an approval).
   reload?: () => void;
   // The version the block is pinned to and loads (`plugin` is that one);
@@ -74,11 +74,13 @@ export type FlowletMount = {
   // The editor's preview of a draft (modules/flowlets/ui/flowlet-preview.ts).
   preview?: FlowletPreview;
 };
+// What the reader searches and filters a database view by (flowlets.ts viewStateSchema).
+export type FlowletViewState = { search?: string; searchIn?: string; filters?: object };
 // Answers a draft's requests instead of the server: records from samples or
 // a database the author bound, and the reader and page as an example.
 export type FlowletPreview = {
-  records: (op: "query" | "update" | "create", source: string, extra: { query?: RecordQuery; recordId?: string; values?: unknown }, binding: Bindings[string] | undefined) => Promise<object>;
-  context: () => Record<string, unknown>;
+  records: (op: "query" | "update" | "create", source: string, extra: { query?: RecordQuery; recordId?: string; values?: z.infer<typeof recordValuesSchema> }, binding: Bindings[string] | undefined) => Promise<object>;
+  context: () => { page?: { id: string; title: string }; user?: { id: string; name: string } };
   opened: () => void;
 };
 // The only messages a preview answers – any other, a later one of the
@@ -458,7 +460,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
   };
 
   // ---- The frame ----
-  const records = async (op: "query" | "update" | "create", source: string, extra: { query?: RecordQuery; recordId?: string; values?: unknown }) => {
+  const records = async (op: "query" | "update" | "create", source: string, extra: { query?: RecordQuery; recordId?: string; values?: z.infer<typeof recordValuesSchema> }) => {
     if (options.preview) {
       const result = await options.preview.records(op, source, extra, bindings[source]);
       if (op !== "query") previewChanged();

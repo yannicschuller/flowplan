@@ -9,6 +9,7 @@ import { useState } from "react";
 import { ArrowsClockwise, LinkBreak } from "@phosphor-icons/react";
 import type { AdminRoom, AdminRoomCalendar } from "@/modules/rooms/types";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import type { JsonMembers } from "@/modules/shared/json-value";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { formatMoment, formatWhen } from "@/modules/ui/ui/meeting-format";
@@ -72,7 +73,7 @@ export function RoomCalendarDialog({ room, onChange, onClose }: { room: AdminRoo
   );
 }
 
-const post = async (body: Record<string, unknown>) => (await api<{ rooms: AdminRoom[] }>("/api/rooms/calendar", body)).rooms;
+const post = async (body: JsonMembers) => (await api<{ rooms: AdminRoom[] }>("/api/rooms/calendar", body)).rooms;
 const DetailsToggle = ({ checked, onChange, disabled }: { checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) => {
   const t = useT();
   return (
@@ -101,7 +102,7 @@ const WritesToggle = ({ checked, onChange, disabled }: { checked: boolean; onCha
 function Connected({ room, calendar, onChange, onAgain, onClose }: { room: AdminRoom; calendar: AdminRoomCalendar; onChange: (rooms: AdminRoom[]) => void; onAgain: () => void; onClose: () => void }) {
   const t = useT();
   const [status, run] = useSaveState();
-  const send = (body: Record<string, unknown>) => run(async () => onChange(await post({ room: room.id, ...body })));
+  const send = (body: JsonMembers) => run(async () => onChange(await post({ room: room.id, ...body })));
   const saving = status.state === "saving";
   const note = calendarNote(t, calendar);
   return (
@@ -118,7 +119,7 @@ function Connected({ room, calendar, onChange, onAgain, onClose }: { room: Admin
             </p>
           )}
           <div className="room-calendar-actions">
-            <button type="button" className="button compact" disabled={saving} onClick={() => void send({ action: "read" })}>
+            <button type="button" className="button compact" disabled={saving} onClick={() => send({ action: "read" })}>
               <ArrowsClockwise size={16} aria-hidden /> {t("Jetzt lesen", "Read now")}
             </button>
             <button type="button" className="button compact" disabled={saving} onClick={onAgain}>
@@ -137,15 +138,15 @@ function Connected({ room, calendar, onChange, onAgain, onClose }: { room: Admin
                     t("Kalender trennen", "Disconnect calendar"),
                   )
                 )
-                  void send({ action: "disconnect" });
+                  await send({ action: "disconnect" });
               }}
             >
               <LinkBreak size={16} aria-hidden /> {t("Trennen", "Disconnect")}
             </button>
           </div>
         </SettingsBlock>
-        {calendar.kind === "caldav" && <WritesToggle checked={calendar.writes} disabled={saving} onChange={(writes) => void send({ action: "update", writes, showDetails: calendar.showDetails })} />}
-        <DetailsToggle checked={calendar.showDetails} disabled={saving} onChange={(showDetails) => void send({ action: "update", writes: calendar.writes, showDetails })} />
+        {calendar.kind === "caldav" && <WritesToggle checked={calendar.writes} disabled={saving} onChange={(writes) => send({ action: "update", writes, showDetails: calendar.showDetails })} />}
+        <DetailsToggle checked={calendar.showDetails} disabled={saving} onChange={(showDetails) => send({ action: "update", writes: calendar.writes, showDetails })} />
       </SettingsGroup>
       {calendar.conflicts.length > 0 && (
         <SettingsGroup title={t("Doppelt vergeben", "Given out twice")} labelled>
@@ -189,7 +190,7 @@ function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => 
   const valid = account.url.trim() && (kind === "ics" || (account.username.trim() && account.password)) && (search || kind === "ics" || chosen);
   const saving = status.state === "saving";
   const submit = () =>
-    void run(async () => {
+    run(async () => {
       if (search) {
         const { calendars } = await api<{ calendars: Found[] }>("/api/rooms/calendar", { action: "test", kind, ...account });
         setFound(calendars);
@@ -202,9 +203,9 @@ function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => 
     <form
       method="post"
       action="/api/auth/no-script"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        if (valid && !saving) submit();
+        if (valid && !saving) await submit();
       }}
     >
       <SettingsGroup title={t("Kalender", "Calendar")}>
@@ -226,7 +227,7 @@ function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => 
               { value: "ics", title: t("iCal-Link", "iCal link") },
             ]}
             onPick={(value) => {
-              setKind(value as "caldav" | "ics");
+              setKind(value);
               setFound(null);
             }}
           />

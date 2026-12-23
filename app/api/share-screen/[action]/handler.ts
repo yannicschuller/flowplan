@@ -6,8 +6,7 @@ import { readTextLimited } from "@/modules/platform/request-body";
 import { serverError } from "@/modules/platform/request-context";
 import { aliveShare, openShare, startShare, stopShare } from "@/modules/displays/share";
 import { DisplayError } from "@/modules/displays/store";
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+import type { JsonValue } from "@/modules/shared/json-value";
 
 // The page a laptop shares its screen from (#1477, /share-screen/<code>,
 // modules/displays/share.ts): no account; the code on the display opens it, then
@@ -17,20 +16,20 @@ export const dynamic = "force-dynamic";
 //   alive  { ticket, room }  → { ok, room, media? }   every 5 s
 //   stop   { ticket }
 const noStore = { "Cache-Control": "no-store" };
-function failure(e: unknown) {
-  const invalid = e instanceof z.ZodError || e instanceof SyntaxError;
-  if (!(e instanceof HttpError) && !invalid) console.error(e);
-  const status = e instanceof HttpError ? e.status : invalid ? 400 : serverError(e);
-  const error = e instanceof HttpError ? e.message : invalid ? "Ungültige Eingabe." : "Aktion fehlgeschlagen.";
-  const known = e instanceof DisplayError ? e : null;
-  return Response.json({ error, ...(known ? { code: known.code } : {}) }, { status, headers: { ...noStore, ...(known?.retryAfter ? { "Retry-After": String(known.retryAfter) } : {}) } });
+function failure(cause: unknown) {
+  const invalid = cause instanceof z.ZodError || cause instanceof SyntaxError;
+  if (!(cause instanceof HttpError) && !invalid) console.error(cause);
+  const status = cause instanceof HttpError ? cause.status : invalid ? 400 : serverError(cause);
+  const error = cause instanceof HttpError ? cause.message : invalid ? "Ungültige Eingabe." : "Aktion fehlgeschlagen.";
+  const known = cause instanceof DisplayError ? cause : null;
+  return Response.json({ error, ...(known && { code: known.code }) }, { status, headers: { ...noStore, ...(!!known?.retryAfter && { "Retry-After": String(known.retryAfter) }) } });
 }
 
 export const POST = withRequestLocale(async (req: Request, { params }: { params: Promise<{ action: string }> }) => {
   try {
     await checkOrigin(req);
     const { action } = await params;
-    const body = JSON.parse((await readTextLimited(req, 4_000)) || "{}") as unknown;
+    const body: JsonValue = JSON.parse((await readTextLimited(req, 4_000)) || "{}");
     if (action === "open") return Response.json(await openShare(req.headers, body), { headers: noStore });
     if (action === "start") return Response.json(await startShare(body), { headers: noStore });
     if (action === "alive") return Response.json(await aliveShare(body), { headers: noStore });

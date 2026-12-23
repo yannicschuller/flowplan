@@ -12,7 +12,8 @@ import { Temporal, validZone } from "@/modules/shared/date-values";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import type { Locale } from "@/modules/i18n/i18n";
 import { joinUrl, stripHtml } from "@/modules/shared/meeting-links";
-import type { Field } from "@/modules/shared/types";
+import type { JsonValue } from "@/modules/shared/json-value";
+import type { Field, Row } from "@/modules/shared/types";
 import { moduleOffIn } from "@/modules/feature-modules/workspace-modules";
 import { shownDetails } from "./privacy";
 import { HOLDS, MINUTE, ROOM_TEXTS, RoomError, checkinBy, equipmentOf, guestQrOf, heldSlots, lockRoom, roomChanged, roomRow, type BookingRow, type RoomRow, type SlotRow } from "./store";
@@ -37,7 +38,8 @@ function endOfDay(now: number, zone: string) {
     .startOfDay()
     .add({ days: 1 }).epochMilliseconds;
 }
-function status(held: SlotRow[], now: number, zone: string): { status: RoomStatus; until: number | null; current: SlotRow | null; next: SlotRow | null } {
+type RoomMoment = { status: RoomStatus; until: number | null; current: SlotRow | null; next: SlotRow | null };
+function status(held: SlotRow[], now: number, zone: string): RoomMoment {
   const current = held.find((s) => s.start_ms <= now) ?? null;
   const next = held.find((s) => s.start_ms > now) ?? null;
   if (!current) return { status: "free", until: next && next.start_ms < endOfDay(now, zone) ? next.start_ms : null, current, next };
@@ -62,8 +64,9 @@ async function joinOf(b: BookingRow): Promise<RoomBooking["join"]> {
     b.row_id,
   );
   if (!r) return null;
-  const cells = JSON.parse(r.cells) as Record<string, unknown>;
-  const texts = (JSON.parse(r.fields) as Field[]).filter((f) => f.type === "url" || f.type === "text").map((f) => cellText(cells[f.id]));
+  const cells: Row["cells"] = JSON.parse(r.cells);
+  const fields: Field[] = JSON.parse(r.fields);
+  const texts = fields.filter((f) => f.type === "url" || f.type === "text").map((f) => cellText(cells[f.id]));
   return joinUrl([...texts, r.content ? stripHtml(r.content) : "", r.html ? stripHtml(r.html) : ""]) ? { kind: "external", available: false } : null;
 }
 
@@ -78,7 +81,7 @@ async function view(room: RoomRow, s: SlotRow, now: number, next: SlotRow | null
     start: s.start_ms,
     end: s.end_ms,
     private: !shown,
-    ...(shown ?? {}),
+    ...shown,
     checkin: s.checkin_until === null ? null : { required: true, done: s.checkin_at !== null, by: s.checkin_until },
     join: b ? await joinOf(b) : null,
     // A time of the external calendar is changed there.
@@ -123,7 +126,7 @@ export async function roomPlan(roomIds: string[], now: number, lang: Locale = "d
     const s = status(await upcoming(id, now), now, room.time_zone);
     const booking = s.current && (await one<BookingRow>("SELECT * FROM room_bookings WHERE id=?", s.current.booking_id));
     const shown = booking && (await shownDetails(booking, lang, s.current));
-    out.push({ id, name: room.name, capacity: room.capacity, status: s.status, statusUntil: s.until, ...(shown ? { label: shown.title } : {}) });
+    out.push({ id, name: room.name, capacity: room.capacity, status: s.status, statusUntil: s.until, ...(!!shown && { label: shown.title }) });
   }
   return out;
 }
@@ -133,12 +136,13 @@ export async function roomPlan(roomIds: string[], now: number, lang: Locale = "d
 const bookBody = z.object({ minutes: z.number().int() });
 const bookingBody = z.object({ booking: z.string().min(1).max(100) });
 const extendBody = bookingBody.extend({ minutes: z.number().int() });
+type BookingAction = { booking: string; minutes?: number };
 const conflict = () => new RoomError(409, ROOM_TEXTS.taken, "conflict");
 const notNow = () => new RoomError(409, ROOM_TEXTS.notNow, "not_now");
 const notAllowed = () => new RoomError(403, ROOM_TEXTS.notAllowed, "not_allowed");
 
 export type RoomAction = "book" | "checkin" | "extend" | "end";
-export async function roomAction(roomId: string, action: RoomAction, body: unknown, by: { displayId: string; displayName: string }, now: number): Promise<void> {
+export async function roomAction(roomId: string, action: RoomAction, body: JsonValue, by: { displayId: string; displayName: string }, now: number): Promise<void> {
   await transaction(async () => {
     await lockRoom(roomId);
     const room = await roomRow(roomId);
@@ -148,7 +152,7 @@ export async function roomAction(roomId: string, action: RoomAction, body: unkno
     for (const b of await all<BookingRow>("SELECT * FROM room_bookings WHERE room_id=? AND stale=1 ORDER BY id LIMIT 200", roomId)) await syncBooking(b, now, { tell: true });
     if (action === "book") {
       const { minutes } = bookBody.parse(body);
-      if (!(SPONTANEOUS_MINUTES as readonly number[]).includes(minutes)) throw new HttpError(400, "Ungültige Eingabe.");
+      if (!SPONTANEOUS_MINUTES.some((m) => m === minutes)) throw new HttpError(400, "Ungültige Eingabe.");
       if (minutes > room.spontaneous_max) throw notAllowed();
       // To the full minute, as the display shows it.
       const end = Math.floor(now / MINUTE) * MINUTE + minutes * MINUTE;
@@ -171,7 +175,7 @@ export async function roomAction(roomId: string, action: RoomAction, body: unkno
       await readSoon(roomId, now);
       return roomChanged(roomId);
     }
-    const input = (action === "extend" ? extendBody : bookingBody).parse(body) as { booking: string; minutes?: number };
+    const input: BookingAction = (action === "extend" ? extendBody : bookingBody).parse(body);
     const found = await one<SlotRow>(`SELECT * FROM room_slots WHERE id=? AND room_id=? AND end_ms>? AND ${HOLDS}`, input.booking, roomId, now, now);
     // Over, given back or moved meanwhile.
     if (!found) throw notNow();
@@ -190,7 +194,7 @@ export async function roomAction(roomId: string, action: RoomAction, body: unkno
       return roomChanged(roomId);
     }
     const minutes = input.minutes!;
-    if (!(EXTEND_MINUTES as readonly number[]).includes(minutes)) throw new HttpError(400, "Ungültige Eingabe.");
+    if (!EXTEND_MINUTES.some((m) => m === minutes)) throw new HttpError(400, "Ungültige Eingabe.");
     if (!spontaneousTotal(room, booking, slot, minutes)) throw notAllowed();
     const end = slot.end_ms + minutes * MINUTE;
     if ((await heldSlots(roomId, slot.end_ms, end, now, slot.booking_id)).length) throw conflict();

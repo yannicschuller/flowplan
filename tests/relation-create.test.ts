@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Field, Identity, Page, Row } from "../modules/shared/types";
 import { MAX_NEW_RELATION_TITLE, searchRelation } from "../modules/databases/relation-search";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-relation-create-"));
@@ -34,10 +35,11 @@ test("the typed text is offered unless a record is called exactly that", () => {
   assert.equal(search("x".repeat(MAX_NEW_RELATION_TITLE + 1)).create, undefined);
 });
 
-async function person(name: string) {
+const madeId = z.object({ id: z.string() });
+async function person(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
-  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const owner = await person("owner"),
   editor = await person("editor");
@@ -46,18 +48,23 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 const title: Field = { id: "title", name: "Name", type: "text" };
 async function database(name: string, fields: Field[]) {
-  const pid = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: name, kind: "database" })) as { id: string }).id;
+  const pid = madeId.parse(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: name, kind: "database" })).id;
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
   return pid;
 }
-const titles = async (pid: string) => (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", pid)).map((r) => JSON.parse(r.cells) as Record<string, unknown>);
+const titles = async (pid: string) => (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY position", pid)).map((r): Row["cells"] => JSON.parse(r.cells));
 
 const customers = await database("Customers", [title, { id: "state", name: "State", type: "select", options: ["New", "Old"], required: true }]);
 const orders = await database("Orders", [title]);
 const relation = (relationPage: string, fieldId = "customer"): Field => ({ id: fieldId, name: fieldId, type: "relation", relationPage });
 const relate = (...targets: string[]) =>
   run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify([title, ...targets.map((t, i) => relation(t, `r${i}`))]), orders);
-const offered = async (user: Identity) => ((await pageData(user, orders, { presence: false })) as unknown as { relatedCreate: string[] }).relatedCreate;
+async function ordersData(user: Identity) {
+  const data = await pageData(user, orders, { presence: false });
+  assert.ok("relatedCreate" in data);
+  return data;
+}
+const offered = async (user: Identity) => (await ordersData(user)).relatedCreate;
 
 test("only databases the person may create a record in are offered", async () => {
   await relate(customers, customers, orders);
@@ -72,7 +79,7 @@ test("only databases the person may create a record in are offered", async () =>
   // A token that only reads.
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", orders))!;
   assert.deepEqual(await creatableRelations(owner, page, [relation(customers)]), [customers]);
-  assert.deepEqual(await creatableRelations({ ...owner, apiScope: "read" } as Identity, page, [relation(customers)]), []);
+  assert.deepEqual(await creatableRelations({ ...owner, apiScope: "read" }, page, [relation(customers)]), []);
 
   // Locked.
   await run("UPDATE pages SET locked=1 WHERE id=?", customers);
@@ -95,12 +102,12 @@ test("one record however often it is asked for, with the database's defaults", a
   await relate(customers);
   const rowId = id();
   const create = { action: "row.create", pageId: customers, rowId, cells: { title: "Example Foundation" }, timeZone: "Europe/Berlin" };
-  assert.equal(((await command(editor, create)) as { id: string }).id, rowId);
-  assert.equal(((await command(editor, create)) as { id: string }).id, rowId);
+  assert.equal(madeId.parse(await command(editor, create)).id, rowId);
+  assert.equal(madeId.parse(await command(editor, create)).id, rowId);
   // The required status takes its first option, as with "+ New".
   assert.deepEqual(await titles(customers), [{ title: "Example Foundation", state: "New" }]);
-  const order = ((await command(editor, { action: "row.create", pageId: orders, cells: { title: "Order", r0: [rowId] } })) as { id: string }).id;
-  const data = (await pageData(editor, orders, { presence: false })) as unknown as { rows: Row[]; related: Record<string, Row[]> };
+  const order = madeId.parse(await command(editor, { action: "row.create", pageId: orders, cells: { title: "Order", r0: [rowId] } })).id;
+  const data = await ordersData(editor);
   assert.deepEqual(data.rows.find((r) => r.id === order)?.cells.r0, [rowId]);
   assert.equal(data.related[customers][0].cells.title, "Example Foundation");
 });

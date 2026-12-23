@@ -5,12 +5,16 @@
 // or switched-off Flowlet, viewers, guests, read tokens, the demo, hidden
 // properties and records, encrypted spaces, another workspace, values the
 // manifest does not declare, too many events – and no endless loop.
+import { z } from "zod";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { ActionInput } from "../modules/flowlets/flowlet-actions";
 import type { Field, Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { mcpClient, type McpArguments } from "./helpers/mcp-response";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-flowlet-actions-"));
 process.env.APP_URL = "https://flow.example.org";
@@ -26,7 +30,7 @@ const { exportWorkflow } = await import("../modules/workflows/portable");
 const S = await import("./helpers/workflow-setup");
 const { act, owner, editor, viewer, guest, node, chain, workflow, runsOf, stepsOf, outputOf, manual, makeDatabase, cells, wid, space } = S;
 
-async function fails(fn: () => unknown, status: number, message?: RegExp) {
+async function fails<T>(fn: () => T, status: number, message?: RegExp) {
   await assert.rejects(
     async () => fn(),
     (e: { status?: number; name?: string; message?: string }) => (e.status === status || (status === 400 && e.name === "ZodError")) && (!message || message.test(e.message || "")),
@@ -50,9 +54,12 @@ const manifest = {
     ordered: { name: "Ordered", values: { title: { name: "Title", type: "text", required: true }, n: { name: "Count", type: "number" }, who: { name: "Who", type: "person" }, record: { name: "Record", type: "text" } } },
   },
 };
-const bundle = async (patch: Record<string, unknown> = {}) =>
+type Patch = z.core.$loose["in"];
+const bundle = async (patch: Patch = {}) =>
   await writeZip(new Map([["flowplan-plugin.json", Buffer.from(JSON.stringify({ ...manifest, ...patch }))], ["index.html", Buffer.from("<!doctype html>")]]));
-const upload = async (patch: Record<string, unknown> = {}, workspaceId = wid) => (await flowlets.uploadFlowlet(owner, { workspaceId, zip: await bundle(patch) })) as { id: string; hash: string };
+const uploaded = z.object({ id: z.string(), hash: z.string() });
+const actionStep = z.object({ nodes: z.array(z.looseObject({ type: z.string(), config: z.record(z.string(), z.unknown()) })) });
+const upload = async (patch: Patch = {}, workspaceId = wid) => uploaded.parse(await flowlets.uploadFlowlet(owner, { workspaceId, zip: await bundle(patch) }));
 const approve = async (f: { id: string; hash: string }) => await flowlets.approveFlowlet(owner, { pluginId: f.id, hash: f.hash, workspaceId: wid });
 
 const fields: Field[] = [
@@ -63,16 +70,14 @@ const fields: Field[] = [
   { id: "secret", name: "Secret", type: "text", access: { read: "owners", write: "owners" } },
 ];
 const db = await makeDatabase("Bestellungen", fields);
-const doc = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Seite" })).id as string;
+const doc = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Seite" })).id;
 const flowlet = await upload();
 const properties = { title: "title", status: "status", n: "n", owner: "owner", secret: "secret" };
 const binding = { database: db, properties };
 const base = { workspaceId: wid, flowletId: flowlet.id, binding };
-const add = async (who: Identity = editor, more: Record<string, unknown> = {}) => await runFlowletAction(who, { ...base, action: "add", inputs: { title: "Papier", n: 3 }, ...more });
-const newRow = async (c: Record<string, unknown>, who = owner) => ((await act({ action: "row.create", pageId: db, cells: c }, who)) as { id: string }).id;
+const add = async (who: Identity = editor, more: Partial<ActionInput> = {}) => await runFlowletAction(who, { ...base, action: "add", inputs: { title: "Papier", n: 3 }, ...more });
+const newRow = async (c: Patch, who = owner) => createdResult(await act({ action: "row.create", pageId: db, cells: c }, who)).id;
 const count = async () => (await one<{ n: number }>("SELECT count(*) n FROM rows WHERE page_id=?", db))!.n;
-
-type Exported = { nodes: { type: string; config: Record<string, unknown> }[] };
 
 test("nothing runs before the grants are approved", async () => {
   await fails(() => add(), 403, /Freigabe/);
@@ -113,9 +118,9 @@ test("only with the person's own rights: viewer, guest, stranger, read token, de
   const before = await count();
   await fails(() => add(viewer), 403);
   await fails(() => add(guest), 403);
-  await fails(() => add({ ...editor, apiScope: "read" } as Identity), 403, /nur lesen/);
-  await fails(() => add({ ...editor, apiScope: "clipper" } as Identity), 403);
-  await fails(() => add({ ...editor, demo: true } as Identity), 403, /Demo/);
+  await fails(() => add({ ...editor, apiScope: "read" }), 403, /nur lesen/);
+  await fails(() => add({ ...editor, apiScope: "clipper" }), 403);
+  await fails(() => add({ ...editor, demo: true }), 403, /Demo/);
   const stranger = await S.user("stranger");
   await assert.rejects(() => add(stranger));
   await assert.rejects(() => flowletPowers(stranger, wid));
@@ -141,7 +146,7 @@ test("another workspace, a blocked, switched-off or withdrawn Flowlet, an encryp
   await fails(() => runFlowletAction(owner, { ...base, flowletId: foreign.id, action: "add", inputs: { title: "x" } }), 404);
   await fails(() => runFlowletAction(owner, { ...base, workspaceId: other, action: "add", inputs: { title: "x" } }), 404);
   const otherSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", other))!.id;
-  const otherDb = (await act({ action: "page.create", workspaceId: other, spaceId: otherSpace, kind: "database", title: "Fremde DB" })).id as string;
+  const otherDb = createdResult(await act({ action: "page.create", workspaceId: other, spaceId: otherSpace, kind: "database", title: "Fremde DB" })).id;
   await fails(() => add(owner, { binding: { database: otherDb, properties } }), 404);
   for (const [off, on] of [["blocked=1", "blocked=0"], ["enabled=0", "enabled=1"]]) {
     await run(`UPDATE plugins SET ${off} WHERE id=?`, flowlet.id);
@@ -176,7 +181,7 @@ test("the grant of the action's kind is needed, not only an approval", async () 
 
 // ---- Workflow step ----
 
-const step = (config: Record<string, unknown>) => node("action.flowlet.run", { flowlet: flowlet.id, database: db, properties, ...config }, "Aktion");
+const step = (config: Patch) => node("action.flowlet.run", { flowlet: flowlet.id, database: db, properties, ...config }, "Aktion");
 const last = async (pageId: string) => (await runsOf(pageId)).at(-1)!;
 
 test("the workflow step runs an action as the workflow's person; a dry run writes nothing", async () => {
@@ -237,25 +242,25 @@ test("a workflow file names its Flowlet; imported elsewhere it is left to choose
   const { pageId } = await workflow("Datei", chain(t, step({ action: "add", inputs: { title: "x" } })), owner, false);
   const file = await exportWorkflow(owner, pageId);
   assert.deepEqual(file.references[flowlet.id], { kind: "flowlet", title: "Bestellungen" });
-  const target = (await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Kopie" })).id as string;
+  const target = createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: "Kopie" })).id;
   await act({ action: "workflow.import", pageId: target, data: file });
-  const copy = ((await exportWorkflow(owner, target)).graph as Exported).nodes.find((n) => n.type === "action.flowlet.run")!;
+  const copy = actionStep.parse((await exportWorkflow(owner, target)).graph).nodes.find((n) => n.type === "action.flowlet.run")!;
   assert.equal(copy.config.flowlet, flowlet.id);
   assert.deepEqual(copy.config.properties, properties);
   const other = await createWorkspace(owner.id, "Import");
   const otherSpace = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", other))!.id;
-  const away = (await act({ action: "page.create", workspaceId: other, spaceId: otherSpace, kind: "workflow", title: "Fremd" })).id as string;
+  const away = createdResult(await act({ action: "page.create", workspaceId: other, spaceId: otherSpace, kind: "workflow", title: "Fremd" })).id;
   const result = await act({ action: "workflow.import", pageId: away, data: file });
   assert.ok(result.unresolved.some((u: { kind: string }) => u.kind === "flowlet"));
-  const moved = ((await exportWorkflow(owner, away)).graph as Exported).nodes.find((n) => n.type === "action.flowlet.run")!;
+  const moved = actionStep.parse((await exportWorkflow(owner, away)).graph).nodes.find((n) => n.type === "action.flowlet.run")!;
   assert.ok(!moved.config.flowlet);
 });
 
 // ---- Events ----
 
-const emit = async (values: Record<string, unknown> = { title: "Papier" }, who: Identity = editor, more: Record<string, unknown> = { pageId: doc }) => await emitFlowletEvent(who, { pluginId: flowlet.id, event: "ordered", values, ...more });
+const emit = async (values: Patch = { title: "Papier" }, who: Identity = editor, more: Patch = { pageId: doc }) => await emitFlowletEvent(who, { pluginId: flowlet.id, event: "ordered", values, ...more });
 // The minute's budget of the tests before does not count here.
-const freshPage = async () => (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Frisch" })).id as string;
+const freshPage = async () => createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Frisch" })).id;
 
 test("an event starts the workflows that wait for it, with its values as data from outside", async () => {
   const pageId = await freshPage();
@@ -294,7 +299,7 @@ test("events: only declared ones and values, only where the person may edit", as
   await fails(() => emit({ title: "x" }, viewer, at), 403);
   await fails(() => emit({ title: "x" }, viewer, { workspaceId: wid }), 403);
   await fails(() => emit({ title: "x" }, guest, at), 403);
-  await fails(() => emit({ title: "x" }, { ...editor, demo: true } as Identity, at), 403);
+  await fails(() => emit({ title: "x" }, { ...editor, demo: true }, at), 403);
   await assert.rejects(() => emit({ title: "x" }, editor, { pageId: id() }));
   await assert.rejects(() => emit({ title: "x" }, editor, {}));
   const other = await createWorkspace(editor.id, "Eigene");
@@ -334,22 +339,22 @@ test("no endless loop: the record an event's workflow writes does not start it a
 // ---- MCP ----
 
 test("MCP: lists the actions and runs one with a write token only", async () => {
-  const mcp = async (user: Identity, name: string, args: Record<string, unknown>) =>
-    (await handleMcpMessage(user, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } })) as { result?: { isError?: boolean; content: { text: string }[] }; error?: unknown };
-  const reader = { ...editor, apiScope: "read" } as Identity,
-    writer = { ...editor, apiScope: "write" } as Identity;
+  const client = mcpClient(handleMcpMessage);
+  const mcp = async (user: Identity, name: string, args: McpArguments) => (await client.call(user, name, args)).result;
+  const reader: Identity = { ...editor, apiScope: "read" },
+    writer: Identity = { ...editor, apiScope: "write" };
   const list = await mcp(reader, "list_flowlet_actions", { workspaceId: wid });
-  assert.match(list.result!.content[0].text, /Add order/);
+  assert.match(list.content[0].text, /Add order/);
   const args = { workspaceId: wid, flowletId: flowlet.id, action: "add", databaseId: db, properties, inputs: { title: "Über MCP" } };
   const before = await count();
-  assert.equal((await mcp(reader, "run_flowlet_action", args)).result!.isError, true);
-  assert.equal((await mcp({ ...viewer, apiScope: "write" } as Identity, "run_flowlet_action", args)).result!.isError, true);
-  assert.equal((await mcp({ ...guest, apiScope: "write" } as Identity, "run_flowlet_action", args)).result!.isError, true);
+  assert.equal((await mcp(reader, "run_flowlet_action", args)).isError, true);
+  assert.equal((await mcp({ ...viewer, apiScope: "write" }, "run_flowlet_action", args)).isError, true);
+  assert.equal((await mcp({ ...guest, apiScope: "write" }, "run_flowlet_action", args)).isError, true);
   assert.equal(await count(), before);
   const done = await mcp(writer, "run_flowlet_action", args);
-  assert.ok(!done.result!.isError, JSON.stringify(done));
+  assert.ok(!done.isError, JSON.stringify(done));
   assert.equal(await count(), before + 1);
   await run("UPDATE workspaces SET modules_off='[\"marketplace\"]' WHERE id=?", wid);
-  assert.equal((await mcp(writer, "run_flowlet_action", args)).result!.isError, true);
+  assert.equal((await mcp(writer, "run_flowlet_action", args)).isError, true);
   await run("UPDATE workspaces SET modules_off=NULL WHERE id=?", wid);
 });

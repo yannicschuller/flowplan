@@ -41,7 +41,7 @@ export function RoomState({ room, minutes, zone, name = true, onChanged }: { roo
         </p>
       )}
       {room.checkin && (
-        <button type="button" className="button compact" disabled={busy} onClick={() => void checkIn()}>
+        <button type="button" className="button compact" disabled={busy} onClick={checkIn}>
           {t(`Einchecken (bis ${formatTime(room.checkin.by, LOCALE_TAG)})`, `Check in (until ${formatTime(room.checkin.by, LOCALE_TAG)})`)}
         </button>
       )}

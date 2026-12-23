@@ -8,7 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as Y from "yjs";
 import type { Field, Identity, View } from "../modules/shared/types";
-import type { Block, DisplayItemType, RenderContext, RenderedContent, Tile } from "../modules/displays/types";
+import type { DisplayItemType, MediaWidth, RenderContext } from "../modules/displays/types";
+import type { JsonMembers } from "../modules/shared/json-value";
+import { createdResult } from "./helpers/created-result";
+import { rejectionStatus } from "./helpers/rejection";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-display-render-"));
 const { id, run, one, transaction, nowText } = await import("../modules/platform/db");
@@ -28,17 +31,18 @@ const sharp = (await sharpModule())!;
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${uid}@test.invalid`);
-  return { id: uid, name, email: `${uid}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${uid}@test.invalid`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const anna = await user("Anna Berg"),
   ben = await user("Ben Kurz"),
   zoe = await user("Zoe Fremd");
 const wid = await createWorkspace(anna.id, "Displays"),
-  team = (await bootstrap(anna, wid)).spaces.find((s: { visibility: string }) => s.visibility === "team")!.id as string;
+  team = (await bootstrap(anna, wid)).spaces.find((s: { visibility: string }) => s.visibility === "team")!.id;
 await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-const act = async (body: Record<string, unknown>, who = anna): Promise<any> => await command(who, body);
-const page = async (kind: string, title: string, more: Record<string, unknown> = {}, who = anna) =>
-  (await act({ action: "page.create", workspaceId: wid, spaceId: team, kind, title, ...more }, who)).id as string;
+const act = async (body: JsonMembers, who = anna) => await command(who, body);
+const page = async (kind: string, title: string, more: JsonMembers = {}, who = anna) =>
+  createdResult(await act({ action: "page.create", workspaceId: wid, spaceId: team, kind, title, ...more }, who)).id;
+const addRow = async (pageId: string, cells: JsonMembers) => createdResult(await act({ action: "row.create", pageId, cells })).id;
 async function write(pageId: string, html: string) {
   await run("INSERT INTO documents(page_id,html) VALUES(?,?) ON CONFLICT(page_id) DO UPDATE SET html=excluded.html", pageId, html);
 }
@@ -48,21 +52,24 @@ await run("INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id) VAL
 // Wednesday, 14:00 in Berlin.
 const NOW = Date.parse("2026-12-23T13:00:00Z");
 const ctx: RenderContext = { sharer: anna, workspaceId: wid, lang: "en", zone: "Europe/Berlin", hour12: false, now: NOW };
-const show = async (type: DisplayItemType, config: unknown, more: Partial<RenderContext> = {}) => await renderContent(type, config, { ...ctx, ...more });
-const shown = async <T extends DisplayItemType>(type: T, config: unknown, more: Partial<RenderContext> = {}) => {
-  const result = await show(type, config, more);
-  assert.equal(result.type, type);
-  return result as Extract<RenderedContent, { type: T }>;
-};
-const status = async (fn: () => Promise<unknown>) => {
+type Config = Parameters<typeof renderContent>[1];
+// A block, a tile or a content as the type it has to be.
+function ofType<U extends { type: string }, T extends U["type"]>(value: U | undefined, type: T): Extract<U, { type: T }> {
+  const matches = (candidate: U | undefined): candidate is Extract<U, { type: T }> => candidate?.type === type;
+  if (!matches(value)) throw new assert.AssertionError({ message: `${value?.type ?? "nothing"} instead of ${type}` });
+  return value;
+}
+const show = async (type: DisplayItemType, config: Config, more: Partial<RenderContext> = {}) => await renderContent(type, config, { ...ctx, ...more });
+const shown = async <T extends DisplayItemType>(type: T, config: Config, more: Partial<RenderContext> = {}) => ofType(await show(type, config, more), type);
+const status = async <T>(fn: () => Promise<T>) => {
   try {
     await fn();
     return 200;
   } catch (error) {
-    return (error as { status?: number }).status ?? String(error);
+    return rejectionStatus(error) ?? String(error);
   }
 };
-const check = (type: DisplayItemType, config: unknown, who = anna) => status(() => checkContent(type, config, { ...ctx, sharer: who }));
+const check = (type: DisplayItemType, config: Config, who = anna) => status(() => checkContent(type, config, { ...ctx, sharer: who }));
 const spansText = (spans: { text: string }[]) => spans.map((s) => s.text).join("");
 async function picture(pageId: string, color = "#336699", size = { width: 1200, height: 800 }) {
   const fid = id();
@@ -85,7 +92,7 @@ const fields: Field[] = [
   { id: "who", name: "Owner", type: "person" },
   { id: "value", name: "Value", type: "number", format: "eur", decimals: 0 },
   { id: "note", name: "Internal note", type: "text" },
-  { id: "salary", name: "Salary", type: "number", access: { read: "owners" } } as Field,
+  { id: "salary", name: "Salary", type: "number", access: { read: "owners" } },
   { id: "paid", name: "Paid", type: "checkbox" },
 ];
 const views: View[] = [
@@ -97,13 +104,13 @@ const views: View[] = [
 ];
 await act({ action: "database.update", pageId: deals, version: (await database(deals)).version, fields, views });
 const rowIds: Record<string, string> = {};
-for (const [title, cells] of Object.entries<Record<string, unknown>>({
+for (const [title, cells] of Object.entries<JsonMembers>({
   ACME: { stage: "Open", due: "2026-12-22", who: ben.id, value: 12400, note: "secret note", salary: 99, paid: true },
   Beta: { stage: "Open", due: "2026-12-24T09:00:00+01:00", value: 5000 },
   Gamma: { stage: "Done", due: "2026-12-01", value: 700 },
   Hidden: { stage: "Open", due: "2026-12-23", value: 1000000 },
 }))
-  rowIds[title] = (await act({ action: "row.create", pageId: deals, cells: { title, ...cells } })).id;
+  rowIds[title] = await addRow(deals, { title, ...cells });
 await act({ action: "row.access", pageId: deals, rowId: rowIds.Hidden, access: "private", grants: [] });
 
 test("a board: the view's groups, sorting and hidden properties, finished texts", async () => {
@@ -150,9 +157,9 @@ test("a calendar: today and the next days, all-day and timed, repeats only withi
     { id: "kind", name: "Kind", type: "select", options: ["Trip"], optionColors: { Trip: "orange" } },
     { id: "place", name: "Place", type: "text" },
   ];
-  const view: View = { id: "v", name: "All", type: "calendar", dateField: "from", endDateField: "to", filters: [], sorts: [], eventText: { location: "place" } as never };
+  const view: View = { id: "v", name: "All", type: "calendar", dateField: "from", endDateField: "to", filters: [], sorts: [], eventText: { location: "place" } };
   await act({ action: "database.update", pageId: cal, version: (await database(cal)).version, fields: f, views: [view] });
-  const add = async (cells: Record<string, unknown>) => (await act({ action: "row.create", pageId: cal, cells })).id as string;
+  const add = (cells: JsonMembers) => addRow(cal, cells);
   await add({ title: "Trip", from: "2026-12-21", to: "2026-12-24", kind: "Trip", place: "Hamburg" });
   await add({ title: "Late", from: "2026-12-23T22:30:00Z", to: "2026-12-23T23:00:00Z" });
   await add({ title: "Past", from: "2026-12-20" });
@@ -182,7 +189,7 @@ test("announcements: newest first, text from the record's page or a property, fi
     { id: "live", name: "Live", type: "checkbox" },
   ];
   await act({ action: "database.update", pageId: news, version: (await database(news)).version, fields: f, views: [{ id: "v", name: "All", type: "list", filters: [{ field: "live", op: "checked", value: "" }], sorts: [{ field: "title", direction: "asc" }] }] });
-  const add = async (cells: Record<string, unknown>) => (await act({ action: "row.create", pageId: news, cells: { live: true, ...cells } })).id as string;
+  const add = (cells: JsonMembers) => addRow(news, { live: true, ...cells });
   await add({ title: "Old", day: "2026-11-01", text: "**Short** text" });
   const fresh = await add({ title: "Party", day: "2026-12-22" });
   await add({ title: "Draft", day: "2026-12-23", live: false });
@@ -204,7 +211,7 @@ test("announcements: newest first, text from the record's page or a property, fi
 // ---- Dashboards ----
 
 const dash = await page("dashboard", "Sales");
-const tile = (more: Record<string, unknown>) => ({ size: "medium", title: "", source: deals, view: "", ...more });
+const tile = (more: JsonMembers) => ({ size: "medium", title: "", source: deals, view: "", ...more });
 await act({
   action: "dashboard.save",
   pageId: dash,
@@ -223,24 +230,24 @@ await act({
 });
 test("a dashboard: finished numbers, chart points, tables; personal tiles are unavailable", async () => {
   const { body } = await shown("dashboard", { pageId: dash });
-  const tiles = Object.fromEntries(body.tiles.map((t) => [t.id, t])) as Record<string, Tile>;
+  const tiles = Object.fromEntries(body.tiles.map((t) => [t.id, t]));
   assert.deepEqual(tiles.sum, { id: "sum", size: "medium", title: "Deals", type: "number", text: "€17,400", value: 17400, target: 20000, progress: 0.87, caption: "Open deals" });
   assert.deepEqual(tiles.count, { id: "count", size: "small", title: "All", type: "number", text: "3", value: 3, caption: "Deals" });
-  assert.deepEqual((tiles.bars as Extract<Tile, { type: "chart" }>).points, [
+  assert.deepEqual(ofType(tiles.bars, "chart").points, [
     { label: "Done", value: 1, text: "1", color: "green" },
     { label: "Open", value: 2, text: "2", color: "blue" },
   ]);
-  const months = tiles.months as Extract<Tile, { type: "chart" }>;
+  const months = ofType(tiles.months, "chart");
   assert.equal(months.unit, "€");
   assert.deepEqual(months.points, [{ label: "Dec 2026", value: 18100, text: "€18,100", color: null }]);
-  const table = tiles.table as Extract<Tile, { type: "table" }>;
+  const table = ofType(tiles.table, "table");
   assert.deepEqual(table.columns.map((c) => [c.name, c.align]), [["Name", "start"], ["Stage", "start"], ["Due", "start"], ["Owner", "start"], ["Value", "end"], ["Paid", "start"]]);
   assert.deepEqual(table.rows[0].cells, [{ text: "ACME" }, { text: "Open", color: "blue" }, { text: "22 Dec 2026" }, { text: "Ben Kurz" }, { text: "€12,400" }, { text: "✓", done: true }]);
   assert.equal(table.rows[1].cells[2].text, "24 Dec 2026, 09:00");
   assert.equal(table.more, 0);
   assert.equal(tiles.board.type, "board");
   assert.equal(tiles.cal.type, "calendar");
-  assert.deepEqual((tiles.text as Extract<Tile, { type: "text" }>).blocks, [
+  assert.deepEqual(ofType(tiles.text, "text").blocks, [
     { type: "heading", level: 1, spans: [{ text: "Hello" }] },
     { type: "paragraph", spans: [{ text: "A " }, { text: "bold", bold: true }, { text: " word" }] },
     { type: "list", ordered: false, items: [{ spans: [{ text: "one" }], depth: 0 }, { spans: [{ text: "two" }], depth: 0 }] },
@@ -249,10 +256,10 @@ test("a dashboard: finished numbers, chart points, tables; personal tiles are un
 });
 test("texts follow the display's language, zone and clock", async () => {
   const { body } = await shown("dashboard", { pageId: dash }, { lang: "de", zone: "America/New_York", hour12: true });
-  const tiles = Object.fromEntries(body.tiles.map((t) => [t.id, t])) as Record<string, any>;
-  assert.equal(tiles.sum.text.replace(/\s/g, " "), "17.400 €");
-  assert.equal(tiles.table.rows[1].cells[2].text, "24. Dez. 2026, 3:00 AM");
-  assert.equal(tiles.months.points[0].label, "Dez. 2026");
+  const tiles = Object.fromEntries(body.tiles.map((t) => [t.id, t]));
+  assert.equal(ofType(tiles.sum, "number").text.replace(/\s/g, " "), "17.400 €");
+  assert.equal(ofType(tiles.table, "table").rows[1].cells[2].text, "24. Dez. 2026, 3:00 AM");
+  assert.equal(ofType(tiles.months, "chart").points[0].label, "Dez. 2026");
 });
 test("a dashboard with only personal tiles cannot be assigned", async () => {
   const own = await page("dashboard", "Mine");
@@ -288,8 +295,7 @@ test("a table of contents covers spoilers and leaves suggestions out, whatever t
   const { blocks } = (await shown("page", { pageId: doc })).body;
   assert.doesNotMatch(JSON.stringify(blocks), /Ben|Kurz|draft/);
   const list = blocks.find((b) => b.type === "list");
-  if (list) assert.deepEqual((list as Extract<Block, { type: "list" }>).items.map((i) => spansText(i.spans)), ["Winner: ••• <script>", "Rest day"]);
-  else assert.fail("no table of contents");
+  assert.deepEqual(list?.items.map((i) => spansText(i.spans)), ["Winner: ••• <script>", "Rest day"], "the table of contents");
 });
 test("every node type of the document schema has a form or a name", async () => {
   const host = await page("document", "Everything");
@@ -303,8 +309,8 @@ test("every node type of the document schema has a form or a name", async () => 
   const whiteboard = await page("whiteboard", "Plan");
   const fid = await picture(host);
   const p = (...content: unknown[]) => ({ type: "paragraph", content });
-  const t = (text: string, ...marks: unknown[]) => ({ type: "text", text, ...(marks.length ? { marks } : {}) });
-  const item = (type: string, attrs: Record<string, unknown>, ...content: unknown[]) => ({ type, attrs, content });
+  const t = (text: string, ...marks: unknown[]) => ({ type: "text", text, ...(!!marks.length && { marks }) });
+  const item = (type: string, attrs: JsonMembers, ...content: unknown[]) => ({ type, attrs, content });
   const content = [
     { type: "heading", attrs: { level: 1 }, content: [t("Title")] },
     { type: "heading", attrs: { level: 4 }, content: [t("Small")] },
@@ -378,9 +384,10 @@ test("every node type of the document schema has a form or a name", async () => 
     { text: "bold", bold: true }, { text: "italic", italic: true }, { text: "strike", strike: true }, { text: "code", code: true },
     { text: "red", color: "red" }, { text: "link•••kept\nafter" },
   ] });
-  assert.equal(spansText((blocks[3] as any).spans), "@Ben Kurz @Unknown person");
-  assert.equal(spansText((blocks[4] as any).spans), "Handbook Page not available ACME Page not available");
-  assert.equal(spansText((blocks[5] as any).spans), "#newsLiveThu 24 Dec, 14:00x^2 (A note)(Miller)".replace("(Miller)", spansText((blocks[5] as any).spans).split("(A note)")[1]));
+  assert.equal(spansText(ofType(blocks[3], "paragraph").spans), "@Ben Kurz @Unknown person");
+  assert.equal(spansText(ofType(blocks[4], "paragraph").spans), "Handbook Page not available ACME Page not available");
+  const inline = spansText(ofType(blocks[5], "paragraph").spans);
+  assert.equal(inline, `#newsLive2026-12-24 (Thu) 14:00x^2 (A note)${inline.split("(A note)")[1]}`);
   assert.deepEqual(blocks.slice(6, 10), [
     { type: "list", ordered: false, items: [{ spans: [{ text: "one" }], depth: 0 }, { spans: [{ text: "nested" }], depth: 1, ordered: true }, { spans: [{ text: "two" }], depth: 0 }] },
     { type: "code", text: "let a", language: "typescript" },
@@ -392,7 +399,7 @@ test("every node type of the document schema has a form or a name", async () => 
     { type: "callout", color: "green", icon: "💡", blocks: [{ type: "paragraph", spans: [{ text: "idea" }] }] },
   ]);
   assert.deepEqual(blocks.find((b) => b.type === "table"), { type: "table", header: true, rows: [[[{ text: "Head" }], []], [[{ text: "a" }], [{ text: "b" }, { text: "\n" }, { text: "c" }]], [[], [{ text: "d" }]]] });
-  const images = blocks.filter((b): b is Extract<Block, { type: "image" }> => b.type === "image");
+  const images = blocks.filter((b) => b.type === "image");
   assert.deepEqual(images.map((b) => [b.width, b.height]).slice(0, 1), [[600, 800]], "cropped");
   assert.equal(images[0].alt, "Photo");
   assert.equal(images.length, 3, "photo, flow diagram, draw.io");
@@ -419,7 +426,7 @@ test("a document is cut at its limits and says so", async () => {
   assert.equal(blocks.length, 6);
   assert.deepEqual(blocks[5], { type: "unsupported", label: "Shortened – the rest is on the page." });
   const long = await documentBlocks(`<p>${"a".repeat(500)}</p>`, reader, { maxText: 100 });
-  assert.equal((long[0] as any).spans[0].text.length, 100);
+  assert.equal(ofType(long[0], "paragraph").spans[0].text.length, 100);
 });
 test("ordered lists keep their numbers: a start, after a block in between, in nested lists", async () => {
   const blocks = await documentBlocks('<ol start="3"><li><p>c</p><ul><li><p>dot</p></li></ul></li><li><p>d</p><pre><code>x</code></pre></li><li><p>e</p></li></ol><table><tr><td><ol><li><p>a</p></li><li><p>b</p></li></ol></td></tr></table>', new Reader(ctx));
@@ -429,7 +436,7 @@ test("ordered lists keep their numbers: a start, after a block in between, in ne
     { start: 5, items: [["e", 0, undefined]] },
     "table",
   ]);
-  assert.equal(spansText((blocks[3] as Extract<Block, { type: "table" }>).rows[0][0]), "1. a\n2. b");
+  assert.equal(spansText(ofType(blocks[3], "table").rows[0][0]), "1. a\n2. b");
 });
 test("pages that embed each other end", async () => {
   const a = await page("document", "A"),
@@ -442,7 +449,7 @@ test("pages that embed each other end", async () => {
 
 // ---- Whiteboards and pictures ----
 
-async function whiteboard(title: string, items: Record<string, unknown>[]) {
+async function whiteboard(title: string, items: JsonMembers[]) {
   const pageId = await page("whiteboard", title);
   const doc = new Y.Doc();
   const map = doc.getMap("items");
@@ -453,7 +460,7 @@ async function whiteboard(title: string, items: Record<string, unknown>[]) {
 test("a whiteboard is one PNG with its texts, in the asked width", async () => {
   const pageId = await whiteboard("Plan", [
     { id: "a", type: "sticky", x: 0, y: 0, w: 200, h: 120, fill: "#fff6b6", text: "Hello **world** and some more words", z: 1 },
-    { id: "b", type: "shape", shape: "rect", x: 300, y: 0, w: 200, h: 120, fill: "#ffffff", stroke: "#1f2937", text: "Box", z: 2 },
+    { id: "b", type: "shape", ["shape"]: "rect", x: 300, y: 0, w: 200, h: 120, fill: "#ffffff", stroke: "#1f2937", text: "Box", z: 2 },
   ]);
   const { body } = await shown("picture", { pageId });
   assert.deepEqual([body.width, body.height], [580, 200]);
@@ -510,12 +517,13 @@ test("widths: smaller pictures are not enlarged, other widths refused", async ()
   const host = await page("document", "Photo");
   const fid = await picture(host, "#884422", { width: 700, height: 350 });
   await write(host, `<p><img src="/api/files/${fid}"></p>`);
-  const image = (await shown("page", { pageId: host })).body.blocks[0] as Extract<Block, { type: "image" }>;
+  const image = ofType((await shown("page", { pageId: host })).body.blocks[0], "image");
   assert.deepEqual([image.width, image.height], [700, 350]);
-  const at = async (w: number) => (await sharp((await renderMedia(mediaOf(image.imageUrl), w as 480, () => true, ctx))!.bytes).metadata()).width;
+  const at = async (w: MediaWidth) => (await sharp((await renderMedia(mediaOf(image.imageUrl), w, () => true, ctx))!.bytes).metadata()).width;
   assert.equal(await at(480), 480);
   assert.equal(await at(1920), 700);
-  assert.equal(await renderMedia(mediaOf(image.imageUrl), 777 as never, () => true, ctx), null);
+  const odd: MediaWidth = JSON.parse("777");
+  assert.equal(await renderMedia(mediaOf(image.imageUrl), odd, () => true, ctx), null);
   // Lost access counts at once, also for a picture drawn before.
   assert.equal(await renderMedia(mediaOf(image.imageUrl), 480, () => true, { ...ctx, sharer: zoe }), null);
   await run("UPDATE pages SET deleted_at=? WHERE id=?", nowText(), host);
@@ -534,7 +542,7 @@ test("a property with a read rule is on no display: not embedded, not calculated
   assert.doesNotMatch(body, /Salary|Twice|"99"|198/);
   const reader = new Reader(ctx, board);
   const database = (await reader.source(deals))!;
-  const filtered = (await openDatabase(reader, database, { id: "x", name: "", type: "board", groupBy: "stage", filters: [{ field: "salary", op: "eq", value: "99" }], sorts: [] } as unknown as View))!;
+  const filtered = (await openDatabase(reader, database, { id: "x", name: "", type: "board", groupBy: "stage", filters: [{ field: "salary", op: "eq", value: "99" }], sorts: [] }))!;
   assert.doesNotMatch(JSON.stringify((await renderBoard(filtered))!.columns.flatMap((c) => c.cards)), /ACME/, "a filter tells nothing about it either");
 });
 test("a page below a private record, and a private space through a page shared for editing", async () => {
@@ -621,8 +629,8 @@ test("rev: the same content gives the same rev, time alone does not change it, a
   const doc = await page("document", "Rev");
   const fid = await picture(doc);
   await write(doc, `<p>One</p><p><img src="/api/files/${fid}"></p>`);
-  const items: [DisplayItemType, unknown][] = [["page", { pageId: doc }], ["dashboard", { pageId: dash }], ["board", { pageId: deals, viewId: "board" }], ["calendar", { pageId: deals, viewId: "cal" }], ["announcements", { pageId: deals, viewId: "news" }]];
-  const revs = async (now: number) => await Promise.all(items.map(async ([type, config]) => ((await show(type, config, { now })) as RenderedContent).rev));
+  const items: [DisplayItemType, Config][] = [["page", { pageId: doc }], ["dashboard", { pageId: dash }], ["board", { pageId: deals, viewId: "board" }], ["calendar", { pageId: deals, viewId: "cal" }], ["announcements", { pageId: deals, viewId: "news" }]];
+  const revs = async (now: number) => await Promise.all(items.map(async ([type, config]) => (await shown(type, config, { now })).rev));
   const before = await revs(NOW);
   forgetMedia();
   assert.deepEqual(await revs(NOW + 3_600_000), before);

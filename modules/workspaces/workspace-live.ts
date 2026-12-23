@@ -461,7 +461,7 @@ async function readableCalls(listener: Listener, keys: string[], pages: Page[]) 
 // A message of a feature of its own to these people's tabs in a workspace,
 // at once (a Flowlet's live messages, modules/flowlets/flowlet-live.ts, which checks who
 // may get it: `may` is asked once per person). Nothing is kept.
-export async function sendInWorkspace(workspaceId: string, people: ReadonlySet<string>, message: Record<string, unknown>, may: (user: Identity) => Promise<boolean>) {
+export async function sendInWorkspace<M extends { type: string }>(workspaceId: string, people: ReadonlySet<string>, message: M, may: (user: Identity) => Promise<boolean>) {
   const allowed = new Map<string, Promise<boolean>>();
   const text = `data: ${JSON.stringify(message)}\n\n`;
   const listeners = [...state.listeners];

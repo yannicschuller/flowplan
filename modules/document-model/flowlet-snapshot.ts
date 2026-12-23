@@ -16,7 +16,7 @@ export const MAX_SNAPSHOT_IMAGE_EDGE = 4096;
 // Characters no document needs and Word's XML does not allow (controls,
 // lone surrogates, non-characters), and marks that reverse the reading order
 // of the text around them: left out.
-const UNWANTED = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\ufffe\uffff]|[\ud800-\udfff]/gu;
+const UNWANTED = /(?![\t\n\r])\p{Cc}|[\u202a-\u202e\u2066-\u2069\ufffe\uffff]|[\ud800-\udfff]/gu;
 const text = (max: number, min = 0) =>
   z
     .string()
@@ -42,13 +42,20 @@ export function readSnapshotImage(src: string): SnapshotImage | null {
   } catch {
     return null;
   }
-  const size = { png: pngSize, jpeg: jpegSize, webp: webpSize }[match[1] as "png" | "jpeg" | "webp"](bytes);
+  const format = FORMATS.get(match[1]);
+  const size = format?.size(bytes);
   // A small file can still claim a huge picture (and take the memory for it).
-  if (!size || size[0] < 1 || size[1] < 1 || size[0] > MAX_SNAPSHOT_IMAGE_EDGE || size[1] > MAX_SNAPSHOT_IMAGE_EDGE) return null;
-  return { mime: `image/${match[1]}` as SnapshotImage["mime"], bytes, width: size[0], height: size[1] };
+  if (!format || !size || size[0] < 1 || size[1] < 1 || size[0] > MAX_SNAPSHOT_IMAGE_EDGE || size[1] > MAX_SNAPSHOT_IMAGE_EDGE) return null;
+  return { mime: format.mime, bytes, width: size[0], height: size[1] };
 }
 // The size as the file itself says it, null when it is not that format.
 type Size = [number, number] | null;
+type Format = { mime: SnapshotImage["mime"]; size: (bytes: Uint8Array) => Size };
+const FORMATS = new Map<string, Format>([
+  ["png", { mime: "image/png", size: pngSize }],
+  ["jpeg", { mime: "image/jpeg", size: jpegSize }],
+  ["webp", { mime: "image/webp", size: webpSize }],
+]);
 const ascii = (b: Uint8Array, at: number, value: string) => [...value].every((c, i) => b[at + i] === c.charCodeAt(0));
 function pngSize(b: Uint8Array): Size {
   if (b.length < 33 || b[0] !== 0x89 || !ascii(b, 1, "PNG\r\n\u001a\n") || !ascii(b, 12, "IHDR")) return null;
@@ -104,7 +111,7 @@ export const flowletSnapshotSchema = z
 export type FlowletSnapshot = z.infer<typeof flowletSnapshotSchema>;
 // The checked snapshot, or null: too large, an unknown part or key, a
 // picture that is none.
-export function parseFlowletSnapshot(raw: unknown): FlowletSnapshot | null {
+export function parseFlowletSnapshot(raw: Parameters<typeof flowletSnapshotSchema.safeParse>[0]): FlowletSnapshot | null {
   try {
     if (byteLength(JSON.stringify(raw) ?? "") > MAX_SNAPSHOT_BYTES) return null;
   } catch {

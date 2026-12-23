@@ -9,7 +9,8 @@ import { createServer, request, type IncomingHttpHeaders, type Server } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import type { AddressInfo } from "node:net";
+import { z } from "zod";
+import { tcpAddress } from "./helpers/tcp-address";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-flowlet-cli-"));
 const { flowletCliFiles } = await import("../scripts/flowlet-cli.mjs");
@@ -19,7 +20,7 @@ const { english } = await import("../sdk/flowlet-cli/build/english");
 const { main } = await import("../sdk/flowlet-cli/src/cli.mjs");
 const { dev } = await import("../sdk/flowlet-cli/src/dev.mjs");
 const { check } = await import("../sdk/flowlet-cli/src/check.mjs");
-const { publish, promptHidden, serverUrl } = await import("../sdk/flowlet-cli/src/publish.mjs");
+const { publish, serverUrl } = await import("../sdk/flowlet-cli/src/publish.mjs");
 
 const base = mkdtempSync(join(tmpdir(), "flowlet-cli-"));
 const servers: Server[] = [];
@@ -31,7 +32,7 @@ after(() => {
   rmSync(base, { recursive: true, force: true });
 });
 let n = 0;
-async function cli(args: string[], io: Record<string, unknown> = {}) {
+async function cli(args: string[], io: { env?: NodeJS.ProcessEnv } = {}) {
   const lines: string[] = [];
   const code = await main(args, { out: (l: string) => lines.push(l), err: (l: string) => lines.push(l), env: {}, ...io });
   return { code, text: lines.join("\n") };
@@ -42,9 +43,7 @@ async function fresh() {
   return dir;
 }
 const manifestOf = (dir: string) => JSON.parse(readFileSync(join(dir, "flowplan-plugin.json"), "utf8"));
-const change = (dir: string, patch: Record<string, unknown>) => writeFileSync(join(dir, "flowplan-plugin.json"), JSON.stringify({ ...manifestOf(dir), ...patch }));
-
-const noEnv = {} as NodeJS.ProcessEnv;
+const change = (dir: string, patch: z.core.$loose["in"]) => writeFileSync(join(dir, "flowplan-plugin.json"), JSON.stringify({ ...manifestOf(dir), ...patch }));
 
 test("dist is bundled from the server's code and current (npm run regen)", async () => {
   for (const [path, text] of Object.entries(await flowletCliFiles())) assert.ok(readFileSync(path, "utf8") === text, `${path} is stale: npm run regen`);
@@ -148,7 +147,7 @@ test("dev: this computer and its own page only, nothing outside the folder", asy
   symlinkSync(base, join(dir, "folder"));
   const { server, base: ext } = await dev(dir, { port: 0 });
   servers.push(server);
-  const { port, address } = server.address() as AddressInfo;
+  const { port, address } = tcpAddress(server.address());
   assert.equal(address, "127.0.0.1");
   const origin = `http://127.0.0.1:${port}`;
   const page = await get(port, "/");
@@ -203,13 +202,13 @@ async function mock(answer: (seen: Seen) => { status: number; body?: unknown; lo
       const form = await new Response(Buffer.concat(chunks), { headers: { "content-type": req.headers["content-type"] || "" } }).formData().catch(() => new FormData());
       seen.push({ url: req.url!, auth: req.headers.authorization, form });
       const { status, body, location } = answer(seen.at(-1)!);
-      res.writeHead(status, { "Content-Type": "application/json", ...(location ? { Location: location } : {}) });
+      res.writeHead(status, { "Content-Type": "application/json", ...(!!location && { Location: location }) });
       res.end(JSON.stringify(body ?? {}));
     });
   });
   servers.push(server);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  return { seen, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+  return { seen, url: `http://127.0.0.1:${tcpAddress(server.address()).port}` };
 }
 
 test("publish uploads a new Flowlet, then its next version; the token is stored and shown nowhere", async () => {
@@ -222,7 +221,7 @@ test("publish uploads a new Flowlet, then its next version; the token is stored 
   assert.equal(seen[0].auth, `Bearer ${TOKEN}`);
   assert.equal(seen[0].form.get("workspaceId"), workspace);
   assert.equal(seen[0].form.get("flowletId"), null);
-  assert.equal((await readBundle(Buffer.from(await (seen[0].form.get("file") as File).arrayBuffer()))).manifest.name, "Probe");
+  assert.equal((await readBundle(Buffer.from(await z.file().parse(seen[0].form.get("file")).arrayBuffer()))).manifest.name, "Probe");
   const second = await cli(["publish", dir, "--server", url], { env: { FLOWPLAN_TOKEN: TOKEN } });
   assert.equal(second.code, 0, second.text);
   assert.equal(seen[1].form.get("flowletId"), flowletId);
@@ -232,9 +231,12 @@ test("publish uploads a new Flowlet, then its next version; the token is stored 
   assert.ok(!first.text.includes(TOKEN) && !second.text.includes(TOKEN));
   // Asked for when it is not in the environment.
   const asked: string[] = [];
-  await publish(dir, { server: url }, { env: noEnv, ask: async (q: string) => (asked.push(q), TOKEN) });
+  await publish(dir, { server: url }, { env: {}, ask: async (q: string) => (asked.push(q), TOKEN) });
   assert.equal(asked.length, 1);
-  await assert.rejects(async () => promptHidden("?", { isTTY: false } as never), /FLOWPLAN_TOKEN/);
+  // Nobody to ask: no terminal.
+  const unattended = spawnSync(process.execPath, ["sdk/flowlet-cli/bin/flowlet.mjs", "publish", dir, "--server", url], { encoding: "utf8", input: "", env: { ...process.env, FLOWPLAN_TOKEN: "" } });
+  assert.notEqual(unattended.status, 0);
+  assert.match(unattended.stderr, /No token\. Set FLOWPLAN_TOKEN/);
 });
 
 test("a token on the command line is refused without repeating it", async () => {
@@ -255,7 +257,7 @@ test("the token goes only to the named server: HTTPS, no redirects, never one a 
   const dir = await fresh();
   const target = await mock(() => ({ status: 200, body: { id: flowletId } }));
   const redirecting = await mock(() => ({ status: 307, location: `${target.url}/api/flowlets` }));
-  const env = { ...noEnv, FLOWPLAN_TOKEN: TOKEN };
+  const env = { FLOWPLAN_TOKEN: TOKEN };
   await assert.rejects(publish(dir, { server: redirecting.url, workspace }, { env }));
   assert.equal(target.seen.length, 0);
   // A folder that brings a server along gets nothing sent there.
@@ -274,7 +276,7 @@ test("a server that repeats the token does not get it printed; refusals are show
   assert.equal(existsSync(join(dir, ".flowlet.json")), false);
   // A broken Flowlet is not sent, and the token not asked for.
   change(dir, { grants: ["records.delete"] });
-  await assert.rejects(publish(dir, { server: url, workspace }, { env: noEnv, ask: async () => assert.fail("asked") }), /problems/);
+  await assert.rejects(publish(dir, { server: url, workspace }, { env: {}, ask: async () => assert.fail("asked") }), /problems/);
 });
 
 test("the tool runs on its own", () => {

@@ -9,8 +9,10 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import * as Y from "yjs";
 import { Temporal } from "@js-temporal/polyfill";
+import { setImmediate } from "node:timers/promises";
 import type { Identity } from "../modules/shared/types";
-import type { AdminDisplays } from "../modules/displays/admin";
+import type { JsonMembers, JsonValue } from "../modules/shared/json-value";
+import { createdResult } from "./helpers/created-result";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-present-"));
 process.env.APP_URL = "http://localhost:3000";
@@ -33,25 +35,26 @@ const displayRoute = await import("../app/api/display/[...path]/handler");
 const peopleRoute = await import("../app/api/displays/[[...path]]/handler");
 
 const ORIGIN = "http://localhost:3000";
-type Json = Record<string, any>;
 const MIN = 60_000;
 let address = 1;
 
 /* ---------- Two sides ---------- */
 
-type Call = { method?: string; body?: unknown; headers?: Record<string, string> };
-async function ask(route: unknown, base: string, path: string, c: Call) {
+type Method = "GET" | "POST" | "DELETE";
+type Call = { method?: Method; body?: JsonMembers; headers?: Record<string, string> };
+type Route = Record<Method, (req: Request, ctx: { params: Promise<{ path: string[] }> }) => Promise<Response>>;
+async function ask(route: Route, base: string, path: string, c: Call) {
   const method = c.method ?? (c.body !== undefined ? "POST" : "GET");
-  const req = new Request(`${ORIGIN}${base}/${path}`, { method, headers: { "Accept-Language": "en", ...c.headers }, ...(c.body !== undefined ? { body: JSON.stringify(c.body) } : {}) });
-  const res = await (route as Record<string, (r: Request, ctx: unknown) => Promise<Response>>)[method](req, { params: Promise.resolve({ path: path.split("?")[0].split("/") }) });
+  const req = new Request(`${ORIGIN}${base}/${path}`, { method, headers: { "Accept-Language": "en", ...c.headers }, ...(c.body && { body: JSON.stringify(c.body) }) });
+  const res = await route[method](req, { params: Promise.resolve({ path: path.split("?")[0].split("/") }) });
   const type = res.headers.get("content-type") ?? "";
   const bytes = type.startsWith("text/event-stream") ? Buffer.alloc(0) : Buffer.from(await res.arrayBuffer());
-  return { status: res.status, headers: res.headers, res, bytes, body: (type.includes("json") && bytes.length ? JSON.parse(bytes.toString()) : null) as Json };
+  return { status: res.status, headers: res.headers, res, bytes, body: JSON.parse((type.includes("json") && bytes.toString()) || "null") };
 }
 const tv = async (d: { token?: string }, path: string, c: Call = {}) =>
-  await ask(displayRoute, "/api/display", path, { ...c, headers: { "X-Forwarded-For": `198.51.100.${(address++ % 200) + 1}`, ...(d.token ? { Authorization: `Bearer ${d.token}` } : {}), ...c.headers } });
+  await ask(displayRoute, "/api/display", path, { ...c, headers: { "X-Forwarded-For": `198.51.100.${(address++ % 200) + 1}`, ...(!!d.token && { Authorization: `Bearer ${d.token}` }), ...c.headers } });
 type Person = Identity & { cookie: string; token: string };
-const own = async (who: { cookie?: string }, path: string, c: Call = {}) => await ask(peopleRoute, "/api/displays", path, { ...c, headers: { Origin: ORIGIN, ...(who.cookie ? { Cookie: who.cookie } : {}), ...c.headers } });
+const own = async (who: { cookie?: string }, path: string, c: Call = {}) => await ask(peopleRoute, "/api/displays", path, { ...c, headers: { Origin: ORIGIN, ...(!!who.cookie && { Cookie: who.cookie }), ...c.headers } });
 
 async function signIn(user: Identity): Promise<Person> {
   const { token } = await createSession(user.id, user.groups, undefined, {}, new Headers());
@@ -60,10 +63,12 @@ async function signIn(user: Identity): Promise<Person> {
 async function account(name: string, isAdmin = false): Promise<Person> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return await signIn({ id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" } as Identity);
+  return await signIn({ id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin, disabled: 0, created_at: "" });
 }
-const act = async (user: Identity, body: Json) => (await displayAdminAction(user, null, body)) as AdminDisplays & Json;
-const cmd = async (user: Identity, body: Json) => (await command(user, body as never)) as Json;
+// The answer as the browser reads it.
+const act = async (user: Identity, body: JsonMembers) => JSON.parse(JSON.stringify(await displayAdminAction(user, null, body)));
+const cmd = async (user: Identity, body: JsonMembers) => await command(user, body);
+const made = async (user: Identity, body: JsonMembers) => createdResult(await command(user, body)).id;
 
 const anna = await account("Anna", true),
   ben = await account("Ben"),
@@ -81,8 +86,9 @@ await saveInstanceSettings({ displays: true });
 async function paired(present = true, roomId: string | null = null) {
   const pairing = (await tv({}, "pair", { body: { deviceId: randomUUID(), platform: "tvos", model: "Apple TV 4K", appVersion: "1.5.0", osVersion: "19.1", lang: "en" } })).body;
   const view = await act(anna, { action: "pair", code: pairing.code, name: `TV ${pairing.code}`, kind: "room", workspaceId: wid, roomId, zone: "Europe/Berlin" });
-  const { token } = (await tv({}, "pair/poll", { body: { pairId: pairing.pairId, secret: pairing.secret } })).body;
-  const d = { id: view.paired as string, token: token as string, name: `TV ${pairing.code}` };
+  const { token }: { token: string } = (await tv({}, "pair/poll", { body: { pairId: pairing.pairId, secret: pairing.secret } })).body;
+  const displayId: string = view.paired;
+  const d = { id: displayId, token, name: `TV ${pairing.code}` };
   assert.equal((await tv(d, "state")).status, 200);
   if (present) await open(d, true);
   return d;
@@ -92,8 +98,8 @@ async function open(d: Display, present: boolean) {
   const shown = (await adminDisplays(anna)).displays.find((x) => x.id === d.id)!;
   await act(anna, { action: "save", id: d.id, name: shown.name, kind: shown.kind, roomId: shown.room?.id ?? null, appearance: shown.appearance, lang: shown.lang, zone: shown.zone, present });
 }
-async function page(who: Identity, title: string, html: string, extra: Json = {}) {
-  const pageId = (await cmd(who, { action: "page.create", workspaceId: wid, spaceId, title, kind: "document", ...extra })).id as string;
+async function page(who: Identity, title: string, html: string, extra: JsonMembers = {}) {
+  const pageId = await made(who, { action: "page.create", workspaceId: wid, spaceId, title, kind: "document", ...extra });
   await run("UPDATE documents SET html=? WHERE page_id=?", html, pageId);
   return pageId;
 }
@@ -101,9 +107,9 @@ const DECK =
   '<h1>Quarterly review</h1><p>Welcome</p><aside data-callout="note"><p>SECRET NOTE one</p></aside>' +
   '<h1>Numbers</h1><ul><li><p>12 new customers</p></li></ul><p></p>' +
   '<h1>Outlook</h1><p>More to come</p><aside data-callout="note"><p>SECRET NOTE three</p></aside>';
-const start = async (who: Person, d: Display, pageId: string, extra: Json = {}) => await own(who, "present", { body: { displayId: d.id, pageId, ...extra } });
-const present = async (d: Display) => (await tv(d, "state")).body.present as Json | null;
-const texts = (value: unknown) => JSON.stringify(value);
+const start = async (who: Person, d: Display, pageId: string, extra: JsonMembers = {}) => await own(who, "present", { body: { displayId: d.id, pageId, ...extra } });
+const present = async (d: Display) => (await tv(d, "state")).body.present;
+const texts = (value: JsonValue) => JSON.stringify(value);
 after(() => forgetDisplayRenders());
 
 /* ---------- Presenting: refusals first ---------- */
@@ -114,10 +120,10 @@ test("a display is closed for presenting until an administrator opens it", async
   assert.deepEqual((await own(ben, `present?page=${deck}`)).body, { displays: [] });
   assert.equal((await start(ben, d, deck)).status, 404);
   assert.equal((await adminDisplays(anna)).displays.find((x) => x.id === d.id)!.present, false);
-  assert.equal(((await bootstrap(ben, wid)) as Json).instance.presentDisplays, undefined, "nothing offers it");
+  assert.equal((await bootstrap(ben, wid)).instance.presentDisplays, undefined, "nothing offers it");
   await open(d, true);
-  assert.equal(((await bootstrap(ben, wid)) as Json).instance.presentDisplays, true);
-  assert.equal(((await bootstrap(gus, wid)) as Json).instance.presentDisplays, undefined);
+  assert.equal((await bootstrap(ben, wid)).instance.presentDisplays, true);
+  assert.equal((await bootstrap(gus, wid)).instance.presentDisplays, undefined);
   const { displays } = (await own(ben, `present?page=${deck}`)).body;
   assert.deepEqual(displays, [{ id: d.id, name: d.name, room: null, running: null }]);
   await act(anna, { action: "remove", id: d.id });
@@ -127,7 +133,7 @@ test("only signed in, only members, only online displays of the page's workspace
   const d = await paired(),
     deck = await page(ben, "Deck", DECK);
   assert.equal((await own({}, `present?page=${deck}`)).status, 401);
-  assert.equal((await start({} as Person, d, deck)).status, 401);
+  assert.equal((await own({}, "present", { body: { displayId: d.id, pageId: deck } })).status, 401);
   // An API token or a display's token is no session, also beside a cookie.
   for (const token of ["fp_x", d.token]) assert.equal((await own(ben, "present", { body: { displayId: d.id, pageId: deck }, headers: { Authorization: `Bearer ${token}` } })).status, 401);
   assert.equal((await own(ben, "present", { body: { displayId: d.id, pageId: deck }, headers: { Origin: "https://evil.example" } })).status, 403);
@@ -138,7 +144,7 @@ test("only signed in, only members, only online displays of the page's workspace
   assert.ok([403, 404].includes((await own(olaf, `present?page=${deck}`)).status));
   assert.equal((await start(olaf, d, deck)).status, 404);
   // A page the person may not read, and one of another workspace.
-  const theirs = (await cmd(olaf, { action: "page.create", workspaceId: elsewhere, spaceId: (await bootstrap(olaf, elsewhere)).spaces[0].id, title: "Theirs", kind: "document" })).id;
+  const theirs = await made(olaf, { action: "page.create", workspaceId: elsewhere, spaceId: (await bootstrap(olaf, elsewhere)).spaces[0].id, title: "Theirs", kind: "document" });
   assert.ok([403, 404].includes((await start(ben, d, theirs)).status));
   await run("UPDATE displays SET last_seen_at=? WHERE id=?", Date.now() - 4 * MIN, d.id);
   assert.deepEqual((await own(ben, `present?page=${deck}`)).body, { displays: [] }, "offline");
@@ -161,11 +167,11 @@ test("protected pages, journals with a PIN and encrypted spaces are refused, als
   assert.equal((await own(ben, `present/${id1}/alive`, { body: {} })).status, 410);
   assert.equal(await one("SELECT 1 FROM display_presentations WHERE id=?", id1), undefined, "gone for good");
 
-  const secret = (await cmd(anna, { action: "space.create", workspaceId: wid, name: "Secret" })).id as string;
-  const hidden = (await cmd(anna, { action: "page.create", workspaceId: wid, spaceId: secret, title: "Hidden", kind: "document" })).id;
+  const secret = await made(anna, { action: "space.create", workspaceId: wid, name: "Secret" });
+  const hidden = await made(anna, { action: "page.create", workspaceId: wid, spaceId: secret, title: "Hidden", kind: "document" });
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", secret);
   assert.equal((await start(anna, d, hidden)).status, 409);
-  const database = (await cmd(ben, { action: "page.create", workspaceId: wid, spaceId, title: "Table", kind: "database" })).id;
+  const database = await made(ben, { action: "page.create", workspaceId: wid, spaceId, title: "Table", kind: "database" });
   assert.equal((await start(ben, d, database)).status, 409, "neither a document nor a whiteboard");
 });
 
@@ -208,7 +214,7 @@ test("a first slide without a heading gets the page's title; an empty page is on
   await start(ben, d, await page(ben, "Loose", "<p>Just text</p><hr><p>Second</p>"));
   let p = (await present(d))!;
   assert.equal(p.count, 2);
-  assert.deepEqual((await tv(d, `present/${p.id}/slides/0`)).body.blocks.map((b: Json) => b.type), ["heading", "paragraph"]);
+  assert.deepEqual((await tv(d, `present/${p.id}/slides/0`)).body.blocks.map((b: JsonMembers) => b.type), ["heading", "paragraph"]);
   await start(ben, d, await page(ben, "Empty", "<p></p>"));
   p = (await present(d))!;
   assert.deepEqual([p.count, (await tv(d, `present/${p.id}/slides/0`)).body.blocks], [1, [{ type: "heading", level: 1, spans: [{ text: "Empty" }] }]]);
@@ -240,7 +246,7 @@ test("steps, pointer and zoom arrive as events; only a step is written; the disp
   const { id: pid } = (await start(ben, d, deck)).body;
   const screen = await listen((await tv(d, "events")).res),
     remote = await listen((await own(ben, `present/${pid}/events`)).res);
-  const row = async () => await one<Json>("SELECT * FROM display_presentations WHERE id=?", pid);
+  const row = async () => await one<JsonMembers>("SELECT * FROM display_presentations WHERE id=?", pid);
   const before = await row();
   assert.deepEqual((await own(ben, `present/${pid}`, { body: { index: 0, pointer: { x: 0.25, y: 0.5 }, zoom: { x: 0.5, y: 0.5, scale: 2 } } })).body, { ok: true, index: 0 });
   assert.match(await screen.until("event: present"), new RegExp(`event: present\ndata: {"id":"${pid}","index":0,"pointer":{"x":0.25,"y":0.5},"zoom":{"x":0.5,"y":0.5,"scale":2}}`));
@@ -269,7 +275,7 @@ test("one presentation per display: somebody else is asked, and names the one th
     deck = await page(ben, "Deck", DECK),
     second = await page(anna, "Second", DECK);
   const first = (await start(ben, d, deck)).body.id;
-  assert.deepEqual((await own(anna, `present?page=${second}`)).body.displays.find((x: Json) => x.id === d.id).running, { id: first, by: "Ben", mine: false });
+  assert.deepEqual((await own(anna, `present?page=${second}`)).body.displays.find((x: JsonMembers) => x.id === d.id).running, { id: first, by: "Ben", mine: false });
   const refused = await start(anna, d, second);
   assert.deepEqual([refused.status, refused.body.code, refused.body.running], [409, "busy", { id: first, by: "Ben" }]);
   // Asked about one that is over by now: asked again.
@@ -291,7 +297,8 @@ test("it ends with the session, the page, the membership, the switch, and after 
     const started = await start(who, d, deck);
     assert.equal(started.status, 200, texts(started.body));
     assert.ok(await present(d));
-    return started.body.id as string;
+    const presentation: string = started.body.id;
+    return presentation;
   };
   const deck = await page(anna, "Deck", DECK);
   // Signing out where it was started; another device of the person controls it until then.
@@ -353,8 +360,8 @@ test("it ends with the session, the page, the membership, the switch, and after 
 
 test("a whiteboard: a picture per frame in the presentation's order, hidden frames left out", async () => {
   const d = await paired();
-  const board = (await cmd(ben, { action: "page.create", workspaceId: wid, spaceId, title: "Map", kind: "whiteboard" })).id as string;
-  const frame = (fid: string, x: number, extra: Json = {}) => ({ id: fid, type: "frame", x, y: 0, w: 400, h: 300, text: fid, ...extra });
+  const board = await made(ben, { action: "page.create", workspaceId: wid, spaceId, title: "Map", kind: "whiteboard" });
+  const frame = (fid: string, x: number, extra: JsonMembers = {}) => ({ id: fid, type: "frame", x, y: 0, w: 400, h: 300, text: fid, ...extra });
   const items = [
     frame("a", 0, { slide: 2, notes: "SECRET frame note" }),
     frame("b", 600, { slide: 1 }),
@@ -397,9 +404,9 @@ async function newRoom() {
   const name = `Room ${id().slice(0, 6)}`;
   return (await changeRooms(anna, { action: "create", room: { name, capacity: 8, equipment: [], timeZone: ZONE } })).rooms.find((r) => r.name === name)!.id;
 }
-async function meeting(roomId: string, room: Json, title = "Sprint planning") {
-  const m = await cmd(ben, { action: "scheduling.create", workspaceId: wid, spaceId, title, start: localTime(Date.now() - 10 * MIN), timeZone: ZONE, duration: 60, room: { id: roomId, ...room } });
-  return { id: m.id as string, page: (await one<{ page_id: string }>("SELECT page_id FROM sched_meetings WHERE id=?", m.id))!.page_id };
+async function meeting(roomId: string, room: JsonMembers, title = "Sprint planning") {
+  const meetingId = await made(ben, { action: "scheduling.create", workspaceId: wid, spaceId, title, start: localTime(Date.now() - 10 * MIN), timeZone: ZONE, duration: 60, room: { id: roomId, ...room } });
+  return { id: meetingId, page: (await one<{ page_id: string }>("SELECT page_id FROM sched_meetings WHERE id=?", meetingId))!.page_id };
 }
 const MEETING = randomUUID();
 const block = (summary: string, agenda: string, meetingId = MEETING) =>
@@ -497,7 +504,7 @@ test("the minutes page and its meeting block: agenda, tasks, decisions and summa
 test("a calendar's record: only its meeting block, not the rest of its document", async () => {
   const roomId = await newRoom(),
     d = await paired(false, roomId);
-  const pageId = (await cmd(ben, { action: "page.create", workspaceId: wid, spaceId, title: "Events", kind: "database" })).id as string;
+  const pageId = await made(ben, { action: "page.create", workspaceId: wid, spaceId, title: "Events", kind: "database" });
   await run(
     "UPDATE databases SET fields=?,views=? WHERE page_id=?",
     JSON.stringify([{ id: "title", name: "Name", type: "title" }, { id: "from", name: "Start", type: "date" }, { id: "to", name: "End", type: "date" }]),
@@ -526,18 +533,20 @@ test("the stream says within seconds that the notes changed and that a recording
   const screen = await listen((await tv(d, "events")).res);
   // Looks until the display hears of it: a look skips its turn while the
   // one before is still reading (PostgreSQL).
-  const hears = async (part: string, write: () => Promise<unknown>) => {
+  const hears = async (part: string, write: () => Promise<void>) => {
     let heard = false;
     const text = screen.until(part).finally(() => (heard = true));
     while (!heard) {
       await write();
       t.mock.timers.tick(WATCH_MS);
-      await new Promise((done) => setTimeout(done, 20));
+      await setImmediate();
     }
     return await text;
   };
   let line = 0;
-  assert.match(await hears("event: notes", () => run("UPDATE documents SET html=? WHERE page_id=?", `<h2>Notes</h2><p>New line ${++line}</p>`, m.page)), /event: notes\ndata: {"rev":"[0-9a-f]{16}"}/);
+  assert.match(await hears("event: notes", async () => {
+    await run("UPDATE documents SET html=? WHERE page_id=?", `<h2>Notes</h2><p>New line ${++line}</p>`, m.page);
+  }), /event: notes\ndata: {"rev":"[0-9a-f]{16}"}/);
   const before = (await tv(d, "notes")).body.rev;
   await record(m.page, true, randomUUID());
   const { rev, transcribing } = (await tv(d, "notes")).body;

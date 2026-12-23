@@ -63,7 +63,7 @@ type PairRow = {
   expires_at: number;
 };
 
-export async function startPairing(headers: Headers, input: unknown, now = Date.now()) {
+export async function startPairing(headers: Headers, input: Parameters<typeof pairInput.parse>[0], now = Date.now()) {
   if (!(await displaysOn())) throw displaysOff();
   const b = pairInput.parse(input);
   const address = clientAddress(headers);
@@ -100,7 +100,7 @@ export async function startPairing(headers: Headers, input: unknown, now = Date.
 
 const pollInput = z.object({ pairId: z.uuid(), secret: z.string().min(1).max(200) });
 export type PollAnswer = { state: "waiting"; pollMs: number } | { state: "paired"; token: string; display: { id: string; name: string }; platform: DisplayPlatform };
-export async function pollPairing(input: unknown, now = Date.now()): Promise<PollAnswer> {
+export async function pollPairing(input: Parameters<typeof pollInput.parse>[0], now = Date.now()): Promise<PollAnswer> {
   if (!(await displaysOn())) throw displaysOff();
   const b = pollInput.parse(input);
   const pair = await one<PairRow>("SELECT * FROM display_pairs WHERE id=?", b.pairId);
@@ -125,19 +125,19 @@ const deviceOf = (pair: PairRow) => ({ platform: pair.platform, model: pair.mode
 
 // "k7qm 2wpd" → the waiting pairing. Every attempt counts: per
 // person and per address, so nobody finds a code by trying.
-async function waitingPair(actorId: string, headers: Headers | null, input: unknown, now: number): Promise<PairRow> {
+async function waitingPair(actorId: string, headers: Headers | null, typed: string, now: number): Promise<PairRow> {
   const address = headers ? clientAddress(headers) : "";
   if (!allow(`display-code:${actorId}`, 60, PAIR_MS, now) || (address && !allow(`display-code-at:${await limitKey("display-code", address)}`, 120, PAIR_MS, now))) {
     securityEvent("display.pair_refused", { actorId, detail: "too many codes" });
     throw tooMany(PAIR_MS / 1000);
   }
-  const code = String(input ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const code = typed.toUpperCase().replace(/[^0-9A-Z]/g, "");
   const pair = CODE.test(code) ? await one<PairRow>("SELECT * FROM display_pairs WHERE code_hash=? AND state='waiting' AND expires_at>?", hashCode(code), now) : undefined;
   if (!pair) throw new HttpError(404, ct("Diesen Code gibt es nicht oder er ist abgelaufen. Das Display zeigt dann einen neuen.", "This code doesn't exist or has expired. The display then shows a new one."));
   return pair;
 }
 
-export async function pendingDisplay(actorId: string, headers: Headers | null, code: unknown, now = Date.now()): Promise<PendingDisplay> {
+export async function pendingDisplay(actorId: string, headers: Headers | null, code: string, now = Date.now()): Promise<PendingDisplay> {
   const pair = await waitingPair(actorId, headers, code, now);
   const before = await one<{ id: string }>("SELECT id FROM displays WHERE device_id=? ORDER BY COALESCE(last_seen_at,paired_at) DESC,id LIMIT 1", pair.device_id);
   return { knownAs: before?.id ?? null, ...deviceOf(pair) };
@@ -148,7 +148,7 @@ export async function pendingDisplay(actorId: string, headers: Headers | null, c
 export async function acceptPairing<T extends { id: string }>(
   actorId: string,
   headers: Headers | null,
-  code: unknown,
+  code: string,
   attach: (device: ReturnType<typeof deviceOf> & { deviceId: string }, tokenHash: string) => Promise<T>,
   now = Date.now(),
 ): Promise<T> {
@@ -168,7 +168,7 @@ export async function acceptPairing<T extends { id: string }>(
   });
 }
 
-export async function declinePairing(actorId: string, headers: Headers | null, code: unknown, now = Date.now()) {
+export async function declinePairing(actorId: string, headers: Headers | null, code: string, now = Date.now()) {
   const pair = await waitingPair(actorId, headers, code, now);
   await run("UPDATE display_pairs SET state='declined' WHERE id=? AND state='waiting'", pair.id);
 }

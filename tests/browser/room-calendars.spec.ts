@@ -3,6 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { CalDavMock } from "../caldav-server.test-utils";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // A room's external calendar (#1472), on desktop and phone: an administrator
 // connects a room to a CalDAV account (the local mock; the test server allows
@@ -22,7 +23,6 @@ const utc = (ms: number) => new Date(ms).toISOString().slice(0, 19).replace(/[-:
 
 test("connect a room to a CalDAV calendar, book it, see who comes first", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
-  test.setTimeout(180_000);
   const phone = info.project.name === "mobile";
   const roomName = `Trave ${randomBytes(3).toString("hex")}`;
   const username = `rooms${randomBytes(3).toString("hex")}`,
@@ -39,7 +39,7 @@ test("connect a room to a CalDAV calendar, book it, see who comes first", async 
   const context = await browser.newContext({
     locale: "de-DE",
     timezoneId: "Europe/Berlin",
-    ...(phone ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } : {}),
+    ...(phone && { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }),
     storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }, { name: "flowplan-app-promo", value: "1" }] }] },
   });
   try {
@@ -48,7 +48,7 @@ test("connect a room to a CalDAV calendar, book it, see who comes first", async 
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const shot = async (name: string) => info.attach(name, { body: await page.screenshot(), contentType: "image/png" });
-    const command = async (data: Record<string, unknown>) => {
+    const command = async (data: JsonMembers) => {
       const response = await context.request.post(`${origin}/api/command`, { headers: { origin }, data });
       expect(response.ok(), await response.text()).toBe(true);
       return response.json();

@@ -4,7 +4,7 @@
 // rooms, or the texts of a welcome screen and QR codes.
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { loadView } from "@/modules/ui/ui/view-fallback";
-import { useEffect, useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import type { AdminDisplayItem, DisplayTarget } from "@/modules/displays/admin";
 import type { ItemConfig } from "@/modules/displays/store";
@@ -12,6 +12,7 @@ import type { DisplayItemType } from "@/modules/displays/types";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingsBlock, SettingsFooter, SettingsGroup, SettingsRow } from "@/modules/settings-kit/ui/settings-dialog";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { api } from "@/modules/ui/ui/ui";
 import { EMPTY_QR, QrCodes, qrReady, type QrCode } from "../qr-codes";
 import { typeNames } from "./names";
@@ -83,7 +84,7 @@ export function ItemForm({
             id={`${id}-type`}
             value={type}
             onChange={(e) => {
-              setType(e.target.value as DisplayItemType);
+              setType(TYPES.find((x) => x === e.target.value) ?? type);
               setTarget(null);
             }}
           >
@@ -168,28 +169,19 @@ function TargetPicker({ endpoint, workspaceId, type, value, onPick }: { endpoint
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<DisplayTarget[] | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => {
-    let current = true;
-    const timer = setTimeout(
-      () =>
-        api<{ targets: DisplayTarget[] }>(endpoint, { action: "targets", workspaceId, type, query })
-          .then((answer) => {
-            if (!current) return;
-            setFound(answer.targets);
-            setError("");
-          })
-          .catch((e) => current && setError((e as Error).message)),
-      query ? 250 : 0,
-    );
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [endpoint, workspaceId, type, query]);
+  const search = useCallback((signal: AbortSignal) => api<{ targets: DisplayTarget[] }>(endpoint, { action: "targets", workspaceId, type, query }, {}, signal), [endpoint, workspaceId, type, query]);
+  useAbortableTask(search, {
+    delay: query ? 250 : 0,
+    onSuccess: (answer) => {
+      setFound(answer.targets);
+      setError("");
+    },
+    onError: (e) => setError(e.message),
+  });
   return (
     <>
       <SettingsBlock>
-        <span className="admin-search">
+        <span className="admin-search inline-flex items-center gap-fixed-8 p-[0_theme(--spacing-fixed-10)] [background:var(--bg)] text-muted-foreground">
           <MagnifyingGlass size={16} aria-hidden />
           <input type="search" aria-label={t("Seite suchen", "Search pages")} placeholder={t("Seite suchen …", "Search pages …")} value={query} onChange={(e) => setQuery(e.target.value)} />
         </span>
@@ -198,10 +190,10 @@ function TargetPicker({ endpoint, workspaceId, type, value, onPick }: { endpoint
         {!!found?.length && (
           <div className="display-targets" role="radiogroup" aria-label={t("Seite", "Page")}>
             {found.map((page) => (
-              <label key={page.id} className="sd-choice" data-active={value?.page.id === page.id}>
+              <label key={page.id} className="sd-choice relative flex flex-row items-start gap-fixed-12 m-[0] p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)] [font-weight:inherit]" data-active={value?.page.id === page.id}>
                 <input type="radio" name={`${id}-page`} checked={value?.page.id === page.id} onChange={() => onPick({ page, viewId: page.views[0]?.id ?? "" })} />
-                <span className="sd-choice-mark" aria-hidden="true" />
-                <span className="sd-choice-text">
+                <span className="sd-choice-mark flex-none w-fixed-16 h-fixed-16 mt-fixed-2 [background:var(--bg)]" aria-hidden="true" />
+                <span className="sd-choice-text display-grid gap-fixed-2 min-w-[0]">
                   <strong>{page.title || t("Ohne Titel", "Untitled")}</strong>
                   <small>{page.place}</small>
                 </span>

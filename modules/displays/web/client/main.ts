@@ -3,7 +3,7 @@
 // a reload on weak hardware: one timer for everything, one view at a time in
 // the document, nothing kept that the playlist does not name any more.
 import type { DisplayTexts } from "../texts";
-import { Failure, request, setRequestLang, uuid, type Answer } from "./api";
+import { failureOf, isText, report, request, setRequestLang, uuid, type Answer, type Failure } from "./api";
 import { Call, setLiveVersion, Watch } from "./call";
 import { hour, jumped, longDate, now, say, setLocale, setTexts, sync, time } from "./clock";
 import { contentView } from "./content";
@@ -13,7 +13,7 @@ import { forgetPictures, picture } from "./media";
 import type { Content, Notes, PlaylistItem, State, View } from "./model";
 import { deviceNames, Pairing } from "./pair";
 import { Slides, type Move } from "./present";
-import { joinable, roomKey, roomView, type RoomMode } from "./room";
+import { joinable, roomKey, roomView, type PressBody, type RoomMode } from "./room";
 import { nextChange, sceneOf, type Scene } from "./scene";
 import { forget, keep, restore } from "./store";
 
@@ -30,7 +30,7 @@ const POLL_MS = 60_000,
   SHIFT_MS = 3 * 60_000,
   FADE_MS = 500;
 
-const data = JSON.parse(document.getElementById("display-data")!.textContent || "{}") as { version: string; lang: string; live: string; texts: DisplayTexts };
+const data: { version: string; lang: string; live: string; texts: DisplayTexts } = JSON.parse(document.getElementById("display-data")!.textContent || "{}");
 setTexts(data.texts);
 setRequestLang(data.lang);
 setLiveVersion(data.live);
@@ -77,7 +77,7 @@ function show(key: string, view: View, fade = true, head: HTMLElement | null = n
   const el = h("div", `scene${fade ? " enter" : ""}`, head, view.el);
   // Whatever stands there goes – also one that is still fading out.
   while (stage.children.length > 1) stage.removeChild(stage.firstChild!);
-  const old = stage.firstElementChild as HTMLElement | null;
+  const old = stage.firstElementChild;
   stage.appendChild(el);
   if (old) {
     if (fade) {
@@ -110,7 +110,7 @@ let item: PlaylistItem | null = null;
 const loading = new Set<string>();
 const usable = (i: PlaylistItem) => {
   const content = contents.get(i.id);
-  return !!content && (content.type as string) !== "unavailable" && !dead.has(`${i.id} ${content.rev}`);
+  return !!content && String(content.type) !== "unavailable" && !dead.has(`${i.id} ${content.rev}`);
 };
 // Items this page has no view for (an unknown type, an empty document).
 const dead = new Set<string>();
@@ -128,8 +128,9 @@ async function load(i: PlaylistItem) {
     if (item && item.id === i.id && standing && standing.key.startsWith("item ")) showItem(i, false);
     if (state) keep(state, Array.from(contents.values()));
   } catch (error) {
-    if ((error as Failure).status === 403) contents.delete(i.id);
-    trouble(error as Failure);
+    const failure = failureOf(error);
+    if (failure.status === 403) contents.delete(i.id);
+    trouble(failure);
   } finally {
     loading.delete(i.id);
   }
@@ -188,7 +189,10 @@ function rotate() {
   const next = neighbour(1);
   const only = !next || next.id === current.id;
   if (elapsed >= each * standing.pages) {
-    if (!only) return void onward(1);
+    if (!only) {
+      onward(1);
+      return;
+    }
     standing.since = performance.now();
     return turn(0);
   }
@@ -201,13 +205,16 @@ const slides = new Slides(
   () => paint(),
   (failure) => {
     // Over, or not reachable: the state says which.
-    if (failure.status === 410 || failure.status === 404) void read();
+    if (failure.status === 410 || failure.status === 404) read().catch(report);
     else trouble(failure);
   },
 );
 function moved(move: Move) {
   const present = state && state.present;
-  if (!present || move.id !== present.id) return void read();
+  if (!present || move.id !== present.id) {
+    read().catch(report);
+    return;
+  }
   slides.move = move;
   if (move.index !== present.index) {
     present.index = move.index;
@@ -225,8 +232,9 @@ async function step(by: 1 | -1) {
     reached(await request("POST", `present/${encodeURIComponent(present.id)}`, { body: { index } }));
     moved({ id: present.id, index });
   } catch (error) {
-    if ((error as Failure).status === 410) void read();
-    else trouble(error as Failure);
+    const failure = failureOf(error);
+    if (failure.status === 410) read().catch(report);
+    else trouble(failure);
   }
 }
 let notes: Notes | null = null,
@@ -244,8 +252,9 @@ async function readNotes() {
     }
   } catch (error) {
     // Kept while the server cannot be reached: a recording may go on.
-    if ((error as Failure).status === 404) notes = notesTag = null;
-    else trouble(error as Failure);
+    const failure = failureOf(error);
+    if (failure.status === 404) notes = notesTag = null;
+    else trouble(failure);
   }
   paint();
 }
@@ -295,7 +304,9 @@ function paint() {
       break;
     case "room": {
       const next = `room ${notes ? notes.rev : ""} ${roomKey(state, mode, at)}`;
-      if (key() !== next) show(next, roomView(state, mode, at, press, askEnd, (booking) => void call.join(booking), notes), !key().startsWith("room "), h("div", "head", brand(), h("div", "head-clock", time(at))));
+      if (key() !== next) show(next, roomView(state, mode, at, press, askEnd, (booking) => {
+        call.join(booking).catch(report);
+      }, notes), !key().startsWith("room "), h("div", "head", brand(), h("div", "head-clock", time(at))));
       // Long notes turn their pages by the clock, so a new line does not
       // start them over.
       if (standing && standing.pages > 1) turn(Math.floor(clock / NOTES_PAGE_MS) % standing.pages);
@@ -347,7 +358,9 @@ function offerCall(scene: Scene, at: number) {
   if (visible) offer.textContent = say("join");
   if (offer.hidden === visible) offer.hidden = !visible;
 }
-offer.onclick = () => void (offered && call.join(offered));
+offer.onclick = () => {
+  if (offered) call.join(offered).catch(report);
+};
 const key = () => (standing ? standing.key : "");
 function brand() {
   const logo = state!.brand.logoUrl ? picture(state!.brand.logoUrl, 480, "logo", state!.brand.name) : null;
@@ -378,7 +391,7 @@ function askEnd() {
   asked = Math.max(asked, performance.now() + ASKED_MS);
   paint();
 }
-async function press(action: string, body: Record<string, unknown>) {
+async function press(action: string, body: PressBody) {
   if (mode.busy) return;
   mode.busy = true;
   sure = 0;
@@ -394,7 +407,7 @@ async function press(action: string, body: Record<string, unknown>) {
         if (answer.data && answer.data.state) apply(answer.data.state);
         break;
       } catch (error) {
-        const failure = error as Failure;
+        const failure = failureOf(error);
         if ((failure.status === 0 || failure.status >= 500) && failure.code !== "calendar_unreachable" && attempt < 2) {
           await new Promise((resolve) => setTimeout(resolve, 1500));
           continue;
@@ -418,7 +431,7 @@ const call = new Call(page);
 const watch = new Watch(page, () => {
   // The token to watch with is no change of the state (its ETag).
   stateTag = null;
-  void read();
+  read().catch(report);
 });
 window.addEventListener("pagehide", () => call.gone());
 
@@ -444,7 +457,10 @@ function note(text: string) {
   if (key() !== `note ${text}`) show(`note ${text}`, { el: h("div", "idle", h("div", "date", text)) }, false);
 }
 async function read() {
-  if (reading) return void (again = true);
+  if (reading) {
+    again = true;
+    return;
+  }
   reading = true;
   readAt = performance.now();
   try {
@@ -456,30 +472,32 @@ async function read() {
       if (date && Math.abs(date - now()) > 3000) sync(date);
       // What could not be loaded before; the notes have no revision in it.
       loadAll();
-      if (state && state.features.notes) void readNotes();
+      if (state && state.features.notes) readNotes().catch(report);
     } else {
       stateTag = answer.etag;
       apply(answer.data);
     }
     if (!paired) begin();
   } catch (error) {
-    trouble(error as Failure);
+    trouble(failureOf(error));
   } finally {
     reading = false;
     if (again) {
       again = false;
-      void read();
+      read().catch(report);
     }
   }
 }
 // One after the other: a television has little to spare.
-const loadAll = () => void items().reduce((before, i) => before.then(() => load(i)), Promise.resolve()).then(paint);
+const loadAll = () => {
+  items().reduce((before, i) => before.then(() => load(i)), Promise.resolve()).then(paint).catch(report);
+};
 function apply(next: State) {
   sync(next.at);
   state = next;
   setLocale(next);
   setRequestLang(next.lang);
-  if (textsLang !== next.lang) void loadTexts(next.lang);
+  if (textsLang !== next.lang) loadTexts(next.lang).catch(report);
   dress(next);
   const ids = new Set(next.playlist.items.map((i) => i.id));
   for (const id of Array.from(contents.keys())) if (!ids.has(id)) contents.delete(id);
@@ -491,7 +509,7 @@ function apply(next: State) {
     if (slides.move && (slides.move.id !== next.present.id || slides.move.index !== next.present.index)) slides.move = null;
     slides.want(next.present);
   } else slides.forget();
-  if (next.features.notes || notes) void readNotes();
+  if (next.features.notes || notes) readNotes().catch(report);
   keep(next, Array.from(contents.values()));
   paint();
 }
@@ -500,7 +518,8 @@ async function loadTexts(lang: string) {
   try {
     const response = await fetch(`/display/texts/${encodeURIComponent(lang)}`, { credentials: "same-origin" });
     if (!response.ok) throw new Error();
-    setTexts((await response.json()) as DisplayTexts);
+    const texts: DisplayTexts = await response.json();
+    setTexts(texts);
     root.lang = lang;
     standing = null;
     paint();
@@ -543,12 +562,12 @@ let paired = false;
 const events = new Events(
   (event, value) => {
     contact = performance.now();
-    if (event === "state") void read();
+    if (event === "state") read().catch(report);
     else if (event === "content") {
       const found = items().find((i) => i.id === value.id);
-      if (found && typeof value.rev === "string") {
+      if (found && isText(value.rev)) {
         found.rev = value.rev;
-        void load(found).then(paint);
+        load(found).then(paint).catch(report);
       }
     } else if (event === "identify" && state) {
       name.textContent = state.display.name;
@@ -560,9 +579,11 @@ const events = new Events(
       setTimeout(() => location.reload(), 500);
     }
     else if (event === "present") moved(value);
-    else if (event === "notes") void readNotes();
+    else if (event === "notes") readNotes().catch(report);
   },
-  () => void read(),
+  () => {
+    read().catch(report);
+  },
 );
 let nameUntil = 0;
 const pairing = new Pairing(
@@ -571,7 +592,9 @@ const pairing = new Pairing(
   (el) => {
     if (!paired) show("pair", { el }, false);
   },
-  () => void read(),
+  () => {
+    read().catch(report);
+  },
 );
 function begin() {
   paired = true;
@@ -625,7 +648,7 @@ async function beat() {
   try {
     reached(await request("POST", "heartbeat", { body: { appVersion: `web ${data.version}`, osVersion: deviceNames().osVersion, showing, uptime: Math.round((performance.now() - startedAt) / 1000), error: lastError } }));
   } catch (error) {
-    trouble(error as Failure);
+    trouble(failureOf(error));
   }
 }
 
@@ -683,15 +706,15 @@ async function renew() {
   }
 }
 // The screen stays on (where the browser can; a television does anyway).
-let lock: { release(): Promise<void>; addEventListener(type: string, done: () => void): void } | null = null,
+let lock: WakeLockSentinel | null = null,
   locking = false;
 async function stayAwake() {
-  const wake = (navigator as any).wakeLock;
+  const wake = navigator.wakeLock;
   if (!wake || lock || locking || document.visibilityState !== "visible") return;
   locking = true;
   try {
     lock = await wake.request("screen");
-    lock!.addEventListener("release", () => (lock = null));
+    lock.addEventListener("release", () => (lock = null));
   } catch {
     // Refused (battery saver): asked again a minute later.
   } finally {
@@ -702,7 +725,7 @@ async function stayAwake() {
 /* ---------- Keys and touch ---------- */
 
 // Of the scene that stands, not of one that is still fading out.
-const buttons = () => (Array.from(standing ? standing.el.querySelectorAll("button") : []) as HTMLButtonElement[]).concat(offer.hidden ? [] : [offer as HTMLButtonElement]).filter((b) => !b.disabled && b.offsetParent);
+const buttons = () => Array.from(standing ? standing.el.querySelectorAll("button") : []).concat(offer.hidden ? [] : [offer]).filter((b) => !b.disabled && b.offsetParent);
 function focusKey(wanted: string) {
   const found = buttons().find((b) => b.dataset.key === wanted);
   if (found) found.focus();
@@ -710,8 +733,8 @@ function focusKey(wanted: string) {
 function move(dx: number, dy: number): boolean {
   const all = buttons();
   if (!all.length) return false;
-  const current = document.activeElement as HTMLElement;
-  if (all.indexOf(current as HTMLButtonElement) < 0) {
+  const current = all.find((b) => b === document.activeElement);
+  if (!current) {
     all[0].focus();
     return true;
   }
@@ -740,11 +763,18 @@ function offerAgain() {
   offerUntil = performance.now() + OFFER_MS;
   paint();
 }
+type Way = -1 | 0 | 1;
+const ARROWS = new Map<string, readonly [Way, Way]>([
+  ["ArrowLeft", [-1, 0]],
+  ["ArrowRight", [1, 0]],
+  ["ArrowUp", [0, -1]],
+  ["ArrowDown", [0, 1]],
+]);
 document.addEventListener("keydown", (event) => {
   root.classList.add("keys");
   // Remote controls: 10009 (Samsung) and 461 (LG) are "Back".
   const back = event.key === "Escape" || event.key === "GoBack" || event.keyCode === 10009 || event.keyCode === 461;
-  const arrow = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, number[]>)[event.key];
+  const arrow = ARROWS.get(event.key);
   if (back) {
     sure = asked = 0;
     event.preventDefault();
@@ -755,15 +785,21 @@ document.addEventListener("keydown", (event) => {
     offerAgain();
     // Left and right are the slides', down is "Join", up goes back to them.
     if (key().startsWith("present") && arrow[1] && !offer.hidden) return arrow[1] > 0 ? offer.focus() : offer.blur();
-    if (key().startsWith("present")) return void step(arrow[0] > 0 || arrow[1] > 0 ? 1 : -1);
+    if (key().startsWith("present")) {
+      step(arrow[0] > 0 || arrow[1] > 0 ? 1 : -1).catch(report);
+      return;
+    }
     if (move(arrow[0], arrow[1])) {
       if (asked) asked = performance.now() + ASKED_MS;
       return;
     }
-    if (key().startsWith("item ") && arrow[0]) onward(arrow[0] as 1 | -1);
+    if (key().startsWith("item ") && arrow[0]) onward(arrow[0]);
     return;
   }
-  if (event.key === "Enter" && key().startsWith("present") && document.activeElement !== offer) return void step(1);
+  if (event.key === "Enter" && key().startsWith("present") && document.activeElement !== offer) {
+    step(1).catch(report);
+    return;
+  }
   if (event.key === "Enter" && !(document.activeElement instanceof HTMLButtonElement)) askRoom();
 });
 document.addEventListener("click", (event) => {
@@ -789,7 +825,7 @@ window.addEventListener("resize", () => {
 });
 if (light && light.addListener) light.addListener(() => state && dress(state));
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && paired) void read();
+  if (document.visibilityState === "visible" && paired) read().catch(report);
 });
 
 function tick() {
@@ -808,25 +844,25 @@ function tick() {
   pairing.tick();
   if (!paired) {
     // Started without a connection: the kept state shows meanwhile.
-    if (!pairingShown() && clock - readAt > (off ? POLL_MS : 15_000)) void read();
+    if (!pairingShown() && clock - readAt > (off ? POLL_MS : 15_000)) read().catch(report);
     if (state) paint();
     return;
   }
   events.tick();
   if (state) {
     const due = clock - readAt > (events.connected ? SLOW_POLL_MS : POLL_MS) || (now() > nextChange(state) + 500 && clock - readAt > 5000);
-    if (due) void read();
+    if (due) read().catch(report);
   }
   if (clock - beatAt > HEARTBEAT_MS) {
     beatAt = clock;
-    void beat();
-    void renew();
+    beat().catch(report);
+    renew().catch(report);
   }
   call.tick();
   if (state) call.follow(state.sent || null);
   watch.tick();
   shift();
-  void stayAwake();
+  stayAwake().catch(report);
   paint();
 }
 const pairingShown = () => key() === "pair";
@@ -841,10 +877,10 @@ if (kept) {
   contact = performance.now() - Math.max(0, Date.now() - state.at);
   sync(Math.max(state.at, Date.now()));
   for (const content of kept.contents) contents.set(content.id, content);
-  if (textsLang !== state.lang) void loadTexts(state.lang);
+  if (textsLang !== state.lang) loadTexts(state.lang).catch(report);
   dress(state);
   paint();
 }
-void read();
+read().catch(report);
 setInterval(tick, 1000);
-if (navigator.serviceWorker) navigator.serviceWorker.register("/display/sw.js", { scope: "/display" }).catch(() => {});
+if (navigator.serviceWorker) navigator.serviceWorker.register("/display/sw.js", { scope: "/display" }).catch(report);

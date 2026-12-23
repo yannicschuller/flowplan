@@ -4,17 +4,20 @@ import { createHash } from "node:crypto";
 import { translate, localeTag } from "@/modules/i18n/i18n";
 import { cellLabel } from "@/modules/database-model/cell-label";
 import { cellText } from "@/modules/shared/cell-text";
+import { isOneOf } from "@/modules/shared/is-one-of";
 import { clockText } from "@/modules/ui/clock-date";
 import { BLOCK_COLOR_NAMES } from "@/modules/document-model/block-colors";
 import { highlightColorList, textColorList } from "@/modules/shared/text-colors";
 import { formatFieldNumber, formulaNumberFormat, isFormulaDate } from "@/modules/database-model/field-format";
 import { isTimestampType } from "@/modules/database-model/date-field-types";
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
 import { isTimed, localValue, sqlTimestampToIso, validDateValue } from "@/modules/shared/date-values";
 import { optionColor } from "@/modules/shared/option-colors";
 import { personIds } from "@/modules/database-model/person-values";
 import type { Field, Row } from "@/modules/shared/types";
 import type { PaletteColor, RenderContext, TableCell } from "../types";
 
+type CellValue = Row["cells"][string];
 export type Format = Pick<RenderContext, "lang" | "zone" | "hour12">;
 
 // A stable id that says nothing about the record it stands for.
@@ -33,13 +36,12 @@ export function clip(text: string, max: number) {
 
 // ---- Colours ----
 
-export const paletteColor = (value: unknown): PaletteColor | undefined =>
-  typeof value === "string" && (BLOCK_COLOR_NAMES as readonly string[]).includes(value) ? (value as PaletteColor) : undefined;
+export const paletteColor = (value: CellValue): PaletteColor | undefined => (isOneOf(BLOCK_COLOR_NAMES, value) ? value : undefined);
 const rgb = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 // The palette's name for a stored text colour; none for black, white and
 // near-greys (the display's own text colour reads better).
-export function nearestColor(value: unknown): PaletteColor | undefined {
-  const hex = typeof value === "string" ? value.toLowerCase() : "";
+export function nearestColor(value: CellValue): PaletteColor | undefined {
+  const hex = isCellText(value) ? value.toLowerCase() : "";
   if (!/^#[0-9a-f]{6}$/.test(hex)) return undefined;
   const exact = [...textColorList, ...highlightColorList].find((c) => c.hex === hex);
   if (exact) return exact.id;
@@ -71,7 +73,7 @@ export const monthText = (month: string, f: Format) => dayText(localeTag(f.lang)
 
 // A stored date value in the property's own date and time format; unlike in
 // the app without the zone's offset (a display has one zone).
-export function dateText(value: unknown, field: Pick<Field, "format" | "timeFormat"> | undefined, f: Format): string {
+export function dateText(value: CellValue, field: Pick<Field, "format" | "timeFormat"> | undefined, f: Format): string {
   if (!validDateValue(value)) return "";
   const local = localValue(value, f.zone);
   const day = local.slice(0, 10),
@@ -111,7 +113,7 @@ export type CellContext = Format & {
   sprints: { id: string; name: string }[];
 };
 // A property's value as a display shows it; null when there is nothing.
-export function cell(field: Field, value: unknown, c: CellContext, max = 200): TableCell | null {
+export function cell(field: Field, value: CellValue, c: CellContext, max = 200): TableCell | null {
   const t = translate(c.lang);
   if (field.type === "checkbox") return { text: value === true ? "✓" : "", done: value === true };
   if (value === null || value === undefined || value === "" || (Array.isArray(value) && !value.length)) return null;
@@ -120,28 +122,28 @@ export function cell(field: Field, value: unknown, c: CellContext, max = 200): T
   let color: PaletteColor | undefined;
   if (field.type === "date" || isTimestampType(field.type)) text = dateText(isTimestampType(field.type) ? sqlTimestampToIso(value) : value, field, c);
   else if (isFormulaDate(field) && validDateValue(value)) text = dateText(value, undefined, c);
-  else if (["number", "formula", "rollup"].includes(field.type) && typeof value === "number") text = numberText(value, field, c);
-  else if (field.type === "progress" && typeof value === "number") text = new Intl.NumberFormat(localeTag(c.lang), { style: "percent", maximumFractionDigits: 0 }).format(value);
+  else if (["number", "formula", "rollup"].includes(field.type) && isCellNumber(value)) text = numberText(value, field, c);
+  else if (field.type === "progress" && isCellNumber(value)) text = new Intl.NumberFormat(localeTag(c.lang), { style: "percent", maximumFractionDigits: 0 }).format(value);
   else if (["person", "created_by", "updated_by"].includes(field.type)) text = people(value, c.members).join(", ");
   else if (field.type === "checklist") {
-    const items = Array.isArray(value) ? (value as { done?: boolean }[]) : [];
+    const items: ({ done?: boolean } | null)[] = Array.isArray(value) ? value : [];
     text = `${items.filter((item) => item?.done).length}/${items.length}`;
   } else if (field.type === "files") text = String(Array.isArray(value) ? value.length : 1);
-  else if (typeof value === "boolean") text = value ? t("Ja", "Yes") : t("Nein", "No");
+  else if (value === true || value === false) text = value ? t("Ja", "Yes") : t("Nein", "No");
   else text = cellLabel(field, value, { fields: c.fields, related: c.related, sprints: c.sprints, t });
   if (field.type === "select") color = paletteColor(optionColor(field, String(value)));
   else if (field.type === "multiselect" && Array.isArray(value) && value.length === 1) color = paletteColor(optionColor(field, String(value[0])));
   text = line(text, max);
-  return text ? { text, ...(color ? { color } : {}) } : null;
+  return text ? { text, ...(!!color && { color }) } : null;
 }
-export const people = (value: unknown, members: Map<string, string>) =>
+export const people = (value: CellValue, members: Map<string, string>) =>
   personIds(value).flatMap((id) => {
     const name = members.get(id);
     return name ? [name] : [];
   });
 export const recordTitle = (fields: Field[], row: Pick<Row, "cells">, f: Format) =>
   line(cellText(row.cells[fields[0]?.id || "title"])) || translate(f.lang)("Ohne Titel", "Untitled");
-export const millis = (stored: unknown) => {
+export const millis = (stored: CellValue) => {
   const at = Date.parse(String(sqlTimestampToIso(stored) ?? ""));
   return Number.isFinite(at) ? at : 0;
 };

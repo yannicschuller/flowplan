@@ -81,7 +81,7 @@ async function requireCreateRight(user: Identity, workspaceId: string) {
   if (!(await canCreateFlowlets(user, workspaceId)))
     throw new HttpError(403, "Flowlets erstellen dürfen die Eigentümer und Gruppen mit dem Recht „Flowlets erstellen“.");
 }
-export async function requireFlowletEditor(user: Identity, pluginId: unknown) {
+export async function requireFlowletEditor(user: Identity, pluginId: Parameters<typeof requireFlowletRow>[0]) {
   requirePerson(user);
   await requireFlowlets();
   const row = await requireFlowletRow(pluginId);
@@ -227,18 +227,20 @@ async function insertDraft(pluginId: string, hash: string, bundle: Bundle, userI
     source,
   );
 }
-export async function saveDraft(user: Identity, input: unknown) {
-  const b = z.object({ pluginId: uuid, files: draftFilesSchema, base: sha.nullable().default(null), expect: sha.nullable() }).parse(input);
+const draftInput = z.object({ pluginId: uuid, files: draftFilesSchema, base: sha.nullable().default(null), expect: sha.nullable() });
+export async function saveDraft(user: Identity, input: Parameters<typeof draftInput.parse>[0]) {
+  const b = draftInput.parse(input);
   const row = await requireFlowletEditor(user, b.pluginId);
   await expectDraft(user, row, b.expect);
   const hash = await storeDraft(user, row, await draftFileMap(user, row, b.files, b.base), b.expect, "editor");
   await audit(user.id, "flowlet.draft", row.id, hash);
   return await flowletEditorState(user, { pluginId: row.id });
 }
+const newDraftInput = z.object({ workspaceId: uuid, name: z.string().trim().min(1).max(60) });
 // A new Flowlet with the starter's files, for its author alone until it is
 // published.
-export async function createDraftFlowlet(user: Identity, input: unknown) {
-  const b = z.object({ workspaceId: uuid, name: z.string().trim().min(1).max(60) }).parse(input);
+export async function createDraftFlowlet(user: Identity, input: Parameters<typeof newDraftInput.parse>[0]) {
+  const b = newDraftInput.parse(input);
   requirePerson(user);
   await requireFlowlets();
   await requireModuleIn("marketplace", b.workspaceId);
@@ -291,10 +293,11 @@ export async function myDrafts(user: Identity, workspaceId: string) {
 
 // ---- Discarding ----
 
+const draftOf = z.object({ pluginId: uuid });
 // Also without the right to create meanwhile: it is the person's own.
-export async function deleteDraft(user: Identity, input: unknown) {
+export async function deleteDraft(user: Identity, input: Parameters<typeof draftOf.parse>[0]) {
   requirePerson(user);
-  const b = z.object({ pluginId: uuid }).parse(input);
+  const b = draftOf.parse(input);
   const row = await requireFlowletRow(b.pluginId);
   const drafts = await draftsOf(row.id, user.id);
   if (!drafts.length) throw new HttpError(404, "Entwurf nicht gefunden.");
@@ -319,25 +322,24 @@ export async function deleteDraftsOf(userId: string) {
 
 // ---- Publishing ----
 
+const publishInput = z.object({
+  pluginId: uuid,
+  hash: sha,
+  note: z.string().trim().max(NOTE_MAX).default(""),
+  version: z.string().trim().max(50).optional(),
+  activate: z.boolean().default(true),
+});
 // The draft the person looked at (`hash`) becomes a version of the
 // workspace, named by the SHA-256 of its files, with a note. Its
 // permissions wait for their approval in the blocks as for any version.
-export async function publishDraft(user: Identity, input: unknown) {
-  const b = z
-    .object({
-      pluginId: uuid,
-      hash: sha,
-      note: z.string().trim().max(NOTE_MAX).default(""),
-      version: z.string().trim().max(50).optional(),
-      activate: z.boolean().default(true),
-    })
-    .parse(input);
+export async function publishDraft(user: Identity, input: Parameters<typeof publishInput.parse>[0]) {
+  const b = publishInput.parse(input);
   const row = await requireFlowletEditor(user, b.pluginId);
   const draft = await requireDraft(user, row, b.hash);
   const files = new Map((await bundleFiles(draft.hash, true)) ?? []);
   if (!files.size) throw new HttpError(404, "Entwurf nicht gefunden.");
   if (b.version && b.version !== manifestOf(draft).version) {
-    const manifest = JSON.parse(files.get(MANIFEST_FILE)!.toString("utf8")) as Record<string, unknown>;
+    const manifest = z.looseObject({}).parse(JSON.parse(files.get(MANIFEST_FILE)!.toString("utf8")));
     files.set(MANIFEST_FILE, Buffer.from(JSON.stringify({ ...manifest, version: b.version }, null, 2) + "\n", "utf8"));
   }
   const bundle = checkedBundle(files);
@@ -388,14 +390,16 @@ function validToken(token: string, author: string, pluginId: string, hash: strin
   const ends = match ? parseInt(match[1], 36) : 0;
   return !!match && ends > now && ends <= now + DRAFT_TOKEN_MS && validSignature("flowlet-draft", tokenData(author, pluginId, hash, ends), match[2]);
 }
+const previewInput = z.object({ pluginId: uuid, hash: sha });
 // The draft as the editor's preview loads it (modules/flowlets/ui/flowlet-block.ts):
 // signed addresses, every permission it asks for except the network – the
 // records are samples until the author binds a database, and what the
 // server does for it is draftRecords alone.
-export async function previewDraft(user: Identity, input: unknown) {
-  const b = z.object({ pluginId: uuid, hash: sha }).parse(input);
+export async function previewDraft(user: Identity, input: Parameters<typeof previewInput.parse>[0]) {
+  const b = previewInput.parse(input);
   const row = await requireFlowletEditor(user, b.pluginId);
   const manifest = manifestOf(await requireDraft(user, row, b.hash));
+  const none: string[] = [];
   const ends = Date.now() + DRAFT_TOKEN_MS;
   const base = `${extensionOrigin() ?? ""}/ext/draft/${signToken(user.id, row.id, b.hash, ends)}/${row.id}/${b.hash}/`;
   return {
@@ -416,14 +420,15 @@ export async function previewDraft(user: Identity, input: unknown) {
       dataSources: blockSources(manifest, block.type),
     })),
     dataSources: manifest.dataSources,
-    consent: { requested: manifest.grants, approved: manifest.grants.filter((g) => !isNetworkGrant(g)), wider: [] as string[], network: [] as string[] },
+    consent: { requested: manifest.grants, approved: manifest.grants.filter((g) => !isNetworkGrant(g)), wider: none, network: none },
     sdk: sdkBase(),
   };
 }
+const draftRecordsInput = z.object({ pluginId: uuid, hash: sha, source: z.string().max(40), binding: bindingSchema, query: recordQuerySchema.default({}) });
 // Records of a database the author bound in the preview: read only, with
 // their own rights. Changing or creating is not possible with a draft.
-export async function draftRecords(user: Identity, input: unknown) {
-  const b = z.object({ pluginId: uuid, hash: sha, source: z.string().max(40), binding: bindingSchema, query: recordQuerySchema.default({}) }).parse(input);
+export async function draftRecords(user: Identity, input: Parameters<typeof draftRecordsInput.parse>[0]) {
+  const b = draftRecordsInput.parse(input);
   const row = await requireFlowletEditor(user, b.pluginId);
   const manifest = manifestOf(await requireDraft(user, row, b.hash));
   if (!manifest.grants.includes("records.read")) throw new HttpError(403, "Dieses Flowlet hat die Berechtigung records.read nicht.");
@@ -451,7 +456,7 @@ async function draftFileResponse(req: Request, path: string[], origin: string, a
   const author = await one<{ id: string; disabled: number }>("SELECT id,disabled FROM users WHERE id=?", draft.draft_by);
   if (!author || author.disabled) return notFound();
   try {
-    await requireFlowletEditor({ id: author.id, name: "", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" } as unknown as Identity, pluginId);
+    await requireFlowletEditor({ id: author.id, name: "", email: "", groups: [], isAdmin: false, disabled: 0, created_at: "" }, pluginId);
   } catch (error) {
     if (error instanceof HttpError) return notFound();
     throw error;

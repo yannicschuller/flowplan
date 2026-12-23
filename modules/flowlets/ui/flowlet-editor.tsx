@@ -6,11 +6,15 @@
 // What is typed is saved as the person's own draft; everyone else keeps the
 // active version until it is published. Opened by openFlowletEditor
 // (flowlet-editor-open.ts) from the settings and from a block.
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
+import { z } from "zod";
 import { ArrowClockwise, FilePlus, PencilSimple, Sparkle, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { Modal, api } from "@/modules/ui/ui/ui";
+import { ApiError, Modal, api, reportError } from "@/modules/ui/ui/ui";
 import { confirmAsk, confirmDanger, promptText } from "@/modules/ui/ui/confirm-dialog";
+import { errorText } from "@/modules/platform/error-message";
+import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { showToast } from "@/modules/ui/ui/toast";
 import { AiProviderFooter, useAiAvailability } from "@/modules/ui/ui/ai-context";
 import { aiLocale } from "@/modules/i18n/i18n";
@@ -18,19 +22,11 @@ import { BUNDLE_PATH, PLAIN_GRANTS, isNetworkGrant } from "@/modules/shared/flow
 import { grantLabel } from "./flowlet-block";
 import { mountPreview } from "./flowlet-preview";
 import { CODE_FIELD, FlowletCodeField } from "./flowlet-code-field";
+import type { FlowletState } from "./flowlet-editor-state";
 import { FlowletPublish } from "./flowlet-publish";
 import { flowletsChanged, type FlowletEditorTarget } from "@/modules/ui/ui/flowlet-editor-open";
 import type { PluginInfo } from "@/modules/shared/plugin-info";
 
-export type FlowletState = {
-  pluginId: string;
-  workspaceId: string;
-  draft: { hash: string; source: string; savedAt: number } | null;
-  base: string;
-  files: { path: string; size: number; text: string | null; sum: string }[];
-  active: { hash: string; version: string; grants: string[] } | null;
-  published: string[];
-};
 // A file in the editor; one that is no text is named by where it is in the
 // saved files (`from`) or brought along (`base64`).
 type EditorFile = { id: number; path: string; text: string | null; from?: string; base64?: string };
@@ -38,18 +34,22 @@ type AiResult = { state: FlowletState; explanation: string; changed: string[]; r
 const MANIFEST = "flowplan-plugin.json";
 const TEXT = /\.(html?|m?js|css|json|map|txt|md|svg)$/i;
 let serial = 0;
-const editorFiles = (state: FlowletState): EditorFile[] => state.files.map((f) => ({ id: ++serial, path: f.path, text: f.text, ...(f.text === null ? { from: f.path } : {}) }));
+const editorFiles = (state: FlowletState): EditorFile[] => state.files.map((f) => ({ id: ++serial, path: f.path, text: f.text, ...(f.text === null && { from: f.path }) }));
 const payload = (files: EditorFile[]) => files.map((f) => (f.text !== null ? { path: f.path, text: f.text } : f.base64 !== undefined ? { path: f.path, base64: f.base64 } : { path: f.path, from: f.from || f.path }));
-function readManifest(text: string | null | undefined): Record<string, unknown> | null {
+// Typed by hand: any object, its parts looked at one by one.
+const anyManifest = z.looseObject({});
+type Manifest = z.infer<typeof anyManifest>;
+function readManifest(text: string | null | undefined): Manifest | null {
   try {
-    const json = JSON.parse(text || "") as unknown;
-    return json && typeof json === "object" && !Array.isArray(json) ? (json as Record<string, unknown>) : null;
+    return anyManifest.parse(JSON.parse(text || ""));
   } catch {
     return null;
   }
 }
-const words = (value: unknown) => (typeof value === "string" ? value : "");
-const grantsOf = (manifest: Record<string, unknown> | null) => (Array.isArray(manifest?.grants) ? manifest.grants.filter((g): g is string => typeof g === "string") : []);
+const anyText = z.string();
+const words = (value: Manifest[string]) => anyText.safeParse(value).data ?? "";
+const grantsOf = (manifest: Manifest | null) => (Array.isArray(manifest?.grants) ? manifest.grants.flatMap((grant) => anyText.safeParse(grant).data ?? []) : []);
+type AiRequest = { prompt: string; locale: ReturnType<typeof aiLocale>; database?: string };
 
 export default function FlowletEditor({ target, onClose }: { target: FlowletEditorTarget; onClose: () => void }) {
   const t = useT();
@@ -69,7 +69,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
   const chain = useRef<Promise<boolean>>(Promise.resolve(true));
   const picker = useRef<HTMLInputElement>(null);
 
-  const show = useCallback((next: FlowletState, keep?: string) => {
+  const show = (next: FlowletState, keep?: string) => {
     const list = editorFiles(next);
     now.current = { files: list, base: next.base, draft: next.draft?.hash ?? null, revision: 0, saved: 0, conflict: false };
     setState(next);
@@ -77,26 +77,20 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
     setSelected((list.find((f) => f.path === keep) || list.find((f) => f.path === "app.js") || list.find((f) => f.path.endsWith(".js")) || list[0]).id);
     setStatus(next.draft?.hash === next.base ? "saved" : "idle");
     setProblem("");
-  }, []);
-  useEffect(() => {
-    let gone = false;
-    const url = `/api/flowlets/editor?plugin=${encodeURIComponent(target.pluginId)}`;
-    void (async () => {
-      try {
-        let loaded = await api<FlowletState>(target.version ? `${url}&version=${target.version}` : url);
-        if (gone) return;
-        // Going on from a version replaces the draft with the first change.
-        if (target.version && loaded.draft && !(await confirmAsk(t("Du hast schon einen Entwurf. Soll diese Version ihn ersetzen?", "You already have a draft. Should this version replace it?"), t("Ersetzen", "Replace"))))
-          loaded = await api<FlowletState>(url);
-        if (!gone) show(loaded);
-      } catch (error) {
-        if (!gone) setFailed((error as Error).message);
-      }
-    })();
-    return () => {
-      gone = true;
-    };
-  }, [target.pluginId, target.version, show, t]);
+  };
+  const { pluginId, version } = target;
+  const editorUrl = `/api/flowlets/editor?plugin=${encodeURIComponent(pluginId)}`;
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const loaded = await api<FlowletState>(version ? `${editorUrl}&version=${version}` : editorUrl, undefined, {}, signal);
+      // Going on from a version replaces the draft with the first change.
+      if (signal.aborted || !version || !loaded.draft) return loaded;
+      if (await confirmAsk(t("Du hast schon einen Entwurf. Soll diese Version ihn ersetzen?", "You already have a draft. Should this version replace it?"), t("Ersetzen", "Replace"))) return loaded;
+      return await api<FlowletState>(editorUrl, undefined, {}, signal);
+    },
+    [editorUrl, version, t],
+  );
+  useAbortableTask(load, { onSuccess: show, onError: (error) => setFailed(error.message) });
 
   const change = useCallback((next: EditorFile[]) => {
     now.current.files = next;
@@ -112,7 +106,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
       const sent = now.current.files;
       setStatus("saving");
       try {
-        const next = await api<FlowletState>("/api/flowlets/drafts", { pluginId: target.pluginId, files: payload(sent), base: now.current.base, expect: now.current.draft });
+        const next = await api<FlowletState>("/api/flowlets/drafts", { pluginId, files: payload(sent), base: now.current.base, expect: now.current.draft });
         now.current.base = next.base;
         now.current.draft = next.draft!.hash;
         now.current.saved = at;
@@ -127,28 +121,41 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
         setStatus(now.current.revision === at ? "saved" : "dirty");
         return true;
       } catch (error) {
-        const e = error as Error & { status?: number };
-        now.current.conflict = e.status === 409;
-        setProblem(e.message);
-        setStatus(e.status === 409 ? "conflict" : "error");
+        const conflict = error instanceof ApiError && error.status === 409;
+        now.current.conflict = conflict;
+        setProblem(errorText(error));
+        setStatus(conflict ? "conflict" : "error");
         return false;
       }
     };
     return (chain.current = chain.current.then(run, run));
-  }, [target.pluginId]);
+  }, [pluginId]);
   // Saved and shown in the preview a moment after typing stops.
-  useEffect(() => {
-    if (status !== "dirty" || thinking) return;
-    const timer = setTimeout(() => void save(), 1200);
+  useSubscription(() => {
+    if (status !== "dirty" || thinking || !files.length) return () => {};
+    const timer = setTimeout(() => {
+      save().catch(reportError);
+    }, 1200);
     return () => clearTimeout(timer);
   }, [status, files, thinking, save]);
-  useEffect(() => {
+  useSubscription(() => {
     const leave = (event: BeforeUnloadEvent) => {
       if (now.current.revision !== now.current.saved) event.preventDefault();
     };
     window.addEventListener("beforeunload", leave);
     return () => window.removeEventListener("beforeunload", leave);
   }, []);
+  async function openPublish() {
+    if (await save()) setPublishing(true);
+  }
+  async function reload() {
+    try {
+      const saved = await api<FlowletState>(editorUrl);
+      show(saved, current?.path);
+    } catch (error) {
+      setProblem(errorText(error));
+    }
+  }
   async function close() {
     if (now.current.revision !== now.current.saved && !(await save()))
       if (!(await confirmDanger(t("Deine letzten Änderungen lassen sich so nicht speichern. Trotzdem schließen?", "Your last changes cannot be saved like this. Close anyway?"), t("Schließen", "Close")))) return;
@@ -193,7 +200,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
         } catch {}
       let binary = "";
       if (text === null) for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-      const entry: EditorFile = { id: ++serial, path: file.name.replace(/[^A-Za-z0-9_.-]+/g, "-").replace(/^[.-]+/, "") || "file", text, ...(text === null ? { base64: btoa(binary) } : {}) };
+      const entry: EditorFile = { id: ++serial, path: file.name.replace(/[^A-Za-z0-9_.-]+/g, "-").replace(/^[.-]+/, "") || "file", text, ...(text === null && { base64: btoa(binary) }) };
       const at = next.findIndex((f) => f.path === entry.path);
       if (at >= 0) next[at] = { ...entry, id: next[at].id };
       else next.push(entry);
@@ -205,11 +212,11 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
       return;
     await chain.current;
     try {
-      if (now.current.draft) await api("/api/flowlets/drafts/delete", { pluginId: target.pluginId });
+      if (now.current.draft) await api("/api/flowlets/drafts/delete", { pluginId });
       flowletsChanged();
       onClose();
     } catch (error) {
-      setProblem((error as Error).message);
+      setProblem(errorText(error));
     }
   }
   const statusText = {
@@ -220,21 +227,21 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
     error: t("Nicht gespeichert", "Not saved"),
     conflict: t("Nicht gespeichert", "Not saved"),
   }[status];
-  const tabs = [
+  const tabs: [typeof pane, string][] = [
     ["files", t("Dateien", "Files")],
     ["code", t("Code", "Code")],
     ["preview", t("Vorschau", "Preview")],
-    ...(ai ? [["ai", t("KI", "AI")]] : []),
-  ] as [typeof pane, string][];
+  ];
+  if (ai) tabs.push(["ai", t("KI", "AI")]);
   return (
     <Modal
       open
       sheet={false}
       className="flowlet-editor"
-      onClose={() => void close()}
+      onClose={() => { close().catch(reportError); }}
       onEscapeKeyDown={(event) => {
         // In the code, Escape lets Tab leave the field.
-        if ((event.target as HTMLElement | null)?.classList?.contains(CODE_FIELD)) event.preventDefault();
+        if (event.target instanceof Element && event.target.classList.contains(CODE_FIELD)) event.preventDefault();
       }}
       title={words(manifest?.name) || "Flowlet"}
       subtitle={statusText}
@@ -242,11 +249,11 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
         state && (
           <>
             {status !== "idle" && (
-              <button type="button" className="button" disabled={thinking} onClick={() => void discard()}>
+              <button type="button" className="button" disabled={thinking} onClick={() => { discard().catch(reportError); }}>
                 {t("Verwerfen", "Discard")}
               </button>
             )}
-            <button type="button" className="button primary" disabled={thinking} onClick={() => void save().then((ok) => ok && setPublishing(true))}>
+            <button type="button" className="button primary" disabled={thinking} onClick={() => { openPublish().catch(reportError); }}>
               {t("Veröffentlichen …", "Publish …")}
             </button>
           </>
@@ -262,15 +269,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
         <div className="flowlet-problem" role="alert">
           <span>{problem}</span>
           {status === "conflict" && (
-            <button
-              type="button"
-              className="button"
-              onClick={() =>
-                void api<FlowletState>(`/api/flowlets/editor?plugin=${encodeURIComponent(target.pluginId)}`)
-                  .then((next) => show(next, current?.path))
-                  .catch((error: Error) => setProblem(error.message))
-              }
-            >
+            <button type="button" className="button" onClick={() => { reload().catch(reportError); }}>
               {t("Neu laden", "Reload")}
             </button>
           )}
@@ -291,7 +290,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
             onKeyDown={(e) => {
               if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
                 e.preventDefault();
-                void save();
+                save().catch(reportError);
               }
             }}
           >
@@ -314,10 +313,10 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
                       </button>
                       {file.path !== MANIFEST && (
                         <span className="flowlet-file-actions">
-                          <button type="button" className="icon-button" disabled={thinking} aria-label={t(`${file.path} umbenennen`, `Rename ${file.path}`)} title={t("Umbenennen", "Rename")} onClick={() => void rename(file)}>
+                          <button type="button" className="icon-button" disabled={thinking} aria-label={t(`${file.path} umbenennen`, `Rename ${file.path}`)} title={t("Umbenennen", "Rename")} onClick={() => { rename(file).catch(reportError); }}>
                             <PencilSimple size={14} />
                           </button>
-                          <button type="button" className="icon-button" disabled={thinking} aria-label={t(`${file.path} löschen`, `Delete ${file.path}`)} title={t("Löschen", "Delete")} onClick={() => void remove(file)}>
+                          <button type="button" className="icon-button" disabled={thinking} aria-label={t(`${file.path} löschen`, `Delete ${file.path}`)} title={t("Löschen", "Delete")} onClick={() => { remove(file).catch(reportError); }}>
                             <Trash size={14} />
                           </button>
                         </span>
@@ -326,7 +325,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
                   ))}
               </ul>
               <div className="flowlet-files-add">
-                <button type="button" className="button" disabled={thinking} onClick={() => void addFile()}>
+                <button type="button" className="button" disabled={thinking} onClick={() => { addFile().catch(reportError); }}>
                   <FilePlus aria-hidden /> {t("Neue Datei", "New file")}
                 </button>
                 <button type="button" className="button" disabled={thinking} onClick={() => picker.current?.click()}>
@@ -340,7 +339,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
                   onChange={(e) => {
                     const list = [...(e.target.files || [])];
                     e.target.value = "";
-                    if (list.length) void bring(list);
+                    if (list.length) bring(list).catch(reportError);
                   }}
                 />
               </div>
@@ -361,7 +360,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
               )}
             </section>
             <div className="flowlet-side">
-              <Preview state={state} onStart={() => void save()} />
+              <Preview state={state} onStart={() => { save().catch(reportError); }} />
               {ai && (
                 <AiPanel
                   state={state}
@@ -371,7 +370,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
                     try {
                       await chain.current;
                       const before = now.current.files;
-                      const result = await api<AiResult>("/api/ai/flowlet", { pluginId: target.pluginId, files: payload(before), base: now.current.base, expect: now.current.draft, ...body }, {}, signal);
+                      const result = await api<AiResult>("/api/ai/flowlet", { pluginId, files: payload(before), base: now.current.base, expect: now.current.draft, ...body }, {}, signal);
                       show(result.state, result.changed.find((path) => path !== MANIFEST) || result.changed[0]);
                       return {
                         result,
@@ -405,7 +404,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
 }
 
 // The manifest's everyday parts as a form; everything else in the JSON below.
-function ManifestForm({ manifest, disabled, onChange }: { manifest: Record<string, unknown> | null; disabled: boolean; onChange: (next: Record<string, unknown>) => void }) {
+function ManifestForm({ manifest, disabled, onChange }: { manifest: Manifest | null; disabled: boolean; onChange: (next: Manifest) => void }) {
   const t = useT();
   const id = useId();
   if (!manifest) return <p className="flowlet-muted">{t("Das Manifest ist gerade kein gültiges JSON. Korrigiere es unten.", "The manifest is no valid JSON right now. Correct it below.")}</p>;
@@ -449,33 +448,30 @@ function Preview({ state, onStart }: { state: FlowletState; onStart: () => void 
     [round, setRound] = useState(0),
     [problem, setProblem] = useState("");
   const hash = state.draft?.hash;
-  useEffect(() => {
-    if (!hash) return;
-    let gone = false;
-    void api<PluginInfo>("/api/flowlets/drafts/preview", { pluginId: state.pluginId, hash })
-      .then((next) => {
-        if (gone) return;
-        setPlugin(next);
-        setProblem("");
-      })
-      .catch((error: Error) => !gone && setProblem(error.message));
-    return () => {
-      gone = true;
-    };
-  }, [state.pluginId, hash, round]);
+  const { pluginId, workspaceId } = state;
+  const load = useCallback(async (signal: AbortSignal) => (hash ? await api<PluginInfo>("/api/flowlets/drafts/preview", { pluginId, hash }, {}, signal) : null), [pluginId, hash]);
+  useAbortableTask(load, {
+    reload: round,
+    onSuccess: (draft) => {
+      if (!draft) return;
+      setPlugin(draft);
+      setProblem("");
+    },
+    onError: (error) => setProblem(error.message),
+  });
   const block = plugin?.blocks.find((b) => b.type === type) || plugin?.blocks[0];
-  useEffect(() => {
-    if (!plugin || !block || !frame.current) return;
+  useSubscription(() => {
+    if (!plugin || !block || !frame.current) return () => {};
     const handle = mountPreview(frame.current, {
       plugin,
       blockType: block.type,
-      workspaceId: state.workspaceId,
+      workspaceId,
       ...kept.current,
       onData: (data) => (kept.current.data = data),
       onBindings: (bindings) => (kept.current.bindings = bindings),
     });
     return () => handle.destroy();
-  }, [plugin, block, state.workspaceId]);
+  }, [plugin, block, workspaceId]);
   return (
     <section className="flowlet-preview" aria-label={t("Vorschau", "Preview")}>
       <header>
@@ -517,7 +513,7 @@ function Preview({ state, onStart }: { state: FlowletState; onStart: () => void 
   );
 }
 
-function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run: (body: Record<string, unknown>, signal: AbortSignal) => Promise<{ result: AiResult; undo: () => void }> }) {
+function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run: (body: AiRequest, signal: AbortSignal) => Promise<{ result: AiResult; undo: () => void }> }) {
   const t = useT();
   const locale = useLocale();
   const id = useId();
@@ -527,27 +523,30 @@ function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run
     [answer, setAnswer] = useState<{ result: AiResult; undo: () => void } | null>(null),
     [problem, setProblem] = useState("");
   const stop = useRef<AbortController | null>(null);
-  useEffect(() => {
-    void api<{ databases: { id: string; title: string }[] }>(`/api/flowlets/bindings?workspace=${encodeURIComponent(state.workspaceId)}`)
-      .then((r) => setDatabases(r.databases))
-      .catch(() => {});
-    return () => stop.current?.abort();
-  }, [state.workspaceId]);
+  const { workspaceId } = state;
+  const loadDatabases = useCallback(
+    async (signal: AbortSignal) => (await api<{ databases: { id: string; title: string }[] }>(`/api/flowlets/bindings?workspace=${encodeURIComponent(workspaceId)}`, undefined, {}, signal)).databases,
+    [workspaceId],
+  );
+  // Without them the prompt works as well.
+  useAbortableTask(loadDatabases, { onSuccess: setDatabases, onError: console.error });
+  // Closing the editor ends a request on its way.
+  const abortOnLeave = useCallback(() => () => stop.current?.abort(), []);
   async function ask() {
     setProblem("");
     setAnswer(null);
     stop.current = new AbortController();
     try {
-      setAnswer(await run({ prompt: prompt.trim(), locale: aiLocale(locale), ...(database ? { database } : {}) }, stop.current.signal));
+      setAnswer(await run({ prompt: prompt.trim(), locale: aiLocale(locale), ...(!!database && { database }) }, stop.current.signal));
       setPrompt("");
     } catch (error) {
-      if (!stop.current?.signal.aborted) setProblem((error as Error).message);
+      if (!stop.current?.signal.aborted) setProblem(errorText(error));
     }
   }
   const ready = !busy && prompt.trim().length >= 3;
   const result = answer?.result;
   return (
-    <section className="flowlet-ai" aria-label={t("Mit KI ändern", "Change with AI")}>
+    <section ref={abortOnLeave} className="flowlet-ai" aria-label={t("Mit KI ändern", "Change with AI")}>
       <h3>
         <Sparkle size={16} aria-hidden /> {t("Mit KI ändern", "Change with AI")}
       </h3>
@@ -562,7 +561,7 @@ function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run
           placeholder={t("Zeig die Einträge als Karten mit Fortschrittsbalken und einem Filter oben.", "Show the records as cards with a progress bar and a filter at the top.")}
           onChange={(e) => setPrompt(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && ready) void ask();
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && ready) ask().catch(reportError);
           }}
         />
       </div>
@@ -621,7 +620,7 @@ function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run
             {t("Abbrechen", "Cancel")}
           </button>
         )}
-        <button type="button" className="button primary" disabled={!ready} onClick={() => void ask()}>
+        <button type="button" className="button primary" disabled={!ready} onClick={() => { ask().catch(reportError); }}>
           <Sparkle size={14} aria-hidden /> {busy ? t("Schreibt …", "Writing …") : t("Ändern", "Change")}
         </button>
       </div>

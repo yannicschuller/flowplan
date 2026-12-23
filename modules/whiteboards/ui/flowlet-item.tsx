@@ -39,7 +39,7 @@ const subscribe = (listener: () => void) => {
 // Below this size on the screen a frame shows nothing worth loading.
 const MIN_SHOWN = 60;
 
-export function FlowletShape({ item, transform, live }: { item: WhiteboardItem; transform: string; live: boolean }) {
+export function BoardFlowletItem({ item, transform, live }: { item: WhiteboardItem; transform: string; live: boolean }) {
   const board = useBoard();
   const w = Math.max(1, item.w),
     h = Math.max(1, item.h);
@@ -111,8 +111,7 @@ function LiveFlowlet({ item, placement }: { item: WhiteboardItem; placement: Flo
 // Presses on the canvas (capture phase, board-extras.tsx): true when the
 // press belongs to the frame in use. Any other press ends its use.
 export function flowletPress(e: { target: EventTarget | null; stopPropagation: () => void }): boolean {
-  const target = e.target as Element | null;
-  if (active && target?.closest?.('[data-wb-flowlet="active"]')) {
+  if (active && e.target instanceof Element && e.target.closest('[data-wb-flowlet="active"]')) {
     e.stopPropagation();
     return true;
   }
