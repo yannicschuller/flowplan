@@ -432,3 +432,14 @@ test("a team's page: asked, agreed, booked with nobody named before, handed over
     await context.close();
   }
 });
+
+// notFound() while a page renders: built in the browser, without the
+// scripts of <head> (components/theme-on-mount.tsx).
+test("an address where nothing can be booked follows the device's dark mode", async ({ browser }) => {
+  const context = await browser.newContext({ colorScheme: "dark" });
+  const page = await context.newPage();
+  await page.goto(`${base}/book/link/unknown`);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await context.close();
+});
