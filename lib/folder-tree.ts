@@ -42,7 +42,7 @@ export const TREE_REFUSED: Record<PathProblem, string> = {
   absolute: "Ordnerpfade müssen innerhalb des Ziels liegen.",
   traversal: "Ordnerpfade müssen innerhalb des Ziels liegen.",
   empty: "Ein Ordner in diesem Pfad hat keinen Namen.",
-  deep: `Höchstens ${TREE_LIMITS.depth} Ordner ineinander.`,
+  deep: "Höchstens 20 Ordner ineinander.",
 };
 
 const place = { spaceId: z.uuid(), parentId: z.uuid().nullish() };
@@ -160,7 +160,7 @@ export async function createTree(user: Identity, raw: Record<string, unknown>, a
       await create(child);
     }
   };
-  if ([...nodesOf(root)].filter((n) => !n.id).length > TREE_LIMITS.folders) throw new HttpError(400, `Höchstens ${TREE_LIMITS.folders} Ordner auf einmal.`);
+  if ([...nodesOf(root)].filter((n) => !n.id).length > TREE_LIMITS.folders) throw new HttpError(400, "Höchstens 2.000 Ordner auf einmal.");
   await create(root);
   if (made.length) {
     const tell = async () => {

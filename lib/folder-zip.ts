@@ -19,7 +19,7 @@ import { createReadStream } from "node:fs";
 import { allow } from "./action-limits";
 import { HttpError } from "./auth";
 import { clientAddress } from "./client-address";
-import { ct } from "./content-locale";
+import { contentLocale, ct } from "./content-locale";
 import { all, one, sql } from "./db";
 import { FILES_BULK_MAX } from "./bulk-limits";
 import { zipNames, zipSafeName } from "./folder-paths";
@@ -40,11 +40,11 @@ export const ZIP_LIMITS = {
   perVisitor: 1,
   perLink: 5,
 };
-export const ZIP_TOO_LARGE = `Das ist zu viel für einen Download: höchstens ${ZIP_LIMITS.files.toLocaleString("de-DE")} Dateien und ${ZIP_LIMITS.bytes / 1024 ** 3} GB auf einmal. Lade einzelne Unterordner herunter.`;
+export const ZIP_TOO_LARGE = "Das ist zu viel für einen Download: höchstens 20.000 Dateien und 50 GB auf einmal. Lade einzelne Unterordner herunter.";
 export const ZIP_BUSY = "Es laufen schon Downloads von dir. Warte, bis einer fertig ist.";
 export const ZIP_BUSY_LINK = "Gerade laden viele diesen Ordner herunter. Bitte versuche es gleich noch einmal.";
 export const ZIP_EMPTY = "Hier gibt es keine Dateien zum Herunterladen.";
-export const ZIP_SELECTION = `Höchstens ${FILES_BULK_MAX} Dateien und Unterordner auf einmal.`;
+export const ZIP_SELECTION = "Höchstens 500 Dateien und Unterordner auf einmal.";
 
 // The ids of a selection in the address (`?ids=`), files and subfolders of
 // the folder. The first 13 characters of an id are enough, so that 500 fit
@@ -276,9 +276,20 @@ export async function folderZip(req: Request, user: Identity, pageId: string): P
   return zipResponse(req, plan, running);
 }
 
+// The same for a visitor: a refusal is read by a person who followed a link,
+// not by the app, so it comes as a sentence instead of JSON.
+export async function publicFolderZip(req: Request, token: string, pageId: string): Promise<Response> {
+  try {
+    return await sharedZip(req, token, pageId);
+  } catch (error) {
+    if (!(error instanceof HttpError) || !req.headers.get("accept")?.includes("text/html")) throw error;
+    const { localizedMessage } = await import("./i18n-errors");
+    return new Response(localizedMessage(error.message, contentLocale()), { status: error.status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } });
+  }
+}
 // On a share link or a publication: the pages the link shows, checked with
 // its password and end date (lib/publication.ts publicTree).
-export async function publicFolderZip(req: Request, token: string, pageId: string): Promise<Response> {
+async function sharedZip(req: Request, token: string, pageId: string): Promise<Response> {
   const { publicTree } = await import("./publication");
   const { pages } = await publicTree(token);
   const folder = pages.find((p) => p.id === pageId && p.kind === "folder");

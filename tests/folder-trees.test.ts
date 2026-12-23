@@ -119,7 +119,7 @@ test("refused paths create nothing", async () => {
     await assert.rejects(create(["gut", path], target), /innerhalb des Ziels|keinen Namen|ineinander/, path);
   await assert.rejects(create(Array.from({ length: TREE_LIMITS.foldersPerCall + 1 }, (_, i) => `f${i}`), target));
   // Few paths, many folders.
-  await assert.rejects(create(Array.from({ length: 101 }, (_, i) => [`w${i}`, ...Array(19).fill("t")].join("/")), target), /Höchstens 2000 Ordner/);
+  await assert.rejects(create(Array.from({ length: 101 }, (_, i) => [`w${i}`, ...Array(19).fill("t")].join("/")), target), /Höchstens 2\.000 Ordner/);
   assert.deepEqual(await below(target), []);
 });
 

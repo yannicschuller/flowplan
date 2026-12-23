@@ -92,7 +92,12 @@ export const listFolderInput = z.object({
   offset: z.number().int().min(0).optional().describe("For the next window: offset + returned files"),
   limit: z.number().int().min(1).max(500).optional().describe("Files per call (default 100)"),
 });
-export const folderFilesInput = z.object({
+export const createFoldersInput = z.object({
+  spaceId: z.uuid().describe("Space ID"),
+  parentId: z.uuid().optional().describe("The page the folders go below; without it the space itself"),
+  paths: z.array(z.string().min(1).max(10_000)).min(1).max(500).describe("Folders, / between the names"),
+});
+const folderFilesInput = z.object({
   fileIds: z.array(z.uuid()).min(1).max(500).describe("The files (the id in their address /api/files/<id>)"),
   targetId: uuid("The folder they go into"),
 });
@@ -312,6 +317,15 @@ export const fileTools: FileTool[] = [
     input: listFolderInput,
     write: false,
     run: (async (user: Identity, { pageId, ...query }: z.infer<typeof listFolderInput>) => await listFolder(user, pageId, query)) as FileTool["run"],
+  },
+  {
+    name: "create_folders",
+    title: "Create folders",
+    description:
+      "Creates folders with their subfolders in one step, from paths such as Photos/2026/July, in a space or below a page (usually a folder) you may edit. A folder that is there already is used instead of made again. Returns the page ID of each path; put files into them with upload_file.",
+    input: createFoldersInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof createFoldersInput>) => await command(user, { action: "folder.createTree", ...args })) as FileTool["run"],
   },
   {
     name: "move_files",
