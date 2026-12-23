@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Chat: Angehängte Bilder zeigen vor dem Senden eine kleine Vorschau, ein Klick öffnet sie groß.",
+  "en": "Chat: attached pictures show a small preview before sending, a click opens it large.",
+  "issues": [1692]
+}

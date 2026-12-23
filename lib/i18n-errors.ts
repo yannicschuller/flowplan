@@ -496,6 +496,16 @@ const exact: Record<string, string> = {
   "Eine dieser Dateien liegt in einem Ordner – nur sie kann bleiben.": "One of these files is in a folder – only it can stay.",
   "In verschlüsselten Bereichen gibt es noch keine Ordner.": "There are no folders in encrypted spaces yet.",
   "Ordner lassen sich nicht als Vorlage speichern. Dupliziere den Ordner, um seinen Inhalt mitzunehmen.": "Folders can't be saved as a template. Duplicate the folder to take its content along.",
+  // Whole folders and folders as ZIP (#1660, lib/folder-tree.ts, lib/folder-zip.ts).
+  "Ordnerpfade müssen innerhalb des Ziels liegen.": "Folder paths must stay within the target.",
+  "Ein Ordner in diesem Pfad hat keinen Namen.": "A folder in this path has no name.",
+  "Höchstens 20 Ordner ineinander.": "At most 20 folders inside each other.",
+  "Höchstens 2.000 Ordner auf einmal.": "At most 2,000 folders at a time.",
+  "Das ist zu viel für einen Download: höchstens 20.000 Dateien und 50 GB auf einmal. Lade einzelne Unterordner herunter.": "This is too much for one download: at most 20,000 files and 50 GB at a time. Download single subfolders.",
+  "Es laufen schon Downloads von dir. Warte, bis einer fertig ist.": "Downloads of yours are already running. Wait until one has finished.",
+  "Gerade laden viele diesen Ordner herunter. Bitte versuche es gleich noch einmal.": "Many people are downloading this folder right now. Please try again in a moment.",
+  "Hier gibt es keine Dateien zum Herunterladen.": "There are no files to download here.",
+  "Höchstens 500 Dateien und Unterordner auf einmal.": "At most 500 files and subfolders at a time.",
   // Uploading files through MCP (#924, lib/mcp-files.ts).
   "Gib entweder den Inhalt (content) oder eine Adresse (url) an.": "Give either the content (content) or an address (url).",
   "Mit content braucht die Datei einen Namen mit Endung (name).": "With content, the file needs a name with an extension (name).",
@@ -3102,6 +3112,7 @@ const patterns: [RegExp, string][] = [
   [/^„(.+)“ lässt sich nicht als bearbeitbares Diagramm übernehmen\.$/, "“$1” cannot be imported as an editable diagram."],
   [/^Der Text ist zu lang \(höchstens (\d+) Zeichen\)\.$/, "The text is too long (at most $1 characters)."],
   [/^Das Diagramm hat zu viele Elemente \(höchstens (\d+)\)\.$/, "The diagram has too many elements (at most $1)."],
+  [/^Den Ordner „(.+)“ kannst du nicht ändern\.$/, "You can’t change the folder “$1”."],
   [/^Unbekannter Diagrammtyp: (.+)$/, "Unknown diagram type: $1"],
 ];
 

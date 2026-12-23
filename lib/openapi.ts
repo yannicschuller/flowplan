@@ -148,7 +148,7 @@ export const commandActionNames = [
   "home.save", "home.reset", "home.note", "home.config", "home.default",
   "account.deletePlan", "account.delete", "account.keepLink",
   "space.create", "space.update", "space.delete", "space.restore", "space.purge", "space.duplicate", "space.gitExport", "space.reorder", "space.reorderChildren", "space.overview", "space.move",
-  "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "file.rename", "folder.sameNames", "file.move", "file.moveCheck", "file.copy", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
+  "page.create", "page.update", "page.delete", "page.restore", "page.purge", "page.archive", "page.unarchive", "trash.empty", "file.delete", "files.deleteUnused", "file.restore", "file.purge", "file.rename", "folder.sameNames", "folder.checkTree", "folder.createTree", "file.move", "file.moveCheck", "file.copy", "media.use", "media.toRecord", "media.toPage", "files.merge", "page.duplicate", "page.move", "page.moveCheck", "page.import",
   "pages.bulk", "page.follow", "page.collapseProperties", "database.collapseRecordProperties", "database.collapseRelated", "database.feedFolds", "view.personalFilters", "sidebar.state", "page.snapshot", "page.publish", "page.share", "page.shareUpdate", "share.request", "share.request.withdraw", "share.request.decide", "page.fromShare",
   "page.toRecord", "pages.toRecordsPlan", "pages.toRecords", "record.toPage", "page.owner", "page.review", "page.aliases",
   "page.properties", "pages.tag", "tag.save", "tag.delete", "tag.merge", "tag.reorder", "tag.scope", "property.save", "property.delete", "property.reorder", "property.scope", "meta.usage", "favorite", "favorite.today", "favorite.row", "task.update", "task.delete", "task.restore", "task.move", "task.move.undo", "task.moveTargets", "tasks.batch", "tasks.batch.undo", "tasks.assignable", "task.add", "task.target", "tasks.unassigned", "tasks.folded", "tasks.properties", "tasks.seen", "synced.create", "table.toDatabase", "page.tasksToDatabase", "page.tasksToDatabase.undo", "mention.link",
@@ -1727,6 +1727,47 @@ export const commandActions: ActionDoc[] = [
       files: z.array(z.object({ name: z.string().describe("As asked"), file: z.object({ id: uuid, name: z.string(), mime: z.string(), version: z.number().int(), annotated: z.boolean(), replaceable: z.boolean() }) })),
       limits: z.object({ max: z.number().int(), days: z.number().int() }).describe("Earlier versions kept per file, and for how many days (0: no limit)"),
     }),
+  },
+  {
+    action: "folder.checkTree",
+    summary: "What an upload of a whole folder meets",
+    description:
+      "Changes nothing; refuses what `folder.createTree` would refuse. Before a folder with its subfolders is uploaded: which of the folders `paths` exist (`blocked`: visible to you, but not yours to change), and for `files` the file of the same name each one meets, with the SHA-256 of its content and of what was sent (a photo loses its location) – a file with the same hash is there already and need not be sent again. `copies`: the hashes of files kept beside it (`Scan (2).pdf`). Upload each file with POST /api/upload and the folder as `pageId`.",
+    input: z.object({
+      action: z.literal("folder.checkTree"),
+      spaceId: uuid,
+      parentId: uuid.nullish().describe("The page the folder goes below, usually a folder; without it the space itself"),
+      paths: z.array(z.string().min(1)).max(500).optional().describe("Folders as `Photos/2026`, `/` between the names"),
+      files: z.array(z.object({ path: z.string().describe("The file's folder; empty: the folder `parentId` itself"), name: z.string().min(1).max(1000) })).max(1000).optional(),
+    }),
+    result: z.object({
+      folders: z.array(z.object({ path: z.string(), id: uuid, blocked: z.boolean() })),
+      files: z.array(
+        z.object({
+          path: z.string(),
+          name: z.string(),
+          file: z.object({ id: uuid, name: z.string(), mime: z.string(), size: z.number().int(), annotated: z.boolean() }),
+          hashes: z.array(z.string()),
+          copies: z.array(z.string()),
+        }),
+      ),
+      limits: z.object({
+        maxFileBytes: z.number().int(),
+        freeBytes: z.number().int().nullable().describe("Storage left for you in this workspace; null: no limit"),
+        folders: z.number().int().describe("Folders per upload"),
+        files: z.number().int().describe("Files per upload"),
+        depth: z.number().int().describe("Subfolders inside each other"),
+        versions: z.object({ max: z.number().int(), days: z.number().int() }),
+      }),
+    }),
+  },
+  {
+    action: "folder.createTree",
+    summary: "Create a folder with its subfolders",
+    description:
+      "Up to 500 paths such as `Photos/2026/July`, all or none, with the rights of a new page at that place. A folder that is there already (upper and lower case alike) is used instead of made again, so the call can be repeated. Names are cleaned like page titles; absolute paths, `..`, empty parts and more than 20 folders inside each other are refused (400), a folder you may not change with 409. Not in end-to-end encrypted spaces.",
+    input: z.object({ action: z.literal("folder.createTree"), spaceId: uuid, parentId: uuid.nullish().describe("The page the folders go below; without it the space itself"), paths: z.array(z.string().min(1)).min(1).max(500) }),
+    result: z.object({ folders: z.array(z.object({ path: z.string().describe("As sent"), id: uuid, created: z.boolean() })) }),
   },
   {
     action: "file.copy",
@@ -4206,6 +4247,7 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   // Pages
   { path: "/api/pages/{pageId}", method: "get", op: { id: "getPage", tag: "Pages", summary: "A page with its content", description: "Documents with their HTML, databases with properties, views and the records you may see (`rows`, with `preview` instead of the full document), whiteboards with their elements. The header `X-Flowplan-Visit: 1` records a visit (read receipts, and your own quick-search history; not for API tokens).", params: [p("pageId", "Page ID"), q("rows", "Databases, since 0.14.1: `slim` sends the records without what each one repeats or leaves empty – no `page_id`; `content`, `icon`, `cover`, `recurrence`, `repeat` only when not empty; `number` only when set; `access` only when not `inherit`; `role` only when it differs from your role on the page; `preview` only with content; `updated_at`/`updated_by` only when they differ from `created_at`/`created_by` – and adds `rowsCursor`. `window` does the same, but for a database above the threshold sends no records (`rowsPaged`). Without it, the records keep the full shape.", { type: "string", enum: ["slim", "window"] }), q("rowsSince", "With `rows`: a `rowsCursor` of an earlier answer. The answer then carries `rowsDelta` instead of `rows` – or all records with a new cursor when the cursor is too old, unknown or what you may see changed.")], ok: { schema: ref("PageData"), description: "The page" }, errors: [401, 403, 404] } },
   { path: "/api/pages/{pageId}/folder", method: "get", op: { id: "folder", tag: "Files", summary: "Files of a folder", description: `A page of the kind \`folder\`: its files, sorted and paged, and with the first window the pages directly below it that you may read (folders first). Upload with POST /api/upload and \`pageId\`; move, copy, rename and delete with the commands \`file.move\`, \`file.copy\`, \`file.rename\` and \`file.delete\`. ${noStore}`, params: [p("pageId", "Folder ID"), q("sort", "Order of the files", { type: "string", enum: ["name", "date", "size", "kind", "person"], default: "name" }), q("dir", "Direction", { type: "string", enum: ["asc", "desc"], default: "asc" }), q("kind", "Only this kind", { type: "string", enum: ["all", "image", "video", "audio", "pdf", "model", "other"], default: "all" }), q("person", "Only files uploaded by this person (user ID)"), q("q", "Name contains"), q("offset", "Paging offset", { type: "integer", minimum: 0, default: 0 }), q("limit", "Files per call", { type: "integer", minimum: 1, maximum: 500, default: 100 })], ok: { schema: ref("FolderListing"), description: "The folder's content" }, errors: [400, 401, 403, 404, 409] } },
+  { path: "/api/pages/{pageId}/zip", method: "get", op: { id: "folderZip", tag: "Files", summary: "Download a folder as a ZIP", description: `A page of the kind \`folder\` with its subfolders, or with \`ids\` a selection of its files and subfolders, as one ZIP: only what you may read, only the current version of each file. Written while it is sent, so the length is not known beforehand. Other pages below the folder are left out. A file that is deleted or moved during the download is left out and named in a text file at the end. At most 20,000 files and 50 GB (413), two downloads at a time per person (429). ${noStore}`, params: [p("pageId", "Folder ID"), q("ids", "Only these files and subfolders of the folder: up to 500 IDs separated by commas (the first 13 characters of each are enough)"), q("info", "1: only what the download would hold, as JSON (`name`, `files`, `folders`, `bytes`, `otherPages` and `lockedFolders` left out)", { type: "string", enum: ["1"] })], ok: { content: "application/zip", description: "The ZIP" }, errors: [400, 401, 403, 404, 409, 413, 429] } },
   { path: "/api/pages/{pageId}/file-fields", method: "get", op: { id: "databaseFileFields", tag: "Records", summary: "Where files dropped on a database go", description: `The database's Files properties you may change (\`fileFields\`: \`id\`, \`name\`) and whether you may add one (\`canAddFileField\`: the right to change its properties, fewer than 80 properties). Used before POST /api/upload with \`purpose=record\` and by \`page.toRecord\` for a file page. ${noStore}`, params: [p("pageId", "Database ID")], ok: { schema: { type: "object", properties: { fileFields: { type: "array", items: { type: "object", properties: { id: { type: "string" }, name: { type: "string" } }, required: ["id", "name"] } }, canAddFileField: { type: "boolean" } }, required: ["fileFields", "canAddFileField"] }, description: "Files properties" }, errors: [400, 401, 403, 404] } },
   { path: "/api/pages/{pageId}/study", method: "get", op: { id: "studyQueue", tag: "Records", summary: "Your flashcards of a deck", description: `The same as the command study.queue, for read tokens too: counts, limits and your next cards. With \`offline=1\` the whole deck for studying offline instead (every card you may study – up to 5000 –, with content and your state, today's ratings and studied records, \`limits\` and \`baseLimits\` of another day, \`params\`, and per study view with filters the records it selects); a device builds its queue from it and sends its ratings later with study.reviews. ${noStore}`, params: [p("pageId", "Database ID"), q("view", "A study view whose filters select the cards"), q("zone", "IANA time zone of the study day"), q("limit", "Cards, 0–50 (default 50)", { type: "integer" }), q("ahead", "1: also learning cards due later today", { type: "string", enum: ["1"] }), q("offline", "1: the whole deck for studying offline", { type: "string", enum: ["1"] })], ok: { schema: { type: "object", additionalProperties: true }, description: "Counts and cards" }, errors: [400, 401, 403, 404, 429] } },
   { path: "/api/pages/{pageId}/study/export", method: "get", op: { id: "studyExport", tag: "Records", summary: "A deck's cards as CSV or Anki package", description: `One line per card you may study: front, back, hint, extra, tags, type and card (\`sub\`); document sides as Markdown, clozes as {{c1::…}}. With \`state=1\` your own learning state too (state, due, stability, difficulty, reviews, lapses) – never anyone else's. With \`format=apkg\` an Anki package instead (the legacy collection.anki2 every Anki version imports): one note per record (Basic, Basic and reversed, type in the answer, Cloze; multiple choice as Basic with the options on the front; image occlusion as Anki's Image Occlusion, one note per picture, Anki ≥ 23.10), tags, the select "Deck" as sub-decks, pictures and sounds of the database as media; cards as new, without learning state. ${noStore}`, params: [p("pageId", "Database ID"), q("format", "apkg: an Anki package instead of CSV", { type: "string", enum: ["csv", "apkg"] }), q("state", "1: add your learning state (CSV)", { type: "string", enum: ["1"] }), q("zone", "IANA time zone for the due dates"), q("view", "View ID (its filters)")], ok: { content: "text/csv", schema: { type: "string" }, description: "CSV (UTF-8 with BOM), or the .apkg (application/octet-stream)" }, errors: [400, 401, 403, 404, 409] } },

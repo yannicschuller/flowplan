@@ -3,7 +3,7 @@
 // without script), opened in the same viewers as in the app. Read-only; the
 // pages below it are listed by the page itself ("Unterseiten").
 import "@/app/folder.css";
-import { DownloadSimple } from "@phosphor-icons/react/dist/ssr";
+import { DownloadSimple, FileZip } from "@phosphor-icons/react/dist/ssr";
 import { requestLocale, serverT } from "@/lib/i18n-server";
 import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/lib/file-image-group";
 import { publicFolderQuery, type PublicFolderFile, type PublicFolderState } from "@/lib/folder-share";
@@ -27,6 +27,8 @@ export async function PublicFolder({
   state,
   path,
   empty,
+  zip,
+  folders,
 }: {
   files: PublicFolderFile[];
   total: number;
@@ -37,6 +39,10 @@ export async function PublicFolder({
   path: string;
   // No shared page below it either.
   empty: boolean;
+  // The address of everything as one ZIP (#1660, lib/folder-zip.ts).
+  zip: string;
+  // A shared folder below it: a ZIP even without files of its own.
+  folders: boolean;
 }) {
   const t = await serverT();
   const lang = await requestLocale();
@@ -44,13 +50,20 @@ export async function PublicFolder({
   const day = (value: string) => new Date(`${value.replace(" ", "T")}Z`).toLocaleDateString(lang, { timeZone: "UTC" });
   const images = files.filter((f) => isViewableImage(f.mime)).map((f) => ({ src: f.url, alt: f.name }));
   const tiles = state.view === "tiles";
-  if (!total) return empty ? <p className="muted">{t("Dieser Ordner ist leer.", "This folder is empty.")}</p> : null;
+  const everything = (
+    <a className="button compact folder-zip" href={zip} rel="nofollow">
+      <FileZip size={15} aria-hidden="true" />
+      {t("Als ZIP herunterladen", "Download as ZIP")}
+    </a>
+  );
+  if (!total) return empty ? <p className="muted">{t("Dieser Ordner ist leer.", "This folder is empty.")}</p> : folders && <div className="folder-view">{everything}</div>;
   return (
     <section className="folder-view" aria-label={t("Dateien", "Files")}>
       <div className="folder-toolbar">
         <p className="muted folder-total">
           {total === 1 ? t(`1 Datei · ${sizeText(bytes, lang)}`, `1 file · ${sizeText(bytes, lang)}`) : t(`${total} Dateien · ${sizeText(bytes, lang)}`, `${total} files · ${sizeText(bytes, lang)}`)}
         </p>
+        {everything}
         <nav className="folder-links" aria-label={t("Sortieren nach", "Sort by")}>
           {SORTS.map(([id, de, en]) => (
             <a key={id} href={link({ sort: id, dir: state.sort === id && state.dir === "asc" ? "desc" : "asc", part: 1 })} aria-current={state.sort === id || undefined}>

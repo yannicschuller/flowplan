@@ -301,13 +301,15 @@ const Note = ({ text }: { text: string }) => (
 );
 
 // Files for a folder that already has their names: per file (or for all) a
-// new version of the one there, or both kept (the new one gets a number).
-export function SameNamesDialog({ files, limits, onAnswer, onClose }: { files: SameNameFile[]; limits: FileVersions["limits"]; onAnswer: (choices: SameNameChoice[]) => void; onClose: () => void }) {
+// How many of the files are listed one by one; the rest go by "Für alle".
+const LISTED = 200;
+export const firstChoice = (file: SameNameFile): SameNameChoice => (file.replaceable ? "version" : "both");
+// The question for files whose names are there: for all at once and for each.
+// Also in the summary of a whole folder (components/folder-tree-upload.tsx).
+export function SameNameQuestion({ files, choices, limits, onChange }: { files: SameNameFile[]; choices: SameNameChoice[]; limits: FileVersions["limits"]; onChange: (choices: SameNameChoice[]) => void }) {
   const t = useT();
-  const first = (file: SameNameFile): SameNameChoice => (file.replaceable ? "version" : "both");
-  const [choices, setChoices] = useState<SameNameChoice[]>(() => files.map(first));
   const several = files.length > 1;
-  const all = choices.every((c) => c === "both") ? "both" : files.every((f, i) => choices[i] === first(f)) ? "version" : null;
+  const all = choices.every((c) => c === "skip") ? "skip" : choices.every((c) => c === "both") ? "both" : files.every((f, i) => choices[i] === firstChoice(f)) ? "version" : null;
   const annotated = files.some((f, i) => f.annotated && choices[i] === "version");
   const some = choices.includes("version");
   const options = (name: string, value: SameNameChoice | null, choose: (choice: SameNameChoice) => void, label: string, replaceable = true) => (
@@ -320,8 +322,58 @@ export function SameNamesDialog({ files, limits, onAnswer, onClose }: { files: S
         <input type="radio" name={name} checked={value === "both"} onChange={() => choose("both")} />
         {t("Beide behalten", "Keep both")}
       </label>
+      <label>
+        <input type="radio" name={name} checked={value === "skip"} onChange={() => choose("skip")} />
+        {t("Überspringen", "Skip")}
+      </label>
     </span>
   );
+  return (
+    <div className="file-versions">
+      <p className="muted">
+        {t(
+          "Als neue Version ersetzt sie den Inhalt, Adresse und Links bleiben. Behältst du beide, bekommt die neue eine Nummer.",
+          "As a new version it replaces the content, address and links stay. When you keep both, the new one gets a number.",
+        )}
+      </p>
+      {several && (
+        <div className="same-name same-name-all">
+          <strong>{t("Für alle", "For all")}</strong>
+          {options("same-name-all", all, (choice) => onChange(files.map((f) => (choice === "version" ? firstChoice(f) : choice))), t("Für alle Dateien", "For all files"), files.some((f) => f.replaceable))}
+        </div>
+      )}
+      {several ? (
+        <ul className="same-name-list">
+          {files.slice(0, LISTED).map((file, i) => (
+            <li key={i} className="same-name">
+              <span className="same-name-file" title={file.name}>
+                {file.name}
+              </span>
+              {options(`same-name-${i}`, choices[i], (choice) => onChange(choices.map((c, j) => (j === i ? choice : c))), t(`Für ${file.name}`, `For ${file.name}`), file.replaceable)}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="same-name">{options("same-name-0", choices[0], (choice) => onChange([choice]), t(`Für ${files[0].name}`, `For ${files[0].name}`), files[0].replaceable)}</div>
+      )}
+      {files.length > LISTED && (
+        <p className="muted">{t(`Und ${files.length - LISTED} weitere: Für sie gilt „Für alle“.`, `And ${files.length - LISTED} more: “For all” applies to them.`)}</p>
+      )}
+      {(annotated || (some && !limits.max)) && (
+        <ul className="file-version-notes" role="status">
+          {annotated && <Note text={annotatedText(t)} />}
+          {some && !limits.max && <Note text={t("Frühere Versionen werden hier nicht aufgehoben: Der bisherige Inhalt ist danach weg.", "Earlier versions are not kept here: the content so far is gone afterwards.")} />}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+// new version of the one there, or both kept (the new one gets a number).
+export function SameNamesDialog({ files, limits, onAnswer, onClose }: { files: SameNameFile[]; limits: FileVersions["limits"]; onAnswer: (choices: SameNameChoice[]) => void; onClose: () => void }) {
+  const t = useT();
+  const [choices, setChoices] = useState<SameNameChoice[]>(() => files.map(firstChoice));
+  const several = files.length > 1;
   return (
     <Modal
       open
@@ -337,40 +389,7 @@ export function SameNamesDialog({ files, limits, onAnswer, onClose }: { files: S
         </>
       }
     >
-      <div className="file-versions">
-        <p className="muted">
-          {t(
-            "Als neue Version ersetzt sie den Inhalt, Adresse und Links bleiben. Behältst du beide, bekommt die neue eine Nummer.",
-            "As a new version it replaces the content, address and links stay. When you keep both, the new one gets a number.",
-          )}
-        </p>
-        {several && (
-          <div className="same-name same-name-all">
-            <strong>{t("Für alle", "For all")}</strong>
-            {options("same-name-all", all, (choice) => setChoices(files.map((f) => (choice === "both" ? "both" : first(f)))), t("Für alle Dateien", "For all files"), files.some((f) => f.replaceable))}
-          </div>
-        )}
-        {several ? (
-          <ul className="same-name-list">
-            {files.map((file, i) => (
-              <li key={i} className="same-name">
-                <span className="same-name-file" title={file.name}>
-                  {file.name}
-                </span>
-                {options(`same-name-${i}`, choices[i], (choice) => setChoices((now) => now.map((c, j) => (j === i ? choice : c))), t(`Für ${file.name}`, `For ${file.name}`), file.replaceable)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <div className="same-name">{options("same-name-0", choices[0], (choice) => setChoices([choice]), t(`Für ${files[0].name}`, `For ${files[0].name}`), files[0].replaceable)}</div>
-        )}
-        {(annotated || (some && !limits.max)) && (
-          <ul className="file-version-notes" role="status">
-            {annotated && <Note text={annotatedText(t)} />}
-            {some && !limits.max && <Note text={t("Frühere Versionen werden hier nicht aufgehoben: Der bisherige Inhalt ist danach weg.", "Earlier versions are not kept here: the content so far is gone afterwards.")} />}
-          </ul>
-        )}
-      </div>
+      <SameNameQuestion files={files} choices={choices} limits={limits} onChange={setChoices} />
     </Modal>
   );
 }

@@ -41,8 +41,9 @@ const writes = (role: string | null) => role === "editor" || role === "owner";
 // may make pages in (not an encrypted one – their files and titles are
 // encrypted in the browser), and a page of it they may edit and that is
 // not behind a journal PIN. page.create checks all of it again. `kind`:
-// the page made there (a spreadsheet as a database, lib/sheet-database.ts).
-export async function filePagePlace(user: Identity, raw: unknown, kind: "document" | "database" = "document"): Promise<FilePagePlace> {
+// the page made there (a spreadsheet as a database, lib/sheet-database.ts;
+// a folder with its subfolders, lib/folder-tree.ts).
+export async function filePagePlace(user: Identity, raw: unknown, kind: "document" | "database" | "folder" = "document"): Promise<FilePagePlace> {
   const { spaceId, parentId } = filePagePlaceSchema.parse(raw);
   const space = await one<SpaceRow>("SELECT * FROM spaces WHERE id=? AND deleted_at IS NULL", spaceId);
   if (!space) throw new HttpError(404, ct("Bereich nicht gefunden.", "Space not found."));

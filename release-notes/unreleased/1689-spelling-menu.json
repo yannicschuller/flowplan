@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Texteditor: Ein zweiter Rechtsklick auf dieselbe Stelle öffnet das Menü des Browsers mit seinen Rechtschreibvorschlägen.",
+  "en": "Text editor: a second right-click on the same spot opens the browser's menu with its spelling suggestions.",
+  "issues": [1689]
+}

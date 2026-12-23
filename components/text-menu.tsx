@@ -21,7 +21,7 @@
 // suggestions at the top (the app's own menu does not appear over this one).
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { desktopApp } from "@/lib/native-app";
-import { longPressContext, pointerInput, showsMenuOnSelection, TOUCH_SETTLE_MS, type SelectionInput } from "@/lib/text-menu-pref";
+import { longPressContext, sameSpot, pointerInput, showsMenuOnSelection, TOUCH_SETTLE_MS, type SelectionInput } from "@/lib/text-menu-pref";
 import { textMenuPref } from "@/lib/text-menu-pref-client";
 import { wordAt } from "@/lib/spelling-word";
 import { useLocale, useT } from "./i18n";
@@ -218,6 +218,9 @@ export function TextMenu({
   editableRef.current = editable;
   const menu = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setPlace(null), []);
+  // Where a right click has the menu open now (not a long press).
+  const contextAt = useRef<{ x: number; y: number } | null>(null);
+  contextAt.current = place?.mode === "context" && !place.touch ? place : null;
   useEffect(() => {
     if (!editor) return;
     // After selecting with the mouse or keyboard: above the selection.
@@ -227,8 +230,18 @@ export function TextMenu({
     // decides with it whether selecting shows the menu).
     const coarse = !!window.matchMedia?.("(pointer: coarse)").matches;
     let lastInput: SelectionInput = pointerInput(null, coarse);
+    // A second right click on the same spot (#1689): the browser's menu, with
+    // its spelling suggestions. The menu goes at the press already – where it
+    // had to move over the pointer (at the window's edge) it would take the
+    // click instead of the text.
+    let browserMenu = false;
     const onPointerDown = (event: PointerEvent) => {
       lastInput = pointerInput(event.pointerType, coarse);
+      const right = event.button === 2 || (event.button === 0 && event.ctrlKey);
+      browserMenu = right && lastInput === "mouse" && sameSpot(contextAt.current, { x: event.clientX, y: event.clientY });
+      if (!browserMenu) return;
+      if (menu.current) menu.current.style.display = "none";
+      setPlace(null);
     };
     // A finger on the screen: a touch selection is still being made (#917).
     let touching = false;
@@ -347,6 +360,12 @@ export function TextMenu({
         longPress = { x: event.clientX, y: event.clientY };
         setPlace(null);
         settle();
+        return;
+      }
+      // The context menu key sends no press: the menu is still open then.
+      if (browserMenu || sameSpot(contextAt.current, { x: event.clientX, y: event.clientY })) {
+        browserMenu = false;
+        setPlace(null);
         return;
       }
       event.preventDefault();
@@ -1249,6 +1268,10 @@ export function TextMenu({
           </button>
         )}
       </div>
+      {/* The desktop app shows its suggestions at the top. */}
+      {editable && place.mode === "context" && !place.touch && !desktopApp()?.spelling && (
+        <p className="text-menu-hint">{t("Rechtschreibvorschläge: noch einmal rechtsklicken", "Spelling suggestions: right-click again")}</p>
+      )}
     </div>
   );
 }

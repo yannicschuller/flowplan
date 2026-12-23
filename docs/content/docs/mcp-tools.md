@@ -56,7 +56,7 @@ Der [Chat](/chat) steht Mitgliedern des Arbeitsbereichs offen, nicht Gästen, un
 
 `upload_file_version` ersetzt den Inhalt einer Datei durch eine [neue Version](/media-library#versionen-einer-datei) (`fileId` und `content` oder `url`); die Adresse bleibt. `list_file_versions` listet die Versionen, `restore_file_version` stellt eine wieder her. Alle drei brauchen Schreibrecht auf der Seite der Datei. {since=0.17.0}
 
-`list_folder` listet die Dateien eines [Ordners](/folders) und die Seiten darunter, sortiert, gefiltert und in Teilen. `create_page` mit `kind: "folder"` legt einen Ordner an, `upload_file` lädt hinein. `move_files` verschiebt Dateien zwischen Ordnern desselben Arbeitsbereichs – alle oder keine, mit Schreibrechten in beiden –, `copy_files` kopiert lesbare Dateien in einen Ordner. {since=0.17.0}
+`list_folder` listet die Dateien eines [Ordners](/folders) und die Seiten darunter, sortiert, gefiltert und in Teilen. `create_page` mit `kind: "folder"` legt einen Ordner an, `create_folders` viele mit ihren Unterordnern auf einmal, `upload_file` lädt hinein. `move_files` verschiebt Dateien zwischen Ordnern desselben Arbeitsbereichs – alle oder keine, mit Schreibrechten in beiden –, `copy_files` kopiert lesbare Dateien in einen Ordner. {since=0.17.0}
 
 ## Workflows
 

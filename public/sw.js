@@ -99,6 +99,8 @@ function offlineKind(request, url) {
   // Windows of a large database and its CSV export (lib/row-window.ts):
   // never kept – each window and query would be an entry of its own.
   if (/^\/api\/pages\/[^/]+\/rows$/.test(url.pathname)) return null;
+  // A folder as a ZIP (#1660): never kept, and read only as fast as it is saved.
+  if (/^\/api\/pages\/[^/]+\/zip$/.test(url.pathname)) return null;
   // The versions of a file and their contents (#1659): never kept.
   if (/^\/api\/files\/[^/]+\/versions/.test(url.pathname) || (url.pathname.startsWith("/api/files/") && url.searchParams.has("fileVersion"))) return null;
   if (

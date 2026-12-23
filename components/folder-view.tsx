@@ -15,6 +15,7 @@ import {
   CopySimple,
   DotsThree,
   DownloadSimple,
+  FileZip,
   FolderSimple,
   FolderSimplePlus,
   LinkSimple,
@@ -25,6 +26,7 @@ import {
   SortDescending,
   SquaresFour,
   Trash,
+  TreeStructure,
   UploadSimple,
   X,
 } from "@phosphor-icons/react";
@@ -38,6 +40,8 @@ import { FILE_REPLACED_EVENT, fileContentChanged } from "./file-content";
 import { FILE_RENAMED_EVENT, type FileRenamed } from "./file-rename";
 import { openFileVersions, uploadFileVersion } from "./file-versions";
 import { FileNameField } from "./file-name-field";
+import { FOLDER_PICKER } from "./folder-tree-uploads";
+import { downloadZip } from "./folder-zip";
 import { FolderDrop, FolderTargetDialog } from "./folder-target-dialog";
 import { useItemMenu } from "./item-menu";
 import { MediaTargetDialog } from "./media-target-dialog";
@@ -46,11 +50,13 @@ import { Select } from "./select";
 import { ListSkeleton } from "./skeleton";
 import { showToast, showUndo } from "./toast";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
-import { resolveDropped, takeDropped } from "@/lib/dropped-files";
+import { hasFolders, resolveDropped, takeDropped } from "@/lib/dropped-files";
 import { FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/lib/file-image-group";
 import { carriesFiles } from "@/lib/file-page-uploads";
 import {
+  canPickFolders,
   draggedFiles,
+  folderZipUrl,
   FOLDER_CHANGED_EVENT,
   FOLDER_FILES_TYPE,
   FOLDER_LOOK_KEY,
@@ -136,7 +142,9 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   // With a finger a long press opens the menu instead of starting a drag.
   const [drags] = useState(() => matchMedia("(pointer: fine)").matches);
   const { menu, setMenu, menuHandlers } = useItemMenu<FolderFile>();
-  const input = useRef<HTMLInputElement>(null);
+  const [picksFolders] = useState(canPickFolders);
+  const input = useRef<HTMLInputElement>(null),
+    treeInput = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const last = useRef<string | null>(null);
   const files = useMemo(() => listing?.files ?? [], [listing]);
@@ -256,17 +264,15 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       setBusy(false);
     }
   }
-  // One download after the other; browsers drop several started at once.
-  async function download(wanted: FolderFile[]) {
-    for (const file of wanted) {
-      const link = document.createElement("a");
-      link.href = file.url;
-      link.download = file.name;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      if (wanted.length > 1) await new Promise((done) => setTimeout(done, 400));
-    }
+  // One file as it is, several as one ZIP (#1660).
+  function download(wanted: FolderFile[]) {
+    if (wanted.length > 1) return void downloadZip(folderZipUrl(folderId, wanted.map((f) => f.id)), t);
+    const link = document.createElement("a");
+    link.href = wanted[0].url;
+    link.download = wanted[0].name;
+    document.body.append(link);
+    link.click();
+    link.remove();
   }
   const copyLink = async (file: FolderFile) => {
     try {
@@ -286,7 +292,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".folder-file-link")?.click() },
           ...(file.kind === "pdf" ? [{ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(file.url, file.name) }] : []),
         ];
-    items.push({ icon: <DownloadSimple />, label: many ? t(`${many.length} Dateien herunterladen`, `Download ${many.length} files`) : t("Herunterladen", "Download"), run: () => void download(them) });
+    items.push({ icon: <DownloadSimple />, label: many ? t(`${many.length} Dateien als ZIP herunterladen`, `Download ${many.length} files as ZIP`) : t("Herunterladen", "Download"), disabled: them.length > FILES_BULK_MAX, run: () => download(them) });
     if (!many)
       items.push(
         { icon: <LinkSimple />, label: t("Link kopieren", "Copy link"), run: () => void copyLink(file) },
@@ -333,7 +339,13 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       if (carriesFiles(e.dataTransfer.types)) {
         e.preventDefault();
         e.stopPropagation();
-        void resolveDropped(takeDropped(e.dataTransfer)).then(({ files: dropped, errors }) => {
+        const taken = takeDropped(e.dataTransfer);
+        if (hasFolders(taken)) {
+          // With everything in them, and the files dropped along (#1660).
+          uploadToFolder({ folderId: id, spaceId: page.space_id, files: [], tree: { dropped: taken } });
+          return;
+        }
+        void resolveDropped(taken).then(({ files: dropped, errors }) => {
           for (const problem of errors) reportError(problem);
           if (dropped.length) uploadToFolder({ folderId: id, spaceId: page.space_id, files: dropped });
         });
@@ -514,17 +526,45 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           e.target.value = "";
         }}
       />
+      {canEdit && picksFolders && (
+        <input
+          ref={treeInput}
+          type="file"
+          multiple
+          hidden
+          data-testid="folder-tree-upload-input"
+          {...FOLDER_PICKER}
+          onChange={(e) => {
+            const picked = [...(e.target.files ?? [])];
+            if (picked.length) uploadToFolder({ folderId, spaceId: page.space_id, files: [], tree: { picked } });
+            e.target.value = "";
+          }}
+        />
+      )}
       <div className="folder-toolbar">
-        {canEdit && (
+        {(canEdit || (listing && !empty)) && (
           <div className="folder-actions">
-            <button type="button" className="button primary compact" onClick={pick}>
-              <UploadSimple size={15} aria-hidden="true" />
-              {t("Hochladen", "Upload")}
-            </button>
-            {onAddFolder && (
+            {canEdit && (
+              <button type="button" className="button primary compact" onClick={pick}>
+                <UploadSimple size={15} aria-hidden="true" />
+                {t("Hochladen", "Upload")}
+              </button>
+            )}
+            {canEdit && picksFolders && (
+              <button type="button" className="button compact" onClick={() => treeInput.current?.click()}>
+                <TreeStructure size={15} aria-hidden="true" />
+                {t("Ordner hochladen …", "Upload folder …")}
+              </button>
+            )}
+            {canEdit && onAddFolder && (
               <button type="button" className="button compact" onClick={onAddFolder}>
                 <FolderSimplePlus size={15} aria-hidden="true" />
                 {t("Neuer Unterordner", "New subfolder")}
+              </button>
+            )}
+            {listing && !empty && (
+              <button type="button" className="icon-button" aria-label={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} title={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} onClick={() => void downloadZip(folderZipUrl(folderId), t)}>
+                <FileZip size={17} />
               </button>
             )}
           </div>
@@ -593,8 +633,8 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           <button type="button" className="text-button" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => setTarget({ mode: "copy", files: chosen })}>
             {t("Kopieren …", "Copy …")}
           </button>
-          <button type="button" className="text-button" onClick={() => void download(chosen)}>
-            {t("Herunterladen", "Download")}
+          <button type="button" className="text-button" disabled={selected.size > FILES_BULK_MAX} onClick={() => download(chosen)}>
+            {selected.size > 1 ? t("Als ZIP herunterladen", "Download as ZIP") : t("Herunterladen", "Download")}
           </button>
           {canEdit && (
             <button type="button" className="text-button danger" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => void trash(chosen)}>
@@ -645,7 +685,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           <EmptyState
             icon={<FolderSimple />}
             title={t("Der Ordner ist leer", "The folder is empty")}
-            text={canEdit ? t("Lade Dateien hoch oder zieh sie hierher.", "Upload files or drag them here.") : t("Hier liegen noch keine Dateien.", "There are no files here yet.")}
+            text={canEdit ? t("Lade Dateien hoch oder zieh sie hierher, auch ganze Ordner.", "Upload files or drag them here, whole folders too.") : t("Hier liegen noch keine Dateien.", "There are no files here yet.")}
             action={canEdit && <Button onClick={pick}>{t("Dateien wählen …", "Choose files …")}</Button>}
           />
         ))}

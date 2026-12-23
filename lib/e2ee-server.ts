@@ -20,6 +20,7 @@ import { filterAsync, mapAsync } from "./each-async";
 
 export { ENCRYPTED_TITLE };
 export const PLAINTEXT_REFUSED = "Für verschlüsselte Seiten nicht verfügbar.";
+const NO_FOLDERS = "In verschlüsselten Bereichen gibt es noch keine Ordner.";
 export const E2EE_GENERATION = "e2ee";
 const MAX_UPDATE = 8_000_000;
 
@@ -153,6 +154,8 @@ export async function guardEncryptedCommand(action: string, b: Record<string, un
   for (const sid of ids(SPACE_KEYS)) if (await one("SELECT 1 FROM spaces WHERE id=?", sid)) touched.push(sid);
   const encrypted = (await mapAsync(touched, async (sid) => await encryptedSpace(sid))).filter((s): s is SpaceFlags => !!s);
   if (!encrypted.length) return;
+  // A whole folder dropped there (#1660): the sentence of a new folder.
+  if (action === "folder.createTree" || action === "folder.checkTree") throw new HttpError(409, NO_FOLDERS);
   if (!ALLOWED.has(action)) throw new HttpError(409, PLAINTEXT_REFUSED);
   // Everything one command touches stays inside the same encrypted space:
   // its key does not open another space, and plaintext pages never move in.
@@ -163,7 +166,7 @@ export async function guardEncryptedCommand(action: string, b: Record<string, un
   if (action === "space.update" && !b.private) throw new HttpError(409, "Ein verschlüsselter Bereich bleibt privat.");
   if (action === "page.create") {
     // Folders of encrypted files come later (#1662).
-    if (b.kind === "folder") throw new HttpError(409, "In verschlüsselten Bereichen gibt es noch keine Ordner.");
+    if (b.kind === "folder") throw new HttpError(409, NO_FOLDERS);
     if ((b.kind ?? "document") !== "document")
       throw new HttpError(409, "Verschlüsselte Bereiche enthalten nur Dokumente (Datenbanken folgen später).");
     if (b.templateId || b.starterTemplate || b.aiDatabase !== undefined) throw new HttpError(409, PLAINTEXT_REFUSED);
