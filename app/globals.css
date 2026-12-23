@@ -5539,6 +5539,17 @@ tr:hover .row-open,
   color: var(--secondary);
   font-size: var(--text-md);
 }
+/* The page's buttons, below its name (#1595). */
+.utility-title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.utility-title-actions:empty {
+  display: none;
+}
 .utility-row {
   display: flex;
   align-items: center;
@@ -50204,9 +50215,6 @@ td > span > .required-missing:only-child {
   color: var(--danger);
   font-size: var(--text-sm);
   line-height: 1.4;
-}
-.media-library .media-upload {
-  margin-top: 12px;
 }
 
 /* ---------- Properties of task records in My tasks (#820,

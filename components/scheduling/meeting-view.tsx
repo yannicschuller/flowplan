@@ -153,13 +153,12 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
           : t(`${upcoming.length} Termine in den nächsten ${WEEKS} Wochen`, `${upcoming.length} meetings in the next ${WEEKS} weeks`)
         : t(`Keine Meetings in den nächsten ${WEEKS} Wochen.`, `No meetings in the next ${WEEKS} weeks.`);
   return (
-    <div className="meetings-screen" data-selected={selected ? "true" : "false"}>
-      <header className="meetings-header">
-        <div>
-          <h1>{t("Meetings", "Meetings")}</h1>
-          {(any || items === null) && <p>{subtitle}</p>}
-        </div>
-        <div className="meetings-header-actions">
+    <div className="utility-content meetings-screen" data-selected={selected ? "true" : "false"}>
+      <header className="utility-title">
+        <CalendarCheck size={30} aria-hidden />
+        <h1>{t("Meetings", "Meetings")}</h1>
+        {(any || items === null) && <p>{subtitle}</p>}
+        <div className="utility-title-actions">
           {rooms.length > 0 && (
             <button type="button" className="button" onClick={() => setRoomsOpen(true)}>
               <MapPin size={16} aria-hidden /> {t("Räume", "Rooms")}

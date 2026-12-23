@@ -312,10 +312,12 @@ export function MediaLibrary({
               : t(` ${total} Dateien · ${size(bytes)}`, ` ${total} files · ${size(bytes)}`))}
         </p>
         {onUpload && (
-          <button type="button" className="button compact media-upload" onClick={onUpload}>
-            <UploadSimple size={15} aria-hidden="true" />
-            {t("Hochladen …", "Upload …")}
-          </button>
+          <div className="utility-title-actions">
+            <button type="button" className="button compact" onClick={onUpload}>
+              <UploadSimple size={15} aria-hidden="true" />
+              {t("Hochladen …", "Upload …")}
+            </button>
+          </div>
         )}
       </div>
       <div className="media-filters">
