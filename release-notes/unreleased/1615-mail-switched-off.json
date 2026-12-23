@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Ist der Mail-Client ausgeschaltet, erklärt die Mail-Seite das und führt Admins direkt zum Schalter.",
+  "en": "When the mail client is switched off, the mail page explains it and takes administrators straight to the switch.",
+  "issues": [
+    1615
+  ]
+}

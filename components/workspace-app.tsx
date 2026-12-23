@@ -9114,7 +9114,22 @@ export default function WorkspaceApp({
           {screen === "chat" && chatPlace && (chatShown || chatPlace.channelId) && <ChatView ctx={chatCtx} place={chatPlace} />}
           {screen === "mail" && mailPlace && mailCtx && <MailView ctx={mailCtx} place={mailPlace} />}
           {screen === "mail" && !mailCtx && (
-            <div className="loading-content">{t("Der Mail-Client ist auf dieser Instanz ausgeschaltet.", "The mail client is switched off on this instance.")}</div>
+            <EmptyState
+              icon={<EnvelopeSimple />}
+              title={t("Der Mail-Client ist ausgeschaltet", "The mail client is switched off")}
+              text={
+                boot.user.isAdmin
+                  ? t("Schalte ihn für diese Instanz ein, dann verbindet jede Person ihre eigenen Mailkonten.", "Switch it on for this instance, then everyone connects their own mail accounts.")
+                  : t("Auf dieser Instanz gibt es ihn nicht. Einschalten kann ihn deine Administration.", "This instance does not have it. Your administrators can switch it on.")
+              }
+              action={
+                boot.user.isAdmin && (
+                  <Button variant="primary" onClick={() => (location.hash = settingsHash({ area: "admin", section: "general", anchor: "mail-client" }))}>
+                    {t("Mail-Client einschalten …", "Switch on the mail client …")}
+                  </Button>
+                )
+              }
+            />
           )}
           {screen === "meetings" && (meetingsShown || meetingId) && (
             <MeetingScreen

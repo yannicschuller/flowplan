@@ -8261,6 +8261,19 @@ const mailScenes: Scene[] = [
     },
   },
   {
+    // #mail while the mail client is off, the default (#1615): administrators
+    // get the way to its switch.
+    id: "mail-off",
+    group: "Pages",
+    title: "Mail: switched off for the instance",
+    covers: ["components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open("#mail");
+      await page.getByRole("heading", { name: "The mail client is switched off" }).waitFor();
+      await button(page, /Switch on the mail client/).waitFor();
+    },
+  },
+  {
     id: "mail-setup",
     instanceSettings: MAIL_ON,
     group: "Pages",
