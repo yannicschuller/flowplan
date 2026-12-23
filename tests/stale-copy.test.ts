@@ -462,12 +462,12 @@ test("the app's stored copy is the app's to replace", async () => {
 
 // #539: a server that moved never loads the workspace menu, so inside the
 // app the message has the way to the app's server switcher – the same
-// request as "Switch instance …" in that menu. In a browser and in the
+// request as "Switch profile …" in that menu. In a browser and in the
 // desktop app nothing changes.
 test("#539: inside the app the message offers the app's server switcher", async () => {
   const labels = (p: ReturnType<typeof page>) =>
     p.message()!.children[0].children.filter((child) => child.localName === "button").map((button) => button.textContent);
-  const switcher = (p: ReturnType<typeof page>) => p.message()!.children[0].children.find((child) => child.textContent === "Server wechseln");
+  const switcher = (p: ReturnType<typeof page>) => p.message()!.children[0].children.find((child) => child.textContent === "Profil wechseln");
 
   const browser = page({ styled: false, server: null });
   await browser.load();
@@ -486,7 +486,7 @@ test("#539: inside the app the message offers the app's server switcher", async 
   };
   const copy = page({ styled: false, copy: true, server: null, app });
   await copy.load();
-  assert.deepEqual(labels(copy), ["Neu laden", "Zwischenspeicher leeren", "Server wechseln"]);
+  assert.deepEqual(labels(copy), ["Neu laden", "Zwischenspeicher leeren", "Profil wechseln"]);
   switcher(copy)!.listeners.get("click")![0]();
   await copy.flush();
   assert.deepEqual(calls, ["switcher"]);

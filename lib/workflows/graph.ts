@@ -7,6 +7,7 @@ import { z } from "zod";
 import { translate, type Locale } from "../i18n";
 import { fixedHost, isTrigger, nodeSpec } from "./catalog";
 import { parseTemplate, placeholderRoots } from "./placeholders";
+import { pathText, placeholderPaths, placeholderProblem } from "./placeholder-check";
 import { titlePatternProblems } from "./title-pattern";
 
 export const GRAPH_FORMAT = "flowplan.workflow";
@@ -251,6 +252,7 @@ export function checkGraph(graph: WorkflowGraph): GraphIssue[] {
   const inLoop = innermostLoops(graph, bodies);
   for (const n of graph.nodes) {
     const before = upstreamNodes(graph, n.id);
+    const empty = new Set<string>();
     for (const text of configTexts(n.config)) {
       let parsed;
       try {
@@ -267,6 +269,19 @@ export function checkGraph(graph: WorkflowGraph): GraphIssue[] {
           if (!nodes.has(root)) err("placeholder_unknown_node", { nodeId: n.id, params: { node: root } });
           else if (!before.has(root)) err("placeholder_not_before", { nodeId: n.id, params: { node: nodes.get(root)!.label } });
         }
+      }
+      // Pointing to nothing (#1614): always empty, but not in the way of
+      // the rest of the workflow – a warning, once per placeholder.
+      for (const path of placeholderPaths(parsed)) {
+        const text = pathText(path);
+        const problem = empty.has(text) ? null : placeholderProblem(path, nodes, triggers);
+        if (!problem) continue;
+        empty.add(text);
+        // The name of a node instead of its id: say which id is meant.
+        const meant = problem === "name" ? graph.nodes.find((x) => x.label.toLowerCase() === path.root.toLowerCase()) : undefined;
+        if (meant) warn("placeholder_label", { nodeId: n.id, params: { path: text, name: path.root, id: meant.id } });
+        else if (problem === "name") warn("placeholder_unknown_name", { nodeId: n.id, params: { path: text, name: path.root } });
+        else warn("placeholder_unknown_output", { nodeId: n.id, params: { path: text, node: nodes.get(path.root)?.label ?? path.root } });
       }
     }
   }
@@ -293,6 +308,15 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   item_outside_loop: ["$item und $index gibt es nur in „Für jedes“.", "$item and $index exist only inside “For each”."],
   placeholder_unknown_node: ["Ein Platzhalter nennt einen gelöschten Knoten.", "A placeholder names a deleted node."],
   placeholder_not_before: ["Der Platzhalter auf „{node}“ liegt nicht vor diesem Knoten.", "The placeholder on “{node}” is not before this node."],
+  placeholder_unknown_name: [
+    "Der Platzhalter „{path}“ bleibt leer: „{name}“ ist kein Knoten dieses Workflows.",
+    "The placeholder “{path}” stays empty: “{name}” is no node of this workflow.",
+  ],
+  placeholder_label: [
+    "Der Platzhalter „{path}“ bleibt leer: Statt des Namens „{name}“ braucht er die Kennung des Knotens, „{id}“.",
+    "The placeholder “{path}” stays empty: instead of the name “{name}” it needs the node's id, “{id}”.",
+  ],
+  placeholder_unknown_output: ["Der Platzhalter „{path}“ bleibt leer: „{node}“ liefert diesen Wert nicht.", "The placeholder “{path}” stays empty: “{node}” does not give this value."],
   unknown_database: ["Die Datenbank gibt es nicht (mehr).", "The database does not exist (any more)."],
   unknown_field: ["Die Eigenschaft gibt es nicht (mehr).", "The property does not exist (any more)."],
   unknown_page: ["Die Seite gibt es nicht (mehr).", "The page does not exist (any more)."],

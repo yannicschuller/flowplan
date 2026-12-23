@@ -69,6 +69,8 @@ In every text field, **{}** (or typing `{{`) inserts values of earlier nodes, su
 
 Built-in values: `$today`, `$now`, `$run`, `$workflow`, `$runner`, and inside “For each” `$item` and `$index`. Placeholder values are always inserted as text, never as HTML.
 
+**Pointing to nothing:** When a placeholder names a node that does not exist, or a value the node does not give, the check warns on the canvas and when activating – also through the [API](/api-and-webhooks#workflows) and MCP. You can activate the workflow anyway; the placeholder then stays empty. In the API and MCP it starts with the node's id (`{{n_start01.page.id}}`), not its name. Values only a run knows, such as the content of a webhook, are not reported. {since=0.16.1}
+
 ## Testing
 
 - **Dry run**: writing nodes only report what they would do (“would create record …”); e-mail, chat and push are not sent, waits are skipped, approvals count as approved or rejected (your choice). AI nodes run and cost tokens. A dry run checks the same rights as test and live runs: it fails on private records, protected properties, journals behind a PIN and encrypted spaces just the same. {since=0.11.5}

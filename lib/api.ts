@@ -87,7 +87,6 @@ import { backendDiagnostics } from "./diagnostics";
 import { checkUpdateNow, knownUpdate, putOffUpdate, updateHintFor } from "./update-check";
 import { deleteAccount, deleteOwnAccount, deletionPlan, ownDeletionPlan, setUserDisabled } from "./account-deletion";
 import { mergeAccounts, mergePreview } from "./account-merge";
-import { confirmAddress } from "./local-auth";
 import { cancelUnconfirmed, markUnconfirmed, pendingDeletionOf, resendKeepLink, unconfirmedPlan } from "./unconfirmed-deletion";
 import { addToDirectoryGroup, directoryGroupMembers, directoryGroupNames, personDirectoryGroups, removeFromDirectoryGroup } from "./directory-groups";
 import { transcriptionQuota } from "./transcription-quota";
@@ -199,7 +198,7 @@ import { templateFromSaved } from "./journal-saved-template";
 import { transferPages } from "./page-transfer";
 import { demoAllows } from "./demo";
 import { adminResetLink, isLocalAccount, setLocalAdmin } from "./local-auth";
-import { adminCreateAccount, adminResendWelcome } from "./account-create";
+import { adminConfirmEmail, adminCreateAccount, adminResendWelcome } from "./account-create";
 import { adminChangeEmail } from "./email-change";
 import { renameMember } from "./member-name";
 import { cleanDefaults, creationTime, withDefaults } from "./field-defaults";
@@ -1835,7 +1834,7 @@ async function runCommand(
       }
       case "admin.confirmEmail":
         requireAdmin(user);
-        await confirmAddress(z.uuid().parse(b.userId));
+        await adminConfirmEmail(user, z.uuid().parse(b.userId), contentLocale());
         break;
       case "admin.userLimits":
         requireAdmin(user);
@@ -6034,6 +6033,7 @@ async function runCommand(
         "member.changeName",
         // Written with the new account and its address (lib/account-create.ts).
         "admin.createAccount",
+        "admin.confirmEmail",
         // Written as approved or declined (lib/share-requests.ts).
         "share.request.decide",
         // Written per account with the address and the day (lib/unconfirmed-deletion.ts).

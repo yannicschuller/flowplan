@@ -156,3 +156,56 @@ test("a long query is not spelt out in every case", async () => {
   assert.deepEqual(await titles("Heizungsüberprüfung im Kellerraum"), ["Haustechnik"]);
   assert.ok(Date.now() - started < 5000);
 });
+
+// #1608: every word must occur, in any order and place; what stands there as
+// typed ranks higher; quotes keep an expression exact.
+test("several words in any order, the exact expression first", async () => {
+  await page("Bauplan", `<p>Das Fundament ist fertig. ${filler(40)} Danach kommt das Gartenhaus.</p>`);
+  await page("Bestellung", `<p>${filler(200)} Für das Gartenhaus Fundament Beton bestellen. ${filler(200)}</p>`);
+  await page("Fundament unter dem Gartenhaus", "<p>Skizze.</p>");
+  await page("Gartenhaus Fundament", "<p>Übersicht.</p>");
+  await page("Nur Gartenhaus", "<p>Farbe.</p>");
+  await page("Nur Fundament", "<p>Kies.</p>");
+  await refreshSearchIndex();
+  const all = ["Gartenhaus Fundament", "Fundament unter dem Gartenhaus", "Bestellung", "Bauplan"];
+  assert.deepEqual(await titles("Gartenhaus Fundament"), all);
+  assert.deepEqual(await titles("  GARTENHAUS   fundament "), all, "case and spaces do not matter");
+  // Signs belong to the exact expression, not to the words.
+  assert.deepEqual((await titles("Gartenhaus, Fundament")).sort(), [...all].sort());
+  assert.deepEqual((await titles("Fundament Gartenhaus")).sort(), [...all].sort());
+  // The last word may be unfinished; parts of words count as before.
+  assert.deepEqual((await titles("Fundament Garte")).sort(), [...all].sort());
+  assert.deepEqual((await titles("haus funda")).sort(), [...all].sort());
+  // Quotes: only what stands there like that, also while still typing.
+  for (const q of ['"Gartenhaus Fundament"', '"gartenhaus fundament', '"Gartenhaus Fund']) assert.deepEqual(await titles(q), ["Gartenhaus Fundament", "Bestellung"], q);
+  assert.deepEqual(await titles('Beton "Gartenhaus Fundament"'), ["Bestellung"]);
+  assert.deepEqual(await titles("Gartenhaus Fundament Dachziegel"), []);
+  // AND between words means the same.
+  assert.deepEqual((await titles("Fundament AND Gartenhaus")).sort(), [...all].sort());
+});
+
+test("the snippet of several words marks them, and the exact expression where it stands", async () => {
+  const hits = new Map((await searchWorkspace(me, wid, "Gartenhaus Fundament")).map((h) => [h.title, h.snippet]));
+  assert.ok(hits.get("Bestellung")!.includes(`${MARK_START}Gartenhaus Fundament${MARK_END}`), hits.get("Bestellung"));
+  assert.ok(hits.get("Bauplan")!.includes(`${MARK_START}Fundament${MARK_END}`), hits.get("Bauplan"));
+});
+
+test("short words and signs among several words", async () => {
+  await page("Umsatz im Q3", "<p>Bericht.</p>");
+  await page("Quartal", "<p>Der Umsatz stieg, das Öl war teuer (q3).</p>");
+  await page("Umsatz im Q4", "<p>Bericht.</p>");
+  await refreshSearchIndex();
+  assert.deepEqual(await titles("q3 Umsatz"), ["Umsatz im Q3", "Quartal"]);
+  assert.deepEqual(await titles("ÖL Q3"), ["Quartal"], "only short words");
+  assert.deepEqual(await titles("Umsatz - Q3"), ["Umsatz im Q3", "Quartal"], "a dash is no word");
+  assert.deepEqual(await titles("100% Umsatz"), []);
+  for (const q of ['Umsatz "', '"" Umsatz', "Umsatz * Q3", "Umsatz NEAR( Q3", "Umsatz' Q3;", "a_b Umsatz%", '" "', "AND", "- %"]) await assert.doesNotReject(async () => await titles(q), q);
+  // More words than are looked up one by one.
+  assert.deepEqual(await titles(Array.from({ length: 30 }, (_, i) => `wort${270 + i}`).join(" ")), ["Keller"]);
+});
+
+test("a text condition of the search language: any order, in quotes exact", async () => {
+  assert.deepEqual((await titles("type:document Fundament Gartenhaus")).sort(), ["Bauplan", "Bestellung", "Fundament unter dem Gartenhaus", "Gartenhaus Fundament"]);
+  assert.deepEqual((await titles('type:document "Gartenhaus Fundament"')).sort(), ["Bestellung", "Gartenhaus Fundament"]);
+  assert.deepEqual((await titles('type:document Gartenhaus -"Gartenhaus Fundament"')).sort(), ["Bauplan", "Fundament unter dem Gartenhaus", "Nur Gartenhaus"]);
+});
