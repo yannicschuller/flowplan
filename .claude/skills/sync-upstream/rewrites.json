@@ -43119,7 +43119,7 @@
       "to": [
         "modules/databases/ui/cell-input.tsx"
       ],
-      "note": "Roll back the pending selection on a refused or rejected save and report rejected changes."
+      "note": "Roll back the pending selection on a refused or rejected save and report rejected changes. Sync ee1381b1: the last committed selection and callback outlive the picker (a ref written in useLayoutSync, its cleanup only marks it closed); tests/browser/relation-create-close.spec.ts."
     },
     {
       "from": "modules/databases/ui/cell-input.tsx",

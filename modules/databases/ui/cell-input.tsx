@@ -2,7 +2,6 @@
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
-import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { util } from "zod";
 import { choiceChipClass, optionColor } from "@/modules/database-model/option-colors";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -650,10 +649,17 @@ function RelationPicker({
   const search = useRef<HTMLInputElement>(null);
   const online = useOnline();
   // As last rendered: creating takes a moment, in which the record's data
-  // was loaded again. Null once the picker is gone.
-  const latest = useLiveRef({ key, selection, onChange });
+  // was loaded again. Kept when the picker closes meanwhile: the new record
+  // still joins what was linked last, not what was linked when it started.
+  const latest = useRef({ key, selection, onChange, open: true });
+  useLayoutSync(() => {
+    latest.current = { key, selection, onChange, open: true };
+    return () => {
+      latest.current = { ...latest.current, open: false };
+    };
+  }, [key, selection, onChange]);
   async function change(next: string[]) {
-    const now = latest.current ?? { key, onChange };
+    const now = latest.current;
     setPicked({ key: now.key, ids: next });
     setPending(true);
     try {
@@ -687,9 +693,9 @@ function RelationPicker({
       if (!(await create.create(record.id, record.title))) throw new Error("");
       attempt.current = null;
       setMade((list) => [...list, record]);
-      if (!latest.current && draft) return;
+      if (!latest.current.open && draft) return;
       // The text stays: the list shows the new record, ticked.
-      const now = latest.current?.selection ?? selection;
+      const now = latest.current.selection;
       await change(single ? [record.id] : [...now.filter((id) => id !== record.id), record.id]);
     } catch (e) {
       const reason = e instanceof Error ? e.message : "";

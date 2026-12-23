@@ -41,7 +41,7 @@ test("pairs, shows what is assigned, follows changes at once, and ends", async (
   d.prepare("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')").run(workspaceId, uid);
   d.close();
   const admin = await playwright.request.newContext({ baseURL: origin(), extraHTTPHeaders: { cookie: `flowplan_session=${token}`, origin: origin() } });
-  const act = async (data: object) => {
+  const act = async (data: NonNullable<Parameters<typeof admin.post>[1]>["data"]) => {
     const response = await admin.post("/api/admin/displays", { data });
     expect(response.ok(), await response.text()).toBe(true);
     return await response.json();
