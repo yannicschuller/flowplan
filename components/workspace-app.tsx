@@ -20,6 +20,8 @@ import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "./i18n";
 import { confirmDanger } from "./confirm-dialog";
 import { OfflineStatus } from "./offline-status";
+import { UnsentNote } from "./unsent-note";
+import { useUnsentSync } from "./unsent-sync";
 import { SaveStatusBadge, useSaveStatusStore } from "./save-status-badge";
 import { BrandMark } from "./brand-mark";
 import { BrandLogo, useBrand } from "./brand-logo";
@@ -1073,6 +1075,10 @@ export default function WorkspaceApp({
     const pages = withLocalPages(b.pages, offlineQueue.queue, offlineQueue.failed, b.workspace.id, b.user.id);
     return pages === b.pages ? b : { ...b, pages };
   }, [bootState, layers, offlineQueue.queue, offlineQueue.failed]);
+  // Changes that are only on this device, sent while their page is closed (#1561).
+  const pagesNow = boot.pages;
+  const titleOf = useCallback((id: string) => pagesNow.find((p) => p.id === id)?.title || undefined, [pagesNow]);
+  const unsent = useUnsentSync(boot.user.id, titleOf, online);
   // The workspace's automatic link rules (#202) for every editor; set while
   // rendering so editors created in this render already have them.
   setAutoLinkRules(boot.linkRules);
@@ -7850,6 +7856,16 @@ export default function WorkspaceApp({
           {/* Offline: a small icon instead of a banner over the page (#296),
               after a few seconds offline (#1354). */}
           <OfflineStatus online={online} />
+          {/* What is only on this device (#1561), on every screen. */}
+          <UnsentNote
+            userId={boot.user.id}
+            waiting={unsent}
+            online={online}
+            titleOf={titleOf}
+            onOpen={(pageId, rowId) => {
+              location.hash = rowId ? `page=${pageId}&row=${rowId}` : `page=${pageId}`;
+            }}
+          />
           {screen === "page" && data?.offlineNew && localOpen ? (
             <span className="topbar-note journal-draft-note">
               <OfflineMark state={localOpen.state} />

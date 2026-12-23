@@ -97,6 +97,7 @@ import { boardRecordHits, boardRecordSearchUrl, type BoardRecordHit, type Record
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { isPendingPage } from "@/lib/offline-pending";
 import { boardStore, OFFLINE_BOARD_GENERATION } from "../offline-uploads";
+import { accountHeaders, openPartWriter, waitingParts, type BoardPart, type PartWriter } from "../unsent-store";
 import { shareBoardUrl, type ShareGuest } from "../share-guest";
 import { SHEET_HANDLE, useSheetDrag } from "../sheet-drag";
 import {
@@ -398,6 +399,8 @@ function fitActionsMenu(menu: HTMLDivElement | null) {
   menu.style.maxHeight = `${Math.max(160, bottom - menu.getBoundingClientRect().top)}px`;
 }
 
+// lib/whiteboard.ts syncWhiteboard: the board was replaced (a version restored).
+const NEW_GENERATION = "Eine neue Version des Whiteboards ist verfügbar. Es wird neu geladen.";
 // No people to mention (guests, demo boards).
 const NO_MEMBERS: { id: string; name: string }[] = [];
 export default function Whiteboard({
@@ -460,6 +463,39 @@ export default function Whiteboard({
       void persistence.destroy();
     };
   }, [localBoard, userId, pageId, doc]);
+  // Changes the server does not have yet are kept on this device (#1561)
+  // and, once the board is closed, sent in the background
+  // (components/unsent-sync.ts): what everyone may see only, never private
+  // items (sharedUpdate). A board made offline has its own store above.
+  const parts = useRef<PartWriter<BoardPart> | null>(null);
+  const keepTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  // The last exchange failed: the next changes are kept as they are made.
+  const away = useRef(false);
+  // Own changes counted, and up to which one the device holds them.
+  const written = useRef(0),
+    keptUpTo = useRef(0);
+  const keep = useCallback(() => {
+    clearTimeout(keepTimer.current);
+    keepTimer.current = undefined;
+    if (isPendingPage(pageId) || keptUpTo.current === written.current) return;
+    keptUpTo.current = written.current;
+    void parts.current?.keep({ update: sharedUpdate(doc, lastVector.current) });
+  }, [doc, pageId]);
+  useEffect(() => {
+    parts.current = null;
+    if (guest || localBoard || !editable) return;
+    const name = `flowplan-board:${pageId}:${generation}`;
+    const writer = openPartWriter<BoardPart>({ kind: "board", name, pageId, generation });
+    parts.current = writer;
+    // Kept by an earlier window and not sent yet: shown here, sent by the sender.
+    void waitingParts<BoardPart>(name, writer?.key).then((waiting) => {
+      if (parts.current !== writer) return;
+      for (const part of waiting) Y.applyUpdate(doc, part.content.update, "remote");
+    });
+    // Closed, not forgotten: the save on leaving (below) runs after this and
+    // still keeps its changes.
+    return () => writer?.close();
+  }, [doc, editable, generation, guest, localBoard, pageId]);
   const read = useCallback(() => {
     const list: WhiteboardItem[] = [];
     itemsMap.forEach((value, key) => {
@@ -752,6 +788,8 @@ export default function Whiteboard({
       if (origin !== "remote") {
         dirty.current = true;
         setStatus("Änderungen …");
+        written.current++;
+        if (away.current || !navigator.onLine) keepTimer.current ??= setTimeout(keep, 500);
       }
     };
     doc.on("update", onUpdate);
@@ -761,7 +799,7 @@ export default function Whiteboard({
       itemsMap.unobserveDeep(update);
       doc.off("update", onUpdate);
     };
-  }, [doc, itemsMap, read]);
+  }, [doc, itemsMap, read, keep]);
   // Start with the whole board in view (or the last view on this device).
   useEffect(() => {
     try {
@@ -818,14 +856,29 @@ export default function Whiteboard({
         // Only what this board lacks comes back.
         vector: to64(vector),
         client: syncClient.current,
-      });
+      }, guestUrl ? {} : accountHeaders());
       Y.applyUpdate(doc, from64(result.state), "remote");
       if (send) lastVector.current = vector;
+      away.current = false;
+      // Everything is on the server – or drawn while it was sent: kept anew.
+      if (dirty.current) {
+        if (keepTimer.current) keep();
+      } else {
+        clearTimeout(keepTimer.current);
+        keepTimer.current = undefined;
+        keptUpTo.current = written.current;
+        void parts.current?.drop();
+      }
       setStatus(dirty.current ? "Änderungen …" : "Gespeichert");
     } catch (e) {
-      if (send) dirty.current = true;
+      if (send) {
+        dirty.current = true;
+        away.current = true;
+        if (!guest) keep();
+      }
       const message = (e as Error).message;
-      if (/neue Version/.test(message)) onReload();
+      // The server's message, in the language it is shown in.
+      if (message === serverMessage(NEW_GENERATION)) onReload();
       else {
         setStatus(navigator.onLine ? "Speichern fehlgeschlagen" : "Offline");
         if (navigator.onLine && send) onError(message);
@@ -833,7 +886,7 @@ export default function Whiteboard({
     } finally {
       inflight.current = false;
     }
-  }, [doc, editable, generation, onError, onReload, pageId, guest]);
+  }, [doc, editable, generation, onError, onReload, pageId, guest, keep]);
   // Own changes go out within the tick, others' after their signal; without
   // the live channel every tick asks, with it a full check every 20 s.
   const syncNow = useRef(() => {});
@@ -856,13 +909,21 @@ export default function Whiteboard({
         ),
         cursor: null,
       });
+      // Kept first: the request may never get through.
+      const writer = guest ? null : parts.current,
+        sent = Y.snapshot(doc);
+      if (writer) keep();
       if (sessionEnded()) return;
       void fetch(guest ? shareBoardUrl(guest) : "/api/command", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(guest ? {} : accountHeaders()) },
         body,
         keepalive: body.length < 60000,
-      }).catch(() => {});
+      })
+        .then((r) => {
+          if (r.ok && writer && Y.equalSnapshots(Y.snapshot(doc), sent)) void writer.drop();
+        })
+        .catch(() => {});
     };
     window.addEventListener("pagehide", leave);
     return () => {
@@ -870,7 +931,7 @@ export default function Whiteboard({
       window.removeEventListener("pagehide", leave);
       leave();
     };
-  }, [sync, doc, editable, generation, pageId, guest]);
+  }, [sync, doc, editable, generation, pageId, guest, keep]);
 
   // Live cursors: own position goes out up to ~15 times a second, the others
   // arrive as a server-sent event stream (polling if a proxy blocks it).

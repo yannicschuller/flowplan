@@ -85,6 +85,7 @@ import {
 import { BlockIds, HeadingLinks } from "@/lib/block-ids-plugin";
 import { showToast, showUndo } from "./toast";
 import { documentStoreName, markUnsent, rescueOlderGenerations } from "./unsent-rescue";
+import { accountHeaders, openWriter, type Writer } from "./unsent-store";
 import { noteLocked } from "@/lib/unlock-signal";
 import { copyImage } from "@/lib/copy-image";
 import { whiteboardEmbedNode } from "./whiteboard/embed";
@@ -529,6 +530,8 @@ function DocumentEditor({
     // holding unsent changes (components/unsent-rescue.ts, #943).
     stored = useRef<IndexeddbPersistence | null>(null),
     marked = useRef(false),
+    // Its note for the sender in the background (#1561, components/unsent-sync.ts).
+    writer = useRef<Writer | null>(null),
     // The server has a newer generation (409): nothing more is sent from
     // this editor; it is replaced by one of the new generation.
     outdated = useRef(false),
@@ -1733,6 +1736,7 @@ function DocumentEditor({
       if (!created.current) {
         if (!(await ensureCreated())) return;
         sendAll.current = true;
+        if (!notKept.current) writer.current?.mark();
       }
       if (dirty.current && editable) {
         dirty.current = false;
@@ -1758,15 +1762,18 @@ function DocumentEditor({
             client: liveId,
             html: currentHtml.current(),
             ...(ride ? { presence: ride.presence } : {}),
-          });
+          }, accountHeaders());
           ride?.done(result.peers || null);
           ride = null;
           pending.current.splice(0, sent);
           if (all) sendAll.current = false;
           // Everything is on the server: the store holds nothing unsent.
-          if (marked.current && !pending.current.length && !dirty.current && stored.current) {
-            marked.current = false;
-            markUnsent(stored.current, false);
+          if (!pending.current.length && !dirty.current) {
+            if (marked.current && stored.current) {
+              marked.current = false;
+              markUnsent(stored.current, false);
+            }
+            writer.current?.clear();
           }
           applyRemote(result.state);
           // Page cards of whiteboards in this window show it anew (#549).
@@ -2042,13 +2049,25 @@ function DocumentEditor({
       update: bytesTo64(Y.encodeStateAsUpdate(doc)),
     });
     // SPA navigation must flush before effect cleanup marks the editor unready.
-    // IndexedDB remains the retry source if the request cannot finish.
+    // IndexedDB remains the retry source if the request cannot finish: the
+    // note stays until the answer is here, and the page is sent again in the
+    // background (components/unsent-sync.ts).
+    const store = stored.current,
+      note = writer.current,
+      last = pending.current.at(-1);
     void fetch("/api/command", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...accountHeaders() },
       body,
       keepalive: new TextEncoder().encode(body).length < 60000,
-    }).catch(() => {});
+    })
+      .then((r) => {
+        // Nothing written since (the editor may still be open: a tab that stayed).
+        if (!r.ok || pending.current.at(-1) !== last) return;
+        if (store) markUnsent(store, false);
+        note?.clear();
+      })
+      .catch(() => {});
   }, [doc, editable, pageId, rowId, generation]);
   useEffect(() => {
     if (!editor) return;
@@ -2059,6 +2078,14 @@ function DocumentEditor({
     );
     stored.current = persistence;
     marked.current = false;
+    const note = editable
+      ? openWriter({ kind: "document", name: documentStoreName(userId, pageId, rowId, generation), pageId, ...(rowId ? { rowId } : {}), generation })
+      : null;
+    writer.current = note;
+    // A draft day is not on the server: it waits in its own place (lib/journal-offline.ts).
+    const wrote = () => {
+      if (created.current && !notKept.current) note?.mark();
+    };
     let started = false;
     // `kept`: the device holds the document (IndexedDB). Without room (the
     // device refuses to open the store, #370) the editor works in memory
@@ -2083,10 +2110,13 @@ function DocumentEditor({
       // right away (changes kept in IndexedDB, content set from the HTML):
       // opening an unchanged document asks nothing.
       dirty.current = editable && !sameAsServer(doc, initial.current.state);
-      if (dirty.current && kept && !marked.current) {
-        marked.current = true;
-        markUnsent(persistence, true);
-      }
+      if (dirty.current && kept) {
+        if (!marked.current) {
+          marked.current = true;
+          markUnsent(persistence, true);
+        }
+        wrote();
+      } else if (editable && !dirty.current) note?.clear();
       // Caught up by the live channel already (its "ready"): nothing to check.
       const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!draftRef.current) ? "not-kept" : navigator.onLine ? (editable && !(caughtUp.current && !dirty.current) ? "syncing" : "saved") : "saved-offline";
       checkPending.current = status === "syncing";
@@ -2105,6 +2135,7 @@ function DocumentEditor({
         marked.current = true;
         markUnsent(persistence, true);
       }
+      wrote();
       if (ready.current) {
         dirty.current = true;
         saveSoon.current();
@@ -2117,6 +2148,8 @@ function DocumentEditor({
       ready.current = false;
       doc.off("update", update);
       if (stored.current === persistence) stored.current = null;
+      if (writer.current === note) writer.current = null;
+      note?.close();
       void persistence.destroy().catch(() => {});
     };
   }, [

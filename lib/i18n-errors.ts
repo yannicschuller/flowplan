@@ -1263,6 +1263,7 @@ const exact: Record<string, string> = {
   "Dieses API-Token darf nur lesen.": "This API token may only read.",
   "Für eine neue Adresse oder ein anderes Format bitte die Zugangsdaten erneut eingeben.": "For a new address or another format, please enter the credentials again.",
   "Diese Seite ist gesperrt.": "This page is locked.",
+  "Du bist inzwischen mit einem anderen Konto angemeldet.": "You are now signed in with a different account.",
   "Eine Checkliste braucht eine Erledigt-Eigenschaft: ein Kontrollkästchen „Erledigt“ oder einen Status mit einer Option wie „Erledigt“.":
     "A checklist needs a done property: a checkbox “Done” or a status with an option like “Done”.",
   "Neue Arbeitsbereiche erstellen auf dieser Instanz nur Admins.": "On this instance only administrators create new workspaces.",

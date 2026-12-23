@@ -7649,6 +7649,30 @@ const errorScenes: Scene[] = [
     },
     covers: ["components/offline-status.tsx"],
   },
+  {
+    id: "offline-unsent",
+    group: "Errors",
+    title: "Changes not sent",
+    path: docPath,
+    // Two pages whose changes wait: one for the connection, one deleted (#1561).
+    steps: async (page) => {
+      const user = await page.evaluate(async () => (await (await fetch("/api/bootstrap")).json()).user.id as string);
+      await page.route("**/api/command", (route) => (/\.sync"/.test(route.request().postData() || "") ? route.abort() : route.fallback()));
+      await page.evaluate((userId) => {
+        // Not due for a while: the sender would find no text for them.
+        const at = Date.now() + 50_000;
+        for (const [pageId, title, more] of [
+          ["00000000-0000-4000-8000-000000000001", "Travel notes", {}],
+          ["00000000-0000-4000-8000-000000000002", "Old draft", { reason: "gone", tried: Date.now() }],
+        ] as const)
+          localStorage.setItem(`flowplan:unsent:${userId}:${pageId}#scene`, JSON.stringify({ kind: "document", name: pageId, pageId, generation: "1", title, since: Date.now() - 60_000, at, ...more }));
+        window.dispatchEvent(new Event("flowplan:unsent"));
+      }, user);
+      await page.locator(".unsent-note-button").click({ timeout: 15_000 });
+      await page.locator(".unsent-list li").nth(1).waitFor();
+    },
+    covers: ["components/unsent-note.tsx"],
+  },
 ];
 
 const mobileScenes: Scene[] = [
