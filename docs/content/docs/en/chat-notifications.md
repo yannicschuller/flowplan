@@ -49,7 +49,7 @@ Every event has a default text that you can change in the form (**Template for e
 | `{page}` | Database or parent page |
 | `{changes}` | Changed properties as a list (in the digest: the due records) |
 | `{url}` | Link in Flowplan |
-| `{text}` | Comment text or the name of the mentioned person |
+| `{text}` | Comment text or the name of the mentioned person, for a booking the time |
 | `{date}` | Date and time (in the digest: the day) |
 | `{count}` | Number of changes or due records |
 

@@ -4,7 +4,7 @@ keywords: Terminbuchung, Termin buchen, Buchungsseite, Terminart, Sprechstunde, 
 
 # Terminbuchung
 
-Gib anderen eine Seite, auf der sie selbst eine freie Zeit bei dir wählen. Sie brauchen kein Konto, sehen nur freie Zeiten und nie deine Termine. Aus jeder Buchung wird ein [Meeting](/scheduled-meetings). Für mehrere Mitglieder gibt es die [Terminbuchung im Team](/team-appointments).
+Gib anderen eine Seite, auf der sie selbst eine freie Zeit bei dir wählen. Sie brauchen kein Konto, sehen nur freie Zeiten und nie deine Termine. Aus jeder Buchung wird ein [Meeting](/scheduled-meetings). Für mehrere Mitglieder gibt es die [Terminbuchung im Team](/team-appointments). Deine eigene Website, Kontakte, Workflows und die API stehen unter [Website, Kontakte und Workflows](/appointment-integrations).
 
 ## Einschalten {since=0.17.0}
 
@@ -134,7 +134,7 @@ Unter **Deine Zahlen** stehen je Terminart und Monat Buchungen, Absagen, Verschi
 
 ## Was du siehst {since=0.17.0}
 
-Du bekommst eine Benachrichtigung, wenn jemand bucht, verschiebt oder absagt. Kommende Buchungen stehen in den Einstellungen unter **Kommende Buchungen** und als Meeting unter **Meetings**. Im Meeting zeigt **Buchung**, wer gebucht hat, die Antworten auf deine Fragen und den Grund einer Änderung. Die Antworten siehst nur du. Name und E-Mail-Adresse sehen wie bei jedem Meeting auch die Eigentümer und Bearbeiter des Arbeitsbereichs.
+Du bekommst eine Benachrichtigung, wenn jemand bucht, verschiebt oder absagt. Kommende Buchungen stehen in den Einstellungen unter **Kommende Buchungen** und als Meeting unter **Meetings**. Im Meeting zeigt **Buchung**, wer gebucht hat, die Antworten auf deine Fragen und den Grund einer Änderung. Die Antworten bekommst nur du, und was du selbst einrichtest, etwa [Workflows](/appointment-integrations#workflows-starten). Name und E-Mail-Adresse sehen wie bei jedem Meeting auch die Eigentümer und Bearbeiter des Arbeitsbereichs.
 
 ## Berechtigungen bei Google und Microsoft {since=0.17.0}
 
@@ -154,13 +154,9 @@ Fehlt ein Bereich im Zustimmungsbildschirm, warnt Google die Person oder lehnt d
 - **Nur freie Zeiten.** Warum eine Zeit fehlt, verrät die Seite nicht. Eine ausgeschaltete Seite antwortet wie eine, die es nie gab.
 - **Aus deinen Kalendern nur Zeiten.** Flowplan liest und speichert nur, von wann bis wann du belegt bist, nie Titel, Orte oder Teilnehmende. Google gibt nur diese Zeiten heraus; manche CalDAV-Server schicken ganze Termine, davon behält Flowplan nur die Zeiten. **Trennen** löscht sie sofort.
 - **Eingetragene Buchungen.** In deinem Kalender steht der Titel des Meetings mit dem Namen der Person, der Ort und ein Link zu Flowplan. Diese Einträge gehören dir: Die Löschung nach 30 Tagen, das Trennen und das Löschen deines Kontos entfernen sie dort nicht.
-- **Gelöscht nach 30 Tagen.** Name, E-Mail-Adresse, Antworten und Grund werden 30 Tage nach dem Termin gelöscht, bei einer Absage 30 Tage nach der Absage. Nicht bestätigte Anfragen verschwinden nach einem Tag. Zeit, Terminart und ob jemand erschienen ist bleiben für deine Zahlen, ohne Bezug zur Person.
+- **Gelöscht nach 30 Tagen.** Name, E-Mail-Adresse, Antworten und Grund werden 30 Tage nach dem Termin gelöscht, bei einer Absage 30 Tage nach der Absage. Nicht bestätigte Anfragen verschwinden nach einem Tag. Zeit, Terminart und ob jemand erschienen ist bleiben für deine Zahlen, ohne Bezug zur Person. Ein aus der Buchung angelegter [Kontakt](/appointment-integrations#besucher-als-kontakte) bleibt.
 - **Beim Verlassen.** Verlässt du den Arbeitsbereich oder löschst du dein Konto, werden kommende Termine abgesagt und deine Seite samt Buchungen gelöscht. [Termine im Team](/team-appointments#wenn-jemand-geht) gehen an andere.
 - **Einmal-Links.** Gespeichert ist nur ein Fingerabdruck (SHA-256) des Links, dazu deine Notiz.
 - **Schutz vor Spam.** Eine unsichtbare Rechenaufgabe und Grenzen je Adresse und Terminart bremsen automatische Anfragen. IP-Adressen werden dafür nur gehasht im Arbeitsspeicher gezählt.
 
 Deine Buchungsseite, die Terminarten, Einmal-Links, gewählten Kalender und Buchungen sind Teil deines Datenexports.
-
-## Über die API {since=0.17.0}
-
-Mit den Befehlen `appointments.page`, `appointments.create`, `appointments.update` und `appointments.delete` richtest du deine eigene Seite über die [API](/api-and-webhooks) ein, mit `appointments.calendars` und `appointments.calendarAnswer` wählst du Kalender und beantwortest Änderungen darin; Konten verbindest du nur im Browser. `appointments.link` erstellt einen Einmal-Link und nennt seine Adresse in der Antwort, `appointments.linkDelete` zieht ihn zurück, `appointments.noShow` markiert, wer nicht erschienen ist. `GET /api/scheduling/appointments?workspace=…` liest alles mit den kommenden und vergangenen Buchungen und deinen Zahlen. Buchen können nur Menschen auf der Seite selbst.

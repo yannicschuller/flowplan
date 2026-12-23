@@ -12,13 +12,16 @@ import { listRooms } from "../rooms/book";
 import type { BookingTeam } from "../scheduling/meetings";
 import type { Identity } from "../types";
 import { bookingNumbers, setNoShow } from "./afterwards";
+import { cancelBooked } from "./bookings";
 import { answerCalendar, questionOf } from "./calendar-events";
 import { calendarSettings, setCalendars } from "./calendars";
 import { APPOINTMENT_LIMITS, configInput, defaultConfig, readConfig, slugOf, validPageSlug, validTypeSlug, type TypeConfig } from "./config";
+import { readWebsites } from "./embed";
+import { checkEntryTarget, entryTargets } from "./entries";
 import { freeTypeSlug } from "./lifecycle";
 import { changeHost, teamOf } from "./hosts";
 import { createLink, deleteLink, ownLinks } from "./one-time";
-import { fail, ownType, requireOwn, teamPage, uuid } from "./own";
+import { fail, ownType, requireOwn, teamPage, uuid, websitesInput } from "./own";
 import type { AppointmentCalendars, BookingNumbers, CalendarQuestion, OneTimeLink } from "./shared";
 import { answerTeam, deleteTeam, exportTeams, hostsInput, setTeam, setTeamMember, setTypeHosts, teamTypeView, teamsOf, type TeamEntry } from "./team";
 import { HOSTED, TYPE_BY_LINK, TYPE_LISTED, TYPE_OFF, answersOf, bookingById, callsWork, type BookingRow, type PageRow, type TypeRow, type VisitorRow } from "./store";
@@ -38,11 +41,14 @@ export type OwnBooking = { id: string; meetingId: string | null; type: string; n
 // Over and firm; `mailAt`: its "did not show up" e-mail goes out then.
 export type PastBooking = { id: string; type: string; name: string; start: number; end: number; noShow: boolean; mailAt: number | null; team?: string };
 export type OwnAppointments = {
-  page: { slug: string; title: string; intro: string; enabled: boolean };
+  // websites: who may show it in a frame (#1657, ./embed.ts).
+  page: { slug: string; title: string; intro: string; enabled: boolean; websites: string[] };
   base: string;
   types: OwnType[];
   upcoming: OwnBooking[];
   rooms: { id: string; name: string }[];
+  // Databases a type's visitors can be entered in (#1657, ./entries.ts).
+  targets: { id: string; title: string }[];
   // Whether visitors can be mailed, and Flowplan calls with a guest link.
   mail: boolean;
   calls: boolean;
@@ -104,11 +110,12 @@ export async function ownAppointments(user: Identity, workspaceId: unknown, now 
     if (team) teams.set(b.id, team);
   }
   return {
-    page: page ? { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled } : { slug: await freePageSlug(user.name), title: "", intro: "", enabled: false },
+    page: page ? { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled, websites: readWebsites(page.websites) } : { slug: await freePageSlug(user.name), title: "", intro: "", enabled: false, websites: [] },
     base: `${publicBase()}/book/`,
     types: page ? await typesOf(page.id) : [],
     upcoming: upcoming.map((b) => ({ question: questions.get(b.id) ?? null, ...(teams.has(b.id) ? { team: teams.get(b.id)! } : {}), id: b.id, meetingId: b.meeting_id, type: b.type_name, name: b.name, email: b.email, start: Number(b.starts_at), end: Number(b.ends_at), state: b.state as OwnBooking["state"] })),
     rooms: (await listRooms(user, wid)).rooms.map((r) => ({ id: r.id, name: r.name })),
+    targets: await entryTargets(user, wid),
     mail: !!mailConfig(),
     calls: await callsWork(wid),
     calendars: await calendarSettings(user, now),
@@ -121,7 +128,7 @@ export async function ownAppointments(user: Identity, workspaceId: unknown, now 
 
 // ---- Commands ----
 
-const pageInput = z.object({ workspaceId: uuid, slug: z.string().trim().max(60).optional(), title: z.string().trim().max(120).optional(), intro: z.string().trim().max(APPOINTMENT_LIMITS.intro).optional(), enabled: z.boolean().optional() });
+const pageInput = z.object({ workspaceId: uuid, slug: z.string().trim().max(60).optional(), title: z.string().trim().max(120).optional(), intro: z.string().trim().max(APPOINTMENT_LIMITS.intro).optional(), enabled: z.boolean().optional(), websites: websitesInput.optional() });
 export async function setPage(user: Identity, input: unknown, now = Date.now()) {
   const b = pageInput.parse(input);
   await requireOwn(user, b.workspaceId);
@@ -129,7 +136,7 @@ export async function setPage(user: Identity, input: unknown, now = Date.now()) 
   const { page: view, base } = await ownAppointments(user, b.workspaceId, now);
   return { ...view, url: `${base}${view.slug}` };
 }
-export async function savePage(user: Identity, page: PageRow, b: { slug?: string; title?: string; intro?: string; enabled?: boolean }, now: number) {
+export async function savePage(user: Identity, page: PageRow, b: { slug?: string; title?: string; intro?: string; enabled?: boolean; websites?: string[] }, now: number) {
   const slug = b.slug ?? page.slug;
   if (slug !== page.slug) {
     if (!validPageSlug(slug)) fail(400, TEXTS.slug);
@@ -141,7 +148,8 @@ export async function savePage(user: Identity, page: PageRow, b: { slug?: string
     await assertMayPublish(user, page.workspace_id, now);
   }
   await run("UPDATE appt_pages SET slug=?,title=?,intro=?,enabled=?,updated_at=? WHERE id=?", slug, b.title ?? page.title, b.intro ?? page.intro, (b.enabled ?? !!page.enabled) ? 1 : 0, now, page.id);
-  await audit(user.id, "appointments.page", page.id, `${slug}${b.enabled === undefined ? "" : b.enabled ? " on" : " off"}`);
+  if (b.websites) await run("UPDATE appt_pages SET websites=? WHERE id=?", JSON.stringify(b.websites), page.id);
+  await audit(user.id, "appointments.page", page.id, `${slug}${b.enabled === undefined ? "" : b.enabled ? " on" : " off"}${b.websites ? ` websites: ${b.websites.join(" ") || "-"}` : ""}`);
 }
 
 // The type's settings lie next to its name, not in an object of their own.
@@ -166,6 +174,7 @@ export async function createType(user: Identity, input: unknown, now = Date.now(
   if (Number(have?.n) >= APPOINTMENT_LIMITS.types) fail(400, TEXTS.many);
   if (b.slug && !validTypeSlug(b.slug)) fail(400, TEXTS.typeSlug);
   await checkRoom(user, b.workspaceId, b.roomId);
+  await checkEntryTarget(user, b.workspaceId, b.contact?.pageId);
   const id = newId();
   const config = { ...defaultConfig(), ...configOf(b) };
   await run(
@@ -198,6 +207,7 @@ export async function updateType(user: Identity, input: unknown, now = Date.now(
     if (await one("SELECT 1 FROM appt_types WHERE page_id=? AND slug=?", type.page_id, b.slug)) fail(409, TEXTS.taken);
   }
   await checkRoom(user, type.workspace_id, b.roomId);
+  await checkEntryTarget(user, type.workspace_id, b.contact?.pageId, readConfig(type.config).contact?.pageId);
   await run(
     "UPDATE appt_types SET slug=?,name=?,enabled=?,position=?,config=?,updated_at=? WHERE id=?",
     b.slug ?? type.slug,
@@ -231,6 +241,8 @@ export async function deleteType(user: Identity, input: unknown) {
 const COMMANDS = { "appointments.team": setTeam, "appointments.teamDelete": deleteTeam, "appointments.teamMember": setTeamMember, "appointments.teamAnswer": answerTeam, "appointments.page": setPage, "appointments.create": createType, "appointments.update": updateType, "appointments.delete": deleteType, "appointments.calendars": setCalendars, "appointments.calendarAnswer": answerCalendar, "appointments.link": createLink, "appointments.linkDelete": deleteLink, "appointments.noShow": setNoShow } as const;
 export async function appointmentsCommand(user: Identity, action: string, input: Record<string, unknown>, live?: string[]) {
   if (action === "appointments.host") return await changeHost(user, input, Date.now(), live);
+  // Not in the list: ./bookings.ts reads from here.
+  if (action === "appointments.cancel") return await cancelBooked(user, input);
   if (!Object.hasOwn(COMMANDS, action)) throw new HttpError(400, "Unbekannte Aktion.");
   return await COMMANDS[action as keyof typeof COMMANDS](user, input);
 }
@@ -243,7 +255,7 @@ export async function exportAppointments(user: Identity, workspaceId: string) {
   if (!page && !bookings.length && !teams.length) return null;
   const { accounts, calendars } = await calendarSettings(user);
   return {
-    page: page ? { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled } : null,
+    page: page ? { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled, websites: readWebsites(page.websites) } : null,
     types: page ? await typesOf(page.id) : [],
     calendars: calendars.map((c) => ({ account: accounts.find((a) => a.id === c.connection)?.account ?? "", name: c.name, busy: c.busy, bookingsEntered: c.target })),
     oneTimeLinks: (page ? await ownLinks(page.id, Date.now()) : []).map((l) => ({ note: l.note, state: l.state, ends: new Date(l.expires).toISOString() })),

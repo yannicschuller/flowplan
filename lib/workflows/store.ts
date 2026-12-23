@@ -626,6 +626,7 @@ export async function startTestRun(user: Identity, raw: unknown) {
     triggerValue = sampleOutput(spec.outputs as never);
     // The webhook's expected fields (for the picker) fill the sample body,
     // a Flowlet event's its values.
+    if (node.type.startsWith("trigger.booking.")) (triggerValue as Record<string, unknown>).answers = Object.fromEntries(((node.config.fields as { name: string }[]) || []).map((f) => [f.name, "…"]));
     if (node.type === "trigger.webhook" || node.type === "trigger.flowlet.event")
       (triggerValue as Record<string, unknown>)[node.type === "trigger.webhook" ? "body" : "values"] = Object.fromEntries(((node.config.fields as { name: string; type: string }[]) || []).map((f) => [f.name, f.type === "number" ? 1 : f.type === "boolean" ? true : f.type === "date" ? new Date().toISOString().slice(0, 10) : f.type === "list" ? [] : "…"]));
   }

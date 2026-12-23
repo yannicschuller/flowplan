@@ -349,6 +349,9 @@ const exact: Record<string, string> = {
   "Diesen Link gibt es nicht (mehr).": "This link does not exist (any more).",
   "Das geht erst, wenn der Termin vorbei ist.": "This only works once the appointment is over.",
   "Die Adresse zum Weiterleiten muss mit https:// beginnen.": "The address to go on to must start with https://.",
+  "Gib nur die Adresse der Website ein, mit https:// und ohne Pfad, zum Beispiel https://www.example.com.": "Enter only the website’s address, with https:// and without a path, for example https://www.example.com.",
+  "In diese Datenbank lassen sich keine Besucher eintragen. Sie braucht eine E-Mail-Eigenschaft, und du musst dort schreiben dürfen.": "Visitors cannot be entered in this database. It needs an e-mail property, and you must be allowed to write there.",
+  "Buchungen bekommt nur ein Webhook, den du selbst angelegt hast.": "Only a webhook you set up yourself gets bookings.",
   // Team booking pages (#1656).
   "Diese Team-Buchungsseite gibt es nicht (mehr).": "This team booking page does not exist (any more).",
   "Das können nur die Eigentümer des Arbeitsbereichs.": "Only the workspace's owners can do this.",

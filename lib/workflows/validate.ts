@@ -22,6 +22,7 @@ import { workflowChatHooks } from "../webhooks";
 import { titlePatternProblems } from "./title-pattern";
 import { flowletActionIssues, flowletEventIssues } from "../flowlet-actions";
 import { replyConfig } from "../requester-mail";
+import { triggerProblem } from "../appointments/follow";
 
 const WRITE_TYPES = new Set(["ai.title", "action.record.create", "action.record.update", "action.record.template", "action.page.create", "action.page.append", "action.page.tag", "action.page.move", "action.task.create", "action.journal.append", "action.flowlet.run"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -272,6 +273,10 @@ async function waveTwoChecks(graph: WorkflowGraph, ctx: { workspaceId: string; r
     if (n.type === "trigger.journal.day" && c.journal) {
       const j = UUID.test(String(c.journal)) ? await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", String(c.journal)) : undefined;
       if (!j || j.kind !== "journal" || j.workspace_id !== ctx.workspaceId || (await behindJournalPin(j)) || (ctx.runner && !(await pageRole(ctx.runner, j)))) issues.push({ level: "error", code: "unknown_journal", nodeId: n.id });
+    }
+    if (n.type.startsWith("trigger.booking.") && ctx.runner) {
+      const code = await triggerProblem(c, ctx.runner, ctx.workspaceId);
+      if (code) issues.push({ level: "error", code, nodeId: n.id });
     }
     if (n.type === "logic.approval")
       for (const a of (c.approvers as string[]) || [])

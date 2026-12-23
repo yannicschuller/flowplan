@@ -6040,6 +6040,7 @@ async function runCommand(
       case "appointments.teamMember":
       case "appointments.teamAnswer":
       case "appointments.host":
+      case "appointments.cancel":
         result = await appointmentsCommand(user, action, b, freeForBooking);
         break;
       default:

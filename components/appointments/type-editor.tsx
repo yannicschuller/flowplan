@@ -32,7 +32,7 @@ const REMINDERS = [7 * 1440, 2 * 1440, 1440, 180, 60, 30, 15];
 const WORKDAY: TimeRange = ["09:00", "17:00"];
 
 // Of a team's type (#1656) also with whom it is: `members` of its page.
-type EditorData = Pick<OwnAppointments, "base" | "rooms" | "calls"> & { page: { slug: string } };
+type EditorData = Pick<OwnAppointments, "base" | "rooms" | "calls" | "targets"> & { page: { slug: string } };
 export function TypeEditor({ type, data, members, onClose, onSaved }: { type: OwnType | TeamType; data: EditorData; members?: TeamMember[]; onClose: () => void; onSaved: () => Promise<void> }) {
   const t = useT();
   const id = useId();
@@ -152,7 +152,7 @@ export function TypeEditor({ type, data, members, onClose, onSaved }: { type: Ow
       {tab === "times" && <TimesTab config={value.config} set={set} />}
       {tab === "place" && <PlaceTab config={value.config} set={set} data={data} />}
       {tab === "questions" && <QuestionsTab config={value.config} set={set} address={type.enabled === "link" ? `${data.base}link/…` : `${data.base}${data.page.slug}/${type.slug}`} />}
-      {tab === "booking" && <BookingTab config={value.config} set={set} />}
+      {tab === "booking" && <BookingTab targets={data.targets} config={value.config} set={set} />}
       {tab === "after" && <AfterTab config={value.config} set={set} />}
     </SettingsDialog>
   );
@@ -410,7 +410,7 @@ function OptionLines({ id, value, onChange }: { id: string; value: string[]; onC
   );
 }
 
-function BookingTab({ config, set }: TabProps) {
+function BookingTab({ config, set, targets }: TabProps & { targets: OwnAppointments["targets"] }) {
   const t = useT();
   const id = useId();
   const before = (m: number) => (m % 1440 === 0 ? (m === 1440 ? t("1 Tag vorher", "1 day before") : t(`${m / 1440} Tage vorher`, `${m / 1440} days before`)) : t(`${durationLabel(m, t)} vorher`, `${durationLabel(m, t)} before`));
@@ -454,6 +454,30 @@ function BookingTab({ config, set }: TabProps) {
           </span>
         </SettingsBlock>
       </SettingsGroup>
+      {(targets.length > 0 || config.contact) && (
+        <SettingsGroup title={t("Kontakte", "Contacts")}>
+          <SettingsRow label={t("Besucher eintragen in", "Enter visitors in")} htmlFor={`${id}-contact`} hint={t("Name, E-Mail-Adresse und Telefonnummer. Wer mit dieser E-Mail-Adresse schon da ist, wird nicht doppelt angelegt, nur Leeres wird ergänzt.", "Name, e-mail address and phone number. Nobody is added twice under the same e-mail address, only what is empty is filled in.")}>
+            <Select id={`${id}-contact`} value={config.contact?.pageId ?? ""} onChange={(e) => set({ contact: e.target.value ? { pageId: e.target.value } : null })}>
+              <option value="">{t("Nicht eintragen", "Do not enter")}</option>
+              {config.contact && !targets.some((x) => x.id === config.contact?.pageId) && <option value={config.contact.pageId}>{t("Datenbank ohne Zugriff", "Database without access")}</option>}
+              {targets.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.title || t("Ohne Titel", "Untitled")}
+                </option>
+              ))}
+            </Select>
+          </SettingsRow>
+          {config.contact && (
+            <SettingsBlock>
+              <small>
+                {config.confirm
+                  ? t("Eingetragen wird mit den Rechten dessen, der den Termin hat. Wer in dieser Datenbank nicht schreiben darf, trägt auch niemanden ein.", "Entered with the rights of whoever has the appointment. Those who may not write to this database enter nobody.")
+                  : t("Ohne den Klick in der E-Mail ist die Adresse ungeprüft. Dann kommen nur neue Besucher dazu, an vorhandenen Einträgen ändert sich nichts.", "Without the click in the e-mail the address is not checked. Then only new visitors are added and existing entries stay unchanged.")}
+              </small>
+            </SettingsBlock>
+          )}
+        </SettingsGroup>
+      )}
     </SettingsSection>
   );
 }

@@ -13,6 +13,7 @@ import { useHiddenModules } from "@/lib/feature-modules-client";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CalendarChanged } from "../../appointments/calendar-question";
 import { AppointmentCalendarSettings } from "../../appointments/calendar-settings";
+import { EmbedSettings } from "../../appointments/embed-settings";
 import { OneTimeLinks } from "../../appointments/one-time-links";
 import { PageSettings, TypeList } from "../../appointments/page-settings";
 import { BookingNumbers, PastBookings } from "../../appointments/past-bookings";
@@ -67,6 +68,7 @@ function OwnPage() {
       <PageSettings data={data} workspaceId={workspaceId} onSaved={load} />
       <TypeList types={data.types} calls={data.calls} workspaceId={workspaceId} onEdit={setEditing} onChanged={load} onError={onError} />
       <OneTimeLinks data={data} onChanged={load} />
+      <EmbedSettings data={data} workspaceId={workspaceId} onSaved={load} />
       {!asked && teams}
       <AppointmentCalendarSettings value={data.calendars} onChanged={load} />
       {data.upcoming.length > 0 && (

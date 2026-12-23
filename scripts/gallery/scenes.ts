@@ -7001,6 +7001,46 @@ const dialogScenes: Scene[] = [
     },
   })),
   {
+    // A booking as the trigger (#1657), the booking pages made up.
+    id: "workflow-booking",
+    group: "Dialogs",
+    title: "Workflow: an appointment is booked",
+    devices: ["desktop"],
+    covers: ["components/workflow/booking-config.tsx", "components/workflow/node-icon.tsx"],
+    steps: async (page, ctx) => {
+      const team = "00000000-0000-4000-8000-0000000000e1";
+      const types = [
+        { id: "00000000-0000-4000-8000-0000000000e2", name: "First advice", questions: ["What is it about?"] },
+        { id: "00000000-0000-4000-8000-0000000000e3", name: "Job interview", questions: [] },
+      ];
+      await page.route("**/api/workflows/*/resources", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...((await response.json()) as object), bookingPages: [{ id: "", name: "", types }, { id: team, name: "Advice team", types }] } });
+      });
+      const id = await ctx.fixture({ kind: "workflow", title: "Prepare first advice" });
+      await ctx.command({
+        action: "workflow.draft",
+        pageId: id,
+        graph: { nodes: [{ id: "n_booked01", type: "trigger.booking.made", typeVersion: 1, label: "Appointment booked", note: "", position: { x: 0, y: 0 }, disabled: false, config: { team, types: [types[0].id] } }], edges: [] },
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".react-flow__node", { hasText: "Appointment booked" }).click();
+      await page.locator(".wf-panel").getByLabel("First advice").waitFor();
+    },
+  },
+  {
+    // Settings → Webhooks → Create webhook: every event with its switch.
+    id: "settings-webhook-new",
+    group: "Settings",
+    title: "Webhooks – a new one",
+    path: "#settings/webhooks/new",
+    fullPage: true,
+    covers: ["components/webhook-settings.tsx"],
+    steps: async (page) => {
+      await page.getByText("booking.created").waitFor();
+    },
+  },
+  {
     id: "dashboard-add-tile",
     group: "Dialogs",
     title: "Dashboard: add a tile",
@@ -7547,7 +7587,10 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
     after: { kind: "text", text: "How to find us: https://example.com/way", url: "" },
     thanksMail: { on: true, text: "Thank you! Tell us how it was: [short survey](https://example.com/survey)", minutes: 1440 },
     noShowMail: { on: true, text: "" },
+    contact: { pageId: "00000000-0000-4000-8000-0000000000aa" },
   };
+  // Databases visitors can be entered in (#1657).
+  const targets = [{ id: "00000000-0000-4000-8000-0000000000aa", title: "Contacts" }];
   const start = Date.UTC(2026, 9, 20, 8);
   const google = "00000000-0000-4000-8000-0000000000c1",
     dav = "00000000-0000-4000-8000-0000000000c2";
@@ -7560,7 +7603,8 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
   const person = ({ id, name }: { id: string; name: string }) => ({ id, name });
   const teamPage = {
     id: "00000000-0000-4000-8000-0000000000e1",
-    page: { slug: "advice", title: "Advice team", intro: "One of us has time for you.", enabled: true, people: true },
+    page: { slug: "advice", title: "Advice team", intro: "One of us has time for you.", enabled: true, people: true, websites: [] },
+    targets,
     base: "https://flowplan.example.com/book/",
     owner: true,
     types: [
@@ -7587,7 +7631,8 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
           { id: "00000000-0000-4000-8000-0000000000e4", title: "Support", slug: "support", enabled: false, people: true, manages: false, asked: true, agreed: false },
         ],
         owner: true,
-        page: { slug: "mara", title: "Mara Plan", intro: "Nice to have you here.", enabled: true },
+        page: { slug: "mara", title: "Mara Plan", intro: "Nice to have you here.", enabled: true, websites: ["https://www.example.com", "https://example.org"] },
+        targets,
         base: "https://flowplan.example.com/book/",
         types: [
           { id: "00000000-0000-4000-8000-0000000000a1", slug: "introduction", name: "Introduction", enabled: true, config },
@@ -7641,7 +7686,7 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
   await page.getByText("Eva Guest").waitFor();
   await page.getByLabel("Team holidays").waitFor();
 }
-const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "components/appointments/page-settings.tsx", "components/appointments/team-list.tsx", "components/appointments/one-time-links.tsx", "components/appointments/past-bookings.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
+const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "components/appointments/page-settings.tsx", "components/appointments/team-list.tsx", "components/appointments/one-time-links.tsx", "components/appointments/embed-settings.tsx", "components/appointments/past-bookings.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
 async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
   await openAppointmentSettings(page, ctx);
   await button(page, /^Introduction/).click();
@@ -7659,7 +7704,7 @@ const appointmentScenes: Scene[] = [
     group: "Settings",
     title: "Appointments – a team's booking page, handing a booking over",
     fullPage: true,
-    covers: ["components/appointments/team-page.tsx", "components/appointments/host-change.tsx", "components/appointments/page-settings.tsx", "app/appointments.css"],
+    covers: ["components/appointments/team-page.tsx", "components/appointments/host-change.tsx", "components/appointments/page-settings.tsx", "components/appointments/embed-settings.tsx", "app/appointments.css"],
     steps: async (page, ctx) => {
       await openTeamPage(page, ctx);
       await button(page, "Hand over: Jo Visitor").click();
@@ -7735,6 +7780,37 @@ const appointmentScenes: Scene[] = [
     title: "Appointments – afterwards: thank-you page and e-mails",
     covers: ["components/appointments/after-settings.tsx", "app/appointments.css"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Afterwards"),
+  },
+  {
+    id: "settings-appointment-websites",
+    group: "Settings",
+    title: "Appointments – websites that may show the page",
+    covers: ["components/appointments/embed-settings.tsx"],
+    steps: async (page, ctx) => {
+      await openAppointmentSettings(page, ctx);
+      await button(page, "Show code").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-appointment-contacts",
+    group: "Settings",
+    title: "Appointments – entering visitors as contacts",
+    covers: ["components/appointments/type-editor.tsx"],
+    steps: async (page, ctx) => {
+      await openAppointmentType(page, ctx, "Booking");
+      await page.getByText(/^Entered with the rights/).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-appointment-embed",
+    group: "Settings",
+    title: "Appointments – the code for one's own website",
+    covers: ["components/appointments/embed-settings.tsx", "lib/appointments/embed.ts", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openAppointmentSettings(page, ctx);
+      await button(page, "Show code").click();
+      await waitDialog(page, "Embed on your website");
+    },
   },
   {
     id: "settings-appointment-link",

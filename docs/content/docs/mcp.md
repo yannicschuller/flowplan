@@ -112,6 +112,7 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `list_chat_channels`, `read_chat`, `read_chat_thread`, `search_chat` | [Chat](/mcp-tools#chat): Kanäle und Direktnachrichten auflisten, Nachrichten und Threads lesen und durchsuchen {since=0.14.0} | Lesen |
 | `post_chat_message` | Schreibt eine Nachricht in einen Kanal, eine Direktnachricht oder einen Thread {since=0.14.0} | Schreiben |
 | `list_scheduled_meetings`, `create_scheduled_meeting` | [Geplante Meetings](/scheduled-meetings) auflisten und (mit Schreib-Token) planen | Lesen, Schreiben |
+| `list_appointment_types`, `list_bookings`, `cancel_booking` | Terminarten und Buchungen deiner [Buchungsseite](/appointment-integrations#api-und-mcp) und der Teamseiten, die du verwaltest; absagen braucht ein Schreib-Token {since=0.17.0} | Lesen, Schreiben |
 | `create_meeting_note`, `get_meeting_note` | [Meeting-Notiz](/meetings#api-und-mcp) aus Aufnahme oder Transkript anlegen und abrufen; braucht „KI und Transkription“ am Token | Lesen, Schreiben |
 | `set_flashcard_parameters` | Speichert deine FSRS-Parameter für einen Stapel, einen Teil davon oder alle Stapel, oder setzt sie zurück {since=0.11.0} | Schreiben |
 | `list_features` | Die [Funktionen](/feature-assistant) mit Gruppe, ob sie für dich an sind, wo eine aus ist (Instanz, Arbeitsbereich, du) und ob du sie ändern darfst {since=0.13.0} | Lesen |

@@ -21,6 +21,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { allow } from "@/lib/action-limits";
 import { BOOKING_TEXTS, bookingChallenge, bookingSlots, cancelBooking, confirmBooking, moveBooking, moveSlots, personPicture, publicBooking, requestBooking } from "@/lib/appointments/book";
+import { enterVisitors } from "@/lib/appointments/entries";
 import { checkOrigin, HttpError } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { dispatchMail } from "@/lib/mail";
@@ -98,6 +99,9 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
     };
     const result = await change();
     void dispatchMail();
+    // Into the host's database (#1657): a second after the answer, so how
+    // long that took says nothing about it.
+    if (path === "request" || path === "confirm") setTimeout(() => void enterVisitors().catch((e) => console.error("Entering visitors failed", e)), 1000).unref();
     return answer(result);
   } catch (e) {
     return error(e);

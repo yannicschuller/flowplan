@@ -4,7 +4,7 @@ keywords: appointments, book an appointment, booking page, appointment type, off
 
 # Appointments
 
-Give others a page where they choose a free time with you themselves. They need no account, see only free times and never your appointments. Every booking becomes a [meeting](/scheduled-meetings). For several members there are [team appointments](/team-appointments).
+Give others a page where they choose a free time with you themselves. They need no account, see only free times and never your appointments. Every booking becomes a [meeting](/scheduled-meetings). For several members there are [team appointments](/team-appointments); your own website, contacts, workflows and the API are under [Website, contacts and workflows](/appointment-integrations).
 
 ## Switching it on {since=0.17.0}
 
@@ -134,7 +134,7 @@ Both e-mails start switched off. Each goes out once at most, never about a cance
 
 ## What you see {since=0.17.0}
 
-You get a notification when someone books, moves or cancels. Upcoming bookings are in the settings under **Upcoming bookings** and as a meeting under **Meetings**. In the meeting, **Booking** shows who booked, the answers to your questions and the reason for a change. Only you see the answers. As with any meeting, the owners and editors of the workspace see the name and e-mail address too.
+You get a notification when someone books, moves or cancels. Upcoming bookings are in the settings under **Upcoming bookings** and as a meeting under **Meetings**. In the meeting, **Booking** shows who booked, the answers to your questions and the reason for a change. Only you, and what you set up yourself such as [workflows](/appointment-integrations#starting-workflows), get the answers. As with any meeting, the owners and editors of the workspace see the name and e-mail address too.
 
 ## Permissions at Google and Microsoft {since=0.17.0}
 
@@ -154,13 +154,9 @@ If a scope is missing on the consent screen, Google warns the person or refuses 
 - **Free times only.** The page doesn't say why a time is missing. A page that is switched off answers like one that never existed.
 - **Only times from your calendars.** Flowplan reads and stores only from when to when you are busy, never titles, places or attendees. Google hands out these times only; some CalDAV servers send whole events, of which Flowplan keeps only the times. **Disconnect** deletes them at once.
 - **Entered bookings.** Your calendar holds the meeting's title with the person's name, the place and a link to Flowplan. These entries are yours: the deletion after 30 days, disconnecting and deleting your account do not remove them there.
-- **Deleted after 30 days.** Name, e-mail address, answers and reason are deleted 30 days after the appointment, or 30 days after it was cancelled. Requests that were not confirmed disappear after a day. The time, the type and whether someone showed up stay for your numbers, with no link to the person.
+- **Deleted after 30 days.** Name, e-mail address, answers and reason are deleted 30 days after the appointment, or 30 days after it was cancelled. Requests that were not confirmed disappear after a day. The time, the type and whether someone showed up stay for your numbers, with no link to the person. A [contact](/appointment-integrations#visitors-as-contacts) made from a booking stays.
 - **When you leave.** If you leave the workspace or delete your account, upcoming appointments are cancelled and your page is deleted with its bookings. [Team appointments](/team-appointments#when-somebody-leaves) go to others.
 - **One-time links.** Only a fingerprint (SHA-256) of the link is stored, along with your note.
 - **Protection against spam.** An invisible calculation and limits per address and type slow down automated requests. IP addresses are only counted in memory, hashed.
 
 Your booking page, the types, the one-time links, the chosen calendars and the bookings are part of your data export.
-
-## Through the API {since=0.17.0}
-
-The commands `appointments.page`, `appointments.create`, `appointments.update` and `appointments.delete` set up your own page through the [API](/api-and-webhooks); `appointments.calendars` and `appointments.calendarAnswer` choose calendars and answer changes made in them. Accounts are connected in the browser only. `appointments.link` creates a one-time link and returns its address in the answer, `appointments.linkDelete` withdraws it, `appointments.noShow` marks who did not show up. `GET /api/scheduling/appointments?workspace=…` reads everything with the upcoming and past bookings and your numbers. Only people on the page itself can book.

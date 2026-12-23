@@ -60,8 +60,4 @@ Verschiebt die andere Person den Termin, bleibt er bei denselben Mitgliedern. Be
 
 Wer die Seite verwaltet, sieht unter **Zahlen des Teams** Buchungen, Absagen, Verschiebungen und nicht Erschienene je Terminart und Monat, für alle zusammen und nicht je Mitglied. Sie bleiben, wenn ein Mitglied geht. Jedes Mitglied sieht unter **Deine Zahlen** die eigenen, samt den Terminen im Team.
 
-Die Antworten auf eure Fragen sehen nur die Mitglieder, mit denen der Termin ist. In den Einstellungen der Teamseite steht nur der Name der Person, weder E-Mail-Adresse noch Antworten.
-
-## Über die API {since=0.17.0}
-
-`appointments.team` legt eine Teamseite an oder ändert sie, `appointments.teamDelete` löscht sie. `appointments.teamMember` fragt ein Mitglied oder lässt es verwalten, `appointments.teamAnswer` ist die eigene Antwort darauf. Terminarten entstehen mit `appointments.create` und `teamId`; `together` und `hosts` legen fest, mit wem. `appointments.host` übergibt eine Buchung. `GET /api/scheduling/appointments?team=…` liest eine Teamseite, die du verwaltest ([API](/api-and-webhooks)).
+Die Antworten auf eure Fragen sehen nur die Mitglieder, mit denen der Termin ist. In den Einstellungen der Teamseite steht nur der Name der Person, weder E-Mail-Adresse noch Antworten. [Workflows](/appointment-integrations#workflows-starten) derer, die die Seite verwalten, bekommen sie aber, und die Buchungsseite sagt das.
