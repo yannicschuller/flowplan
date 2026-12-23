@@ -10,7 +10,7 @@ test("the fake mail server closes while connections are being made", { skip: !ha
   for (let round = 0; round < 5; round++) {
     const fake = await FakeMailServer.start({ host: "close.flowplan.test", user: "anna@close.flowplan.test", password: "geheim" });
     const clients = Array.from({ length: 8 }, () => {
-      const client = connect({ host: "127.0.0.1", port: fake.imapPort, rejectUnauthorized: false });
+      const client = connect({ host: "127.0.0.1", port: fake.imapPort, servername: "close.flowplan.test", ca: fake.caPem });
       client.on("error", () => {});
       return client;
     });
