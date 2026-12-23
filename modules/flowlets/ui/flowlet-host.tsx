@@ -232,13 +232,15 @@ export function FlowletHost({
     return () => window.removeEventListener("pagehide", leave);
   }, []);
   const name = placement.label || "Flowlet";
+  // A tile and a view have their title above the note.
+  const named = surface === "whiteboard";
   return (
     <div ref={root} className={`flowlet-host is-${surface}${fill ? " is-fill" : ""}`} data-status={status}>
       {status === "missing" ? (
         <p className="flowlet-host-note" role="status">
           <WarningCircle size={16} aria-hidden />
           <span>
-            <strong>{name}</strong>{" "}
+            {named && <strong>{name}: </strong>}
             {t(
               "Dieses Flowlet ist nicht verfügbar – es wurde entfernt, ausgeschaltet oder gesperrt. Seine Einstellungen bleiben, bis es zurück ist.",
               "This Flowlet is not available – it was removed, switched off or blocked. Its settings stay until it is back.",
@@ -249,7 +251,7 @@ export function FlowletHost({
         status !== "ready" && (
           <p className="flowlet-host-note">
             <span>
-              <strong>{name}</strong>{" "}
+              {named && <strong>{name}: </strong>}
               {status === "waiting" ? t("Lädt, sobald ein anderes Flowlet aus dem Bild ist.", "Loads once another Flowlet is out of sight.") : t("Wird geladen …", "Loading …")}
             </span>
           </p>

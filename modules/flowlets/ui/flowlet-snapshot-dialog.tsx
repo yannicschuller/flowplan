@@ -75,7 +75,7 @@ export function FlowletSnapshotDialog({ takers, published, onClose }: { takers: 
   return (
     <Modal open onClose={onClose} title={takers.length === 1 ? t("Standbild aktualisieren", "Refresh still picture") : t("Standbilder der Flowlets", "Still pictures of the Flowlets")}>
       <div className="flowlet-snapshot-dialog">
-        <p>
+        <p className="muted">
           {published && t("Flowlets laufen nicht auf veröffentlichten Seiten. ", "Flowlets do not run on published pages. ")}
           {t(
             "Das Standbild zeigt, was du gerade siehst – auch Datensätze, die andere nicht sehen dürfen. Es erscheint für alle, die diese Seite veröffentlicht oder über einen Link öffnen, und in jedem Export und Ausdruck.",
@@ -99,7 +99,7 @@ export function FlowletSnapshotDialog({ takers, published, onClose }: { takers: 
             </div>
           );
         })}
-        <div className="flowlet-snapshot-actions">
+        <div className="modal-actions">
           {existing && (
             <button type="button" className="button danger" disabled={busy} onClick={() => { save(true).catch(reportError); }}>
               {t("Standbild entfernen", "Remove still picture")}

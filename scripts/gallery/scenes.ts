@@ -5003,6 +5003,20 @@ const databaseScenes: Scene[] = [
     },
   },
   {
+    id: "flowlet-whiteboard-insert",
+    group: "Whiteboard",
+    title: "Insert a Flowlet on a whiteboard",
+    covers: ["modules/whiteboards/ui/flowlet-item.tsx", "modules/flowlets/ui/flowlet-picker.tsx"],
+    steps: async (page, ctx) => {
+      await exampleFlowlet(ctx);
+      const id = await ctx.fixture({ kind: "whiteboard", title: "Launch wall" });
+      await ctx.open(`#page=${id}`);
+      await loaded(page);
+      await boardInsert(page, "Flowlet");
+      await waitDialog(page, "Insert Flowlet");
+    },
+  },
+  {
     id: "flowlet-settings",
     group: "Settings",
     title: "Flowlets – settings with an uploaded Flowlet",
@@ -5082,6 +5096,20 @@ const databaseScenes: Scene[] = [
       await page.locator(".flowlet-bindings option").nth(1).waitFor({ state: "attached" });
     },
   },
+  {
+    id: "flowlet-data-sources",
+    group: "Documents & editor",
+    title: "Flowlet – bind the block's data sources",
+    covers: ["modules/flowlets/ui/flowlet-block.ts", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      const id = await flowletPage(ctx, flowlet, true);
+      await ctx.open(`#page=${id}`);
+      await page.frameLocator(".flowlet-block .plugin-block-frame").first().getByText("Record the demo video").waitFor();
+      await button(page.locator(".flowlet-block").first(), "Data sources").click();
+      await page.getByRole("group", { name: "Bind data sources" }).getByLabel("Title *").waitFor();
+    },
+  },
   // Flowlets from the Marketplace: the gallery's server trusts no key, so
   // what a signed package answers is put in here.
   {
@@ -5108,6 +5136,26 @@ const databaseScenes: Scene[] = [
       const updates = page.getByRole("link", { name: "Look for updates" });
       await updates.waitFor();
       await updates.scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "flowlet-versions",
+    group: "Settings",
+    title: "Flowlets – the versions of one",
+    covers: ["modules/flowlets/ui/flowlet-settings.tsx", "app/flowlets.css"],
+    steps: async (page, ctx) => {
+      const flowlet = await exampleFlowlet(ctx);
+      await page.route(`**/api/flowlets/versions?plugin=${flowlet.id}`, async (route) => {
+        const response = await route.fetch();
+        const data = await response.json();
+        const active = { ...data.versions.find((v: { hash: string }) => v.hash === data.active), createdAt: Date.UTC(2026, 2, 10, 12) };
+        const version = (hash: string, number: string, day: number, note: string) => ({ ...active, hash: hash.repeat(64), version: number, createdAt: Date.UTC(2026, 2, day, 12), note });
+        await route.fulfill({ response, json: { ...data, versions: [version("b", "1.1.0", 12, "Tasks can be ticked off from the keyboard"), { ...active, note: "First version" }, version("c", "0.9.0", 8, "")] } });
+      });
+      await ctx.open(settingsHash({ area: "settings", section: "extensions" }));
+      const versions = page.locator(".flowlet-version", { hasText: "0.9.0" }).first();
+      await versions.waitFor();
+      await versions.scrollIntoViewIfNeeded();
     },
   },
   {
@@ -5170,6 +5218,22 @@ const databaseScenes: Scene[] = [
       });
       await ctx.open(settingsHash({ area: "admin", section: "extensions" }));
       await page.getByText("Flowlets of this instance").first().waitFor();
+    },
+  },
+  {
+    id: "flowlet-admin-list",
+    group: "Admin",
+    title: "Flowlets – administration, the list",
+    covers: ["modules/settings/ui/admin/flowlets.tsx"],
+    steps: async (page, ctx) => {
+      const row = { version: "1.0.0", workspace: "Studio", enabled: true, blocked: false, publisher: null };
+      await page.route("**/api/admin/flowlets", (route) =>
+        route.fulfill({ json: { flowlets: [{ ...row, id: "a", name: "Task list", publisher: "mara" }, { ...row, id: "b", name: "Team poll", version: "2.1.0", blocked: true }, { ...row, id: "c", name: "Reading list", workspace: "Family" }] } }),
+      );
+      await ctx.open(settingsHash({ area: "admin", section: "extensions" }));
+      const last = page.locator(".flowlet-version", { hasText: "Reading list" });
+      await last.waitFor();
+      await last.scrollIntoViewIfNeeded();
     },
   },
   {

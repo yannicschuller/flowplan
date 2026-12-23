@@ -3,6 +3,7 @@
 // publishDraft): what changed since the active version, the permissions the
 // blocks will ask for – new ones marked –, the version number and a note.
 import { useCallback, useId, useState } from "react";
+import { Check } from "@phosphor-icons/react";
 import { errorText } from "@/modules/platform/error-message";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -70,18 +71,21 @@ export function FlowletPublish({ state, manifest, onClose, onPublished }: { stat
           <p className="flowlet-notice">{t("An diesem Entwurf hat die KI geschrieben. Sieh dir Code und Berechtigungen an, bevor du ihn veröffentlichst.", "The AI wrote on this draft. Look at the code and the permissions before you publish it.")}</p>
         )}
         <section>
-          <h3>{t("Berechtigungen", "Permissions")}</h3>
+          <h3 className="flowlet-heading">{t("Berechtigungen", "Permissions")}</h3>
           {manifest.grants.length ? (
             <ul className="flowlet-consent-list">
               {manifest.grants.map((grant) => (
                 <li key={grant} className={added.includes(grant) ? "is-new" : undefined}>
-                  {grantLabel(grant, t)}
-                  {added.includes(grant) && <small> {t("(neu)", "(new)")}</small>}
+                  <Check size={16} aria-hidden />
+                  <span>
+                    {grantLabel(grant, t)}
+                    {added.includes(grant) && <small> {t("(neu)", "(new)")}</small>}
+                  </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p>{t("Keine", "None")}</p>
+            <p className="flowlet-muted">{t("Keine", "None")}</p>
           )}
           {(added.length > 0 || (!active && manifest.grants.length > 0)) && (
             <p className="flowlet-muted">{t("Die Blöcke laden erst, wenn jemand diese Berechtigungen dort freigibt.", "The blocks load once somebody approves these permissions there.")}</p>
@@ -89,21 +93,21 @@ export function FlowletPublish({ state, manifest, onClose, onPublished }: { stat
         </section>
         {before && (
           <section>
-            <h3>{t("Seit der aktiven Version", "Since the active version")}</h3>
+            <h3 className="flowlet-heading">{t("Seit der aktiven Version", "Since the active version")}</h3>
             {changes.length ? (
               <ul className="flowlet-changes">
                 {changes.map((c) => (
                   <li key={c.path}>
-                    <code>{c.path}</code> {c.word}
+                    <span>{c.path}</span> <small>{c.word}</small>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p>{t("Nichts geändert", "Nothing changed")}</p>
+              <p className="flowlet-muted">{t("Nichts geändert", "Nothing changed")}</p>
             )}
           </section>
         )}
-        <div className="flowlet-field">
+        <div className="flowlet-field is-row">
           <label htmlFor={`${id}v`}>{t("Versionsnummer", "Version number")}</label>
           <input id={`${id}v`} value={version} maxLength={50} required inputMode="decimal" onChange={(e) => setVersion(e.target.value)} />
         </div>
@@ -112,9 +116,12 @@ export function FlowletPublish({ state, manifest, onClose, onPublished }: { stat
           <textarea id={`${id}n`} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         {active && (
-          <label className="flowlet-check">
+          <label className="checkbox-label">
             <input type="checkbox" checked={activate} onChange={(e) => setActivate(e.target.checked)} />
-            <span>{t("Gleich aktivieren: Alle Blöcke ohne angeheftete Version laden sie.", "Activate at once: all blocks without a pinned version load it.")}</span>
+            <span>
+              {t("Gleich aktivieren", "Activate at once")}
+              <small className="muted">{t("Alle Blöcke ohne angeheftete Version laden sie.", "All blocks without a pinned version load it.")}</small>
+            </span>
           </label>
         )}
         {problem && (
@@ -122,7 +129,7 @@ export function FlowletPublish({ state, manifest, onClose, onPublished }: { stat
             {problem}
           </p>
         )}
-        <div className="flowlet-consent-actions">
+        <div className="modal-actions">
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>

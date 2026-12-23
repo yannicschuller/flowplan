@@ -4,27 +4,46 @@
    block extensions (.plugin-block-*, app/globals.css). */
 .flowlet-caption {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--space-2);
+  gap: var(--space-1);
+  min-height: var(--control-md);
+  padding: 0 var(--space-1) 0 var(--space-3);
 }
-.flowlet-caption > :first-child {
+.flowlet-caption > span:first-child {
+  min-width: 0;
   margin-inline-end: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .flowlet-bind-button {
-  white-space: nowrap;
-  border: 0;
-  background: none;
-  padding: 2px 4px;
-  border-radius: var(--radius-md);
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
   color: var(--muted);
   font: inherit;
-  cursor: pointer;
+  white-space: nowrap;
 }
 .flowlet-bind-button:hover {
   background: var(--hover);
   color: var(--text);
+}
+/* The block's actions wait for the pointer or the keyboard; on touch
+   screens they are always there. */
+.icon-button.flowlet-action {
+  width: var(--control-sm);
+  height: var(--control-sm);
+  opacity: 0;
+}
+.flowlet-block:is(:hover, :focus-within) .flowlet-action {
+  opacity: 1;
+}
+@media (hover: none) {
+  .icon-button.flowlet-action {
+    width: var(--control-touch);
+    height: var(--control-touch);
+    opacity: 1;
+  }
 }
 .flowlet-unbound {
   display: flex;
@@ -32,45 +51,81 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
 }
 .flowlet-consent,
 .flowlet-bindings {
   display: grid;
-  gap: 10px;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  gap: var(--space-3);
+  padding: var(--space-3);
   font-size: var(--text-md);
 }
-.flowlet-consent-title {
-  font-size: var(--text-base);
+.is-framed > :is(.flowlet-consent, .flowlet-bindings) {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
-.flowlet-consent-text {
+.flowlet-consent-title {
+  font-weight: 600;
+}
+/* The document's own paragraphs have a margin. */
+.flowlet-block .flowlet-consent-text {
   margin: 0;
   color: var(--secondary);
 }
 .flowlet-consent-list {
-  margin: 0;
-  padding-left: 20px;
   display: grid;
   gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-md);
+  list-style: none;
 }
-.flowlet-consent-list li.is-new {
+.flowlet-consent-list > * {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 var(--space-2);
+  min-width: 0;
+}
+.flowlet-consent-list > .is-new {
   font-weight: 600;
 }
+.flowlet-consent-list svg,
+.flowlet-consent-list input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: calc((1lh - 16px) / 2) 0 0;
+}
+.flowlet-consent-list svg {
+  color: var(--muted);
+}
+.flowlet-consent-list span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .flowlet-consent-list label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: flex;
+  flex: 1;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: inherit;
+  font-weight: inherit;
 }
 .flowlet-consent-note {
   color: var(--muted);
+  font-size: var(--text-sm);
+}
+.flowlet-consent-list .flowlet-consent-note {
+  flex-basis: 100%;
+  padding-inline-start: var(--space-6);
 }
 .flowlet-consent-actions {
   display: flex;
@@ -80,41 +135,42 @@
 }
 .flowlet-binding {
   min-width: 0;
-  display: grid;
-  gap: 6px;
   margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg);
+  padding: 0;
+  border: 0;
+}
+.flowlet-binding,
+.flowlet-binding > div {
+  display: grid;
+  gap: var(--space-2);
 }
 .flowlet-binding legend {
-  padding: 0 4px;
+  padding: 0 0 var(--space-1);
   font-weight: 600;
 }
 .flowlet-binding-row {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, min(260px, 60%));
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
 }
 .flowlet-binding-row select {
   min-width: 0;
-  min-height: var(--control-md);
+  height: var(--control-md);
+  padding: 0 var(--space-2);
 }
 @media (max-width: 600px) {
-  .flowlet-binding-row {
-    grid-template-columns: 1fr;
-    gap: 2px;
-  }
   .flowlet-binding-row select {
-    min-height: var(--control-touch);
+    height: var(--control-touch);
   }
 }
-/* Settings: versions of a Flowlet. */
+/* Settings: the versions of a Flowlet, and the Flowlets of the instance,
+   as rows like a page's version history. */
 .flowlet-versions {
   display: grid;
-  gap: 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -125,26 +181,52 @@
   align-items: stretch;
 }
 .flowlet-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+.flowlet-version:first-child {
+  border-top: 0;
+}
+.flowlet-version-text {
+  flex: 1 1 200px;
+  display: grid;
+  gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
+  font-size: var(--text-md);
+}
+.flowlet-version-text strong {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  font-weight: 500;
 }
-.flowlet-version code {
-  font-size: var(--text-xs);
+.flowlet-version-text span {
+  color: var(--secondary);
+}
+.flowlet-version-text small {
   color: var(--muted);
+  font-size: var(--text-sm);
 }
 .flowlet-version-actions {
   margin-left: auto;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
-  gap: 6px;
+  gap: var(--space-2);
+}
+/* The ways to a new Flowlet stay on one line beside the heading. */
+@media (min-width: 701px) {
+  #flowlets > header > .setting-group-actions {
+    flex: none;
+  }
 }
 .flowlet-upload {
   display: flex;
@@ -154,20 +236,14 @@
 }
 
 /* A Flowlet on the start page (#1496, modules/home/ui/widgets.tsx): the
-   block's frame fills the widget's card; a Flowlet that is gone shows a
-   dashed placeholder. The gallery tile shows the block's own symbol. */
+   block's frame fills the widget's card. The gallery tile shows the
+   block's own symbol. */
 .home-flowlet.plugin-block {
   margin: 0;
   min-width: 0;
 }
-.home-flowlet .flowlet-consent,
-.home-flowlet .flowlet-bindings {
-  padding: var(--space-3);
-}
-.home-flowlet-missing {
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
+.home-flowlet > :is(.flowlet-consent, .flowlet-bindings) {
+  padding: 0;
 }
 .home-flowlet-missing span {
   flex: 1;
@@ -195,11 +271,13 @@
   align-items: flex-start;
   gap: var(--space-2);
   margin: 0;
-  padding: var(--space-3);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
+  padding: var(--space-1) 0;
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
+}
+.flowlet-host-note svg {
+  flex: none;
+  margin-top: calc((1lh - 16px) / 2);
 }
 .flowlet-host-note span {
   flex: 1;
@@ -208,6 +286,7 @@
 }
 .flowlet-host-note strong {
   color: var(--text);
+  font-weight: 600;
 }
 /* On a whiteboard the element has the size, the frame takes all of it. */
 .flowlet-host.is-fill,
@@ -219,6 +298,7 @@
 }
 .flowlet-host.is-fill .flowlet-host-note {
   height: 100%;
+  padding: var(--space-3);
   box-sizing: border-box;
   background: var(--bg);
 }
@@ -251,12 +331,13 @@
 .flowlet-notice,
 .flowlet-problem {
   margin: 0;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  padding: var(--space-2) 0;
   color: var(--secondary);
   font-size: var(--text-md);
+}
+.plugin-block-body > .flowlet-notice {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
 }
 .flowlet-problem {
   display: flex;
@@ -264,13 +345,24 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
   color: var(--danger);
+}
+/* The headings of the editor's parts and of the publish dialog. */
+.flowlet-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-weight: 600;
+  letter-spacing: normal;
 }
 .flowlet-muted {
   margin: 0;
   color: var(--muted);
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
 }
 .flowlet-editor.modal {
   --modal-pad-top: var(--space-4);
@@ -296,7 +388,7 @@
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(170px, 210px) minmax(0, 1fr) minmax(300px, 400px);
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 .flowlet-files,
 .flowlet-side {
@@ -304,7 +396,7 @@
   overflow-y: auto;
 }
 .flowlet-files ul {
-  margin: 0 0 var(--space-3);
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -313,29 +405,41 @@
   align-items: center;
   border-radius: var(--radius-sm);
 }
-.flowlet-files li:hover {
+.flowlet-files li:is(:hover, .active),
+.flowlet-files-add > .flowlet-file:hover {
   background: var(--hover);
 }
-.flowlet-files li.active {
-  background: var(--blue-light);
+.flowlet-files li.active .flowlet-file {
+  color: var(--text);
+  font-weight: 500;
 }
 .flowlet-file {
-  display: block;
+  display: flex;
   flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
   min-width: 0;
   min-height: var(--control-md);
   padding: 0 var(--space-2);
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
-  color: inherit;
+  color: var(--secondary);
   font: inherit;
   font-size: var(--text-md);
   text-align: start;
+  cursor: pointer;
+}
+.flowlet-file svg {
+  flex: none;
+  color: var(--muted);
+}
+.flowlet-file span {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  cursor: pointer;
 }
 .flowlet-file-actions {
   display: none;
@@ -349,7 +453,10 @@
 }
 .flowlet-files-add {
   display: grid;
-  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.flowlet-files-add > .flowlet-file {
+  color: var(--muted);
 }
 .flowlet-editor-source {
   min-width: 0;
@@ -358,28 +465,34 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+/* The field looks like a document's code block. */
 .flowlet-code {
   flex: 1;
   min-height: 160px;
   display: flex;
   overflow: auto;
-  border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  background: var(--surface);
+  background: var(--flowlet-code-bg);
   tab-size: 2;
+  --flowlet-code-bg: var(--surface);
+}
+/* A dark dialog has the surface's colour itself. */
+html[data-theme="dark"] .flowlet-code {
+  --flowlet-code-bg: var(--bg);
 }
 .flowlet-code:focus-within {
-  border-color: var(--focus-border);
+  box-shadow: 0 0 0 1px var(--focus-border);
 }
 .flowlet-code :is(pre, textarea) {
   margin: 0;
-  padding: var(--space-3) var(--space-3) var(--space-8);
+  padding: var(--space-3) var(--space-4) var(--space-8);
   border: 0;
   border-radius: 0;
   background: none;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: var(--text-md);
-  line-height: 1.55;
+  font-variant-ligatures: none;
+  line-height: 1.6;
   letter-spacing: normal;
   white-space: pre;
 }
@@ -390,9 +503,8 @@
   flex: none;
   height: max-content;
   min-height: 100%;
-  padding-inline: var(--space-2);
-  border-right: 1px solid var(--border);
-  background: var(--surface);
+  padding-inline: var(--space-4) 0;
+  background: var(--flowlet-code-bg);
   color: var(--muted);
   text-align: end;
   user-select: none;
@@ -421,10 +533,16 @@
   background: var(--blue-light);
   color: transparent;
 }
+/* With the manifest's form above it the column scrolls as one. */
+.flowlet-editor-source:has(> .flowlet-manifest) {
+  overflow-y: auto;
+}
+.flowlet-manifest + .flowlet-code {
+  flex: none;
+  overflow-y: hidden;
+}
 .flowlet-manifest {
   flex: none;
-  max-height: 45%;
-  overflow-y: auto;
   display: grid;
   gap: var(--space-3);
 }
@@ -432,40 +550,49 @@
   display: grid;
   gap: var(--space-1);
 }
+.flowlet-field.is-row {
+  grid-template-columns: minmax(90px, 130px) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+}
 .flowlet-field label {
   margin: 0;
+  color: var(--secondary);
   font-size: var(--text-md);
 }
-.flowlet-field :is(input, textarea, select) {
+.flowlet-field :is(input, textarea) {
   width: 100%;
   min-width: 0;
 }
+.flowlet-field.is-row input {
+  height: var(--control-md);
+  padding-block: 0;
+}
 .flowlet-grants {
   display: grid;
-  gap: var(--space-1);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
   margin: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  padding: 0;
+  border: 0;
 }
-.flowlet-check {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  gap: var(--space-2);
+.flowlet-grants legend {
+  margin-bottom: var(--space-2);
+}
+.flowlet-grants .checkbox-label {
   margin: 0;
-  font-size: var(--text-md);
-  font-weight: 400;
 }
-.flowlet-check input {
-  flex: none;
-  width: auto;
-  margin: var(--space-1) 0 0;
+/* A finger's rows are high enough by themselves. */
+@media (pointer: coarse) {
+  .flowlet-grants {
+    row-gap: 0;
+  }
 }
 .flowlet-side {
   display: grid;
   align-content: start;
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 .flowlet-preview,
 .flowlet-ai,
@@ -490,18 +617,29 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-}
-.flowlet-preview h3,
-.flowlet-ai h3,
-.flowlet-publish h3 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-  font-size: var(--text-base);
+  min-height: var(--control-md);
 }
 .flowlet-preview header h3 {
   flex: 1;
+}
+.flowlet-preview header .fp-select,
+.flowlet-ai-row .fp-select {
+  min-height: var(--control-md);
+  padding: 0 var(--space-2);
+  font-size: var(--text-md);
+}
+.flowlet-ai > textarea {
+  width: 100%;
+  min-height: 84px;
+  font-size: var(--text-md);
+}
+.flowlet-ai-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.flowlet-ai-row .fp-select {
+  flex: 1 1 140px;
 }
 .flowlet-preview .plugin-block {
   margin: 0;
@@ -509,24 +647,28 @@
 .flowlet-preview-start {
   display: grid;
   justify-items: start;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
-  padding: var(--space-4);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-md);
   color: var(--secondary);
+  font-size: var(--text-md);
 }
 .flowlet-changes {
+  display: grid;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
   font-size: var(--text-md);
 }
-.flowlet-version-note {
-  flex-basis: 100%;
-  margin: 0;
-  color: var(--secondary);
-  font-size: var(--text-md);
+.flowlet-changes li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+:is(.flowlet-changes, .flowlet-consent-list) small {
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 @media (max-width: 1000px) {
   .flowlet-editor.modal {
@@ -575,7 +717,7 @@
   }
   /* Safari zooms into fields with smaller text. */
   .flowlet-code :is(pre, textarea) {
-    font-size: var(--text-lg);
+    font-size: var(--text-base);
   }
 }
 .flowlet-source {

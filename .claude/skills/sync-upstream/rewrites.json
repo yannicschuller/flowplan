@@ -28810,24 +28810,6 @@
     {
       "from": "app/globals.css",
       "names": [
-        ".ws-note"
-      ],
-      "to": [
-        "modules/capture/ui/inbound-mail-settings.tsx",
-        "modules/marketplace/ui/plugin-settings.tsx",
-        "modules/settings/ui/member-rename.tsx",
-        "modules/settings/ui/admin/users.tsx",
-        "modules/settings/ui/user/groups.tsx",
-        "modules/settings/ui/user/members.tsx",
-        "modules/flowlets/ui/flowlet-settings.tsx",
-        "modules/settings/ui/admin/flowlets.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
         ".slack-import-field"
       ],
       "to": [
@@ -98655,6 +98637,159 @@
         "scripts/gallery/scenes.ts"
       ],
       "note": "The scenes reach their surfaces through K-Note's menus. Helpers: pageAction searches the page menu (\"Search actions\") instead of opening upstream's submenus; sidebarTab adds Chat or Mail with \"+\" (the default tabs are Home and Meetings); sidebarTool uses \"More\" and \"Help & feedback\"; viewSettings opens the docked view settings panel, exportMenu the Export submenu, editProperty the column menu; spaceAction a space's \"…\" menu; readingMode the page menu's switch. A new upstream scene that uses upstream's own path takes these helpers. record-date-cell-calendar is dropped: a date cell opens with its calendar, record-date-cell shows it."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".ws-note"
+      ],
+      "to": [
+        "modules/capture/ui/inbound-mail-settings.tsx",
+        "modules/marketplace/ui/plugin-settings.tsx",
+        "modules/settings/ui/member-rename.tsx",
+        "modules/settings/ui/admin/users.tsx",
+        "modules/settings/ui/user/groups.tsx",
+        "modules/settings/ui/user/members.tsx",
+        "modules/flowlets/ui/flowlet-settings.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-block.ts",
+      "names": [
+        "mountFlowlet"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-block.ts"
+      ],
+      "note": "K-Note look: the caption names the block once and only on a page, its actions are icon buttons (ICONS) with the same names; tiles, views, widgets and board elements have no border of their own (is-framed); the approval lists its permissions in rows with a check or a blocked mark, buttons are compact, hints shorter. Port upstream's changes of caption, showVersions, showConsent and showBindings by hand."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-editor.tsx",
+      "names": [
+        "FlowletEditor",
+        "ManifestForm",
+        "Preview",
+        "AiPanel"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-editor.tsx"
+      ],
+      "note": "K-Note look: files with icons (fileIcon) and quiet rows to add one, compact header buttons, the manifest's fields as rows with checkbox-label permissions, the shared Select for block and database, the AI's database and button in one row, shorter hints."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-publish.tsx",
+      "names": [
+        "FlowletPublish"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-publish.tsx"
+      ],
+      "note": "K-Note look: small headings (flowlet-heading), permissions with a check, the version number as a row, \"Activate at once\" as a checkbox with its explanation below, modal-actions."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-snapshot-dialog.tsx",
+      "names": [
+        "FlowletSnapshotDialog"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-snapshot-dialog.tsx"
+      ],
+      "note": "K-Note look: the explanation is muted, the footer is modal-actions."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-import.tsx",
+      "names": [
+        "WARNINGS",
+        "FlowletImport"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-import.tsx"
+      ],
+      "note": "K-Note look: the permissions are rows with a check or a blocked mark (GRANTS, GRANT) instead of a grey panel."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-host.tsx",
+      "names": [
+        "FlowletHost"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-host.tsx"
+      ],
+      "note": "K-Note look: the note names the Flowlet only on a whiteboard; a tile and a view have their title above it."
+    },
+    {
+      "from": "modules/flowlets/ui/flowlet-settings.tsx",
+      "names": [
+        "FlowletSettings"
+      ],
+      "to": [
+        "modules/flowlets/ui/flowlet-settings.tsx"
+      ],
+      "note": "K-Note look: New Flowlet, Upload ZIP and Marketplace are buttons of the group's header; a badge only when a Flowlet is off or blocked; versions are rows like a page's version history (flowlet-version-text); shorter descriptions."
+    },
+    {
+      "from": "modules/settings/ui/admin/flowlets.tsx",
+      "names": [
+        "FlowletAdminSettings"
+      ],
+      "to": [
+        "modules/settings/ui/admin/flowlets.tsx"
+      ],
+      "note": "K-Note look: the instance's Flowlets are rows with one compact button, shorter descriptions."
+    },
+    {
+      "from": "app/flowlets.css",
+      "selectors": [
+        ".flowlet-caption",
+        ".flowlet-caption > :first-child",
+        ".flowlet-bind-button",
+        ".flowlet-unbound",
+        ".flowlet-consent,\n.flowlet-bindings",
+        ".flowlet-consent-title",
+        ".flowlet-consent-text",
+        ".flowlet-consent-list",
+        ".flowlet-consent-note",
+        ".flowlet-binding",
+        ".flowlet-binding legend",
+        ".flowlet-binding-row",
+        ".flowlet-versions",
+        ".flowlet-version",
+        ".flowlet-version code",
+        ".flowlet-version-note",
+        ".flowlet-version-actions",
+        ".home-flowlet-missing",
+        ".flowlet-host-note",
+        ".flowlet-notice,\n.flowlet-problem",
+        ".flowlet-problem",
+        ".flowlet-muted",
+        ".flowlet-files li.active",
+        ".flowlet-file",
+        ".flowlet-files-add",
+        ".flowlet-code",
+        ".flowlet-manifest",
+        ".flowlet-field",
+        ".flowlet-grants",
+        ".flowlet-check",
+        ".flowlet-preview-start",
+        ".flowlet-changes"
+      ],
+      "to": [
+        "app/flowlets.css"
+      ],
+      "note": "K-Note look: rows with hairlines instead of cards and grey panels, neutral active file, the code field looks like a document's code block, one scrolling column for the manifest."
+    },
+    {
+      "from": "app/flowlet-snapshots.css",
+      "selectors": [
+        ".flowlet-snapshot-actions",
+        ".flowlet-snapshot li.is-task"
+      ],
+      "to": [
+        "app/flowlet-snapshots.css"
+      ],
+      "note": "K-Note look: the dialog's footer is the shared modal-actions; a list of tasks stands flush."
     }
   ]
 }

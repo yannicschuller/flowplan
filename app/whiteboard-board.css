@@ -1203,6 +1203,10 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
+/* The data sources belong to the element in use. */
+.wb-flowlet:not(.is-active) .flowlet-caption {
+  display: none;
+}
 .wb-flowlet-body {
   flex: 1;
   min-height: 0;
