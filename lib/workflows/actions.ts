@@ -15,6 +15,7 @@ import { sealWorkflowCredential } from "../sealed-values";
 import { workflowChatHooks } from "../webhooks";
 import { workspacePrintPresets } from "../print-settings";
 import { flowletPowers } from "../flowlet-actions";
+import { followablePages } from "../appointments/follow";
 import type { Identity, Page } from "../types";
 import { afterStep, graphOf, type RunRow } from "./engine";
 import { approvalResult } from "./nodes/logic";
@@ -315,6 +316,8 @@ export async function workflowResources(user: Identity, pageId: string) {
   const flowlets = await flowletPowers(user, page.workspace_id).catch(() => []);
   return {
     flowlets,
+    // Whose bookings start a workflow (#1657).
+    bookingPages: await followablePages(user, page.workspace_id),
     chatHooks: await workflowChatHooks(page.workspace_id),
     addresses: addresses.map((a) => ({ id: a.id, label: a.label, signed: !!a.secret, senders: JSON.parse(a.senders) as string[] })),
     journals,

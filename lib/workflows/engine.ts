@@ -25,6 +25,7 @@ import { lower, workflowLimits } from "./limits";
 import { mayObserve, runnerIdentity, runnerProblem } from "./runner";
 import { builtins, flushInline, inlineBatch, walkInline } from "./inline";
 import { noteWorkflow } from "./monitoring";
+import { keptOutput } from "../appointments/follow";
 import { pauseWorkflow } from "./store";
 import { wakeAfterCommit } from "./queue";
 import { checkFailureRate, noteLimit, noteRunFailed } from "./notices";
@@ -345,10 +346,11 @@ export async function createRun(s: StartRun): Promise<string> {
   noteWorkflow("started");
   if (!s.noSuccessors && !(await enqueueSuccessors(runId, s.graph, s.triggerNode.id, "out", stepId, ""))) await finishIfDone(runId, s.mode === "live" ? { pageId: s.page.id } : null);
   if (s.mode === "live") {
-    // The last real event of each trigger, shortened, for test runs (§4.1).
+    // The last real event of each trigger, shortened, for test runs (§4.1);
+    // of a booking not who the visitor is.
     const wf = await one<{ last_events: string }>("SELECT last_events FROM workflows WHERE page_id=?", s.page.id);
     const last = JSON.parse(wf?.last_events || "{}") as Record<string, unknown>;
-    last[s.triggerNode.id] = { at: now, runId, output: output.length > 20_000 ? null : s.triggerValue };
+    last[s.triggerNode.id] = { at: now, runId, output: s.triggerNode.type.startsWith("trigger.booking.") ? keptOutput(s.triggerValue) : output.length > 20_000 ? null : s.triggerValue };
     await run("UPDATE workflows SET last_events=? WHERE page_id=?", JSON.stringify(last), s.page.id);
   }
   return runId;

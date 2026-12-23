@@ -14,6 +14,7 @@ import { nodeSpec } from "@/lib/workflows/catalog";
 import { operatorNames, operatorsFor, valuelessOperators } from "@/lib/database-filters";
 import type { WorkflowNode } from "@/lib/workflows/graph";
 import type { Field } from "@/lib/types";
+import { BookingConfig } from "./booking-config";
 import { FlowletConfig } from "./flowlet-config";
 import { NotifyMessageInput } from "./notify-message-input";
 import { TemplateInput, type PickerContext } from "./template-input";
@@ -386,6 +387,7 @@ export function ConfigForm({ ctx, onChange }: { ctx: FormContext; onChange: (con
   const config = ctx.node.config as Record<string, unknown>;
   // Flowlets (#1318): what they offer is in their manifests, not the schema.
   if (ctx.node.type === "action.flowlet.run" || ctx.node.type === "trigger.flowlet.event") return <FlowletConfig ctx={ctx} onChange={onChange} />;
+  if (ctx.node.type.startsWith("trigger.booking.")) return <BookingConfig ctx={ctx} onChange={onChange} />;
   return (
     <div className="wf-form">
       {Object.entries(schema.properties || {}).map(([key, s]) =>

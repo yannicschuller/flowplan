@@ -1,0 +1,161 @@
+// Bookings outside the booking pages (#1657) with the database: workflows
+// that follow them, visitors entered in a database, webhooks, the API and
+// MCP. Above all who learns what about a visitor. The clock is given (a
+// Monday in 2031), mail goes to a local sender, nothing to the network.
+import { mock, test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Identity } from "../lib/types";
+import { solveChallenge } from "./helpers/form-proof";
+process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-appt-follow-"));
+process.env.APP_URL = "https://flowplan.example.test";
+process.env.SMTP_HOST = "smtp.example.test";
+process.env.SMTP_FROM = "Flowplan <flowplan@example.test>";
+const MINUTE = 60_000,
+  HOUR = 60 * MINUTE;
+const NOW = Date.UTC(2031, 0, 13, 7); // Monday, 08:00 in Berlin
+const at = (day: number, hour: number) => Date.UTC(2031, 0, day, hour - 1); // Berlin time, January
+mock.timers.enable({ apis: ["Date"], now: NOW });
+const errors = mock.method(console, "error", () => {});
+
+const { id, run, one, all } = await import("../lib/db");
+const { command, bootstrap } = await import("../lib/api");
+const { createWorkspace } = await import("../lib/seed");
+const { setMailSender, flushMailQueue } = await import("../lib/mail");
+const { issueChallenge } = await import("../lib/form-protection");
+const book = await import("../lib/appointments/book");
+const { withContentLocale } = await import("../lib/content-locale");
+const { drainWorkflows } = await import("../lib/workflows/queue");
+const { workflowGet } = await import("../lib/workflows/commands");
+const { forgetVisitors } = await import("../lib/appointments/rounds");
+
+type Mail = { to: string; subject: string; text: string };
+const sent: Mail[] = [];
+setMailSender(async (m) => void sent.push(m as Mail));
+const mails = async () => (await flushMailQueue(Date.now() + 1000), sent.splice(0));
+async function user(name: string): Promise<Identity> {
+  const uid = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name.toLowerCase()}@example.com`);
+  return { id: uid, name, email: `${name.toLowerCase()}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+}
+const act = async (who: Identity, body: Record<string, unknown>): Promise<any> => await command(who, body);
+const fails = async (fn: () => unknown, status: number, text?: RegExp) =>
+  assert.rejects(async () => fn(), (e: { status?: number; name?: string; message: string }) => (e.status === status || (status === 400 && e.name === "ZodError")) && (!text || text.test(e.message)));
+
+const olga = await user("Olga"); // the owner
+const [anna, ben, cem] = [await user("Anna"), await user("Ben"), await user("Cem")];
+const wid = await createWorkspace(olga.id, "Company");
+for (const u of [anna, ben, cem]) await run("INSERT INTO members VALUES(?,?,?)", wid, u.id, "editor");
+await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["scheduling", "appointments"] });
+const space = (await bootstrap(olga, wid)).spaces[0].id as string;
+const weekly = Object.fromEntries(["1", "2", "3", "4", "5"].map((d) => [d, [["09:00", "17:00"]]]));
+const topic = { id: "topic", label: "What is it about?", kind: "short", required: false };
+const basics = { timeZone: "Europe/Berlin", weekly, notice: 0, reminders: [], confirm: false, duration: 60, step: 60, place: { kind: "phone", value: "" }, questions: [topic] };
+const page = async (who: Identity, slug: string) => await act(who, { action: "appointments.page", workspaceId: wid, slug, enabled: true });
+const type = async (who: Identity, slug: string, over: Record<string, unknown> = {}) => await act(who, { action: "appointments.create", workspaceId: wid, name: slug, slug, ...basics, ...over });
+
+let n = 0;
+async function booked(where: { page: string; type: string }, typeId: string, start: number, over: Record<string, unknown> = {}) {
+  const now = Date.now();
+  const { challenge, difficulty } = issueChallenge(`book:${typeId}`, now - 5000);
+  n++;
+  const answer = await withContentLocale("en", async () => await book.requestBooking({ ...where, start, name: `Guest ${n}`, email: `guest${n}@example.org`, timeZone: "Europe/Berlin", answers: { "visitor-phone": "+49 30 123456", topic: `Secret ${n}` }, proof: { challenge, nonce: solveChallenge(challenge, difficulty) }, ...over }, "", now));
+  const b = (await one<{ id: string; meeting_id: string; host_id: string }>("SELECT b.* FROM appt_bookings b JOIN appt_visitors v ON v.booking_id=b.id WHERE b.starts_at=? AND b.type_id=? AND b.state<>'cancelled'", start, typeId))!;
+  return { ...b, answer };
+}
+const tokenIn = (list: Mail[], to: string) => decodeURIComponent(/\/book\/m\/([^\s"<]+)/.exec(list.find((m) => m.to === to)!.text)![1]);
+
+let seq = 0;
+const node = (kind: string, config: Record<string, unknown>) => ({ id: `n_t${String(++seq).padStart(5, "0")}`, type: kind, typeVersion: 1, label: `Step ${seq}`, note: "", position: { x: seq * 10, y: 0 }, disabled: false, config });
+async function workflow(who: Identity, trigger: ReturnType<typeof node>, value = "") {
+  const set = node("logic.set", { values: [{ name: "text", value: value.replaceAll("$t", trigger.id), type: "text" }] });
+  const pageId = (await act(who, { action: "page.create", workspaceId: wid, spaceId: space, kind: "workflow", title: `Flow ${seq}` })).id as string;
+  await act(who, { action: "workflow.draft", pageId, graph: { nodes: [trigger, set], edges: [{ id: "e_1", from: { node: trigger.id, port: "out" }, to: { node: set.id, port: "in" } }] } });
+  return { pageId, trigger: trigger.id, activated: await act(who, { action: "workflow.activate", pageId }) };
+}
+const outputs = async (pageId: string) =>
+  (await all<{ output: string }>("SELECT s.output FROM workflow_steps s JOIN workflow_runs r ON r.id=s.run_id WHERE r.page_id=? ORDER BY s.created_at,s.seq", pageId)).map((s) => JSON.parse(s.output)).filter((o) => "text" in o);
+
+test("workflows: only one's own bookings, with the answers; moved and cancelled with the times and the reason", async () => {
+  await page(anna, "anna-page");
+  await page(ben, "ben-page");
+  const talk = await type(anna, "talk"),
+    other = await type(anna, "other"),
+    bens = await type(ben, "talk");
+  const made = await workflow(anna, node("trigger.booking.made", { team: "", types: [talk.id] }), '{{$t.visitor.name}} {{$t.visitor.email}} {{$t.visitor.phone}}: {{$t.answers["What is it about?"]}}');
+  assert.equal(made.activated.ok, true, JSON.stringify(made.activated.issues));
+  const moved = await workflow(anna, node("trigger.booking.moved", {}), "{{$t.booking.previousStart}} > {{$t.booking.start}}: {{$t.reason}}");
+  const gone = await workflow(anna, node("trigger.booking.cancelled", {}), "{{$t.booking.type}}: {{$t.reason}}");
+  // Everybody may write such a workflow; it follows their own page.
+  const bensFlow = await workflow(ben, node("trigger.booking.made", {}), "{{$t.visitor.name}}");
+  // A type of somebody else's page is none.
+  const wrong = await workflow(ben, node("trigger.booking.made", { types: [talk.id] }));
+  assert.deepEqual([wrong.activated.ok, wrong.activated.issues.map((i: { code: string }) => i.code)], [false, ["unknown_booking_type"]]);
+
+  await booked({ page: "anna-page", type: "talk" }, talk.id, at(14, 9));
+  const inbox = await mails();
+  await booked({ page: "anna-page", type: "other" }, other.id, at(14, 11));
+  // Nothing about the visitor in what is queued.
+  assert.ok(!(await all<{ payload: string }>("SELECT payload FROM workflow_events WHERE kind LIKE 'booking.%'")).some((e) => /Guest|guest|Secret|30 123/.test(e.payload)));
+  await drainWorkflows();
+  assert.deepEqual((await outputs(made.pageId)).map((o) => o.text), ["Guest 1 guest1@example.org +49 30 123456: Secret 1"]);
+  assert.deepEqual(await outputs(bensFlow.pageId), []);
+
+  const token = tokenIn(inbox, "guest1@example.org");
+  await book.moveBooking(token, at(15, 10), "Train is late", "", NOW);
+  await drainWorkflows();
+  assert.deepEqual((await outputs(moved.pageId)).map((o) => o.text), ["14.01.2031, 08:00 > 15.01.2031, 09:00: Train is late"]);
+  await book.cancelBooking(tokenIn(await mails(), "guest1@example.org"), "Ill", "", NOW);
+  await drainWorkflows();
+  assert.deepEqual((await outputs(gone.pageId)).map((o) => o.text), ["talk: Ill"]);
+  await booked({ page: "ben-page", type: "talk" }, bens.id, at(14, 9));
+  await drainWorkflows();
+  assert.deepEqual((await outputs(bensFlow.pageId)).map((o) => o.text), ["Guest 3"]);
+
+  // What a workflow page keeps of the last event names no visitor, and a
+  // colleague who may edit the page does not get them by testing with it.
+  const kept = (await one<{ last_events: string }>("SELECT last_events FROM workflows WHERE page_id=?", made.pageId))!.last_events;
+  assert.ok(kept.includes("booking") && !/Guest|guest|Secret/.test(kept), kept);
+  await fails(() => act(ben, { action: "workflow.test", pageId: moved.pageId, data: { kind: "last" } }), 404, /Noch kein echtes Ereignis/);
+  const again = await act(anna, { action: "workflow.test", pageId: moved.pageId, data: { kind: "last" } });
+  assert.equal(again.ok, true);
+  await drainWorkflows();
+  assert.match((await outputs(moved.pageId)).at(-1).text, /^14.*08:00 > 15.*09:00/);
+  // Nor in a run they look at.
+  const runId = (await one<{ id: string }>("SELECT id FROM workflow_runs WHERE page_id=?", made.pageId))!.id;
+  const url = new URL(`http://x/api/workflow-runs/${runId}`);
+  assert.ok(!/Guest 1|guest1@/.test(JSON.stringify(await workflowGet(ben, ["workflow-runs", runId], url))));
+});
+
+test("workflows: a team page's bookings only for those who manage it, asked again at every booking", async () => {
+  const sales = await act(olga, { action: "appointments.team", workspaceId: wid, title: "Sales" });
+  await act(olga, { action: "appointments.teamMember", teamId: sales.id, userId: cem.id, hosts: true });
+  await act(cem, { action: "appointments.teamAnswer", teamId: sales.id, agree: true });
+  await act(olga, { action: "appointments.teamMember", teamId: sales.id, userId: ben.id, manages: true });
+  await act(olga, { action: "appointments.team", teamId: sales.id, enabled: true });
+  const demo = await type(olga, "demo", { teamId: sales.id });
+  const where = { page: sales.slug, type: "demo" };
+  const refused = await workflow(cem, node("trigger.booking.made", { team: sales.id }));
+  assert.deepEqual(refused.activated.issues.map((i: { code: string }) => i.code), ["unknown_booking_page"]);
+  // The member it is with: not through their own page's trigger either.
+  const cems = await workflow(cem, node("trigger.booking.made", {}), "{{$t.visitor.name}}");
+  const bens = await workflow(ben, node("trigger.booking.made", { team: sales.id }), "{{$t.booking.page}}: {{$t.visitor.name}} with {{$t.booking.hosts | join: \", \"}}");
+  assert.equal(bens.activated.ok, true, JSON.stringify(bens.activated.issues));
+  await booked(where, demo.id, at(16, 9));
+  await drainWorkflows();
+  assert.deepEqual((await outputs(bens.pageId)).map((o) => o.text), [`Sales: Guest ${n} with Cem`]);
+  assert.deepEqual(await outputs(cems.pageId), []);
+  // Ben no longer manages it: his workflow stays active and hears nothing.
+  await act(olga, { action: "appointments.teamMember", teamId: sales.id, userId: ben.id, manages: false });
+  await booked(where, demo.id, at(16, 11));
+  await drainWorkflows();
+  assert.equal((await outputs(bens.pageId)).length, 1);
+  // The editor offers what one may follow.
+  const offered = async (who: Identity, pageId: string) => ((await workflowGet(who, ["workflows", pageId, "resources"], new URL("http://x/"))) as { bookingPages: { id: string; types: { questions: string[] }[] }[] }).bookingPages;
+  assert.deepEqual((await offered(olga, bens.pageId)).map((p) => p.id), [sales.id]);
+  assert.deepEqual((await offered(cem, cems.pageId)).map((p) => p.id), []);
+  assert.deepEqual((await offered(anna, cems.pageId))[0].types[0].questions, ["What is it about?"]);
+});
+void [forgetVisitors, errors, HOUR];

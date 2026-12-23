@@ -356,6 +356,8 @@ const ISSUE_TEXT: Record<string, [string, string]> = {
   untrusted_recipients: ["„{node}“ – eine KI-Ausgabe oder Daten von außen – würde hier die Empfänger bestimmen. Lege sie fest oder erlaube es in den Einstellungen des Workflows („KI und Auslöser-Daten dürfen Empfänger und Ziele bestimmen“).", "“{node}” – an AI output or data from outside – would decide the recipients here. Set them yourself or allow it in the workflow’s settings (“AI and trigger data may choose recipients and targets”)."],
   untrusted_target: ["„{node}“ – eine KI-Ausgabe oder Daten von außen – würde hier das Ziel bestimmen. Lege es fest oder erlaube es in den Einstellungen des Workflows („KI und Auslöser-Daten dürfen Empfänger und Ziele bestimmen“).", "“{node}” – an AI output or data from outside – would decide the target here. Set it yourself or allow it in the workflow’s settings (“AI and trigger data may choose recipients and targets”)."],
   unknown_journal: ["Das Journal gibt es nicht oder es hat eine PIN.", "The journal does not exist or has a PIN."],
+  unknown_booking_page: ["Die Team-Buchungsseite gibt es hier nicht, oder du verwaltest sie nicht.", "The team booking page does not exist here, or you do not manage it."],
+  unknown_booking_type: ["Eine der gewählten Terminarten gibt es auf dieser Buchungsseite nicht (mehr).", "One of the chosen appointment types does not exist on this booking page (any more)."],
   no_journal: ["Ein Journal wählen.", "Choose a journal."],
   no_journal_date: ["Ein Datum angeben (oder einen Platzhalter darauf).", "Give a date (or a placeholder on one)."],
   no_journal_content: ["Den Inhalt schreiben, der angehängt wird.", "Write the content to append."],

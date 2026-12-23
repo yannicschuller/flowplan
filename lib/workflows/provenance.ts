@@ -1,7 +1,7 @@
 // Where the values that choose a recipient, an approver or a target come
 // from (docs/specs/workflows.md §9.8): an AI answer, an HTTP answer or the
 // data a trigger brings from outside – a form's answers, a webhook's body,
-// an inbound e-mail, a comment's text – are written by whoever sends them,
+// an inbound e-mail, a comment's text, what a visitor wrote with a booking – are written by whoever sends them,
 // and text injected there must not decide whom a workflow mails or which
 // page it changes. The trace follows placeholders through the nodes in
 // between, like tracedSources in ./nodes/ai.ts: a "Set values", a loop's
@@ -25,6 +25,9 @@ export const UNTRUSTED_TRIGGER_DATA: Record<string, string[][]> = {
   "trigger.mail.received": [["mail"]],
   "trigger.comment.created": [["comment", "text"]],
   "trigger.flowlet.event": [["values"]],
+  "trigger.booking.made": [["visitor"], ["answers"]],
+  "trigger.booking.moved": [["visitor"], ["answers"], ["reason"]],
+  "trigger.booking.cancelled": [["visitor"], ["answers"], ["reason"]],
 };
 // Nodes whose record or page output is the one named by these settings.
 const IDENTITY: Record<string, string[]> = {
