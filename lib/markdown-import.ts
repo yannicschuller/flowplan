@@ -1,7 +1,7 @@
 import { withLookups, type Awaitable } from "./resolve-ahead";
 import { parseDocument, DomUtils } from "htmlparser2";
 import type { ChildNode, Element } from "domhandler";
-import { cleanHtml } from "./document-server";
+import { cleanHtml, escaped } from "./document-server";
 import { shallowHtml } from "./html-nesting";
 import { markdownToRawHtml, type MarkdownImportOptions } from "./markdown-html";
 import { withToggleIds } from "./block-ids";
@@ -21,8 +21,45 @@ export function markdownToHtml(...args: Parameters<typeof markdownToRawHtml>) {
 // notes of a call): web links and pictures stay, any other target is
 // dropped. The same conversion as everywhere else, so numbered lists, tasks
 // and tables arrive as such (#1636).
-export const markdownHtml = (text: string) =>
-  markdownToHtml(text.replace(/\r\n?/g, "\n"), (href, kind) => ((kind === "image" ? /^https?:/i : /^(https?:|mailto:)/i).test(href.trim()) ? href.trim() : null)).trim();
+export function markdownHtml(text: string) {
+  const parts = longLinesApart(text.replace(/\r\n?/g, "\n"));
+  return parts.map((part) => (part.plain ? `<p>${escaped(part.text)}</p>` : markdownToHtml(part.text, webTarget))).join("").trim();
+}
+const webTarget = (href: string, kind: "link" | "image") => ((kind === "image" ? /^https?:/i : /^(https?:|mailto:)/i).test(href.trim()) ? href.trim() : null);
+// Reading emphasis and links takes marked much longer than linear time in a
+// line without end (a file of 2 MB "[" kept a worker busy for seconds). A
+// line this long is no prose: it stays plain text, outside of code blocks.
+// Pictures written into the text as data: addresses are dropped anyway and
+// do not count.
+const LONG_LINE = 20_000;
+function longLinesApart(text: string): { text: string; plain?: boolean }[] {
+  const lines = text.split("\n");
+  if (!lines.some((line) => line.length > LONG_LINE)) return [{ text }];
+  const parts: { text: string; plain?: boolean }[] = [];
+  let open: string[] = [],
+    fence = "";
+  const close = () => {
+    if (open.length) parts.push({ text: open.join("\n") });
+    open = [];
+  };
+  for (const line of lines) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length && /^ {0,3}[`~]+\s*$/.test(line)) fence = "";
+      open.push(line);
+      continue;
+    }
+    if (marker && line.length <= LONG_LINE) fence = marker;
+    const short = line.length > LONG_LINE ? line.replace(/data:[\w.+-]{1,64}\/[\w.+-]{1,64};base64,[\w+/=]*/g, "data:,") : line;
+    if (short.length <= LONG_LINE) open.push(short);
+    else {
+      close();
+      parts.push({ text: short, plain: true });
+    }
+  }
+  close();
+  return parts;
+}
 // The same with a link resolver and whiteboard lookup that read the
 // database (#127): answered ahead (lib/resolve-ahead.ts), the conversion
 // itself is synchronous.

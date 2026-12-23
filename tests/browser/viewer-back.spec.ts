@@ -81,13 +81,6 @@ for (const kind of ["PDF", "image"] as const)
     expect(await hash(page)).toBe(`#page=${target}`);
     await expect(editor).toContainText("Ende.");
 
-    // The apps' back (lib/app-back.ts) closes it as well.
-    await open();
-    await page.evaluate(() => (window as unknown as { FlowplanNavigation: { back: () => boolean } }).FlowplanNavigation.back());
-    await expect(viewer).toHaveCount(0);
-    await expect.poll(() => onStep(page)).toBe(false);
-    expect(await hash(page)).toBe(`#page=${target}`);
-
     // Closed by its button: the next Back goes to the page before.
     await open();
     await viewer.getByRole("button", { name: "Schließen", exact: true }).click();
@@ -98,3 +91,21 @@ for (const kind of ["PDF", "image"] as const)
     await expect.poll(() => hash(page)).toBe(`#page=${before}`);
     expect(errors).toEqual([]);
   });
+
+// The apps' back (lib/app-back.ts), which the page offers only with the
+// app's bridge there (flowplan-app's src/bridge-script.ts).
+test("in the apps back closes the preview of a file", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = { platform: "android", version: "1.0.0", refresh: () => {}, haptic: () => {}, backState: () => {} };
+  });
+  const { target, editor } = await setup(page);
+  const viewer = page.getByRole("dialog", { name: "Angebot.pdf", exact: true });
+  await editor.getByRole("button", { name: "PDF „Angebot.pdf“ öffnen" }).click();
+  await expect(viewer).toBeVisible();
+  await expect.poll(() => onStep(page)).toBe(true);
+  await page.evaluate(() => (window as unknown as { FlowplanNavigation: { back: () => boolean } }).FlowplanNavigation.back());
+  await expect(viewer).toHaveCount(0);
+  await expect.poll(() => onStep(page)).toBe(false);
+  expect(await hash(page)).toBe(`#page=${target}`);
+});
