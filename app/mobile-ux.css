@@ -1692,7 +1692,9 @@ label.hit-check {
     display: none;
   }
 }
-@media (pointer: coarse) and (max-width: 767.98px) {
+/* Phones (#1082) and tablets (#1607): the titles have the row to themselves
+   until a page is held; its menu adds sub-pages and moves it too. */
+@media (pointer: coarse) {
   .sidebar .page-nav:not([data-handles]) > :is(.nav-drag, .nav-add) {
     display: none;
   }

@@ -4061,8 +4061,8 @@ export default function WorkspaceApp({
       localStorage.setItem(searchHintKey, "1");
     } catch {}
   };
-  // …and the page whose handle and "+" show there after a long press
-  // (until the drawer closes or another page is held).
+  // …and the page whose handle and "+" show on a touch screen after a long
+  // press (until the drawer closes, a page is opened or another one held).
   const [touchHandles, setTouchHandles] = useState<string | null>(null);
   useEffect(() => {
     if (!mobile) setTouchHandles(null);
@@ -5174,12 +5174,12 @@ export default function WorkspaceApp({
     focus: (id) => setTreeFocus(id),
     key: (e, p, children, closed, parentTree, root) => treeKey(e, p, children, closed, parentTree, root),
     menu: (page, x, y) => setPageMenu({ page, x, y }),
-    // On a phone in the hand a held row also shows its handle and "+"
-    // (hidden there until then, the compact drawer, #1082).
+    // On a touch screen – a phone (#1082) or a tablet (#1607) – a held row
+    // also shows its handle and "+", hidden until then for longer titles.
     press: (p) =>
       pressOpen((x, y) => {
         setPageMenu({ page: p, x, y });
-        if (touchPhone) setTouchHandles(p.id);
+        if (coarsePointer) setTouchHandles(p.id);
       }),
     pointerDownCapture: (e) => {
       rowPressedByTouch.current = e.pointerType === "touch";
@@ -5274,6 +5274,7 @@ export default function WorkspaceApp({
     fold: (id, fold) => foldPage(id, fold),
     select: (id) => toggleSelected(id, false),
     open: (e, p) => {
+      setTouchHandles(null);
       // Ctrl/⌘-click opens the page in a new tab, with Shift in the other
       // frame (#279) – unless pages are being selected (Shift-click starts a
       // selection; on phones Ctrl/⌘-click).
