@@ -413,7 +413,7 @@ export function PdfTemplateEditor({
                     {t("Logo des Arbeitsbereichs", "The workspace's logo")}
                   </option>
                   <option value="file">
-                    {t("Bild aus Flowplan …", "Picture from Flowplan …")}
+                    {t("Bild aus K-Note …", "Picture from K-Note …")}
                   </option>
                 </Select>
               </label>

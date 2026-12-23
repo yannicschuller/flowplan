@@ -411,7 +411,7 @@ export function planAnki(pkg: AnkiPackage, options: AnkiOptions, title: string, 
     const reversed = basics.filter((r) => r.mapping.reverse).length;
     const reverse = reversed > 0 && reversed * 2 >= basics.length;
     if (reversed > 0 && reversed < basics.length)
-      warnings.push(`„${deckName}“: Notizen mit und ohne Rückwärtskarte – die Rückwärtskarte gilt in Flowplan für den ganzen Stapel (${reverse ? "an" : "aus"}).`);
+      warnings.push(`„${deckName}“: Notizen mit und ohne Rückwärtskarte – die Rückwärtskarte gilt in K-Note für den ganzen Stapel (${reverse ? "an" : "aus"}).`);
     const hints = roleSides.some((r) => r.sides.hint.length),
       extras = roleSides.some((r) => r.sides.extra.length);
     const tags = [...new Set(group.notes.flatMap((n) => n.tags))];

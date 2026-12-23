@@ -737,7 +737,7 @@ const resourceTypes = () => [
     id: "User",
     name: "User",
     endpoint: "/Users",
-    description: "Flowplan account",
+    description: "K-Note account",
     schema: USER_SCHEMA,
     schemaExtensions: [
       { schema: ENTERPRISE_SCHEMA, required: false },
@@ -797,7 +797,7 @@ const schemas = () => [
   {
     id: FLOWPLAN_USER_SCHEMA,
     name: "FlowplanUser",
-    description: "Flowplan's request-only options for creating users",
+    description: "K-Note's request-only options for creating users",
     attributes: [
       attribute("linkExisting", {
         type: "boolean",

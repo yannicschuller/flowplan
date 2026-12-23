@@ -243,9 +243,9 @@ async function commentBody(page: Page, rowIds: string[]) {
     });
 }
 function renderComment(lines: string[]) {
-  if (!lines.length) return `${MARKER}\nNo longer linked in Flowplan.`;
-  if (lines.length === 1) return `${MARKER}\nLinked in Flowplan: ${lines[0]}`;
-  return `${MARKER}\nLinked in Flowplan:\n${lines.map((line) => `- ${line}`).join("\n")}`;
+  if (!lines.length) return `${MARKER}\nNo longer linked in K-Note.`;
+  if (lines.length === 1) return `${MARKER}\nLinked in K-Note: ${lines[0]}`;
+  return `${MARKER}\nLinked in K-Note:\n${lines.map((line) => `- ${line}`).join("\n")}`;
 }
 
 function paths(target: BackLinkTarget, commentId?: string) {

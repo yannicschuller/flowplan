@@ -34,8 +34,8 @@ export function NextcloudServers() {
       description={
         <>
           {t(
-            "Eine HTTPS-Adresse pro Zeile, etwa https://cloud.example.org oder https://example.org/nextcloud für eine Installation in einem Unterpfad. Öffentliche Freigabelinks dieser Server werden zu Einbettungen, die Flowplan erst beim Laden abruft. Leer: keine Nextcloud-Einbettungen. Interne Adressen nur mit",
-            "One HTTPS address per line, e.g. https://cloud.example.org or https://example.org/nextcloud for an install under a subpath. Public share links of these servers become embeds that Flowplan fetches only when loaded. Empty: no Nextcloud embeds. Internal addresses only with",
+            "Eine HTTPS-Adresse pro Zeile, etwa https://cloud.example.org oder https://example.org/nextcloud für eine Installation in einem Unterpfad. Öffentliche Freigabelinks dieser Server werden zu Einbettungen, die K-Note erst beim Laden abruft. Leer: keine Nextcloud-Einbettungen. Interne Adressen nur mit",
+            "One HTTPS address per line, e.g. https://cloud.example.org or https://example.org/nextcloud for an install under a subpath. Public share links of these servers become embeds that K-Note fetches only when loaded. Empty: no Nextcloud embeds. Internal addresses only with",
           )}{" "}
           <code>NEXTCLOUD_ALLOW_PRIVATE=true</code>.
         </>

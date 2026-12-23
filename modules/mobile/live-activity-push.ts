@@ -60,7 +60,7 @@ const clock = (ms: number, labels: LiveLabels, _hours: ClockHours = null) =>
   displayTime(ms, labels.timeZone);
 
 // Texts for an end without the app's labels (shown for no time at all).
-const NO_LABELS: LiveLabels = { locale: "en", timeZone: "UTC", focus: { focus: "Flowplan", break: "Flowplan", until: "{time}", stop: "End" }, timer: { label: "Flowplan" } };
+const NO_LABELS: LiveLabels = { locale: "en", timeZone: "UTC", focus: { focus: "K-Note", break: "K-Note", until: "{time}", stop: "End" }, timer: { label: "K-Note" } };
 
 export function parseLiveLabels(raw: string | null | undefined): LiveLabels | null {
   if (!raw) return null;

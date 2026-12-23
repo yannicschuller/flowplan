@@ -390,7 +390,7 @@ const exportFile = z.transform((raw): WorkflowExport => {
     ? { format: GRAPH_FORMAT, version: raw.version ?? GRAPH_VERSION, graph: raw, references: {} }
     : raw;
   const version = z.util.isObject(data) ? data.version : undefined;
-  if (z.util.getParsedType(version) === "number" && Number(version) > GRAPH_VERSION) throw new HttpError(400, "Dieser Workflow stammt aus einer neueren Flowplan-Version.");
+  if (z.util.getParsedType(version) === "number" && Number(version) > GRAPH_VERSION) throw new HttpError(400, "Dieser Workflow stammt aus einer neueren K-Note-Version.");
   const parsed = workflowExportSchema.safeParse(data);
   if (!parsed.success) throw new HttpError(400, "Keine Workflow-Datei.");
   try {

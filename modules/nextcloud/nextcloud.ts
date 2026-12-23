@@ -262,7 +262,7 @@ export async function fetchShareFile(share: NextcloudShare, password: string, de
   const found = await ask("PROPFIND", { depth: "0", "content-type": "application/xml; charset=utf-8", accept: "application/xml" }, PROPFIND, 256 * 1024);
   if (found.status !== 207) answerFailure(found.status, !!password);
   const info = davInfo(found.data.toString("utf8"));
-  if (info.folder) throw new NextcloudError(415, "folder", ct("Das ist ein Ordner. Flowplan zeigt einzelne Dateien; verlinke eine Datei daraus.", "This is a folder. Flowplan shows single files; link a file inside it."));
+  if (info.folder) throw new NextcloudError(415, "folder", ct("Das ist ein Ordner. K-Note zeigt einzelne Dateien; verlinke eine Datei daraus.", "This is a folder. K-Note shows single files; link a file inside it."));
   if (info.size !== null && info.size > max) throw tooLarge(max);
   const got = await ask("GET", { accept: "*/*" }, "", max);
   if (got.status !== 200) answerFailure(got.status, !!password);

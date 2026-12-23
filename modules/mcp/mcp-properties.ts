@@ -115,7 +115,7 @@ export const propertySettings = {
     .string()
     .max(FORMULA_MAX_LENGTH)
     .optional()
-    .describe("formula: the expression as in Flowplan's formula editor, properties as {Name} or prop(\"Name\"), e.g. {Price} * {Quantity} or if({Done}, \"✓\", \"\"); read_page shows formulas in the prop(\"Name\") form"),
+    .describe("formula: the expression as in K-Note's formula editor, properties as {Name} or prop(\"Name\"), e.g. {Price} * {Quantity} or if({Done}, \"✓\", \"\"); read_page shows formulas in the prop(\"Name\") form"),
   prefix: z.string().regex(/^[A-Z][A-Z0-9]{0,9}$/).optional().describe("id: the ticket prefix in capitals, e.g. WEB for WEB-12 (default: from the database's title)"),
 };
 // Only for update_property (#1087).

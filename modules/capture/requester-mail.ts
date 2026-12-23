@@ -309,7 +309,7 @@ export async function queueReply(user: Identity, ctx: ReplyContext, commentId: s
   }
   const note = left.length ? `\n\n(${ct("Nicht angehängt (zu groß)", "Not attached (too large)")}: ${left.join(", ")})` : "";
   const text = `${body.trim()}${note}\n`;
-  const instance = (await instanceSettings()).name || "Flowplan";
+  const instance = (await instanceSettings()).name || "K-Note";
   const workspace = (await one<{ name: string }>("SELECT name FROM workspaces WHERE id=?", ctx.page.workspace_id))?.name || instance;
   const html = `<!doctype html><html><body style="font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;color:#1d1c22">${content ? commentMailHtml(content) : body.split(/\n{2,}/).map((p) => `<p>${mailEscape(p).replace(/\n/g, "<br>")}</p>`).join("")}${note ? `<p><em>${mailEscape(note.trim())}</em></p>` : ""}</body></html>`;
   const replyTo = replyAddress(thread.token!, ticket);

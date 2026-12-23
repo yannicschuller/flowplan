@@ -26,7 +26,7 @@ import { adminGroup } from "@/modules/instance/admin-ids";
 import { HttpError } from "@/modules/platform/http-error";
 import { allow } from "@/modules/platform/action-limits";
 import { ct } from "@/modules/platform/content-locale";
-import { deviceName } from "@/modules/shared/device-name";
+import { deviceName, shownDevice } from "@/modules/shared/device-name";
 import { focusActive } from "./mobile-focus";
 import { mobilePushEnabled } from "./push-endpoints";
 import { relayConfig } from "./push-relay";
@@ -102,7 +102,7 @@ const serviceOf = (endpoint: string) => {
 };
 const browserLabel = (agent: string) => {
   const d = deviceName(agent || "");
-  return [d.app || d.browser, d.system].filter(Boolean).join(" · ");
+  return [shownDevice(d.app) || d.browser, d.system].filter(Boolean).join(" · ");
 };
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

@@ -178,8 +178,8 @@ export default function OfflineOfferPrompt({
       {request && (
         <p className="mt-2 mb-0 mx-0 font-semibold">
           {t(
-            "„Offline verfügbar“ braucht die Offline-Nutzung auf diesem Gerät. Schalte sie ein, dann behält Flowplan die Seite hier.",
-            "“Available offline” needs offline use on this device. Switch it on and Flowplan keeps the page here.",
+            "„Offline verfügbar“ braucht die Offline-Nutzung auf diesem Gerät. Schalte sie ein, dann behält K-Note die Seite hier.",
+            "“Available offline” needs offline use on this device. Switch it on and K-Note keeps the page here.",
           )}
         </p>
       )}

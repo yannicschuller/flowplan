@@ -356,7 +356,7 @@ test("sync: the event carries the properties, changes go out, edits come back wi
   const file = item.event_id.split("/").pop()!;
   const pushed = unfold(mock.event("work", file)!.ics);
   assert.match(pushed, /SUMMARY:\[POST\\, Review\] Shooting\r\n/);
-  assert.ok(pushed.includes(`DESCRIPTION:Status: POST\\nKunde: ACME\\n\\nKamera mitnehmen\\n\\n— Flowplan: ${link(task)}`));
+  assert.ok(pushed.includes(`DESCRIPTION:Status: POST\\nKunde: ACME\\n\\nKamera mitnehmen\\n\\n— K-Note: ${link(task)}`));
   // Quiet when nothing changed.
   result = await sync.syncCalendarMapping(mapping);
   assert.deepEqual([result.updated, result.pushed, result.conflicts], [0, 0, 0]);
@@ -381,7 +381,7 @@ test("sync: the event carries the properties, changes go out, edits come back wi
     file,
     unfold(there)
       .replace("SUMMARY:[In Arbeit\\, Review] Shooting", "SUMMARY:[In Arbeit\\, Review] Shooting Tag 2")
-      .replace(/DESCRIPTION:[^\r\n]*/, `DESCRIPTION:Status: Fertig\\nKunde: ACME GmbH\\n\\nKamera und Licht\\n\\n— Flowplan: ${link(task)}`),
+      .replace(/DESCRIPTION:[^\r\n]*/, `DESCRIPTION:Status: Fertig\\nKunde: ACME GmbH\\n\\nKamera und Licht\\n\\n— K-Note: ${link(task)}`),
   );
   result = await sync.syncCalendarMapping(mapping);
   assert.equal(result.updated, 1);
@@ -413,7 +413,7 @@ test("sync: the event carries the properties, changes go out, edits come back wi
   assert.equal(result.pushed, 2);
   const plain = unfold(mock.event("work", file)!.ics);
   assert.match(plain, /SUMMARY:Nur Titel\r\n/);
-  assert.ok(plain.includes(`DESCRIPTION:Kamera mitnehmen\\n\\n— Flowplan: ${link(task)}`));
+  assert.ok(plain.includes(`DESCRIPTION:Kamera mitnehmen\\n\\n— K-Note: ${link(task)}`));
   await act({ action: "row.update", pageId: clients, rowId: acme, version: await version(acme), cells: { title: "ACME" } });
 });
 

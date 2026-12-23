@@ -153,7 +153,7 @@ export async function unsealFile(source: string, target: string, extra: Key[] = 
   } finally {
     closeSync(fd);
   }
-  if (size < OVERHEAD || !isEncrypted(Buffer.concat([head, tag]))) throw new Error("Keine verschlüsselte Flowplan-Datei.");
+  if (size < OVERHEAD || !isEncrypted(Buffer.concat([head, tag]))) throw new Error("Keine verschlüsselte K-Note-Datei.");
   const decipher = decipherFor(head, extra);
   decipher.setAuthTag(tag);
   try {

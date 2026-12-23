@@ -136,7 +136,7 @@ test("exports are pushed to Git, and changes made there come back", { skip: !has
   execFileSync("git", ["-C", clone, "pull", "-q", "origin", "main"]);
   const log = execFileSync("git", ["-C", clone, "log", "--format=%s"]).toString();
   assert.match(log, /Notes/);
-  assert.match(log, /Flowplan export/);
+  assert.match(log, /K-Note export/);
 });
 
 test("a repository cannot read server files or reach pages it was not given", { skip: !hasGitHttpBackend && "git http-backend missing" }, async () => {

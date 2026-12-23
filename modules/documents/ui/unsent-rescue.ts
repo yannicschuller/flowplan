@@ -14,7 +14,7 @@
 // arrived is removed.
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
-import { deviceLabel } from "@/modules/shared/device-name";
+import { deviceLabel, shownDevice } from "@/modules/shared/device-name";
 import { tr } from "@/modules/i18n/locale-tag";
 import { api, ApiError } from "@/modules/ui/ui/ui";
 import { showToast } from "@/modules/ui/ui/toast";
@@ -80,7 +80,7 @@ async function rescueStore(name: string, pageId: string, rowId: string | undefin
         pageId,
         ...(!!rowId && { rowId }),
         update: base64(Y.encodeStateAsUpdate(doc)),
-        device: deviceLabel(navigator.userAgent).slice(0, 100),
+        device: shownDevice(deviceLabel(navigator.userAgent)).slice(0, 100),
       });
       if (result.outcome === "merged")
         showToast({

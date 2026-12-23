@@ -435,8 +435,9 @@ export const addDays = (date: string, days: number) => Temporal.PlainDate.from(d
 // Moved to modules/database-model/calendar-event-text.ts (#844); still exported from here.
 export { htmlToText, normalizeText };
 export const minute = (instant: Temporal.Instant) => `${instant.round({ smallestUnit: "minute", roundingMode: "floor" }).toString().slice(0, 16)}Z`;
-// The link back to the record at the end of a description.
-const FOOTER = /\s*— Flowplan: \S+\s*$/;
+// The link back to the record at the end of a description ("Flowplan" in
+// events written before the app was called K-Note).
+const FOOTER = /\s*— (?:K-Note|Flowplan): \S+\s*$/;
 export const stripFooter = (text: string) => normalizeText(text.replace(FOOTER, ""));
 const textToHtml = (text: string) =>
   normalizeText(text)
@@ -579,7 +580,7 @@ function toGoogle(event: EventContent, zone: string, rowId: string, link: string
     extendedProperties: { private: { flowplanRow: rowId } },
   };
 }
-const describe = (text: string, link: string) => `${normalizeText(text)}${text.trim() ? "\n\n" : ""}— Flowplan: ${link}`;
+const describe = (text: string, link: string) => `${normalizeText(text)}${text.trim() ? "\n\n" : ""}— K-Note: ${link}`;
 const GOOGLE = "https://www.googleapis.com/calendar/v3";
 const googleEvents = (calendarId: string) => `${GOOGLE}/calendars/${encodeURIComponent(calendarId)}/events`;
 const google: Adapter = {
@@ -1221,7 +1222,7 @@ export async function connectCalDav(user: Identity, input: Parameters<typeof con
   // The account's addresses, for ORGANIZER (#1035): none when the server
   // names none or refuses to.
   const addresses = await client.addresses(principal).then(davAddresses, () => []);
-  if (!calendars.length) throw new HttpError(400, "Dieses Konto hat keinen Kalender, in den Flowplan schreiben darf.");
+  if (!calendars.length) throw new HttpError(400, "Dieses Konto hat keinen Kalender, in den K-Note schreiben darf.");
   // "anna@cloud.example.org", or "anna@icloud.com (caldav.icloud.com)".
   const account = (b.username.includes("@") ? `${b.username} (${start.host})` : `${b.username}@${start.host}`).slice(0, 300);
   const [existing] = await orm

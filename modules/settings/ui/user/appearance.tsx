@@ -936,8 +936,8 @@ export default function AppearanceSection() {
                   anchor="nextcloud-embeds"
                   label={t("Nextcloud-Einbettungen immer laden", "Always load Nextcloud embeds")}
                   description={t(
-                    "Eingebettete Nextcloud-Freigaben laden sofort statt erst nach einem Klick. Dabei ruft Flowplan die Datei vom Nextcloud-Server ab. Freigaben mit Passwort, veröffentlichte Seiten, Exporte und Druck laden nie von selbst. Gilt auf allen Geräten.",
-                    "Embedded Nextcloud shares load right away instead of after a click. Flowplan then fetches the file from the Nextcloud server. Shares with a password, published pages, exports and print never load on their own. Applies on all devices.",
+                    "Eingebettete Nextcloud-Freigaben laden sofort statt erst nach einem Klick. Dabei ruft K-Note die Datei vom Nextcloud-Server ab. Freigaben mit Passwort, veröffentlichte Seiten, Exporte und Druck laden nie von selbst. Gilt auf allen Geräten.",
+                    "Embedded Nextcloud shares load right away instead of after a click. K-Note then fetches the file from the Nextcloud server. Shares with a password, published pages, exports and print never load on their own. Applies on all devices.",
                   )}
                 >
                   <SaveState status={nextcloudStatus} />

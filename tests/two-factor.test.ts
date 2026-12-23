@@ -94,7 +94,7 @@ test("setting up: QR code, confirmation with a code, recovery codes shown once a
   const ana = await account("ana");
   assert.equal(await policy.totpEnabled(ana.id), false);
   const setup = await tf.startTotpSetup({ id: ana.id }, "de");
-  assert.match(setup.uri, /^otpauth:\/\/totp\/Flowplan:ana%40example\.test\?secret=/);
+  assert.match(setup.uri, /^otpauth:\/\/totp\/K-Note:ana%40example\.test\?secret=/);
   assert.ok(setup.qr && setup.qr.size >= 21 && setup.qr.path.startsWith("M"));
   const stored = (await one<{ secret: string; enabled: number }>("SELECT secret,enabled FROM user_totp WHERE user_id=?", ana.id))!;
   assert.equal(stored.enabled, 0);

@@ -198,7 +198,7 @@ export async function exportChannel(user: Identity, channelId: Parameters<typeof
   const lines: string[] = [`# ${channel.kind === "direct" ? title : `#${title}`}`, ""];
   if (channel.topic) lines.push(`_${channel.topic}_`, "");
   if (channel.description) lines.push(channel.description, "");
-  lines.push(`<!-- Flowplan · ${iso(now)}${truncated ? ` · the newest ${EXPORT_MAX}` : ""} -->`, "");
+  lines.push(`<!-- K-Note · ${iso(now)}${truncated ? ` · the newest ${EXPORT_MAX}` : ""} -->`, "");
   const replies = new Map<string, ExportMessage[]>();
   for (const m of messages) if (m.threadId) replies.set(m.threadId, [...(replies.get(m.threadId) ?? []), m]);
   const block = (m: ExportMessage, quote: boolean) => {

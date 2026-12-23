@@ -90,7 +90,7 @@ export function checkBackupDatabase(path: string) {
   try {
     db = new DatabaseSync(path, { readOnly: true });
   } catch {
-    throw new HttpError(400, "Die Sicherung enthält keine gültige Flowplan-Datenbank.");
+    throw new HttpError(400, "Die Sicherung enthält keine gültige K-Note-Datenbank.");
   }
   try {
     // sqlite-only: the backup or moved file itself
@@ -99,7 +99,7 @@ export function checkBackupDatabase(path: string) {
     // sqlite-only
     const version = Number(db.prepare("PRAGMA user_version").get()!.user_version);
     if (version > SCHEMA_VERSION)
-      throw new HttpError(400, "Die Sicherung stammt aus einer neueren Flowplan-Version. Bitte zuerst Flowplan auf diese Version aktualisieren.");
+      throw new HttpError(400, "Die Sicherung stammt aus einer neueren K-Note-Version. Bitte zuerst K-Note auf diese Version aktualisieren.");
     const count = (table: string) => Number(db.prepare(`SELECT count(*) n FROM ${table}`).get()!.n);
     return {
       users: count("users"),
@@ -109,7 +109,7 @@ export function checkBackupDatabase(path: string) {
     };
   } catch (e) {
     if (e instanceof HttpError) throw e;
-    throw new HttpError(400, "Die Sicherung enthält keine gültige Flowplan-Datenbank.");
+    throw new HttpError(400, "Die Sicherung enthält keine gültige K-Note-Datenbank.");
   } finally {
     db.close();
   }
@@ -226,7 +226,7 @@ export async function stageInstanceRestore(zipPath: string): Promise<Summary> {
       ),
     );
     if (manifest.format !== INSTANCE_FORMAT || !database)
-      throw new HttpError(400, "Keine Flowplan-Instanzsicherung.");
+      throw new HttpError(400, "Keine K-Note-Instanzsicherung.");
     const summary: Summary = {
       createdAt: String(manifest.createdAt || ""),
       ...checkBackupDatabase(resolve(staging, "flowplan.sqlite")),
@@ -261,13 +261,13 @@ export async function checkDumpBackup(dump: string) {
     // was not made by Flowplan – refused before it is staged.
     if (error instanceof ForeignObjectsError) {
       console.error("Wiederherstellung: Dump mit fremden Objekten abgelehnt", error.message);
-      throw new HttpError(400, "Die Sicherung enthält Datenbankobjekte, die Flowplan nicht selbst erstellt (etwa Funktionen oder Trigger), und wird deshalb nicht wiederhergestellt.");
+      throw new HttpError(400, "Die Sicherung enthält Datenbankobjekte, die K-Note nicht selbst erstellt (etwa Funktionen oder Trigger), und wird deshalb nicht wiederhergestellt.");
     }
     console.error("Wiederherstellung: Dump nicht lesbar", errorMessage(error) || "Unknown error");
-    throw new HttpError(400, "Die Sicherung enthält keine gültige Flowplan-Datenbank.");
+    throw new HttpError(400, "Die Sicherung enthält keine gültige K-Note-Datenbank.");
   }
   if (found.version > SCHEMA_VERSION)
-    throw new HttpError(400, "Die Sicherung stammt aus einer neueren Flowplan-Version. Bitte zuerst Flowplan auf diese Version aktualisieren.");
+    throw new HttpError(400, "Die Sicherung stammt aus einer neueren K-Note-Version. Bitte zuerst K-Note auf diese Version aktualisieren.");
   return { checked: { users: found.users, workspaces: found.workspaces, pages: found.pages, schema: found.version }, fileIds: found.fileIds };
 }
 // Stages a scheduled backup of a PostgreSQL instance (flowplan-….dump,

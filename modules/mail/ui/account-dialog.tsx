@@ -420,8 +420,8 @@ export function AccountDialog({ account, onClose }: { account: MailAccount | nul
             )}
             <p className="muted">
               {t(
-                "Passwort und Anmeldung werden nur verschlüsselt in deinem Mail-Tresor gespeichert. Die Verbindung zum Mailserver läuft verschlüsselt über Flowplan, das sie nicht lesen kann.",
-                "The password and sign-in are stored only encrypted in your mail vault. The connection to the mail server runs encrypted through Flowplan, which can't read it.",
+                "Passwort und Anmeldung werden nur verschlüsselt in deinem Mail-Tresor gespeichert. Die Verbindung zum Mailserver läuft verschlüsselt über K-Note, das sie nicht lesen kann.",
+                "The password and sign-in are stored only encrypted in your mail vault. The connection to the mail server runs encrypted through K-Note, which can't read it.",
               )}
             </p>
             {error && (

@@ -12,6 +12,7 @@ import { MAIL_PASSPHRASE_MIN } from "@/modules/mail/mail-vault";
 import { accountLabel, UNDO_CHOICES, type MailAccount } from "@/modules/mail/mail-app/accounts";
 import { AUTO_LOCK_CHOICES, saveDevicePrefs, type DevicePrefs } from "@/modules/mail/mail-app/prefs";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { shownDevice } from "@/modules/shared/device-name";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
 import { Select } from "@/modules/ui/ui/select";
 import { Modal } from "@/modules/ui/ui/ui";
@@ -121,12 +122,12 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
               start("notify", async () => {
                 if (on && typeof Notification !== "undefined" && Notification.permission === "default") await Notification.requestPermission();
                 if (on && (typeof Notification === "undefined" || Notification.permission !== "granted"))
-                  throw new Error(t("Der Browser erlaubt keine Benachrichtigungen für Flowplan.", "The browser does not allow notifications for Flowplan."));
+                  throw new Error(t("Der Browser erlaubt keine Benachrichtigungen für K-Note.", "The browser does not allow notifications for K-Note."));
                 await runtime.updateSettings({ notify: on });
               });
             }}
           />
-          {t("Neue Mails melden, solange Flowplan offen ist", "Announce new mail while Flowplan is open")}
+          {t("Neue Mails melden, solange K-Note offen ist", "Announce new mail while K-Note is open")}
         </label>
         <p className="muted">{t("Absender und Betreff stellt dein Browser zusammen; nichts davon geht an den Server.", "Your browser puts sender and subject together; none of it goes to the server.")}</p>
         {desktopMailWatch() && <DesktopWatchSection runtime={runtime} accounts={snapshot.accounts} />}
@@ -179,7 +180,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
             {t("Jetzt sperren", "Lock now")}
           </Button>
           {passkeysPossible() && (
-            <Button data-mail-passkey-add="" icon={<Fingerprint size={16} />} loading={busy === "passkey"} onClick={() => start("passkey", () => runtime.addPasskey(`${ctx.userName} · Flowplan Mail`))}>
+            <Button data-mail-passkey-add="" icon={<Fingerprint size={16} />} loading={busy === "passkey"} onClick={() => start("passkey", () => runtime.addPasskey(`${ctx.userName} · K-Note Mail`))}>
               {t("Passkey zum Entsperren hinzufügen", "Add a passkey to unlock")}
             </Button>
           )}
@@ -208,7 +209,7 @@ export function MailSettingsDialog({ onClose, onPrefs, focus, onRules }: { onClo
             {snapshot.devices.map((d) => (
               <li key={d.id}>
                 <span>
-                  {d.label || t("App", "App")}
+                  {shownDevice(d.label) || t("App", "App")}
                   {d.id === thisApp && device ? ` · ${t("dieses Gerät", "this device")}` : ""}
                 </span>
                 <Button

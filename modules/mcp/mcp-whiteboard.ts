@@ -596,7 +596,7 @@ export const whiteboardTools: WhiteboardTool[] = [
     name: "remove_whiteboard_items",
     title: "Remove whiteboard elements",
     description:
-      "Removes elements of a whiteboard by their id from read_whiteboard; connectors attached to them go too, and a topic of a mind map goes with its whole branch (the central topic with the map). Locked elements are refused. Versions are kept as for edits on the board (restorable in Flowplan).",
+      "Removes elements of a whiteboard by their id from read_whiteboard; connectors attached to them go too, and a topic of a mind map goes with its whole branch (the central topic with the map). Locked elements are refused. Versions are kept as for edits on the board (restorable in K-Note).",
     input: z.object({ pageId, ids: z.array(z.string().trim().min(1).max(100)).min(1).max(MAX_ITEMS_PER_CALL) }),
     write: true,
     destructive: true,

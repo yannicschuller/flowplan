@@ -13,7 +13,7 @@ test("the answer names what happened and where the system's switches are", () =>
   assert.match(shown, /handed to the system/);
   assert.match(shown, /Settings → System → Notifications/);
   assert.doesNotMatch(shown, /turned off/);
-  assert.match(desktopTestText(t, { supported: true, shown: true, enabled: true }, "darwin"), /System Settings → Notifications → Flowplan/);
+  assert.match(desktopTestText(t, { supported: true, shown: true, enabled: true }, "darwin"), /System Settings → Notifications → K-Note/);
   assert.match(desktopTestText(t, { supported: true, shown: false, enabled: true }, "linux"), /refused/);
   assert.match(desktopTestText(t, { supported: false, shown: false, enabled: true }, "linux"), /does not show notifications/);
   assert.match(desktopTestText(t, { supported: true, shown: true, enabled: false }, "win32"), /turned off/, "the app's own switch is off");

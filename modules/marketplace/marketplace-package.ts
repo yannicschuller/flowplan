@@ -448,9 +448,9 @@ async function parsePayload(manifest: PackageManifest, bytes: Buffer, entries: M
       const inner = await readZip(bytes, { foreign: true, maxEntries: 202, budget });
       for (const name of inner.keys()) if (!safeName(name)) throw fail("Unzulässiger Dateipfad in der Vorlage.");
       const t = parseJson(inner.get("template.json"));
-      if (!z.util.isObject(t) || t.format !== TEMPLATE_FORMAT) throw fail("Der Inhalt ist keine Flowplan-Vorlage (flowplan-template-1).");
+      if (!z.util.isObject(t) || t.format !== TEMPLATE_FORMAT) throw fail("Der Inhalt ist keine K-Note-Vorlage (flowplan-template-1).");
       if (t.kind !== manifest.kind) throw fail("Die Art der Vorlage passt nicht zum Paket.");
-      if (!isConfigText(t.name) || !t.name.trim() || !isConfigText(t.payload)) throw fail("Keine gültige Flowplan-Vorlage.");
+      if (!isConfigText(t.name) || !t.name.trim() || !isConfigText(t.payload)) throw fail("Keine gültige K-Note-Vorlage.");
       let content: { database?: { fields?: unknown[]; views?: unknown[] }; rows?: unknown[]; html?: unknown } | null = null;
       try {
         content = JSON.parse(t.payload);

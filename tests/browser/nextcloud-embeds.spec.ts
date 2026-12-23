@@ -67,7 +67,7 @@ test("a Nextcloud embed shows its card, loads through Flowplan on a click and as
   await expect(cards).toHaveCount(2, { timeout: 30_000 });
   const first = cards.first();
   await expect(first).toContainText("Q3.pdf");
-  await expect(first).toContainText("Beim Laden holt Flowplan die Datei von cloud.example.org.");
+  await expect(first).toContainText("Beim Laden holt K-Note die Datei von cloud.example.org.");
   await expect(first.getByRole("link", { name: "In Nextcloud öffnen" })).toHaveAttribute("href", SHARE);
   await expect(page.locator(".nextcloud-embed iframe")).toHaveCount(0);
   expect(loads, "nothing loaded before the click").toEqual([]);

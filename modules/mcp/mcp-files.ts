@@ -67,10 +67,10 @@ export const renameFileInput = z.object({
 });
 
 export const UPLOAD_FILE_DESCRIPTION =
-  "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in Flowplan, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, a link with the file's name for other files. " +
+  "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in K-Note, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, a link with the file's name for other files. " +
   "Give the file as base64 `content` with its `name`, or as a public https `url` to download (no internal addresses, at most three redirects). " +
   `The MCP request is limited to ${MCP_MAX_BODY / 1_000_000} MB, so content takes files up to about ${contentMb} MB; use url for larger ones. ` +
-  "The same limits as in Flowplan apply: your largest upload, your storage and the workspace's quota. The type is checked against the content: SVG, HTML and other types a browser could run are stored as a plain download (not shown as a picture); photos lose their location. " +
+  "The same limits as in K-Note apply: your largest upload, your storage and the workspace's quota. The type is checked against the content: SVG, HTML and other types a browser could run are stored as a plain download (not shown as a picture); photos lose their location. " +
   "The file belongs to the page (`pageId`, needs edit rights; not locked or encrypted pages): whoever can read that page can open it, so put the snippet into that page. With asFilePage the file becomes a page of its own (in spaceId and/or below parentId), as when uploading into the sidebar; PDFs, videos and Office files show as a card there.";
 
 // A name from the answer's Content-Disposition, else the address's last part.
@@ -218,7 +218,7 @@ export const fileTools: FileTool[] = [
     name: "rename_file",
     title: "Rename a file",
     description:
-      "Renames an uploaded file (as Rename in Flowplan): downloads, the media library, search, file cards and exports show the new name. The extension stays – give the name without it, or with the file's own extension (`Booking confirmation` or `Booking confirmation.pdf` for a PDF). Content, id, address and links do not change. Needs edit rights on the file's page (not locked, not encrypted). The file's id is the uuid in its address /api/files/<id>.",
+      "Renames an uploaded file (as Rename in K-Note): downloads, the media library, search, file cards and exports show the new name. The extension stays – give the name without it, or with the file's own extension (`Booking confirmation` or `Booking confirmation.pdf` for a PDF). Content, id, address and links do not change. Needs edit rights on the file's page (not locked, not encrypted). The file's id is the uuid in its address /api/files/<id>.",
     input: renameFileInput,
     write: true,
     run: async (user: Identity, args: z.infer<typeof renameFileInput>) =>

@@ -482,7 +482,7 @@ export class MailRuntime {
     const created = await navigator.credentials.create({
       publicKey: {
         challenge: crypto.getRandomValues(new Uint8Array(32)),
-        rp: { name: "Flowplan Mail", id: location.hostname },
+        rp: { name: "K-Note Mail", id: location.hostname },
         user: { id: new TextEncoder().encode(`mail:${this.userId}`), name: label, displayName: label },
         pubKeyCredParams: [
           { type: "public-key", alg: -7 },

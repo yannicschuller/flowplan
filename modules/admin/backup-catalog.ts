@@ -346,7 +346,7 @@ async function work(job: BackupJob, entry: BackupEntry, actorId: string) {
         job.phase = "stage";
         checked = await stageDumpRestore(file, createdAt);
       } else checked = (await checkDumpBackup(file)).checked;
-    } else throw new HttpError(400, "Das ist keine Flowplan-Sicherung (weder SQLite-Datenbank noch PostgreSQL-Dump).");
+    } else throw new HttpError(400, "Das ist keine K-Note-Sicherung (weder SQLite-Datenbank noch PostgreSQL-Dump).");
     const { users, workspaces, pages, schema } = checked;
     job.result = { format, encrypted, createdAt, users, workspaces, pages, schema };
     job.phase = "done";

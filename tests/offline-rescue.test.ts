@@ -157,7 +157,7 @@ test("a document becomes HTML whose links to exported pages and files point into
 test("a database becomes a CSV of its visible properties and rows, with the documents of visible cached records", () => {
   const plan = planRescue(input());
   const csv = textOf(plan, `databases/${rescueSegment("Tasks", DB, "Untitled")}.csv`);
-  assert.equal(csv.split("\r\n")[0], "Name,Done,Files,Flowplan ID");
+  assert.equal(csv.split("\r\n")[0], "Name,Done,Files,K-Note ID");
   assert.ok(csv.includes("Write =SUM(A1),Yes"));
   assert.ok(csv.includes(`Yes,report.pdf,${ROW_A}`));
   assert.ok(csv.includes(`Read,No,,${ROW_B}`));

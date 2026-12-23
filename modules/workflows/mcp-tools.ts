@@ -84,7 +84,7 @@ export const workflowTools: WorkflowTool[] = [
   {
     name: "save_workflow_draft",
     title: "Save a workflow draft",
-    description: `Replaces the draft of a workflow (pageId) or creates a new workflow page with it (workspaceId, spaceId, title, optional parentId). Answers the check. Saving never activates it: until a person activates it in Flowplan the draft only runs in tests (test_workflow: dry runs). ${GRAPH_HELP}`,
+    description: `Replaces the draft of a workflow (pageId) or creates a new workflow page with it (workspaceId, spaceId, title, optional parentId). Answers the check. Saving never activates it: until a person activates it in K-Note the draft only runs in tests (test_workflow: dry runs). ${GRAPH_HELP}`,
     input: z.object({
       pageId: id("Workflow page to change").optional(),
       workspaceId: id("Workspace ID (new workflow)").optional(),
@@ -105,14 +105,14 @@ export const workflowTools: WorkflowTool[] = [
       }
       const result = await registeredCommandRunner()(user, { action: "workflow.draft", pageId, graph: a.graph });
       if (!z.util.isObject(result) || !Array.isArray(result.issues)) throw new TypeError("Invalid workflow draft result");
-      return { pageId, issues: result.issues, note: "Saved as draft. It runs for real only once a person activates it in Flowplan." };
+      return { pageId, issues: result.issues, note: "Saved as draft. It runs for real only once a person activates it in K-Note." };
     }),
   },
   {
     name: "test_workflow",
     title: "Test a workflow draft",
     description:
-      "Runs the draft once as a dry run: every node only reports what it would do – nothing is changed, no e-mail, chat message or HTTP request is sent (AI nodes do ask the instance's AI provider). Test runs that really act exist only in Flowplan itself. Data of the trigger: sample (default), the last real event, a record, a page or custom output. Read the result with get_workflow_run.",
+      "Runs the draft once as a dry run: every node only reports what it would do – nothing is changed, no e-mail, chat message or HTTP request is sent (AI nodes do ask the instance's AI provider). Test runs that really act exist only in K-Note itself. Data of the trigger: sample (default), the last real event, a record, a page or custom output. Read the result with get_workflow_run.",
     input: testInput,
     write: true,
     // Its AI nodes ask the AI provider.

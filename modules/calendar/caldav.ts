@@ -160,7 +160,7 @@ export function parseEvent(body: string) {
 export function eventRecurrence(event: ReturnType<typeof parseEvent>, zone: string): Recurrence | null {
   if (!event.rrule) return null;
   const refuse = (): never => {
-    throw new HttpError(403, "Diese Wiederholung kann Flowplan nicht abbilden (nur täglich, wöchentlich, monatlich oder jährlich mit Intervall, Anzahl oder Enddatum).");
+    throw new HttpError(403, "Diese Wiederholung kann K-Note nicht abbilden (nur täglich, wöchentlich, monatlich oder jährlich mit Intervall, Anzahl oder Enddatum).");
   };
   const parts = new Map<string, string>();
   for (const part of event.rrule.split(";")) {

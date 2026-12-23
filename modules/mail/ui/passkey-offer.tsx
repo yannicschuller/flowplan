@@ -97,7 +97,7 @@ export function PasskeyOffer() {
               setBusy(true);
               setError("");
               try {
-                await runtime.addPasskey(`${ctx.userName} · Flowplan Mail`);
+                await runtime.addPasskey(`${ctx.userName} · K-Note Mail`);
                 runtime.dismissPasskeyOffer();
                 showToast({ text: t(`Fertig: Mail entsperrst du jetzt auch mit ${name}.`, `Done: you can now unlock mail with ${name} too.`) });
               } catch (err) {

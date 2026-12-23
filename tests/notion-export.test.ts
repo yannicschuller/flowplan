@@ -123,7 +123,7 @@ test("the export creates the page tree below the chosen page", () => {
   assert.equal(result.files, 1);
   const root = mock.childrenOf(mock.rootId);
   assert.equal(root.length, 1);
-  assert.match(titleIn(root[0], "child_page") ?? "", /^Pilot workspace \(Flowplan \d{4}-\d{2}-\d{2}\)$/);
+  assert.match(titleIn(root[0], "child_page") ?? "", /^Pilot workspace \(K-Note \d{4}-\d{2}-\d{2}\)$/);
   const guidePage = byTitle("Guide")!;
   const kids = mock.childrenOf(idOf(guidePage)).filter((b) => b.type === "child_page" || b.type === "child_database");
   assert.deepEqual(

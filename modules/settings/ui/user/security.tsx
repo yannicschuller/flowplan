@@ -11,6 +11,7 @@ import { CheckCircle, Circle, Info, ShieldCheck, ShieldWarning, WarningCircle } 
 import type { MySecurity, SecurityCheck } from "@/modules/auth/my-security";
 import { securityKinds, isSecurityKind } from "@/modules/i18n/security-kinds";
 import { settingsHash } from "@/modules/settings-kit/settings-sections";
+import { shownDevice } from "@/modules/shared/device-name";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useSettingsResource } from "../panel-resource";
@@ -325,7 +326,7 @@ function Activity({ data }: { data: MySecurity }) {
               </span>
             ),
           },
-          { key: "where", header: t("Woher", "From||source"), render: (e) => [e.device, e.network, e.country].filter(Boolean).join(" · ") || "–" },
+          { key: "where", header: t("Woher", "From||source"), render: (e) => [shownDevice(e.device), e.network, e.country].filter(Boolean).join(" · ") || "–" },
         ]}
       />
     </SettingGroup>

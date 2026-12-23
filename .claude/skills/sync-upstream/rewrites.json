@@ -254,7 +254,7 @@
       "to": [
         "tests/browser/nextcloud-embeds.spec.ts"
       ],
-      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete. Validate response structures and check the network restriction across locales."
+      "note": "Use the standard Playwright timeout and wait for the controls and responses that mark each step complete. Validate response structures and check the network restriction across locales. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/browser/reading-mode-records.spec.ts",
@@ -1605,7 +1605,7 @@
       "to": [
         "tests/issue-sync.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1b80a76fa test: the issue mapping re-save test makes its own connection; 8965b5184 test: issue sync mapping saved again keeps its state, start and links. Untangle: imports from issue-sync.ts, issue-connections.ts and provider-api.ts (the file is three); new test: a record document without a Markdown form is skipped, not pushed as an empty body. The push test no longer reads issue_sync_queue (pushed and the issue's state show the queue worked). Use guarded spreads to include optional X-Total-Count and Link headers. Require a string action in issue-sync act input while preserving fields for issueSync.map, issueSync.unmap, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful issueSync.connect commands with createdResult before reading it. Type provider responses and update cells and narrow available webhook connections while retaining both overview reads."
+      "note": "Fork-added tests or assertions (upstream's stay): 1b80a76fa test: the issue mapping re-save test makes its own connection; 8965b5184 test: issue sync mapping saved again keeps its state, start and links. Untangle: imports from issue-sync.ts, issue-connections.ts and provider-api.ts (the file is three); new test: a record document without a Markdown form is skipped, not pushed as an empty body. The push test no longer reads issue_sync_queue (pushed and the issue's state show the queue worked). Use guarded spreads to include optional X-Total-Count and Link headers. Require a string action in issue-sync act input while preserving fields for issueSync.map, issueSync.unmap, page.create and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Validate the string id returned by successful issueSync.connect commands with createdResult before reading it. Type provider responses and update cells and narrow available webhook connections while retaining both overview reads. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/journal-days.test.ts",
@@ -1757,7 +1757,7 @@
       "to": [
         "tests/mcp-structure.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP tool results, expected refusals, catalogue entries and database view facts. Use the existing database field and view types. Check the parsed revision type against string before the record update checks. ok returns the tool's JSON without any; the answers are read with zod (id, view, query, space and record answers). Parse the duplicate_space fixtures and results with the same space and id schemas."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP tool results, expected refusals, catalogue entries and database view facts. Use the existing database field and view types. Check the parsed revision type against string before the record update checks. ok returns the tool's JSON without any; the answers are read with zod (id, view, query, space and record answers). Parse the duplicate_space fixtures and results with the same space and id schemas. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/mcp-whiteboard.test.ts",
@@ -1781,7 +1781,7 @@
       "to": [
         "tests/mcp.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP initialization, resources, tool payloads and expected JSON-RPC errors. Require successful responses before testing content visibility."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful token.create results and keep the original object. Check MCP initialization, resources, tool payloads and expected JSON-RPC errors. Require successful responses before testing content visibility. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/meeting-reminders.test.ts",
@@ -2117,7 +2117,7 @@
       "to": [
         "tests/query-block.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Also keep the fork compatibility case for filtering and displaying visible record cells and creator metadata. Expect the K-Note display name or fork link in the user interface. Check complete fixtures against Identity without casting or changing their fields. Drop redundant casts because TypeScript already infers the items and tasks result variants. Use a guarded spread to include the parent page ID only when supplied. Require a string action in query-block act input while preserving fields for collection.create, page.archive, task.update and other commands. Type record cells, query settings and task filters and validate creation IDs while keeping the ordering check."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Also keep the fork compatibility case for filtering and displaying visible record cells and creator metadata. Expect the K-Note display name or fork link in the user interface. Check complete fixtures against Identity without casting or changing their fields. Drop redundant casts because TypeScript already infers the items and tasks result variants. Use a guarded spread to include the parent page ID only when supplied. Require a string action in query-block act input while preserving fields for collection.create, page.archive, task.update and other commands. Type record cells, query settings and task filters and validate creation IDs while keeping the ordering check. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/row-patch.test.ts",
@@ -2197,7 +2197,7 @@
       "to": [
         "tests/setup-restore.test.ts"
       ],
-      "note": "Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Return after listing objects or registering the end listener and send one response for a present or missing body in both restore handlers. Read the SQLite user_version directly from the restored database row and compare it with the existing schema version."
+      "note": "Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Return after listing objects or registering the end listener and send one response for a present or missing body in both restore handlers. Read the SQLite user_version directly from the restored database row and compare it with the existing schema version. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/share-canvas.test.ts",
@@ -2373,7 +2373,7 @@
       "to": [
         "tests/two-factor.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Drop the redundant cast because TypeScript already infers { pending: string }. Sync 2778fd2c: Strict lint: the exported key parsed with zod."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Drop the redundant cast because TypeScript already infers { pending: string }. Sync 2778fd2c: Strict lint: the exported key parsed with zod. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/two-way-relations.test.ts",
@@ -12682,7 +12682,7 @@
       "to": [
         "tests/git-backlinks.test.ts"
       ],
-      "note": "Untangle: the transport and its types are imported from provider-api.ts; the comment texts are literal (not renderComment); the slow provider is held on a promise instead of timed; the deleted-comment and the log tests set up their own pull request and failure. Require a string action in git-backlinks act input while preserving fields for row.create, git.token, git.setup and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate comment and setup results, type provider payloads and retain raw log scanning and the 10 ms request poll. act returns the command's answer without any; git.token and git.setup answers are read with zod."
+      "note": "Untangle: the transport and its types are imported from provider-api.ts; the comment texts are literal (not renderComment); the slow provider is held on a promise instead of timed; the deleted-comment and the log tests set up their own pull request and failure. Require a string action in git-backlinks act input while preserving fields for row.create, git.token, git.setup and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Validate comment and setup results, type provider payloads and retain raw log scanning and the 10 ms request poll. act returns the command's answer without any; git.token and git.setup answers are read with zod. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "modules/editor-kit/ui/issue-links-store.tsx",
@@ -20584,7 +20584,7 @@
       "to": [
         "tests/error-details.test.ts"
       ],
-      "note": "noteWorkerRun moved from ops-events.ts to worker-run-notes.ts (cutting the database runtime cycle); import it from its new file. All assertions stay in place. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate stored frames and occurrences, pass the HTTP handler directly and type cyclic and signature inputs without changing scrubbing or request fixtures."
+      "note": "noteWorkerRun moved from ops-events.ts to worker-run-notes.ts (cutting the database runtime cycle); import it from its new file. All assertions stay in place. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Validate stored frames and occurrences, pass the HTTP handler directly and type cyclic and signature inputs without changing scrubbing or request fixtures. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "modules/notebooks/notebook.ts",
@@ -22449,7 +22449,7 @@
       "to": [
         "tests/space-git-export.test.ts"
       ],
-      "note": "Locate git-http-backend with git --exec-path on Linux and macOS. Provide a working copy for the disable test even when Git HTTP tests are skipped. Check complete fixtures against Identity without casting or changing their fields. Require a string action in space-git-export as(user) command input while preserving fields for space.gitExport, page.delete, space.create and other commands. Validate only creation IDs with the shared helper and type Git settings, raw run history and visible budget rows without changing access checks."
+      "note": "Locate git-http-backend with git --exec-path on Linux and macOS. Provide a working copy for the disable test even when Git HTTP tests are skipped. Check complete fixtures against Identity without casting or changing their fields. Require a string action in space-git-export as(user) command input while preserving fields for space.gitExport, page.delete, space.create and other commands. Validate only creation IDs with the shared helper and type Git settings, raw run history and visible budget rows without changing access checks. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/toolbar-pref.test.ts",
@@ -40852,7 +40852,7 @@
       "to": [
         "tests/instance-backup.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Spread the native SQLite result directly so the complete restored title row remains under strict comparison."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Spread the native SQLite result directly so the complete restored title row remains under strict comparison. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/instance-move.test.ts",
@@ -54856,7 +54856,7 @@
       "to": [
         "tests/workflows-pure.test.ts"
       ],
-      "note": "Use workflow node and render scope types, the error schema key, and runtime Yjs map and catalog object checks."
+      "note": "Use workflow node and render scope types, the error schema key, and runtime Yjs map and catalog object checks. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/workflows-queue-yield.test.ts",
@@ -55814,7 +55814,7 @@
       "to": [
         "tests/calendar-sync.test.ts"
       ],
-      "note": "Type OAuth claims, Google events and Graph changes including removal markers. Check pushed metadata and descriptions, and pass stored rows with decoded cells into queryRows."
+      "note": "Type OAuth claims, Google events and Graph changes including removal markers. Check pushed metadata and descriptions, and pass stored rows with decoded cells into queryRows. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/calendar.test.ts",
@@ -56312,7 +56312,7 @@
       "to": [
         "tests/markdown-git-export.test.ts"
       ],
-      "note": "Validate only creation IDs, leaving snapshot, comment, delete, export, server and Git round-trip behavior intact."
+      "note": "Validate only creation IDs, leaving snapshot, comment, delete, export, server and Git round-trip behavior intact. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/markdown-source.test.ts",
@@ -76022,7 +76022,7 @@
       "to": [
         "tests/calendar-sync-caldav.test.ts"
       ],
-      "note": "Import event parsing and writing from ical-event.ts and DAV requests from caldav-client.ts. Use contextual typing to check Identity values without casts. Require a string action in calendar-sync-caldav act input while preserving fields for row.create, calendarSync.map, row.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field."
+      "note": "Import event parsing and writing from ical-event.ts and DAV requests from caldav-client.ts. Use contextual typing to check Identity values without casts. Require a string action in calendar-sync-caldav act input while preserving fields for row.create, calendarSync.map, row.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/transcription.test.ts",
@@ -76144,7 +76144,7 @@
       "to": [
         "tests/calendar-event-text.test.ts"
       ],
-      "note": "Use contextual typing to check Field values without casts. Use a guarded spread to include the optional calendar event text. Require a string action in calendar-event-text act input while preserving fields for page.create, row.create, database.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field."
+      "note": "Use contextual typing to check Field values without casts. Use a guarded spread to include the optional calendar event text. Require a string action in calendar-event-text act input while preserving fields for page.create, row.create, database.update and other commands. Validate the string ID with createdResult before reading .id from successful page.create, row.create responses instead of casting the field. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/ai-journal-completed.test.ts",
@@ -76192,7 +76192,7 @@
       "to": [
         "tests/workflows-api.test.ts"
       ],
-      "note": "Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate the string id returned by successful inbound.save, page.create commands with createdResult before reading it. Check raw template, AI, import, SQLite, REST and MCP results before reading them, retaining error replies and malformed import inputs."
+      "note": "Validate the string ID with createdResult before reading .id from successful page.create responses instead of casting the field. Use tokenResult to check for a string token in successful token.create results and keep the original object. Validate the string id returned by successful inbound.save, page.create commands with createdResult before reading it. Check raw template, AI, import, SQLite, REST and MCP results before reading them, retaining error replies and malformed import inputs. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/workflows-runner-identity.test.ts",
@@ -90555,7 +90555,7 @@
       "to": [
         "tests/desktop-notification-test.test.ts"
       ],
-      "note": "Strict lint: t is a typed declaration instead of a cast."
+      "note": "Strict lint: t is a typed declaration instead of a cast. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/browser/text-menu-clipboard.spec.ts",
@@ -93651,7 +93651,7 @@
       "to": [
         "tests/mcp-read-large.test.ts"
       ],
-      "note": "Uses the fork's typed mcpResult helper instead of a cast of the MCP answer. Strict lint: tokens and created ids come through tokenResult and createdResult, the text facts are parsed with zod, and the row input needs no cast."
+      "note": "Uses the fork's typed mcpResult helper instead of a cast of the MCP answer. Strict lint: tokens and created ids come through tokenResult and createdResult, the text facts are parsed with zod, and the row input needs no cast. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/publication-site.test.ts",
@@ -93691,7 +93691,7 @@
       "to": [
         "tests/backup-catalog.test.ts"
       ],
-      "note": "Strict lint: merged node:fs imports, Headers object, typed post body. Strict lint: the backups answer is parsed with zod."
+      "note": "Strict lint: merged node:fs imports, Headers object, typed post body. Strict lint: the backups answer is parsed with zod. Texts say K-Note instead of Flowplan."
     },
     {
       "from": "tests/app-unlock.test.ts",
@@ -98482,6 +98482,68 @@
         "app/flowlets.css"
       ],
       "note": "A Flowlet's caption wraps, its buttons stay on one line and sit at the end: five of them were squeezed on phones."
+    },
+    {
+      "from": "tests/pg-backup.test.ts",
+      "names": [],
+      "to": [
+        "tests/pg-backup.test.ts"
+      ],
+      "note": "Texts say K-Note instead of Flowplan."
+    },
+    {
+      "from": "modules/calendar/calendar-sync.ts",
+      "names": [
+        "FOOTER",
+        "describe"
+      ],
+      "to": [
+        "modules/calendar/calendar-sync.ts"
+      ],
+      "note": "The link back at the end of an event reads \"— K-Note:\"; both names are taken off, so events written before keep syncing."
+    },
+    {
+      "from": "modules/i18n/i18n-errors.ts",
+      "names": [
+        "exact",
+        "patterns",
+        "english"
+      ],
+      "to": [
+        "modules/i18n/i18n-errors.ts"
+      ],
+      "note": "German messages say K-Note; a message stored under the old name (a notification, a failed run) is still translated. New upstream rows with Flowplan are renamed together with the thrown text."
+    },
+    {
+      "from": "modules/shared/device-name.ts",
+      "names": [
+        "deviceName",
+        "deviceLabel"
+      ],
+      "to": [
+        "modules/shared/device-name.ts"
+      ],
+      "note": "The values stay \"Flowplan app\" and \"Flowplan desktop\" (sign-ins are compared by them); shownDevice gives the K-Note name wherever a person reads them."
+    },
+    {
+      "from": "modules/auth/security-detect.ts",
+      "names": [
+        "newDevice"
+      ],
+      "to": [
+        "modules/auth/security-detect.ts"
+      ],
+      "note": "The notice of a new sign-in names the device through shownDevice; the comparison keeps the stored name."
+    },
+    {
+      "from": "modules/notifications/push-test.ts",
+      "names": [
+        "browserLabel"
+      ],
+      "to": [
+        "modules/notifications/push-test.ts"
+      ],
+      "note": "Names the app through shownDevice."
     }
   ]
 }

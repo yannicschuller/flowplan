@@ -10,6 +10,7 @@
 // Anchors: #settings/instance/threats/<incidents|addresses|events|sessions|access|blocks|setup>;
 // an incident's own page: #settings/instance/threats/incident/<id>.
 import { isOneOf } from "@/modules/shared/is-one-of";
+import { shownDevice } from "@/modules/shared/device-name";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { useSettingsResource } from "../panel-resource";
 import { monitoringNote, noteText, verdictNote } from "./monitoring-note";
@@ -707,7 +708,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
         )}
         <Counts label={t("Netze", "Networks")} rows={d.networks.length > 1 ? d.networks : []} />
         <Counts label={t("Länder", "Countries")} rows={d.countries} />
-        <Counts label={t("Geräte", "Devices")} rows={d.devices} />
+        <Counts label={t("Geräte", "Devices")} rows={d.devices.map((row) => ({ ...row, value: shownDevice(row.value) }))} />
         <Counts label={t("Arten", "Kinds")} rows={d.kinds.map((k) => ({ value: kindTitle(k.value, t), n: k.n }))} />
       </dl>
       {d.evidence && d.evidence.paths.length > 0 && (
@@ -751,7 +752,7 @@ function IncidentPage({ id, live, act, busy }: { id: string; live: Overview; act
                 <i className={`security-dot inline-block shrink-0 w-fixed-8 h-fixed-8 ${e.severity}`} role="img" aria-label={severityName(e.severity, t)} />
                 <span>
                   <b>{kindTitle(e.kind, t)}</b>
-                  <small className="muted">{[person(e.actor) || e.subject, e.network, e.country, e.device, detailText(e.detail, t, e.kind)].filter(Boolean).join(" · ")}</small>
+                  <small className="muted">{[person(e.actor) || e.subject, e.network, e.country, shownDevice(e.device), detailText(e.detail, t, e.kind)].filter(Boolean).join(" · ")}</small>
                 </span>
               </li>
             ))}
@@ -995,7 +996,7 @@ function Events({ first, act, busy }: { first: EventPage; act: Act; busy: boolea
             ),
           },
           { key: "who", header: t("Wer", "Who"), render: (e) => person(e.actor) || e.subject || "–" },
-          { key: "where", header: t("Woher", "From||source"), hideOnPhone: true, render: (e) => [e.network, e.country, e.device].filter(Boolean).join(" · ") || "–" },
+          { key: "where", header: t("Woher", "From||source"), hideOnPhone: true, render: (e) => [e.network, e.country, shownDevice(e.device)].filter(Boolean).join(" · ") || "–" },
           { key: "detail", header: t("Details", "Details"), hideOnPhone: true, render: (e) => <span className="security-detail inline-block max-w-fixed-320 wrap-anywhere text-secondary-text [font-size:var(--text-md)]">{detailText(e.detail || "", t, e.kind)}</span> },
           {
             key: "action",

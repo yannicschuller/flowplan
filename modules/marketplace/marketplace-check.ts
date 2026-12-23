@@ -312,7 +312,7 @@ export async function checkPackage(user: Identity, bytes: Buffer, options: Check
   result.title = m.title;
   result.minVersion = m.minVersion;
   if (version && newer(m.minVersion, version))
-    result.warnings.push(issue("min_version", `Die Vorlage braucht Flowplan ${m.minVersion} – diese Instanz hat ${version}.`));
+    result.warnings.push(issue("min_version", `Die Vorlage braucht K-Note ${m.minVersion} – diese Instanz hat ${version}.`));
   switch (p.kind) {
     case "document":
     case "database":

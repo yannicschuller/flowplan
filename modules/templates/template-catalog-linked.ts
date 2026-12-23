@@ -276,8 +276,8 @@ export function serviceDeskTemplate(w: W): CatalogTemplate {
       ) +
       callout(
         `<p>${w(
-          "Adressen von Anfragenden löscht Flowplan 180 Tage, nachdem ein Ticket gelöst oder geschlossen ist (im Menü ⋯ von „Tickets“ änderbar). Mehr dazu: ",
-          "Flowplan deletes requester addresses 180 days after a ticket is resolved or closed (change it in the ⋯ menu of “Tickets”). More: ",
+          "Adressen von Anfragenden löscht K-Note 180 Tage, nachdem ein Ticket gelöst oder geschlossen ist (im Menü ⋯ von „Tickets“ änderbar). Mehr dazu: ",
+          "K-Note deletes requester addresses 180 days after a ticket is resolved or closed (change it in the ⋯ menu of “Tickets”). More: ",
         )}<a href="${DOCS(w)}">${w("Service-Desk einrichten", "Set up a service desk")}</a></p>`,
       ) +
       `<h2>${w("Beispiele", "Examples")}</h2><p>${w(

@@ -216,7 +216,7 @@ export async function scheduledBackupStatus() {
 // started: the hour's pause after a failure then applies to it too. Before,
 // a backup that killed its process was started again by the restarted
 // process ten minutes later, and again, and again.
-export const ABANDONED = "Abgebrochen: Der Flowplan-Prozess wurde während der Sicherung beendet (oft zu wenig Arbeitsspeicher). Nächster Versuch in einer Stunde.";
+export const ABANDONED = "Abgebrochen: Der K-Note-Prozess wurde während der Sicherung beendet (oft zu wenig Arbeitsspeicher). Nächster Versuch in einer Stunde.";
 async function recordAbandoned(now: number) {
   const row = await stateValue(RUN);
   let state: RunBase | null = null;

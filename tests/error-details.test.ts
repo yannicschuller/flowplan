@@ -414,7 +414,7 @@ test("the public report: no request ids, instance or host names, roles, address 
   assert.equal(url.origin + url.pathname, "https://github.com/anhdd-kuro/knote/issues/new");
   assert.equal(url.searchParams.get("template"), "bug_report.yml");
   assert.equal(url.searchParams.get("title"), "Server error: TypeError in POST /api/command · row.update");
-  assert.equal(url.searchParams.get("diagnostics"), "Flowplan 0.12.1 (commit 0123456789ab)");
+  assert.equal(url.searchParams.get("diagnostics"), "K-Note 0.12.1 (commit 0123456789ab)");
   assert.equal(url.searchParams.get("what")!.split("\n").at(-1), `Error signature: ${group.signature}`);
   assert.match(url.searchParams.get("logs")!, /at loadPage \(modules\/api\/api\.ts:12:3\)\n {2}at \[compiled\]/);
   // The template's field ids exist.
@@ -436,5 +436,5 @@ test("the issue address is capped: the stack is shortened first, the signature s
   assert.ok(lines > 0 && lines < 40, String(lines));
   assert.match(new URL(issue.url).searchParams.get("what")!, /Error signature: fp-err-v1-[0-9a-f]{16}$/);
   // A short one is not touched.
-  assert.equal(new URL(report.githubIssue(r).url).searchParams.get("logs"), "Stack (Flowplan's code):\n  at [compiled]");
+  assert.equal(new URL(report.githubIssue(r).url).searchParams.get("logs"), "Stack (K-Note's code):\n  at [compiled]");
 });

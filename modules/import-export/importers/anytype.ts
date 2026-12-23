@@ -81,10 +81,10 @@ export const isAnytypeExport = <T>(entries: ReadonlyMap<string, T>) => isAnytype
 export const ANYTYPE_PROTOBUF =
   "Diese Anytype-Exportdatei ist im Protobuf-Format. Bitte exportiere den Bereich in Anytype noch einmal als „Any-Block“ im Format JSON.";
 export const ANYTYPE_V2 =
-  "Das Anytype-Format AnyBlock 2.0 (*.anyblock.json) kann Flowplan noch nicht lesen. Bitte exportiere den Bereich in Anytype als „Any-Block“ im Format JSON.";
+  "Das Anytype-Format AnyBlock 2.0 (*.anyblock.json) kann K-Note noch nicht lesen. Bitte exportiere den Bereich in Anytype als „Any-Block“ im Format JSON.";
 export const ANYTYPE_EMPTY = "Im Anytype-Export wurden keine Objekte gefunden.";
 export const ANYTYPE_UNREADABLE =
-  "Die Objekte dieses Anytype-Exports haben eine Form, die Flowplan nicht lesen kann. Bitte aktualisiere Anytype und exportiere den Bereich noch einmal als „Any-Block“ im Format JSON.";
+  "Die Objekte dieses Anytype-Exports haben eine Form, die K-Note nicht lesen kann. Bitte aktualisiere Anytype und exportiere den Bereich noch einmal als „Any-Block“ im Format JSON.";
 
 /* ---------- the snapshot ---------- */
 

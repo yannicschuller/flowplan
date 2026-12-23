@@ -32,7 +32,7 @@ import { esc, fileRef } from "./html";
 import { warningList, type ImportFile, type ImportPage, type ImportSheet, type ImportTree } from "./types";
 
 export const GOODNOTES_REFUSAL =
-  "GoodNotes-Dateien (.goodnotes) haben ein eigenes, nicht offengelegtes Format, das Flowplan nicht liest. Exportiere das Notizbuch in GoodNotes als PDF (Teilen bzw. Exportieren → PDF) und importiere das PDF – Handschrift, Seitenvorlagen und eingefügte PDFs bleiben so erhalten.";
+  "GoodNotes-Dateien (.goodnotes) haben ein eigenes, nicht offengelegtes Format, das K-Note nicht liest. Exportiere das Notizbuch in GoodNotes als PDF (Teilen bzw. Exportieren → PDF) und importiere das PDF – Handschrift, Seitenvorlagen und eingefügte PDFs bleiben so erhalten.";
 export const NO_PDF = "Keine PDF-Dateien gefunden.";
 export const PDF_EXPECTED = "Bitte ein PDF (etwa aus GoodNotes exportiert) oder ein ZIP mit PDFs hochladen.";
 export const goodnotesSkipped = (name: string) => `${name}: GoodNotes-Datei übersprungen – bitte in GoodNotes als PDF exportieren.`;

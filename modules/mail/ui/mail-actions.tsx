@@ -324,12 +324,12 @@ export function AiNotice({ onConfirm, onClose }: { onConfirm: () => void; onClos
       <div className="mail-form">
         <p className="mail-note">
           <Sparkle size={16} aria-hidden="true" />
-          <strong>{t("Diese Mail wird an den KI-Dienst der Instanz geschickt. Flowplan speichert sie nicht.", "This mail is sent to the instance's AI service. Flowplan does not store it.")}</strong>
+          <strong>{t("Diese Mail wird an den KI-Dienst der Instanz geschickt. K-Note speichert sie nicht.", "This mail is sent to the instance's AI service. K-Note does not store it.")}</strong>
         </p>
         <p className="muted">
           {t(
-            "Der Text geht über den Server von Flowplan an den KI-Anbieter, den die Administration eingestellt hat. Gezählt werden nur die Tokens. Alles andere bleibt verschlüsselt in deinem Browser.",
-            "The text goes through Flowplan's server to the AI provider the administrators set up. Only the tokens are counted. Everything else stays encrypted in your browser.",
+            "Der Text geht über den Server von K-Note an den KI-Anbieter, den die Administration eingestellt hat. Gezählt werden nur die Tokens. Alles andere bleibt verschlüsselt in deinem Browser.",
+            "The text goes through K-Note's server to the AI provider the administrators set up. Only the tokens are counted. Everything else stays encrypted in your browser.",
           )}
         </p>
         <label className="checkbox-label mail-check">

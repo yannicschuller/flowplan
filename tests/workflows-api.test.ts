@@ -309,7 +309,7 @@ test("export → import elsewhere: references mapped by title and name, secrets 
 test("imports refuse what is not a workflow, a newer format and pages the person cannot read", async () => {
   const pageId = await newWorkflowPage("Ziel");
   await assert.rejects(() => act({ action: "workflow.import", pageId, data: { hello: "world" } }), /Keine Workflow-Datei/);
-  await assert.rejects(() => act({ action: "workflow.import", pageId, data: { format: "flowplan.workflow", version: 99, graph: { nodes: [], edges: [] } } }), /neueren Flowplan-Version/);
+  await assert.rejects(() => act({ action: "workflow.import", pageId, data: { format: "flowplan.workflow", version: 99, graph: { nodes: [], edges: [] } } }), /neueren K-Note-Version/);
   // Nested thousands of levels deep (as JSON.parse reads a body of 60 KB):
   // refused, not a stack overflow (a 500).
   for (const deep of ["[".repeat(30_000) + "]".repeat(30_000), '{"a":'.repeat(30_000) + "1" + "}".repeat(30_000)])

@@ -16,6 +16,7 @@ import { securityIncidentsTable } from "@/modules/platform/db-schema/security-in
 import { probingDetail, securityDetail, securityRules, type SecurityRule } from "@/modules/i18n/security-kinds";
 import { addressHash, type SecurityEvent } from "@/modules/platform/security-recorder";
 import { notificationFields } from "@/modules/platform/notification-fields";
+import { shownDevice } from "@/modules/shared/device-name";
 import { dispatchPushNow } from "@/modules/notifications/push-dispatch";
 
 const MINUTE = 60_000,
@@ -195,7 +196,7 @@ async function loginSuccess(e: SecurityEvent) {
 // The person learns about a sign-in from a device they have not used in 90
 // days; for administrators it is an incident too.
 async function newDevice(e: SecurityEvent) {
-  const where = [e.device, e.network, e.country].filter(Boolean).join(", ");
+  const where = [shownDevice(e.device), e.network, e.country].filter(Boolean).join(", ");
   await orm.insert(notificationsTable).values({
     id: id(),
     user_id: e.actorId,

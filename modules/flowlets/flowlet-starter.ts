@@ -29,7 +29,7 @@ export function starterFiles(name: string): Map<string, Buffer> {
   </body>
 </html>
 `,
-    "app.js": `// The SDK (window.flowlet) talks to Flowplan; see the docs page "Flowlets".
+    "app.js": `// The SDK (window.flowlet) talks to K-Note; see the docs page "Flowlets".
 const app = document.getElementById("app");
 
 function render(records) {

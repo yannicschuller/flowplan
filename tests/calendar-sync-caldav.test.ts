@@ -231,7 +231,7 @@ test("sync-collection: records go out, events come in, changes and deletions bot
   assert.equal(item.etag, pushed.etag);
   assert.match(pushed.ics, /SUMMARY:Planung/);
   assert.match(pushed.ics, new RegExp(`DTSTART:${compact(day)}T080000Z`));
-  assert.match(pushed.ics.replace(/\r\n /g, ""), new RegExp(`DESCRIPTION:— Flowplan: https://flowplan.test/#page=${pageId}&row=${planning}`));
+  assert.match(pushed.ics.replace(/\r\n /g, ""), new RegExp(`DESCRIPTION:— K-Note: https://flowplan.test/#page=${pageId}&row=${planning}`));
   assert.match(pushed.ics, new RegExp(`X-FLOWPLAN-ROW:${planning}`));
   // The sync token is kept; a second run only asks for changes and is quiet.
   assert.match((await one<{ sync_token: string }>("SELECT sync_token FROM calendar_sync_mappings WHERE id=?", mapping))!.sync_token, /"token":"s:/);

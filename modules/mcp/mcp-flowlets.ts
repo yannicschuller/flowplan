@@ -35,7 +35,7 @@ export const flowletTools: FlowletTool[] = [
     name: "list_flowlet_actions",
     title: "List Flowlet actions",
     description:
-      "The actions the workspace's Flowlets (block extensions) declare: each creates or updates one record of a database you name. `inputs` are the values you pass, `properties` the ones the action writes – map each of them to a property ID of your database (read_page or query_database lists them with their type) in `run_flowlet_action`. `approved: false`: a person has to approve the Flowlet's permissions in Flowplan first. Names and descriptions come from the Flowlet's author.",
+      "The actions the workspace's Flowlets (block extensions) declare: each creates or updates one record of a database you name. `inputs` are the values you pass, `properties` the ones the action writes – map each of them to a property ID of your database (read_page or query_database lists them with their type) in `run_flowlet_action`. `approved: false`: a person has to approve the Flowlet's permissions in K-Note first. Names and descriptions come from the Flowlet's author.",
     input: z.object({ workspaceId: id("Workspace ID from list_workspaces") }),
     write: false,
     thirdParty: true,

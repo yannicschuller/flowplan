@@ -47,7 +47,7 @@ export function displayPage(locale: Locale, name: string, version: string) {
 <link rel="stylesheet" href="/display/display.css?v=${DISPLAY_ASSETS.css}">
 </head>
 <body>
-<div id="display"><p class="too-old">This browser is too old for a Flowplan display (it needs Chrome 68, Safari 12 or Firefox 78, or newer), or JavaScript is switched off.</p></div>
+<div id="display"><p class="too-old">This browser is too old for a K-Note display (it needs Chrome 68, Safari 12 or Firefox 78, or newer), or JavaScript is switched off.</p></div>
 <script type="application/json" id="display-data">${data}</script>
 <script src="/display/display.js?v=${DISPLAY_ASSETS.js}" defer></script>
 </body>

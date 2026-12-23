@@ -222,7 +222,7 @@ export function limitDeviceCalendars(user: Pick<Identity, "id">) {
       throw new HttpError(429, ct("Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.", "Too many requests in a short time. Please try again later."));
 }
 
-const UNLINKED = "Dieser Kalender ist in Flowplan nicht mehr verbunden. Verbinde ihn in der App erneut.";
+const UNLINKED = "Dieser Kalender ist in K-Note nicht mehr verbunden. Verbinde ihn in der App erneut.";
 // The database of a link, while it exists (not in the trash).
 async function linkedDatabase(link: LinkRow): Promise<Page | null> {
   if (!link.page_id) return null;

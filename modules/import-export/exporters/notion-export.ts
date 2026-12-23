@@ -277,7 +277,7 @@ export async function exportToNotion(token: string, parentPageId: string, archiv
       await placeTree(page.id, page.kind === "database" ? notionParent : ids.get(page.id)!);
     }
   }
-  const root = await createPage(parentPageId, `${archive.workspace.name} (Flowplan ${archive.exportedAt.slice(0, 10)})`, archive.workspace.icon);
+  const root = await createPage(parentPageId, `${archive.workspace.name} (K-Note ${archive.exportedAt.slice(0, 10)})`, archive.workspace.icon);
   for (const space of spaces) {
     current = space.name;
     const spacePage = await createPage(root, space.name, space.icon);

@@ -86,19 +86,19 @@ test("verify: a good backup passes, nothing is left in tmp", async () => {
 test("verify: damaged, foreign and newer backups fail with a clear reason", async () => {
   // Not a database at all.
   writeFileSync(join(folder, "flowplan-2026-11-07-03-00.sqlite"), randomBytes(4096));
-  assert.match((await job("verify", "local", "flowplan-2026-11-07-03-00.sqlite")).error!, /keine Flowplan-Sicherung/);
+  assert.match((await job("verify", "local", "flowplan-2026-11-07-03-00.sqlite")).error!, /keine K-Note-Sicherung/);
   // A database whose pages were overwritten in the middle.
   const damaged = readFileSync(join(folder, NAME));
   randomBytes(damaged.length - 8192).copy(damaged, 8192);
   writeFileSync(join(folder, "flowplan-2026-11-07-04-00.sqlite"), damaged);
-  assert.match((await job("verify", "local", "flowplan-2026-11-07-04-00.sqlite")).error!, /beschädigt|keine gültige Flowplan-Datenbank/);
+  assert.match((await job("verify", "local", "flowplan-2026-11-07-04-00.sqlite")).error!, /beschädigt|keine gültige K-Note-Datenbank/);
   // From a newer version.
   const newer = join(folder, "flowplan-2026-11-07-05-00.sqlite");
   copyFileSync(join(folder, NAME), newer);
   const db = new DatabaseSync(newer);
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION + 1}`); // sqlite-only
   db.close();
-  assert.match((await job("verify", "local", "flowplan-2026-11-07-05-00.sqlite")).error!, /neueren Flowplan-Version/);
+  assert.match((await job("verify", "local", "flowplan-2026-11-07-05-00.sqlite")).error!, /neueren K-Note-Version/);
   assert.deepEqual(tmpLeft(), []);
 });
 

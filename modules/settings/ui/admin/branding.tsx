@@ -64,8 +64,8 @@ export default function BrandingSettings() {
         id="branding"
         title={t("Branding der Instanz", "Instance branding")}
         description={t(
-          "Eigenes Logo, App-Symbol und Anmeldeseite statt Flowplans. Ohne eigene Bilder gilt Flowplans Darstellung. Rechte und Anmeldung ändern sich dadurch nicht; „Mit Flowplan“ bleibt im Fuß geteilter Seiten.",
-          "Your own logo, app icon and sign-in page instead of Flowplan's. Without your own pictures Flowplan's look applies. Permissions and sign-in do not change; “Made with Flowplan” stays in the footer of shared pages.",
+          "Eigenes Logo, App-Symbol und Anmeldeseite statt K-Notes. Ohne eigene Bilder gilt K-Notes Darstellung. Rechte und Anmeldung ändern sich dadurch nicht; „Mit K-Note“ bleibt im Fuß geteilter Seiten.",
+          "Your own logo, app icon and sign-in page instead of K-Note's. Without your own pictures K-Note's look applies. Permissions and sign-in do not change; “Made with K-Note” stays in the footer of shared pages.",
         )}
       >
         <BrandingEditor view={view.instance} onView={setView} onCall={call} />
@@ -242,14 +242,14 @@ function BrandingTexts({ view, onCall, workspaces }: { view: View; onCall: (body
       )}
       <SettingRow
         label={t("Name der installierten App", "Installed app name")}
-        description={t("Im Web-App-Manifest und als Titel der Startseite; leer: Flowplan.", "In the web app manifest and as the start page's title; empty: Flowplan.")}
+        description={t("Im Web-App-Manifest und als Titel der Startseite; leer: K-Note.", "In the web app manifest and as the start page's title; empty: K-Note.")}
         id={`${id}-app`}
         anchor={profile ? undefined : "branding-app-name"}
       >
-        <input className="control-lg" maxLength={45} value={draft.appName ?? ""} placeholder="Flowplan" onChange={(e) => set("appName", e.target.value)} />
+        <input className="control-lg" maxLength={45} value={draft.appName ?? ""} placeholder="K-Note" onChange={(e) => set("appName", e.target.value)} />
       </SettingRow>
       <SettingRow label={t("Kurzname", "Short name")} description={t("Unter dem Symbol auf dem Startbildschirm (bis 15 Zeichen); leer: der Name der App.", "Under the icon on the home screen (up to 15 characters); empty: the app name.")} id={`${id}-short`}>
-        <input className="control-md" maxLength={15} value={draft.shortName ?? ""} placeholder="Flowplan" onChange={(e) => set("shortName", e.target.value)} />
+        <input className="control-md" maxLength={15} value={draft.shortName ?? ""} placeholder="K-Note" onChange={(e) => set("shortName", e.target.value)} />
       </SettingRow>
       <SettingRow
         label={t("Akzentfarbe der Anmeldung", "Sign-in accent colour")}
