@@ -7546,23 +7546,35 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext) {
   await page.getByText("Eva Guest").waitFor();
 }
 const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
-const appointmentTypeScene = (id: string, title: string, tab: string | null): Scene => ({
-  id,
-  group: "Settings",
-  title,
-  covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
-  steps: async (page, ctx) => {
-    await openAppointmentSettings(page, ctx);
-    await button(page, /^Introduction/).click();
-    await waitDialog(page, "Introduction");
-    if (tab) await dialog(page, "Introduction").getByRole("tab", { name: tab }).click();
-  },
-});
+async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
+  await openAppointmentSettings(page, ctx);
+  await button(page, /^Introduction/).click();
+  await waitDialog(page, "Introduction");
+  if (tab) await dialog(page, "Introduction").getByRole("tab", { name: tab }).click();
+}
 const appointmentScenes: Scene[] = [
   { id: "settings-appointments-page", group: "Settings", title: "Appointments – your booking page", fullPage: true, covers: appointmentSettingsCovers, steps: openAppointmentSettings },
-  appointmentTypeScene("settings-appointment-type", "Appointments – an appointment type", null),
-  appointmentTypeScene("settings-appointment-times", "Appointments – times of a type", "Times"),
-  appointmentTypeScene("settings-appointment-booking", "Appointments – rules of booking", "Booking"),
+  {
+    id: "settings-appointment-type",
+    group: "Settings",
+    title: "Appointments – an appointment type",
+    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx),
+  },
+  {
+    id: "settings-appointment-times",
+    group: "Settings",
+    title: "Appointments – times of a type",
+    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx, "Times"),
+  },
+  {
+    id: "settings-appointment-booking",
+    group: "Settings",
+    title: "Appointments – rules of booking",
+    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx, "Booking"),
+  },
 ];
 
 const authScenes: Scene[] = [
