@@ -80,6 +80,10 @@ Mit **Zeit finden** zeigt der Dialog ein Raster für den Tag des Meetings, wie i
 
 Auf dem Telefon scrollen die Zeilen seitwärts und sind groß genug zum Tippen; Tippen auf eine freie Stelle setzt das Meeting dorthin.
 
+### Andere buchen lassen {since=0.17.0}
+
+Mit der [Terminbuchung](/appointments) wählen andere selbst eine freie Zeit bei dir, ohne Konto, auf einer Seite mit eigener Adresse. Aus jeder Buchung wird ein Meeting.
+
 ### Termin abstimmen lassen
 
 Statt einer Zeit schlägst du mit der Art **Terminabstimmung** mehrere Zeiten vor (bis zu 20). Alle Eingeladenen stimmen mit **Ja**, **Vielleicht** oder **Nein** ab – Mitglieder im Meeting, Eingeladene ohne Konto über den Link in ihrer E-Mail, ohne die Stimmen der anderen zu sehen. Wer das Meeting verwaltet, sieht die Summen und klickt **Diese Zeit nehmen**: Dann gehen die Einladungen mit Kalenderdatei hinaus.
