@@ -293,7 +293,8 @@ export function CollectClient({ token, page }: { token: string; page: CollectPag
             {t("Weiter zu den Dateien", "On to the files")}
           </button>
         </form>
-      ) : (
+      ) : phase === "loading" && asks ? null : (
+        // Until the tab was asked for an earlier visit, neither step flashes.
         <>
           <div className={`collect-drop${over ? " is-over" : ""}`} aria-busy={phase === "loading"} {...drops}>
             <UploadSimple size={28} aria-hidden />
