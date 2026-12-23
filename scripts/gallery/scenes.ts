@@ -7738,7 +7738,7 @@ const mobileScenes: Scene[] = [
     path: "#home",
     devices: ["phone"],
     // The drawer slides and the page dims with the tap (#1314).
-    covers: ["components/mobile-tab-bar.tsx", "components/drawer-swipe.ts", "app/drawer-swipe.css", "app/sidebar.css"],
+    covers: ["components/mobile-tab-bar.tsx", "components/phone-new-action.ts", "components/drawer-swipe.ts", "app/drawer-swipe.css", "app/sidebar.css"],
     steps: async (page) => {
       await openDrawer(page);
     },
@@ -7914,7 +7914,7 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
-      await button(page, "Quick add").click();
+      await page.locator(".mobile-tab-bar").getByRole("button", { name: "New record", exact: true }).click();
       await waitDialog(page, "New record");
       await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
     },
@@ -7926,7 +7926,7 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     steps: async (page, ctx) => {
       await phoneDatabase(page, ctx);
-      await button(page, "Quick add").click();
+      await page.locator(".mobile-tab-bar").getByRole("button", { name: "New record", exact: true }).click();
       await waitDialog(page, "New record");
       await dialog(page, "New record").getByLabel("Name", { exact: true }).fill("Book the venue");
       await dialog(page, "New record").getByRole("button", { name: /^Due/ }).click();
