@@ -75,6 +75,26 @@ Die KI liefert eine kurze **Zusammenfassung**, die **Kernpunkte** und die **offe
 
 Lange Seiten werden abschnittsweise gelesen: Jeder Teil wird zusammengefasst, dann werden die Teile zusammengeführt (bei lokaler KI in kleineren Teilen). Sehr lange Inhalte werden nach zwölf Teilen abgeschnitten; die Leiste weist darauf hin. Einträge, die du nicht sehen darfst oder die für die KI gesperrt sind, bleiben außen vor.
 
+## KI für Bilder {since=0.16.1}
+
+Die KI liest ein Bild und gibt dir seinen Text oder macht damit, was du verlangst, etwa „Zeichne diese Skizze als Diagramm nach“. Dafür braucht es ein Modell, das Bilder versteht; fehlt es, sagt Flowplan das.
+
+| Wo | So öffnest du es | Wohin das Ergebnis kommt |
+| --- | --- | --- |
+| Bild im Dokument | **…** am Bild → **Mit KI auswerten …** | unter das Bild |
+| [Notizbuch](/notebook-tools#handschrift-in-text-umwandeln) oder Zeichenblock | mit dem Lasso auswählen → **Mit KI auswerten** | neben die Auswahl; beim Zeichenblock auch unter die Zeichnung |
+| [Whiteboard](/whiteboard-collaboration#ki-auf-dem-whiteboard) | Elemente auswählen → **Mit KI auswerten** | neben die Auswahl |
+
+1. Wähle **Text erkennen** oder **Eigene Anweisung** und schreib, was die KI tun soll.
+2. Die Antwort erscheint im Dialog. Prüfe und berichtige sie dort.
+3. Erst der Knopf zum Einfügen bringt sie auf die Seite – ein ++⌘ Z++ nimmt sie zurück. **Kopieren** lässt die Seite, wie sie ist.
+
+Verlangst du ein Diagramm, bekommst du [Mermaid](/documents)-Quelltext mit Vorschau: in Dokumenten ein Diagrammblock, auf Notizbuchblättern ein Bild, auf Whiteboards bearbeitbare Formen. Lässt sich das Diagramm nicht zeichnen, nennt der Dialog den Grund; berichtige den Quelltext oder wähle **Erneut versuchen**. draw.io-Dateien entstehen nicht.
+
+- Nur für Personen, die die Seite bearbeiten dürfen – nicht auf gesperrten Seiten, in Journalen mit PIN, in Ende-zu-Ende-verschlüsselten Bereichen und auf Seiten, die für die KI gesperrt sind. Jede Frage zählt zu deinem [KI-Kontingent](/ai-quotas).
+- Dein Browser schickt das Bild so, wie du es siehst (zugeschnitten, verkleinert, ohne die Ortsdaten des Fotos). Ein Bild von einer anderen Webseite musst du zuerst hochladen, wenn diese das Lesen nicht erlaubt.
+- Die Administration und jede Person können **KI für Bilder** unter **Einstellungen → KI** ausschalten. Solange es nie gesetzt wurde, folgt es **Handschrift in Text**.
+
 ### Wohin die Daten gehen
 
 Jedes KI-Fenster nennt unten den Anbieter, etwa „Ollama · llama3.1 · lokal“ oder „… · Daten gehen an api.openai.com“. Bei lokaler KI bleibt der Text auf deinem Server; sonst gehen der markierte Text, deine Anweisung und – bei **Seite als Kontext** und Zusammenfassungen – der Seiteninhalt an diesen Anbieter. Flowplan lädt Seiten- und Datenbankinhalte selbst auf dem Server und prüft vorher, ob die KI sie lesen darf.

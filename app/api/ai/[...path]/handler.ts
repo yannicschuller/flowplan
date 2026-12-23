@@ -51,6 +51,7 @@ import { aiDraftWorkflow } from "@/lib/workflows/ai-builder";
 import { proposeDashboard } from "@/lib/ai/dashboard-builder";
 import { aiFlowlet } from "@/lib/ai/flowlet-builder";
 import { HANDWRITING_BODY_LIMIT, recognizeHandwriting } from "@/lib/ai/handwriting";
+import { askPicture, PICTURE_BODY_LIMIT } from "@/lib/ai/picture";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -311,6 +312,9 @@ async function handlePOST(req: Request, { params }: { params: Promise<{ path: st
     // Handwriting of a lasso selection → text (lib/ai/handwriting.ts).
     if (path.length === 1 && path[0] === "handwriting")
       return NextResponse.json(await recognizeHandwriting(user, await body(req, HANDWRITING_BODY_LIMIT), req.signal), noStore);
+    // An image, a lasso or whiteboard selection → its text or the answer to
+    // a free prompt (#1536, lib/ai/picture.ts).
+    if (path.length === 1 && path[0] === "picture") return NextResponse.json(await askPicture(user, await body(req, PICTURE_BODY_LIMIT), req.signal), noStore);
     // The workflow AI builder (lib/workflows/ai-builder.ts): a sentence → a draft graph to review.
     if (path.length === 2 && path[0] === "workflow" && path[1] === "draft") return NextResponse.json(await aiDraftWorkflow(user, await body(req, 20_000), req.signal), noStore);
     // "Mit KI erstellen" on dashboards (#1277, lib/ai/dashboard-builder.ts):

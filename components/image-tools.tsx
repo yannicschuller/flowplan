@@ -5,7 +5,8 @@
 // screen (expand, #1046), "Markieren" (#404: visible, as it is how a pen writes on a
 // worksheet; also double click and in "…") and "…" with alignment, marking up, copying the image or a link to
 // it, the masks of a flashcard (image occlusion, in records' documents), and
-// deleting. It replaces the "Add caption" button under the image
+// deleting, and
+// "Mit KI auswerten" (#1536, components/ai-picture-document.tsx). It replaces the "Add caption" button under the image
 // (#241) and the image buttons of the formatting toolbar, so they stay
 // reachable with the toolbar hidden (#235). The resize handles stay.
 import { useEffect, useReducer, useRef, useState } from "react";
@@ -27,6 +28,7 @@ import {
   LinkSimple,
   PencilSimpleLine,
   SelectionBackground,
+  Sparkle,
   TextAa,
   TextAlignCenter,
   TextAlignLeft,
@@ -112,6 +114,7 @@ export function ImageTools({
   onCopyLink,
   onOcclusion,
   occlusionOffered,
+  onAi,
   comments = true,
 }: {
   editor: Editor;
@@ -125,6 +128,8 @@ export function ImageTools({
   // Flashcards: the image occlusion masks (where offered).
   onOcclusion?: (pos: number) => void;
   occlusionOffered?: (pos: number) => boolean;
+  // "Mit KI auswerten" (#1536): where pictures may go to the AI.
+  onAi?: (pos: number) => void;
 }) {
   const t = useT();
   const layer = useRef<HTMLDivElement>(null);
@@ -249,6 +254,19 @@ export function ImageTools({
         onAnnotate(pos);
       },
     },
+    ...(onAi
+      ? [
+          {
+            icon: <Sparkle />,
+            label: t("Mit KI auswerten …", "Use AI on this …"),
+            run: () => {
+              // The dialog takes over (as for "Bild markieren").
+              annotating.current = true;
+              onAi(pos);
+            },
+          },
+        ]
+      : []),
     ...(onOcclusion && occlusionOffered?.(pos)
       ? [{ icon: <SelectionBackground />, label: t("Bildverdeckung bearbeiten (Lernkarten)", "Edit image occlusion (flashcards)"), run: () => onOcclusion(pos) }]
       : []),
