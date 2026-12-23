@@ -3,10 +3,11 @@
 import { extraAppearances } from "./appearances";
 import { extraDatabases } from "./databases";
 import { extraDocuments } from "./documents";
+import { extraFlowlets } from "./flowlets";
 import { extraLinkRules } from "./link-rules";
 import type { ExtraItem } from "./types";
 import { extraWhiteboards } from "./whiteboards";
 import { extraWorkflows } from "./workflows";
 
 export type { ExtraItem } from "./types";
-export const extraOfficial: ExtraItem[] = [...extraDocuments, ...extraDatabases, ...extraWhiteboards, ...extraWorkflows, ...extraAppearances, ...extraLinkRules];
+export const extraOfficial: ExtraItem[] = [...extraDocuments, ...extraDatabases, ...extraWhiteboards, ...extraWorkflows, ...extraAppearances, ...extraLinkRules, ...extraFlowlets];

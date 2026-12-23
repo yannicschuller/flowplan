@@ -1,0 +1,24 @@
+{
+  "manifestVersion": 2,
+  "name": "Budget overview",
+  "version": "1.0.0",
+  "description": "Plan und Ist je Kategorie, Summen und Überschreitungen aus einer Datenbank. / Planned and actual per category, totals and overruns from a database.",
+  "entry": "index.html",
+  "blocks": [
+    { "type": "budget", "label": "Budgetübersicht", "icon": "💶", "description": "Plan und Ist je Kategorie vergleichen", "dataSources": ["budget"], "surfaces": ["page", "home", "dashboard", "database"] }
+  ],
+  "dataSources": {
+    "budget": {
+      "name": "Budget",
+      "description": "Zum Beispiel die Vorlage „Budgetplanung“ / for example the template “Budget planning”",
+      "properties": {
+        "title": { "name": "Posten", "type": "text" },
+        "category": { "name": "Kategorie", "type": "select", "required": true },
+        "plan": { "name": "Plan", "type": "number", "required": true },
+        "actual": { "name": "Ist", "type": "number", "required": true }
+      }
+    }
+  },
+  "grants": ["records.read", "records.subscribe"],
+  "size": { "height": 320, "maxHeight": 1600 }
+}

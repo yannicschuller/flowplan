@@ -45,6 +45,7 @@
     "regen:docs": "node scripts/docs-reference.mjs && node scripts/help-docs.mjs",
     "move": "node scripts/move.mjs",
     "marketplace-official": "node --import tsx scripts/marketplace-official.mjs",
+    "official-flowlets": "node --import tsx scripts/official-flowlets.mjs",
     "shortcut-cards": "node --import tsx scripts/shortcut-cards.mjs"
   },
   "engines": {

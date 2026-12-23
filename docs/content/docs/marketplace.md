@@ -130,6 +130,21 @@ Flowplan lehnt ab:
 >
 > Nimmt der Marketplace ein Flowlet zurück, gibt er es nicht mehr heraus; installierte Kopien bleiben, denn Flowplan fragt dort nicht nach. **Sperren** unter **Einstellungen → Instanz → Erweiterungen & Domains → Flowlets** schaltet es in allen Arbeitsbereichen ab und verhindert, dass es neu installiert wird.
 
+### Offizielle Flowlets
+
+Sechs Flowlets gibt es von Flowplan selbst. Du findest sie im Marketplace mit dem Filter **Nur offizielle**; keines greift aufs Netzwerk zu.
+
+| Flowlet | Wofür | Woher die Daten kommen |
+|---|---|---|
+| Entscheidungsmatrix | Optionen nach gewichteten Kriterien bewerten, mit Rangliste | steht im Block |
+| Retro-Board | Karten in Spalten sammeln und darüber abstimmen | steht im Block |
+| Gewohnheiten | Tag für Tag abhaken, mit Wochenziel und Serie | steht im Block |
+| Eisenhower-Matrix | offene Aufgaben nach wichtig und dringend; Verschieben ändert Priorität und Fälligkeit | Datenbank, passend zur Vorlage **Aufgabenliste** |
+| Budgetübersicht | Plan und Ist je Kategorie | Datenbank, passend zur Vorlage **Budgetplanung** |
+| Abwesenheitsplaner | wer in welchem Monat weg ist | Datenbank mit **Person**, **Von**, **Bis** und **Art** |
+
+Heißen die Eigenschaften deiner Datenbank wie in der Vorlage, ordnet Flowplan sie beim Verknüpfen selbst zu. Sonst wählst du sie unter **Datenquellen**.
+
 ## Datenschutz
 
 - **Deine Instanz verbindet sich nie mit dem Marketplace.** Die Übergabe läuft in deinem Browser zwischen den beiden Fenstern; Flowplan schickt nur an die eingestellte Marketplace-Adresse und nimmt nur von dort etwas an.

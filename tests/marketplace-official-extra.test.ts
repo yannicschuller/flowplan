@@ -4,7 +4,8 @@
 // through its kind's own import, workflows check without errors once their
 // gaps are filled, looks keep the contrast in light and dark, link rules
 // are valid and link what they promise, slugs are unique, every category
-// ends up with 10–20 official templates, and no client code imports the
+// ends up with 10–20 official templates (the Flowlets themselves:
+// tests/official-flowlets.test.ts), and no client code imports the
 // module (it would ship with the app).
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -59,9 +60,9 @@ test("every category ends up with 10–20 official templates; slugs are unique a
   // The marketplace takes the file name as the slug: a-z, 0-9 and -, at most 60.
   for (const p of all1) assert.match(p.file, /^[a-z0-9][a-z0-9-]{0,59}\.flowplan-template$/, p.file);
   for (const x of extraOfficial) assert.match(x.id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, `${x.id}: kebab case`);
-  for (const p of extras) assert.match(p.file, /^(document|database|whiteboard|workflow|appearance|link-rules)-[a-z0-9-]+\.flowplan-template$/, p.file);
+  for (const p of extras) assert.match(p.file, /^(document|database|whiteboard|workflow|appearance|link-rules|flowlet)-[a-z0-9-]+\.flowplan-template$/, p.file);
   // Every kind has official templates now, appearance and link rules included.
-  assert.deepEqual([...new Set(all1.map((p) => p.kind))].sort(), ["appearance", "database", "document", "link-rules", "whiteboard", "workflow"]);
+  assert.deepEqual([...new Set(all1.map((p) => p.kind))].sort(), ["appearance", "database", "document", "flowlet", "link-rules", "whiteboard", "workflow"]);
 });
 
 test("the manifests: both languages, CC0, a description, a fitting language", async () => {

@@ -6,6 +6,7 @@
 // "failed to import" from the template list).
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,17 +16,39 @@ const { owner, wid, space, act } = await import("./helpers/workflow-setup");
 const { one } = await import("../lib/db");
 const pkgs = await import("../lib/marketplace-package");
 const { officialPackages } = await import("../lib/marketplace-official");
+const { readBundle } = await import("../lib/flowlet-bundle");
+const { signedMessage } = await import("../lib/flowlet-signature");
+const { readZip, writeZip } = await import("../lib/archive");
 const { importTemplate } = await import("../lib/template-exchange");
 
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
 const packages = await officialPackages(version);
 const pageKinds = packages.filter((p) => p.kind === "document" || p.kind === "database");
 
+// The marketplace signs a Flowlet when it publishes it; without that the
+// server refuses it. Here with a key made for this run.
+const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+const der = publicKey.export({ type: "spki", format: "der" });
+process.env.FLOWPLAN_MARKETPLACE_KEYS = der.toString("base64");
+async function published(p: (typeof packages)[number]) {
+  if (p.kind !== "flowlet") return p.bytes;
+  const files = await readZip(p.bytes, { foreign: true });
+  const manifest = JSON.parse(files.get("template.json")!.toString("utf8"));
+  const { hash } = await readBundle(files.get("payload/flowlet.zip")!);
+  const slug = p.file.replace(".flowplan-template", "");
+  const signature = sign(null, signedMessage({ slug, version: 1, hash, publisher: "flowplan" }), privateKey).toString("base64");
+  manifest.author = { name: "Flowplan", handle: "flowplan" };
+  manifest.marketplace = { id: slug, slug, version: 1, url: `https://marketplace.flowplan.org/t/${slug}`, flowlet: { hash, key: createHash("sha256").update(der).digest("hex").slice(0, 16), signature } };
+  files.set("template.json", Buffer.from(JSON.stringify(manifest)));
+  return await writeZip(files);
+}
+
 test("every official package imports through the marketplace import", async () => {
   assert.ok(packages.length >= 100, `${packages.length} packages`);
   assert.ok(packages.some((p) => p.file === "database-recipe-collection.flowplan-template"));
   for (const p of packages) {
-    const parsed = await pkgs.readPackage(p.bytes);
+    if (p.kind === "flowlet") await assert.rejects(pkgs.importPackage(owner, await pkgs.readPackage(p.bytes), { workspaceId: wid, spaceId: space }), { status: 403 }, `${p.file}: unsigned`);
+    const parsed = await pkgs.readPackage(await published(p));
     const result = await pkgs.importPackage(owner, parsed, { workspaceId: wid, spaceId: space });
     assert.equal(result.kind, p.kind, p.file);
     if (p.kind === "document" || p.kind === "database") {
@@ -34,6 +57,7 @@ test("every official package imports through the marketplace import", async () =
       if (p.kind === "database") assert.ok(await one("SELECT 1 FROM databases WHERE page_id=?", page), `${p.file}: a database`);
     } else if (p.kind === "whiteboard") assert.ok(result.templateId, p.file);
     else if (p.kind === "workflow") assert.ok(result.pageId, p.file);
+    else if (p.kind === "flowlet") assert.ok(result.flowletId, p.file);
   }
 });
 

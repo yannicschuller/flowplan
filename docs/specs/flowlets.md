@@ -310,6 +310,9 @@ version, not load it: only `plugins.active_version` loads.**
 - An update is offered, never installed by itself: it adds a version that a
   person activates; wider grants need an approval. Installing needs the right
   to create Flowlets, an update the right to manage that one.
+- Official Flowlets: plain files in `official-flowlets/<id>/`, with what they
+  share in `_shared/`. `npm run marketplace-official -- <seed folder> --only
+  flowlet` packs them; the marketplace signs them when it starts.
 - Blocking a marketplace Flowlet blocks its slug on the whole instance and
   refuses later installs, also after it was removed. A package withdrawn in the
   marketplace is no longer handed out; what is installed stays (the server

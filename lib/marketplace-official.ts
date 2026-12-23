@@ -23,8 +23,8 @@
 //
 // Next to them the templates that exist only in the marketplace
 // (lib/marketplace-official-extra/: documents, databases, whiteboards,
-// workflows, workspace looks and link rules) – kept out of the built-in
-// catalog so the app does not ship them.
+// workflows, workspace looks, link rules and Flowlets) – kept out of the
+// built-in catalog so the app does not ship them.
 import { createHash } from "node:crypto";
 import { ZipFile } from "yazl";
 import { templateCatalog, resolveCatalogDates, type CatalogTemplate } from "./template-catalog";
@@ -36,11 +36,12 @@ import { GRAPH_FORMAT, GRAPH_VERSION } from "./workflows/graph";
 import { TEMPLATE_FORMAT } from "./template-exchange";
 import { BOARD_TEMPLATE_FORMAT, cleanTemplateItems, portableTemplateItems } from "./whiteboard-user-templates";
 import { LINK_RULES_FORMAT, LOOK_FORMAT, MARKETPLACE_FORMAT, type MarketplaceKind } from "./marketplace-package";
-import { packageMinVersion } from "./marketplace-config";
+import { FLOWLET_SINCE, packageMinVersion } from "./marketplace-config";
 import { workflowMeta, workflowMetaBytes, WORKFLOW_META_PATH } from "./marketplace-workflow-meta";
 import { STUDY_META_PATH, studyMetaBytes, templateStudyMeta } from "./marketplace-study-meta";
 import { templateCategoryLabels, type TemplateCategory } from "./template-categories";
 import { extraOfficial, type ExtraItem } from "./marketplace-official-extra";
+import { flowletFiles, flowletPreviews } from "./marketplace-official-extra/flowlets";
 
 const MTIME = new Date(Date.UTC(2026, 0, 1));
 // The tag of flashcard decks in the marketplace.
@@ -82,6 +83,8 @@ type Meta = {
   language?: "de" | "multi";
   category: Exclude<TemplateCategory, "">;
   tags: string[];
+  // Default: the version the packages are made with.
+  minVersion?: string;
   payload: string;
   entries: [string, Buffer][];
 };
@@ -107,7 +110,7 @@ async function envelope(m: Meta, version: string, previews: Map<string, Buffer>)
     description: { de: descriptionDe, en: descriptionEn },
     category: m.category,
     tags: [...new Set(m.tags)].slice(0, 10).map((t) => t.slice(0, 32)),
-    minVersion: packageMinVersion(version),
+    minVersion: m.minVersion ?? packageMinVersion(version),
     language,
     payload: m.payload,
     license: "CC0-1.0",
@@ -160,6 +163,8 @@ const kindTag: Record<MarketplaceKind, string> = {
 async function extraEntries(x: ExtraItem): Promise<{ payload: string; entries: [string, Buffer][] }> {
   const key = `${x.kind}-${x.id}`;
   switch (x.kind) {
+    case "flowlet":
+      return { payload: "payload/flowlet.zip", entries: [["payload/flowlet.zip", await stableZip(flowletFiles(x.id))], ...flowletPreviews(x.id)] };
     case "document":
     case "database": {
       const t: CatalogTemplate =
@@ -288,6 +293,9 @@ export async function officialPackages(version: string, previews: Map<string, Bu
           language: x.language ?? "de",
           category: x.category,
           tags: ["Flowplan", deLabels[x.category], kindTag[x.kind], ...x.tags],
+          // Fixed: a new number with every release would be an update to
+          // install in every workspace, for the same files.
+          ...(x.kind === "flowlet" ? { minVersion: FLOWLET_SINCE } : {}),
           payload,
           entries,
         },

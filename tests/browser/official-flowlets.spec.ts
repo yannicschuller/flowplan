@@ -1,0 +1,184 @@
+import { test, expect, type Page } from "@playwright/test";
+import { randomUUID, randomBytes, createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+import { ZipFile } from "yazl";
+
+// The official Flowlets (official-flowlets/) in the real frame of a page:
+// each starts without an error under the frame's sandbox and policy, those
+// with a database show its records, those with a state of their own keep it.
+const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const command = async (page: Page, data: Record<string, unknown>) => {
+  const response = await page.request.post("/api/command", { headers: { origin }, data });
+  expect(response.ok(), `${data.action}: ${await response.text()}`).toBe(true);
+  return await response.json();
+};
+function account() {
+  const db = new DatabaseSync(join(process.env.FLOWPLAN_DATA_DIR!, "flowplan.sqlite"));
+  db.exec("PRAGMA busy_timeout=5000;");
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  try {
+    db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at,email_verified) VALUES(?,?,?,?,?,1)").run(uid, `official-flowlets:${uid}`, "Flo Official", `${uid}@example.test`, Date.now());
+    db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 900_000);
+  } finally {
+    db.close();
+  }
+  return token;
+}
+const zipOf = (files: [string, Buffer][]): Promise<Buffer> => {
+  const zip = new ZipFile();
+  for (const [name, bytes] of files) zip.addBuffer(bytes, name);
+  zip.end();
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    zip.outputStream.on("data", (chunk: Buffer) => chunks.push(chunk));
+    zip.outputStream.on("error", reject);
+    zip.outputStream.on("end", () => resolve(Buffer.concat(chunks)));
+  });
+};
+type Field = { id: string; name: string; type: string; options?: string[] };
+
+async function setup(page: Page) {
+  await page.context().addCookies([{ name: "flowplan_session", value: account(), url: origin, httpOnly: true, sameSite: "Lax" }]);
+  const workspaceId = (await command(page, { action: "workspace.create", name: `Official ${Date.now()}` })).id as string;
+  const spaceId = (await (await page.request.get(`/api/bootstrap?workspace=${workspaceId}`)).json()).spaces[0].id as string;
+  const create = async (title: string, kind: string) => (await command(page, { action: "page.create", workspaceId, spaceId, title, kind })).id as string;
+  const database = async (title: string, fields: Field[], rows: Record<string, unknown>[]) => {
+    const id = await create(title, "database");
+    const { database: made } = await (await page.request.get(`/api/pages/${id}`)).json();
+    await command(page, { action: "database.update", pageId: id, version: made.version, fields, views: made.views });
+    for (const cells of rows) await command(page, { action: "row.create", pageId: id, cells });
+    return id;
+  };
+  // The Flowlet in a page of its own, approved, bound to its database.
+  const open = async (id: string, bindings: Record<string, unknown> = {}) => {
+    const { flowletFiles } = await import("../../lib/marketplace-official-extra/flowlets");
+    const { htmlState } = await import("../../lib/document-server");
+    const response = await page.request.post("/api/flowlets", { headers: { origin }, multipart: { workspaceId, file: { name: `${id}.zip`, mimeType: "application/zip", buffer: await zipOf(flowletFiles(id)) } } });
+    expect(response.ok(), await response.text()).toBe(true);
+    const { id: pluginId, hash } = (await response.json()) as { id: string; hash: string };
+    const doc = await create(`Page ${id}`, "document");
+    await command(page, { action: "flowlet.approve", pluginId, hash, pageId: doc });
+    const { generation } = await (await page.request.get(`/api/pages/${doc}`)).json();
+    const attribute = JSON.stringify(bindings).replace(/"/g, "&quot;");
+    const html = `<p>Oben</p><div data-plugin="${pluginId}" data-plugin-type="${id}" data-plugin-label="${id}" data-plugin-data="null" data-plugin-bindings="${attribute}" class="plugin-block">${id}</div><p>Unten</p>`;
+    await command(page, { action: "document.sync", pageId: doc, generation, update: Buffer.from(htmlState(html)).toString("base64") });
+    await page.goto(`/#page=${doc}`);
+    await expect(page.locator(".document-editor iframe.plugin-block-frame")).toHaveAttribute("sandbox", "allow-scripts", { timeout: 30_000 });
+    return page.frameLocator(".document-editor .flowlet-block iframe.plugin-block-frame").locator("#app");
+  };
+  return { database, open };
+}
+
+let errors: string[] = [];
+test.beforeEach(({ page }) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
+  test.setTimeout(150_000);
+  errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+});
+test.afterEach(async ({ page }, info) => {
+  if (info.status === "passed") await page.screenshot({ path: info.outputPath("flowlet.png") });
+  expect(errors).toEqual([]);
+});
+const SLOW = { timeout: 30_000 };
+
+test("Eisenhower matrix: a task of high priority without a near due date is to be scheduled", async ({ page }) => {
+  const { database, open } = await setup(page);
+  const tasks = await database(
+    "Aufgabenliste",
+    [
+      { id: "title", name: "Aufgabe", type: "text" },
+      { id: "priority", name: "Priorität", type: "select", options: ["Hoch", "Mittel", "Niedrig"] },
+      { id: "due", name: "Fällig am", type: "date" },
+    ],
+    [
+      { title: "Angebot schreiben", priority: "Hoch", due: "2020-01-02" },
+      { title: "Strategie planen", priority: "Hoch", due: "2090-01-02" },
+    ],
+  );
+  const app = await open("eisenhower", { tasks: { database: tasks, properties: { title: "title", priority: "priority", due: "due" } } });
+  await expect(app.locator("section.quadrant.do")).toContainText("Angebot schreiben", SLOW);
+  await expect(app.locator("section.quadrant.plan")).toContainText("Strategie planen");
+});
+
+test("Budget overview: planned, spent and left", async ({ page }) => {
+  const { database, open } = await setup(page);
+  const budget = await database(
+    "Budget",
+    [
+      { id: "title", name: "Posten", type: "text" },
+      { id: "category", name: "Kategorie", type: "select", options: ["Software", "Reisen"] },
+      { id: "plan", name: "Plan", type: "number" },
+      { id: "actual", name: "Ist", type: "number" },
+    ],
+    [
+      { title: "Lizenzen", category: "Software", plan: 500, actual: 400 },
+      { title: "Konferenz", category: "Reisen", plan: 300, actual: 350 },
+    ],
+  );
+  const app = await open("budget", { budget: { database: budget, properties: { title: "title", category: "category", plan: "plan", actual: "actual" } } });
+  await expect(app.getByText("Geplant", { exact: true }).first()).toBeVisible(SLOW);
+  await expect(app.getByText("Software").first()).toBeVisible(SLOW);
+  await expect(app).toContainText("800");
+});
+
+test("Absence planner: a long absence is there today", async ({ page }) => {
+  const { database, open } = await setup(page);
+  const absences = await database(
+    "Abwesenheiten",
+    [
+      { id: "title", name: "Name", type: "text" },
+      { id: "start", name: "Von", type: "date" },
+      { id: "end", name: "Bis", type: "date" },
+      { id: "type", name: "Art", type: "select", options: ["Urlaub", "Elternzeit"] },
+    ],
+    [{ title: "Mara", start: "2020-01-01", end: "2090-01-01", type: "Elternzeit" }],
+  );
+  const app = await open("absences", { absences: { database: absences, properties: { title: "title", start: "start", end: "end", type: "type" } } });
+  await expect(app.getByText("Mara").first()).toBeVisible(SLOW);
+  await expect(app).toContainText("Heute abwesend: ");
+});
+
+test("Habit tracker: a new habit stays after loading the page again", async ({ page }) => {
+  const { open } = await setup(page);
+  const app = await open("habits");
+  await expect(app.getByText("Was möchtest du regelmäßig tun?")).toBeVisible(SLOW);
+  const name = app.getByRole("textbox").first();
+  await name.fill("Spazieren");
+  await name.press("Enter");
+  await expect(app.getByText("Noch keine Serie").first()).toBeVisible();
+  await expect(page.getByText("Gespeichert").first()).toBeAttached(SLOW);
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await expect(app.getByText("Noch keine Serie").first()).toBeVisible(SLOW);
+});
+
+test("Retro board: columns, a card and a vote", async ({ page }) => {
+  const { open } = await setup(page);
+  const app = await open("retro-board");
+  await app.getByRole("button", { name: "Lief gut · Lief nicht gut · Maßnahmen" }).click(SLOW);
+  await expect(app.locator("section.column")).toHaveCount(3);
+  const first = app.locator("section.column").first();
+  await expect(first).toContainText("Noch keine Karten.");
+  await first.getByRole("textbox", { name: "Neue Karte" }).fill("Gutes Release");
+  await first.getByRole("textbox", { name: "Neue Karte" }).press("Enter");
+  await expect(first.locator("li.card")).toContainText("Gutes Release");
+  await first.locator("button.vote").click();
+  await expect(first.locator("button.vote")).toHaveAttribute("aria-pressed", "true");
+  await expect(app).toContainText("Noch 4 von 5 Stimmen");
+});
+
+test("Decision matrix: a winner once every option is rated", async ({ page }) => {
+  const { open } = await setup(page);
+  const app = await open("decision-matrix");
+  await app.getByRole("button", { name: "Mit einem Gerüst starten" }).click(SLOW);
+  await expect(app).toContainText("8 Bewertungen fehlen noch.");
+  for (const criterion of ["Kosten", "Nutzen", "Aufwand", "Risiko"]) {
+    await app.getByLabel(`„Option A“ bei „${criterion}“`).selectOption("5");
+    await app.getByLabel(`„Option B“ bei „${criterion}“`).selectOption("2");
+  }
+  await expect(app.locator("li.winner")).toContainText("Option A");
+  await expect(app).toContainText("Option A gewinnt mit 60 Prozentpunkten Vorsprung vor Option B.");
+});
