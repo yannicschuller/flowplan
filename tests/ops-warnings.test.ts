@@ -103,7 +103,10 @@ test("a course: start, critical, reminder, all-clear – each once, for every ad
   assert.equal(received.length, 1);
   assert.deepEqual([received[0].event, received[0].trigger, received[0].state, received[0].level], ["ops.server_warning", "memory", "start", "warning"]);
   // Nothing personal, no host name with a single instance.
-  assert.doesNotMatch(JSON.stringify([list[0], received[0]]), /ada|ben|@|"host"/i);
+  // Without the random ids: one of them can spell "ada".
+  const said = JSON.stringify([list[0], received[0]]);
+  for (const person of [ada, ben]) assert.ok(!JSON.stringify(received[0]).includes(person.id));
+  assert.doesNotMatch(said.replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, ""), /ada|ben|@|"host"/i);
   assert.deepEqual(await w.checkWarnings(at(5)), []);
 
   await fill(5, 10, { share: 0.97 });
