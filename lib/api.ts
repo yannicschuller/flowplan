@@ -107,6 +107,7 @@ import { sprintCommand } from "./sprints";
 import { saveStudySettings, studyCommand, studyOptimize } from "./study";
 import { chatCommand, isChatAction, UNAUDITED_CHAT_ACTIONS } from "./chat";
 import { MAILING_ACTIONS, isSchedulingAction, schedulingCommand } from "./scheduling/commands";
+import { appointmentsCommand } from "./appointments/manage";
 import { clearHtmlScripts, htmlScriptsHash, setHtmlScripts } from "./html-scripts-trust";
 import { gitSetup } from "./git-integration";
 import { gitAccessCommand } from "./git-backlinks";
@@ -6019,6 +6020,13 @@ async function runCommand(
         if (!isSchedulingAction(action)) throw new HttpError(400, "Unbekannte Aktion.");
         result = await schedulingCommand(user, action, b);
         if (MAILING_ACTIONS.includes(action)) afterCommit.push(() => void dispatchMail());
+        break;
+      // Booking pages (#1655, lib/appointments/): one's own page and types.
+      case "appointments.page":
+      case "appointments.create":
+      case "appointments.update":
+      case "appointments.delete":
+        result = await appointmentsCommand(user, action, b);
         break;
       default:
         throw new HttpError(400, "Unbekannte Aktion.");

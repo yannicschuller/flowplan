@@ -90,6 +90,7 @@ import * as issueSync from "../issue-sync/handler";
 import * as maintenance from "../maintenance/handler";
 import * as markdownExport from "../markdown-export/handler";
 import * as mcp from "../mcp/handler";
+import * as bookPath from "../book/[...path]/handler";
 import * as meetPath from "../meet/[...path]/handler";
 import * as meetingsPath from "../meetings/[[...path]]/handler";
 import * as messengers from "../messengers/handler";
@@ -220,6 +221,7 @@ const routes = apiRoutes([
   ["markdown-export", markdownExport],
   ["mcp", mcp],
   ["me/[action]", meAction],
+  ["book/[...path]", bookPath],
   ["meet/[...path]", meetPath],
   ["meetings/[[...path]]", meetingsPath],
   ["messengers", messengers],

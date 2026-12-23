@@ -160,6 +160,10 @@ const BLOCK_DETAILS: Record<BlockId, Pick<FeatureBlock, "icon" | "description" |
     icon: "UserCirclePlus",
     description: { de: "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings oder in einen laufenden Anruf.", en: "People without an account join a meeting's call or a running call through a link and a waiting room." },
   },
+  appointments: {
+    icon: "CalendarPlus",
+    description: { de: "Eigene Buchungsseiten: Andere wählen eine freie Zeit in deinem Kalender, ohne Konto und ohne Mails hin und her.", en: "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth." },
+  },
   mail: {
     icon: "EnvelopeSimple",
     description: {

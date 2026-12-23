@@ -138,13 +138,15 @@ async function layout(
   paragraphs: string[],
   action?: { label: string; url: string },
   locale: Locale = contentLocale(),
-  customer = false,
+  customer: boolean | "booking" = false,
 ) {
   // In the reader's language (fr, ru and zh from the catalogues); the
   // address goes in afterwards so the text is the same for every instance.
   const tr = translate(locale);
   const footer = (
-    customer
+    customer === "booking"
+      ? tr("Diese E-Mail kommt von {url}, weil dort mit deiner Adresse ein Termin gebucht wurde.", "This e-mail comes from {url} because an appointment was booked there with your address.")
+      : customer
       ? tr(
           "Diese E-Mail kommt von {url}, weil du dort über ein Formular eine Anfrage gestellt hast.",
           "This e-mail comes from {url} because you sent a request there through a form.",

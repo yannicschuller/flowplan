@@ -49,6 +49,7 @@ export const MODULE_OFF_TEXT: Record<FeatureModule, string> = {
   chat: "Der Chat ist auf dieser Instanz ausgeschaltet.",
   scheduling: "Meetings sind auf dieser Instanz ausgeschaltet.",
   guestlinks: "Gastlinks sind auf dieser Instanz ausgeschaltet.",
+  appointments: "Die Terminbuchung ist auf dieser Instanz ausgeschaltet.",
   calls: "Anrufe sind auf dieser Instanz ausgeschaltet.",
   mail: "Der Mail-Client ist auf dieser Instanz ausgeschaltet.",
 };
@@ -86,6 +87,8 @@ const COMMAND_PREFIXES: [string, FeatureModule][] = [
   // Scheduled meetings (#953, lib/scheduling/): every command; guest links
   // have their own switch, checked where they are made.
   ["scheduling.", "scheduling"],
+  // Booking pages (#1655, lib/appointments/manage.ts).
+  ["appointments.", "appointments"],
 ];
 const COMMANDS: Record<string, FeatureModule> = {
   "whiteboard.sync": "whiteboards",
