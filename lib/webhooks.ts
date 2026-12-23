@@ -17,7 +17,9 @@
 //
 // A webhook speaks for the person who set it up: it only receives what
 // they may read (pages, private spaces, private records); properties with
-// a read rule are never sent at all.
+// a read rule are never sent at all. Bookings (#1657) go only to webhooks of
+// somebody who may follow them (lib/appointments/follow.ts), so nobody else
+// can add these events to a webhook, or change one that has them.
 import { publicHiddenFieldIds, stripCells } from "./field-access";
 import { metadataOnly } from "./e2ee-server";
 import { createHmac, randomBytes } from "node:crypto";
@@ -63,9 +65,14 @@ export const webhookEvents = {
   "page.created": "Neue Seite",
   "comment.created": "Neuer Kommentar",
   mention: "Erwähnung",
+  "booking.created": "Termin gebucht",
+  "booking.moved": "Buchung verschoben",
+  "booking.cancelled": "Buchung abgesagt",
   "digest.due": "Tägliche Übersicht fälliger Einträge",
 } as const satisfies Record<(typeof noticeEvents)[number], string>;
 export type WebhookEvent = keyof typeof webhookEvents;
+export type BookingEvent = Extract<WebhookEvent, `booking.${string}`>;
+const isBookingEvent = (event: string) => event.startsWith("booking.");
 const eventIds = noticeEvents as unknown as [WebhookEvent, ...WebhookEvent[]];
 const allowPrivate = () => process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE === "true";
 
@@ -263,6 +270,8 @@ export async function updateWebhook(user: Identity, input: unknown) {
   await requireOwner(user, b.workspaceId);
   const hook = await one<HookRow>("SELECT * FROM webhooks WHERE id=? AND workspace_id=?", b.id, b.workspaceId);
   if (!hook) throw new HttpError(404, "Unbekannter Webhook.");
+  // It speaks for who set it up, also about bookings only they may see.
+  if (hook.created_by !== user.id && b.events.some(isBookingEvent)) throw new HttpError(403, "Buchungen bekommt nur ein Webhook, den du selbst angelegt hast.");
   await requireHookPage(user, b.workspaceId, b.pageId);
   const previous = openCredentials(hook);
   const merged = b.credentials === null ? {} : b.credentials ? { ...previous, ...b.credentials } : previous;
@@ -415,6 +424,22 @@ export async function emitWebhook(
       if (!notices.has(key)) notices.set(key, await buildNotice(event, data, actor, reader));
       return notices.get(key)!;
     });
+    queued++;
+  }
+  if (queued) queueMicrotask(() => void dispatchWebhooks());
+}
+
+// A booking (#1657), for every webhook of the workspace whose maker may
+// follow it: `dataFor` answers what they may know, null for nothing. Not for
+// webhooks of a single page: a booking belongs to none. Without a maker
+// (their account is gone) nobody is asked in their place.
+export async function emitBookingWebhook(workspaceId: string, event: BookingEvent, dataFor: (userId: string) => Promise<Record<string, unknown> | null>, notice: (data: Record<string, unknown>, config: HookConfig) => Notice) {
+  let queued = 0;
+  for (const hook of await all<{ id: string; workspace_id: string; events: string; format: string; config: string; created_by: string }>("SELECT id,workspace_id,events,format,config,created_by FROM webhooks WHERE workspace_id=? AND page_id IS NULL AND created_by IS NOT NULL", workspaceId)) {
+    if (!(JSON.parse(hook.events) as string[]).includes(event)) continue;
+    const data = (await hookReader(hook)) && (await dataFor(hook.created_by));
+    if (!data) continue;
+    await queueDelivery(hook, workspaceId, event, data, () => notice(data, parseConfig(hook.config)));
     queued++;
   }
   if (queued) queueMicrotask(() => void dispatchWebhooks());

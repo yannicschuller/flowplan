@@ -4,14 +4,17 @@
 // cancelled. Not when somebody else of the team takes it over: for the
 // visitor nothing changes, and the next event names who has it then.
 //
-// Who may follow a booking is who sees it in the interface: on somebody's own
-// page only that person, on a team's page whoever manages it. Asked when the
+// Who may follow a booking with a workflow: on somebody's own page only that
+// person, on a team's page whoever manages it. Asked when the
 // event is handled, not only when the workflow or webhook was set up. What is
 // queued in the booking's transaction (./events.ts) names the booking and its
 // times, never the visitor: their details are read when they are needed.
 import { all, inSavepoint, one } from "../db";
 import { fullMember } from "../scheduling/meetings";
+import { appUrl } from "../auth";
+import { formatDate, type HookConfig, type Notice } from "../notification-templates";
 import type { Identity } from "../types";
+import { emitBookingWebhook, type BookingEvent } from "../webhooks";
 import { emitWorkflowEvent } from "../workflows/events";
 import { moduleOffIn } from "../workspace-modules";
 import { readConfig } from "./config";
@@ -30,6 +33,12 @@ export async function mayFollow(who: Pick<Identity, "id">, b: Pick<Booking, "id"
   return (await hostsOf(b)).includes(who.id) && !!(await fullMember(who as Identity, b.workspace_id));
 }
 
+// In the interface, and so in the API and for a webhook, a member also sees
+// the team bookings they have themselves.
+export async function maySee(who: Pick<Identity, "id">, b: Parameters<typeof mayFollow>[1]): Promise<boolean> {
+  return ((await hostsOf(b)).includes(who.id) && !!(await fullMember(who as Identity, b.workspace_id))) || (await mayFollow(who, b));
+}
+
 // Inside the booking's transaction: an error here must not undo the booking.
 export async function bookingFollowed(change: BookingChange) {
   const kind = change.kind;
@@ -39,6 +48,7 @@ export async function bookingFollowed(change: BookingChange) {
       const b = await one<{ workspace_id: string; team_id: string | null }>("SELECT workspace_id,team_id FROM appt_bookings WHERE id=?", change.bookingId);
       if (!b) return;
       const times: BookingTimes = { start: change.start, end: change.end, ...(change.before ? { before: change.before } : {}) };
+      await emitBookingWebhook(b.workspace_id, WEBHOOK[kind], async (userId) => await webhookData(userId, change.bookingId, times), webhookNotice(WEBHOOK[kind]));
       await emitWorkflowEvent(`booking.${kind}`, { workspaceId: b.workspace_id, scopeId: b.team_id ?? "", payload: { bookingId: change.bookingId, typeId: change.typeId, times } });
     });
   } catch (error) {
@@ -107,6 +117,51 @@ export const keptOutput = (output: unknown) => {
   const b = (output as { booking?: Record<string, unknown> } | null)?.booking;
   return b ? { booking: { id: b.id, start: b.start, end: b.end, previousStart: b.previousStart, previousEnd: b.previousEnd } } : null;
 };
+
+// ---- Webhooks ----
+
+const WEBHOOK = { made: "booking.created", moved: "booking.moved", cancelled: "booking.cancelled" } as const satisfies Record<Followed, BookingEvent>;
+// A booking as its hosts see it in Flowplan, everything the visitor gave,
+// and as who else manages the team page does: only the name (as in
+// ./team.ts). Also what the API's tools answer (lib/mcp-appointments.ts).
+export async function bookingFor(userId: string, b: Booking): Promise<Record<string, unknown> | null> {
+  if (!(await maySee({ id: userId }, b))) return null;
+  const ids = await hostsOf(b);
+  const hosts = [];
+  for (const id of ids) hosts.push({ id, name: (await identityOf(id))?.name ?? "" });
+  const team = b.team_id ? await one<{ id: string; title: string }>("SELECT id,title FROM appt_pages WHERE id=?", b.team_id) : undefined;
+  const answers = answersOf(b.visitor);
+  return {
+    bookingId: b.id,
+    typeId: b.type_id,
+    type: b.type_name,
+    state: b.state,
+    start: iso(b.starts_at),
+    end: iso(b.ends_at),
+    meetingId: b.meeting_id,
+    team: team ? { id: team.id, name: team.title } : null,
+    hosts,
+    visitor: ids.includes(userId)
+      ? { name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, phone: answers.find((a) => a.id === PHONE_QUESTION)?.value ?? "", answers: answersByQuestion(answers), reason: b.visitor.reason }
+      : { name: b.visitor.name },
+  };
+}
+async function webhookData(userId: string, bookingId: string, times: BookingTimes) {
+  const b = await bookingById(bookingId);
+  const data = b && (await bookingFor(userId, b));
+  return data ? { ...data, start: iso(times.start), end: iso(times.end), ...(times.before ? { previousStart: iso(times.before.start), previousEnd: iso(times.before.end) } : {}) } : null;
+}
+// In a chat many read it: the type, the name and when, nothing else.
+const webhookNotice = (event: BookingEvent) => (data: Record<string, unknown>, config: HookConfig): Notice => ({
+  event,
+  title: `${data.type}: ${(data.visitor as { name: string }).name}`,
+  page: (data.team as { name: string } | null)?.name ?? "",
+  url: typeof data.meetingId === "string" ? meetingAddress(data.meetingId) : appUrl(),
+  actor: "",
+  at: new Date().toISOString(),
+  changes: [],
+  text: formatDate(String(data.start), config.language, config.timeZone),
+});
 
 // ---- What the workflow editor offers ----
 

@@ -255,4 +255,76 @@ test("contacts: the rights of the moment count, and only fitting databases are o
   assert.deepEqual((await ownAppointments(anna, wid)).targets, []);
   await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, anna.id);
 });
-void [forgetVisitors, errors, HOUR];
+
+// ---- Webhooks, API and MCP ----
+
+process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE = "true";
+const { createWebhook, updateWebhook } = await import("../lib/webhooks");
+const { listBookings, listTypes } = await import("../lib/appointments/bookings");
+const { appointmentTools } = await import("../lib/mcp-appointments");
+const { toolModule } = await import("../lib/instance-modules");
+const deliveries = async (hookId: string) => (await all<{ body: string }>("SELECT body FROM webhook_deliveries WHERE webhook_id=? ORDER BY created_at,id", hookId)).map((d) => JSON.parse(d.body)).sort((a, b) => EVENTS.indexOf(a.event) - EVENTS.indexOf(b.event));
+const EVENTS = ["booking.created", "booking.moved", "booking.cancelled"];
+
+test("webhooks: a booking reaches only those who may see it, a team's managers without the visitor's details", async () => {
+  await run("UPDATE members SET role='owner' WHERE workspace_id=? AND user_id=?", wid, anna.id);
+  const hook = async (who: Identity, over: Record<string, unknown> = {}) => (await createWebhook(who, { workspaceId: wid, url: "http://127.0.0.1:9/hook", events: EVENTS, ...over })).id;
+  const annas = await hook(anna),
+    olgas = await hook(olga),
+    chat = await hook(anna, { url: "http://127.0.0.1:9/chat", format: "slack", config: { language: "en", timeZone: "Europe/Berlin" } });
+  const talk = (await ownAppointments(anna, wid)).types.find((x) => x.slug === "talk")!;
+  await mails();
+  await booked({ page: "anna-page", type: "talk" }, talk.id, at(27, 9));
+  const visitor = `guest${n}@example.org`;
+  await book.moveBooking(tokenIn(await mails(), visitor), at(27, 11), "Later", "", NOW);
+  await book.cancelBooking(tokenIn(await mails(), visitor), "", "", NOW);
+  const got = await deliveries(annas);
+  assert.deepEqual(got.map((d) => d.event), EVENTS);
+  assert.equal(got[0].data.visitor.email, visitor);
+  assert.deepEqual([got[1].data.previousStart, got[1].data.start], [at(27, 9), at(27, 11)].map((x) => new Date(x).toISOString()));
+  // The workspace's other owner learns nothing of Anna's own page …
+  assert.deepEqual(await deliveries(olgas), []);
+  // … and a chat only the type, the name and when.
+  const notice = (await deliveries(chat))[0].notice;
+  assert.match(notice.title, /^talk: Guest \d+$/);
+  assert.match(notice.text, /27.*9:00/);
+  assert.ok(!/@|Secret|\+49/.test(JSON.stringify(notice)));
+
+  const sales = (await ownAppointments(olga, wid)).teams[0];
+  const demo = (await listTypes(olga, wid)).teams[0].types[0];
+  await booked({ page: sales.slug, type: "demo" }, demo.id, at(27, 14));
+  const [team] = await deliveries(olgas);
+  assert.deepEqual([team.data.team.name, team.data.hosts[0].name, team.data.visitor], ["Sales", "Cem", { name: `Guest ${n}` }]);
+
+  // Nobody else turns somebody's webhook into a way to their visitors.
+  await fails(() => updateWebhook(olga, { workspaceId: wid, id: annas, url: "http://127.0.0.1:9/mine", events: EVENTS }), 403);
+  await updateWebhook(olga, { workspaceId: wid, id: annas, events: ["row.created"] });
+  await fails(() => updateWebhook(olga, { workspaceId: wid, id: annas, events: ["booking.created"] }), 403);
+});
+
+test("the API and MCP: types and bookings with the rights of the interface, cancelling one", async () => {
+  const from = at(27, 0),
+    to = at(31, 0);
+  const own = (await listBookings(cem, { workspaceId: wid, from, to })).bookings as any[];
+  assert.equal(own.length, 1);
+  assert.equal(own[0].visitor.answers["What is it about?"], `Secret ${n}`);
+  // Who manages the page sees the name, others nothing.
+  assert.deepEqual(((await listBookings(olga, { workspaceId: wid, from, to })).bookings as any[]).map((b) => b.visitor), [{ name: `Guest ${n}` }]);
+  assert.deepEqual((await listBookings(ben, { workspaceId: wid, from, to })).bookings, []);
+  assert.deepEqual(((await listBookings(anna, { workspaceId: wid, from, to })).bookings as any[]).filter((b) => !b.team).map((b) => b.state), ["cancelled"]);
+  await fails(() => listBookings(anna, { workspaceId: wid, from: to, to: from }), 400);
+  const stranger = await user("Eve");
+  await fails(() => listBookings(stranger, { workspaceId: wid }), 403);
+
+  await fails(() => act(ben, { action: "appointments.cancel", bookingId: own[0].bookingId }), 404);
+  await fails(() => act({ ...cem, apiScope: "read" } as Identity, { action: "appointments.cancel", bookingId: own[0].bookingId }), 403);
+  await mails();
+  for (const tool of appointmentTools) assert.equal(toolModule(tool.name), "appointments", tool.name);
+  await appointmentTools.find((x) => x.name === "cancel_booking")!.run(cem, { bookingId: own[0].bookingId } as never);
+  assert.ok((await mails()).some((m) => m.to === `guest${n}@example.org`));
+  await fails(() => act(cem, { action: "appointments.cancel", bookingId: own[0].bookingId }), 409);
+  const types = (await listTypes(anna, wid)).page;
+  assert.ok(types.types.some((x) => x.address === "https://flowplan.example.test/book/anna-page/talk"));
+  assert.ok(!errors.mock.calls.length, String(errors.mock.calls[0]?.arguments));
+});
+void [forgetVisitors, HOUR];

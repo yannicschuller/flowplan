@@ -12,6 +12,7 @@ import { listRooms } from "../rooms/book";
 import type { BookingTeam } from "../scheduling/meetings";
 import type { Identity } from "../types";
 import { bookingNumbers, setNoShow } from "./afterwards";
+import { cancelBooked } from "./bookings";
 import { answerCalendar, questionOf } from "./calendar-events";
 import { calendarSettings, setCalendars } from "./calendars";
 import { APPOINTMENT_LIMITS, configInput, defaultConfig, readConfig, slugOf, validPageSlug, validTypeSlug, type TypeConfig } from "./config";
@@ -240,6 +241,8 @@ export async function deleteType(user: Identity, input: unknown) {
 const COMMANDS = { "appointments.team": setTeam, "appointments.teamDelete": deleteTeam, "appointments.teamMember": setTeamMember, "appointments.teamAnswer": answerTeam, "appointments.page": setPage, "appointments.create": createType, "appointments.update": updateType, "appointments.delete": deleteType, "appointments.calendars": setCalendars, "appointments.calendarAnswer": answerCalendar, "appointments.link": createLink, "appointments.linkDelete": deleteLink, "appointments.noShow": setNoShow } as const;
 export async function appointmentsCommand(user: Identity, action: string, input: Record<string, unknown>, live?: string[]) {
   if (action === "appointments.host") return await changeHost(user, input, Date.now(), live);
+  // Not in the list: ./bookings.ts reads from here.
+  if (action === "appointments.cancel") return await cancelBooked(user, input);
   if (!Object.hasOwn(COMMANDS, action)) throw new HttpError(400, "Unbekannte Aktion.");
   return await COMMANDS[action as keyof typeof COMMANDS](user, input);
 }

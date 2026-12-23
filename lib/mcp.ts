@@ -58,6 +58,7 @@ import { directiveMarkdown, mcpMarkdownHtml } from "./mcp-blocks";
 import { boardSource, boardSourceFields, fillBoard, whiteboardTools } from "./mcp-whiteboard";
 import { chatTools } from "./mcp-chat";
 import { schedulingTools } from "./mcp-scheduling";
+import { appointmentTools } from "./mcp-appointments";
 import { flowletTools } from "./mcp-flowlets";
 import { offThread, outOfMemory } from "./worker-pool";
 import { rewriteFormulaReferences } from "./formula";
@@ -1695,6 +1696,8 @@ const tools: Tool[] = [
   ...chatTools,
   // Scheduled meetings (#953, lib/mcp-scheduling.ts): list and plan.
   ...schedulingTools,
+  // Booking pages (#1657, lib/mcp-appointments.ts).
+  ...appointmentTools,
   // Flowlets (#1318, lib/mcp-flowlets.ts): list and run declared actions.
   ...flowletTools,
 ];
