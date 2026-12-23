@@ -2372,7 +2372,7 @@
     },
     "tests/ai-picture.test.ts": {
       "upstream": "d1713f08a8b2901ee4e5e2359686ad5956bddc0e",
-      "fork": "70fe2f2f62de0e3872122a0f0cdfabfca7d243b5"
+      "fork": "1609dad70876ab5bf181e08a4cdc2119d90363d3"
     },
     "tests/ai-plan.test.ts": {
       "upstream": "80637155d8764661a5785d083e71138febca1601",

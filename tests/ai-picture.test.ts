@@ -30,7 +30,7 @@ const { aiStatus } = await import("../modules/ai/resolve");
 const { diagramSourceError } = await import("../modules/document-model/mermaid-source");
 const { diagramBlock, insertBelowNode, plainTextBlocks } = await import("../modules/editor-kit/picture-insert");
 const { documentSchema } = await import("../modules/document-model/document-schema");
-const { answerTextItems, wrapInkText } = await import("../modules/notebooks/ink/answer-text");
+const { answerTextItems, withAnswer, wrapInkText } = await import("../modules/notebooks/ink/answer-text");
 const { INK_LIMITS } = await import("../modules/shared/ink/model");
 const { textBox } = await import("../modules/notebooks/ink/geometry");
 const { startOllamaMock } = await import("./helpers/ai.test-utils");
@@ -215,4 +215,23 @@ test("sheets: long answers are wrapped, split and stay on the sheet", () => {
   }
   assert.equal(items.map((i) => i.text).join("\n").replace(/\s+/g, " ").trim(), text.replace(/\s+/g, " ").trim());
   assert.equal(answerTextItems("kurz", { color: "#111111", size: 14 }, { x: 40, y: 40, w: 80, h: 20 }, sheet, false)[0].x, 40);
+});
+
+test("sheets: a line is never broken inside an emoji", () => {
+  const text = `${"a".repeat(96)}😀${"b".repeat(200)}`;
+  for (let width = 60; width <= 800; width += 7) {
+    const lines = wrapInkText(text, width, { size: 14 });
+    assert.equal(lines.join(""), text);
+    assert.ok(lines.some((line) => line.includes("😀")), `width ${width}`);
+  }
+});
+
+test("sheets: an answer that would push the sheet past its limit is refused as a whole", () => {
+  const sheet = { width: 595, height: 842 };
+  const added = answerTextItems("Satz.\n".repeat(250), { color: "#111111", size: 14 }, { x: 40, y: 300, w: 200, h: 80 }, sheet, true);
+  assert.ok(added.length > 1);
+  const full = Array.from({ length: INK_LIMITS.itemsPerPage - 1 }, (_, i) => ({ ...added[0], id: `old-${i}` }));
+  assert.equal(withAnswer(full, added), null);
+  assert.equal(withAnswer(full.slice(added.length), added)?.length, INK_LIMITS.itemsPerPage - 1);
+  assert.equal(withAnswer(full, added, new Set(full.slice(0, added.length).map((item) => item.id)))?.length, INK_LIMITS.itemsPerPage - 1);
 });

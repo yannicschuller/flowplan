@@ -74,7 +74,9 @@ export default function BoardPictureDialog({
       }
       return;
     }
-    const text = answer.text.trim().slice(0, TEXT_LENGTH);
+    const text = answer.text.trim();
+    if (text.length > TEXT_LENGTH)
+      return t(`Ein Textelement fasst höchstens ${TEXT_LENGTH} Zeichen. Kürze den Text oder kopiere ihn.`, `A text element holds at most ${TEXT_LENGTH} characters. Shorten the text or copy it.`);
     const w = text.length > 400 ? 480 : 280;
     const at = spot(w, 40);
     let id = "";

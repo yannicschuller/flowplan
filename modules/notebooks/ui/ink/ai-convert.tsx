@@ -17,7 +17,7 @@ import { fitPicture } from "@/modules/editor-kit/ui/ai-picture-image";
 import { pictureData } from "@/modules/ui/picture-data";
 import { recognizeHandwritingAi } from "@/modules/ui/ai-request";
 import type { PictureAnswer, PictureMode } from "@/modules/shared/picture-shared";
-import { answerTextItems } from "@/modules/notebooks/ink/answer-text";
+import { answerTextItems, withAnswer } from "@/modules/notebooks/ink/answer-text";
 import type { PageSize } from "@/modules/shared/ink/coords";
 import { itemBounds, unionBox, type Box } from "@/modules/notebooks/ink/geometry";
 import type { InkItem } from "@/modules/shared/ink/model";
@@ -86,7 +86,13 @@ export function AiConvertDialog({
     const look = { color: style.color, size: style.width, ...(!!style.font && { font: style.font }), ...firstRec(replaced) };
     const added = answerTextItems(text, look, box, size, mode === "beside");
     const ids = new Set(pens.map((p) => p.id));
-    editor.change(page, (list) => [...(mode === "replace" ? list.filter((i) => !ids.has(i.id)) : list), ...added]);
+    let placed = false;
+    editor.change(page, (list) => {
+      const next = withAnswer(list, added, mode === "replace" ? ids : undefined);
+      placed = !!next;
+      return next ?? list;
+    });
+    if (!placed) return t("Hier ist kein Platz für weitere Elemente. Kopiere den Text stattdessen.", "There is no room for more elements here. Copy the text instead.");
     // The new text stays selected: it can be moved at once.
     editor.setSelection({ page, ids: added.map((i) => i.id) });
   };

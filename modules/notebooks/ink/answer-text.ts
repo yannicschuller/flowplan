@@ -3,7 +3,7 @@
 // AI is broken into lines that fit and, where needed, into several items one
 // below the other. Smaller type when it would not fit the sheet otherwise.
 import type { Box } from "./geometry";
-import { INK_LIMITS, LINE_HEIGHT, inkId, type InkText } from "@/modules/shared/ink/model";
+import { INK_LIMITS, LINE_HEIGHT, inkId, type InkItem, type InkText } from "@/modules/shared/ink/model";
 import { besideBox } from "./selection";
 import { textWidth } from "./text-style";
 
@@ -19,12 +19,20 @@ export function wrapInkText(text: string, width: number, look: Pick<InkText, "si
     let rest = line.trimEnd();
     while (rest.length > chars) {
       const space = rest.lastIndexOf(" ", chars);
-      const cut = space > indent.length ? space : chars;
+      let cut = space > indent.length ? space : chars;
+      if (/[\uD800-\uDBFF]/.test(rest[cut - 1])) cut -= 1;
       out.push(rest.slice(0, cut).trimEnd());
       rest = indent + rest.slice(cut).trimStart();
     }
     return [...out, rest];
   });
+}
+
+// The sheet with the answer on it, null when it holds no more elements: ink
+// beyond INK_LIMITS.itemsPerPage is dropped when it is saved.
+export function withAnswer(list: InkItem[], added: InkText[], replaced?: ReadonlySet<string>): InkItem[] | null {
+  const next = [...(replaced ? list.filter((item) => !replaced.has(item.id)) : list), ...added];
+  return next.length > INK_LIMITS.itemsPerPage ? null : next;
 }
 
 // `box`: the selection. `beside` puts the text next to it (or below it, or

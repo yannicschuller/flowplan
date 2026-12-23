@@ -98051,12 +98051,13 @@
     {
       "from": "modules/notebooks/ink/answer-text.ts",
       "names": [
-        "answerTextItems"
+        "answerTextItems",
+        "wrapInkText"
       ],
       "to": [
         "modules/notebooks/ink/answer-text.ts"
       ],
-      "note": "Sync cd3c8e4b: the line step is size * LINE_HEIGHT.default (the added text never sets a line height) instead of lineHeightOf with a cast."
+      "note": "Sync cd3c8e4b: the line step is size * LINE_HEIGHT.default (the added text never sets a line height) instead of lineHeightOf with a cast. A line is not cut inside a surrogate pair; withAnswer (the fork's) refuses an answer beyond INK_LIMITS.itemsPerPage, ai-convert.tsx shows why."
     },
     {
       "from": "app/globals.css",
@@ -98098,7 +98099,7 @@
       "to": [
         "tests/ai-picture.test.ts"
       ],
-      "note": "Sync cd3c8e4b: errors are checked with instanceof HttpError and ZodError, answers are typed JsonMembers instead of cast, the content locale is German because the assertions name German texts; the length check of a long answer compares the whole result, the other assertions are upstream's."
+      "note": "Sync cd3c8e4b: errors are checked with instanceof HttpError and ZodError, answers are typed JsonMembers instead of cast, the content locale is German because the assertions name German texts; the length check of a long answer compares the whole result, the other assertions are upstream's. Two tests are the fork's: emoji at the end of a line, a full sheet."
     },
     {
       "from": "tests/browser/ai-pictures.spec.ts",
@@ -98953,6 +98954,16 @@
         "modules/displays/web/client/display.css"
       ],
       "note": "K-Note's colours, typefaces, radii and lines; upstream's sizes and layout for a screen read from metres away stay."
+    },
+    {
+      "from": "modules/whiteboards/ui/ai-picture.tsx",
+      "names": [
+        "BoardPictureDialog"
+      ],
+      "to": [
+        "modules/whiteboards/ui/ai-picture.tsx"
+      ],
+      "note": "Sync cd3c8e4b: text beyond what a text element holds is refused with a message instead of being cut."
     }
   ]
 }
