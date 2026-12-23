@@ -254,6 +254,7 @@ import { textMeasure } from "./text-fit-measure";
 import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 import { isUndoSink } from "@/lib/system-undo";
 import { useSystemUndo } from "./system-undo";
+import { fitContentView } from "@/lib/whiteboard-geometry";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
   ssr: false,
@@ -1124,21 +1125,14 @@ export default function Whiteboard({
   }
   function fitToContent(list = read(), animate = true) {
     const rect = container.current?.getBoundingClientRect();
-    const box = contentBounds(list, new Map(list.map((i) => [i.id, i])));
     // On a whiteboard page the content goes below the page's title card
     // (#994, title-card.tsx: --wb-head-h, the room it takes from the top).
     const head = container.current ? parseFloat(getComputedStyle(container.current).getPropertyValue("--wb-head-h")) || 0 : 0;
-    const target = !rect || !box ? { x: -80, y: -60 - head, zoom: 1 } : (() => {
-      const zoom = Math.max(
-        0.1,
-        Math.min(2, (rect.width - 120) / box.w, (rect.height - head - 120) / box.h),
-      );
-      return {
-        zoom,
-        x: box.x + box.w / 2 - rect.width / zoom / 2,
-        y: box.y + box.h / 2 - (rect.height + head) / zoom / 2,
-      };
-    })();
+    // The tool bar on the left, not the compact layout's bar at the bottom
+    // (measured: a phone's first view comes before that layout is drawn).
+    const bar = container.current && !boardLayout(container.current).dock ? container.current.querySelector(".wb-toolbar")?.getBoundingClientRect() : null;
+    const toolbar = rect && bar?.width ? { top: bar.top - rect.top, right: bar.right - rect.left, bottom: bar.bottom - rect.top } : null;
+    const target = (rect && fitContentView(list, rect, { head, toolbar })) || { x: -80, y: -60 - head, zoom: 1 };
     if (animate) moveCamera(target);
     else setView(target);
   }
