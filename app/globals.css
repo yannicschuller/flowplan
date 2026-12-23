@@ -4663,6 +4663,16 @@ tr:hover .row-open,
     display: grid;
     place-items: center;
   }
+  /* The options' button keeps its place beside the period, which wraps
+     instead ("Aujourd’hui", "décembre 2026", #1573). */
+  .calendar-nav {
+    flex: 1 1 0;
+  }
+  .calendar-controls .calendar-nav h3 {
+    min-width: 0;
+    line-height: 1.2;
+    white-space: normal;
+  }
   .calendar-options:not(.open) {
     display: none;
   }
@@ -4676,6 +4686,16 @@ tr:hover .row-open,
   .calendar-options-toggle {
     display: grid;
     place-items: center;
+  }
+  /* The options' button keeps its place beside the period, which wraps
+     instead ("Aujourd’hui", "décembre 2026", #1573). */
+  .calendar-nav {
+    flex: 1 1 0;
+  }
+  .calendar-controls .calendar-nav h3 {
+    min-width: 0;
+    line-height: 1.2;
+    white-space: normal;
   }
   .calendar-options:not(.open) {
     display: none;
