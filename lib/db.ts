@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 214;
+export const SCHEMA_VERSION = 215;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2210,6 +2210,13 @@ function migrate(d: DatabaseSync) {
   // version would refresh a connection with rights it does not have and
   // give away times the calendars take, hence the number.
   migrateAppointmentCalendars(d);
+  // Schema 215 – additions to the booking pages (#1667): appt_links (links
+  // for a single booking, lib/appointments/one-time.ts) and on
+  // appt_bookings the link a booking came through and what happened
+  // afterwards (lib/appointments/afterwards.ts). An older version would let
+  // a link be used twice and drop the new settings of a type on saving,
+  // hence the number.
+  migrateAppointmentExtras(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2779,6 +2786,27 @@ export function migrateAppointmentCalendars(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS appt_events(id TEXT PRIMARY KEY,booking_id TEXT UNIQUE REFERENCES appt_bookings(id) ON DELETE SET NULL,connection_id TEXT NOT NULL REFERENCES calendar_connections(id) ON DELETE CASCADE,calendar_id TEXT NOT NULL,event_id TEXT,made INTEGER NOT NULL DEFAULT 0,attempt INTEGER NOT NULL DEFAULT 0,gone INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,done INTEGER NOT NULL DEFAULT 0,start_ms INTEGER NOT NULL DEFAULT 0,end_ms INTEGER NOT NULL DEFAULT 0,tries INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL DEFAULT 0,lease_until INTEGER NOT NULL DEFAULT 0,check_at INTEGER NOT NULL DEFAULT 0,ask TEXT,ask_start INTEGER,ask_end INTEGER,created_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS appt_events_connection ON appt_events(connection_id,event_id);
     CREATE INDEX IF NOT EXISTS appt_events_due ON appt_events(next_at);`);
+}
+// appt_links: token_hash is the SHA-256 of the link's token, which is stored
+//   nowhere. Withdrawn: the row is gone. Used: it has a firm booking.
+// appt_bookings.no_show_at: marked as "did not show up"; no_show_mail_at: its
+//   e-mail is planned for then (NULL: none), no_show_mailed_at and thanked_at:
+//   it went out. thanks_minutes: a thank-you so long after the end, as the
+//   type wanted it when booking.
+export function migrateAppointmentExtras(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS appt_links(id TEXT PRIMARY KEY,type_id TEXT NOT NULL REFERENCES appt_types(id) ON DELETE CASCADE,token_hash TEXT NOT NULL UNIQUE,note TEXT NOT NULL DEFAULT '',expires_at INTEGER NOT NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS appt_links_type ON appt_links(type_id);`);
+  const have = new Set((d.prepare("PRAGMA table_info(appt_bookings)").all() as { name: string }[]).map((c) => c.name));
+  for (const [name, type] of [
+    ["link_id", "TEXT REFERENCES appt_links(id) ON DELETE SET NULL"],
+    ["no_show_at", "INTEGER"],
+    ["no_show_mail_at", "INTEGER"],
+    ["no_show_mailed_at", "INTEGER"],
+    ["thanks_minutes", "INTEGER"],
+    ["thanked_at", "INTEGER"],
+  ])
+    if (!have.has(name)) d.exec(`ALTER TABLE appt_bookings ADD COLUMN ${name} ${type}`);
+  d.exec("CREATE INDEX IF NOT EXISTS appt_bookings_link ON appt_bookings(link_id) WHERE link_id IS NOT NULL");
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));

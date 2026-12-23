@@ -21,7 +21,8 @@ import { parseRule } from "../scheduling/time";
 import { userClockHours } from "../user-clock";
 import { userLocale } from "../user-locale";
 import { PHONE_QUESTION } from "./config";
-import { answersOf, bookingPageUrl, manageUrl, meetingAddress, placeOf, type Booking } from "./store";
+import { textParts } from "./links";
+import { answersOf, bookingPageUrl, offerOfType, manageUrl, meetingAddress, placeOf, type Booking } from "./store";
 
 type Tr = (de: string, en: string) => string;
 const minutesOf = (b: Pick<Booking, "starts_at" | "ends_at">) => Math.round((b.ends_at - b.starts_at) / 60_000);
@@ -71,17 +72,20 @@ const visitorLocale = async (b: Booking): Promise<Locale> => {
   return locale;
 };
 const visitorWhen = (b: Booking, locale: Locale) => meetingWhen(b.starts_at, minutesOf(b), b.visitor.time_zone, localeTag(locale), null);
-type Paragraph = string | { text: string; url: string };
+// `own`: the member's text, with its links (./links.ts).
+type Paragraph = string | { text: string; url: string } | { own: string };
+const ownHtml = (text: string) => textParts(text).map((p) => (typeof p === "string" ? mailEscape(p).replace(/\n/g, "<br>") : `<a href="${mailEscape(p.url)}">${mailEscape(p.label)}</a>`)).join("");
+const ownText = (text: string) => textParts(text).map((p) => (typeof p === "string" ? p : p.label === p.url ? p.url : `${p.label} (${p.url})`)).join("");
 async function toVisitor(b: Booking, locale: Locale, subject: string, paragraphs: Paragraph[], action: { label: string; url: string } | undefined, ics?: string) {
   const shown = paragraphs.filter((p) => typeof p !== "string" || p);
   const html = await mailLayout(
     subject,
-    shown.map((p) => (typeof p === "string" ? mailEscape(p).replace(/\n/g, "<br>") : `${mailEscape(p.text)}: <a href="${mailEscape(p.url)}">${mailEscape(p.url)}</a>`)),
+    shown.map((p) => (typeof p === "string" ? mailEscape(p).replace(/\n/g, "<br>") : "own" in p ? ownHtml(p.own) : `${mailEscape(p.text)}: <a href="${mailEscape(p.url)}">${mailEscape(p.url)}</a>`)),
     action,
     locale,
     "booking",
   );
-  const text = [...shown.map((p) => (typeof p === "string" ? p : `${p.text}: ${p.url}`)), action ? `${action.label}: ${action.url}` : ""].filter(Boolean).join("\n\n");
+  const text = [...shown.map((p) => (typeof p === "string" ? p : "own" in p ? ownText(p.own) : `${p.text}: ${p.url}`)), action ? `${action.label}: ${action.url}` : ""].filter(Boolean).join("\n\n");
   return await queueMail(b.visitor.email, subject, `${text}\n`, html, { ics });
 }
 
@@ -147,6 +151,26 @@ export async function mailReminder(b: Booking, m: MeetingRow | null) {
     tr(`Erinnerung: ${b.type_name}`, `Reminder: ${b.type_name}`),
     [tr(`Bald ist dein Termin „${b.type_name}“ mit ${host}.`, `Your appointment “${b.type_name}” with ${host} is coming up.`), visitorWhen(b, locale), place.url ? { text: place.text, url: place.url } : place.text],
     { label: tr("Verschieben oder absagen", "Move or cancel"), url: manageUrl(b) },
+  );
+}
+
+// Afterwards (#1667, ./afterwards.ts), off unless the type wants it: a few
+// words of the member's own, or ours when they left the field empty.
+export async function mailAfterwards(b: Booking, kind: "thanks" | "noShow", text: string) {
+  const locale = await visitorLocale(b);
+  const tr = translate(locale);
+  const host = await hostName(b);
+  const again = kind === "noShow" ? await offerOfType(b.type_id) : null;
+  await toVisitor(
+    b,
+    locale,
+    kind === "thanks" ? tr(`Danke für deinen Termin: ${b.type_name}`, `Thank you for your appointment: ${b.type_name}`) : tr(`Verpasst: ${b.type_name}`, `Missed: ${b.type_name}`),
+    [
+      kind === "thanks" ? tr(`Das war dein Termin „${b.type_name}“ mit ${host}:`, `This was your appointment “${b.type_name}” with ${host}:`) : tr(`Wir haben dich bei „${b.type_name}“ mit ${host} vermisst:`, `We missed you at “${b.type_name}” with ${host}:`),
+      visitorWhen(b, locale),
+      text ? { own: text } : kind === "thanks" ? tr("Danke für deine Zeit!", "Thank you for your time!") : tr("Wenn du magst, such dir eine neue Zeit aus.", "If you like, choose a new time."),
+    ],
+    again ? { label: tr("Neuen Termin buchen", "Book another time"), url: bookingPageUrl(again.page.slug, again.type.slug) } : undefined,
   );
 }
 

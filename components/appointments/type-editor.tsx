@@ -3,7 +3,7 @@
 // takes place, what visitors are asked and the rules of booking. Everything
 // is saved together; what is already booked keeps its length and place.
 import { useId, useState } from "react";
-import { CalendarBlank, ChatCircleDots, MapPin, Plus, SlidersHorizontal, Timer, Trash } from "@phosphor-icons/react";
+import { CalendarBlank, ChatCircleDots, HandHeart, MapPin, Plus, SlidersHorizontal, Timer, Trash } from "@phosphor-icons/react";
 import type { Question, TimeRange, TypeConfig } from "@/lib/appointments/config";
 import type { OwnAppointments, OwnType } from "@/lib/appointments/manage";
 import { APPOINTMENT_LIMITS, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS, type PlaceKind, type QuestionKind, type Weekday } from "@/lib/appointments/shared";
@@ -18,10 +18,12 @@ import { Select } from "../select";
 import { ChoiceCards, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup, SettingsRow, SettingsSection, SettingsToggle } from "../settings-dialog";
 import { NumberField, SaveState, useSaveState } from "../settings-ui";
 import { api } from "../ui";
+import { AfterTab } from "./after-settings";
+import { HolidaySettings } from "./holiday-settings";
 import { durationLabel } from "./labels";
 
 type Draft = { name: string; slug: string; enabled: boolean; config: TypeConfig };
-type Tab = "general" | "times" | "place" | "questions" | "booking";
+type Tab = "general" | "times" | "place" | "questions" | "booking" | "after";
 type TabProps = { config: TypeConfig; set: (patch: Partial<TypeConfig>) => void };
 const DURATIONS = [15, 20, 30, 45, 60, 90, 120];
 const REMINDERS = [7 * 1440, 2 * 1440, 1440, 180, 60, 30, 15];
@@ -65,6 +67,7 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
         { id: "place", label: t("Ort", "Place"), icon: MapPin },
         { id: "questions", label: t("Fragen", "Questions"), icon: ChatCircleDots },
         { id: "booking", label: t("Buchen", "Booking"), icon: Timer },
+        { id: "after", label: t("Danach", "Afterwards||appointment"), icon: HandHeart },
       ]}
       footer={
         draft || status.state !== "idle" ? (
@@ -128,8 +131,9 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
       )}
       {tab === "times" && <TimesTab config={value.config} set={set} />}
       {tab === "place" && <PlaceTab config={value.config} set={set} data={data} />}
-      {tab === "questions" && <QuestionsTab config={value.config} set={set} />}
+      {tab === "questions" && <QuestionsTab config={value.config} set={set} address={`${data.base}${data.page.slug}/${type.slug}`} />}
       {tab === "booking" && <BookingTab config={value.config} set={set} />}
+      {tab === "after" && <AfterTab config={value.config} set={set} />}
     </SettingsDialog>
   );
 }
@@ -189,6 +193,7 @@ function TimesTab({ config, set }: TabProps) {
           </Select>
         </SettingsRow>
       </SettingsGroup>
+      <HolidaySettings config={config} set={set} />
       <SettingsGroup title={t("Einzelne Tage", "Single days")}>
         {config.exceptions.map((e, i) => {
           const put = (patch: Partial<typeof e>) => set({ exceptions: config.exceptions.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
@@ -265,7 +270,7 @@ function PlaceTab({ config, set, data }: TabProps & { data: OwnAppointments }) {
   );
 }
 
-function QuestionsTab({ config, set }: TabProps) {
+function QuestionsTab({ config, set, address }: TabProps & { address: string }) {
   const t = useT();
   const id = useId();
   const kinds: Record<QuestionKind, string> = { short: t("Kurzer Text", "Short text"), long: t("Langer Text", "Long text"), choice: t("Auswahl", "Choice"), phone: t("Telefonnummer", "Phone number") };
@@ -304,6 +309,12 @@ function QuestionsTab({ config, set }: TabProps) {
           <Plus size={16} aria-hidden /> {t("Frage hinzufügen", "Add question")}
         </button>
       )}
+      <SettingsGroup title={t("Im Link schon ausfüllen", "Fill in through the link")}>
+        <SettingsBlock>
+          <small>{t("Hänge an, was du schon weißt. q1 ist die erste Frage. Alles steht im Formular und lässt sich dort ändern.", "Add what you already know. q1 is the first question. Everything is in the form and can be changed there.")}</small>
+          <code className="booking-url">{`${address}#name=Eva&email=eva@example.com${config.questions.length ? "&q1=…" : ""}`}</code>
+        </SettingsBlock>
+      </SettingsGroup>
     </SettingsSection>
   );
 }

@@ -8,31 +8,29 @@ import { mailConfig } from "../mail";
 import { assertMayPublish } from "../public-sharing";
 import { publicBase } from "../public-pages";
 import { listRooms } from "../rooms/book";
-import { fullMember } from "../scheduling/meetings";
 import type { Identity } from "../types";
-import { requireModuleIn } from "../workspace-modules";
+import { bookingNumbers, setNoShow } from "./afterwards";
 import { answerCalendar, questionOf } from "./calendar-events";
 import { calendarSettings, setCalendars } from "./calendars";
 import { APPOINTMENT_LIMITS, configInput, defaultConfig, readConfig, slugOf, validPageSlug, validTypeSlug, type TypeConfig } from "./config";
 import { freeTypeSlug } from "./lifecycle";
-import type { AppointmentCalendars, CalendarQuestion } from "./shared";
+import { createLink, deleteLink, ownLinks } from "./one-time";
+import { fail, ownType, requireOwn, uuid } from "./own";
+import type { AppointmentCalendars, BookingNumbers, CalendarQuestion, OneTimeLink } from "./shared";
 import { answersOf, callsWork, type BookingRow, type PageRow, type TypeRow, type VisitorRow } from "./store";
 
-const uuid = z.uuid();
-const fail = (status: number, message: string): never => {
-  throw new HttpError(status, message);
-};
 const TEXTS = {
   slug: "Die Adresse darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche enthalten und braucht mindestens drei Zeichen.",
   typeSlug: "Die Adresse darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche enthalten.",
   taken: "Diese Adresse ist schon vergeben.",
   smtp: "Buchungsseiten brauchen einen eingerichteten Mailversand (SMTP).",
-  type: "Diese Terminart gibt es nicht (mehr).",
   many: "Mehr Terminarten passen nicht auf eine Seite.",
 };
 
 export type OwnType = { id: string; slug: string; name: string; enabled: boolean; config: TypeConfig };
 export type OwnBooking = { id: string; meetingId: string | null; type: string; name: string; email: string; start: number; end: number; state: "held" | "confirmed"; question: CalendarQuestion | null };
+// Over and firm; `mailAt`: its "did not show up" e-mail goes out then.
+export type PastBooking = { id: string; type: string; name: string; start: number; end: number; noShow: boolean; mailAt: number | null };
 export type OwnAppointments = {
   page: { slug: string; title: string; intro: string; enabled: boolean };
   base: string;
@@ -44,12 +42,13 @@ export type OwnAppointments = {
   calls: boolean;
   // Connected calendars (#1666): the person's, the same in every workspace.
   calendars: AppointmentCalendars;
+  // #1667: links for one booking, what is over while its visitor is known
+  // (30 days), and the counts of the last twelve months.
+  links: OneTimeLink[];
+  past: PastBooking[];
+  numbers: BookingNumbers[];
 };
 
-async function requireOwn(user: Identity, workspaceId: string) {
-  if (!(await fullMember(user, workspaceId))) fail(403, "Keine Berechtigung für diesen Arbeitsbereich.");
-  await requireModuleIn("appointments", workspaceId);
-}
 const pageOf = async (user: Identity, workspaceId: string) => await one<PageRow>("SELECT * FROM appt_pages WHERE workspace_id=? AND user_id=?", workspaceId, user.id);
 async function freePageSlug(name: string) {
   const own = slugOf(name);
@@ -78,6 +77,12 @@ export async function ownAppointments(user: Identity, workspaceId: unknown, now 
     now,
     now,
   );
+  const past = await all<BookingRow & VisitorRow>(
+    "SELECT b.*,v.* FROM appt_bookings b JOIN appt_visitors v ON v.booking_id=b.id WHERE b.host_id=? AND b.workspace_id=? AND b.ends_at<=? AND b.state='confirmed' ORDER BY b.starts_at DESC,b.id LIMIT 200",
+    user.id,
+    wid,
+    now,
+  );
   const questions = new Map<string, CalendarQuestion | null>();
   for (const b of upcoming) if (b.state === "confirmed") questions.set(b.id, await questionOf(b.id, now));
   return {
@@ -89,6 +94,9 @@ export async function ownAppointments(user: Identity, workspaceId: unknown, now 
     mail: !!mailConfig(),
     calls: await callsWork(wid),
     calendars: await calendarSettings(user, now),
+    links: await ownLinks(user.id, wid, now),
+    past: past.map((b) => ({ id: b.id, type: b.type_name, name: b.name, start: Number(b.starts_at), end: Number(b.ends_at), noShow: !!b.no_show_at, mailAt: b.no_show_mail_at && !b.no_show_mailed_at ? Number(b.no_show_mail_at) : null })),
+    numbers: await bookingNumbers(user.id, wid, now),
   };
 }
 
@@ -123,13 +131,6 @@ const configOf = (b: Record<string, unknown>) => configInput.parse(b);
 async function checkRoom(user: Identity, workspaceId: string, roomId: string | null | undefined) {
   if (roomId && !(await listRooms(user, workspaceId)).rooms.some((r) => r.id === roomId)) fail(400, "Diesen Raum gibt es nicht (mehr).");
 }
-async function ownType(user: Identity, typeId: string) {
-  const row = await one<TypeRow & { workspace_id: string }>("SELECT t.*,p.workspace_id FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE t.id=? AND p.user_id=?", typeId, user.id);
-  if (!row) return fail(404, TEXTS.type);
-  await requireOwn(user, row.workspace_id);
-  return row;
-}
-
 export async function createType(user: Identity, input: unknown, now = Date.now()): Promise<OwnType> {
   const b = createInput.parse(input);
   await requireOwn(user, b.workspaceId);
@@ -187,7 +188,7 @@ export async function deleteType(user: Identity, input: unknown) {
   return { ok: true };
 }
 
-const COMMANDS = { "appointments.page": setPage, "appointments.create": createType, "appointments.update": updateType, "appointments.delete": deleteType, "appointments.calendars": setCalendars, "appointments.calendarAnswer": answerCalendar } as const;
+const COMMANDS = { "appointments.page": setPage, "appointments.create": createType, "appointments.update": updateType, "appointments.delete": deleteType, "appointments.calendars": setCalendars, "appointments.calendarAnswer": answerCalendar, "appointments.link": createLink, "appointments.linkDelete": deleteLink, "appointments.noShow": setNoShow } as const;
 export async function appointmentsCommand(user: Identity, action: string, input: Record<string, unknown>) {
   if (!Object.hasOwn(COMMANDS, action)) throw new HttpError(400, "Unbekannte Aktion.");
   return await COMMANDS[action as keyof typeof COMMANDS](user, input);
@@ -203,9 +204,11 @@ export async function exportAppointments(user: Identity, workspaceId: string) {
     page: page ? { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled } : null,
     types: page ? await typesOf(page.id) : [],
     calendars: calendars.map((c) => ({ account: accounts.find((a) => a.id === c.connection)?.account ?? "", name: c.name, busy: c.busy, bookingsEntered: c.target })),
+    oneTimeLinks: (await ownLinks(user.id, workspaceId, Date.now())).map((l) => ({ note: l.note, state: l.state, ends: new Date(l.expires).toISOString() })),
     bookings: bookings.map((b) => ({
       type: b.type_name,
       state: b.state,
+      didNotShowUp: !!b.no_show_at,
       start: new Date(Number(b.starts_at)).toISOString(),
       end: new Date(Number(b.ends_at)).toISOString(),
       visitor: b.name ? { name: b.name, email: b.email, timeZone: b.time_zone, answers: answersOf({ answers: b.answers ?? "[]" }).map((a) => ({ question: a.label, answer: a.value })), reason: b.reason } : null,

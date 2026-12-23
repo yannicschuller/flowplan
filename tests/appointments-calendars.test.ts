@@ -152,7 +152,7 @@ async function hold(start: number) {
   await withContentLocale("en", async () => await book.requestBooking({ page: "anna", type: "visit", start, name: `Guest ${n}`, email: `guest${n}@example.org`, timeZone: "Europe/Berlin", proof: { challenge, nonce: solveChallenge(challenge, difficulty) } }, ""));
   return decodeURIComponent(/\/book\/m\/([^\s"<]+)/.exec((await mails())[0].text)![1]);
 }
-const slots = async (day: number) => (await book.bookingSlots("anna", "visit", { from: at(day, 0), to: at(day, 24) }, "")).starts;
+const slots = async (day: number) => (await book.bookingSlots({ page: "anna", type: "visit" }, { from: at(day, 0), to: at(day, 24) }, "")).starts;
 const live = () => requests.filter((r) => r.url.endsWith("/freeBusy") && Date.parse(JSON.parse(r.body!).timeMax) - Date.parse(JSON.parse(r.body!).timeMin) < 24 * HOUR);
 const settings = async () => (await ownAppointments(anna, wid)).calendars;
 const notes = async (subtype: string) => await all<{ link: string; params: string }>("SELECT link,params FROM notifications WHERE user_id=? AND subtype=? ORDER BY created_at", anna.id, subtype);

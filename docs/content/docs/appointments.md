@@ -1,5 +1,5 @@
 ---
-keywords: Terminbuchung, Termin buchen, Buchungsseite, Terminart, Sprechstunde, Kennenlernen, Verfügbarkeit, freie Zeiten, Calendly, Cal.com, Termin verschieben, Termin absagen, Puffer, Vorlauf, Zeitzone, Erinnerung per E-Mail, Buchungslink, Google Kalender, Outlook, CalDAV, Kalender verbinden, belegte Zeiten
+keywords: Terminbuchung, Termin buchen, Buchungsseite, Terminart, Sprechstunde, Kennenlernen, Verfügbarkeit, freie Zeiten, Calendly, Cal.com, Termin verschieben, Termin absagen, Puffer, Vorlauf, Zeitzone, Erinnerung per E-Mail, Buchungslink, Google Kalender, Outlook, CalDAV, Kalender verbinden, belegte Zeiten, Einmal-Link, Feiertage, nicht erschienen, No-Show, Dankesseite, Formular vorausfüllen
 ---
 
 # Terminbuchung
@@ -33,14 +33,44 @@ Ein Klick auf eine Terminart öffnet ihre Einstellungen. Alles gilt für neue Bu
 | **Ort** | Anruf in Flowplan, ein eigener Link, Telefon oder eine Adresse, dazu auf Wunsch ein [Raum](/rooms). |
 | **Fragen** | Bis zu zehn eigene Fragen: kurzer Text, langer Text, Auswahl oder Telefonnummer, freiwillig oder Pflicht. Nach Name und E-Mail-Adresse fragt die Seite immer. |
 | **Buchen** | Bestätigung per E-Mail, Pausen davor und danach, Vorlauf, wie weit im Voraus, wie viele Termine am Tag und Erinnerungen. |
+| **Danach** | Was die Seite nach der Buchung zeigt und welche E-Mails nach dem Termin hinausgehen ([Nach dem Termin](#nach-dem-termin)). |
 
 **Orte im Einzelnen:** Ein **Anruf in Flowplan** bekommt für jeden Termin einen eigenen Gastlink. Dafür müssen **Anrufe** und **Gastlinks** im Arbeitsbereich an sein, sonst fehlt die Terminart auf der Seite. Bei **Telefon** trägst du deine Nummer ein, oder du lässt das Feld leer: Dann rufst du an, und die Seite fragt nach der Nummer. Auf der Seite steht nur die Art des Ortes; Link, Nummer oder Adresse stehen erst in der E-Mail zum festen Termin.
+
+### Feiertage
+
+Unter **Zeiten → Feiertage** wählst du ein Land und, wo es sie gibt, eine Region wie ein Bundesland oder einen Kanton. An den Feiertagen kann dann niemand buchen. Die nächsten stehen darunter: Nimm den Haken weg, und der Tag ist wieder offen. Eine Angabe unter **Einzelne Tage** geht immer vor.
+
+Flowplan rechnet die Feiertage selbst aus und fragt keinen Dienst. Es kennt 20 Länder: Deutschland, Österreich, Schweiz, Liechtenstein, Frankreich, Luxemburg, Belgien, Niederlande, Italien, Spanien, Portugal, Polen, Tschechien, Dänemark, Norwegen, Schweden, Finnland, Vereinigtes Königreich, Irland und die USA. Feiertage einzelner Gemeinden, halbe Tage und einmalig festgelegte Tage fehlen, in Spanien auch die der Regionen. Trag sie unter **Einzelne Tage** ein.
 
 ### Welche Zeiten frei sind
 
 Eine Zeit wird angeboten, wenn sie in deinen Zeiten liegt, Vorlauf und Pausen passen und du nicht beschäftigt bist. Gezählt wird dasselbe wie bei [Eine Zeit finden](/scheduled-meetings#eine-zeit-finden): deine Meetings, die mit Datenbankansichten synchronisierten Kalender und Einträge in Kalenderansichten, die dich nennen, dazu schon gebuchte und gerade reservierte Termine und die Kalender, die du unter [Deine Kalender](#deine-kalender) anhakst. Der Schalter **In der Terminsuche zeigen, wann ich beschäftigt bin** ändert daran nichts. Bei einer Terminart mit Raum muss auch der Raum frei sein.
 
 Termine beginnen jede halbe Stunde, kürzere direkt hintereinander. Deine Zeiten gelten in der Zeitzone der Terminart, auch über die Zeitumstellung hinweg.
+
+## Einmal-Links {since=0.17.0}
+
+Ein Einmal-Link gilt für genau eine Buchung, zum Beispiel für ein Bewerbungsgespräch. Du erstellst ihn in den Einstellungen unter **Einmal-Links**, wählst Terminart und Gültigkeit (voreingestellt 30 Tage, höchstens ein Jahr) und notierst auf Wunsch, für wen er ist. Kopiere ihn gleich: Flowplan speichert nur einen Fingerabdruck davon und kann ihn später nicht mehr anzeigen.
+
+| Zustand | Was gilt |
+| --- | --- |
+| **Offen** | Der Link lässt sich benutzen. |
+| **Wird gerade gebucht** | Jemand hat eine Zeit reserviert, aber noch nicht bestätigt. So lange kann niemand sonst buchen. |
+| **Benutzt** | Der Termin ist fest. Wird er abgesagt, ist der Link bis zu seinem Ende wieder offen. |
+| **Abgelaufen** | Er gilt nicht mehr und verschwindet 30 Tage später aus der Liste. |
+
+Mit **Zurückziehen** gilt ein Link sofort nicht mehr; ein schon fester Termin bleibt. Wer einen benutzten, abgelaufenen oder zurückgezogenen Link öffnet, sieht dasselbe wie bei einer Adresse, die es nie gab. Deine Buchungsseite muss an und die Terminart buchbar sein.
+
+## Im Link schon ausfüllen {since=0.17.0}
+
+Weißt du schon etwas über die Person, häng es an die Adresse an, auch an einen Einmal-Link:
+
+```text
+https://flowplan.example.com/book/anna/kennenlernen#name=Eva%20Gast&email=eva@example.com&q1=Website
+```
+
+Es gibt `name`, `email`, `phone` (wenn die Seite nach der Nummer fragt) und `q1`, `q2` … für deine Fragen in ihrer Reihenfolge. Bei einer Auswahl muss die Antwort genau so heißen wie dort. Alles steht sichtbar im Formular, lässt sich ändern und wird geprüft wie Getipptes; was nicht passt, bleibt weg. Die Angaben stehen hinter einem `#`: Den Teil schickt der Browser nicht mit, er landet also in keinem Protokoll.
 
 ## Deine Kalender {since=0.17.0}
 
@@ -84,6 +114,22 @@ Jede E-Mail enthält einen persönlichen Link. Darüber lässt sich der Termin v
 
 Du selbst verschiebst und sagst ab wie bei jedem [Meeting](/scheduled-meetings#aendern-und-absagen); die andere Person bekommt eine E-Mail mit der neuen Zeit oder der Absage.
 
+## Nach dem Termin {since=0.17.0}
+
+Im Reiter **Danach** einer Terminart legst du fest, was nach der Buchung geschieht.
+
+**Wenn der Termin fest ist**, zeigt die Seite die Bestätigung, auf Wunsch mit eigenem Text darunter. Links schreibst du als Adresse oder als `[Text](https://…)`. Mit **Eigene Seite** geht es nach ein paar Sekunden auf einer eigenen `https://`-Adresse weiter. Flowplan gibt dorthin nichts weiter, weder Name noch Zeit noch die Seite, von der jemand kommt.
+
+**Danke sagen** schickt nach dem Termin eine E-Mail mit deinem Text, gleich nach dem Ende oder bis zu zwei Wochen später. Das gilt für Termine, die nach dem Einschalten gebucht werden.
+
+**Wer nicht erschienen ist:** In den Einstellungen unter **Vergangene Buchungen** markierst du einen Termin als **Nicht erschienen**. Mit **Rückgängig** nimmst du das zurück. Auf Wunsch bekommt die Person dann eine E-Mail mit deinem Text und einem Link, um neu zu buchen. Sie geht erst nach zehn Minuten hinaus, damit du dich umentscheiden kannst.
+
+Beide E-Mails sind zunächst aus. Jede geht höchstens einmal hinaus, nie zu einem abgesagten Termin und nie, nachdem die Angaben der Person gelöscht sind. Wer nicht erschienen ist, bekommt keinen Dank.
+
+### Deine Zahlen
+
+Unter **Deine Zahlen** stehen je Terminart und Monat Buchungen, Absagen, Verschiebungen und nicht Erschienene des letzten Jahres. Sie bleiben, wenn die Angaben der Personen gelöscht sind. Nur du siehst sie. Aufrufe deiner Seite zählt Flowplan nicht.
+
 ## Was du siehst {since=0.17.0}
 
 Du bekommst eine Benachrichtigung, wenn jemand bucht, verschiebt oder absagt. Kommende Buchungen stehen in den Einstellungen unter **Kommende Buchungen** und als Meeting unter **Meetings**. Im Meeting zeigt **Buchung**, wer gebucht hat, die Antworten auf deine Fragen und den Grund einer Änderung. Die Antworten siehst nur du. Name und E-Mail-Adresse sehen wie bei jedem Meeting auch die Eigentümer und Bearbeiter des Arbeitsbereichs.
@@ -106,12 +152,13 @@ Fehlt ein Bereich im Zustimmungsbildschirm, warnt Google die Person oder lehnt d
 - **Nur freie Zeiten.** Warum eine Zeit fehlt, verrät die Seite nicht. Eine ausgeschaltete Seite antwortet wie eine, die es nie gab.
 - **Aus deinen Kalendern nur Zeiten.** Flowplan liest und speichert nur, von wann bis wann du belegt bist, nie Titel, Orte oder Teilnehmende. Google gibt nur diese Zeiten heraus; manche CalDAV-Server schicken ganze Termine, davon behält Flowplan nur die Zeiten. **Trennen** löscht sie sofort.
 - **Eingetragene Buchungen.** In deinem Kalender steht der Titel des Meetings mit dem Namen der Person, der Ort und ein Link zu Flowplan. Diese Einträge gehören dir: Die Löschung nach 30 Tagen, das Trennen und das Löschen deines Kontos entfernen sie dort nicht.
-- **Gelöscht nach 30 Tagen.** Name, E-Mail-Adresse, Antworten und Grund werden 30 Tage nach dem Termin gelöscht, bei einer Absage 30 Tage nach der Absage. Nicht bestätigte Anfragen verschwinden nach einem Tag.
+- **Gelöscht nach 30 Tagen.** Name, E-Mail-Adresse, Antworten und Grund werden 30 Tage nach dem Termin gelöscht, bei einer Absage 30 Tage nach der Absage. Nicht bestätigte Anfragen verschwinden nach einem Tag. Zeit, Terminart und ob jemand erschienen ist bleiben für deine Zahlen, ohne Bezug zur Person.
 - **Beim Verlassen.** Verlässt du den Arbeitsbereich oder löschst du dein Konto, werden kommende Termine abgesagt und deine Seite samt Buchungen gelöscht.
+- **Einmal-Links.** Gespeichert ist nur ein Fingerabdruck (SHA-256) des Links, dazu deine Notiz.
 - **Schutz vor Spam.** Eine unsichtbare Rechenaufgabe und Grenzen je Adresse und Terminart bremsen automatische Anfragen. IP-Adressen werden dafür nur gehasht im Arbeitsspeicher gezählt.
 
-Deine Buchungsseite, die Terminarten, gewählten Kalender und Buchungen sind Teil deines Datenexports.
+Deine Buchungsseite, die Terminarten, Einmal-Links, gewählten Kalender und Buchungen sind Teil deines Datenexports.
 
 ## Über die API {since=0.17.0}
 
-Mit den Befehlen `appointments.page`, `appointments.create`, `appointments.update` und `appointments.delete` richtest du deine eigene Seite über die [API](/api-and-webhooks) ein, mit `appointments.calendars` und `appointments.calendarAnswer` wählst du Kalender und beantwortest Änderungen darin; Konten verbindest du nur im Browser. `GET /api/scheduling/appointments?workspace=…` liest alles mit den kommenden Buchungen. Buchen können nur Menschen auf der Seite selbst.
+Mit den Befehlen `appointments.page`, `appointments.create`, `appointments.update` und `appointments.delete` richtest du deine eigene Seite über die [API](/api-and-webhooks) ein, mit `appointments.calendars` und `appointments.calendarAnswer` wählst du Kalender und beantwortest Änderungen darin; Konten verbindest du nur im Browser. `appointments.link` erstellt einen Einmal-Link und nennt seine Adresse in der Antwort, `appointments.linkDelete` zieht ihn zurück, `appointments.noShow` markiert, wer nicht erschienen ist. `GET /api/scheduling/appointments?workspace=…` liest alles mit den kommenden und vergangenen Buchungen und deinen Zahlen. Buchen können nur Menschen auf der Seite selbst.

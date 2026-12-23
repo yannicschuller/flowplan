@@ -14,6 +14,8 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { CalendarChanged } from "../../appointments/calendar-question";
 import { AppointmentCalendarSettings } from "../../appointments/calendar-settings";
 import { durationLabel, placeLabel } from "../../appointments/labels";
+import { OneTimeLinks } from "../../appointments/one-time-links";
+import { BookingNumbers, PastBookings } from "../../appointments/past-bookings";
 import { TypeEditor } from "../../appointments/type-editor";
 import { copyToClipboard } from "../../clipboard-fallback";
 import { HiddenFeatureHint } from "../../hidden-feature-hint";
@@ -113,6 +115,7 @@ function OwnPage() {
           </EmptyState>
         )}
       </SettingGroup>
+      <OneTimeLinks data={data} onChanged={load} />
       <AppointmentCalendarSettings value={data.calendars} onChanged={load} />
       {data.upcoming.length > 0 && (
         <SettingGroup id="appointment-bookings" title={t("Kommende Buchungen", "Upcoming bookings")} description={t("Verschieben und absagen kannst du sie im Meeting.", "You move and cancel them in the meeting.")}>
@@ -132,6 +135,8 @@ function OwnPage() {
           </ul>
         </SettingGroup>
       )}
+      <PastBookings data={data} onChanged={load} />
+      <BookingNumbers numbers={data.numbers} />
       {open && <TypeEditor key={open.id} type={open} data={data} onClose={() => setEditing(null)} onSaved={load} />}
     </>
   );

@@ -6,6 +6,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { localToMs } from "../scheduling/time";
 import type { TimeRange, TypeConfig, Weekday } from "./config";
+import { holidayOn } from "./holidays";
 
 const MINUTE = 60_000;
 export type Span = [number, number];
@@ -16,10 +17,13 @@ export const dayOf = (ms: number, zone: string) => Temporal.Instant.fromEpochMil
 export const dayStart = (date: Temporal.PlainDate, zone: string) => date.toZonedDateTime({ timeZone: zone }).epochMilliseconds;
 
 // The ranges of one day: the single day's own ones instead of the
-// weekday's. Everything that opens or blocks whole days is decided here.
-export function rangesOf(c: Pick<TypeConfig, "weekly" | "exceptions">, date: Temporal.PlainDate): TimeRange[] {
+// weekday's, none on a public holiday that was not opened again. Everything that opens or blocks whole days is decided here.
+export function rangesOf(c: Pick<TypeConfig, "weekly" | "exceptions" | "holidays">, date: Temporal.PlainDate): TimeRange[] {
   const key = date.toString();
-  return c.exceptions.find((e) => e.date === key)?.ranges ?? c.weekly[String(date.dayOfWeek) as Weekday] ?? [];
+  const own = c.exceptions.find((e) => e.date === key)?.ranges;
+  if (own) return own;
+  if (c.holidays && !c.holidays.open.includes(key) && holidayOn(c.holidays, key)) return [];
+  return c.weekly[String(date.dayOfWeek) as Weekday] ?? [];
 }
 
 // Every start in [from, to) the availability allows: not sooner than the

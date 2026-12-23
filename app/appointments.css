@@ -342,6 +342,104 @@
   margin: 0;
 }
 
+/* Public holidays of a type: a tick, the name, its day (#1667). */
+.booking-holidays {
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.booking-holidays label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-md);
+  margin: 0;
+}
+.booking-holidays input {
+  flex: none;
+  width: auto;
+}
+.booking-holidays span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.booking-holidays small {
+  color: var(--muted);
+}
+/* Links for one booking: labels above their fields, side by side while
+   there is room. */
+.booking-link-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  align-items: end;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) 22px;
+}
+.booking-link-form .button {
+  justify-self: start;
+}
+.booking-link-form .booking-field,
+.booking-numbers .booking-field {
+  min-width: 0;
+}
+/* One line on a wide screen: every control the same height. */
+.booking-link-form .booking-field > :is(input, .number-field),
+.booking-link-form .booking-field > .fp-select,
+.booking-link-form > .button {
+  box-sizing: border-box;
+  height: var(--control-touch);
+  min-height: 0;
+}
+.booking-numbers .booking-field {
+  max-width: 320px;
+}
+.booking-link-note {
+  margin: 0;
+  padding: 0 22px var(--space-4);
+}
+.booking-link-made {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  margin: 0 22px var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--hover);
+}
+.booking-link-made p {
+  max-width: 100%;
+  margin: 0;
+}
+.booking-upcoming .booking-actions {
+  align-items: center;
+}
+/* The numbers: a line of counts per type. */
+.booking-numbers {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4) 22px;
+}
+.booking-numbers h4 {
+  margin: 0 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+.booking-numbers dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+.booking-numbers dt {
+  color: var(--muted);
+  font-size: var(--text-md);
+}
+.booking-numbers dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
+
 @media (max-width: 700px) {
   /* The clock would cut off "AM"; a tap on the field opens the picker. */
   .booking-range input::-webkit-calendar-picker-indicator {

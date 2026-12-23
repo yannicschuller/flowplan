@@ -34,6 +34,14 @@ export type BookingRow = {
   moves: number;
   since: number;
   created_at: number;
+  // #1667: the one-time link it came through (./one-time.ts); what happened
+  // afterwards (./afterwards.ts).
+  link_id: string | null;
+  no_show_at: number | null;
+  no_show_mail_at: number | null;
+  no_show_mailed_at: number | null;
+  thanks_minutes: number | null;
+  thanked_at: number | null;
 };
 export type VisitorRow = { booking_id: string; name: string; email: string; time_zone: string; locale: string; answers: string; reason: string };
 export type Booking = BookingRow & { visitor: VisitorRow };
@@ -49,7 +57,8 @@ export const placeOf = (b: Pick<BookingRow, "place">) => parsed<Place>(b.place, 
 export const remindersOf = (b: Pick<BookingRow, "reminders">) => parsed<number[]>(b.reminders, []);
 export const answersOf = (v: Pick<VisitorRow, "answers">) => parsed<Answer[]>(v.answers, []);
 
-const numbers = (b: BookingRow): BookingRow => ({ ...b, starts_at: Number(b.starts_at), ends_at: Number(b.ends_at), hold_until: b.hold_until === null ? null : Number(b.hold_until), since: Number(b.since), created_at: Number(b.created_at) });
+const maybe = (n: number | null) => (n === null ? null : Number(n));
+const numbers = (b: BookingRow): BookingRow => ({ ...b, no_show_at: maybe(b.no_show_at), no_show_mail_at: maybe(b.no_show_mail_at), no_show_mailed_at: maybe(b.no_show_mailed_at), starts_at: Number(b.starts_at), ends_at: Number(b.ends_at), hold_until: maybe(b.hold_until), since: Number(b.since), created_at: Number(b.created_at) });
 async function withVisitor(b: BookingRow | undefined): Promise<Booking | null> {
   const visitor = b && (await one<VisitorRow>("SELECT * FROM appt_visitors WHERE booking_id=?", b.id));
   return b && visitor ? { ...numbers(b), visitor } : null;

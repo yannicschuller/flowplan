@@ -1,0 +1,67 @@
+"use client";
+// Public holidays of an appointment type (#1667): the country and region
+// whose days are blocked, and which of the coming ones are open after all.
+import { useId } from "react";
+import type { TypeConfig } from "@/lib/appointments/config";
+import { COUNTRY_CODES, holidaysBetween, regionsOf } from "@/lib/appointments/holidays";
+import { LOCALE_TAG } from "@/lib/locale-tag";
+import { deviceToday } from "../date-picker";
+import { useT } from "../i18n";
+import { Select } from "../select";
+import { SettingsBlock, SettingsGroup, SettingsRow } from "../settings-dialog";
+import { holidayName } from "./labels";
+
+const dayText = (date: string) => new Date(`${date}T12:00:00Z`).toLocaleDateString(LOCALE_TAG, { weekday: "short", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+export function HolidaySettings({ config, set }: { config: TypeConfig; set: (patch: Partial<TypeConfig>) => void }) {
+  const t = useT();
+  const id = useId();
+  const value = config.holidays;
+  const names = new Intl.DisplayNames([LOCALE_TAG], { type: "region" });
+  const countries = COUNTRY_CODES.map((code) => ({ code, name: names.of(code) ?? code })).sort((a, b) => a.name.localeCompare(b.name, LOCALE_TAG));
+  const regions = value ? Object.entries(regionsOf(value.country)).sort((a, b) => a[1].localeCompare(b[1])) : [];
+  const today = deviceToday();
+  const coming = value ? holidaysBetween(value, today, `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`) : [];
+  return (
+    <SettingsGroup title={t("Feiertage", "Public holidays")}>
+      <SettingsRow label={t("Land", "Country")} htmlFor={`${id}-country`} hint={t("An Feiertagen kann dann niemand buchen.", "Nobody can book on public holidays then.")}>
+        <Select id={`${id}-country`} value={value?.country ?? ""} onChange={(e) => set({ holidays: e.target.value ? { country: e.target.value, region: null, open: [] } : null })}>
+          <option value="">{t("Feiertage nicht beachten", "Ignore public holidays")}</option>
+          {countries.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+      </SettingsRow>
+      {value && regions.length > 0 && (
+        <SettingsRow label={t("Region", "Region")} htmlFor={`${id}-region`}>
+          <Select id={`${id}-region`} value={value.region ?? ""} onChange={(e) => set({ holidays: { ...value, region: e.target.value || null } })}>
+            <option value="">{t("Nur was überall gilt", "Only what holds everywhere")}</option>
+            {regions.map(([code, name]) => (
+              <option key={code} value={code}>
+                {name}
+              </option>
+            ))}
+          </Select>
+        </SettingsRow>
+      )}
+      {value && (
+        <SettingsBlock>
+          <small>{t("Ohne Haken ist der Tag wieder offen, mit den Zeiten der Woche.", "Without a tick the day is open again, with the times of the week.")}</small>
+          <ul className="booking-holidays" aria-label={t("Feiertage", "Public holidays")}>
+            {coming.map((h) => (
+              <li key={h.date}>
+                <label>
+                  <input type="checkbox" checked={!value.open.includes(h.date)} onChange={(e) => set({ holidays: { ...value, open: e.target.checked ? value.open.filter((d) => d !== h.date) : [...value.open.filter((d) => d >= today), h.date] } })} />
+                  <span>
+                    {holidayName(h.name, t)} <small>{dayText(h.date)}</small>
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </SettingsBlock>
+      )}
+    </SettingsGroup>
+  );
+}

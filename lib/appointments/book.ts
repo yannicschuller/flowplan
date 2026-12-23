@@ -28,6 +28,9 @@ import type { Identity } from "../types";
 import { overview } from "./calendars";
 import { HOLD_MS, asksPhone, readAnswers, type PlaceKind, type Question, type TypeConfig } from "./config";
 import { bookingMade } from "./events";
+import { onwardUrl } from "./links";
+import { linkFree, offerOfLink } from "./one-time";
+import type { AfterBooking } from "./shared";
 import { TAKEN, inTurn, openTimes, type Asked } from "./free";
 import { hostName, mailHold } from "./mails";
 import { meetingTitle } from "./rounds";
@@ -38,6 +41,7 @@ const MINUTE = 60_000,
   DAY = 24 * HOUR;
 export const BOOKING_TEXTS = {
   gone: "Diese Buchungsseite gibt es nicht (mehr).",
+  used: "Dieser Link ist gerade nicht zum Buchen da. Vielleicht wurde er schon benutzt oder ist abgelaufen.",
   link: "Dieser Link ist ungültig oder abgelaufen.",
   many: "Zu viele Anfragen. Bitte versuche es in ein paar Minuten noch einmal.",
   busy: "Hier wird gerade sehr viel gebucht. Bitte versuche es später noch einmal.",
@@ -52,6 +56,12 @@ const fail = (status: number, message: string): never => {
 const limit = (key: string, address: string, max: number, windowMs: number, now: number) => {
   if (address && !allow(`${key}:${address}`, max, windowMs, now)) fail(429, BOOKING_TEXTS.many);
 };
+// An open type by its address or by a one-time link (#1667).
+type Where = { page?: unknown; type?: unknown; link?: unknown };
+async function offerFor(w: Where, now: number): Promise<Offer & { linkId?: string }> {
+  if (w.link) return (await offerOfLink(w.link, now)) ?? fail(404, BOOKING_TEXTS.used);
+  return (await offerAt(String(w.page ?? ""), String(w.type ?? ""))) ?? fail(404, BOOKING_TEXTS.gone);
+}
 const asked = (o: Offer): Asked => ({ hostId: o.host.id, workspaceId: o.page.workspace_id, typeId: o.type.id, config: o.config });
 
 // ---- The pages ----
@@ -66,17 +76,19 @@ export async function bookingPage(slug: string): Promise<PublicBookingPage | nul
   return open && { slug, name: open.page.title || open.host.name, intro: open.page.intro, types: open.types.map((t) => typeView(t.type, t.config)) };
 }
 export async function bookingOffer(pageSlug: string, typeSlug: string, now = Date.now()): Promise<PublicOffer | null> {
-  const o = await offerAt(pageSlug, typeSlug);
+  return offerView(await offerAt(pageSlug, typeSlug), now);
+}
+export const linkOffer = async (token: string, now = Date.now()): Promise<PublicOffer | null> => offerView(await offerOfLink(token, now), now);
+function offerView(o: Offer | null, now: number): PublicOffer | null {
   if (!o) return null;
   const c = o.config;
   return { page: { slug: o.page.slug, name: o.page.title || o.host.name }, type: typeView(o.type, c), questions: c.questions, asksPhone: asksPhone(c), confirm: c.confirm, timeZone: c.timeZone, lastDay: now + (c.horizon + 1) * DAY };
 }
 
 const span = z.object({ from: z.coerce.number().int().nonnegative(), to: z.coerce.number().int() }).refine((s) => s.to > s.from && s.to - s.from <= 45 * DAY, "Ungültiger Zeitraum.");
-export async function bookingSlots(pageSlug: unknown, typeSlug: unknown, range: unknown, address: string, now = Date.now()) {
+export async function bookingSlots(where: Where, range: unknown, address: string, now = Date.now()) {
   limit("book-slots", address, 120, 10 * MINUTE, now);
-  const o = await offerAt(String(pageSlug ?? ""), String(typeSlug ?? ""));
-  if (!o) return fail(404, BOOKING_TEXTS.gone);
+  const o = await offerFor(where, now);
   const { from, to } = span.parse(range);
   return { starts: await openTimes(asked(o), from, to, { now, outside: await overview(o.host.id, from, to) }) };
 }
@@ -84,15 +96,15 @@ export async function bookingSlots(pageSlug: unknown, typeSlug: unknown, range: 
 // ---- Choosing a time ----
 
 const challengeFor = (typeId: string) => `book:${typeId}`;
-export async function bookingChallenge(pageSlug: unknown, typeSlug: unknown, address: string, now = Date.now()) {
+export async function bookingChallenge(where: Where, address: string, now = Date.now()) {
   limit("book-challenge", address, 60, 10 * MINUTE, now);
-  const o = await offerAt(String(pageSlug ?? ""), String(typeSlug ?? ""));
-  return o ? issueChallenge(challengeFor(o.type.id), now) : fail(404, BOOKING_TEXTS.gone);
+  return issueChallenge(challengeFor((await offerFor(where, now)).type.id), now);
 }
 
 const requestInput = z.object({
-  page: z.string().max(60),
-  type: z.string().max(60),
+  page: z.string().max(60).optional(),
+  type: z.string().max(60).optional(),
+  link: z.string().max(60).optional(),
   start: z.number().int().positive(),
   name: z.string().trim().transform((s) => s.replace(/\s+/g, " ")).pipe(z.string().min(1, "Bitte gib deinen Namen ein.").max(120)),
   email: z.email("Bitte gib eine gültige E-Mail-Adresse ein.").max(254).transform((e) => e.toLowerCase()),
@@ -101,12 +113,16 @@ const requestInput = z.object({
   proof: z.unknown().optional(),
   website: z.unknown().optional(),
 });
-export type Requested = { state: "held" | "confirmed" };
+export type Requested = { state: "held" | "confirmed"; after?: AfterBooking };
+// What a visitor gets to see once it is firm: from the type's settings only.
+const afterOf = (c: TypeConfig | undefined): AfterBooking => {
+  const url = c?.after.kind === "redirect" ? onwardUrl(c.after.url) : null;
+  return url ? { url } : c?.after.kind === "text" && c.after.text ? { text: c.after.text } : null;
+};
 export async function requestBooking(input: unknown, address: string, now = Date.now()): Promise<Requested> {
   const b = requestInput.parse(input);
   limit("book-request", address, 12, HOUR, now);
-  const offer = await offerAt(b.page, b.type);
-  if (!offer) return fail(404, BOOKING_TEXTS.gone);
+  const offer = await offerFor(b, now);
   // A field people never see: answered as if it had worked.
   if (typeof b.website === "string" ? b.website.trim() : b.website) return { state: offer.config.confirm ? "held" : "confirmed" };
   const proof = proofSchema.safeParse(b.proof);
@@ -123,14 +139,16 @@ export async function requestBooking(input: unknown, address: string, now = Date
     const o = await offerOfType(offer.type.id);
     if (!o || o.host.id !== offer.host.id) return fail(404, BOOKING_TEXTS.gone);
     if (!(await run("INSERT INTO form_challenges(id,expires) VALUES(?,?) ON CONFLICT(id) DO NOTHING", challenge.i, challenge.t + CHALLENGE_TTL_MS)).changes) fail(400, POW_FAILED);
+    // Asked again: someone else may have used the link meanwhile.
+    if (offer.linkId && !(await linkFree(offer.linkId, now))) fail(404, BOOKING_TEXTS.used);
     // Nobody keeps many times to themselves by not clicking.
     const holds = await one<{ n: number }>("SELECT COUNT(*) n FROM appt_bookings b JOIN appt_visitors v ON v.booking_id=b.id WHERE b.type_id=? AND v.email=? AND b.state='held' AND b.hold_until>?", o.type.id, b.email, now);
     if (Number(holds?.n) >= 3) fail(429, BOOKING_TEXTS.many);
     await mustBeFree(asked(o), { now });
     const c = o.config;
     await run(
-      `INSERT INTO appt_bookings(id,workspace_id,host_id,type_id,type_name,state,starts_at,ends_at,buffer_before,buffer_after,room_id,place,reminders,nonce,hold_until,since,created_at)
-       VALUES(?,?,?,?,?,'held',?,?,?,?,?,?,?,?,?,?,?)`,
+      `INSERT INTO appt_bookings(id,workspace_id,host_id,type_id,type_name,state,starts_at,ends_at,buffer_before,buffer_after,room_id,place,reminders,nonce,hold_until,since,created_at,link_id,thanks_minutes)
+       VALUES(?,?,?,?,?,'held',?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       id,
       o.page.workspace_id,
       o.host.id,
@@ -147,12 +165,14 @@ export async function requestBooking(input: unknown, address: string, now = Date
       now + HOLD_MS,
       now,
       now,
+      offer.linkId ?? null,
+      c.thanksMail.on ? c.thanksMail.minutes : null,
     );
     await run("INSERT INTO appt_visitors(booking_id,name,email,time_zone,locale,answers) VALUES(?,?,?,?,?,?)", id, b.name, b.email, b.timeZone, contentLocale(), JSON.stringify(read.answers));
     const booking = (await bookingById(id))!;
     if (c.confirm) await mailHold(booking);
     else await makeFirm(o.host, booking, now);
-    return { state: c.confirm ? "held" : "confirmed" } as const;
+    return c.confirm ? { state: "held" as const } : { state: "confirmed" as const, after: afterOf(c) };
   });
 }
 
@@ -202,6 +222,8 @@ export type PublicBooking = {
   again: { page: string; type: string } | null;
   canMove: boolean;
   lastDay: number;
+  // Only in the answer to the click that made it firm.
+  after?: AfterBooking;
 };
 async function byToken(token: unknown, now: number) {
   const t = readToken(token, "booking", now);
@@ -253,13 +275,16 @@ export async function confirmBooking(token: unknown, address: string, now = Date
       const b = await byToken(token, now);
       // Clicked twice: the first click made it firm.
       if (b.state !== "held") return;
+      // Its time is up and someone else used the one-time link.
+      if (b.link_id && !(await linkFree(b.link_id, now, b.id))) return fail(410, BOOKING_TEXTS.expired);
       const o = await offerOfType(b.type_id);
       if (!o || (placeOf(b).kind === "call" && !(await callsWork(b.workspace_id)))) return fail(404, BOOKING_TEXTS.gone);
       await mustBeFree(askedFor(o, b), { now, except: b, asked: b.created_at });
       await makeFirm(o.host, b, now);
     });
   }
-  return await publicBooking(token, "", now);
+  const view = await publicBooking(token, "", now);
+  return view.state === "confirmed" ? { ...view, after: afterOf((await offerOfType(first.type_id))?.config) } : view;
 }
 
 // The other times this booking could take.

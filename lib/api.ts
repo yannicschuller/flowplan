@@ -6028,6 +6028,9 @@ async function runCommand(
       case "appointments.delete":
       case "appointments.calendars":
       case "appointments.calendarAnswer":
+      case "appointments.link":
+      case "appointments.linkDelete":
+      case "appointments.noShow":
         result = await appointmentsCommand(user, action, b);
         break;
       default:

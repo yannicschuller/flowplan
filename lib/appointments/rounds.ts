@@ -1,11 +1,12 @@
 // The appointments' round (#1655), with the meetings' reminders on the
 // cluster's leader (lib/scheduling/reminders.ts): the reminder mails to
-// visitors, times held that nobody confirmed, and what is forgotten – a
+// visitors, those afterwards (./afterwards.ts), times held that nobody confirmed, and what is forgotten – a
 // visitor's name, address, answers and reason 30 days after the appointment
 // (or after it was cancelled). The booking itself stays, without them.
 import { all, run, transaction } from "../db";
 import { meetingRow } from "../scheduling/meetings";
 import { moduleOffIn } from "../workspace-modules";
+import { mailsAfterwards } from "./afterwards";
 import { KEEP_VISITORS_MS } from "./config";
 import { mailReminder } from "./mails";
 import { bookingById, remindersOf, type BookingRow } from "./store";
@@ -40,9 +41,12 @@ export async function appointmentsRound(now = Date.now()) {
       console.error("Appointment reminder failed", error);
     }
   }
+  sent += await mailsAfterwards(now);
   // Kept a day, so the link can still say that the time is up.
   await run("DELETE FROM appt_bookings WHERE state='held' AND hold_until<?", now - 86_400_000);
   await run("DELETE FROM appt_reminders WHERE start_ms<?", now);
+  // A one-time link past its end stays listed as long as a booking's visitor.
+  await run("DELETE FROM appt_links WHERE expires_at<?", now - KEEP_VISITORS_MS);
   await forgetVisitors(now);
   return sent;
 }

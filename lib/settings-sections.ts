@@ -817,6 +817,9 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Deine Buchungsseite", en: "Your booking page" }, keywords: { de: "adresse link einschalten", en: "address link switch on" }, anchor: "appointment-page" },
       { title: { de: "Terminarten", en: "Appointment types" }, keywords: { de: "dauer zeiten ort fragen erinnerung", en: "length times place questions reminder" }, anchor: "appointment-types" },
       { title: { de: "Deine Kalender", en: "Your calendars" }, keywords: { de: "belegt eintragen google outlook microsoft caldav verbinden", en: "busy enter google outlook microsoft caldav connect" }, anchor: "appointment-calendars" },
+      { title: { de: "Einmal-Links", en: "One-time links" }, keywords: { de: "einzelne buchung zurückziehen", en: "single booking withdraw" }, anchor: "appointment-links" },
+      { title: { de: "Vergangene Buchungen", en: "Past bookings" }, keywords: { de: "nicht erschienen no-show", en: "did not show up no-show" }, anchor: "appointment-past" },
+      { title: { de: "Deine Zahlen", en: "Your numbers" }, keywords: { de: "statistik buchungen absagen monat", en: "statistics bookings cancellations month" }, anchor: "appointment-numbers" },
     ],
   },
   {

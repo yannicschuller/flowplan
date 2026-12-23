@@ -7543,6 +7543,10 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
     questions: [{ id: "topic", label: "What is it about?", kind: "short", required: true, options: [] }],
     confirm: true,
     reminders: [1440, 60],
+    holidays: { country: "DE", region: "BY", open: [] },
+    after: { kind: "text", text: "How to find us: https://example.com/way", url: "" },
+    thanksMail: { on: true, text: "Thank you! Tell us how it was: [short survey](https://example.com/survey)", minutes: 1440 },
+    noShowMail: { on: true, text: "" },
   };
   const start = Date.UTC(2026, 9, 20, 8);
   const google = "00000000-0000-4000-8000-0000000000c1",
@@ -7563,6 +7567,19 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
         rooms: [],
         mail: true,
         calls: true,
+        links: [
+          { id: "l1", typeId: "00000000-0000-4000-8000-0000000000a1", note: "For the application of Eva", expires: start + 9 * 86_400_000, state: "open" },
+          { id: "l2", typeId: "00000000-0000-4000-8000-0000000000a1", note: "", expires: start + 5 * 86_400_000, state: "used" },
+        ],
+        past: [
+          { id: "p1", type: "Introduction", name: "Kim Late", start: start - 86_400_000, end: start - 84_600_000, noShow: true, mailAt: null },
+          { id: "p2", type: "Introduction", name: "Robin There", start: start - 2 * 86_400_000, end: start - 171_000_000, noShow: false, mailAt: null },
+        ],
+        numbers: [
+          { typeId: "00000000-0000-4000-8000-0000000000a1", type: "Introduction", month: "2026-10", bookings: 18, cancellations: 2, moves: 3, noShows: 1 },
+          { typeId: "00000000-0000-4000-8000-0000000000a2", type: "Visit", month: "2026-10", bookings: 4, cancellations: 0, moves: 1, noShows: 0 },
+          { typeId: "00000000-0000-4000-8000-0000000000a1", type: "Introduction", month: "2026-09", bookings: 11, cancellations: 1, moves: 0, noShows: 0 },
+        ],
         calendars: {
           off: false,
           providers: ["google", "microsoft", "caldav"],
@@ -7591,7 +7608,7 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
   await page.getByText("Eva Guest").waitFor();
   await page.getByLabel("Team holidays").waitFor();
 }
-const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
+const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "components/appointments/one-time-links.tsx", "components/appointments/past-bookings.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
 async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
   await openAppointmentSettings(page, ctx);
   await button(page, /^Introduction/).click();
@@ -7622,8 +7639,8 @@ const appointmentScenes: Scene[] = [
   {
     id: "settings-appointment-times",
     group: "Settings",
-    title: "Appointments – times of a type",
-    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    title: "Appointments – times of a type, public holidays",
+    covers: ["components/appointments/type-editor.tsx", "components/appointments/holiday-settings.tsx", "components/appointments/labels.ts", "lib/appointments/holidays.ts", "app/appointments.css"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Times"),
   },
   {
@@ -7632,6 +7649,46 @@ const appointmentScenes: Scene[] = [
     title: "Appointments – rules of booking",
     covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Booking"),
+  },
+  {
+    id: "settings-appointment-holidays",
+    group: "Settings",
+    title: "Appointments – public holidays, one by one",
+    covers: ["components/appointments/holiday-settings.tsx", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openAppointmentType(page, ctx, "Times");
+      await page.getByRole("list", { name: "Public holidays" }).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-appointment-questions",
+    group: "Settings",
+    title: "Appointments – questions, filled in through the link",
+    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx, "Questions"),
+  },
+  {
+    id: "settings-appointment-after",
+    group: "Settings",
+    title: "Appointments – afterwards: thank-you page and e-mails",
+    covers: ["components/appointments/after-settings.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx, "Afterwards"),
+  },
+  {
+    id: "settings-appointment-link",
+    group: "Settings",
+    title: "Appointments – a link for one booking, just made",
+    covers: ["components/appointments/one-time-links.tsx", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openAppointmentSettings(page, ctx);
+      await page.route("**/api/command", async (route) => {
+        if ((route.request().postDataJSON() as { action?: string }).action !== "appointments.link") return await route.fallback();
+        await route.fulfill({ json: { id: "l3", url: "https://flowplan.example.com/book/link/Zq3vT8mLk2WxYb7NcR4sHd9JfGa1PeUo5iVtKy6MnQw", expires: Date.UTC(2026, 10, 19) } });
+      });
+      await button(page, "Create link").click();
+      const made = page.getByText("Copy the link now");
+      await made.scrollIntoViewIfNeeded();
+    },
   },
 ];
 
@@ -7707,6 +7764,31 @@ const publicScenes: Scene[] = [
     signedOut: true,
     covers: appointmentCovers,
     steps: (page, ctx) => openAppointment(page, ctx, "held"),
+  },
+  {
+    id: "booking-not-found",
+    group: "Public",
+    title: "Booking page – nothing to book here (a used one-time link, too)",
+    path: "/book/link/used",
+    signedOut: true,
+    covers: ["app/book/not-found.tsx", "app/book/link/[token]/page.tsx", "components/appointments/booking-frame.tsx"],
+  },
+  {
+    id: "appointment-after",
+    group: "Public",
+    title: "Appointment: firm, with the member's own words",
+    signedOut: true,
+    covers: [...appointmentCovers, "components/appointments/after-booking.tsx", "lib/appointments/links.ts"],
+    steps: async (page, ctx) => {
+      await openAppointment(page, ctx, "held");
+      await page.route("**/api/book/confirm", (route) =>
+        route.fulfill({
+          json: { state: "confirmed", type: "Introduction", color: "teal", host: "Mara Plan", start: APPOINTMENT_START, end: APPOINTMENT_START + 30 * 60_000, timeZone: "Europe/Berlin", place: "call", again: null, canMove: true, lastDay: Date.UTC(2026, 11, 14), after: { text: "Good to know before we talk:\n[How to prepare](https://example.com/prepare)" } },
+        }),
+      );
+      await button(page, "Confirm appointment").click();
+      await page.getByRole("link", { name: "How to prepare" }).waitFor();
+    },
   },
   {
     id: "appointment-move",
