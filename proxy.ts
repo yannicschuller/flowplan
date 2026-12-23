@@ -9,6 +9,7 @@ import { upgradeInsecureRequests } from "./lib/instance-https";
 import { appAliasOrigins } from "./lib/branding-hosts";
 import { BUILD_HEADER } from "./lib/stale-copy";
 import { embedFrameOrigins, type EmbedPolicy } from "./lib/embed-providers";
+import { bookingAddress, framing } from "./lib/appointments/embed";
 import { drawioServerConfig } from "./lib/drawio-bundle";
 import { mediaServerOrigins } from "./lib/calls/media-config";
 import { appHostRedirect, appOrigin, framedByApp, onPublicHost, PUBLIC_HOST_HEADER, publicHostCookies, publicHostRoute, publicPagesHost } from "./lib/public-pages";
@@ -33,7 +34,8 @@ import { appHostRedirect, appOrigin, framedByApp, onPublicHost, PUBLIC_HOST_HEAD
 // ones) and the OAuth token endpoints of the providers whose client id the
 // administrators set. Empty while the mail client is off. And the
 // marketplace (marketplaceConnectOrigins below).
-export function contentSecurityPolicy(nonce: string | null, dev: boolean, pluginOrigins: string[] = [], https = true, editorFrames: string[] = [], embeds: EmbedPolicy = { google: true }, connect: string[] = []) {
+// ancestors: who may show the page in a frame (bookingFraming below).
+export function contentSecurityPolicy(nonce: string | null, dev: boolean, pluginOrigins: string[] = [], https = true, editorFrames: string[] = [], embeds: EmbedPolicy = { google: true }, connect: string[] = [], ancestors = "'self'") {
   const scripts = nonce
     ? `'self' 'nonce-${nonce}' 'strict-dynamic'`
     : // Static pages without user content (documentation) have no nonce.
@@ -55,7 +57,7 @@ export function contentSecurityPolicy(nonce: string | null, dev: boolean, plugin
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
-    "frame-ancestors 'self'",
+    `frame-ancestors ${ancestors}`,
     ...(dev || !https ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
 }
@@ -133,6 +135,24 @@ async function marketplaceConnectOrigins(path: string): Promise<string[]> {
   }
   return marketplaceCache.origins;
 }
+// Booking pages (#1657, lib/appointments/embed.ts): the websites a page's
+// owner allowed may show it in a frame, private links nobody. Asked every
+// time, so a website that was removed is refused at once; when in doubt it
+// stays refused. next.config.ts leaves X-Frame-Options of /book/ to this.
+async function bookingFraming(path: string) {
+  const address = bookingAddress(path);
+  if (!address) return null;
+  let websites: string[] = [];
+  if (address.page)
+    try {
+      websites = await (await import("./lib/appointments/store")).websitesOf(address.page);
+    } catch {}
+  return framing(address, websites);
+}
+const framed = (response: NextResponse, rule: Awaited<ReturnType<typeof bookingFraming>>) => {
+  if (rule?.options) response.headers.set("X-Frame-Options", rule.options);
+  return response;
+};
 // The host of FLOWPLAN_EXTENSION_ORIGIN when it is not the app's own.
 function extensionHost() {
   const raw = (process.env.FLOWPLAN_EXTENSION_ORIGIN || "").trim();
@@ -268,7 +288,8 @@ export async function proxy(request: NextRequest) {
     return withBuild(response);
   };
   if (POLICY_EXCLUDED.test(path) || prefetch(request)) {
-    const response = await pass();
+    // Not a page to look at: framed by nobody else (X-Frame-Options).
+    const response = framed(await pass(), bookingAddress(path) && framing({ page: null }, []));
     // The installed app's name and icons follow the host (#1127,
     // lib/branding.ts): no cache may hand one host's manifest to another.
     if (path === "/manifest.webmanifest") response.headers.set("Vary", "Host");
@@ -284,10 +305,11 @@ export async function proxy(request: NextRequest) {
   const dev = process.env.NODE_ENV === "development";
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const https = servedOverHttps(request);
+  const rule = await bookingFraming(path);
   const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), https, editorFrameOrigins(path), await embedPolicy(), [
     ...(await mailConnectOrigins((request.headers.get("host") || "").toLowerCase(), https)),
     ...(await marketplaceConnectOrigins(path)),
-  ]);
+  ], rule?.ancestors);
   const headers = new Headers(request.headers);
   headers.delete(CUSTOM_HOST_HEADER);
   headers.delete(PUBLIC_HOST_HEADER);
@@ -297,7 +319,7 @@ export async function proxy(request: NextRequest) {
   const response = NextResponse.next({ request: { headers } });
   response.headers.set("Content-Security-Policy", policy);
   auth?.response(response);
-  return withBuild(response);
+  return withBuild(framed(response, rule));
 }
 
 // Sign-in through a trusted reverse proxy (AUTH_PROXY_USER_HEADER,
@@ -344,15 +366,16 @@ async function publicHostResponse(request: NextRequest, path: string) {
   headers.set(PUBLIC_HOST_HEADER, "1");
   const page = !POLICY_EXCLUDED.test(path) && !prefetch(request);
   let policy = "";
+  const rule = page ? await bookingFraming(path) : bookingAddress(path) && framing({ page: null }, []);
   if (page) {
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-    policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", await pluginOrigins(), servedOverHttps(request), [], await embedPolicy());
+    policy = contentSecurityPolicy(nonce, process.env.NODE_ENV === "development", await pluginOrigins(), servedOverHttps(request), [], await embedPolicy(), [], rule?.ancestors);
     headers.set("x-nonce", nonce);
     headers.set("Content-Security-Policy", policy);
   }
   const response = NextResponse.next({ request: { headers } });
   if (policy) response.headers.set("Content-Security-Policy", policy);
-  return withBuild(response);
+  return withBuild(framed(response, rule));
 }
 
 async function customHostResponse(request: NextRequest, state: HostState, host: string) {

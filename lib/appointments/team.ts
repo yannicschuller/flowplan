@@ -21,10 +21,11 @@ import type { Identity } from "../types";
 import { bookingNumbers } from "./afterwards";
 import { tellPerson } from "./calendars";
 import { APPOINTMENT_LIMITS, slugOf } from "./config";
+import { readWebsites } from "./embed";
 import { teamOf } from "./hosts";
 import { freePageSlug, savePage, typeView, type OwnType } from "./manage";
 import { ownLinks } from "./one-time";
-import { fail, ownsWorkspace, requireOwn, teamPage, uuid } from "./own";
+import { fail, ownsWorkspace, requireOwn, teamPage, uuid, websitesInput } from "./own";
 import type { BookingNumbers, OneTimeLink } from "./shared";
 import { bookingById, callsWork, teamHosts, type PageRow, type TypeRow } from "./store";
 
@@ -35,7 +36,7 @@ export type TeamType = OwnType & { together: boolean; hosts: { id: string; prior
 export type TeamBooking = { id: string; meetingId: string | null; type: string; name: string; start: number; end: number; state: "held" | "confirmed"; hosts: TeamPerson[]; others: TeamPerson[] };
 export type TeamAppointments = {
   id: string;
-  page: { slug: string; title: string; intro: string; enabled: boolean; people: boolean };
+  page: { slug: string; title: string; intro: string; enabled: boolean; people: boolean; websites: string[] };
   base: string;
   // Whether this person is an owner: they choose who manages the page.
   owner: boolean;
@@ -86,7 +87,7 @@ export async function teamAppointments(user: Identity, teamId: unknown, now = Da
   }
   return {
     id: page.id,
-    page: { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled, people: !!page.people },
+    page: { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled, people: !!page.people, websites: readWebsites(page.websites) },
     base: `${publicBase()}/book/`,
     owner: await ownsWorkspace(user, wid),
     types: await typesOf(page),
@@ -107,7 +108,7 @@ export async function teamAppointments(user: Identity, teamId: unknown, now = Da
 // ---- Commands ----
 
 const title = z.string().trim().min(1).max(120);
-const teamInput = z.object({ workspaceId: uuid.optional(), teamId: uuid.optional(), title: title.optional(), slug: z.string().trim().max(60).optional(), intro: z.string().trim().max(APPOINTMENT_LIMITS.intro).optional(), enabled: z.boolean().optional(), people: z.boolean().optional() });
+const teamInput = z.object({ workspaceId: uuid.optional(), teamId: uuid.optional(), title: title.optional(), slug: z.string().trim().max(60).optional(), intro: z.string().trim().max(APPOINTMENT_LIMITS.intro).optional(), enabled: z.boolean().optional(), people: z.boolean().optional(), websites: websitesInput.optional() });
 // Without `teamId` a new page, off: owners only.
 export async function setTeam(user: Identity, input: unknown, now = Date.now()) {
   const b = teamInput.parse(input);

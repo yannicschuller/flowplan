@@ -5,23 +5,25 @@ import { BookingPeople } from "@/components/appointments/booking-people";
 import { durationLabel, placeLabel } from "@/components/appointments/labels";
 import { PublicLegalFooter } from "@/components/legal-footer-server";
 import { bookingPage } from "@/lib/appointments/book";
+import { readEmbed } from "@/lib/appointments/embed";
 import { serverT } from "@/lib/i18n-server";
 
 // A member's booking page (#1655, lib/appointments/) or a team's (#1656): the appointments they
 // offer. Not for search engines; one that is unknown, off or gone is a 404.
 export const dynamic = "force-dynamic";
-type Props = { params: Promise<{ page: string }> };
+type Props = { params: Promise<{ page: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await bookingPage((await params).page);
   return { title: page?.name ?? "Flowplan", robots: { index: false, follow: false } };
 }
 
-export default async function Page({ params }: Props) {
+export default async function Page({ params, searchParams }: Props) {
   const page = await bookingPage((await params).page);
   if (!page) notFound();
+  const embed = readEmbed(await searchParams);
   const t = await serverT();
   return (
-    <BookingFrame footer={<PublicLegalFooter userContent />}>
+    <BookingFrame embed={embed} footer={<PublicLegalFooter userContent newTab={!!embed} />}>
       <header className="booking-head">
         <h1>{page.name}</h1>
         {page.intro && <p className="booking-text">{page.intro}</p>}
@@ -31,7 +33,7 @@ export default async function Page({ params }: Props) {
         <ul className="booking-types">
           {page.types.map((type) => (
             <li key={type.slug}>
-              <a href={`/book/${page.slug}/${type.slug}`} className={`opt-${type.color}`}>
+              <a href={`/book/${page.slug}/${type.slug}${embed?.query ?? ""}`} className={`opt-${type.color}`}>
                 <span>
                   <strong>{type.name}</strong>
                   <small>

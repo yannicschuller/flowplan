@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 216;
+export const SCHEMA_VERSION = 217;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2222,6 +2222,11 @@ function migrate(d: DatabaseSync) {
   // team's bookings stay when their host goes. An older version would take
   // a booking's first host for its only one, hence the number.
   migrateAppointmentTeams(d);
+  // Schema 217 – booking pages elsewhere (#1657): the websites that may show
+  // a page (lib/appointments/embed.ts) and a booking whose visitor is still
+  // to be entered in a database (lib/appointments/entries.ts). An older
+  // version would drop a type's setting for that on saving, hence the number.
+  migrateAppointmentSites(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2891,6 +2896,17 @@ export function migrateAppointmentTeams(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS appt_hosts_user ON appt_hosts(user_id);
     CREATE TABLE IF NOT EXISTS appt_booking_hosts(booking_id TEXT NOT NULL REFERENCES appt_bookings(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(booking_id,user_id));
     CREATE INDEX IF NOT EXISTS appt_booking_hosts_user ON appt_booking_hosts(user_id);`);
+}
+// appt_pages.websites: JSON list of origins that may show the page in a frame.
+// appt_bookings.entry: JSON {pageId, confirmed, tries} while the visitor is
+//   to be entered in the database pageId, next tried at entry_at; NULL: none
+//   wanted, or done.
+export function migrateAppointmentSites(d: DatabaseSync) {
+  const has = (table: string, column: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
+  if (!has("appt_pages", "websites")) d.exec("ALTER TABLE appt_pages ADD COLUMN websites TEXT NOT NULL DEFAULT '[]'");
+  if (!has("appt_bookings", "entry")) d.exec("ALTER TABLE appt_bookings ADD COLUMN entry TEXT");
+  if (!has("appt_bookings", "entry_at")) d.exec("ALTER TABLE appt_bookings ADD COLUMN entry_at INTEGER");
+  d.exec("CREATE INDEX IF NOT EXISTS appt_bookings_entry ON appt_bookings(entry_at) WHERE entry IS NOT NULL");
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));

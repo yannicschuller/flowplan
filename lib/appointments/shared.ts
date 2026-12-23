@@ -8,7 +8,7 @@ export const PLACE_KINDS = ["call", "link", "phone", "address"] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 // The number a visitor is called at: asked by the page itself.
 export const PHONE_QUESTION = "visitor-phone";
-export const APPOINTMENT_LIMITS = { types: 30, questions: 10, options: 20, ranges: 8, exceptions: 366, reminders: 4, description: 2000, intro: 1000, answer: 2000, links: 100, linkDays: 365, ownText: 2000, teams: 50, people: 50 } as const;
+export const APPOINTMENT_LIMITS = { types: 30, questions: 10, options: 20, ranges: 8, exceptions: 366, reminders: 4, description: 2000, intro: 1000, answer: 2000, links: 100, linkDays: 365, ownText: 2000, teams: 50, people: 50, websites: 20 } as const;
 // "Did not show up" can be undone this long before its e-mail goes out.
 export const NO_SHOW_UNDO_MINUTES = 10;
 

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { CalendarCheck, CaretLeft, EnvelopeSimple } from "@phosphor-icons/react";
 import type { PublicOffer } from "@/lib/appointments/book";
+import type { EmbedView } from "@/lib/appointments/embed";
 import type { Question } from "@/lib/appointments/config";
 import { prefillOf } from "@/lib/appointments/prefill";
 import { PHONE_QUESTION, type AfterBooking as After } from "@/lib/appointments/shared";
@@ -20,7 +21,8 @@ import { BookingPeople } from "./booking-people";
 import { SlotPicker } from "./slot-picker";
 
 // `link`: the token of a one-time link (#1667) the visitor came with.
-export function BookingClient({ offer, link }: { offer: PublicOffer; link?: string }) {
+// `embed`: shown on another website (#1657), maybe this type alone.
+export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link?: string; embed?: EmbedView | null }) {
   const t = useT();
   const id = useId();
   const query = link ? `link=${encodeURIComponent(link)}` : `page=${encodeURIComponent(offer.page.slug)}&type=${encodeURIComponent(offer.type.slug)}`;
@@ -87,8 +89,8 @@ export function BookingClient({ offer, link }: { offer: PublicOffer; link?: stri
       duration={offer.type.duration}
       place={offer.type.place}
       back={
-        step === "time" && !link ? (
-          <a className="booking-back" href={`/book/${offer.page.slug}`}>
+        step === "time" && !link && !embed?.one ? (
+          <a className="booking-back" href={`/book/${offer.page.slug}${embed?.query ?? ""}`}>
             <CaretLeft size={14} aria-hidden /> {t("Alle Termine", "All appointments")}
           </a>
         ) : undefined

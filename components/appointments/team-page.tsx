@@ -12,6 +12,7 @@ import { browserZone, formatWhen } from "../scheduling/meeting-format";
 import { Select } from "../select";
 import { DangerZone, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../settings-ui";
 import { api } from "../ui";
+import { EmbedSettings } from "./embed-settings";
 import { HostChange } from "./host-change";
 import { OneTimeLinks } from "./one-time-links";
 import { PageSettings, TypeList } from "./page-settings";
@@ -61,6 +62,7 @@ export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string;
       <TeamMembers data={data} me={me} onChanged={load} />
       <TypeList types={data.types} calls={data.calls} workspaceId={workspaceId} team={id} onEdit={setEditing} onChanged={load} onError={onError} />
       <OneTimeLinks data={data} team onChanged={load} />
+      <EmbedSettings data={data} workspaceId={workspaceId} team={id} onSaved={load} />
       {data.upcoming.length > 0 && (
         <SettingGroup id="appointment-bookings" title={t("Kommende Buchungen", "Upcoming bookings")} description={t("Wer übernimmt, muss frei sein. Wer gebucht hat, bekommt eine geänderte Einladung, keine zweite.", "Whoever takes over has to be free. The person who booked gets a changed invitation, not a second one.")}>
           <ul className="booking-upcoming">

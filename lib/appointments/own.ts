@@ -7,6 +7,8 @@ import { one } from "../db";
 import { fullMember } from "../scheduling/meetings";
 import type { Identity } from "../types";
 import { requireModuleIn } from "../workspace-modules";
+import { websiteOrigin } from "./embed";
+import { APPOINTMENT_LIMITS } from "./shared";
 import type { PageRow, TypeRow } from "./store";
 
 export const uuid = z.uuid();
@@ -39,3 +41,10 @@ export async function ownType(user: Identity, typeId: string) {
   await requireOwn(user, row.workspace_id);
   return { ...row, team: !row.user_id };
 }
+// The websites that may show the page: origins only, each once.
+export const websitesInput = z
+  .array(z.string().max(300))
+  .max(APPOINTMENT_LIMITS.websites)
+  .transform((list, ctx) =>
+    [...new Set(list.map((raw) => websiteOrigin(raw) ?? (ctx.addIssue({ code: "custom", message: "Gib nur die Adresse der Website ein, mit https:// und ohne Pfad, zum Beispiel https://www.example.com." }), "")))],
+  );
