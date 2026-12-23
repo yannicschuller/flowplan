@@ -16,12 +16,13 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { AiProviderFooter } from "@/modules/ui/ui/ai-context";
 import { recognizeHandwritingAi } from "@/modules/ui/ai-request";
+import { blobBase64 } from "@/modules/ui/picture-data";
 import type { PageSize } from "@/modules/shared/ink/coords";
 import { itemBounds, textBox, unionBox } from "@/modules/notebooks/ink/geometry";
 import { inkId, INK_LIMITS, type InkItem, type InkText } from "@/modules/shared/ink/model";
 import { besideBox } from "@/modules/notebooks/ink/selection";
 import { firstRec } from "@/modules/notebooks/ink/audio-sync";
-import { blobBase64, inkAreaPng } from "./ink-image";
+import { inkAreaPng } from "./ink-image";
 import type { InkEditor } from "./use-ink-editor";
 
 type State = { step: "ready" } | { step: "working" } | { step: "done"; text: string } | { step: "failed"; message: string };

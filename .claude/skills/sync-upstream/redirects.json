@@ -5887,6 +5887,20 @@
         "DesktopTouchId",
         "DesktopAnswer"
       ]
+    },
+    {
+      "from": "modules/whiteboards/ui/board-export.ts",
+      "to": "modules/ui/picture-data.ts",
+      "names": [
+        "pictureData"
+      ]
+    },
+    {
+      "from": "modules/notebooks/ui/ink/ink-image.ts",
+      "to": "modules/ui/picture-data.ts",
+      "names": [
+        "blobBase64"
+      ]
     }
   ],
   "packages": [

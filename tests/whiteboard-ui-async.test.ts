@@ -3,7 +3,7 @@ import { registerHooks } from "node:module";
 import { after, test } from "node:test";
 import { Window } from "happy-dom";
 import { PAGE_SAVED_EVENT } from "../modules/document-model/page-saved";
-import { pictureData } from "../modules/whiteboards/ui/board-export";
+import { pictureData } from "../modules/ui/picture-data";
 import { CardExcerpt, useCardDocument } from "../modules/whiteboards/ui/card-preview";
 
 const win = new Window({ url: "https://board.example.test/" });
