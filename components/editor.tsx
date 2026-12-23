@@ -25,6 +25,7 @@ import dynamic from "next/dynamic";
 // The mask editor of flashcards (image occlusion) loads when it opens.
 // Only after "Annotate image": its own chunk, out of the document page's first load.
 const ImageAnnotator = dynamic(() => import("./image-annotator").then((m) => m.ImageAnnotator), { ssr: false });
+const DocumentPictureDialog = dynamic(() => import("./ai-picture-document"), { ssr: false });
 const OcclusionEditor = dynamic(() => import("./study/occlusion-editor").then((m) => m.OcclusionEditor), { ssr: false });
 // "In Tabelle umwandeln" of a spreadsheet card (#790): its dialog and the embed.
 const SheetToTable = dynamic(() => import("./sheet-to-table"), { ssr: false });
@@ -653,6 +654,9 @@ function DocumentEditor({
   const [aiRequest, setAiRequest] = useState<AiWriterRequest | null>(null);
   const aiWrite = useAiAvailability("write", pageId, { device: true });
   // "Lernkarten erstellen" from a selection (components/study/ai-cards.tsx).
+  // "Mit KI auswerten" on an image (#1536): the image's position.
+  const aiImages = useAiAvailability("images", pageId);
+  const [aiPicture, setAiPicture] = useState<number | null>(null);
   const aiCards = useAiAvailability("flashcards", pageId);
   const aiSummarize = useAiAvailability("summarize", pageId, { device: true });
   // Results of a voice note's transcript, the page or a selection
@@ -4357,6 +4361,7 @@ function DocumentEditor({
               onOcclusion={(pos) => editOcclusion(pos)}
               occlusionOffered={(pos) => !!rowId || !!editor.state.doc.nodeAt(pos)?.attrs.occlusion}
               onCopyLink={(pos) => void copyBlockLink.current(pos)}
+              onAi={editable && aiImages !== "hidden" ? (pos) => (aiImages === "blocked" ? onError(aiBlockedHint) : setAiPicture(pos)) : undefined}
               comments={commentsShown}
             />
           )}
@@ -4536,6 +4541,9 @@ function DocumentEditor({
           request={aiRequest}
           onClose={() => setAiRequest(null)}
         />
+      )}
+      {aiPicture !== null && editor && !editor.isDestroyed && (
+        <DocumentPictureDialog editor={editor} pageId={pageId} rowId={rowId} pos={aiPicture} onClose={() => setAiPicture(null)} />
       )}
       {clipping && (
         <ClipRecorder
