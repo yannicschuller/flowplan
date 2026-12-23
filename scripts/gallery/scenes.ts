@@ -5882,7 +5882,7 @@ const whiteboardScenes: Scene[] = [
     covers: ["modules/whiteboards/ui/player-dialog.tsx"],
     steps: async (page, ctx) => {
       // The provider's page never comes from the network.
-      await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Video</title><style>body{background:#111}</style>" }));
+      await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Video</title><style>html{background:#000}</style>" }));
       const table = await boardTable(page, ctx);
       await table.locator("[data-cell='1:0']").dblclick();
       await page.keyboard.type("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
