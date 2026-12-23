@@ -1365,6 +1365,9 @@ async function runCommand(
   const afterMove: (() => Promise<unknown>)[] = [];
   const execute = async () => {
     let result: unknown = { ok: true };
+    // A live sync that changed nothing – a board or document only opened –
+    // is no edit (#1562).
+    let edited = true;
     // Pages of encrypted spaces: only what works without plaintext.
     await guardEncryptedCommand(action, b);
     switch (action) {
@@ -3270,7 +3273,8 @@ async function runCommand(
             canonical, nowText(),
             p.id,
           );
-          await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), p.id);
+          edited = canonical !== existing?.html;
+          if (edited) await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), p.id);
           result = { state: liveState(d, merged, b.vector) };
           const key = documentKey(p.id, null, existing!.generation);
           afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client)));
@@ -4044,14 +4048,15 @@ async function runCommand(
         break;
       }
       case "row.document.sync": {
-        const synced = (await syncRowDocument(
+        const { changed, ...synced } = (await syncRowDocument(
           user,
           pid(),
           uuid.parse(b.rowId),
           b.generation,
           b.update,
           b.revision,
-        )) as { state: string };
+        )) as { state: string; changed: boolean };
+        edited = changed;
         {
           const stored = await one<{ state: Uint8Array }>(
             "SELECT state FROM row_documents WHERE row_id=?",
@@ -4460,7 +4465,8 @@ async function runCommand(
         break;
       }
       case "whiteboard.sync":
-        result = await syncWhiteboard(user, b);
+        edited = false;
+        result = await syncWhiteboard(user, b, () => (edited = true));
         break;
       // Workflows (#168, lib/workflows/commands.ts).
       case "workflow.sync":
@@ -6026,14 +6032,14 @@ async function runCommand(
       if (changed) result = { ...result, rowVersion: changed.version };
     }
     // Content changes: who edited, and followers are told.
-    if (editActions.has(action) && typeof b.pageId === "string")
+    if (edited && editActions.has(action) && typeof b.pageId === "string")
       await recordPageEdit(user, b.pageId);
     // A changed record is a change of its database: "Recently updated" on
     // the start page and the page lists sort by the database's time (#369).
     if (recordEditActions.has(action) && typeof b.pageId === "string")
       await run("UPDATE pages SET updated_at=? WHERE id=? AND kind='database'", nowText(), b.pageId);
     // Workflows: a page's content or title changed (debounced, lib/workflows/hooks.ts).
-    if ((action === "document.sync" || action === "whiteboard.sync") && typeof b.pageId === "string" && b.update)
+    if ((action === "document.sync" || action === "whiteboard.sync") && typeof b.pageId === "string" && edited)
       await pageChangedEvent(b.pageId, user.id, ["content"]);
     if (action === "page.update" && typeof b.pageId === "string" && (b.patch as { title?: unknown } | undefined)?.title !== undefined)
       await pageChangedEvent(b.pageId, user.id, ["title"]);
