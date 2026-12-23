@@ -125,7 +125,7 @@ function warningTitle(p: Record<string, string>, t: T): string {
       return end ? t("Entwarnung: kaum noch Serverfehler", "All clear: hardly any server errors left") : t("Viele Serverfehler", "Many server errors");
     case "queues": {
       const queue = queueName(p.queue, t);
-      return end ? t(`Entwarnung: Warteschlange ${queue} läuft wieder`, `All clear: the ${queue} queue is moving again`) : t(`Warteschlange ${queue} steht`, `The ${queue} queue is stuck`);
+      return end ? t(`Entwarnung: Warteschlange ${queue} läuft wieder`, `All clear, queue moving again: ${queue}`) : t(`Warteschlange ${queue} steht`, `Queue stuck: ${queue}`);
     }
     default:
       if (p.service === "database") return end ? t("Entwarnung: Datenbank wieder erreichbar", "All clear: database reachable again") : t("Datenbank nicht erreichbar", "Database not reachable");
