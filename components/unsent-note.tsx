@@ -2,14 +2,11 @@
 // "Nicht gesendet" in the top bar (#1561): the pages whose changes are only
 // on this device, with what each one waits for. Sent by
 // components/unsent-sync.ts; nothing is shown for the moment a save takes.
-import dynamic from "next/dynamic";
 import { useState } from "react";
 import { CloudArrowUp } from "@phosphor-icons/react";
 import type { WaitingPage } from "@/lib/unsent";
 import { useT } from "./i18n";
-import { loadView } from "./view-fallback";
-
-const UnsentPanel = dynamic(() => loadView(() => import("./unsent-panel"), { quiet: true }), { ssr: false });
+import { UnsentPanel } from "./unsent-panel";
 
 export function UnsentNote({
   userId,

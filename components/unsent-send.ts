@@ -3,7 +3,7 @@
 // lib/unsent-sender.ts with the requests. Loaded by components/unsent-sync.ts
 // once something waits. One window at a time where the browser has locks; two
 // at once do no harm.
-import type { UnsentEntry, WaitingPage } from "@/lib/unsent";
+import type { UnsentEntry } from "@/lib/unsent";
 import { unsentEntries } from "@/lib/unsent";
 import { reasonOf, sendUnsent, type SendResult } from "@/lib/unsent-sender";
 import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER } from "@/lib/idempotency-key";
@@ -15,7 +15,7 @@ import { tr } from "@/lib/locale-tag";
 import * as e2ee from "@/lib/e2ee";
 import { openSpace, spaceKey } from "./e2ee-store";
 import { announceRescue, UNSENT_MARK, type RescueOutcome } from "./unsent-rescue";
-import { deletePart, dropEntry, heldHere, otherNotes, readPart, UNSENT_EVENT, unsentStorage, type BoardPart, type InkPart, type SealedPart } from "./unsent-store";
+import { deletePart, heldHere, otherNotes, readPart, UNSENT_EVENT, unsentStorage, type BoardPart, type InkPart, type SealedPart } from "./unsent-store";
 import { showToast } from "./toast";
 import { endedSession, sessionEnded } from "./ui";
 
@@ -206,14 +206,5 @@ export async function unsentText(name: string): Promise<string> {
     return lines.join("\n");
   } finally {
     await stored.close();
-  }
-}
-export async function discardUnsent(userId: string, page: WaitingPage) {
-  const notes = unsentStorage();
-  if (!notes) return;
-  for (const e of unsentEntries(notes, userId)) {
-    if (!page.keys.includes(e.key) || heldHere(e)) continue;
-    await dropEntry(e);
-    if (e.kind === "document" && !otherNotes(e.name)) indexedDB.deleteDatabase(e.name);
   }
 }

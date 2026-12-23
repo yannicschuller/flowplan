@@ -13,11 +13,14 @@ import { noteEarlierStores, restoreNotes, setUnsentAccount, UNSENT_EVENT, unsent
 const EVERY_MS = 10_000;
 
 // Without a connection the code may not load: the next look tries again.
-async function sendUnsentNow(userId: string, force = false) {
+export async function sendUnsentNow(userId: string, force = false) {
   if (!navigator.onLine) return;
   const sender = await import("./unsent-send").catch(() => null);
   await sender?.sendUnsentNow(userId, force);
 }
+
+// The text of a document that can not be sent, for the person to copy.
+export const unsentText = async (name: string) => (await import("./unsent-send")).unsentText(name);
 
 // In the open workspace: sends, and the pages that wait.
 export function useUnsentSync(userId: string, titleOf: (pageId: string) => string | undefined, online: boolean) {

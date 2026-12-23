@@ -4,7 +4,7 @@
 // a whiteboard or workflow, of handwriting and, only as ciphertext, of an encrypted
 // page. Never fails the editor: without storage it works as before.
 import { ACCOUNT_HEADER } from "@/lib/account-header";
-import { dropIfUnchanged, noteChange, unsentEntries, unsentKey, type UnsentEntry, type UnsentNote } from "@/lib/unsent";
+import { dropIfUnchanged, noteChange, unsentEntries, unsentKey, type UnsentEntry, type UnsentNote, type WaitingPage } from "@/lib/unsent";
 
 export const UNSENT_EVENT = "flowplan:unsent";
 const DB = "flowplan-unsent",
@@ -209,6 +209,16 @@ export async function dropEntry(entry: Pick<UnsentEntry, "key" | "kind">) {
   } catch {}
   if (entry.kind !== "document") await deletePart(entry.key);
   changed();
+}
+// Given up by the person (components/unsent-panel.tsx).
+export async function discardUnsent(userId: string, page: WaitingPage) {
+  const notes = unsentStorage();
+  if (!notes) return;
+  for (const e of unsentEntries(notes, userId)) {
+    if (!page.keys.includes(e.key) || heldHere(e)) continue;
+    await dropEntry(e);
+    if (e.kind === "document" && !otherNotes(e.name)) indexedDB.deleteDatabase(e.name);
+  }
 }
 // A page or record made offline and thrown away.
 export function forgetUnsent(userId: string, pageId: string, rowId?: string) {

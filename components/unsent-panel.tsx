@@ -1,13 +1,15 @@
 "use client";
 // The list behind "Nicht gesendet" (components/unsent-note.tsx, #1561): what
-// each page waits for, and what can be done. Loaded when it is opened.
+// each page waits for, and what can be done. Not loaded on
+// demand: it is needed most without a connection.
 import { useState } from "react";
 import { waitsForUnlock, type UnsentReason, type WaitingPage } from "@/lib/unsent";
 import { ENCRYPTED_TITLE } from "@/lib/e2ee";
 import { useT } from "./i18n";
 import { showToast } from "./toast";
 import { Modal } from "./ui";
-import { discardUnsent, sendUnsentNow, unsentText } from "./unsent-send";
+import { discardUnsent } from "./unsent-store";
+import { sendUnsentNow, unsentText } from "./unsent-sync";
 
 export type UnsentPanelProps = {
   userId: string;
@@ -17,7 +19,7 @@ export type UnsentPanelProps = {
   onOpen: (pageId: string, rowId?: string) => void;
   onClose: () => void;
 };
-export default function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose }: UnsentPanelProps) {
+export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose }: UnsentPanelProps) {
   const t = useT();
   const [discarding, setDiscarding] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,8 +45,8 @@ export default function UnsentPanel({ userId, waiting, online, titleOf, onOpen, 
     }
   };
   async function copy(page: WaitingPage) {
-    const texts = await Promise.all(page.names.map((name) => unsentText(name).catch(() => "")));
     try {
+      const texts = await Promise.all(page.names.map(unsentText));
       await navigator.clipboard.writeText(texts.filter(Boolean).join("\n\n"));
       showToast({ text: t("Text kopiert", "Text copied") });
     } catch {
