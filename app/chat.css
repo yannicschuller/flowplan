@@ -599,6 +599,8 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
   padding: 8px 8px 0;
 }
 .chat-composer-files .chip {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
 }
 /* "Auch in den Kanal senden" (threads): its own line below the tools and
