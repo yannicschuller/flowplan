@@ -267,6 +267,7 @@ label.marketplace-choice {
   width: 16px;
   height: 16px;
   margin: calc((1lh - 16px) / 2) 0 0;
+  accent-color: var(--blue);
 }
 .marketplace-findings {
   margin: var(--space-1) 0 0;
