@@ -25,10 +25,18 @@ import {
   startCalendarConnection,
   syncOwnMapping,
 } from "@/lib/calendar-sync";
+import { accountCalendars, calendarConnected } from "@/lib/appointments/calendars";
 import { testIcsCalendar } from "@/lib/journal-extras";
 
 export const dynamic = "force-dynamic";
 const FLOW_COOKIE = "flowplan_calendar_oauth";
+
+// What the account is connected for: syncing, or a booking page's calendars
+// (#1666) – then with the account that should allow more and the calendar
+// bookings go to afterwards.
+const intentInput = z
+  .object({ for: z.enum(["sync", "busy", "enter"]).default("sync"), connection: z.uuid().optional(), calendar: z.string().max(2000).optional() })
+  .transform(({ for: use, connection, calendar }) => ({ use, connection, calendar }));
 
 async function browserUser() {
   const user = await requireUser();
@@ -56,7 +64,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: { params: 
       await requireModule("calendar");
       const jar = await cookies();
       if (path[0] === "connect") {
-        const { url: target, flow } = await startCalendarConnection(user, provider);
+        const { url: target, flow } = await startCalendarConnection(user, provider, intentInput.parse(Object.fromEntries(url.searchParams)));
         jar.set(FLOW_COOKIE, flow, {
           httpOnly: true,
           secure: appUrl().startsWith("https:"),
@@ -69,8 +77,13 @@ export const GET = withRequestLocale(async (req: Request, { params }: { params: 
       }
       const flow = jar.get(FLOW_COOKIE)?.value;
       jar.delete(FLOW_COOKIE);
-      await finishCalendarConnection(user, provider, flow, url.searchParams);
-      return NextResponse.redirect(new URL("/#settings", appUrl()));
+      let back = "/#settings";
+      await finishCalendarConnection(user, provider, flow, url.searchParams, async (connectionId, intent) => {
+        if (intent.use === "sync") return;
+        back = "/#settings/appointments";
+        await calendarConnected(user, connectionId, intent);
+      });
+      return NextResponse.redirect(new URL(back, appUrl()));
     } catch (error) {
       if (!(error instanceof HttpError) && !(error instanceof z.ZodError)) console.error("Calendar connection", error);
       const text = error instanceof HttpError ? localizedMessage(error.message, locale) : say("Die Kalenderverbindung ist fehlgeschlagen.", "Connecting the calendar failed.");
@@ -89,6 +102,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: { params: 
     }
     if (path.length === 1 && path[0] === "calendars")
       return NextResponse.json({ calendars: await listExternalCalendars(user, url.searchParams.get("connection")) }, { headers: { "Cache-Control": "no-store" } });
+    // For the booking page (#1666): every calendar of an account, also those only read.
+    if (path.length === 1 && path[0] === "account")
+      return NextResponse.json({ calendars: await accountCalendars(user, url.searchParams.get("connection")) }, { headers: { "Cache-Control": "no-store" } });
     throw new HttpError(404, "Nicht gefunden.");
   } catch (error) {
     return failure(error);

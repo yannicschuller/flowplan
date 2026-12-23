@@ -35,6 +35,12 @@ export async function endAppointments(where: { userId: string; workspaceId?: str
 // Two accounts become one: the page moves; where the target has one in the
 // same workspace, the types join it (its own addresses stay).
 export async function mergeAppointments(from: string, to: string) {
+  // The connected calendars move along (#1666); bookings go to one only.
+  const own = "connection_id IN (SELECT id FROM calendar_connections WHERE user_id=?)";
+  if (await one(`SELECT 1 FROM appt_calendars WHERE target=1 AND ${own}`, to)) {
+    await run(`UPDATE appt_calendars SET target=0 WHERE ${own}`, from);
+    await run(`DELETE FROM appt_calendars WHERE busy=0 AND target=0 AND ${own}`, from);
+  }
   for (const page of await all<{ id: string; workspace_id: string }>("SELECT id,workspace_id FROM appt_pages WHERE user_id=?", from)) {
     const mine = await one<{ id: string }>("SELECT id FROM appt_pages WHERE user_id=? AND workspace_id=?", to, page.workspace_id);
     if (!mine) {

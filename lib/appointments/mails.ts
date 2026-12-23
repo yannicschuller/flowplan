@@ -189,6 +189,8 @@ export async function tellHost(b: Booking, m: MeetingRow, news: VisitorNews, by:
   const place = placeOf(b);
   const action = news === "cancelled" ? undefined : { label: tr("Meeting öffnen", "Open meeting"), url };
   const html = await mailLayout(subject, lines.map((l) => mailEscape(l).replace(/\n/g, "<br>")), action, locale);
-  const ics = await icsOf(b, m, { name: host.name, email: host.email }, { title: m.title, cancel: news === "cancelled", url, place: place.kind === "call" ? url : place.value || url, host: host.name });
+  // Entered in their calendar directly (#1666): no second copy by mail.
+  const entered = await one("SELECT 1 FROM appt_events WHERE booking_id=?", b.id);
+  const ics = entered ? undefined : await icsOf(b, m, { name: host.name, email: host.email }, { title: m.title, cancel: news === "cancelled", url, place: place.kind === "call" ? url : place.value || url, host: host.name });
   await queueMail(host.email, subject, `${[...lines, ...(action ? [`${action.label}: ${action.url}`] : [])].join("\n\n")}\n`, html, { ics });
 }

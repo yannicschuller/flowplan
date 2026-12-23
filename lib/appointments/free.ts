@@ -14,6 +14,7 @@ import { all, lockFor, one, transaction } from "../db";
 import { HttpError } from "../auth";
 import { busyOfPeople } from "../scheduling/freebusy";
 import { heldSlots, lockRoom } from "../rooms/store";
+import { isFree } from "./calendars";
 import type { TypeConfig } from "./config";
 import { clear, dayOf, dayStart, offeredStarts, type Span } from "./slots";
 import type { BookingRow } from "./store";
@@ -29,11 +30,14 @@ export type Options = {
   except?: Pick<BookingRow, "id" | "meeting_id">;
   // When the visitor chose the time: the notice counts from there.
   asked?: number;
+  // When their calendars outside of Flowplan are busy (./calendars.ts), for
+  // the overview; a single time is asked for in askCalendars.
+  outside?: Span[];
 };
 
 const ACTIVE = "(b.state='confirmed' OR (b.state='held' AND b.hold_until>?))";
 
-export async function openTimes(a: Asked, from: number, to: number, { now = Date.now(), except, asked = now }: Options = {}): Promise<number[]> {
+export async function openTimes(a: Asked, from: number, to: number, { now = Date.now(), except, asked = now, outside = [] }: Options = {}): Promise<number[]> {
   const c = a.config;
   const starts = offeredStarts(c, from, to, now, asked);
   if (!starts.length) return [];
@@ -55,7 +59,7 @@ export async function openTimes(a: Asked, from: number, to: number, { now = Date
     lo - widest,
     now,
   );
-  const plain: Span[] = [...busy, ...bookings.map((b): Span => [Number(b.starts_at), Number(b.ends_at)])];
+  const plain: Span[] = [...busy, ...outside, ...bookings.map((b): Span => [Number(b.starts_at), Number(b.ends_at)])];
   const padded: Span[] = bookings.map((b) => [Number(b.starts_at) - b.buffer_before * MINUTE, Number(b.ends_at) + b.buffer_after * MINUTE]);
   const room: Span[] = [];
   if (c.roomId) {
@@ -98,7 +102,8 @@ export function registerCalendarCheck(check: CalendarCheck) {
 }
 async function askCalendars(a: Asked, start: number, options: Options) {
   const c = a.config;
-  for (const check of checks)
+  // The connected calendars (#1666), then what else registered.
+  for (const check of [isFree, ...checks])
     if (!(await check(a.hostId, start - c.bufferBefore * MINUTE, start + (c.duration + c.bufferAfter) * MINUTE, options.except))) throw new HttpError(409, TAKEN);
 }
 

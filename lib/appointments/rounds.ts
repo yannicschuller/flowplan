@@ -56,7 +56,7 @@ export async function forgetVisitors(now = Date.now()) {
   );
   for (const b of rows) await transaction(async () => await forgetVisitor(b, b.name));
   // The inbox names visitors too.
-  if (rows.length) await run("DELETE FROM notifications WHERE subtype IN ('booking_new','booking_moved','booking_cancelled') AND created_at<?", new Date(before).toISOString().slice(0, 19).replace("T", " "));
+  if (rows.length) await run("DELETE FROM notifications WHERE subtype IN ('booking_new','booking_moved','booking_cancelled','booking_ask','booking_entry') AND created_at<?", new Date(before).toISOString().slice(0, 19).replace("T", " "));
   return rows.length;
 }
 // Also in the meeting made from the booking: its title, the invited address.

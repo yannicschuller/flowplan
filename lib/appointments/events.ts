@@ -13,6 +13,8 @@ export function onBookingChange(listener: Listener) {
   return () => void listeners.delete(listener);
 }
 async function tell(change: BookingChange) {
+  // Into the calendar the member chose (#1666).
+  await (await import("./calendar-events")).bookingChanged(change);
   for (const listener of listeners) await listener(change);
 }
 

@@ -34,6 +34,7 @@ import type { ClockHours } from "../clock-pref";
 import { meetingWhen, meetingWhenParams } from "./when-text";
 import { recurrenceSchema, recurrenceText, type Recurrence } from "../recurrence";
 import { treeChanged } from "../workspace-live";
+import type { CalendarQuestion } from "../appointments/shared";
 import type { Identity, Space } from "../types";
 import { leaveRoom, meetingRoom, meetingRoomName, roomInput, setMeetingRoom } from "../rooms/book";
 import type { EventRoom } from "../rooms/types";
@@ -850,12 +851,14 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
     booking: await bookingInfo(user, m.id),
   };
 }
-export type BookingInfo = { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string };
+export type BookingInfo = { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null };
 async function bookingInfo(user: Identity, meetingId: string): Promise<BookingInfo | null> {
   const { answersOf, bookingOfMeeting } = await import("../appointments/store");
   const b = await bookingOfMeeting(meetingId);
   if (!b || b.host_id !== user.id) return null;
-  return { type: b.type_name, name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason };
+  // Its event in the member's calendar was deleted or moved there (#1666).
+  const { questionOf } = await import("../appointments/calendar-events");
+  return { type: b.type_name, name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason, id: b.id, question: await questionOf(b.id) };
 }
 
 // `people`: who takes part – the organiser and everyone invited who did

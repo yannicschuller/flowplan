@@ -104,6 +104,15 @@ export function notificationLine(
       return { category, subtype, title: t(`Verschoben: ${p.meeting || untitled}`, `Moved: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     case "booking_cancelled":
       return { category, subtype, title: t(`Abgesagt: ${p.meeting || untitled}`, `Cancelled: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    // Its event in the member's calendar (#1666, lib/appointments/calendar-events.ts).
+    case "booking_ask":
+      return p.found === "deleted"
+        ? { category, subtype, title: t(`Im Kalender gelöscht: ${p.meeting || untitled}`, `Deleted in the calendar: ${p.meeting || untitled}`), detail: t("Buchung absagen oder behalten?", "Cancel or keep the booking?"), plain: false }
+        : { category, subtype, title: t(`Im Kalender verschoben: ${p.meeting || untitled}`, `Moved in the calendar: ${p.meeting || untitled}`), detail: whenDetail || t("Buchung verschieben oder behalten?", "Move or keep the booking?"), plain: false };
+    case "booking_entry":
+      return { category, subtype, title: t(`Nicht in deinem Kalender: ${p.meeting || untitled}`, `Not in your calendar: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    case "booking_calendar":
+      return { category, subtype, title: t(`Kalender nicht erreichbar: ${p.calendar || untitled}`, `Calendar can't be reached: ${p.calendar || untitled}`), detail: t("Solange kann niemand bei dir buchen.", "Until it can, nobody can book with you."), severity: "warn", plain: false };
     // A meeting room (#1472, lib/rooms/notify.ts): nobody checked in,
     // somebody else or its external calendar has it then, or it no longer exists.
     case "room_released":
@@ -279,7 +288,11 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
     case "meeting_guest":
     case "booking_new":
     case "booking_moved":
+    case "booking_ask":
+    case "booking_entry":
       return t("Zum Meeting", "Open meeting");
+    case "booking_calendar":
+      return t("Zu den Kalendern", "Open calendars");
     case "comment_mention":
     case "comment":
     case "comment_text":

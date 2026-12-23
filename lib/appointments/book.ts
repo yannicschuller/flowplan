@@ -25,6 +25,7 @@ import { localToMs, msToLocal } from "../scheduling/time";
 import { readToken } from "../scheduling/tokens";
 import { RoomError } from "../rooms/store";
 import type { Identity } from "../types";
+import { overview } from "./calendars";
 import { HOLD_MS, asksPhone, readAnswers, type PlaceKind, type Question, type TypeConfig } from "./config";
 import { bookingMade } from "./events";
 import { TAKEN, inTurn, openTimes, type Asked } from "./free";
@@ -77,7 +78,7 @@ export async function bookingSlots(pageSlug: unknown, typeSlug: unknown, range: 
   const o = await offerAt(String(pageSlug ?? ""), String(typeSlug ?? ""));
   if (!o) return fail(404, BOOKING_TEXTS.gone);
   const { from, to } = span.parse(range);
-  return { starts: await openTimes(asked(o), from, to, { now }) };
+  return { starts: await openTimes(asked(o), from, to, { now, outside: await overview(o.host.id, from, to) }) };
 }
 
 // ---- Choosing a time ----
@@ -268,7 +269,8 @@ export async function moveSlots(token: unknown, range: unknown, address: string,
   const { from, to } = span.parse(range);
   const offer = stateOf(b, now) === "confirmed" ? await offerOfType(b.type_id) : null;
   if (!offer) return { starts: [] as number[] };
-  return { starts: (await openTimes(askedFor(offer, b), from, to, { now, except: b })).filter((s) => s !== b.starts_at) };
+  const outside = await overview(b.host_id, from, to, b);
+  return { starts: (await openTimes(askedFor(offer, b), from, to, { now, except: b, outside })).filter((s) => s !== b.starts_at) };
 }
 
 const reasonInput = z.string().trim().max(500).default("");

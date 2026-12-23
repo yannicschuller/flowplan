@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 213;
+export const SCHEMA_VERSION = 214;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2203,6 +2203,13 @@ function migrate(d: DatabaseSync) {
   // themselves. An older version ignores the tables (and offers no booking
   // pages; the booked meetings stay), so no new number.
   migrateAppointments(d);
+  // Schema 214 – calendars of the booking pages (#1666,
+  // lib/appointments/calendars.ts): calendar_connections.scope (what the
+  // provider allows Flowplan; NULL: made for syncing, everything),
+  // calendar_oauth_flows.intent, appt_calendars and appt_events. An older
+  // version would refresh a connection with rights it does not have and
+  // give away times the calendars take, hence the number.
+  migrateAppointmentCalendars(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2749,6 +2756,29 @@ export function migrateAppointments(d: DatabaseSync) {
     CREATE TABLE IF NOT EXISTS appt_visitors(booking_id TEXT PRIMARY KEY REFERENCES appt_bookings(id) ON DELETE CASCADE,name TEXT NOT NULL,email TEXT NOT NULL,time_zone TEXT NOT NULL,locale TEXT NOT NULL,answers TEXT NOT NULL DEFAULT '[]',reason TEXT NOT NULL DEFAULT '');
     CREATE INDEX IF NOT EXISTS appt_visitors_email ON appt_visitors(email);
     CREATE TABLE IF NOT EXISTS appt_reminders(booking_id TEXT NOT NULL REFERENCES appt_bookings(id) ON DELETE CASCADE,start_ms INTEGER NOT NULL,minutes INTEGER NOT NULL,PRIMARY KEY(booking_id,start_ms,minutes));`);
+}
+// appt_calendars: a person's calendars that count as busy (busy=1) and the
+//   one their bookings are entered in (target=1). Whose they are is the
+//   connection's person; without the connection they are gone. blocks: the
+//   last known busy times in [from_ms, to_ms) as [[start, end], …], nothing
+//   else of an event. fresh_at: when they were read, tried_at: when it was
+//   last tried, failed_since: the first failure after that, notified_at:
+//   when the person was last told.
+// appt_events: a booking entered in a calendar. version counts what it should
+//   be, done what it is; gone=1: to be deleted (it outlives the booking for
+//   that). event_id may be set before the event is there (made=0), attempt
+//   makes a new one after it was deleted. lease_until: a worker has it.
+//   start_ms/end_ms: the time as written. ask: found 'deleted', 'moved' or
+//   turned into a whole 'day' in the calendar, with the time there; the
+//   person decides what happens to the booking.
+export function migrateAppointmentCalendars(d: DatabaseSync) {
+  const has = (table: string, column: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
+  if (!has("calendar_connections", "scope")) d.exec("ALTER TABLE calendar_connections ADD COLUMN scope TEXT");
+  if (!has("calendar_oauth_flows", "intent")) d.exec("ALTER TABLE calendar_oauth_flows ADD COLUMN intent TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS appt_calendars(id TEXT PRIMARY KEY,connection_id TEXT NOT NULL REFERENCES calendar_connections(id) ON DELETE CASCADE,calendar_id TEXT NOT NULL,name TEXT NOT NULL DEFAULT '',busy INTEGER NOT NULL DEFAULT 0,target INTEGER NOT NULL DEFAULT 0,blocks TEXT NOT NULL DEFAULT '[]',from_ms INTEGER NOT NULL DEFAULT 0,to_ms INTEGER NOT NULL DEFAULT 0,fresh_at INTEGER,tried_at INTEGER,failed_since INTEGER,notified_at INTEGER,created_at INTEGER NOT NULL,UNIQUE(connection_id,calendar_id));
+    CREATE TABLE IF NOT EXISTS appt_events(id TEXT PRIMARY KEY,booking_id TEXT UNIQUE REFERENCES appt_bookings(id) ON DELETE SET NULL,connection_id TEXT NOT NULL REFERENCES calendar_connections(id) ON DELETE CASCADE,calendar_id TEXT NOT NULL,event_id TEXT,made INTEGER NOT NULL DEFAULT 0,attempt INTEGER NOT NULL DEFAULT 0,gone INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,done INTEGER NOT NULL DEFAULT 0,start_ms INTEGER NOT NULL DEFAULT 0,end_ms INTEGER NOT NULL DEFAULT 0,tries INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL DEFAULT 0,lease_until INTEGER NOT NULL DEFAULT 0,check_at INTEGER NOT NULL DEFAULT 0,ask TEXT,ask_start INTEGER,ask_end INTEGER,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS appt_events_connection ON appt_events(connection_id,event_id);
+    CREATE INDEX IF NOT EXISTS appt_events_due ON appt_events(next_at);`);
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));

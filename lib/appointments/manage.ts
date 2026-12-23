@@ -11,8 +11,11 @@ import { listRooms } from "../rooms/book";
 import { fullMember } from "../scheduling/meetings";
 import type { Identity } from "../types";
 import { requireModuleIn } from "../workspace-modules";
+import { answerCalendar, questionOf } from "./calendar-events";
+import { calendarSettings, setCalendars } from "./calendars";
 import { APPOINTMENT_LIMITS, configInput, defaultConfig, readConfig, slugOf, validPageSlug, validTypeSlug, type TypeConfig } from "./config";
 import { freeTypeSlug } from "./lifecycle";
+import type { AppointmentCalendars, CalendarQuestion } from "./shared";
 import { answersOf, callsWork, type BookingRow, type PageRow, type TypeRow, type VisitorRow } from "./store";
 
 const uuid = z.uuid();
@@ -29,7 +32,7 @@ const TEXTS = {
 };
 
 export type OwnType = { id: string; slug: string; name: string; enabled: boolean; config: TypeConfig };
-export type OwnBooking = { id: string; meetingId: string | null; type: string; name: string; email: string; start: number; end: number; state: "held" | "confirmed" };
+export type OwnBooking = { id: string; meetingId: string | null; type: string; name: string; email: string; start: number; end: number; state: "held" | "confirmed"; question: CalendarQuestion | null };
 export type OwnAppointments = {
   page: { slug: string; title: string; intro: string; enabled: boolean };
   base: string;
@@ -39,6 +42,8 @@ export type OwnAppointments = {
   // Whether visitors can be mailed, and Flowplan calls with a guest link.
   mail: boolean;
   calls: boolean;
+  // Connected calendars (#1666): the person's, the same in every workspace.
+  calendars: AppointmentCalendars;
 };
 
 async function requireOwn(user: Identity, workspaceId: string) {
@@ -73,14 +78,17 @@ export async function ownAppointments(user: Identity, workspaceId: unknown, now 
     now,
     now,
   );
+  const questions = new Map<string, CalendarQuestion | null>();
+  for (const b of upcoming) if (b.state === "confirmed") questions.set(b.id, await questionOf(b.id, now));
   return {
     page: page ? { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled } : { slug: await freePageSlug(user.name), title: "", intro: "", enabled: false },
     base: `${publicBase()}/book/`,
     types: page ? await typesOf(page.id) : [],
-    upcoming: upcoming.map((b) => ({ id: b.id, meetingId: b.meeting_id, type: b.type_name, name: b.name, email: b.email, start: Number(b.starts_at), end: Number(b.ends_at), state: b.state as OwnBooking["state"] })),
+    upcoming: upcoming.map((b) => ({ question: questions.get(b.id) ?? null, id: b.id, meetingId: b.meeting_id, type: b.type_name, name: b.name, email: b.email, start: Number(b.starts_at), end: Number(b.ends_at), state: b.state as OwnBooking["state"] })),
     rooms: (await listRooms(user, wid)).rooms.map((r) => ({ id: r.id, name: r.name })),
     mail: !!mailConfig(),
     calls: await callsWork(wid),
+    calendars: await calendarSettings(user, now),
   };
 }
 
@@ -179,7 +187,7 @@ export async function deleteType(user: Identity, input: unknown) {
   return { ok: true };
 }
 
-const COMMANDS = { "appointments.page": setPage, "appointments.create": createType, "appointments.update": updateType, "appointments.delete": deleteType } as const;
+const COMMANDS = { "appointments.page": setPage, "appointments.create": createType, "appointments.update": updateType, "appointments.delete": deleteType, "appointments.calendars": setCalendars, "appointments.calendarAnswer": answerCalendar } as const;
 export async function appointmentsCommand(user: Identity, action: string, input: Record<string, unknown>) {
   if (!Object.hasOwn(COMMANDS, action)) throw new HttpError(400, "Unbekannte Aktion.");
   return await COMMANDS[action as keyof typeof COMMANDS](user, input);
@@ -190,9 +198,11 @@ export async function exportAppointments(user: Identity, workspaceId: string) {
   const page = await pageOf(user, workspaceId);
   const bookings = await all<BookingRow & Partial<VisitorRow>>("SELECT b.*,v.name,v.email,v.time_zone,v.answers,v.reason FROM appt_bookings b LEFT JOIN appt_visitors v ON v.booking_id=b.id WHERE b.host_id=? AND b.workspace_id=? ORDER BY b.starts_at LIMIT 10000", user.id, workspaceId);
   if (!page && !bookings.length) return null;
+  const { accounts, calendars } = await calendarSettings(user);
   return {
     page: page ? { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled } : null,
     types: page ? await typesOf(page.id) : [],
+    calendars: calendars.map((c) => ({ account: accounts.find((a) => a.id === c.connection)?.account ?? "", name: c.name, busy: c.busy, bookingsEntered: c.target })),
     bookings: bookings.map((b) => ({
       type: b.type_name,
       state: b.state,
