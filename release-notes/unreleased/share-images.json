@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Teilst du eine veröffentlichte Seite ohne Cover-Bild in einem Messenger, zeigt die Vorschau jetzt ein gezeichnetes Bild mit Titel und Textanfang. Seiten mit Passwort, abgelaufene und private Links zeigen weiterhin nichts von der Seite, und ein eigenes Logo oder Symbol geht vor.",
+  "en": "When you share a published page without a cover image in a messenger, the preview now shows a drawn image with its title and the start of its text. Pages behind a password, expired and private links still show nothing of the page, and a logo or icon of your own comes first.",
+  "issues": [1547]
+}

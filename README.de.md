@@ -639,5 +639,5 @@ Flowplan ist freie Software unter der [GNU Affero General Public License v3.0](L
 ---
 
 <div align="center">
-<sub>Freie Software unter der <a href="LICENSE">GNU AGPL-3.0</a> · mit ♥ in Deutschland gemacht · <a href="https://github.com/sponsors/yannicschuller">♥ Sponsern</a></sub>
+<sub>Freie Software unter der <a href="LICENSE">GNU AGPL-3.0</a> · mit ♥ in Deutschland gemacht von <a href="https://yannicschuller.de">Yannic Schuller</a> · <a href="https://github.com/sponsors/yannicschuller">♥ Sponsern</a></sub>
 </div>

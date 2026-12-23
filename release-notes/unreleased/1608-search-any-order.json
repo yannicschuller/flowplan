@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Die Suche findet mehrere Wörter in beliebiger Reihenfolge; genaue Treffer stehen weiter oben, und in Anführungszeichen suchst du den genauen Ausdruck.",
+  "en": "Search finds several words in any order; exact matches rank higher, and quotes search for the exact phrase.",
+  "issues": [
+    1608
+  ]
+}

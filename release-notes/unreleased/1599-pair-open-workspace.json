@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Beim Koppeln eines Displays ist der geöffnete Arbeitsbereich vorausgewählt.",
+  "en": "Pairing a display preselects the workspace you have open.",
+  "issues": [
+    1599
+  ]
+}

@@ -83,7 +83,7 @@ Auch die [Startseite](/first-steps#startseite-anpassen) besteht aus Widgets, und
 
 | | Dashboard | Startseite |
 | --- | --- | --- |
-| **Was es ist** | Eine Seite in einem Bereich, mit Titel, Platz im Seitenbaum, Link und Papierkorb | Dein persönlicher Einstieg unter **Start** in der Seitenleiste |
+| **Was es ist** | Eine Seite in einem Bereich, mit Titel, Platz im Seitenbaum, Link und Papierkorb | Dein persönlicher Einstieg unter **Startseite** in der Seitenleiste |
 | **Wer es sieht** | Alle, die die Seite lesen dürfen – jede Person mit den Werten, die sie sehen darf | Nur du; Eigentümer können eine Vorgabe für Mitglieder setzen |
 | **Wer es anordnet** | Alle mit Bearbeitungsrechten an der Seite | Du, je Arbeitsbereich oder für alle deine Arbeitsbereiche |
 | **Inhalt** | Datenbankansichten, Kennzahlen mit Ziel, Diagramme, Journal-Serie, fällige Aufgaben, zuletzt geändert, Text | Begrüßung, Aufgaben, Termine, Journal, Datenbankansicht, angeheftete Seite, Gewohnheiten, Fokus & Zeit, Notizzettel, meine Aktivität, fällige Lernkarten und mehr |

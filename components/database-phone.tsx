@@ -1,6 +1,7 @@
 "use client";
-// Databases on phones (#992): the parts of the phone presentation of table
-// views that components/database-view.tsx puts together – the cards with
+// Databases on phones (#992): the parts of the phone presentation that
+// components/database-view.tsx puts together – the tools every view shows
+// (#1605), and for table views the cards with
 // their swipes and long press, the folding group headers, the tools as
 // chips and bottom sheets, quick add, the bar of a multi-selection and the
 // pager of the full-screen record. The rules (which properties, which way a
@@ -34,6 +35,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { useRegisterPhoneNew } from "./phone-new-action";
 import { Modal, api } from "./ui";
 import { useRecordExportItems, type RecordExportProps } from "./record-export";
 import { ScrollFade } from "./scroll-fade";
@@ -598,6 +600,7 @@ export function PhoneTools({
   onReset,
   extra,
   onViewMenu,
+  without = [],
 }: {
   views: { id: string; name: string; icon: ReactNode }[];
   current: string;
@@ -621,12 +624,15 @@ export function PhoneTools({
   onConfigure?: () => void;
   // Cards or the real table (#1013): the same tools in both, and one
   // button in their row that switches to the other.
-  table: boolean;
-  onTable: (table: boolean) => void;
+  // Left out for views that are no table (#1605).
+  table?: boolean;
+  onTable?: (table: boolean) => void;
   // "Zurücksetzen" at the foot of the sort and group sheets (the filter
   // sheet has its own, components/database-toolbar.tsx).
   onReset?: { sort?: () => void; group?: () => void };
   extra?: ReactNode;
+  // Tools this view has no use for (a study view neither searches nor sorts).
+  without?: Exclude<PhoneSheet, null>[];
 }) {
   const t = useT();
   const bar = useRef<HTMLDivElement>(null),
@@ -636,7 +642,7 @@ export function PhoneTools({
   const pressChip = useLongPress((id) => onViewMenu?.(id));
   // The current view's chip in sight.
   useEffect(() => {
-    chipRow.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    chipRow.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }, [current]);
   const titles: Record<Exclude<PhoneSheet, null>, string> = {
     search: t("Suchen", "Search"),
@@ -688,20 +694,22 @@ export function PhoneTools({
         </div>
       </ScrollFade>
       <div className="phone-tool-row" role="toolbar" aria-label={t("Werkzeuge der Ansicht", "View tools")}>
-        {tool("search", <MagnifyingGlass size={17} />, query ? t(`„${query}“`, `“${query}”`) : t("Suchen", "Search"), !!query)}
+        {!without.includes("search") && tool("search", <MagnifyingGlass size={17} />, query ? t(`„${query}“`, `“${query}”`) : t("Suchen", "Search"), !!query)}
         {tool("filter", <Funnel size={17} />, t("Filter", "Filter"), active.filter)}
-        {tool("sort", <SortAscending size={17} />, t("Sortieren", "Sort"), active.sort)}
-        {onConfigure && tool("group", <Rows size={17} />, t("Gruppieren", "Group||action"), active.group)}
+        {!without.includes("sort") && tool("sort", <SortAscending size={17} />, t("Sortieren", "Sort"), active.sort)}
+        {onConfigure && !without.includes("group") && tool("group", <Rows size={17} />, t("Gruppieren", "Group||action"), active.group)}
         <span className="phone-tool-gap" />
-        <button
-          type="button"
-          className="icon-button phone-tool-icon"
-          aria-label={table ? t("Als Karten zeigen", "Show as cards") : t("Als Tabelle zeigen", "Show as a table")}
-          title={table ? t("Als Karten zeigen", "Show as cards") : t("Als Tabelle zeigen", "Show as a table")}
-          onClick={() => onTable(!table)}
-        >
-          {table ? <Cards size={18} /> : <Table size={18} />}
-        </button>
+        {onTable && (
+          <button
+            type="button"
+            className="icon-button phone-tool-icon"
+            aria-label={table ? t("Als Karten zeigen", "Show as cards") : t("Als Tabelle zeigen", "Show as a table")}
+            title={table ? t("Als Karten zeigen", "Show as cards") : t("Als Tabelle zeigen", "Show as a table")}
+            onClick={() => onTable(!table)}
+          >
+            {table ? <Cards size={18} /> : <Table size={18} />}
+          </button>
+        )}
         {onConfigure && (
           <button type="button" className="icon-button phone-tool-icon" aria-label={t("Ansicht und Eigenschaften", "View and properties")} title={t("Ansicht und Eigenschaften", "View and properties")} onClick={onConfigure}>
             <SlidersHorizontal size={18} />
@@ -882,7 +890,8 @@ export function PhoneViewRename({ name, onSave, onClose }: { name: string; onSav
 // ---- Quick add ----
 
 /**
- * The round "+" above the tab bar and its sheet: the title, large and
+ * The sheet of the bottom bar's "+" (#1606: the only one; it covers no
+ * record): the title, large and
  * focused, then the most important properties as rows that open their own
  * sheet; "Speichern" closes, "Speichern & nächster" empties it for the next
  * record. Both stay at the sheet's foot, above the keyboard.
@@ -929,20 +938,13 @@ export function PhoneQuickAdd({
     else setOpen(false);
   };
   const field = fields.find((f) => f.id === editing);
+  useRegisterPhoneNew(() => {
+    reset();
+    setSaved(0);
+    setOpen(true);
+  });
   return (
     <>
-      <button
-        type="button"
-        className="phone-fab"
-        aria-label={t("Schnell hinzufügen", "Quick add")}
-        onClick={() => {
-          reset();
-          setSaved(0);
-          setOpen(true);
-        }}
-      >
-        <Plus size={24} weight="bold" />
-      </button>
       {open && (
         <Modal sheet open title={t("Neuer Eintrag", "New record")} onClose={() => setOpen(false)} className="phone-quick-add"
           // The title takes the focus, not the sheet: one types it first.

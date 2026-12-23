@@ -1041,10 +1041,6 @@
 .study-anki-done p {
   margin: 0 0 8px;
 }
-.study-screen-anki {
-  order: 3;
-  margin-left: auto;
-}
 
 /* ---- AI flashcards (components/study/ai-cards.tsx) ---- */
 .study-ai-source,
@@ -1277,27 +1273,12 @@
 
 /* ---- #study ---- */
 .study-screen {
-  max-width: 860px;
-  margin: 0 auto;
-  padding: 24px 16px 60px;
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
-.study-screen-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 18px;
-}
-.study-screen-head h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: var(--font-display-weight);
-  font-size: var(--display-lg);
-  display: flex;
-  align-items: center;
-  gap: 10px;
+.study-screen > .utility-title {
+  margin-bottom: 0;
 }
 .study-streak {
   display: inline-flex;
@@ -1455,9 +1436,6 @@
     grid-column: 1 / -1;
     grid-row: 2;
     flex-wrap: wrap;
-  }
-  .study-screen-head h1 {
-    font-size: var(--display-md);
   }
   .study-heatmap > :nth-child(-n + 182) {
     display: none;

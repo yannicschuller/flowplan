@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Im „/“-Menü steht ein genau eingetippter Name jetzt an erster Stelle: „/Zitat“ und Enter fügt ein Zitat ein.",
+  "en": "In the “/” menu, a name typed exactly now comes first: “/Quote” and Enter inserts a quote.",
+  "issues": [1587]
+}

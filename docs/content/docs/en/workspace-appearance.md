@@ -26,6 +26,8 @@ Light or dark stays each person's own choice. Under **Settings → Appearance & 
 
 **Text size:** Under **Settings → Appearance & language → Text size** you choose how large you read the text of pages, records and comments: **Small**, **Normal** (the default), **Large** or **Extra large**. Headings, code and captions grow with it and the line spacing follows; menus, the sidebar and toolbars stay as they are. The choice applies only to you, on all devices and in the apps – pages you share or publish look unchanged to others, and printing uses the normal size. {since=0.13.2}
 
+{since=0.16.1} In the apps for iPhone, iPad and Android the same text also follows the **system's text size**, up to 150 %. Both together never exceed 150 %.
+
 **Corners:** under **Settings → Appearance & language → Corners** you set how round the corners are in all of Flowplan – buttons, fields, cards, menus, dialogs and the settings alike. Three tiles each show one corner: **Sharp** (square like the window frame), **Medium** (the default) and **Round**. The choice applies at once; pills and profile pictures stay round. It belongs to your account and applies on all devices. {since=0.16.0}
 
 Custom CSS is deliberately not possible: CSS could quietly send content elsewhere, and it would break with updates of the app.
@@ -55,7 +57,7 @@ Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colo
 
 **Switches:** a plain sidebar (one head row with the inbox and a new page, Home and Meetings as tabs), the workspace at the bottom of the sidebar, the active row grey and bold, the formatting toolbar only on demand (your own setting wins), “+ Tag / + Property” only when pointing at the page's head, the tools of database views as icons beside the tabs, a quiet top bar with “Edited … ago” and “Copy link”, and **Get started with** on empty pages. No switch removes a function; what it moves stays reachable.
 
-**Sharing:** **Export as a file** saves a theme as a JSON file, **Import a theme from a file …** opens such a file in the editor. **Publish …** submits it to the [marketplace](/marketplace), with four preview pictures Flowplan draws from the theme.
+**Sharing:** **Export as a file** saves a theme as a JSON file, **Import a theme from a file …** opens such a file in the editor. **Publish …** submits it to the [marketplace](/marketplace), with four preview pictures Flowplan draws from the theme – [straight from the dialog](/marketplace#submitting-straight-from-flowplan) if you like. {since=0.16.1}
 
 ## Instance branding {since=0.15.0}
 

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "iPhone- und iPad-App: Die Anmeldeseite und „Seite nicht gefunden“ laufen nicht mehr unter die Statusleiste.",
+  "en": "iPhone and iPad app: the sign-in page and \"Page not found\" no longer run under the status bar.",
+  "issues": [
+    1575
+  ]
+}

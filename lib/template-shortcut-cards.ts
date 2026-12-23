@@ -714,8 +714,8 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     {
       "cells": {
         "title": "Show the answer; revealed: Good or the suggestion",
-        "mac": "Space / ↵",
-        "pc": "Space / ↵",
+        "mac": "Space||key / ↵",
+        "pc": "Space||key / ↵",
         "area": "Flashcards"
       }
     },
@@ -762,8 +762,8 @@ export const shortcutCards: { de: CatalogRow[]; en: CatalogRow[] } = {
     {
       "cells": {
         "title": "Next slide",
-        "mac": "→ / ↓ / Space / ↵ / Page Down",
-        "pc": "→ / ↓ / Space / ↵ / Page Down",
+        "mac": "→ / ↓ / Space||key / ↵ / Page Down",
+        "pc": "→ / ↓ / Space||key / ↵ / Page Down",
         "area": "Presentation"
       }
     },

@@ -11,14 +11,15 @@ On phones Flowplan shows table views as a list of cards instead of a wide grid. 
 - Every card shows the title and, below it, up to four properties as small chips – status, due date, person and the like.
 - Flowplan picks them itself, in this order: status or select, date, person, checkbox, tags. Properties the view hides, or that have no value in any record, are left out.
 - To choose them yourself: **View and properties** → **Display** → **Show on phones**. Turn off **Choose automatically** and tick up to four properties. The choice belongs to the view and applies to everyone.
-- The table symbol in the tools row (**Show as a table**) shows the real table; in the same place **Show as cards** goes back. The table keeps the views as chips, the same tools row and the round **+** button. Flowplan remembers this per view on this device. {since=0.14.1}
+- The table symbol in the tools row (**Show as a table**) shows the real table; in the same place **Show as cards** goes back. The table keeps the views as chips, the same tools row and the **+** in the bar at the bottom. Flowplan remembers this per view on this device. {since=0.14.1}
 - Linked databases in documents stay tables.
 - Large databases load their cards bit by bit while you scroll, like the table.
 
 ## Views and tools {since=0.14.0}
 
 - At the top the views are chips you swipe sideways. Below them **Search**, **Filter**, **Sort** and **Group** – each opens a sheet from the bottom of the screen. Further right in the same row: export, import and the database's tools.
-- The open view's chip shows a **⋯**: tapping it opens the view's menu from the bottom – **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (it asks first), like a tab's menu on a computer. A long press on any chip opens that view's menu. Views such as Board or Calendar keep their tabs on phones; there a long press on a tab opens the same menu. People who may only read the database get no menu. {since=0.14.1}
+- The open view's chip shows a **⋯**: tapping it opens the view's menu from the bottom – **Rename**, **Duplicate**, **Settings …**, **Set as default view**, **Move left**, **Move right** and **Delete view** (it asks first), like a tab's menu on a computer. A long press on any chip opens that view's menu. People who may only read the database get no menu. {since=0.14.1}
+- Board, calendar, list and every other view have the same chips and the same tools row as the table. **Group** is there only where the view can group. {since=0.16.1}
 - In the filter sheet each condition reads as a sentence above its fields, such as “Status is not Done”. **Add condition** adds another, **Reset** removes them all, **Done** closes the sheet; beside them you see how many records remain. Sort and Group have the same buttons at the bottom.
 - Active filters are chips below the bar; a chip's ✕ removes its filter.
 - Scrolling down folds the bar away, scrolling up brings it back.
@@ -41,8 +42,9 @@ On phones Flowplan shows table views as a list of cards instead of a wide grid. 
 
 ## Quick add {since=0.14.0}
 
-- The round **+** button at the bottom right opens a small sheet: the title in large type, below it the two or three most important properties as rows, chosen as on the cards. A tap on a row opens a sheet of its own – for a date with **Today**, **Tomorrow** and a calendar.
+- On a database, the round **+** in the middle of the bar at the bottom opens a small sheet: the title in large type, below it the two or three most important properties as rows, chosen as on the cards. A tap on a row opens a sheet of its own – for a date with **Today**, **Tomorrow** and a calendar.
 - **Save** adds the record and closes the sheet. **Save & next** empties it for the next record – handy for several in a row.
+- There is only this one **+**, in every view, and it covers no record. On other pages it makes a new page. {since=0.16.1}
 - When the view is filtered, the new record gets the filters' values so it stays in sight – like **New** in the table.
 
 ## Selecting several records {since=0.14.0}
@@ -71,7 +73,7 @@ The **Checklist** view turns a task database – one with a done checkbox or a s
 
 - Pull the cards, the table or the list down at the very top: a round arrow comes along, and if you let go past the threshold the database reloads. The inbox and **My tasks** work the same way. With reduced motion the arrow does not follow the finger.
 - A card's **⋯** and the menu after a long press open as a sheet from the bottom with a handle, title and **Close**; swipe down to close it.
-- In the table a date opens its editor as a sheet from the bottom with the property's name, no longer as a small box beside the cell. The table ends above the round **+**, which no longer covers the last row.
+- In the table a date opens its editor as a sheet from the bottom with the property's name, no longer as a small box beside the cell.
 - **Save** in quick add and **Done** and **Delete** in a card's **⋯** give the same short vibration as swiping.
 
 More about views: [Views](/views). About the apps: [Apps for iPhone, iPad and Android](/mobile-apps).

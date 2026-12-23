@@ -1,3 +1,4 @@
+import { ACCOUNT_CHANGED, otherAccount } from "@/lib/account-header";
 import { currentRequestId, serverError } from "@/lib/request-context";
 import { RepositoryTaken } from "@/lib/issue-sync";
 import { requireModule } from "@/lib/instance-modules";
@@ -1974,6 +1975,9 @@ async function handlePOST(
       return await deadmanHere(String(form.get("token") || ""));
     }
     const user = await requireUser();
+    // Kept on a device by another account (lib/account-header.ts, #1561).
+    if (otherAccount(req.headers, user.id))
+      return NextResponse.json({ error: "Du bist inzwischen mit einem anderen Konto angemeldet.", code: ACCOUNT_CHANGED }, { status: 409, headers: { "Cache-Control": "no-store" } });
     // Protected pages (#950): nothing below /api/pages/{id}/… while locked.
     if (path[0] === "pages" && path.length >= 3) await requireOpenProtected(user, path[1]);
     // Every POST here changes something; read tokens only read (the

@@ -761,7 +761,11 @@ a.icon-button {
   font-size: var(--text-md);
   cursor: pointer;
 }
-.sidebar-tab > svg {
+/* The icon with what sits on it: the badges and dots below. */
+.sidebar-tab-icon {
+  position: relative;
+  order: -1;
+  display: inline-flex;
   flex-shrink: 0;
 }
 @media (hover: hover) {
@@ -846,8 +850,8 @@ a.icon-button {
 }
 .sidebar-tab-badge {
   position: absolute;
-  top: 0;
-  right: 0;
+  top: -5px;
+  right: -8px;
   min-width: 14px;
   height: 14px;
   padding: 0 3px;
@@ -859,8 +863,8 @@ a.icon-button {
 }
 .sidebar-tab-dot {
   position: absolute;
-  top: 4px;
-  right: 5px;
+  top: -2px;
+  right: -3px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -878,8 +882,8 @@ a.icon-button {
 /* Unread @mentions on the Chat tab: a dot of its own, below the count. */
 .sidebar-tab-mention {
   position: absolute;
-  right: 0;
-  bottom: 0;
+  right: -8px;
+  bottom: -5px;
   min-width: 13px;
   height: 13px;
   border-radius: var(--radius-sm);
@@ -894,8 +898,8 @@ a.icon-button {
    Calendar tab. */
 .sidebar-tab-meeting {
   position: absolute;
-  top: 4px;
-  right: 5px;
+  top: -2px;
+  right: -3px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
@@ -2244,10 +2248,21 @@ a.icon-button {
 /* Text size (#857, lib/text-size-pref.ts): the sizes of the text of
    documents (body, headings, code, captions, also on phones and in
    records) and of comments are multiplied by --text-scale – set on the
-   root by components/text-size-style.tsx for this person only, absent (1,
-   today's sizes exactly) by default and on shared and published pages.
+   root by components/text-size-style.tsx for this person only, 1 (today's
+   sizes exactly) by default and on shared and published pages.
    Line heights are relative and follow; em and % sizes inside follow too.
    Menus, the sidebar and toolbars keep their sizes. */
+/* In the iPhone, iPad and Android app the system's text size is the factor
+   (#1570, --app-text-scale up to 1.5 from lib/app-text-scale.ts); a person's
+   own size multiplies it (lib/text-size-pref.ts). Print keeps its size. */
+:root {
+  --text-scale: var(--app-text-scale, 1);
+}
+@media print {
+  :root {
+    --text-scale: 1;
+  }
+}
 .sk-paragraphs,
 .document-editor {
   font-size: calc(var(--doc-text-size) * var(--text-scale, 1));
@@ -4320,6 +4335,10 @@ tr:hover .row-open,
   align-items: center;
   margin: 12px 0 20px;
 }
+/* In the row with the selects ("Weekends"), without a form field's space below. */
+.calendar-controls > .checkbox-label {
+  margin-bottom: 0;
+}
 .calendar-controls input,
 .calendar-controls :is(select, .fp-select) {
   width: auto;
@@ -4663,6 +4682,16 @@ tr:hover .row-open,
     display: grid;
     place-items: center;
   }
+  /* The options' button keeps its place beside the period, which wraps
+     instead ("Aujourd’hui", "décembre 2026", #1573). */
+  .calendar-nav {
+    flex: 1 1 0;
+  }
+  .calendar-controls .calendar-nav h3 {
+    min-width: 0;
+    line-height: 1.2;
+    white-space: normal;
+  }
   .calendar-options:not(.open) {
     display: none;
   }
@@ -4676,6 +4705,16 @@ tr:hover .row-open,
   .calendar-options-toggle {
     display: grid;
     place-items: center;
+  }
+  /* The options' button keeps its place beside the period, which wraps
+     instead ("Aujourd’hui", "décembre 2026", #1573). */
+  .calendar-nav {
+    flex: 1 1 0;
+  }
+  .calendar-controls .calendar-nav h3 {
+    min-width: 0;
+    line-height: 1.2;
+    white-space: normal;
   }
   .calendar-options:not(.open) {
     display: none;
@@ -4784,13 +4823,36 @@ tr:hover .row-open,
 }
 .calendar-scroll {
   overflow-x: auto;
+  container: calendar-month / inline-size;
 }
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(var(--calendar-weekdays, 7), minmax(95px, 1fr));
+  grid-template-columns: repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
   border-left: 1px solid var(--border);
   border-top: 1px solid var(--border);
-  min-width: 670px;
+  min-width: 420px;
+}
+/* An entry is held and moved by touch, like the handle in the day's list. */
+.calendar-chip .calendar-event {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Narrow days (a tablet in portrait, a split view, #1569): the whole entry
+   is its name, on up to three lines; the date changes in the record. */
+@container calendar-month (max-width: 760px) {
+  .calendar-grid:not(.compact) .calendar-edit {
+    display: none;
+  }
+  .calendar-grid:not(.compact) .calendar-event {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    white-space: normal;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
 }
 .weekday {
   background: var(--surface);
@@ -5495,6 +5557,17 @@ tr:hover .row-open,
 .utility-title p {
   color: var(--secondary);
   font-size: var(--text-md);
+}
+/* The page's buttons, below its name (#1595). */
+.utility-title-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.utility-title-actions:empty {
+  display: none;
 }
 .utility-row {
   display: flex;
@@ -7346,6 +7419,69 @@ td:hover .link-cell-edit,
   background: var(--warn-soft);
   color: var(--warn-text);
   border-color: var(--warn-border);
+}
+/* Changes only on this device (#1561, components/unsent-note.tsx): a button
+   with the number of pages beside the offline icon; the list in a dialog. */
+.icon-button.unsent-note-button {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-1);
+  width: auto;
+  margin-left: auto;
+  padding-inline: var(--space-2);
+  color: var(--warn-text);
+  background: var(--warn-soft);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.offline-status + .sr-only + .icon-button.unsent-note-button {
+  margin-left: var(--space-1);
+}
+.unsent-note-button:hover {
+  background: color-mix(in srgb, var(--warn) 18%, var(--warn-soft));
+}
+.unsent-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+.unsent-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.unsent-list li > div:first-child {
+  display: grid;
+  flex: 1 1 220px;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.unsent-list li > div:first-child > span {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.unsent-title {
+  justify-self: start;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.unsent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 /* Offline copy: its date while offline; below, the notice while the iPhone,
    iPad and Android app stores it (components/app-offline-offer.tsx). */
@@ -10966,10 +11102,15 @@ time.date-chip::before {
     transform: scaleX(0.6);
   }
 }
-.page-nav.drop-inside {
+.page-nav.drop-inside,
+[data-drop-space].drop-inside {
   box-shadow:
     inset 0 0 0 1px var(--blue),
     inset 0 0 0 100px var(--tree-drop-tint);
+}
+/* A space's heading or "No pages yet" as the target of a page (#1534). */
+[data-drop-space].drop-inside:not(.page-nav) {
+  border-radius: var(--radius-sm);
 }
 @media (prefers-reduced-motion: reduce) {
   .page-nav[data-page-id],
@@ -12088,6 +12229,7 @@ tr.order-drop-after > td {
   }
   .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
+    align-items: flex-start;
   }
   /* Phones keep the stacked rows: no title width there. */
   .record-list-sized .record-list-title,
@@ -12104,6 +12246,7 @@ tr.order-drop-after > td {
   }
   .record-list-item > button:not(.row-order-handle):not(.row-timer) {
     flex-direction: column;
+    align-items: flex-start;
   }
   .record-list-sized .record-list-title,
   .record-list-sized .record-list-item > button:not(.row-order-handle):not(.row-timer) > span:last-child {
@@ -20418,6 +20561,9 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .mon-health-text strong {
   font-size: var(--text-md);
   font-weight: 600;
+  /* "Hintergrunddienste" is wider than a phone's tile (#1584). */
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 .mon-health-text small {
   color: var(--secondary);
@@ -27046,9 +27192,19 @@ h3 .block-reactions {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 28px clamp(16px, 5vw, 56px) 48px;
+  padding: max(28px, calc(var(--safe-top, 0px) + 12px)) max(clamp(16px, 5vw, 56px), var(--safe-right, 0px)) max(48px, var(--safe-bottom, 0px))
+    max(clamp(16px, 5vw, 56px), var(--safe-left, 0px));
   background: var(--bg);
   color: var(--text);
+}
+/* The document scrolls here: nothing shows behind the status bar (#1575). */
+.not-found::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: var(--safe-top, 0px);
+  background: var(--bg);
 }
 .not-found-brand {
   display: inline-flex;
@@ -33770,10 +33926,17 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-mark {
   color: var(--blue);
 }
+/* One column no wider than the dialog: long language names and the three
+   appearances (French, 375 px) pushed it past the edge. */
 .onboarding-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-top: 20px;
+}
+.onboarding-fields .segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 .onboarding-label {
   display: block;
@@ -39452,6 +39615,17 @@ tr:hover .row-open-mark,
   .mobile-tab[aria-current="page"],
   .mobile-tab[aria-expanded="true"] {
     color: var(--text);
+  }
+  /* One line each, whatever the language (#1574): a second one would push
+     the icon up. */
+  .mobile-tab > span:last-child:not(.mobile-tab-new-icon) {
+    max-width: 100%;
+    /* Room for descenders inside the clipped box, none outside. */
+    padding-block: 2px;
+    margin-block: -2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .mobile-tab[aria-current="page"] > span:last-child {
     font-weight: 600;
@@ -47948,9 +48122,12 @@ html.native-app body {
   --auth-panel: linear-gradient(160deg, #24267a, #3a2c8c 60%, #5b42b0);
 }
 .login.auth-split {
+  /* .login's glow, from the window's height: the strip below repeats it. */
+  --auth-glow-x: 85%;
   flex-direction: row;
   align-items: stretch;
   padding: 0;
+  background: radial-gradient(60rem 30rem at var(--auth-glow-x) -10dvh, var(--blue-light), transparent 70%), var(--surface);
 }
 .auth-panel {
   display: none;
@@ -47961,7 +48138,24 @@ html.native-app body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 24px 32px;
+  --auth-pad-top: max(24px, var(--safe-top, 0px));
+  --auth-pad-x: 32px;
+  padding: var(--auth-pad-top) var(--auth-pad-x) 24px;
+}
+/* The document scrolls here: a strip in the page's own background keeps the
+   title and the fields out of the status bar (#1575). It takes no room, and
+   without a status bar over the page it has no height. */
+.auth-side::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  align-self: stretch;
+  height: var(--safe-top, 0px);
+  margin: calc(-1 * var(--auth-pad-top)) calc(-1 * var(--auth-pad-x)) calc(var(--auth-pad-top) - var(--safe-top, 0px));
+  background: radial-gradient(60rem 30rem at var(--auth-glow-x) -10dvh, var(--blue-light), transparent 70%), var(--surface);
+  pointer-events: none;
 }
 .login-column {
   flex: 1;
@@ -48189,7 +48383,9 @@ html.native-app body {
 }
 @media (max-width: 700px) {
   .auth-side {
-    padding: max(16px, var(--safe-top, 0px)) 16px max(12px, var(--safe-bottom, 0px));
+    --auth-pad-top: max(16px, var(--safe-top, 0px));
+    --auth-pad-x: 16px;
+    padding-bottom: max(12px, var(--safe-bottom, 0px));
   }
   .login-head h1 {
     font-size: var(--display-xl);
@@ -48256,7 +48452,12 @@ html.native-app body {
     text-wrap: balance;
   }
   .auth-side {
-    padding: 32px 56px 24px;
+    --auth-pad-top: max(32px, var(--safe-top, 0px));
+    --auth-pad-x: 56px;
+  }
+  /* The same glow, seen from the column beside the panel (45 %). */
+  .auth-side::before {
+    --auth-glow-x: 72.73%;
   }
   /* The panel carries the logo and the instance's name. */
   .auth-split .login-brand,
@@ -50158,9 +50359,6 @@ td > span > .required-missing:only-child {
   color: var(--danger);
   font-size: var(--text-sm);
   line-height: 1.4;
-}
-.media-library .media-upload {
-  margin-top: 12px;
 }
 
 /* ---------- Properties of task records in My tasks (#820,

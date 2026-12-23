@@ -163,25 +163,11 @@
   flex-direction: column;
   overflow: hidden;
 }
-.chat-overview {
+/* At the top: the pane is a column, where the frame's automatic margins
+   put a short list in the middle of the height (#1595). */
+.chat-overview.utility-content {
   width: 100%;
-}
-.chat-overview-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-bottom: 24px;
-}
-.chat-overview-head h1 {
-  font-size: var(--text-lg);
-  margin: 0;
-}
-.chat-overview-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  margin-block: 0;
 }
 .chat-overview-group h2 {
   font-size: var(--text-sm);
@@ -1029,9 +1015,6 @@
   }
   .chat-message-tools {
     right: 8px;
-  }
-  .chat-overview.utility-content {
-    padding: 24px 16px 80px;
   }
 }
 @media (hover: none) {

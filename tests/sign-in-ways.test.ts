@@ -5,6 +5,7 @@ import {
   LAST_SIGN_IN_KEY,
   availableSignInWays,
   chooseSignInWays,
+  passkeyPlace,
   readLastSignIn,
   writeLastSignIn,
 } from "../lib/sign-in-ways";
@@ -44,6 +45,27 @@ test("a first visit starts with SSO, then passkeys, then the password", () => {
   assert.deepEqual(chooseSignInWays(["password"], null), { main: "password", lastUsed: false, secondary: [], passwordLink: false });
   assert.deepEqual(chooseSignInWays(["sso"], null), { main: "sso", lastUsed: false, secondary: [], passwordLink: false });
   assert.deepEqual(chooseSignInWays([], null), { main: null, lastUsed: false, secondary: [], passwordLink: false });
+});
+
+// #1591: the app had just said that passkeys need HTTPS, and the sign-in
+// page offered them as its main button.
+test("without HTTPS e-mail and password come first", () => {
+  assert.equal(passkeyPlace({ secure: true, protocol: "https:", mobileApp: true }), "offer");
+  assert.equal(passkeyPlace({ secure: true, protocol: "https:", mobileApp: false }), "offer");
+  // http:// in the local network: no WebAuthn, neither here nor in the browser the app opens.
+  assert.equal(passkeyPlace({ secure: false, protocol: "http:", mobileApp: true }), "none");
+  assert.equal(passkeyPlace({ secure: false, protocol: "http:", mobileApp: false }), "none");
+  // http://localhost is secure to browsers; the app rules passkeys out there.
+  assert.equal(passkeyPlace({ secure: true, protocol: "http:", mobileApp: true }), "last");
+  assert.equal(passkeyPlace({ secure: true, protocol: "http:", mobileApp: false }), "offer");
+
+  const password = { main: "password", lastUsed: false, secondary: ["passkey"], passwordLink: false };
+  assert.deepEqual(chooseSignInWays(["passkey", "password"], null, "last"), password);
+  // Also when a passkey was tried last.
+  assert.deepEqual(chooseSignInWays(["passkey", "password"], "passkey", "last"), password);
+  assert.deepEqual(chooseSignInWays(["passkey", "password"], "password", "last"), { ...password, lastUsed: true });
+  assert.deepEqual(chooseSignInWays(["sso", "passkey", "password"], null, "last"), { main: "sso", lastUsed: false, secondary: ["passkey"], passwordLink: true });
+  assert.equal(chooseSignInWays(["passkey"], null, "last").main, "passkey");
 });
 
 test("the way last used on this device comes first, marked as such", () => {
@@ -104,7 +126,7 @@ test("the sign-in page feeds the instance's flags into the choice", () => {
   // The reverse proxy's portal with AUTH_PROXY_LOGIN_URL, SSO with OIDC,
   // passkeys with local accounts (in the app as the hand-off), the form with
   // local accounts or LDAP.
-  assert.match(login, /availableSignInWays\(\{ proxy: !!proxyName, sso: configured, passkey: localLogin && \(passkeyHandOff \|\| passkeyButton\), password: passwordForm \}\)/);
+  assert.match(login, /availableSignInWays\(\{ proxy: !!proxyName, sso: configured, passkey: localLogin && passkeysHere !== "none" && \(passkeyHandOff \|\| passkeyButton\), password: passwordForm \}\)/);
   assert.match(login, /aria-describedby=\{describedBy\("proxy"\)\}/);
   assert.match(login, /const passwordForm = localLogin \|\| ldap;/);
   // The way that signed in is remembered once the sign-in succeeded.

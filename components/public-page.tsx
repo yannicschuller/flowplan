@@ -215,6 +215,10 @@ async function renderPublishedPage({
     );
   // Links between the published pages show their icons (#96).
   const linkPages = await publishedLinkPages(token, pages);
+  const linkIcon = (pageId: string) => {
+    const target = linkPages.find((l) => l.id === pageId);
+    return shownPageIcon(target?.icon, target?.kind);
+  };
   const d = page.kind === "database" ? (await database(page.id)) : null;
   const visible = d?.fields.filter(publicFieldsOf(d.fields));
   // Views are published with their filters, sorting and order when their
@@ -379,7 +383,7 @@ async function renderPublishedPage({
   const site: PublicSite | null = publication && "site" in context ? (context.site as PublicSite | null) : null;
   const siteTitle = site?.space?.name || root.title;
   const nodes = showsSidebar(site, pages.length)
-    ? siteNodes(pages, root.id).map((n) => ({ ...n, href: href(n.id), icon: linkPages.find((l) => l.id === n.id)?.icon || "file" }))
+    ? siteNodes(pages, root.id).map((n) => ({ ...n, href: href(n.id), icon: linkIcon(n.id) }))
     : null;
   const above = nodes ? siteAncestors(nodes, page.id) : [];
   // Edit links of whiteboards and notebooks: the app's editor through the
@@ -803,7 +807,7 @@ async function renderPublishedPage({
           <h2>{t("Unterseiten", "Sub-pages")}</h2>
           {children.map((p) => (
             <a key={p.id} href={href(p.id)}>
-              <PageIcon name={linkPages.find((l) => l.id === p.id)?.icon || "file"} /> {p.title}
+              <PageIcon name={linkIcon(p.id)} /> {p.title}
               <span>→</span>
             </a>
           ))}

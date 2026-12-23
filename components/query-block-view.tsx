@@ -746,7 +746,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
         </Select>
       </label>
       <label className="query-settings-field">
-        <span className="query-settings-label">{t("Aus", "From")}</span>
+        <span className="query-settings-label">{t("Aus", "From||source")}</span>
         <Select value={f.sources} onChange={(e) => setTasks({ sources: e.target.value as QueryTaskFilter["sources"] })}>
           <option value="all">{t("Dokumenten und Datenbanken", "Documents and databases")}</option>
           <option value="documents">{t("Nur Dokumenten", "Documents only")}</option>

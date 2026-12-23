@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "In der App heißt das Wechseln zu einer anderen Instanz überall „Profil wechseln“.",
+  "en": "In the app, going to another instance is called “Switch profile” everywhere.",
+  "issues": [
+    1589
+  ]
+}

@@ -132,7 +132,7 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
       view("table", ct("Tabelle", "Table"), "table", { calculations: { hours: "sum", cost: "sum", done: "percent_checked" } }),
       view("board", "Board", "board", { groupBy: "status" }),
       view("calendar", ct("Kalender", "Calendar"), "calendar", { dateField: "due" }),
-      view("timeline", "Timeline", "timeline", { dateField: "start", endDateField: "due" }),
+      view("timeline", ct("Zeitleiste", "Timeline"), "timeline", { dateField: "start", endDateField: "due" }),
       view("gallery", ct("Galerie", "Gallery"), "gallery"),
       view("list", ct("Liste", "List"), "list", { groupBy: "priority" }),
       view("feed", "Feed", "feed"),
@@ -387,7 +387,7 @@ export async function seedDemoShowcase(workspace: string, space: string, user: s
       `<aside data-callout="true"><p>👉 ${ct("Lieblingsstellen", "Favourite spots")}: ${link(tour, tourName)}, ${link(projects, projectsName)} (${ct("neun Ansichten", "nine views")}), ${link(board, "Whiteboard")} ${ct("und", "and")} ${link(journal, journalName)}.</p></aside>` +
       ct("<h2>Was du hier findest</h2>", "<h2>What you find here</h2>") +
       `<ul><li><p>${link(tour, tourName)} – ${ct("alle Blöcke: Aufgaben, Code, Formeln, Diagramme, Spalten, Spoiler, Einbettungen.", "every block: tasks, code, formulas, diagrams, columns, spoilers, embeds.")}</p></li>` +
-      `<li><p>${link(projects, projectsName)} – ${ct("Tabelle, Board, Kalender, Timeline, Galerie, Liste, Feed, Diagramm und Formular; mit Relation zu", "table, board, calendar, timeline, gallery, list, feed, chart and form; with a relation to")} ${link(team, "Team")}, ${ct("Rollup und Formel.", "a rollup and a formula.")}</p></li>` +
+      `<li><p>${link(projects, projectsName)} – ${ct("Tabelle, Board, Kalender, Zeitleiste, Galerie, Liste, Feed, Diagramm und Formular; mit Relation zu", "table, board, calendar, timeline, gallery, list, feed, chart and form; with a relation to")} ${link(team, "Team")}, ${ct("Rollup und Formel.", "a rollup and a formula.")}</p></li>` +
       `<li><p>${link(board, "Whiteboard")} – ${ct("Rahmen, Zettel, Formen, Verbindungen und ein verdeckter Zettel.", "frames, notes, shapes, connectors and a hidden note.")}</p></li>` +
       `<li><p>${link(journal, journalName)} – ${ct("die offenen Aufgaben von gestern sind heute schon da.", "yesterday's open tasks are already here today.")}</p></li>` +
       `<li><p>${link(knowledge, knowledgeName)} – ${ct("Unterseiten aus der Vorlagengalerie.", "sub-pages from the template gallery.")}</p></li></ul>` +

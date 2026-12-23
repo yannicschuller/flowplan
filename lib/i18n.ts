@@ -71,6 +71,18 @@ export const decimalComma = (locale: Locale) => (1.5).toLocaleString(localeTag(l
 // The first column of calendars: Sunday in the US, Monday elsewhere (ISO 8601).
 export const weekStart = (locale: Locale): "monday" | "sunday" => (localeTag(locale) === "en-US" ? "sunday" : "monday");
 
+// Short weekday names of narrow calendar columns, Monday to Sunday. European
+// Portuguese writes them in full as "short" ("segunda"), Portuguese calendars
+// use the first three letters (#1573). The full stops of abbreviations go.
+export const shortWeekdays = (tag: string): string[] => {
+  const format = new Intl.DateTimeFormat(tag, { weekday: "short", timeZone: "UTC" });
+  // 5 January 2026 was a Monday.
+  return Array.from({ length: 7 }, (_, d) => {
+    const name = format.format(Date.UTC(2026, 0, 5 + d)).replace(/\.$/, "");
+    return tag.startsWith("pt") ? name.slice(0, 3) : name;
+  });
+};
+
 // Chinese in Traditional script (#1057): an explicit "zh-Hant…", or Taiwan,
 // Hong Kong and Macau without a script. "zh", "zh-CN", "zh-SG" and
 // "zh-Hans…" stay Simplified ("zh"). Until the zh-Hant catalogue is

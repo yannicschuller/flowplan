@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Sicherheitsmeldungen zu Konten nennen die Person mit Namen und in deiner Sprache, statt einer ID.",
+  "en": "Security notices about accounts name the person, in your language, instead of showing an ID.",
+  "issues": [
+    1586
+  ]
+}

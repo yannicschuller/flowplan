@@ -57,7 +57,7 @@ export const defaultViews = (tr: Translate): View[] => [
   { id: "table", name: tr("Alle Aufgaben", "All tasks"), type: "table", filters: [], sorts: [] },
   {
     id: "board",
-    name: "Board",
+    name: tr("Board", "Board"),
     type: "board",
     filters: [],
     sorts: [],
@@ -74,7 +74,7 @@ export const defaultViews = (tr: Translate): View[] => [
   { id: "gallery", name: tr("Galerie", "Gallery"), type: "gallery", filters: [], sorts: [], gallery: newGallery },
   {
     id: "timeline",
-    name: "Timeline",
+    name: tr("Zeitleiste", "Timeline"),
     type: "timeline",
     filters: [],
     sorts: [],

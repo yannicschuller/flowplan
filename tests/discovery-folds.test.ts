@@ -64,6 +64,28 @@ test("the browser's copy: primed once from the first bootstrap, then follows the
   assert.deepEqual(folds.discoveryFolds(), open);
 });
 
+test("a bootstrap asked for before a save and answered after it is asked for again", async () => {
+  const { afterOwnSaves } = await import("../lib/own-setting-saves");
+  folds.setDiscoveryFoldsFromServer(null);
+  let account = { ...open };
+  let asked = 0;
+  const answers: (() => void)[] = [];
+  const load = () => {
+    asked++;
+    const read = { ...account };
+    return new Promise<typeof open>((resolve) => answers.push(() => resolve(read)));
+  };
+  const refresh = afterOwnSaves(load).then((boot) => folds.setDiscoveryFoldsFromServer(boot));
+  await folds.saveDiscoveryFold(async () => (account = { ...account, related: true }), "related", true);
+  answers[0]();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(asked, 2, "the first answer is from before the save");
+  answers[1]();
+  await refresh;
+  assert.deepEqual(folds.discoveryFolds(), { related: true, backlinks: false });
+  folds.setDiscoveryFoldsFromServer(null);
+});
+
 test("the command is documented for the API and the SDKs", () => {
   assert.ok(commandActionNames.includes("profile.discoveryFold"));
 });

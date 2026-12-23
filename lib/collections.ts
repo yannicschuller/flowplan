@@ -21,7 +21,8 @@ import { tagIdsWithinName } from "./tag-paths";
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { all, audit, id, one, run, sql, lockFor } from "./db";
-import { textMatch } from "./search-store";
+import { wordsMatch } from "./search-store";
+import { searchWords } from "./search-words";
 import { refreshSearchIndex } from "./search-index";
 import { isEncryptedPage } from "./e2ee-server";
 import { hiddenFieldsFor } from "./field-access";
@@ -331,29 +332,17 @@ const typeMatches = (item: ItemType, wanted: ItemType | null) =>
   !!wanted && (item === wanted || (wanted === "document" && (item === "journal" || item === "dashboard" || item === "notebook")));
 
 // The keys ("pageId" or "pageId:rowId") whose indexed title and text
-// contain a phrase.
-async function textMatches(workspaceId: string, phrase: string): Promise<Set<string>> {
-  const query = phrase.trim().slice(0, 200);
-  const short = [...query].length < 3;
-  const rows = short
-    ? (await all<{ page_id: string; row_id: string }>(
-        `SELECT s.page_id,s.row_id FROM search_index s JOIN pages p ON p.id=s.page_id
-         WHERE p.workspace_id=? AND (${sql.ilike("s.title")} ESCAPE '\\' OR ${sql.ilike("s.body")} ESCAPE '\\') LIMIT 50000`,
-        workspaceId,
-        ...(() => {
-          const like = `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-          return [like, like];
-        })(),
-      ))
-    : await (async () => {
-        const match = textMatch([query]);
-        return await all<{ page_id: string; row_id: string }>(
-          `SELECT s.page_id,s.row_id FROM search_index s JOIN pages p ON p.id=s.page_id
-         WHERE ${match.where} AND p.workspace_id=? LIMIT 50000`,
-          ...match.whereArgs,
-          workspaceId,
-        );
-      })();
+// contain every word of a text (#1608, lib/search-words.ts), or with
+// `exact` (written in quotes) the text as it stands.
+async function textMatches(workspaceId: string, text: string, exact: boolean): Promise<Set<string>> {
+  const value = text.trim().slice(0, 200);
+  if (!value) return new Set();
+  const match = wordsMatch(exact ? { phrase: value, terms: [value] } : searchWords(value));
+  const rows = await all<{ page_id: string; row_id: string }>(
+    `SELECT s.page_id,s.row_id FROM search_index s JOIN pages p ON p.id=s.page_id WHERE ${match.where} AND p.workspace_id=? LIMIT 50000`,
+    ...match.whereArgs,
+    workspaceId,
+  );
   return new Set(rows.filter((r) => !/^[cmf]:/.test(r.row_id)).map((r) => (r.row_id ? `${r.page_id}:${r.row_id}` : r.page_id)));
 }
 
@@ -499,7 +488,8 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
   }
   // Text conditions: one look into the index each.
   const texts = new Map<string, Set<string>>();
-  for (const c of conds) if (c.type === "text" && !texts.has(c.value)) texts.set(c.value, await textMatches(workspaceId, c.value));
+  const textKey = (value: string, exact: boolean) => `${exact ? '"' : ""}${value}`;
+  for (const c of conds) if (c.type === "text" && !texts.has(textKey(c.value, !!c.quoted))) texts.set(textKey(c.value, !!c.quoted), await textMatches(workspaceId, c.value, !!c.quoted));
   // Page property values, by property.
   const values = new Map<string, Map<string, unknown>>();
   const valuesOf = async (def: PagePropertyDef) => {
@@ -572,7 +562,7 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
     else
       switch (n.type) {
         case "text":
-          result = !!texts.get(n.value)?.has(item.key);
+          result = !!texts.get(textKey(n.value, !!n.quoted))?.has(item.key);
           break;
         case "title":
           result = fold(item.title).includes(fold(n.value.trim()));
@@ -620,8 +610,9 @@ export async function evaluateQuery(user: Identity, workspaceId: string, input: 
     return n.not ? !result : result;
   };
   const textMatchesNow = async (phrase: string, key: string) => {
-    if (!texts.has(phrase)) texts.set(phrase, await textMatches(workspaceId, phrase));
-    return texts.get(phrase)!.has(key);
+    const at = textKey(phrase, true);
+    if (!texts.has(at)) texts.set(at, await textMatches(workspaceId, phrase, true));
+    return texts.get(at)!.has(key);
   };
   const matched = node ? (await filterAsync(items, async (item) => await test(item, node))) : items;
   // Latest change first; equal times by key so the order is the same on

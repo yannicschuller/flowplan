@@ -66,6 +66,12 @@ Wer Flowplan selbst baut, erzeugt die Clients mit `npm run sdk` neu; der Test `t
 - Datenbank-Eigenschaften mit den Tags als Optionen: in `database.update` eine `multiselect`-Eigenschaft mit `"tagOptions": true` (ihre `options` setzt der Server). Zellen enthalten Tag-Namen; ein neuer Name in `row.create`, `row.update` oder `rows.bulk` legt den Tag an (Mitglieder mit Bearbeitungsrecht, sonst 403); `rows.import` lässt Namen weg, die kein Tag werden dürfen. MCP nennt solche Eigenschaften in `query_database` mit `tagOptions: true`.
 - In `GET /api/search` wirken `#tag`, `-#tag`, `name:wert`, `OR`, `NOT`, Klammern, `created_by:`, `created:`, `type:`, `in:` und `title:` als Filter (Parameter `tz`: Zeitzone für `today` usw.) (siehe [Suche](/search-and-notifications#nach-tags-und-eigenschaften-filtern)). MCP-Clients bekommen Tags und Werte mit `read_page` als Frontmatter.
 
+## Werte von Datensätzen prüfen {since=0.16.1}
+
+Mit einem API-Token lehnen `row.create` und `rows.import` ungültige Werte und unbekannte Eigenschaften mit `400` ab, wie `row.update`, `rows.bulk` und die [MCP-Werkzeuge](/mcp-tools); vorher speicherte `row.create` sie. Die Meldung nennt die Eigenschaft, z. B. `Betrag: …` oder `Unbekannte Eigenschaft: foo`, und es wird nichts angelegt. Abgelehnt werden etwa Text in Zahlen, der 31. Februar, eine Auswahl, die es nicht gibt (`rows.import` legt sie an), und berechnete Eigenschaften.
+
+Gleichwertige Schreibweisen gehen weiter: `"12.5"` für eine Zahl, ein einzelner Name für eine Mehrfachauswahl, `null` oder `""` für leer. Schlüssel in `cells` sind Eigenschafts-IDs.
+
 ## Datensatz-Versionen
 
 `row.update` trägt die `version` des Datensatzes, die du gelesen hast. Hat sich der Datensatz seitdem geändert, antwortet der Server mit `409` – außer du schickst zusätzlich `base` mit: die Werte der geänderten Eigenschaften, so wie du sie gelesen hast. Dann wird die Änderung übernommen, solange niemand diese Eigenschaften inzwischen geändert hat; nur ein echter Konflikt (jemand hat dieselbe Eigenschaft geändert) bekommt die `409`. Die Antworten auf `row.update` und die anderen Änderungen eines Datensatzes (`row.move`, `row.schedule` …) enthalten seine neue `rowVersion`; die schickst du mit der nächsten Änderung.

@@ -81,11 +81,11 @@ Bedingungen lassen sich frei kombinieren. Das geht in der Suche und in [Sammlung
 
 **Vorrang:** `NOT`/`-` bindet am stärksten, dann UND, dann ODER. `#A #B OR #C` heißt also `(#A #B) OR #C`. Im Zweifel setzt du Klammern. `OR`, `AND` und `NOT` gelten nur in Großbuchstaben. Kleingeschriebenes „or“ bleibt ein Suchwort.
 
-**Wörter:** Wörter direkt hintereinander werden wie bisher als zusammenhängender Ausdruck gesucht. Mit `AND` dazwischen (`Rechnung AND offen`) dürfen sie irgendwo stehen.
+**Wörter:** {since=0.16.1} Mehrere Wörter müssen alle vorkommen, egal in welcher Reihenfolge: `offen Rechnung` findet auch „Rechnung vom März, noch offen“. Stehen sie genau so hintereinander, kommt der Treffer weiter oben. In Anführungszeichen (`"Rechnung offen"`) suchst du nur den zusammenhängenden Ausdruck. Das gilt auch für Sammlungen, die API und MCP.
 
 **Schlüsselwörter:** `created_by`, `creator`, `updated_by`, `editor`, `created`, `updated`, `type`, `in` und `title` sind englisch. Groß- und Kleinschreibung zählt nicht. Heißt eine Eigenschaft genauso, setzt du ihren Namen in Anführungszeichen: `"Type":Buch`. Bei Datenbank-Einträgen prüft `Eigenschaft:Wert` zuerst die gleichnamige Eigenschaft des Eintrags (z. B. `Priorität:Hoch`), sonst die der Datenbankseite.
 
-Alle bisherigen Suchen funktionieren unverändert. Suchen mit den neuen Bedingungen listen die passenden Seiten und Einträge ohne Textausschnitt, zuletzt geänderte zuerst. Ende-zu-Ende-verschlüsselte Bereiche durchsucht der Server nicht.
+Suchen mit den neuen Bedingungen listen die passenden Seiten und Einträge ohne Textausschnitt, zuletzt geänderte zuerst. Ende-zu-Ende-verschlüsselte Bereiche durchsucht der Server nicht.
 
 ### Befehle
 

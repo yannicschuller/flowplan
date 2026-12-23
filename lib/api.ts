@@ -7,6 +7,7 @@ import { withReadMemo } from "./read-memo";
 import { withRowActivity } from "./row-activity-context";
 import { applyImportUpdates, importMatchInput, planImportMatch, previewImportMatch } from "./import-update";
 import { applyRelationMatch, previewRelationMatch, relationMatchInput } from "./import-relations";
+import { checkedNewCells, checkImportedRows, relationMatchKeys } from "./client-cells";
 import { importedAuthor, importedTime, importNotes, keepTicketNumbers, NOTES_PER_CALL, parseNotes, requireImportToken, type ImportNote } from "./record-import";
 import { duplicateNewOptions } from "./option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "./bootstrap-pages";
@@ -87,7 +88,6 @@ import { backendDiagnostics } from "./diagnostics";
 import { checkUpdateNow, knownUpdate, putOffUpdate, updateHintFor } from "./update-check";
 import { deleteAccount, deleteOwnAccount, deletionPlan, ownDeletionPlan, setUserDisabled } from "./account-deletion";
 import { mergeAccounts, mergePreview } from "./account-merge";
-import { confirmAddress } from "./local-auth";
 import { cancelUnconfirmed, markUnconfirmed, pendingDeletionOf, resendKeepLink, unconfirmedPlan } from "./unconfirmed-deletion";
 import { addToDirectoryGroup, directoryGroupMembers, directoryGroupNames, personDirectoryGroups, removeFromDirectoryGroup } from "./directory-groups";
 import { transcriptionQuota } from "./transcription-quota";
@@ -199,7 +199,7 @@ import { templateFromSaved } from "./journal-saved-template";
 import { transferPages } from "./page-transfer";
 import { demoAllows } from "./demo";
 import { adminResetLink, isLocalAccount, setLocalAdmin } from "./local-auth";
-import { adminCreateAccount, adminResendWelcome } from "./account-create";
+import { adminConfirmEmail, adminCreateAccount, adminResendWelcome } from "./account-create";
 import { adminChangeEmail } from "./email-change";
 import { renameMember } from "./member-name";
 import { cleanDefaults, creationTime, withDefaults } from "./field-defaults";
@@ -1364,6 +1364,9 @@ async function runCommand(
   const afterMove: (() => Promise<unknown>)[] = [];
   const execute = async () => {
     let result: unknown = { ok: true };
+    // A live sync that changed nothing – a board or document only opened –
+    // is no edit (#1562).
+    let edited = true;
     // Pages of encrypted spaces: only what works without plaintext.
     await guardEncryptedCommand(action, b);
     switch (action) {
@@ -1835,7 +1838,7 @@ async function runCommand(
       }
       case "admin.confirmEmail":
         requireAdmin(user);
-        await confirmAddress(z.uuid().parse(b.userId));
+        await adminConfirmEmail(user, z.uuid().parse(b.userId), contentLocale());
         break;
       case "admin.userLimits":
         requireAdmin(user);
@@ -3269,7 +3272,8 @@ async function runCommand(
             canonical, nowText(),
             p.id,
           );
-          await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), p.id);
+          edited = canonical !== existing?.html;
+          if (edited) await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), p.id);
           result = { state: liveState(d, merged, b.vector) };
           const key = documentKey(p.id, null, existing!.generation);
           afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client)));
@@ -3896,7 +3900,11 @@ async function runCommand(
           selectedTemplate && b.rawTemplate === true
             ? { ...selectedTemplate, ...rawTemplate(selectedTemplate, (await database(pid())).fields) }
             : selectedTemplate;
-        const given = z.record(z.string(), z.unknown()).parse(b.cells || {});
+        let given = z.record(z.string(), z.unknown()).parse(b.cells || {});
+        // An API token's values are checked like every edit (#1563); not for
+        // the repeat of a call that already made the record.
+        if (user.apiScope && !withinTransaction && !(b.rowId && (await one("SELECT 1 FROM rows WHERE id=? AND page_id=?", uuid.parse(b.rowId), pid()))))
+          given = await checkedNewCells(user, await write(), (await database(pid())).fields, given);
         await assertFieldsWritable(user, await write(), (await database(pid())).fields, Object.keys(given));
         // A date property without time takes no time (#327).
         assertNoNewTimes((await database(pid())).fields, given);
@@ -4039,14 +4047,15 @@ async function runCommand(
         break;
       }
       case "row.document.sync": {
-        const synced = (await syncRowDocument(
+        const { changed, ...synced } = (await syncRowDocument(
           user,
           pid(),
           uuid.parse(b.rowId),
           b.generation,
           b.update,
           b.revision,
-        )) as { state: string };
+        )) as { state: string; changed: boolean };
+        edited = changed;
         {
           const stored = await one<{ state: Uint8Array }>(
             "SELECT state FROM row_documents WHERE row_id=?",
@@ -4144,6 +4153,12 @@ async function runCommand(
           .array(z.record(z.string(), z.unknown()))
           .max(5000)
           .parse(b.rows);
+        // An API token's rows are checked like every edit (#1563), before
+        // anything changes.
+        if (user.apiScope && !withinTransaction) {
+          const now = (await database(pid())).fields;
+          await checkImportedRows(user, await write(), [...now, ...importNewFields(now, b.newFields)], imported, relationMatchKeys(b.relationMatch));
+        }
         // Columns no property took become properties first (#779,
         // lib/import-mapping.ts) – with the right database.update needs to
         // add one: writing the database page (above); an embedding never
@@ -4449,7 +4464,8 @@ async function runCommand(
         break;
       }
       case "whiteboard.sync":
-        result = await syncWhiteboard(user, b);
+        edited = false;
+        result = await syncWhiteboard(user, b, () => (edited = true));
         break;
       // Workflows (#168, lib/workflows/commands.ts).
       case "workflow.sync":
@@ -4753,9 +4769,11 @@ async function runCommand(
         await requireUnlocked(user, p);
         // A record's comment: only with access to the record (as react).
         const commentId = uuid.parse(b.commentId);
-        const rowId =
-          (await one<{ row_id: string | null }>("SELECT row_id FROM comments WHERE id=? AND page_id=?", commentId, p.id))?.row_id ??
-          (await one<{ row_id: string | null }>("SELECT row_id FROM shared_comments WHERE id=? AND page_id=?", commentId, p.id))?.row_id;
+        const comment =
+          (await one<{ row_id: string | null }>("SELECT row_id FROM comments WHERE id=? AND page_id=?", commentId, p.id)) ??
+          (await one<{ row_id: string | null }>("SELECT row_id FROM shared_comments WHERE id=? AND page_id=?", commentId, p.id));
+        if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
+        const rowId = comment.row_id;
         if (rowId) await requireRow(user, p.id, rowId);
         await run(
           "UPDATE comments SET resolved=? WHERE id=? AND page_id=?",
@@ -5358,8 +5376,9 @@ async function runCommand(
           wid(),
           target,
         );
+        if (!old) throw new HttpError(404, "Mitglied nicht gefunden.");
         if (
-          old?.role === "owner" &&
+          old.role === "owner" &&
           role !== "owner" &&
           (await all(
             "SELECT user_id FROM members WHERE workspace_id=? AND role=?",
@@ -5863,6 +5882,7 @@ async function runCommand(
             400,
             "Eigenes Konto kann nicht deaktiviert werden.",
           );
+        if (!(await one("SELECT 1 FROM users WHERE id=?", uid))) throw new HttpError(404, "Benutzer nicht gefunden.");
         await setUserDisabled(uid, !!b.disabled);
         securityEvent("admin.user", { actorId: user.id, detail: `${b.disabled ? "disabled" : "enabled"} ${uid}` });
         break;
@@ -5945,6 +5965,7 @@ async function runCommand(
         break;
       case "admin.revoke":
         requireAdmin(user);
+        if (!(await one("SELECT 1 FROM users WHERE id=?", uuid.parse(b.userId)))) throw new HttpError(404, "Benutzer nicht gefunden.");
         await run("DELETE FROM sessions WHERE user_id=?", uuid.parse(b.userId));
         securityEvent("session.revoked", { actorId: user.id, detail: `all sessions of ${b.userId}` });
         break;
@@ -6010,14 +6031,14 @@ async function runCommand(
       if (changed) result = { ...result, rowVersion: changed.version };
     }
     // Content changes: who edited, and followers are told.
-    if (editActions.has(action) && typeof b.pageId === "string")
+    if (edited && editActions.has(action) && typeof b.pageId === "string")
       await recordPageEdit(user, b.pageId);
     // A changed record is a change of its database: "Recently updated" on
     // the start page and the page lists sort by the database's time (#369).
     if (recordEditActions.has(action) && typeof b.pageId === "string")
       await run("UPDATE pages SET updated_at=? WHERE id=? AND kind='database'", nowText(), b.pageId);
     // Workflows: a page's content or title changed (debounced, lib/workflows/hooks.ts).
-    if ((action === "document.sync" || action === "whiteboard.sync") && typeof b.pageId === "string" && b.update)
+    if ((action === "document.sync" || action === "whiteboard.sync") && typeof b.pageId === "string" && edited)
       await pageChangedEvent(b.pageId, user.id, ["content"]);
     if (action === "page.update" && typeof b.pageId === "string" && (b.patch as { title?: unknown } | undefined)?.title !== undefined)
       await pageChangedEvent(b.pageId, user.id, ["title"]);
@@ -6034,6 +6055,7 @@ async function runCommand(
         "member.changeName",
         // Written with the new account and its address (lib/account-create.ts).
         "admin.createAccount",
+        "admin.confirmEmail",
         // Written as approved or declined (lib/share-requests.ts).
         "share.request.decide",
         // Written per account with the address and the day (lib/unconfirmed-deletion.ts).

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ownSettingSaved } from "./own-setting-saves";
 import { discoveryFoldsOf, NOTHING_FOLDED, sameFolds, type DiscoveryFold, type DiscoveryFolds } from "./discovery-folds";
 
 // "Verwandte Seiten" and "Verlinkt von" folded below pages (#1201,
@@ -45,6 +46,7 @@ export async function saveDiscoveryFold(mutate: Mutate, panel: DiscoveryFold, co
     // Kept for this tab; the next bootstrap brings the account's choice.
   } finally {
     pending--;
+    ownSettingSaved();
   }
 }
 

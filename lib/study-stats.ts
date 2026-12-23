@@ -26,6 +26,7 @@ import { hiddenRowIds } from "./row-access";
 import { drainStudyCards } from "./study";
 import { studyFieldIds } from "./study-content";
 import { DEFAULT_DAY_START, addDays, studyClock, studyZone } from "./study-day";
+import { learningDayEnd } from "./study-queue";
 import { STUDY_DEFAULTS, type StudySettings } from "./study-schema";
 import { personalWeights } from "./study-params";
 import type { Field, Identity, Page } from "./types";
@@ -81,7 +82,7 @@ export async function readableDecks(user: Identity, workspaceId: string, only?: 
 
 // Counts per deck of cards in records the person may not see (private
 // records of others), to take off the totals.
-async function hiddenCounts(user: Identity, decks: Deck[], dayEnd: number, day: string) {
+async function hiddenCounts(user: Identity, decks: Deck[], dayEnd: number, learningEnd: number, day: string) {
   const out = new Map<string, { new: number; learning: number; review: number; total: number }>();
   for (const deck of decks) {
     const ids = [...deck.hidden];
@@ -103,7 +104,7 @@ async function hiddenCounts(user: Identity, decks: Deck[], dayEnd: number, day: 
         if (r.state === null || r.state === undefined) sum.new++;
         else if (Number(r.state) === 0) {
           if (!waiting) sum.new++;
-        } else if (!waiting && r.orphaned_at === null && Number(r.due) < dayEnd) sum[Number(r.state) === 2 ? "review" : "learning"]++;
+        } else if (!waiting && r.orphaned_at === null && Number(r.due) < (Number(r.state) === 2 ? dayEnd : learningEnd)) sum[Number(r.state) === 2 ? "review" : "learning"]++;
       }
     }
     out.set(deck.page.id, sum);
@@ -120,6 +121,7 @@ export async function studyDue(user: Identity, raw: unknown) {
   const clock = await clockOf(user, input.zone);
   const now = Date.now();
   const today = studyClock(now, clock.zone, clock.dayStart);
+  const learningEnd = learningDayEnd(now, today.end);
   const decks = await readableDecks(user, input.workspaceId, input.pageIds);
   const ids = decks.map((d) => d.page.id);
   const counts = new Map<string, { new: number; learning: number; review: number; total: number; doneNew: number; doneReview: number }>();
@@ -132,10 +134,11 @@ export async function studyDue(user: Identity, raw: unknown) {
     const list = placeholders(part.length);
     for (const r of await all<{ page_id: string; state: number; n: number }>(
       `SELECT s.page_id,s.state,COUNT(*) n FROM card_states s JOIN study_cards c ON c.page_id=s.page_id AND c.row_id=s.row_id AND c.sub=s.sub
-        WHERE s.user_id=? AND s.page_id IN (${list}) AND s.suspended=0 AND s.orphaned_at IS NULL AND s.state>0 AND (s.buried_day IS NULL OR s.buried_day<?) AND s.due<? GROUP BY s.page_id,s.state`,
+        WHERE s.user_id=? AND s.page_id IN (${list}) AND s.suspended=0 AND s.orphaned_at IS NULL AND s.state>0 AND (s.buried_day IS NULL OR s.buried_day<?) AND s.due<? AND (s.state<>2 OR s.due<?) GROUP BY s.page_id,s.state`,
       user.id,
       ...part,
       today.day,
+      learningEnd,
       today.end,
     ))
       entry(r.page_id)[Number(r.state) === 2 ? "review" : "learning"] += Number(r.n);
@@ -162,7 +165,7 @@ export async function studyDue(user: Identity, raw: unknown) {
       e.doneReview = Number(r.reviewed || 0);
     }
   }
-  const hidden = await hiddenCounts(user, decks, today.end, today.day);
+  const hidden = await hiddenCounts(user, decks, today.end, learningEnd, today.day);
   const prefs = new Map(
     (await all<{ page_id: string; new_per_day: number | null; reviews_per_day: number | null; extra: string }>("SELECT page_id,new_per_day,reviews_per_day,extra FROM study_prefs WHERE user_id=? AND page_id<>''", user.id)).map((p) => [p.page_id, p]),
   );

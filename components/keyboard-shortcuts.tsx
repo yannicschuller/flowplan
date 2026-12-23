@@ -179,7 +179,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       // A flashcard session (components/study/focus.tsx, lib/keymap.ts STUDY_KEYS).
       title: t("Lernkarten", "Flashcards"),
       items: [
-        { label: t("Antwort zeigen; aufgedeckt: Gut oder der Vorschlag", "Show the answer; revealed: Good or the suggestion"), keys: [t("Leertaste", "Space"), "↵"] },
+        { label: t("Antwort zeigen; aufgedeckt: Gut oder der Vorschlag", "Show the answer; revealed: Good or the suggestion"), keys: [t("Leertaste", "Space||key"), "↵"] },
         { label: t("Nochmal / Schwer / Gut / Leicht", "Again / Hard / Good / Easy"), keys: ["1", "2", "3", "4"] },
         { label: t("Multiple Choice: Antwort wählen", "Multiple choice: pick an answer"), keys: ["A", "…", "E"] },
         { label: t("Hinweis zeigen", "Show the hint"), keys: ["H"] },
@@ -190,7 +190,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
     {
       title: t("Präsentation", "Presentation"),
       items: [
-        { label: t("Nächste Folie", "Next slide"), keys: ["→", "↓", t("Leertaste", "Space"), "↵", "Page Down"] },
+        { label: t("Nächste Folie", "Next slide"), keys: ["→", "↓", t("Leertaste", "Space||key"), "↵", "Page Down"] },
         { label: t("Vorherige Folie", "Previous slide"), keys: ["←", "↑", k("Backspace"), "Page Up"] },
         { label: t("Erste / letzte Folie", "First / last slide"), keys: ["Home", "End"] },
         { label: t("Präsentation beenden", "End the presentation"), keys: ["Esc"] },
@@ -273,7 +273,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
         { label: t("Zwischen Tabs bewegen (Tab fokussiert)", "Move between tabs (tab focused)"), keys: ["←", "→", "Home", "End"] },
         { label: t("Fokussierten Tab verschieben", "Move the focused tab"), keys: [k("Alt+Shift+ArrowLeft"), k("Alt+Shift+ArrowRight")] },
         { label: t("Fokussierten Tab schließen", "Close the focused tab"), keys: [t("Entf", "Delete||key")] },
-        { label: t("Tab-Gruppe ein- / ausklappen (Gruppe fokussiert)", "Collapse / expand a tab group (group focused)"), keys: ["↵", t("Leertaste", "Space")] },
+        { label: t("Tab-Gruppe ein- / ausklappen (Gruppe fokussiert)", "Collapse / expand a tab group (group focused)"), keys: ["↵", t("Leertaste", "Space||key")] },
         { label: t("Tab-Gruppe umbenennen (Gruppe fokussiert)", "Rename a tab group (group focused)"), keys: ["F2"] },
         { label: t("Tab-Gruppe verschieben (Gruppe fokussiert)", "Move a tab group (group focused)"), keys: [k("Alt+Shift+ArrowLeft"), k("Alt+Shift+ArrowRight")] },
         { label: t("Menü des fokussierten Tabs oder der Gruppe", "Menu of the focused tab or group"), keys: [k("Shift+F10")] },
@@ -286,7 +286,7 @@ export function fixedShortcutGroups(t: T, ai: boolean, mac: boolean, map: Keymap
       items: [
         { label: t("Mikrofon an oder aus", "Microphone on or off"), keys: [k("Mod+D")] },
         { label: t("Kamera an oder aus (nicht beim Schreiben)", "Camera on or off (not while writing)"), keys: [k("Mod+E")] },
-        { label: t("Sprechen, solange du stumm bist (halten)", "Talk while muted (hold)"), keys: [t("Leertaste", "Space")] },
+        { label: t("Sprechen, solange du stumm bist (halten)", "Talk while muted (hold)"), keys: [t("Leertaste", "Space||key")] },
         { label: t("Vollbild (in „Groß anzeigen“)", "Full screen (in “Show large”)"), keys: ["F"] },
         { label: t("Zurück neben die Seite", "Back beside the page"), keys: ["Esc"] },
       ],

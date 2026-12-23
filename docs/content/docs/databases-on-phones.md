@@ -11,14 +11,15 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 - Jede Karte zeigt den Titel und darunter bis zu vier Eigenschaften als kleine Chips – Status, Fälligkeit, Person und Ähnliches.
 - Flowplan wählt sie selbst, in dieser Reihenfolge: Status oder Auswahl, Datum, Person, Checkbox, Tags. Eigenschaften, die die Ansicht ausblendet oder die in keinem Eintrag einen Wert haben, lässt es aus.
 - Selbst wählen: **Ansicht und Eigenschaften** → **Darstellung** → **Auf dem Handy zeigen**. **Automatisch wählen** ausschalten und bis zu vier Eigenschaften ankreuzen. Die Wahl gehört zur Ansicht und gilt für alle.
-- Das Tabellensymbol in der Werkzeugzeile (**Als Tabelle zeigen**) zeigt die echte Tabelle, an derselben Stelle führt **Als Karten zeigen** zurück. Die Tabelle behält die Ansichten als Chips, dieselbe Werkzeugzeile und den runden **+**-Knopf. Flowplan merkt sich das pro Ansicht auf diesem Gerät. {since=0.14.1}
+- Das Tabellensymbol in der Werkzeugzeile (**Als Tabelle zeigen**) zeigt die echte Tabelle, an derselben Stelle führt **Als Karten zeigen** zurück. Die Tabelle behält die Ansichten als Chips, dieselbe Werkzeugzeile und das **+** in der Leiste unten. Flowplan merkt sich das pro Ansicht auf diesem Gerät. {since=0.14.1}
 - Verknüpfte Datenbanken in Dokumenten bleiben Tabellen.
 - Große Datenbanken laden ihre Karten beim Scrollen nach und nach, wie die Tabelle.
 
 ## Ansichten und Werkzeuge {since=0.14.0}
 
 - Oben stehen die Ansichten als Chips, die sich seitlich wischen lassen. Darunter **Suchen**, **Filter**, **Sortieren** und **Gruppieren** – jedes öffnet einen Bereich vom unteren Rand. Weiter rechts in derselben Zeile: Export, Import und die Werkzeuge der Datenbank.
-- Der Chip der offenen Ansicht trägt ein **⋯**: Tippen darauf öffnet das Menü der Ansicht von unten – **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (mit Rückfrage), wie das Menü eines Tabs am Computer. Langes Drücken auf einen Chip öffnet das Menü jeder Ansicht. Ansichten wie Board oder Kalender zeigen auf dem Handy weiter Tabs; dort öffnet langes Drücken auf einen Tab dasselbe Menü. Wer die Datenbank nur lesen darf, bekommt kein Menü. {since=0.14.1}
+- Der Chip der offenen Ansicht trägt ein **⋯**: Tippen darauf öffnet das Menü der Ansicht von unten – **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (mit Rückfrage), wie das Menü eines Tabs am Computer. Langes Drücken auf einen Chip öffnet das Menü jeder Ansicht. Wer die Datenbank nur lesen darf, bekommt kein Menü. {since=0.14.1}
+- Board, Kalender, Liste und alle anderen Ansichten haben dieselben Chips und dieselbe Werkzeugzeile wie die Tabelle. **Gruppieren** steht nur dort, wo die Ansicht es kann. {since=0.16.1}
 - Im Filterbereich steht jede Bedingung als Satz über ihren Feldern, etwa „Status ist nicht Erledigt“. **Bedingung hinzufügen** fügt eine weitere hinzu, **Zurücksetzen** entfernt alle, **Fertig** schließt den Bereich; daneben steht, wie viele Einträge übrig bleiben. Sortieren und Gruppieren haben unten dieselben Knöpfe.
 - Aktive Filter stehen als Chips unter der Leiste; das ✕ eines Chips entfernt den Filter.
 - Beim Scrollen nach unten klappt die Leiste weg, beim Scrollen nach oben kommt sie zurück.
@@ -41,8 +42,9 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 
 ## Schnell hinzufügen {since=0.14.0}
 
-- Der runde **+**-Knopf unten rechts öffnet einen kleinen Bereich: oben groß der Titel, darunter die zwei, drei wichtigsten Eigenschaften als Zeilen, gewählt wie auf den Karten. Tippen auf eine Zeile öffnet ihren eigenen Bereich – beim Datum mit **Heute**, **Morgen** und Kalender.
+- Das runde **+** in der Mitte der Leiste unten öffnet in einer Datenbank einen kleinen Bereich: oben groß der Titel, darunter die zwei, drei wichtigsten Eigenschaften als Zeilen, gewählt wie auf den Karten. Tippen auf eine Zeile öffnet ihren eigenen Bereich – beim Datum mit **Heute**, **Morgen** und Kalender.
 - **Speichern** legt den Eintrag an und schließt den Bereich. **Speichern & nächster** leert ihn für den nächsten Eintrag – praktisch für mehrere hintereinander.
+- Es gibt nur dieses eine **+**, in jeder Ansicht, und es verdeckt keinen Eintrag. Auf anderen Seiten legt es eine neue Seite an. {since=0.16.1}
 - Filtert die Ansicht, bekommt der neue Eintrag die Werte der Filter, damit er sichtbar bleibt – wie bei **Neu** in der Tabelle.
 
 ## Mehrere Einträge auswählen {since=0.14.0}
@@ -71,7 +73,7 @@ Die Ansicht **Checkliste** macht aus einer Aufgabendatenbank – mit einer Check
 
 - Ganz oben die Karten, die Tabelle oder die Liste nach unten ziehen: Ein runder Pfeil kommt mit, und lässt du hinter der Schwelle los, lädt die Datenbank neu. Posteingang und **Meine Aufgaben** gehen genauso. Bei reduzierten Bewegungen folgt der Pfeil dem Finger nicht.
 - Das **⋯** einer Karte und das Menü nach langem Drücken öffnen als Blatt von unten mit Griff, Titel und **Schließen**; nach unten wischen schließt es.
-- In der Tabelle öffnet ein Datum seinen Editor als Bereich vom unteren Rand mit dem Namen der Eigenschaft, nicht mehr als kleines Feld neben der Zelle. Die Tabelle endet über dem runden **+**, das die letzte Zeile nicht mehr verdeckt.
+- In der Tabelle öffnet ein Datum seinen Editor als Bereich vom unteren Rand mit dem Namen der Eigenschaft, nicht mehr als kleines Feld neben der Zelle.
 - **Speichern** beim Schnell hinzufügen sowie **Erledigt** und **Löschen** im **⋯** einer Karte geben dieselbe kurze Vibration wie das Wischen.
 
 Mehr zu den Ansichten: [Ansichten](/views). Zu den Apps: [Apps für iPhone, iPad und Android](/mobile-apps).

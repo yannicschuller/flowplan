@@ -1,18 +1,17 @@
 import { expect, type Page } from "@playwright/test";
 
-// A database's controls on both screens. On phones a table view shows the
-// phone tools (#1013, components/database-phone.tsx): view chips instead of
-// the tabs, one row of tools (Suchen, Filter, Sortieren, Gruppieren) whose
-// sheets replace the toolbar's chips, and the round "+" instead of "Neu" –
-// the table's own "Neue Zeile" stays. Other views keep the desktop's tabs
-// and toolbar on phones too. The specs run with the real table on phones
-// (playwright.config.ts).
+// A database's controls on both screens. On phones every view of a database
+// page shows the phone tools (#1013, #1605, components/database-phone.tsx):
+// view chips instead of the tabs, one row of tools (Suchen, Filter,
+// Sortieren, Gruppieren) whose sheets replace the toolbar's chips, and the
+// bottom bar's "+" instead of "Neu" (#1606) – the table's own "Neue Zeile"
+// stays. The specs run with the real table on phones (playwright.config.ts).
 
-// The views' tabs, or on a phone's table view its view chips: find a view
+// The views' tabs, or on a phone its view chips: find a view
 // in it by name, as before in `.database-tabs`.
 export const viewTabs = (page: Page) => page.locator(".database-tabs, .phone-view-chips");
 
-// The phone tools' row (only on a table view on a phone).
+// The phone tools' row (only on a phone).
 export const phoneToolRow = (page: Page) => page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
 
 // Whether the database shows the phone tools: waits until the database
@@ -29,6 +28,10 @@ export async function newRecordButton(page: Page) {
     ? page.locator(".data-table").getByRole("button", { name: "Neue Zeile", exact: true })
     : page.getByRole("button", { name: "Neu", exact: true }).first();
 }
+
+// The phone's one "+" (#1606), in the bottom bar: on a database it opens
+// "Neuer Eintrag" (quick add).
+export const phoneNewRecord = (page: Page) => page.locator(".mobile-tab-bar").getByRole("button", { name: "Neuer Eintrag", exact: true });
 
 // Searches the view: the toolbar's "Suchen" chip opens the field; with the
 // phone tools the search sheet takes the text and closes with "Fertig".
@@ -81,7 +84,7 @@ export async function openView(page: Page, name: string) {
 export const addViewButton = (page: Page) => viewTabs(page).getByRole("button", { name: /^(Ansicht hinzufügen|Add view)$/ });
 
 // The menu of the view `name` (Umbenennen, Duplizieren, Ansicht löschen …):
-// the tab's right-click menu, or on a phone's table view the sheet that a
+// the tab's right-click menu, or on a phone the sheet that a
 // tap on the current view's chip opens. Its entries are menu items in both.
 export async function openViewMenu(page: Page, name: string) {
   const view = viewTabs(page).getByRole("button", { name, exact: true });

@@ -6,7 +6,7 @@
 import { formatDateTime } from "@/lib/clock";
 import { formatDateValueHere, meetingWhenHere } from "@/lib/clock-date";
 import { useClockVersion } from "@/lib/use-clock";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
 import {
@@ -188,6 +188,29 @@ export function Inbox(props: InboxProps) {
   const markLabel = (i: Item) => (i.unread ? t("Als gelesen markieren", "Mark as read") : t("Als ungelesen markieren", "Mark as unread"));
   const removeLabel = (i: Item) => t(`Benachrichtigung entfernen: ${lineText(i.line)}`, `Remove notification: ${lineText(i.line)}`);
 
+  // The ⋯ of a row, single or grouped: the shared dropdown (as the page's ⋯
+  // menu): arrow keys, Home/End, Escape back to ⋯, its own layer above the
+  // rows (#697).
+  const moreMenu = (id: string, name: string, items: ReactNode) => (
+    <Dropdown.Root open={menu === id} onOpenChange={(open) => setMenu(open ? id : null)}>
+      <Dropdown.Trigger className="icon-button inbox-more" aria-label={t(`Aktionen: ${name}`, `Actions: ${name}`)}>
+        <DotsThree weight="bold" aria-hidden />
+      </Dropdown.Trigger>
+      <Dropdown.Portal>
+        <MenuContent
+          className="dropdown inbox-menu"
+          align="end"
+          loop
+          collisionPadding={safeCollisionPadding()}
+          // Tab leaves the menu (Radix keeps the focus in it otherwise).
+          onKeyDown={(e) => e.key === "Tab" && (e.preventDefault(), setMenu(null))}
+        >
+          {items}
+        </MenuContent>
+      </Dropdown.Portal>
+    </Dropdown.Root>
+  );
+
   const row = (i: Item, nested = false) => {
     const Glyph = iconOf(i.line);
     const action = notificationActionLabel(i.line, t);
@@ -321,40 +344,26 @@ export function Inbox(props: InboxProps) {
             <Trash aria-hidden />
           </button>
         </span>
-        {/* The shared dropdown (as the page's ⋯ menu): arrow keys, Home/End,
-            Escape back to ⋯, its own layer above the rows (#697). */}
-        <Dropdown.Root open={menu === i.n.id} onOpenChange={(open) => setMenu(open ? i.n.id : null)}>
-          <Dropdown.Trigger className="icon-button inbox-more" aria-label={t(`Aktionen: ${lineText(i.line)}`, `Actions: ${lineText(i.line)}`)}>
-            <DotsThree weight="bold" aria-hidden />
-          </Dropdown.Trigger>
-          <Dropdown.Portal>
-            <MenuContent
-              className="dropdown inbox-menu"
-              align="end"
-              loop
-              collisionPadding={safeCollisionPadding()}
-              // Tab leaves the menu (Radix keeps the focus in it otherwise).
-              onKeyDown={(e) => e.key === "Tab" && (e.preventDefault(), setMenu(null))}
-            >
-              <Dropdown.Item className="dropdown-item" onSelect={() => open(i)}>
-                <ArrowRight aria-hidden /> {action || t("Öffnen", "Open")}
+        {moreMenu(i.n.id, lineText(i.line), (
+          <>
+            <Dropdown.Item className="dropdown-item" onSelect={() => open(i)}>
+              <ArrowRight aria-hidden /> {action || t("Öffnen", "Open")}
+            </Dropdown.Item>
+            <Dropdown.Item className="dropdown-item" onSelect={() => change([i], i.unread ? "read" : "unread")}>
+              {i.unread ? <EnvelopeSimpleOpen aria-hidden /> : <EnvelopeSimple aria-hidden />} {markLabel(i)}
+            </Dropdown.Item>
+            <Dropdown.Item className="dropdown-item" onSelect={() => change([i], "delete")}>
+              <Trash aria-hidden /> {t("Entfernen", "Remove")}
+            </Dropdown.Item>
+            {switchOff && (
+              <Dropdown.Item className="dropdown-item" asChild>
+                <a href={switchOff.href} data-notification-switch-off>
+                  <BellSlash aria-hidden /> {switchOff.label}
+                </a>
               </Dropdown.Item>
-              <Dropdown.Item className="dropdown-item" onSelect={() => change([i], i.unread ? "read" : "unread")}>
-                {i.unread ? <EnvelopeSimpleOpen aria-hidden /> : <EnvelopeSimple aria-hidden />} {markLabel(i)}
-              </Dropdown.Item>
-              <Dropdown.Item className="dropdown-item" onSelect={() => change([i], "delete")}>
-                <Trash aria-hidden /> {t("Entfernen", "Remove")}
-              </Dropdown.Item>
-              {switchOff && (
-                <Dropdown.Item className="dropdown-item" asChild>
-                  <a href={switchOff.href} data-notification-switch-off>
-                    <BellSlash aria-hidden /> {switchOff.label}
-                  </a>
-                </Dropdown.Item>
-              )}
-            </MenuContent>
-          </Dropdown.Portal>
-        </Dropdown.Root>
+            )}
+          </>
+        ))}
       </li>
     );
   };
@@ -422,6 +431,22 @@ export function Inbox(props: InboxProps) {
               <Trash aria-hidden />
             </button>
           </span>
+          {/* By touch the same ⋯ menu as a single one (#1594). */}
+          {moreMenu(`cluster:${first.n.id}`, title, (
+            <>
+              <Dropdown.Item className="dropdown-item" onSelect={toggle}>
+                {isOpen ? <CaretDown aria-hidden /> : <CaretRight aria-hidden />} {isOpen ? t("Einklappen", "Collapse") : t("Aufklappen", "Expand")}
+              </Dropdown.Item>
+              {unread > 0 && (
+                <Dropdown.Item className="dropdown-item" onSelect={() => change(list, "read")}>
+                  <Checks aria-hidden /> {t("Alle davon als gelesen markieren", "Mark all of these as read")}
+                </Dropdown.Item>
+              )}
+              <Dropdown.Item className="dropdown-item" onSelect={() => change(list, "delete")}>
+                <Trash aria-hidden /> {t("Alle davon entfernen", "Remove all of these")}
+              </Dropdown.Item>
+            </>
+          ))}
         </li>
         {isOpen && list.map((i) => row(i, true))}
       </Fragment>

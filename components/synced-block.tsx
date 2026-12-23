@@ -15,8 +15,12 @@ import type { Page, User } from "@/lib/types";
 
 const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false });
 
+// Where a page is, for what its editor asks and creates in its workspace.
+export type PagePlace = Pick<Page, "id" | "workspace_id" | "space_id">;
 export type SyncedContext = {
   userId: string;
+  // The page that shows the block (a synced page is in no page list).
+  place: PagePlace;
   pages: Page[];
   members: User[];
   editable: boolean;
@@ -107,6 +111,7 @@ function SyncedView({ node, deleteNode, extension, editor, selected }: NodeViewP
           embedded
           pageId={pageId}
           userId={context.userId}
+          place={context.place}
           pages={context.pages}
           members={context.members}
           state={data.state}

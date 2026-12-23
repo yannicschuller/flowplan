@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { APP_TEXT_SCALE_MAX } from "./app-text-scale";
 
 // "Textgröße" (#857, Settings → Darstellung & Sprache): how large one
 // person reads the text of pages, records and comments – in the browser,
@@ -40,6 +41,9 @@ export function textScale(value: unknown): number {
   return TEXT_SCALES[textSizeOf(value)];
 }
 
+// In the iPhone, iPad and Android app the system's text size multiplies the
+// choice (--app-text-scale, lib/app-text-scale.ts, #1570); both together stay
+// within its 150 %, the largest the layout is made for.
 // The style sheet of a choice: the factor on the root, more specific than
 // app/globals.css (whose rules fall back to 1), and back to 1 for print.
 // Empty for the default, so nothing at all changes. The value comes from
@@ -47,5 +51,5 @@ export function textScale(value: unknown): number {
 export function textSizeCss(value: unknown): string {
   const size = textSizeOf(value);
   if (size === DEFAULT_TEXT_SIZE) return "";
-  return `html:root:root:root{--text-scale:${TEXT_SCALES[size]}}@media print{html:root:root:root{--text-scale:1}}`;
+  return `html:root:root:root{--text-scale:min(${APP_TEXT_SCALE_MAX},${TEXT_SCALES[size]} * var(--app-text-scale,1))}@media print{html:root:root:root{--text-scale:1}}`;
 }

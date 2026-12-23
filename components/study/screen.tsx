@@ -95,7 +95,7 @@ function StudyCounts({ counts }: { counts: { new: number; learning: number; revi
   const parts = [
     { key: "new", n: counts.new, label: t("neu", "new") },
     { key: "learning", n: counts.learning, label: t("in der Lernphase", "learning") },
-    { key: "review", n: counts.review, label: t("fällig", "due") },
+    { key: "review", n: counts.review, label: t("fällig", "due||cards") },
   ];
   return (
     <span className="study-deck-counts">
@@ -135,20 +135,23 @@ export function StudyScreen({ workspaceId, userId, spaces = [], onOpenPage }: { 
   const current = session ? session.decks[session.index] : null;
   const following = session && session.index + 1 < session.decks.length ? session.decks[session.index + 1] : null;
   return (
-    <div className="study-screen">
-      <header className="study-screen-head">
-        <h1>
-          <Cards aria-hidden /> {t("Lernen", "Study")}
-        </h1>
-        {spaces.length > 0 && (
-          <button type="button" className="button compact study-screen-anki" onClick={() => setAnki(true)}>
-            <DownloadSimple aria-hidden /> {t("Aus Anki importieren", "Import from Anki")}
-          </button>
-        )}
-        {due && due.streak > 0 && (
-          <span className="study-streak" title={t(`${due.streak} Lerntage in Folge`, `${due.streak} study days in a row`)}>
-            <Fire aria-hidden weight="fill" /> {due.streak === 1 ? t("Serie: 1 Tag", "Streak: 1 day") : t(`Serie: ${due.streak} Tage`, `Streak: ${due.streak} days`)}
-          </span>
+    <div className="utility-content study-screen">
+      <header className="utility-title">
+        <Cards size={30} aria-hidden />
+        <h1>{t("Lernen", "Study")}</h1>
+        {(spaces.length > 0 || (due && due.streak > 0)) && (
+          <div className="utility-title-actions">
+            {spaces.length > 0 && (
+              <button type="button" className="button" onClick={() => setAnki(true)}>
+                <DownloadSimple size={16} aria-hidden /> {t("Aus Anki importieren", "Import from Anki")}
+              </button>
+            )}
+            {due && due.streak > 0 && (
+              <span className="study-streak" title={t(`${due.streak} Lerntage in Folge`, `${due.streak} study days in a row`)}>
+                <Fire aria-hidden weight="fill" /> {due.streak === 1 ? t("Serie: 1 Tag", "Streak: 1 day") : t(`Serie: ${due.streak} Tage`, `Streak: ${due.streak} days`)}
+              </span>
+            )}
+          </div>
         )}
       </header>
       {error && (

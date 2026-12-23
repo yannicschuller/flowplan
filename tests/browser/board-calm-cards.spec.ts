@@ -107,7 +107,7 @@ test("#1014: tinted columns, card lines, grey relations, neutral chips", async (
   await expect(link).toHaveAttribute("href", /#page=/);
 
   // The group chip is active ("Nach Status") but not in the accent colour.
-  const chip = page.locator(".database-toolbar .toolbar-chip.active").first();
+  const chip = page.locator(info.project.name === "mobile" ? ".phone-tool.active" : ".database-toolbar .toolbar-chip.active").first();
   await expect(chip).toBeVisible();
   expect(await chip.evaluate((el) => getComputedStyle(el).color)).not.toBe(colors.accent);
 

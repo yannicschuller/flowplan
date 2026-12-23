@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Workflows: Die Prüfung warnt jetzt vor Platzhaltern, die auf nichts zeigen und deshalb leer bleiben.",
+  "en": "Workflows: the check now warns about placeholders that point to nothing and therefore stay empty.",
+  "issues": [
+    1614
+  ]
+}

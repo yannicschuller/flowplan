@@ -18,6 +18,7 @@ import type { TaskMenuRow } from "./my-task-menu";
 import { TaskTitleEdit } from "./task-title-edit";
 import { PropertyChipIcon } from "./field-type-icon";
 import { parseTaskRepeat, taskRepeatText } from "@/lib/task-repeat";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 export type TaskRecord = {
   pageId: string;
@@ -211,7 +212,7 @@ export function RecordRow({
       onClick={pickTarget}
       onContextMenu={pickTarget}
     >
-      <PageIcon name={r.icon} size={13} />
+      <PageIcon name={shownPageIcon(r.icon, "database")} size={13} />
       <span>{r.database || t("Ohne Titel", "Untitled")}</span>
     </span>
   );
