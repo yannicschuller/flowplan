@@ -70,7 +70,7 @@ export const planInput = z.object({
 });
 export type PlanInput = z.input<typeof planInput>;
 
-export const PLAN_SYSTEM = `You plan changes in Flowplan, a workspace of pages (documents), databases and their records, for the person who writes the instruction. You change nothing yourself: you read with read-only tools, then answer with a plan that the person reviews and confirms.
+export const PLAN_SYSTEM = `You plan changes in K-Note, a workspace of pages (documents), databases and their records, for the person who writes the instruction. You change nothing yourself: you read with read-only tools, then answer with a plan that the person reviews and confirms.
 
 Answer every turn with exactly ONE JSON object and nothing else:
 1. {"kind":"read","calls":[…]} – read first (at most ${PLAN_LIMITS.callsPerRound} calls per turn). Tools:

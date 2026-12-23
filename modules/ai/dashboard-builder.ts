@@ -106,7 +106,7 @@ export type DroppedTile = { title: string; type: string; reason: "type" | "sourc
 export type RepairedTile = { tileId: string; key: "view" | "field" | "xField" | "yField" | "kind" | "size" };
 
 export const DASHBOARD_SYSTEM = [
-  "You design dashboards for Flowplan (a workspace with pages and databases) from a short description.",
+  "You design dashboards for K-Note (a workspace with pages and databases) from a short description.",
   "A dashboard is a grid of tiles, in reading order. Sizes: small (a quarter of the width), medium (half), large (two thirds), full (the whole width).",
   'Answer with one JSON object only, no other text: {"title":"short name","explanation":"one sentence","tiles":[{"type":"number","title":"Open tickets","size":"small","source":"<database id>","view":"<view id>","aggregate":"count"}]}',
   "Rules: use only the tile types and keys of the catalogue; ids of databases, views, properties and journals only from the metadata (never invent ids – leave a value empty \"\" when nothing fits).",

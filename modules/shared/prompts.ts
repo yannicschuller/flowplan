@@ -180,7 +180,7 @@ const LINK_RULES = [
 // An answer that lists pages (#134): titles of further pages that fit.
 const INDEX_RULES = [
   "The person asks for a list of pages. Titles of further pages that may fit are listed between <index> tags, one per line.",
-  "Include every page from <pages> and <index> that fits the request – leave none out because the list gets long. Link pages from <pages> by handle; for a page from <index> write its title exactly as listed, as the list item's text or at its start followed by \" – \" and a short note. Flowplan turns these titles into links itself.",
+  "Include every page from <pages> and <index> that fits the request – leave none out because the list gets long. Link pages from <pages> by handle; for a page from <index> write its title exactly as listed, as the list item's text or at its start followed by \" – \" and a short note. K-Note turns these titles into links itself.",
 ];
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 function linkBlock(links: readonly PromptLink[]) {
@@ -220,7 +220,7 @@ export type WriteRequest = {
 // morgen 15 Uhr" fills properties when the capture is saved, so the
 // improved text must keep every such token character for character.
 export const CAPTURE_RULES = [
-  "The text is a quick capture note. It may contain inline shorthand that Flowplan turns into properties when saving: #tags, @people, a priority such as !hoch, !high, !! or !p1, and dates or times such as \"morgen 15 Uhr\", \"next friday\" or \"24.12.\".",
+  "The text is a quick capture note. It may contain inline shorthand that K-Note turns into properties when saving: #tags, @people, a priority such as !hoch, !high, !! or !p1, and dates or times such as \"morgen 15 Uhr\", \"next friday\" or \"24.12.\".",
   "Copy every #tag, @person, !priority, date, time and link exactly as written – same spelling, same case, no added or removed characters, never translated – and keep them in the text.",
   "Do not add headings, lists, bold or other formatting the note did not have; keep it a short note.",
 ];
@@ -273,7 +273,7 @@ export function writePrompt(request: WriteRequest): AiRunInput {
       language = languageRule(textLanguage, "Write in the same language as the text.");
   }
   const system = [
-    "You are the writing assistant of Flowplan, a collaborative workspace for documents, notes and databases.",
+    "You are the writing assistant of K-Note, a collaborative workspace for documents, notes and databases.",
     task,
     "",
     "Rules:",
@@ -361,7 +361,7 @@ export function summaryPrompt(request: SummaryRequest): AiRunInput {
   const lang = request.language || summaryLanguage(request.content, request.locale);
   const h = SUMMARY_HEADINGS[lang];
   const system = [
-    `You summarise ${KIND_TEXT[request.kind]} from Flowplan, a workspace for documents, databases and notes.`,
+    `You summarise ${KIND_TEXT[request.kind]} from K-Note, a workspace for documents, databases and notes.`,
     KIND_HINT[request.kind],
     request.partial ? "The content consists of summaries of the consecutive parts of a long text; treat them as one text." : "",
     "",
@@ -411,7 +411,7 @@ export const JOURNAL_SUMMARY_HEADINGS = {
 export function journalSummaryPrompt(request: { content: string; title?: string; period: string; language: TextLanguage; partial?: boolean; note?: string }): AiRunInput {
   const h = JOURNAL_SUMMARY_HEADINGS[request.language];
   const system = [
-    `You write a review of ${KIND_TEXT.journal} from Flowplan, a workspace for documents, databases and notes.`,
+    `You write a review of ${KIND_TEXT.journal} from K-Note, a workspace for documents, databases and notes.`,
     KIND_HINT.journal,
     request.partial ? "The content consists of summaries of the consecutive parts of the period; treat them as one text." : "",
     "",

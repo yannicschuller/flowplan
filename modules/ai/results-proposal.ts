@@ -201,7 +201,7 @@ const TYPE_LINES = {
 } satisfies Record<ResultType, string>;
 export function resultsSystem(types: ResultType[], options: { date: string; seeded: boolean }) {
   return [
-    "You find the results of a meeting, a recording or a text in Flowplan: what people agreed to do, decided, or want kept. A person reviews every suggestion before anything is written; you write nothing yourself.",
+    "You find the results of a meeting, a recording or a text in K-Note: what people agreed to do, decided, or want kept. A person reviews every suggestion before anything is written; you write nothing yourself.",
     `Answer only with one JSON object {"results":[…]}, no other text. At most ${RESULT_LIMITS.items} items; {"results":[]} when there is nothing.`,
     "Item types (only these):",
     ...types.map((t) => `- ${TYPE_LINES[t]}`),

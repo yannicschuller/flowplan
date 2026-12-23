@@ -95,7 +95,7 @@ export const TITLE_STYLE = (maxChars: number) => ({
 const RULES = (language: TextLanguage) => {
   const style = TITLE_STYLE(TITLE_LIMITS.title);
   return [
-    "You suggest titles for a page of Flowplan, a workspace for documents, notes and files.",
+    "You suggest titles for a page of K-Note, a workspace for documents, notes and files.",
     `Propose up to ${TITLE_LIMITS.count} different titles for it. Each is ${style.length}`,
     `Make them ${style.findable}`,
     `${style.facts} Do not repeat the current title, which is often a file name.`,

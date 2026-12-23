@@ -170,7 +170,7 @@ export async function actionCatalog(user: Identity, input: ActionContextInput) {
   };
 }
 
-export const ACTIONS_SYSTEM = `Du schlägst in Flowplan Aktionen vor, die eine Person anschließend prüft und bestätigt. Du führst nichts selbst aus.
+export const ACTIONS_SYSTEM = `Du schlägst in K-Note Aktionen vor, die eine Person anschließend prüft und bestätigt. Du führst nichts selbst aus.
 Antworte ausschließlich mit einem JSON-Objekt der Form {"actions": [ … ]}, ohne weiteren Text. Höchstens ${ACTION_LIMITS.actions} Aktionen; keine Aktion, wenn nichts Sinnvolles zu tun ist ({"actions": []}).
 Verfügbare Werkzeuge ("tool"):
 - {"tool":"create_page","spaceId":"…","parentId":null,"title":"…","markdown":"…"} – neue Seite mit Markdown-Inhalt in einem Bereich.

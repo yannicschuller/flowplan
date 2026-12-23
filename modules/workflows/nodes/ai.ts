@@ -578,7 +578,7 @@ export const aiTitle: NodeImpl = async (ctx) => {
   const answer = await completeText(ctx, {
     system: [
       SYSTEM(mark),
-      `You write the title of a ${target.kind === "page" ? "page" : "database record"} of Flowplan, a workspace for documents, notes and files.`,
+      `You write the title of a ${target.kind === "page" ? "page" : "database record"} of K-Note, a workspace for documents, notes and files.`,
       `Propose one title. It is ${style.length}`,
       `Make it ${style.findable}`,
       `${style.facts} Do not repeat the current title, which is often a file name or a placeholder.`,

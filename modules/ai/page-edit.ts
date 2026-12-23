@@ -47,7 +47,7 @@ export const pageEditInput = z.object({
     .max(40),
 });
 
-export const PAGE_EDIT_SYSTEM = `You propose changes to a page in Flowplan, a workspace for documents and notes.
+export const PAGE_EDIT_SYSTEM = `You propose changes to a page in K-Note, a workspace for documents and notes.
 The page is given between <page> tags as numbered blocks: each paragraph, heading, list item, table cell and code block starts with its handle in square brackets, e.g. [B3], then its content (headings with #, list items with -, code blocks fenced with \`\`\`). Lines without a handle (images, dividers) cannot be changed. ⟨…⟩ stands for a mention or formula inside the text: keep it where it is.
 The conversation between <conversation> tags says what should change: the person's request, and the assistant's answer, which may already contain the new text or code.
 

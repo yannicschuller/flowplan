@@ -56,15 +56,29 @@ const headingId = (text) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
+// The docs in docs/content are upstream's and say Flowplan; the app is called
+// K-Note. The name changes in the text, but not in code, addresses, headers
+// and file names, and not where the text is about what upstream runs itself:
+// its hosted service, marketplace, push relay and apps in the App Store.
+const UPSTREAM_PAGES = new Set(["docs-in-your-ai", "flo", "hosted", "marketplace"]);
+const UPSTREAM = /(?<!docs\.)flowplan\.org|yannicschuller|App Store/;
+const productName = (text) =>
+  UPSTREAM.test(text)
+    ? text
+    : text
+        .split(/(`[^`]+`)/)
+        .map((part, i) => (i % 2 ? part : part.replace(/(?<![\w/@._-])Flowplan(?=s?\b)(?!\.\w|_|\/| (?:Cloud|Marketplace)\b)/g, "K-Note")))
+        .join("");
+
 // Markdown to plain text: links keep their words, images, HTML and
 // emphasis go.
-const inline = (text) =>
-  text
+const inline = (text, rename = productName) =>
+  rename(text
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/<[^>]+>/g, "")
     .replace(/(\*\*|__)(.+?)\1/g, "$2")
-    .replace(/(^|[^\w*])\*(?!\s)(.+?)\*(?!\w)/g, "$1$2")
+    .replace(/(^|[^\w*])\*(?!\s)(.+?)\*(?!\w)/g, "$1$2"))
     .replace(/`([^`]+)`/g, "$1")
     .replace(/\s+/g, " ")
     // K-Note uses the contextual menu by default. Keep that difference
@@ -76,12 +90,13 @@ const inline = (text) =>
     .trim();
 
 function sections(slug, markdown) {
+  const plain = (text) => inline(text, UPSTREAM_PAGES.has(slug) ? (same) => same : productName);
   // Front matter (`---` … `---`, e.g. keywords) is page metadata, not help text.
   const body = markdown
     .replace(/\r/g, "")
     .replace(/^---\n[\s\S]*?\n---\n/, "");
   const lines = docsSyntax(body).split("\n");
-  const title = inline(
+  const title = plain(
     (lines.find((l) => l.startsWith("# ")) || `# ${slug}`).slice(2),
   );
   const list = [];
@@ -90,7 +105,7 @@ function sections(slug, markdown) {
   let paragraph = [];
   let fence = false;
   const flush = () => {
-    const text = inline(paragraph.join(" "));
+    const text = plain(paragraph.join(" "));
     if (text) current.paragraphs.push(text);
     paragraph = [];
   };
@@ -109,13 +124,14 @@ function sections(slug, markdown) {
     if (heading) {
       flush();
       if (current.paragraphs.length) list.push(current);
-      const text = inline(heading[2].replace(SINCE, ""));
+      const text = plain(heading[2].replace(SINCE, ""));
       let anchor = headingId(
         heading[2]
           .replace(/\*\*|`/g, "")
           .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1"),
       );
-      for (let n = 2; used.has(anchor); n++) anchor = `${headingId(text)}-${n}`;
+      const base = anchor;
+      for (let n = 2; used.has(anchor); n++) anchor = `${base}-${n}`;
       used.add(anchor);
       // Level-4 headings stay inside their section.
       if (heading[1].length === 4) {

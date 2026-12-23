@@ -428,7 +428,7 @@ export async function processAiCellJobs(limit = 12, now = Date.now()) {
   return done;
 }
 
-const PROPOSAL_SYSTEM = `Du entwirfst eine Datenbank für Flowplan nach der Beschreibung der Person.
+const PROPOSAL_SYSTEM = `Du entwirfst eine Datenbank für K-Note nach der Beschreibung der Person.
 Antworte ausschließlich mit einem JSON-Objekt ohne weiteren Text:
 {"title": "Name der Datenbank", "fields": [{"name": "…", "type": "…", "options": ["…"]}], "rows": [{"<Name der Eigenschaft>": <Wert>}]}
 Regeln:
