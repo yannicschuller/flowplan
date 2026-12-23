@@ -12,6 +12,7 @@ import {
   arrowGeometry,
   arrowStep,
   axisSegments,
+  chosenLeft,
   clampDay,
   clampDayWidth,
   clipRange,
@@ -57,6 +58,12 @@ const storage = () => {
 // re-rendering the whole timeline on every scroll frame.
 type Viewport = { left: number; width: number };
 
+// The title column left of the lanes.
+function labelWidth(scroller: HTMLElement) {
+  const grid = scroller.firstElementChild;
+  return grid ? parseFloat(getComputedStyle(grid).getPropertyValue("--timeline-label")) || 200 : 200;
+}
+
 export type TimelineFrame = ReturnType<typeof useTimelineFrame>;
 export function useTimelineFrame({
   range,
@@ -100,6 +107,9 @@ export function useTimelineFrame({
   const saveTimer = useRef<number>(undefined);
   const scrollSave = useRef<number>(undefined);
   const pinchActive = useRef<() => boolean>(() => false);
+  // The day the view opened at by itself: not remembered until someone
+  // scrolls, or the view would open there again tomorrow (#1610).
+  const opened = useRef<number | null>(null);
   const onZoomRef = useRef(onZoom);
   onZoomRef.current = onZoom;
   // Without the grid (no valid date fields: only the header and the
@@ -137,10 +147,13 @@ export function useTimelineFrame({
     }
     if (!before.restored) {
       live.current.restored = true;
-      const stored = storageId ? readScrollDay(storage(), storageId) : null;
+      // As wide as it is now: `lane` is measured after this.
+      const visible = el ? Math.max(40, el.clientWidth - labelWidth(el)) : lane.width;
+      const stored = storageId ? chosenLeft(readScrollDay(storage(), storageId), visible, scale) : null;
       const day =
         stored ??
-        initialLeft({ window: window_, ranged, today, scale });
+        initialLeft({ window: window_, ranged, today, scale, visible, dayWidth });
+      if (stored === null) opened.current = day;
       if (day < window_.start || day >= window_.end) {
         if (!ranged) {
           // Grow the window to the remembered day; placed on the next pass.
@@ -167,8 +180,7 @@ export function useTimelineFrame({
     const el = scroller;
     if (!el) return;
     const measure = () => {
-      const grid = el.firstElementChild as HTMLElement | null;
-      const label = grid ? parseFloat(getComputedStyle(grid).getPropertyValue("--timeline-label")) || 200 : 200;
+      const label = labelWidth(el);
       const width = Math.max(40, el.clientWidth - label);
       setLane((l) => (Math.abs(l.width - width) < 1 && l.label === label ? l : { width, label }));
       notify();
@@ -196,7 +208,8 @@ export function useTimelineFrame({
         const l = live.current;
         l.leftDay = dayAt(l.start, el.scrollLeft, 0, l.dayWidth);
         notify();
-        if (storageId) {
+        if (opened.current !== null && Math.abs(l.leftDay - opened.current) * l.dayWidth >= 2) opened.current = null;
+        if (storageId && opened.current === null) {
           window.clearTimeout(scrollSave.current);
           const day = l.leftDay;
           scrollSave.current = window.setTimeout(() => writeScrollDay(storage(), storageId, day), 250);
