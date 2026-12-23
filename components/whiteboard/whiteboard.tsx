@@ -116,7 +116,7 @@ import {
   type PageRef,
   type RowCard,
 } from "./render";
-import { connectorLabelBox } from "@/lib/whiteboard-geometry";
+import { actualSizeView, connectorLabelBox } from "@/lib/whiteboard-geometry";
 import {
   fillColors,
   shapeKinds,
@@ -1149,6 +1149,11 @@ export default function Whiteboard({
       return { zoom, x: wx - sx / zoom, y: wy - sy / zoom };
     });
   }, []);
+  function resetZoom() {
+    stopFollowing.current();
+    const rect = svg.current?.getBoundingClientRect();
+    if (rect) moveCamera(actualSizeView(viewRef.current, rect, read()));
+  }
   // Page cards with their document (#549): the wheel scrolls inside one
   // that is selected or that the pointer rests on (lib/whiteboard-page-cards.ts).
   const lastWheelPan = useRef(0);
@@ -4491,7 +4496,7 @@ export default function Whiteboard({
       <button
         aria-label={t("Zoom zurücksetzen", "Reset zoom")}
         className="wb-zoom-value"
-        onClick={() => setView((v) => ({ ...v, zoom: 1 }))}
+        onClick={resetZoom}
       >
         {Math.round(view.zoom * 100)} %
       </button>
