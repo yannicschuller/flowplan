@@ -27027,7 +27027,7 @@ h3 .block-reactions {
   min-width: 0;
 }
 /* Text buttons (Cancel, Move) need air between them. */
-.modal-heading-actions:has(> .button) {
+.modal-heading-actions:has(> :is(.button, .ui-button)) {
   gap: var(--space-2);
 }
 .modal-heading:has(.modal-heading-actions) > .icon-button {
