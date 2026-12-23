@@ -119,7 +119,11 @@ const MARGIN = { top: 10, right: 8, bottom: 27, left: 40 };
 function useLabelRoom(ready: boolean, groups: Record<"left" | "right" | "across", string[]>) {
   const probe = useRef<SVGTextElement>(null);
   const [room, setRoom] = useState({ left: 0, right: 0, across: 0 });
-  const key = JSON.stringify([groups.left, groups.right, groups.across]);
+  // Digits are all as wide (tabular), so "10:35" and "22:40" are measured
+  // once: every measurement makes the browser lay the page out again, and a
+  // day has 288 times. A sample is enough for long axes.
+  const shapes = (texts: string[]) => [...new Set(texts.map((text) => text.replace(/\d/g, "0")))];
+  const key = JSON.stringify([shapes(groups.left), shapes(groups.right), shapes(groups.across)]);
   useLayoutEffect(() => {
     let gone = false;
     const measure = () => {
@@ -127,7 +131,7 @@ function useLabelRoom(ready: boolean, groups: Record<"left" | "right" | "across"
       if (!el || gone) return;
       const [left, right, across] = (JSON.parse(key) as string[][]).map((texts) => {
         let widest = 0;
-        for (const text of new Set(texts)) {
+        for (const text of texts) {
           el.textContent = text;
           widest = Math.max(widest, el.getComputedTextLength());
         }
@@ -205,7 +209,7 @@ export function LineChart({
   const rightMax = right ? Math.max(right.max ?? 0, ...right.series.flatMap((s) => s.values.filter((v): v is number => typeof v === "number"))) : 0;
   const rightTop = right ? (right.max !== undefined && rightMax <= right.max ? right.max : niceTicks(rightMax)[niceTicks(rightMax).length - 1]) : 1;
   const rightLabel = (tick: number) => (right ? right.format((tick / (top || 1)) * rightTop) : "");
-  const [probe, room] = useLabelRoom(width > 0, { left: ticks.map(formatY), right: right ? ticks.map(rightLabel) : [], across: x.map(formatX) });
+  const [probe, room] = useLabelRoom(width > 0, { left: ticks.map(formatY), right: right ? ticks.map(rightLabel) : [], across: x.filter((_, i) => i % Math.ceil(x.length / 48) === 0).map(formatX) });
   const marginLeft = Math.max(MARGIN.left, room.left + 8);
   const marginRight = right ? Math.max(44, room.right + 8) : MARGIN.right;
   const inner = { w: Math.max(10, width - marginLeft - marginRight), h: height - MARGIN.top - MARGIN.bottom };
