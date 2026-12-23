@@ -1,0 +1,25 @@
+{
+  "manifestVersion": 2,
+  "name": "Absence planner",
+  "version": "1.0.0",
+  "description": "Wer ist wann nicht da? Eine Monatsübersicht aus einer Datenbank. / Who is away when? A month at a glance, from a database.",
+  "entry": "index.html",
+  "blocks": [
+    { "type": "absences", "label": "Abwesenheiten", "icon": "🌴", "description": "Urlaub und Abwesenheiten eines Teams im Monat", "dataSources": ["absences"], "surfaces": ["page", "home", "dashboard", "database"] }
+  ],
+  "dataSources": {
+    "absences": {
+      "name": "Abwesenheiten / Absences",
+      "description": "Ein Eintrag je Abwesenheit / one entry per absence",
+      "properties": {
+        "person": { "name": "Person", "type": "person" },
+        "title": { "name": "Name", "type": "text" },
+        "start": { "name": "Von", "type": "date", "required": true },
+        "end": { "name": "Bis", "type": "date" },
+        "type": { "name": "Art", "type": "select" }
+      }
+    }
+  },
+  "grants": ["records.read", "records.subscribe"],
+  "size": { "height": 320, "maxHeight": 1600 }
+}

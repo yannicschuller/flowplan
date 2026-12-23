@@ -42,4 +42,6 @@ export type ExtraWorkflow = ExtraBase & { kind: "workflow"; nodes: WorkflowNode[
 export type ExtraAppearance = ExtraBase & { kind: "appearance"; theme: WorkspaceTheme };
 export type ExtraLinkRule = { name: string; pattern: string; template: string };
 export type ExtraLinkRules = ExtraBase & { kind: "link-rules"; rules: ExtraLinkRule[] };
-export type ExtraItem = ExtraDocument | ExtraDatabase | ExtraWhiteboard | ExtraWorkflow | ExtraAppearance | ExtraLinkRules;
+// The files are in official-flowlets/<id>/ (./flowlets.ts).
+export type ExtraFlowlet = ExtraBase & { kind: "flowlet" };
+export type ExtraItem = ExtraDocument | ExtraDatabase | ExtraWhiteboard | ExtraWorkflow | ExtraAppearance | ExtraLinkRules | ExtraFlowlet;

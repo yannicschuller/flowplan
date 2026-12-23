@@ -116,6 +116,21 @@ Flowplan refuses:
 >
 > When the marketplace withdraws a Flowlet, it no longer hands it out; installed copies stay, because Flowplan never asks there. **Block** under **Settings → Instance → Extensions & domains → Flowlets** switches it off in every workspace and keeps it from being installed again.
 
+### Official Flowlets
+
+Six Flowlets come from Flowplan itself. Find them in the marketplace with the filter **Official only**; none of them uses the network.
+
+| Flowlet | What for | Where the data is |
+|---|---|---|
+| Decision matrix | rate options by weighted criteria, with a ranking | in the block |
+| Retro board | collect cards in columns and vote on them | in the block |
+| Habit tracker | tick off day by day, with a weekly goal and a streak | in the block |
+| Eisenhower matrix | open tasks by important and urgent; moving one changes its priority and due date | database, fits the template **Task list** |
+| Budget overview | planned and actual per category | database, fits the template **Budget planning** |
+| Absence planner | who is away in which month | database with **Person**, **Von** (from), **Bis** (until) and **Art** (kind) |
+
+If your database's properties have the names of the template (German, such as *Priorität*), Flowplan matches them by itself when you connect it. Otherwise choose them under **Data sources**.
+
 ## Privacy
 
 - **Your instance never connects to the marketplace.** The hand-over runs in your browser between the two windows; Flowplan only sends to the configured marketplace address and only accepts something from there.

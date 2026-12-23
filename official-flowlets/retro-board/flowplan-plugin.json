@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 2,
+  "name": "Retro board",
+  "version": "1.0.0",
+  "description": "Karten in Spalten sammeln, abstimmen und Maßnahmen festhalten. / Collect cards in columns, vote and keep the actions.",
+  "entry": "index.html",
+  "blocks": [
+    { "type": "retro-board", "label": "Retro-Board", "icon": "🗳️", "description": "Karten in Spalten sammeln und abstimmen", "surfaces": ["page"] }
+  ],
+  "grants": ["snapshot", "user.self"],
+  "size": { "height": 320, "maxHeight": 2000 }
+}
