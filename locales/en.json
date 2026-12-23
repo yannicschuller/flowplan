@@ -12600,7 +12600,7 @@
   "Only the PDF of a record goes into a Files property.": "Only the PDF of a record goes into a Files property.",
   "Only the person who created the collection can share it.": "Only the person who created the collection can share it.",
   "Only the person who created this collection and the workspace's owners can change it.": "Only the person who created this collection and the workspace's owners can change it.",
-  "Only the person you meet sees your details. They are deleted 30 days after the appointment.": "Only the person you meet sees your details. They are deleted 30 days after the appointment.",
+  "Only the person you meet sees your answers. Their team may also see your name and e-mail address. Everything is deleted 30 days after the appointment.": "Only the person you meet sees your answers. Their team may also see your name and e-mail address. Everything is deleted 30 days after the appointment.",
   "Only the ports 993 (IMAP), 465 and 587 (SMTP) are allowed.": "Only the ports 993 (IMAP), 465 and 587 (SMTP) are allowed.",
   "Only the title is saved as a task in “My tasks” – not the mail's text.": "Only the title is saved as a task in “My tasks” – not the mail's text.",
   "Only the workspace file (.affine) contains folders, collections, journals, properties and icons of documents.": "Only the workspace file (.affine) contains folders, collections, journals, properties and icons of documents.",

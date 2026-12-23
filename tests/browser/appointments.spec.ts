@@ -94,7 +94,7 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
   const errors: string[] = [];
   // The gallery's server sends no e-mail and has no such page: the pictures
   // of the visitor's steps are in this spec's report.
-  const picture = async (of: Page, name: string) => info.attach(name, { body: await of.screenshot({ fullPage: true }), contentType: "image/png" });
+  const picture = async (of: Page, name: string) => info.attach(name, { body: await of.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
   try {
     // ---- The member's settings
     const slug = `mara-${randomBytes(4).toString("hex")}`;

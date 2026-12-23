@@ -145,7 +145,7 @@ export function BookingClient({ offer }: { offer: PublicOffer }) {
             <QuestionField key={q.id} id={`${id}-q-${q.id}`} question={q} value={answers[q.id] ?? ""} onChange={set(q.id)} />
           ))}
           <FormHoneypot inputRef={honeypot} />
-          <p className="booking-note">{t("Deine Angaben sieht nur, wer den Termin mit dir hat. 30 Tage nach dem Termin werden sie gelöscht.", "Only the person you meet sees your details. They are deleted 30 days after the appointment.")}</p>
+          <p className="booking-note">{t("Deine Antworten sieht nur, wer den Termin mit dir hat. Deinen Namen und deine E-Mail-Adresse sieht auch das Team dahinter. 30 Tage nach dem Termin wird alles gelöscht.", "Only the person you meet sees your answers. Their team may also see your name and e-mail address. Everything is deleted 30 days after the appointment.")}</p>
           <button type="submit" className="button primary booking-submit" disabled={busy}>
             {busy ? t("Wird gesendet …", "Sending …") : offer.confirm ? t("Termin anfragen", "Request appointment") : t("Termin buchen", "Book appointment")}
           </button>

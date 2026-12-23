@@ -12600,7 +12600,7 @@
   "Only the PDF of a record goes into a Files property.": "Do właściwości Pliki można dodać tylko PDF rekordu.",
   "Only the person who created the collection can share it.": "Tylko osoba, która utworzyła kolekcję, może ją udostępnić.",
   "Only the person who created this collection and the workspace's owners can change it.": "Tylko osoba, która utworzyła tę kolekcję, i właściciele obszaru roboczego mogą ją zmienić.",
-  "Only the person you meet sees your details. They are deleted 30 days after the appointment.": "Twoje dane widzi tylko osoba, z którą masz spotkanie. Zostaną usunięte 30 dni po spotkaniu.",
+  "Only the person you meet sees your answers. Their team may also see your name and e-mail address. Everything is deleted 30 days after the appointment.": "Twoje odpowiedzi widzi tylko osoba, z którą masz spotkanie. Jej zespół może też widzieć Twoje imię i nazwisko oraz adres e-mail. Wszystko zostanie usunięte 30 dni po spotkaniu.",
   "Only the ports 993 (IMAP), 465 and 587 (SMTP) are allowed.": "Dozwolone są tylko porty 993 (IMAP), 465 i 587 (SMTP).",
   "Only the title is saved as a task in “My tasks” – not the mail's text.": "Tylko tytuł zostaje zapisany jako zadanie w „Moje zadania” – nie treść wiadomości.",
   "Only the workspace file (.affine) contains folders, collections, journals, properties and icons of documents.": "Tylko plik obszaru roboczego (.affine) zawiera foldery, kolekcje, dzienniki, właściwości i ikony dokumentów.",

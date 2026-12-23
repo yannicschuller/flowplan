@@ -120,10 +120,18 @@
 .booking-calendar .dp-calendar {
   --calendar-cell: var(--control-touch);
 }
-.booking-calendar .booking-day:not(.selected) {
-  background: var(--blue-light);
-  color: var(--accent-strong);
+.booking-calendar .booking-day {
   font-weight: 600;
+}
+/* Free days stand apart: the tint ends before the cell does. */
+.booking-calendar .booking-day:not(.selected) {
+  border: 2px solid transparent;
+  background: var(--blue-light) padding-box;
+  color: var(--accent-strong);
+}
+.booking-calendar .dp-day:focus-visible {
+  position: relative;
+  z-index: 1;
 }
 .booking-zone {
   display: grid;

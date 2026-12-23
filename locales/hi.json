@@ -12600,7 +12600,7 @@
   "Only the PDF of a record goes into a Files property.": "किसी रिकॉर्ड का केवल PDF ही फ़ाइल प्रॉपर्टी में जाता है।",
   "Only the person who created the collection can share it.": "केवल वही व्यक्ति इसे साझा कर सकता है जिसने संग्रह बनाया है।",
   "Only the person who created this collection and the workspace's owners can change it.": "केवल इस संग्रह को बनाने वाला व्यक्ति और वर्कस्पेस के स्वामी ही इसे बदल सकते हैं।",
-  "Only the person you meet sees your details. They are deleted 30 days after the appointment.": "आपकी जानकारी केवल वही व्यक्ति देखता है जिससे आप मिलेंगे। अपॉइंटमेंट के 30 दिन बाद इसे हटा दिया जाता है।",
+  "Only the person you meet sees your answers. Their team may also see your name and e-mail address. Everything is deleted 30 days after the appointment.": "आपके जवाब केवल वही व्यक्ति देखता है जिससे आप मिलेंगे। उनकी टीम आपका नाम और ईमेल पता भी देख सकती है। अपॉइंटमेंट के 30 दिन बाद सब कुछ हटा दिया जाता है।",
   "Only the ports 993 (IMAP), 465 and 587 (SMTP) are allowed.": "केवल पोर्ट 993 (IMAP), 465 और 587 (SMTP) की अनुमति है।",
   "Only the title is saved as a task in “My tasks” – not the mail's text.": "केवल शीर्षक “मेरे टास्क” में टास्क के रूप में सहेजा जाता है – मेल का टेक्स्ट नहीं।",
   "Only the workspace file (.affine) contains folders, collections, journals, properties and icons of documents.": "केवल वर्कस्पेस फ़ाइल (.affine) में दस्तावेज़ों के फ़ोल्डर, संग्रह, जर्नल, प्रॉपर्टी और आइकन होते हैं।",
