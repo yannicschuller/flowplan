@@ -12,6 +12,7 @@ import {
   parseLinkedAttributes,
 } from "./linked-views";
 import { pageData, database, command } from "./api";
+import { checkedMutation } from "./client-cells";
 import { moveRow, validateViewRowOrders } from "./row-order-server";
 import { transformFilterGroup } from "./database-filters";
 import { ensureRowDocument, requireRow } from "./row-documents";
@@ -327,7 +328,7 @@ export async function mutateLinkedDatabase(
         ((mutation.newFields !== undefined && mutation.newFields !== null) || (mutation.ticketFloor !== undefined && mutation.ticketFloor !== null))
       )
         throw new HttpError(400, "Eigenschaften bitte in der Quelldatenbank ändern.");
-      result = await command(user, { ...mutation, pageId: context.source.id }, true);
+      result = await command(user, { ...(await checkedMutation(user, context.source, d.fields, mutation)), pageId: context.source.id }, true);
     }
     const stored = rowId
       ? (await one<{ state: Uint8Array }>(

@@ -104,7 +104,7 @@ test("date property without time: cells and forms offer no time, existing times 
   // The server refuses a new time with a readable message.
   const refused = await post({ action: "row.update", pageId: db.id, rowId: allDay.id, version: (await read()).rows.find((r: { id: string }) => r.id === allDay.id).version, cells: { due: "2026-09-05T09:00:00Z" } });
   expect(refused.status()).toBe(400);
-  expect((await refused.json()).error).toBe("Diese Eigenschaft hat keine Uhrzeit. Bitte nur ein Datum angeben.");
+  expect((await refused.json()).error).toBe("Fällig: Diese Eigenschaft hat keine Uhrzeit. Bitte nur ein Datum angeben.");
 
   // A public form: the date question has only the date picker.
   await command({ action: "form.update", pageId: db.id, enabled: true, internal: false, anonymous: true, config: { requiredFields: ["title"] } });

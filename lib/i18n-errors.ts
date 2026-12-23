@@ -1081,6 +1081,8 @@ const exact: Record<string, string> = {
   "Dieser Link ist abgelaufen.": "This link has expired.",
   "Dieser Link ist mit einem Passwort geschützt.": "This link is protected with a password.",
   "Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.": "Too many attempts. Please try again in 15 minutes.",
+  "Bitte ausfüllen.": "Please answer.",
+  "Zu viele Versuche. Bitte in einer Stunde erneut versuchen.": "Too many attempts. Please try again in an hour.",
   "Ungültige Anfrage.": "Invalid request.",
   "Link nicht gefunden.": "Link not found.",
   "Das Passwort stimmt nicht.": "The password is wrong.",
@@ -1472,6 +1474,7 @@ const exact: Record<string, string> = {
   "Block nicht gefunden.": "Block not found.",
   "Neue Dokumentversion verfügbar.": "New document version available.",
   "Diese Cursorinstanz gehört zu einem anderen Dokument.": "This cursor instance belongs to another document.",
+  "Bitte fülle mindestens ein Feld aus.": "Please fill in at least one field.",
   "Ungültige Zahl.": "Invalid number.",
   "Bitte eine hochgeladene Datei oder einen http(s)-Link verwenden.": "Please use an uploaded file or an http(s) link.",
   "Formular nicht gefunden.": "Form not found.",
@@ -2719,6 +2722,7 @@ const patterns: [RegExp, string][] = [
   [/^Höchstens (\d+) Banner – lösche zuerst alte\.$/, "At most $1 banners – delete old ones first."],
   [/^Ein Notizbuch hat höchstens (\d+) Blätter\.$/, "A notebook has at most $1 sheets."],
   [/^Ein Notizbuch hat höchstens (\d+) Anhänge\.$/, "A notebook has at most $1 attachments."],
+  [/^Unbekannte Eigenschaft: (.+)$/s, "Unknown property: $1"],
   [/^Unbekannte Eigenschaft im KI-Prompt: (.+)$/, "Unknown property in the AI prompt: $1"],
   [/^Bitte höchstens (\d+) Seiten je (.+)-Export auswählen\.$/, "Please select at most $1 pages per $2 export."],
   [/^Bitte höchstens (.+) Datensätze je (.+)-Export auswählen\.$/, "Please select at most $1 records per $2 export."],
@@ -3090,6 +3094,16 @@ export function localNumbers(value: string, locale: Locale): string {
 export function englishMessage(message: string): string {
   return english(message, "en");
 }
+// "Status: Unbekannte Auswahl." (validateCellPatch): the property's name
+// before a message of its own.
+function propertyMessage(message: string) {
+  if (exact[message]) return null;
+  for (let at = message.indexOf(": "); at > 0; at = message.indexOf(": ", at + 1)) {
+    const reason = message.slice(at + 2);
+    if (exact[reason]) return { name: message.slice(0, at), reason };
+  }
+  return null;
+}
 // `locale` only sets the notation of numbers in the values (GERMAN_NUMBERS);
 // the text is English.
 function english(message: string, locale: Locale): string {
@@ -3109,11 +3123,16 @@ function english(message: string, locale: Locale): string {
       return numbers
         ? message.replace(pattern, (...groups: string[]) => text.replace(/\$(\d)/g, (_, n: string) => localNumbers(groups[Number(n)] ?? "", locale)))
         : message.replace(pattern, text);
+  const named = propertyMessage(message);
+  if (named) return `${named.name}: ${exact[named.reason]}`;
   return message;
 }
 // A German message in another language (e-mails, push notifications).
 export function localizedMessage(message: string, locale: Locale) {
   if (locale === "de") return message;
+  const named = propertyMessage(message);
+  if (named && english(message, locale) === `${named.name}: ${exact[named.reason]}`)
+    return `${named.name}${locale === "fr" ? " : " : ": "}${translate(locale)(named.reason, exact[named.reason])}`;
   // An incident notice is worded piece by piece in the language itself.
   return incidentText(message, locale) ?? translate(locale)(message, english(message, locale));
 }

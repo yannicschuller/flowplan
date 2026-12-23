@@ -12,6 +12,8 @@ import { isGuest, pageRole, requireMember, requirePage } from "./permissions";
 import { inPinJournal, journalLocked } from "./journal-extras";
 import { cellText } from "./cell-text";
 import {
+  EMPTY_FORM_ANSWER,
+  emptyFormAnswer,
   formConfigSchema,
   orderedFormFields,
   suggestionList,
@@ -194,6 +196,9 @@ export async function saveFormSubmission(
   );
   if (Object.keys(result.errors).length)
     throw new HttpError(400, Object.values(result.errors).join(" "));
+  // Nothing filled in at all (#1564).
+  if (emptyFormAnswer(fields.filter((f) => publicWritable(f, fields)), config, values, internal))
+    throw new HttpError(400, EMPTY_FORM_ANSWER);
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
   for (const f of fields) {
     const value = result.cells[f.id];

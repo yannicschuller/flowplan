@@ -49,7 +49,7 @@ const ADDRESS_LOCK = "flowplan:first-account";
 
 export type PendingEmailChange = { email: string; expires: number };
 const base = () => appUrl().replace(/\/$/, "");
-const tooMany = (locale: Locale) => translate(locale)("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes.");
+const tooMany = (locale: Locale) => translate(locale)("Zu viele Versuche. Bitte in einer Stunde erneut versuchen.", "Too many attempts. Please try again in an hour.");
 
 // The change this account waits for (null without one).
 export async function pendingEmailChange(userId: string, now = Date.now()): Promise<PendingEmailChange | null> {

@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Nach zu vielen Registrierungen, Passwort-Links, E-Mail-Änderungen oder Wiederherstellungen nennt die Meldung die wirkliche Wartezeit von einer Stunde.",
+  "en": "After too many registrations, password links, e-mail changes or restores, the message names the real wait of one hour.",
+  "issues": [
+    1578
+  ]
+}
