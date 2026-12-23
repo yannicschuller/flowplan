@@ -54,6 +54,8 @@ Der [Chat](/chat) steht Mitgliedern des Arbeitsbereichs offen, nicht Gästen, un
 
 `rename_file` benennt eine hochgeladene Datei um (`fileId`, die ID in `/api/files/<ID>`, und der neue `name`); die Endung bleibt, wie beim [Umbenennen in Flowplan](/media-library#dateien-umbenennen). {since=0.15.0}
 
+`list_folder` listet die Dateien eines [Ordners](/folders) und die Seiten darunter, sortiert, gefiltert und in Teilen. `create_page` mit `kind: "folder"` legt einen Ordner an, `upload_file` lädt hinein. `move_files` verschiebt Dateien zwischen Ordnern desselben Arbeitsbereichs – alle oder keine, mit Schreibrechten in beiden –, `copy_files` kopiert lesbare Dateien in einen Ordner. {since=0.17.0}
+
 ## Workflows
 
 Für [Workflows](/workflows) gibt es `list_workflows`, `get_workflow`, `get_workflow_catalog`, `list_workflow_runs`, `get_workflow_run` (lesen) und mit einem Schreib-Token `save_workflow_draft` (Graph-JSON in den Entwurf, auch als neue Workflow-Seite – mit Prüfergebnis), `test_workflow` (immer ein Probelauf {since=0.10.0}) und `run_workflow` (nur Workflows mit manuellem Auslöser). **Aktivieren und Freigaben entscheiden gibt es über MCP nicht** – das sind Entscheidungen einer Person über Rechte. Ein Assistent baut also Entwürfe, du prüfst und aktivierst sie in Flowplan.

@@ -162,6 +162,8 @@ export async function guardEncryptedCommand(action: string, b: Record<string, un
   if (action === "pages.bulk" && b.operation === "duplicate") throw new HttpError(409, PLAINTEXT_REFUSED);
   if (action === "space.update" && !b.private) throw new HttpError(409, "Ein verschlüsselter Bereich bleibt privat.");
   if (action === "page.create") {
+    // Folders of encrypted files come later (#1662).
+    if (b.kind === "folder") throw new HttpError(409, "In verschlüsselten Bereichen gibt es noch keine Ordner.");
     if ((b.kind ?? "document") !== "document")
       throw new HttpError(409, "Verschlüsselte Bereiche enthalten nur Dokumente (Datenbanken folgen später).");
     if (b.templateId || b.starterTemplate || b.aiDatabase !== undefined) throw new HttpError(409, PLAINTEXT_REFUSED);

@@ -22,6 +22,11 @@
 // (the default, and no other may be chosen); a group with two or more
 // annotated files is never merged (`blocked: "annotations"`, also refused
 // by files.merge) – a file can still be deleted by hand.
+//
+// Files of a folder (#1658) are the folder's content: none is ever merged
+// away. One file in a folder is the file that stays; a group with two or
+// more of them (or one and an annotated file elsewhere) is `blocked:
+// "folders"`.
 import * as Y from "yjs";
 import { z } from "zod";
 import { all, audit, nowText, one, run, sql, transaction } from "./db";
@@ -56,13 +61,13 @@ export type DuplicateGroup = {
   blockers?: MergeBlocker[];
   // Exact groups only: the files with annotations (ids), and the file that
   // stays by default – the annotated one, else the oldest. With exactly one
-  // annotated file only it may stay.
+  // annotated file only it may stay; the same for a file of a folder.
   annotated?: string[];
   keepId?: string;
   // Two or more files with annotations: never merged. The pages showing
   // them (their own pages and those using them) that this person may read,
   // the others only counted.
-  blocked?: "annotations";
+  blocked?: "annotations" | "folders";
   annotationPages?: { pageId: string; title: string }[];
   annotationPagesHidden?: number;
 };
@@ -133,9 +138,12 @@ export async function duplicateGroups(
     const files = strip(list);
     const blockers = await mergeBlockers(user, workspaceId, files.map((f) => ({ id: f.id, page_id: f.pageId })), uses);
     const marked = files.filter((f) => annotated.has(f.id));
-    const group: DuplicateGroup = { key: hash, files, canMerge: !blockers.length, blockers, keepId: (marked[0] || files[0]).id };
+    // The files that may not go: annotated ones and those of folders.
+    const fixed = files.filter((f) => f.folder || annotated.has(f.id));
+    const group: DuplicateGroup = { key: hash, files, canMerge: !blockers.length, blockers, keepId: (fixed[0] || files[0]).id };
     if (marked.length) group.annotated = marked.map((f) => f.id);
     if (marked.length > 1) Object.assign(group, { canMerge: false, blocked: "annotations" }, await annotationPages(user, marked, uses));
+    else if (fixed.length > 1) Object.assign(group, { canMerge: false, blocked: "folders" });
     exact.push(group);
   }
   const maybe: DuplicateGroup[] = maybeGroups.map(([key, list]) => ({ key, files: strip(list) }));
@@ -323,8 +331,8 @@ export async function mergeFiles(user: Identity, input: Record<string, unknown>)
   const requested = input.keepId === undefined || input.keepId === null ? null : uuid.parse(input.keepId);
   if (requested && !ids.includes(requested)) throw new HttpError(400, "Die Datei, die bleiben soll, gehört nicht zur Gruppe.");
   if (ids.length < 2) throw new HttpError(400, "Zum Zusammenführen braucht es mindestens zwei Dateien.");
-  const files = await all<{ id: string; page_id: string; name: string; sha256: string | null; deleted_at: string | null }>(
-    `SELECT id,page_id,name,sha256,deleted_at FROM files WHERE id IN (${ids.map(() => "?").join(",")})`,
+  const files = await all<{ id: string; page_id: string; name: string; sha256: string | null; deleted_at: string | null; in_folder: number }>(
+    `SELECT id,page_id,name,sha256,deleted_at,in_folder FROM files WHERE id IN (${ids.map(() => "?").join(",")})`,
     ...ids,
   );
   if (files.length !== ids.length || files.some((f) => f.deleted_at)) throw new HttpError(404, "Datei fehlt.");
@@ -355,7 +363,12 @@ export async function mergeFiles(user: Identity, input: Record<string, unknown>)
     const annotated = await annotatedFiles(ids);
     if (annotated.size > 1)
       throw new HttpError(409, "Mehrere dieser Dateien haben Anmerkungen – sie lassen sich nicht zusammenführen, sonst gingen Anmerkungen verloren.");
-    const keepId = requested ?? [...annotated][0] ?? ids[0];
+    // A folder's files stay where they are (#1658).
+    const inFolders = files.filter((f) => f.in_folder).map((f) => f.id);
+    if (new Set([...inFolders, ...annotated]).size > 1 && inFolders.length)
+      throw new HttpError(409, "Dateien in Ordnern bleiben dort – sie lassen sich nicht mit anderen zusammenführen.");
+    const keepId = requested ?? [...annotated][0] ?? inFolders[0] ?? ids[0];
+    if (inFolders.length && keepId !== inFolders[0]) throw new HttpError(409, "Eine dieser Dateien liegt in einem Ordner – nur sie kann bleiben.");
     if (annotated.size && !annotated.has(keepId))
       throw new HttpError(409, "Eine dieser Dateien hat Anmerkungen – nur sie kann bleiben, sonst gingen ihre Anmerkungen verloren.");
     const others = ids.filter((fid) => fid !== keepId);

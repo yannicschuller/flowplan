@@ -333,6 +333,7 @@ async function readPage(user: Identity, args: { pageId: string; offset?: number;
         (page.kind === "document" ? " Do not write a part back as the whole text (update_page mode replace): change one section (section) instead." : ""),
     );
   }
+  if (page.kind === "folder") notes.push("This is a folder: list_folder returns its files with IDs, sizes and dates.");
   if (notes.length) markdown += `\n\n[${notes.join(" ")}]`;
   if (page.kind === "document") {
     const stored = await storedDocument(page.id);
@@ -1439,7 +1440,7 @@ const tools: Tool[] = [
       parentId: id("Parent page ID").optional(),
       parentRowId: id("Record ID: the page goes below this record of the parent database (parentId)").optional(),
       title: z.string().trim().min(1).max(500),
-      kind: z.enum(["document", "database", "whiteboard"]).optional().describe("Default: document"),
+      kind: z.enum(["document", "database", "whiteboard", "folder"]).optional().describe("Default: document. folder: holds files (upload_file, list_folder)"),
       markdown: z.string().max(1_000_000).optional().describe(`Initial content (documents only). ${CODE_FENCES} ${BLOCK_DIRECTIVES}`),
       ...boardSourceFields,
       properties: z

@@ -713,6 +713,117 @@ async function openDrawer(page: Page) {
   await page.locator(".nav-open .sidebar").waitFor();
 }
 
+// A folder (#1658) with two subfolders, a document below it and some files.
+// The files' dates are the day of the run: the scenes show a fixed one.
+async function folderFixture(ctx: SceneContext, title: string) {
+  const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
+  const { samplePdf } = await import("../../tests/helpers/pdf");
+  const id = await ctx.fixture({ kind: "folder", title });
+  const below = async (kind: string, name: string) =>
+    (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: id, kind, title: name })).id as string;
+  const upload = async (pageId: string, name: string, mimeType: string, buffer: Buffer) => {
+    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
+    if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+    return (await response.json()) as { id: string; url: string };
+  };
+  const contracts = await below("folder", "Contracts");
+  await below("folder", "Photos");
+  await below("document", "What belongs here");
+  await upload(contracts, "Lease.pdf", "application/pdf", samplePdf(["Lease"]));
+  const picture = (i: number) => diagramPng(480, 360, DIAGRAM_REGIONS.map((r, k) => ({ ...r, x: (r.x + i * 0.17 + k * 0.03) % 0.75, y: (r.y + i * 0.11) % 0.7 })));
+  const files = [
+    await upload(id, "Floor plan.png", "image/png", picture(1)),
+    await upload(id, "Offer kitchen.pdf", "application/pdf", samplePdf(["Offer for the new kitchen"])),
+    await upload(id, "Costs 2026.csv", "text/csv", Buffer.from("Item,Amount\nPaint,240\nTiles,1180\n")),
+    await upload(id, "Living room before the renovation, seen from the hallway door.png", "image/png", picture(2)),
+    await upload(id, "Measurements.txt", "text/plain", Buffer.from("Hall 3.2 m\n")),
+  ];
+  return { id, contracts, files };
+}
+async function folderDates(page: Page) {
+  await page.locator(".folder-date").first().waitFor({ state: "attached" });
+  await page.locator(".folder-date").evaluateAll((dates) => dates.forEach((d, i) => (d.textContent = `9/${20 - i}/2026`)));
+}
+// How a folder is shown is kept on the device: set before the page opens.
+const folderLook = (page: Page, view: "list" | "tiles") => page.addInitScript((value) => localStorage.setItem("flowplan.folder-look", value), JSON.stringify({ view, sort: "name", dir: "asc" }));
+const folderCovers = ["components/folder-view.tsx", "components/file-thumb.tsx", "components/item-menu.ts", "app/folder.css"];
+const folderScenes: Scene[] = [
+  {
+    id: "folder-list",
+    group: "Pages",
+    title: "Folder as a list",
+    covers: [...folderCovers, "components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Floor plan.png" }).waitFor();
+      await folderDates(page);
+    },
+  },
+  {
+    id: "folder-tiles",
+    group: "Pages",
+    title: "Folder as tiles",
+    covers: folderCovers,
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (tiles)");
+      await folderLook(page, "tiles");
+      await ctx.open(`#page=${id}`);
+      await page.locator(".folder-picture canvas, .folder-picture img").first().waitFor();
+      await folderDates(page);
+    },
+  },
+  {
+    id: "folder-empty",
+    group: "Pages",
+    title: "Empty folder",
+    covers: folderCovers,
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await ctx.fixture({ kind: "folder", title: "Receipts" })}`);
+      await page.getByText("The folder is empty").waitFor();
+    },
+  },
+  {
+    id: "folder-selection",
+    group: "Pages",
+    title: "Folder: several files selected, a file's menu",
+    covers: [...folderCovers, "components/context-menu.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (selected)");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("checkbox", { name: "Select Floor plan.png" }).check({ force: true });
+      await page.getByRole("checkbox", { name: "Select Offer kitchen.pdf" }).check({ force: true });
+      await folderDates(page);
+      await button(page, "Actions for Offer kitchen.pdf").click();
+      await page.getByRole("menuitem", { name: "Move …" }).waitFor();
+    },
+  },
+  {
+    // The target is published and a document shows one of the files: what
+    // the move changes is said before it.
+    id: "folder-move",
+    group: "Dialogs",
+    title: "Move files to another folder",
+    covers: ["components/folder-target-dialog.tsx", "components/move-target-picker.tsx", "app/folder.css"],
+    steps: async (page, ctx) => {
+      const { id, contracts, files } = await folderFixture(ctx, `Renovation (${ctx.variant.id})`);
+      await ctx.fixture({ title: "Plan of the flat", html: `<p>The plan:</p><img src="${files[0].url}" alt="Floor plan">` });
+      await ctx.command({ action: "page.publish", pageId: contracts, enabled: true });
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await button(page, "Actions for Floor plan.png").click();
+      await page.getByRole("menuitem", { name: "Move …" }).click();
+      await waitDialog(page, "Move to a folder");
+      await page.getByLabel("Search folder").fill("Contracts");
+      // This run's own: the other variants have a folder of the same name.
+      await page.getByRole("option").filter({ hasText: `Renovation (${ctx.variant.id})` }).filter({ hasText: "Contracts" }).first().click();
+      await page.locator(".folder-effects").waitFor();
+    },
+  },
+];
+
 // Templates, media, trash, settings …: a row of symbols, on phones
 // behind "More" in the drawer (tests/browser/sidebar-tools.ts). The keyboard
 // shortcuts are not in the phone's sheet (#620): there the quick search
@@ -2257,7 +2368,7 @@ const pages: Scene[] = [
   },
   { id: "graph", group: "Pages", title: "Graph", path: "#graph" },
   { id: "trash", group: "Pages", title: "Trash", path: "#trash" },
-  { id: "media", group: "Pages", title: "Media library", path: "#media" },
+  { id: "media", group: "Pages", title: "Media library", path: "#media", covers: ["components/media-library.tsx", "components/file-thumb.tsx", "components/item-menu.ts"] },
   // A space shown as a library (#329): "New book" asks for a name only.
   {
     id: "library-new-book",
@@ -8051,6 +8162,23 @@ const publicScenes: Scene[] = [
       if (!ctx.phone) await page.getByRole("navigation", { name: "Pages of the publication" }).waitFor();
     },
   },
+  // A published folder: its files read-only, the pages below it as links.
+  ...(["list", "tiles"] as const).map((view): Scene => ({
+    id: `public-folder-${view}`,
+    group: "Public",
+    title: `Published folder as ${view === "list" ? "a list" : "tiles"}`,
+    signedOut: true,
+    fullPage: true,
+    covers: ["components/public-folder.tsx", "components/public-page.tsx", "components/file-thumb.tsx", "app/folder.css"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation documents");
+      await ctx.command({ action: "page.publish", pageId: id, enabled: true, includeChildren: true });
+      const token = (await (await ctx.api.get(`/api/pages/${id}`)).json()).page.public_token as string;
+      await ctx.open(`/share/${token}${view === "tiles" ? "?view=tiles" : ""}`);
+      await page.getByRole("link", { name: "Floor plan.png", exact: true }).waitFor();
+      await folderDates(page);
+    },
+  })),
   {
     id: "public-site-search",
     group: "Public",
@@ -9665,6 +9793,7 @@ const themeScenes: Scene[] = [
 
 export const SCENES: Scene[] = [
   ...pages,
+  ...folderScenes,
   ...editorScenes,
   ...databaseScenes,
   ...whiteboardScenes,

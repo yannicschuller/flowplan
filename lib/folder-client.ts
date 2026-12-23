@@ -1,0 +1,78 @@
+// Folders in the browser (#1658, components/folder-view.tsx): the events
+// between a folder's view, the sidebar's tree and the workspace's upload
+// queue, what a dragged file carries, and how the view is shown (kept on
+// this device). Free of React and the DOM apart from `window` events.
+import type { MoveCheck } from "./folders";
+import type { MoveTarget } from "./move-targets";
+
+// Files on their way into a folder – from its view, in the main frame or the
+// split view: the workspace uploads them with its queue
+// (components/file-page-uploads.tsx).
+export const FOLDER_UPLOAD_EVENT = "flowplan:folder-upload";
+export type FolderUpload = { folderId: string; spaceId: string; files: File[] };
+export const uploadToFolder = (detail: FolderUpload) => window.dispatchEvent(new CustomEvent<FolderUpload>(FOLDER_UPLOAD_EVENT, { detail }));
+
+// The content of these folders changed in this window (an upload, a move):
+// their views load again, without waiting for the live signal.
+export const FOLDER_CHANGED_EVENT = "flowplan:folder-changed";
+export const folderChanged = (...ids: string[]) => window.dispatchEvent(new CustomEvent<string[]>(FOLDER_CHANGED_EVENT, { detail: ids }));
+
+// Files dragged out of a folder's view, onto a folder in it or in the tree.
+export const FOLDER_FILES_TYPE = "application/x-flowplan-files";
+export type DraggedFiles = { fromId: string; files: { id: string; name: string }[] };
+export function draggedFiles(raw: string): DraggedFiles | null {
+  try {
+    const value = JSON.parse(raw) as DraggedFiles;
+    const files = Array.isArray(value?.files) ? value.files.filter((f) => typeof f?.id === "string").map((f) => ({ id: f.id, name: String(f.name ?? "") })) : [];
+    return typeof value?.fromId === "string" && files.length ? { fromId: value.fromId, files } : null;
+  } catch {
+    return null;
+  }
+}
+
+// Whether a move changes something the person should hear about first: who
+// may open the files, or pages that show them. A new number in a name alone
+// does not ask.
+export const moveNeedsAsking = (check: MoveCheck) =>
+  check.public || check.gain !== 0 || check.lose !== 0 || check.keeps.length + check.keepsHidden + check.loses.length + check.losesHidden > 0;
+
+export type FolderLook = { view: "list" | "tiles"; sort: "name" | "date" | "size" | "kind" | "person"; dir: "asc" | "desc" };
+export const FOLDER_LOOK_KEY = "flowplan.folder-look";
+export const DEFAULT_LOOK: FolderLook = { view: "list", sort: "name", dir: "asc" };
+export function parseFolderLook(raw: string | null | undefined): FolderLook {
+  try {
+    const value = JSON.parse(raw || "{}") as Partial<FolderLook> | null;
+    return {
+      view: value?.view === "tiles" ? "tiles" : "list",
+      sort: (["name", "date", "size", "kind", "person"] as const).find((s) => s === value?.sort) ?? "name",
+      dir: value?.dir === "desc" ? "desc" : "asc",
+    };
+  } catch {
+    return DEFAULT_LOOK;
+  }
+}
+
+// The files a click with Shift (or Shift+Space) selects: from the one chosen
+// last to this one, in the order shown.
+export function selectRange(ids: readonly string[], selected: ReadonlySet<string>, last: string | null, to: string): Set<string> {
+  const from = last ? ids.indexOf(last) : -1,
+    end = ids.indexOf(to);
+  if (from < 0 || end < 0) return new Set([...selected, to]);
+  return new Set([...selected, ...ids.slice(Math.min(from, end), Math.max(from, end) + 1)]);
+}
+
+// The folders with the spaces and pages above them (for orientation, not
+// chosen); `fromId`: where the files are now.
+export function folderTargets(options: readonly MoveTarget[], fromId: string | null): MoveTarget[] {
+  const keep: MoveTarget[] = [];
+  let level = -1;
+  for (let i = options.length - 1; i >= 0; i--) {
+    const option = options[i];
+    const folder = option.kind === "folder";
+    // Above something kept: the next option with a lower level.
+    if (!folder && option.level >= level) continue;
+    keep.unshift(folder && option.value !== `page:${fromId}` ? option : { ...option, disabled: true });
+    level = option.level;
+  }
+  return keep;
+}

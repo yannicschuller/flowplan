@@ -1,7 +1,7 @@
 import type { CommentNode } from "./comment-content";
 import type { Locale } from "./i18n";
 export type Role = "owner" | "editor" | "viewer";
-export type PageKind = "document" | "database" | "whiteboard" | "journal" | "dashboard" | "notebook" | "workflow";
+export type PageKind = "document" | "database" | "whiteboard" | "journal" | "dashboard" | "notebook" | "workflow" | "folder";
 export type User = {
   id: string;
   name: string;

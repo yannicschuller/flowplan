@@ -97,7 +97,7 @@ import {
 } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { all, one, run, id, transaction, audit, sql } from "./db";
+import { all, one, run, id, nowText, transaction, audit, sql } from "./db";
 import { SPACE_ORDER } from "./space-order";
 import { requireMember, pageRole, spaceRole, isGuest } from "./permissions";
 import { applyPortableMeta, canManageTaxonomy, importTaxonomy, portableMeta, portableMetaSchema, workspaceProperties, workspaceTags } from "./page-properties-server";
@@ -350,7 +350,7 @@ export const archiveSchema = z.object({
         icon: pageIconSchema,
         cover: coverSchema,
         cover_position: z.number().finite().min(0).max(100).default(50),
-        kind: z.enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"]),
+        kind: z.enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow", "folder"]),
         // Workflow pages (#168): the draft and the activated versions –
         // no runs, no secrets (lib/workflows/archive.ts).
         workflow: workflowArchiveSchema.optional(),
@@ -441,6 +441,9 @@ export const archiveSchema = z.object({
         ink: fileInkSchema.optional(),
         // The names it had before a rename (#1143, lib/file-live-names.ts).
         former_names: z.array(z.string().max(1000)).max(FORMER_NAMES_MAX).optional(),
+        // Lies in the folder page_id (#1658), and since when.
+        in_folder: z.literal(1).optional(),
+        created_at: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/).optional(),
       }),
     )
     .max(MAX_ARCHIVE_FILES),
@@ -816,8 +819,10 @@ async function snapshotFor(user: Identity, wid: string) {
         mime: string;
         size: number;
         former_names: string | null;
+        in_folder: number;
+        created_at: string;
       }>(
-        "SELECT id,page_id,name,mime,size,former_names FROM files WHERE page_id=?",
+        "SELECT id,page_id,name,mime,size,former_names,in_folder,created_at FROM files WHERE page_id=?",
         p.id,
       )).filter((f) => !hiddenFiles.has(f.id)), async (f) => {
         const path = (await uploadSource(f.id));
@@ -839,9 +844,9 @@ async function snapshotFor(user: Identity, wid: string) {
         // Files are streamed into the ZIP; only their checksum is computed here.
         const data: Spooled = { path, size, sha256: fileDigest(path) };
         binaries.set(`files/${f.id}`, data);
-        const { former_names, ...file } = f;
+        const { former_names, in_folder, created_at, ...file } = f;
         const former = formerNames(former_names);
-        return { ...file, size: data.size, sha256: data.sha256, ...(former.length ? { former_names: former } : {}), ...(await exportFileInk(f.id)) };
+        return { ...file, size: data.size, sha256: data.sha256, ...(in_folder ? { in_folder: 1 as const, created_at: created_at.slice(0, 19) } : {}), ...(former.length ? { former_names: former } : {}), ...(await exportFileInk(f.id)) };
       }),
     ),
   };
@@ -1282,7 +1287,7 @@ function validateArchive(input: unknown, files: Map<string, ArchiveEntry>) {
       throw new HttpError(400, "Bereich fehlt im Archiv.");
     if (
       (p.kind === "database") !== !!p.database ||
-      ((p.kind === "document" || p.kind === "journal" || p.kind === "dashboard" || p.kind === "notebook") &&
+      ((p.kind === "document" || p.kind === "journal" || p.kind === "dashboard" || p.kind === "notebook" || p.kind === "folder") &&
         p.html === undefined) ||
       (p.kind === "notebook" && !p.notebook) ||
       (p.kind === "workflow" && !p.workflow) ||
@@ -1807,7 +1812,7 @@ async function importEntries(
         }
         // Database snapshots use JSON payloads; remap their rows separately from current records.
         // Board versions hold only a text summary in archives.
-        for (const snap of p.kind === "whiteboard" || p.kind === "dashboard" || p.kind === "notebook" || p.kind === "workflow" ? [] : p.snapshots) {
+        for (const snap of p.kind === "whiteboard" || p.kind === "dashboard" || p.kind === "notebook" || p.kind === "workflow" || p.kind === "folder" ? [] : p.snapshots) {
           let html = snap.html,
             state: Uint8Array | null = null;
           if (p.kind === "document" || p.kind === "journal") {
@@ -1922,7 +1927,7 @@ async function importEntries(
       }
       for (const f of data.files)
         await run(
-          "INSERT INTO files(id,page_id,name,mime,size,created_by,former_names) VALUES(?,?,?,?,?,?,?)",
+          "INSERT INTO files(id,page_id,name,mime,size,created_by,former_names,in_folder,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
           fileMap.get(f.id)!,
           pageMap.get(f.page_id)!,
           f.name,
@@ -1930,6 +1935,8 @@ async function importEntries(
           f.size,
           user.id,
           f.former_names?.length ? JSON.stringify(f.former_names) : null,
+          f.in_folder && data.pages.find((p) => p.id === f.page_id)?.kind === "folder" ? 1 : 0,
+          f.created_at ?? nowText(),
         );
       for (const f of data.files) await importFileInk(fileMap.get(f.id)!, f.ink, user.id);
       // Notebook recordings once their files are there (lib/notebook-audio.ts).

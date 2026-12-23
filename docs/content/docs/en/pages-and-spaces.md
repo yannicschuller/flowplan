@@ -28,6 +28,7 @@ Sub-pages listed below a page or record: **Settings â†’ Appearance & language â†
 - **Journal**: one page per day, open tasks move along. See [Journal](/journal).
 - **Dashboard**: tiles with metrics, charts, database views, tasks due and notes. See [Dashboards](/dashboards).
 - **Workflow**: a flow of trigger, logic and actions that runs in the background. Guests do not see workflow pages. See [Workflows](/workflows).
+- **Folder**: files and subfolders in the page tree. See [Folders](/folders). {since=0.17.0}
 
 ## Page actions
 

@@ -1,0 +1,337 @@
+/* Folders (#1658): the view of a folder page (components/folder-view.tsx),
+   the same list on a shared or published page (components/public-folder.tsx)
+   and what a move changes (components/folder-target-dialog.tsx). Sized by
+   the folder's own width, so it also fits the split view. */
+.folder-view {
+  container: folder / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  justify-items: start;
+  min-width: 0;
+  padding-bottom: var(--space-6);
+}
+.folder-view > * {
+  justify-self: stretch;
+  min-width: 0;
+}
+.folder-view > .button {
+  justify-self: start;
+}
+/* Files from the computer or another folder over it. */
+.folder-view.is-over {
+  outline: 2px dashed var(--blue);
+  outline-offset: var(--space-2);
+  border-radius: var(--radius-md);
+}
+.folder-toolbar,
+.folder-actions,
+.folder-filters,
+.folder-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.folder-toolbar {
+  gap: var(--space-2) var(--space-3);
+}
+.folder-search {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 280px;
+}
+.folder-filters {
+  margin-left: auto;
+}
+.folder-look > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-sm);
+  min-height: var(--control-sm);
+  padding: 0 var(--space-1);
+}
+.folder-note,
+.folder-total {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.folder-toolbar > .folder-total {
+  margin-right: auto;
+}
+.folder-view .folder-selection {
+  margin: 0;
+}
+.folder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.folder-entry {
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+.folder-entry.is-selected {
+  background: var(--blue-light);
+}
+.folder-entry.is-over {
+  outline: 2px solid var(--blue);
+}
+.folder-file-link,
+.folder-page-link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+  /* A long press opens the file's menu, not the system's. */
+  -webkit-touch-callout: none;
+}
+.folder-picture {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--secondary);
+}
+/* The row is dragged, never the picture alone. */
+.folder-picture > * {
+  pointer-events: none;
+}
+.folder-picture img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.folder-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-base);
+}
+.folder-meta {
+  color: var(--secondary);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+/* The label is only the checkbox's box (labels are columns by default). */
+.folder-select {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+}
+.folder-select input {
+  margin: 0;
+}
+
+/* The list: one line per file, size, date and person in columns. */
+.folder-list.as-list > .folder-entry {
+  display: grid;
+  grid-template-columns: var(--space-6) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.folder-list.as-list > .folder-entry.is-public {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+.as-list .folder-page-link {
+  grid-column: 2;
+}
+.as-list .folder-page .folder-meta {
+  grid-column: 3 / -1;
+}
+.as-list .folder-file-link,
+.as-list .folder-page-link {
+  min-height: 43px;
+}
+.as-list .folder-picture {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-xs);
+}
+.as-list .folder-file .folder-meta,
+.as-list .is-public .folder-meta {
+  display: grid;
+  grid-template-columns: 72px 84px minmax(0, 120px);
+  gap: var(--space-3);
+  align-items: center;
+}
+.as-list .is-public .folder-meta {
+  grid-template-columns: 72px 84px;
+}
+.folder-meta > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.as-list .folder-size {
+  text-align: right;
+}
+
+/* Tiles: the picture above the name. */
+.folder-list.as-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--space-3);
+}
+.as-tiles > .folder-entry {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  align-content: start;
+  gap: 0 var(--space-1);
+  padding: var(--space-1);
+}
+.as-tiles .folder-file-link,
+.as-tiles .folder-page-link {
+  grid-column: 1 / -1;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+.as-tiles .folder-picture {
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.as-tiles .folder-name {
+  font-size: var(--text-md);
+}
+.as-tiles .folder-meta {
+  display: flex;
+  gap: var(--space-2);
+}
+.as-tiles .folder-person {
+  display: none;
+}
+.as-tiles .folder-select {
+  position: absolute;
+  z-index: 1;
+  top: var(--space-2);
+  left: var(--space-2);
+  padding: var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: 0 1px 3px var(--shade-14);
+}
+.as-tiles .is-selected .folder-picture {
+  outline: 2px solid var(--blue);
+}
+/* Only with a mouse the boxes wait until they are needed. */
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .folder-list.as-list > .folder-entry:not(.is-selected):hover {
+    background: var(--hover);
+  }
+  .folder-select {
+    opacity: 0;
+  }
+  .folder-entry:hover .folder-select,
+  .folder-entry:focus-within .folder-select,
+  .folder-entry.is-selected .folder-select,
+  .folder-view:has(.folder-selection) .folder-select {
+    opacity: 1;
+  }
+}
+
+/* The sort and layout links of a shared folder. */
+.folder-links {
+  gap: var(--space-1) var(--space-3);
+  font-size: var(--text-md);
+}
+.folder-links a {
+  color: var(--secondary);
+  text-decoration: none;
+}
+.folder-links a:hover {
+  text-decoration: underline;
+}
+.folder-links a[aria-current] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Narrow (phone, split view): size and date below the name. */
+@container folder (max-width: 620px) {
+  .folder-search {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .folder-filters {
+    margin-left: 0;
+  }
+  .folder-list.as-list > .folder-entry {
+    grid-template-columns: var(--space-6) minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
+    gap: 0 var(--space-2);
+    padding: var(--space-1) 0;
+  }
+  .folder-list.as-list > .folder-entry.is-public {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .as-list .folder-select {
+    grid-row: 1 / 3;
+  }
+  .as-list .folder-more {
+    grid-column: -2;
+    grid-row: 1 / 3;
+  }
+  .as-list .folder-file-link,
+  .as-list .folder-page-link {
+    grid-row: 1;
+    min-height: 32px;
+  }
+  .as-list .folder-file .folder-meta,
+  .as-list .is-public .folder-meta,
+  .as-list .folder-page .folder-meta {
+    display: flex;
+    grid-row: 2;
+    grid-column: 2;
+    /* Below the name, not below the picture. */
+    padding-left: 44px;
+  }
+  .as-list .is-public .folder-meta {
+    grid-column: 1;
+  }
+  .folder-list.as-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (pointer: coarse) {
+  .folder-more {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}
+
+/* What a move changes, below the folders to choose from. */
+.folder-effects-box:not([data-empty]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--secondary);
+}
+.folder-effects {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-md);
+  color: var(--text);
+}

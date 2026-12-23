@@ -93,8 +93,10 @@ export async function reusableFile(
 ): Promise<LinkedFile | null> {
   if (!upload.sha256) return null;
   const candidates = await all<LinkedFile>(
+    // Never a file of a folder (#1658): moved or deleted there, the page that
+    // reused it without knowing would lose it.
     `SELECT f.id,f.page_id,f.name,f.mime,f.size,f.deleted_at FROM files f JOIN pages p ON p.id=f.page_id
-     WHERE f.sha256=? AND f.size=? AND f.deleted_at IS NULL AND p.workspace_id=? AND p.deleted_at IS NULL
+     WHERE f.sha256=? AND f.size=? AND f.in_folder=0 AND f.deleted_at IS NULL AND p.workspace_id=? AND p.deleted_at IS NULL
      ORDER BY CASE WHEN f.page_id=? THEN 0 ELSE 1 END,f.created_at,f.seq LIMIT 20`,
     upload.sha256,
     upload.size,

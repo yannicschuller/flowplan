@@ -1,4 +1,5 @@
 import { expandQueryBlocks } from "./query-block-export";
+import { exportedFiles, sizeText } from "./folder-export";
 import { expandFlowletSnapshots } from "./flowlet-snapshots";
 import { expandPageBlocks } from "./page-blocks-server";
 import { pageFileIds, serverImageLoader } from "./notebook-library";
@@ -115,7 +116,11 @@ export const computedTypes = ["formula", "rollup", "created_at", "updated_at", "
 // cap stays below the content cap, and both below what the ZIP (100 MB,
 // lib/archive.ts) holds once Markdown is compressed.
 const MAX_BYTES = 250 * 1024 * 1024,
-  MAX_TEXT = 200 * 1024 * 1024;
+  MAX_TEXT = 200 * 1024 * 1024,
+  // The files of folders (#1658) hardly compress: they stay well below the
+  // ZIP's 100 MB and leave room for the pages' own attachments, so a large
+  // folder does not fail the export.
+  FOLDER_BYTES = 60 * 1024 * 1024;
 export const MAX_MARKDOWN_EXPORT_RECORDS = MAX_ARCHIVE_ROWS,
   // Every record brings its file and, with the history, its comments and
   // versions; the Git export reads the same ZIP back (lib/git-export.ts).
@@ -890,6 +895,21 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         }
         markdown += "\n";
       }
+    } else if (page.kind === "folder") {
+      // Folders (#1658): their files next to it in a ZIP while they fit, the
+      // others – and without a ZIP all of them – linked in Flowplan.
+      const files = await exportedFiles(page.id);
+      let left = 0;
+      for (const f of files) {
+        const fits = zip && total + f.size <= FOLDER_BYTES;
+        const link = fits ? await ctx.url(`/api/files/${f.id}`) : `${appUrl().replace(/\/$/, "")}/api/files/${f.id}`;
+        if (zip && !fits) left++;
+        markdown += `- ${link ? markdownLink(f.name, link) : markdownText(f.name)} (${sizeText(f.size)})\n`;
+      }
+      if (!files.length) markdown += `*${markdownText(ct("Dieser Ordner ist leer.", "This folder is empty."))}*\n`;
+      if (left)
+        markdown += `\n*${markdownText(ct("Nicht alle Dateien passen in diesen Export. Die übrigen sind in Flowplan verlinkt.", "Not all files fit into this export. The others are linked in Flowplan."))}*\n`;
+      markdown += "\n";
     } else if (page.kind === "workflow") {
       // Workflows (#168): the nodes as a list; in a ZIP the draft as
       // .flowplan-workflow.json next to it (no runs, no secrets).

@@ -6,7 +6,7 @@ keywords: API, REST, Token, Webhook, Idempotenz, n8n, Integration, eingehender C
 
 Mit persönlichen API-Tokens greifen Skripte, n8n oder Home Assistant auf Flowplan zu; Webhooks melden neue Einträge, Formularantworten und Seiten an andere Dienste.
 
-**Mehr zum Thema:** [OpenAPI und SDKs](/openapi) · [E-Mail-Eingang](/inbound-email) · [Chat-Benachrichtigungen](/chat-notifications)
+**Mehr zum Thema:** [OpenAPI und SDKs](/openapi) · [E-Mail-Eingang](/inbound-email) · [Chat-Benachrichtigungen](/chat-notifications) · [Ordner](/folders)
 
 ## API-Tokens
 

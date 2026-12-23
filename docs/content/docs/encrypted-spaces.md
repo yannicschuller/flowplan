@@ -65,6 +65,7 @@ Alles, wofür der Server den Inhalt lesen müsste, ist hier abgeschaltet und wir
 - Freigabelinks, Teilen einzelner Seiten und Veröffentlichung
 - Versionsverlauf, Vorlagen, Duplizieren, Verschieben in andere Bereiche (hinein wie heraus)
 - [Tags und Seiteneigenschaften](/page-tags#tags-und-eigenschaften)
+- [Ordner](/folders) für Dateien {since=0.17.0}
 - Export als PDF, DOCX, EPUB, Markdown vom Server, Git-Export
 - Webhooks erhalten nur die Seiten-ID, MCP-Clients nur Metadaten
 - Untertitel über den Server: In Anrufen kommen sie hier nur von Geräten, die [Sprache selbst erkennen](/call-features#untertitel-vom-eigenen-geraet) {since=0.16.0}

@@ -1456,7 +1456,7 @@ export async function widgetOptions(user: Identity, kind: WidgetKind, query: { p
         // Rows (config `max`) and shown properties of a view (`properties`).
         max: MAX_ITEMS,
         maxProperties: 3,
-        pages: (await readablePages(user, ["document", "database", "journal", "whiteboard", "dashboard", "notebook"])).filter((p) => !p.journal_date).map(listedPage),
+        pages: (await readablePages(user, ["document", "database", "journal", "whiteboard", "dashboard", "notebook", "folder"])).filter((p) => !p.journal_date).map(listedPage),
         database: await databaseDetail(),
       };
     case "counter":

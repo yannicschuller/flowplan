@@ -27,7 +27,7 @@ export function MediaTargetDialog({
   onDone,
 }: {
   mode: MediaTargetMode;
-  file: MediaItem;
+  file: Pick<MediaItem, "id" | "name">;
   workspaceId: string;
   spaces: readonly TargetSpace[];
   pages: readonly TargetPage[];

@@ -27,7 +27,9 @@ export async function pageImages(pageId: string): Promise<PageImage[]> {
       pageId,
       await all<{ id: string; page_id: string; name: string; mime: string; provider: string | null; author: string | null; author_url: string | null; source_url: string | null; title: string | null; license: string | null; license_url: string | null }>(
         // With the files used here from the media library (#947, lib/file-links.ts).
-        "SELECT f.id,f.page_id,f.name,f.mime,c.provider,c.author,c.author_url,c.source_url,c.title,c.license,c.license_url FROM files f LEFT JOIN file_credits c ON c.file_id=f.id WHERE (f.page_id=? OR f.id IN (SELECT file_id FROM file_links WHERE page_id=?)) AND f.deleted_at IS NULL ORDER BY f.created_at DESC,f.seq DESC",
+        // Not the entries of a folder (#1658): its covers only.
+        "SELECT f.id,f.page_id,f.name,f.mime,c.provider,c.author,c.author_url,c.source_url,c.title,c.license,c.license_url FROM files f LEFT JOIN file_credits c ON c.file_id=f.id WHERE (f.page_id=? OR f.id IN (SELECT file_id FROM file_links WHERE page_id=?)) AND f.deleted_at IS NULL AND NOT (f.in_folder=1 AND f.page_id=?) ORDER BY f.created_at DESC,f.seq DESC",
+        pageId,
         pageId,
         pageId,
       ),

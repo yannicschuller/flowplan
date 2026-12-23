@@ -56,6 +56,8 @@ export const FEATURE_MODULES = [
   // default, INSTANCE_OPT_IN_MODULES); this block hides the Mail tab for a
   // person or a workspace, and off for the instance it is off like mailClient.
   "mail",
+  // Folders (#1658, lib/folders.ts): pages that hold files.
+  "folders",
 ] as const;
 export type FeatureModule = (typeof FEATURE_MODULES)[number];
 
@@ -120,6 +122,7 @@ export const PAGE_KIND_MODULE: Partial<Record<PageKind, FeatureModule>> = {
   journal: "journal",
   dashboard: "dashboards",
   workflow: "workflows",
+  folder: "folders",
 };
 // Entries of the "/" menu (components/editor.tsx, by id) – and with them
 // their buttons in the formatting toolbar ("block:" + id).

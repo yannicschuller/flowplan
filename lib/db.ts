@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 217;
+export const SCHEMA_VERSION = 218;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2227,6 +2227,11 @@ function migrate(d: DatabaseSync) {
   // to be entered in a database (lib/appointments/entries.ts). An older
   // version would drop a type's setting for that on saving, hence the number.
   migrateAppointmentSites(d);
+  // Schema 218 – folders (#1658, lib/folders.ts): pages of the kind
+  // "folder" and files.in_folder. An older version knows no such page and
+  // would take the files of a folder, which no text names, for unused,
+  // hence the number.
+  migrateFolders(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4456,6 +4461,19 @@ export function migrateFileCreditLicense(d: DatabaseSync) {
 export function migrateFileFormerNames(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "former_names"))
     d.exec("ALTER TABLE files ADD COLUMN former_names TEXT");
+}
+// Schema 218 – files.in_folder (#1658): 1 for a file that lies in the folder
+// page it belongs to (files.page_id) – what the folder lists; 0 for every
+// other file, also the cover of a folder or an attachment of a comment on
+// it. Every sort order of a folder's list has its index, so a folder with
+// thousands of files is read a window at a time.
+export function migrateFolders(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "in_folder"))
+    d.exec("ALTER TABLE files ADD COLUMN in_folder INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE INDEX IF NOT EXISTS files_folder_name ON files(page_id,lower(name),id) WHERE in_folder=1 AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_folder_date ON files(page_id,created_at,id) WHERE in_folder=1 AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_folder_size ON files(page_id,size,id) WHERE in_folder=1 AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_folder_kind ON files(page_id,mime,lower(name),id) WHERE in_folder=1 AND deleted_at IS NULL;`);
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

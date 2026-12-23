@@ -860,6 +860,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       if (database.kind !== "database") throw new HttpError(400, "Einträge gibt es nur in Datenbanken.");
       return NextResponse.json(await fileFieldOptions(user, database), { headers: { "Cache-Control": "no-store" } });
     }
+    // A folder's files and pages, sorted, filtered and a window at a time
+    // (#1658, lib/folders.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "folder") {
+      const { listFolder } = await import("@/lib/folders");
+      return NextResponse.json(await listFolder(user, z.uuid().parse(path[1]), Object.fromEntries([...url.searchParams].filter(([, value]) => value))), { headers: { "Cache-Control": "no-store" } });
+    }
     // The tasks of a document and the databases they can move to (#420).
     if (path.length === 3 && path[0] === "pages" && path[2] === "tasks-to-database")
       return NextResponse.json(await tasksToDatabasePlan(user, z.uuid().parse(path[1])), { headers: { "Cache-Control": "no-store" } });

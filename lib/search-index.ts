@@ -475,7 +475,7 @@ export async function searchWorkspace(
         ? ("file" as const)
         : key
           ? ("row" as const)
-          : page.kind === "journal" || page.kind === "dashboard" || page.kind === "notebook" || page.kind === "workflow"
+          : page.kind === "journal" || page.kind === "dashboard" || page.kind === "notebook" || page.kind === "workflow" || page.kind === "folder"
             ? ("document" as const)
             : page.kind;
   // Comments switched off for the instance (#794): no hits in them.

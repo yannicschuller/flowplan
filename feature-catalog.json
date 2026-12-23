@@ -779,6 +779,83 @@
       }
     },
     {
+      "id": "folders",
+      "group": "organising",
+      "fixed": false,
+      "icon": "FolderSimple",
+      "requires": [],
+      "label": {
+        "de": "Ordner",
+        "en": "Folders",
+        "fr": "Dossiers",
+        "pl": "Foldery",
+        "pt": "Pastas",
+        "zh": "文件夹",
+        "ru": "Папки",
+        "es": "Carpetas",
+        "hi": "फ़ोल्डर",
+        "zh-Hant": "資料夾"
+      },
+      "description": {
+        "de": "Dateien im Seitenbaum ablegen, sortieren, verschieben und wie jede Seite teilen.",
+        "en": "Keep files in the page tree, sort and move them, and share them like any page.",
+        "fr": "Rangez des fichiers dans l’arborescence des pages, triez-les, déplacez-les et partagez-les comme n’importe quelle page.",
+        "pl": "Przechowuj pliki w drzewie stron, sortuj je, przenoś i udostępniaj jak każdą stronę.",
+        "pt": "Guarda ficheiros na árvore de páginas, ordena-os, move-os e partilha-os como qualquer página.",
+        "zh": "在页面树中存放文件，对其排序和移动，并像任何页面一样共享。",
+        "ru": "Храните файлы в дереве страниц, сортируйте и перемещайте их и делитесь ими, как любой страницей.",
+        "es": "Guarda archivos en el árbol de páginas, ordénalos, muévelos y compártelos como cualquier página.",
+        "hi": "फ़ाइलें पेज ट्री में रखें, उन्हें क्रम में लगाएँ, ले जाएँ और किसी भी पेज की तरह साझा करें।",
+        "zh-Hant": "在頁面樹中存放檔案，對其排序和移動，並像任何頁面一樣分享。"
+      },
+      "content": {
+        "one": {
+          "de": "Ordner",
+          "en": "folder",
+          "fr": "dossier",
+          "pl": "folder",
+          "pt": "pasta",
+          "zh": "文件夹",
+          "ru": "папка",
+          "es": "carpeta",
+          "hi": "फ़ोल्डर",
+          "zh-Hant": "資料夾"
+        },
+        "other": {
+          "de": "Ordner",
+          "en": "folders",
+          "fr": "dossiers",
+          "pl": "foldery",
+          "pt": "pastas",
+          "zh": "文件夹",
+          "ru": "папки",
+          "es": "carpetas",
+          "hi": "फ़ोल्डर",
+          "zh-Hant": "資料夾"
+        }
+      },
+      "media": {
+        "still": "/features/en/folders.webp",
+        "video": "/features/en/folders.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/folders.webp",
+            "video": "/features/de/folders.webm",
+            "stillDark": "/features/de/folders-dark.webp",
+            "videoDark": "/features/de/folders-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/folders.webp",
+            "video": "/features/en/folders.webm",
+            "stillDark": "/features/en/folders-dark.webp",
+            "videoDark": "/features/en/folders-dark.webm"
+          }
+        }
+      }
+    },
+    {
       "id": "journal",
       "group": "organising",
       "fixed": false,
@@ -2743,7 +2820,8 @@
       "answer": "personal",
       "on": [
         "journal",
-        "whiteboards"
+        "whiteboards",
+        "folders"
       ]
     },
     {
@@ -2753,7 +2831,8 @@
         "views",
         "dashboards",
         "forms",
-        "meetings"
+        "meetings",
+        "folders"
       ]
     },
     {
@@ -2762,7 +2841,8 @@
       "on": [
         "flashcards",
         "notebooks",
-        "pdf"
+        "pdf",
+        "folders"
       ]
     },
     {
@@ -2771,7 +2851,8 @@
       "on": [
         "forms",
         "calendar",
-        "publishing"
+        "publishing",
+        "folders"
       ]
     },
     {
@@ -2793,7 +2874,8 @@
       "on": [
         "comments",
         "meetings",
-        "scheduling"
+        "scheduling",
+        "folders"
       ]
     },
     {
@@ -2807,7 +2889,8 @@
         "chat",
         "calls",
         "scheduling",
-        "guestlinks"
+        "guestlinks",
+        "folders"
       ]
     },
     {
@@ -2892,7 +2975,8 @@
       "question": "writing",
       "answer": "pdfs",
       "on": [
-        "pdf"
+        "pdf",
+        "folders"
       ]
     },
     {

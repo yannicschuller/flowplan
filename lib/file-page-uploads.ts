@@ -7,11 +7,13 @@
 // does not stop the next. Kept apart from React (components/
 // file-page-uploads.tsx shows it) so the tests can drive it.
 // Files dropped on a database view (#905) go the same queue as records:
-// a place with `record` (POST /api/upload, purpose "record").
+// a place with `record` (POST /api/upload, purpose "record"). Files for a
+// folder (#1658) too: a place with `folder`, stored as they are (photos do
+// not shrink: a folder keeps the original).
 import { isCancelled, sendWithProgress, type Progress } from "./upload-progress";
 
 export type RecordPlace = { databaseId: string; fileField?: string; createFileField?: boolean };
-export type FilePagePlace = { spaceId: string; parentId: string | null; record?: RecordPlace };
+export type FilePagePlace = { spaceId: string; parentId: string | null; record?: RecordPlace; folder?: string };
 export type CreatedRecord = { pageId: string; rowId: string; fileField: string };
 export type CreatedFilePage = { id: string; title: string; spaceId: string; parentId: string | null };
 export type FilePageUpload = {
@@ -41,6 +43,11 @@ export function filePageForm(file: File, place: FilePagePlace) {
     form.set("file", file);
     return form;
   }
+  if (place.folder) {
+    form.set("pageId", place.folder);
+    form.set("file", file);
+    return form;
+  }
   form.set("purpose", "page");
   form.set("spaceId", place.spaceId);
   if (place.parentId) form.set("parentId", place.parentId);
@@ -54,6 +61,8 @@ export function filePageUploads(options: {
   prepare?: (file: File) => Promise<File>;
   onChange: (items: FilePageUpload[]) => void;
   onCreated?: (page: CreatedFilePage, item: FilePageUpload) => void;
+  // A file arrived in a folder.
+  onStored?: (folderId: string) => void;
   // All files of the queue are through (made, refused or cancelled).
   onIdle?: (items: FilePageUpload[]) => void;
 }) {
@@ -77,7 +86,7 @@ export function filePageUploads(options: {
         files.delete(key);
         patch(key, { state: "uploading", loaded: 0 });
         try {
-          const file = options.prepare ? await options.prepare(original) : original;
+          const file = options.prepare && !next.place.folder ? await options.prepare(original) : original;
           if (items.find((i) => i.key === key)?.state !== "uploading") continue;
           const request = options.send(filePageForm(file, next.place), {
             size: file.size,
@@ -88,6 +97,7 @@ export function filePageUploads(options: {
           const done = { state: "done" as const, loaded: file.size, size: file.size, page: answer.page, record: answer.record };
           patch(key, done);
           if (answer.page) options.onCreated?.(answer.page, items.find((i) => i.key === key)!);
+          else if (next.place.folder) options.onStored?.(next.place.folder);
         } catch (error) {
           if (isCancelled(error) || items.find((i) => i.key === key)?.state === "cancelled") patch(key, { state: "cancelled" });
           else patch(key, { state: "failed", error: (error as Error).message });

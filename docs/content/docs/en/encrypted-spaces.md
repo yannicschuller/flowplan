@@ -65,6 +65,7 @@ Everything that would need the server to read the content is switched off here a
 - Share links, sharing single pages and publishing
 - Version history, templates, duplicating, moving to other spaces (in or out)
 - [Tags and page properties](/page-tags#tags-and-properties)
+- [Folders](/folders) for files {since=0.17.0}
 - Export as PDF, DOCX, EPUB, server-side Markdown, Git export
 - Webhooks only receive the page ID, MCP clients only metadata
 - Captions through the server: in calls they come here only from devices that [recognise speech themselves](/call-features#captions-from-your-own-device) {since=0.16.0}

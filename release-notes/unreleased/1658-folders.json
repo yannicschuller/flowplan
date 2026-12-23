@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Ordner im Seitenbaum: Dateien und Unterordner als Liste oder Kacheln, sortieren, filtern, umbenennen, kopieren und auch durch Ziehen verschieben, wobei Links gleich bleiben; teilen und veröffentlichen wie jede Seite, dazu API und MCP",
+  "en": "Folders in the page tree: files and subfolders as a list or tiles, sort, filter, rename, copy and move them, also by dragging, while links stay the same; share and publish them like any page, with API and MCP",
+  "fr": "Dossiers dans l’arborescence des pages : fichiers et sous-dossiers en liste ou en vignettes, à trier, filtrer, renommer, copier et déplacer, aussi par glisser-déposer, sans changer les liens ; partage et publication comme pour toute page, avec API et MCP",
+  "zh": "页面树中的文件夹：以列表或平铺方式显示文件和子文件夹，可排序、筛选、重命名、复制和移动（也可拖动），链接保持不变；可像任何页面一样共享和发布，并支持 API 和 MCP",
+  "issues": [1658]
+}
