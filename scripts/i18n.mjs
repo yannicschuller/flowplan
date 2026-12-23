@@ -27,6 +27,8 @@ const rel = (file) => relative(root, file).split(sep).join("/");
 const localesDir = join(root, "locales");
 const TRANSLATORS = new Set(["t", "tr", "ct", "pick", "say", "bad"]);
 const CURRIED = new Set(["translate", "tr", "serverT"]);
+// Texts of marketplace packages (German and English only), never shown by the app.
+const PACKAGE_TEXTS = new Set(["lib/marketplace-official-extra/flowlets.ts"]);
 const TABLE_FILES = new Set(["lib/i18n-errors.ts", "lib/i18n-labels.ts", "components/i18n.tsx"]);
 
 function files(dir) {
@@ -62,6 +64,7 @@ function walk(node, visit) {
   }
 }
 for (const file of ["components", "lib", "app"].flatMap((d) => files(join(root, d)))) {
+  if (PACKAGE_TEXTS.has(rel(file))) continue;
   const ast = parse(readFileSync(file, "utf8"), {
     sourceType: "module",
     plugins: ["typescript", ...(file.endsWith(".tsx") ? ["jsx"] : [])],
