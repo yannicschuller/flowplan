@@ -123,12 +123,15 @@ const stats = () => ({ entries: Math.max(1, state.stats.entries || 1000), avgLen
 
 // The entry of a page (key "") or of a record, comment, message or file.
 export async function removeEntry(pageId: string, key: string) {
-  if (sql.name === "sqlite")
+  if (sql.name === "sqlite") {
     // Through the content table (c0 = page_id, c1 = row_id) and its index
     // (lib/db.ts) instead of `WHERE page_id=? AND row_id=?` on the index
-    // itself, which reads every entry.
-    await run("DELETE FROM search_index WHERE rowid IN (SELECT id FROM search_index_content WHERE c0=? AND c1=?)", pageId, key); // sqlite-only
-  else await run("DELETE FROM search_index WHERE page_id=? AND row_id=?", pageId, key);
+    // itself, which reads every entry. A new page or record has no entry
+    // yet: no DELETE then, which would make FTS5 write out the entries
+    // collected so far, for every one of an import.
+    const entries = await all<{ id: number }>("SELECT id FROM search_index_content WHERE c0=? AND c1=?", pageId, key); // sqlite-only
+    for (const entry of entries) await run("DELETE FROM search_index WHERE rowid=?", entry.id); // sqlite-only
+  } else await run("DELETE FROM search_index WHERE page_id=? AND row_id=?", pageId, key);
 }
 export async function addEntry(pageId: string, key: string, title: string, body: string) {
   if (sql.name === "sqlite") await run("INSERT INTO search_index(page_id,row_id,title,body) VALUES(?,?,?,?)", pageId, key, title, body);
