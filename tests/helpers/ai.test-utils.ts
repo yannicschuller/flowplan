@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createServer } from "node:http";
 import { tcpAddress } from "./tcp-address";
 
-export type ChatRequest = { model: string; system: string; messages: { role: string; content: string }[]; prompt: string };
+export type ChatRequest = { model: string; system: string; messages: { role: string; content: string; images?: string[] }[]; prompt: string };
 export type OllamaMock = {
   base: string;
   chats: ChatRequest[];
@@ -32,7 +32,7 @@ export async function startOllamaMock(): Promise<OllamaMock> {
     req.on("end", () => {
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
       if (req.url === "/api/chat") {
-        const messages = z.array(z.looseObject({ role: z.string(), content: z.string() })).parse((body.messages || []));
+        const messages = z.array(z.looseObject({ role: z.string(), content: z.string(), images: z.array(z.string()).optional() })).parse((body.messages || []));
         const request: ChatRequest = {
           model: body.model,
           system: messages.find((m) => m.role === "system")?.content || "",

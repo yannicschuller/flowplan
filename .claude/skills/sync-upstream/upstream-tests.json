@@ -1,6 +1,6 @@
 {
   "$comment": "Written by upstream-tests.mjs. `files`: the git blob of every upstream file under tests/, in the fork's layout and under its fork path (move.mjs with modules.json and renames.json, redirect-imports.mjs), at `reviewed` (--write after each upstream merge). `accepted`: for each file the fork changes (its reason in rewrites.json), the upstream and fork blobs that reason was checked against (--accept). tests/upstream-tests.test.ts fails on any other difference.",
-  "reviewed": "ee1381b1704c8ae13bc10267aa3417e97b51370e",
+  "reviewed": "cd3c8e4b73670fa428c83b7905991b3e5db2ab41",
   "files": {
     "tests/about.test.ts": "3b4e9ab1b5cd209cab621d5ba9c434a230f89e90",
     "tests/accent-literals.test.ts": "045c397a4153cdb95b996be9757b410fdb7eb239",
@@ -32,7 +32,7 @@
     "tests/ai-database.test.ts": "c9e5b2c314775fa56a02f07d0c15bcfb7c189ab7",
     "tests/ai-delimiting.test.ts": "18951c0abf195d4b3388c34a6fc4bc0de6d2b75f",
     "tests/ai-device-status.test.ts": "db9dfcdb93b1d9fdf1d51a0d1acf60a40a0a1323",
-    "tests/ai-device.test.ts": "0c66cb7804994644b5a005b9729896888375507c",
+    "tests/ai-device.test.ts": "7f5de0fda9686b78e209ebff43369df911e6bf7d",
     "tests/ai-digest.test.ts": "d8ec81a9341020a0da4987a5b97b24ae5aa1c979",
     "tests/ai-feature-suggest.test.ts": "e8194e335b73bd83b2b8b0722d54bf2a526eab8b",
     "tests/ai-fetch-models.test.ts": "83d8fb689842d9f4e762c6e03ea9803414593310",
@@ -44,9 +44,10 @@
     "tests/ai-links.test.ts": "946c71ff95e62e073846fd71efc53ce5cc3ca0a4",
     "tests/ai-markdown.test.ts": "e696bcc0265e428b11eef648fd51f5d0e53f2391",
     "tests/ai-model-choice.test.ts": "5d8b4617b511c56adfcf98fd4e9175cec933f4e1",
-    "tests/ai-model-policy.test.ts": "f7f9a9d9323f2dc6315db54be41aed5ed6795364",
-    "tests/ai-off.test.ts": "5430febc7bcbd9d8be5ec15bf3aa9dee3c6f1455",
+    "tests/ai-model-policy.test.ts": "959ef0824fd02546d9f523564b649dab10e9c650",
+    "tests/ai-off.test.ts": "8382177bb2bf75b03cea103b37526424dc627912",
     "tests/ai-page-context.test.ts": "1e1cdc84c7e73a4928a3728197eb54cafa95a92e",
+    "tests/ai-picture.test.ts": "d1713f08a8b2901ee4e5e2359686ad5956bddc0e",
     "tests/ai-plan.test.ts": "80637155d8764661a5785d083e71138febca1601",
     "tests/ai-providers.test.ts": "5f560fbf81c035bfa41cd0ea010561c005f22e77",
     "tests/ai-quota.test.ts": "1a754506b92e89936190140f096c049dc388fb6f",
@@ -135,6 +136,7 @@
     "tests/browser/ai-page-links.spec.ts": "f6ca66a94ed3bc8abcb6a78a11cf0a2c6d390d1d",
     "tests/browser/ai-page-list-links.spec.ts": "47246c9197d029f14bc229484d6d81d515a9f4f0",
     "tests/browser/ai-page-suggest.spec.ts": "1b8ac00dfd3d7c40e117939ac5e0f2c0b041ee0e",
+    "tests/browser/ai-pictures.spec.ts": "f708dc05a7b10790e8aa5fde5fdcb81ae0284fed",
     "tests/browser/ai-quota.spec.ts": "7344213c017096cdeb5b05a9a4a84e35719d1fc6",
     "tests/browser/ai-results.spec.ts": "fc06ba21cfee179b96d682499cfb95fe24fda671",
     "tests/browser/ai-title-suggest.spec.ts": "27c258371aa4145ba12fb0d456873c3aef967914",
@@ -877,7 +879,7 @@
     "tests/browser/whiteboard-pins.spec.ts": "6ed626021db3c62a8e4fd060a0877cebc99e5dbd",
     "tests/browser/whiteboard-racks.spec.ts": "bdc93a33ce96be36ba8043197873be433bd59843",
     "tests/browser/whiteboard-relation-graph.spec.ts": "67063c659ea55c6eefb4874a267f45387007b655",
-    "tests/browser/whiteboard-snapping.spec.ts": "669ea5b4090304aa449450e11482de0b17bec2de",
+    "tests/browser/whiteboard-snapping.spec.ts": "45bb5756125d69b469633fbdfff9ab14b432f02c",
     "tests/browser/whiteboard-sticky-heading.spec.ts": "a7fdbc4d2e37707ad9da78d8d55a7f66f5d4f17f",
     "tests/browser/whiteboard-style-bar.spec.ts": "716016606dd6efe13c6dd460bfaa66f1c7761a8c",
     "tests/browser/whiteboard-text-fit.spec.ts": "7835f9a75ddeaa05052696301a67fb9cb51cdd84",
@@ -1310,7 +1312,7 @@
     "tests/helpers/affine-large-run.ts": "e338140be9ad42942c6fe561aadf4c15e40a797d",
     "tests/helpers/affine-sample.ts": "206c4758ca4a94e4da71954637a63a229daacf31",
     "tests/helpers/affine.fixture.ts": "425ef241fd99b3caf435c8778fb0f95a53e3ec90",
-    "tests/helpers/ai.test-utils.ts": "c029ff7520f78a23c47e805a9ace328c813fc122",
+    "tests/helpers/ai.test-utils.ts": "b58241941f43a6710cba8968055258f3b5189bf0",
     "tests/helpers/anki.fixture.ts": "ee73f8a6fe498dc2764958b0731a1de7d3b00224",
     "tests/helpers/backend.ts": "a66cd595cd37e5fccb34789d14908094f9d7178f",
     "tests/helpers/cleanup.mjs": "c0199ad2d2765b346681ce920c2108ad8674e247",
@@ -2150,7 +2152,7 @@
     "tests/whiteboard-title-card.test.ts": "61d6c372da04045e31d52786a8bacb4ab084916e",
     "tests/whiteboard-tools.test.ts": "f140d1f4d9d16e0ecfefd85ab56af424f0e9257a",
     "tests/whiteboard-vote-limit.test.ts": "5b4399c435a38bdf00f26579b9bb4ae282b152e2",
-    "tests/whiteboard.test.ts": "434e0b5c7d1537c36cfcd706b25da473399161d4",
+    "tests/whiteboard.test.ts": "74d27507a1ecc3ee00c867ab86d298ee95ca30fc",
     "tests/widget-context-1033.test.ts": "fe8d2106af81ff50081105c89b7d2ac7defb762b",
     "tests/widget-push.test.ts": "bf374f0c7697484b0bbb47aa228036d033c5a32b",
     "tests/wip-limits.test.ts": "a53574915626c62a98eee6e6bc9b5ae8fe941255",
@@ -2309,8 +2311,8 @@
       "fork": "ca09c7c67c8c4146b2e64c3a52d85dd3a3a7a514"
     },
     "tests/ai-device.test.ts": {
-      "upstream": "0c66cb7804994644b5a005b9729896888375507c",
-      "fork": "bea4584376ac43fe5929b90df851bcfb7fd5363f"
+      "upstream": "7f5de0fda9686b78e209ebff43369df911e6bf7d",
+      "fork": "a88dc3477dbbfb551315017d1e825d0f740485f3"
     },
     "tests/ai-digest.test.ts": {
       "upstream": "d8ec81a9341020a0da4987a5b97b24ae5aa1c979",
@@ -2357,16 +2359,20 @@
       "fork": "5e9dd7254746f25ad8d2011220036e1daf4468a2"
     },
     "tests/ai-model-policy.test.ts": {
-      "upstream": "f7f9a9d9323f2dc6315db54be41aed5ed6795364",
-      "fork": "ae7d9339207b8d89616ec7803dde682814856b15"
+      "upstream": "959ef0824fd02546d9f523564b649dab10e9c650",
+      "fork": "0b4bbedfbf5f3fc6bf1c30d1b63ee2a43c09ff6c"
     },
     "tests/ai-off.test.ts": {
-      "upstream": "5430febc7bcbd9d8be5ec15bf3aa9dee3c6f1455",
-      "fork": "2fd1350101f81f4f2e91b48f6efcb65333f67e0c"
+      "upstream": "8382177bb2bf75b03cea103b37526424dc627912",
+      "fork": "be0e2b189e61e06c87eed2da9e79573cb621917a"
     },
     "tests/ai-page-context.test.ts": {
       "upstream": "1e1cdc84c7e73a4928a3728197eb54cafa95a92e",
       "fork": "b3243bf7d800f8f3a06fe05c79140624f0490ad5"
+    },
+    "tests/ai-picture.test.ts": {
+      "upstream": "d1713f08a8b2901ee4e5e2359686ad5956bddc0e",
+      "fork": "70fe2f2f62de0e3872122a0f0cdfabfca7d243b5"
     },
     "tests/ai-plan.test.ts": {
       "upstream": "80637155d8764661a5785d083e71138febca1601",
@@ -2663,6 +2669,10 @@
     "tests/browser/ai-page-suggest.spec.ts": {
       "upstream": "1b8ac00dfd3d7c40e117939ac5e0f2c0b041ee0e",
       "fork": "516857386515610881d984f366e6c2ee3274d4e9"
+    },
+    "tests/browser/ai-pictures.spec.ts": {
+      "upstream": "f708dc05a7b10790e8aa5fde5fdcb81ae0284fed",
+      "fork": "d405cc0bcefc686535e8aeb8948c3d5f154ca05b"
     },
     "tests/browser/ai-quota.spec.ts": {
       "upstream": "7344213c017096cdeb5b05a9a4a84e35719d1fc6",
@@ -5573,8 +5583,8 @@
       "fork": "db5fd4234f3fcf92b3433dff12fb1711238aee23"
     },
     "tests/browser/whiteboard-snapping.spec.ts": {
-      "upstream": "669ea5b4090304aa449450e11482de0b17bec2de",
-      "fork": "14a9e1b29d0e9d34556ccfa1d6a2672c3c32f518"
+      "upstream": "45bb5756125d69b469633fbdfff9ab14b432f02c",
+      "fork": "170543a2542a3f9f3877c7b684cd107ee3590cf6"
     },
     "tests/browser/whiteboard-sticky-heading.spec.ts": {
       "upstream": "a7fdbc4d2e37707ad9da78d8d55a7f66f5d4f17f",
@@ -6789,8 +6799,8 @@
       "fork": "4965c214e4af02a5fd2446daec64f6ca49025f48"
     },
     "tests/helpers/ai.test-utils.ts": {
-      "upstream": "c029ff7520f78a23c47e805a9ace328c813fc122",
-      "fork": "0a444db46455c6a2dca0b225d3c51031a91185e9"
+      "upstream": "b58241941f43a6710cba8968055258f3b5189bf0",
+      "fork": "2fb0ecbc6840f6a9ebb7c5ab2ae2f2dba6b6ade7"
     },
     "tests/helpers/anki.fixture.ts": {
       "upstream": "ee73f8a6fe498dc2764958b0731a1de7d3b00224",
@@ -9689,8 +9699,8 @@
       "fork": "8e85878a6eccb3d411599074ea737d861ec48d4d"
     },
     "tests/whiteboard.test.ts": {
-      "upstream": "434e0b5c7d1537c36cfcd706b25da473399161d4",
-      "fork": "7f241413bf97f140da4143d443462133a7d2ee0e"
+      "upstream": "74d27507a1ecc3ee00c867ab86d298ee95ca30fc",
+      "fork": "7dc66f0353a02e100a746bcee725f85c7df06465"
     },
     "tests/widget-context-1033.test.ts": {
       "upstream": "fe8d2106af81ff50081105c89b7d2ac7defb762b",

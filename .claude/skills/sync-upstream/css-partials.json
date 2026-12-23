@@ -659,8 +659,6 @@
   {"from":"app/globals.css","selector":".text-menu-note","to":["modules/documents/ui/text-menu.tsx"],"properties":["padding","font-size"]},
   {"from":"app/globals.css","selector":".row-title-tools","to":["modules/screens/ui/database-view.tsx"],"properties":["display","gap"]},
   {"from":"app/globals.css","selector":".ink-laser-dot","to":["modules/notebooks/ui/ink/ink-layer.tsx"],"properties":["fill"]},
-  {"from":"app/globals.css","selector":".ink-ai-convert-preview","to":["modules/notebooks/ui/ink/ai-convert.tsx"],"properties":["display","max-width","max-height","margin","background","object-fit"]},
-  {"from":"app/globals.css","selector":".ink-ai-convert-label","to":["modules/notebooks/ui/ink/ai-convert.tsx"],"properties":["display","margin-bottom","font-weight"]},
   {"from":"app/globals.css","selector":".ink-text-handle","to":["modules/notebooks/ui/ink/ink-layer.tsx"],"properties":["position","place-items","touch-action"]},
   {"from":"app/globals.css","selector":".ink-text-input","to":["modules/notebooks/ui/ink/ink-layer.tsx"],"properties":["position","display","min-width","min-height","margin","padding","font-family","line-height","resize","overflow","field-sizing","user-select"]},
   {"from":"app/globals.css","selector":".ink-group","to":["modules/notebooks/ui/ink/ink-toolbar.tsx"],"properties":["display","flex-shrink","align-items"]},

@@ -5903,6 +5903,13 @@
       "names": [
         "blobBase64"
       ]
+    },
+    {
+      "from": "modules/whiteboards/ui/ai-panel.tsx",
+      "to": "modules/whiteboards/ui/board-ai-control.ts",
+      "names": [
+        "BoardAiControl"
+      ]
     }
   ],
   "packages": [

@@ -3,9 +3,9 @@
 // AI is broken into lines that fit and, where needed, into several items one
 // below the other. Smaller type when it would not fit the sheet otherwise.
 import type { Box } from "./geometry";
-import { INK_LIMITS, inkId, type InkText } from "@/modules/shared/ink/model";
+import { INK_LIMITS, LINE_HEIGHT, inkId, type InkText } from "@/modules/shared/ink/model";
 import { besideBox } from "./selection";
-import { lineHeightOf, textWidth } from "./text-style";
+import { textWidth } from "./text-style";
 
 type Look = Pick<InkText, "color" | "size" | "font" | "rec">;
 const MIN_SIZE = 7;
@@ -36,7 +36,7 @@ export function answerTextItems(text: string, look: Look, box: Box, sheet: { wid
   let step = 0;
   for (;;) {
     const style = { ...look, size };
-    step = size * lineHeightOf(style as InkText);
+    step = size * LINE_HEIGHT.default;
     const right = sheet.width - (box.x + box.w) - 12 - MARGIN;
     const room = beside && right >= sheet.width * 0.3 ? right : Math.max(sheet.width * 0.3, sheet.width - box.x - MARGIN);
     lines = wrapInkText(text, room, style);

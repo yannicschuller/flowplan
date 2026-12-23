@@ -14,7 +14,7 @@ import { NEW_TEXT_FIT } from "@/modules/whiteboards/whiteboard-text-fit";
 import { AiPictureDialog } from "@/modules/editor-kit/ui/ai-picture";
 import { fitPicture } from "@/modules/editor-kit/ui/ai-picture-image";
 import { useT } from "@/modules/i18n/ui/i18n";
-import type { BoardAiControl } from "./ai-panel";
+import type { BoardAiControl } from "./board-ai-control";
 import { boardSvgSource, rasterize } from "./board-export";
 import { diagramError, insertDiagram } from "./diagram-panels";
 

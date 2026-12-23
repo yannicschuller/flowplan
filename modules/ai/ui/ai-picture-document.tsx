@@ -26,8 +26,8 @@ export default function DocumentPictureDialog({ editor, pageId, rowId, pos, onCl
   const insert = (answer: PictureAnswer, mode: PictureMode) => {
     if (editor.isDestroyed || !editor.isEditable) return t("Das Dokument kann nicht bearbeitet werden.", "The document cannot be edited.");
     const at = nodeTargetPosition(editor.state, target, opened);
-    const current = typeof at === "number" ? editor.state.doc.nodeAt(at) : null;
-    if (typeof at !== "number" || current?.type.name !== "image" || current.attrs.src !== src)
+    const current = at === undefined ? null : editor.state.doc.nodeAt(at);
+    if (at === undefined || current?.type.name !== "image" || current.attrs.src !== src)
       return t("Das Bild wurde inzwischen geändert. Bitte erneut öffnen.", "The image was changed in the meantime. Please open it again.");
     const { schema } = editor;
     const blocks =

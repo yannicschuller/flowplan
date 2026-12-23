@@ -483,9 +483,9 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     text: true,
     run: (answer) => {
       if (doc.isDestroyed || !doc.isEditable) return t("Das Dokument kann nicht bearbeitet werden.", "The document cannot be edited.");
-      const at = typeof getPos === "function" ? getPos() : undefined;
+      const at = isFunction(getPos) ? getPos() : undefined;
       const blocks = answer.kind === "diagram" ? diagramBlock(doc.schema, answer.source) : plainTextBlocks(doc.schema, answer.text);
-      const tr = typeof at === "number" && doc.state.doc.nodeAt(at)?.type.name === "drawBlock" ? insertBelowNode(doc.state, at, blocks, false) : null;
+      const tr = isNumber(at) && doc.state.doc.nodeAt(at)?.type.name === "drawBlock" ? insertBelowNode(doc.state, at, blocks, false) : null;
       if (!tr) return t("Das Ergebnis konnte hier nicht eingefügt werden. Kopiere es stattdessen.", "The result could not be inserted here. Copy it instead.");
       beginUndoStep(doc.state);
       doc.view.dispatch(tr);

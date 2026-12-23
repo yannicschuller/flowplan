@@ -2,9 +2,12 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import * as Y from "yjs";
+import { z } from "zod";
+import type { JsonMembers } from "../../modules/shared/json-value";
+import { createdResult } from "../helpers/created-result";
+import { tcpAddress } from "../helpers/tcp-address";
 import { keepInstanceAi } from "./instance-ai";
 
 keepInstanceAi();
@@ -18,23 +21,27 @@ keepInstanceAi();
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.AI_PICTURE_SCREENSHOTS || "";
-test.setTimeout(180_000);
 
 type Asked = { system: string; prompt: string; image: string };
+type Mock = { base: string; asked: Asked[]; answer: (asked: Asked) => string; close: () => Promise<void> };
+const parts = z.array(z.object({ text: z.string().optional(), image_url: z.object({ url: z.string() }).optional() }));
+const chat = z.object({ messages: z.array(z.object({ role: z.string(), content: z.union([z.string().transform((text) => [{ text }]), parts]) })) });
 async function startMock() {
-  const mock = { base: "", asked: [] as Asked[], answer: (() => "ok") as (asked: Asked) => string, close: async () => {} };
+  const mock: Mock = { base: "", asked: [], answer: () => "ok", close: async () => {} };
   const server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (c) => chunks.push(c));
     req.on("end", () => {
-      if (!req.url?.endsWith("/chat/completions")) return void res.writeHead(404).end();
-      type Part = { type: string; text?: string; image_url?: { url: string } };
-      const messages = (JSON.parse(Buffer.concat(chunks).toString("utf8")).messages || []) as { role: string; content: string | Part[] }[];
-      const parts = messages.filter((m) => m.role === "user").flatMap((m) => (typeof m.content === "string" ? [{ type: "text", text: m.content }] : m.content)) as Part[];
+      if (!req.url?.endsWith("/chat/completions")) {
+        res.writeHead(404).end();
+        return;
+      }
+      const { messages } = chat.parse(JSON.parse(Buffer.concat(chunks).toString("utf8")));
+      const said = (role: string): z.infer<typeof parts> => messages.filter((m) => m.role === role).flatMap((m) => m.content);
       const asked = {
-        system: String(messages.find((m) => m.role === "system")?.content || ""),
-        prompt: parts.map((p) => p.text || "").join(""),
-        image: parts.find((p) => p.image_url)?.image_url?.url || "",
+        system: said("system").map((p) => p.text || "").join(""),
+        prompt: said("user").map((p) => p.text || "").join(""),
+        image: said("user").find((p) => p.image_url)?.image_url?.url || "",
       };
       mock.asked.push(asked);
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -43,7 +50,7 @@ async function startMock() {
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", () => resolve()));
-  mock.base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  mock.base = `http://127.0.0.1:${tcpAddress(server.address()).port}/v1`;
   mock.close = () => new Promise((resolve) => server.close(() => resolve()));
   return mock;
 }
@@ -56,7 +63,8 @@ async function setup(browser: Browser, base: string, mobile: boolean) {
     token = randomBytes(32).toString("hex");
   const context = await browser.newContext({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1360, height: 900 },
-    ...(mobile ? { isMobile: true, hasTouch: true } : {}),
+    isMobile: mobile,
+    hasTouch: mobile,
     locale: "de-DE",
     extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" },
   });
@@ -69,14 +77,14 @@ async function setup(browser: Browser, base: string, mobile: boolean) {
   db.close();
   await context.clearCookies();
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post(`${origin}/api/command`, { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "admin.ai", settings: { enabled: true, provider: { kind: "openai", baseUrl: base, model: "mock-model", embeddingModel: "" } } });
   const create = async (kind: string, title: string) =>
-    (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${randomUUID().slice(0, 8)}`, kind })).id as string;
+    createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `${title} ${randomUUID().slice(0, 8)}`, kind })).id;
   return { context, page, command, create };
 }
 const shoot = async (page: Page, name: string) => {
@@ -93,7 +101,7 @@ test("an image of a document: its text, then a diagram that is first broken", as
     const pageId = await create("document", "Tafelbild");
     const { diagramPng } = await import("../helpers/png");
     const upload = await page.request.post(`${origin}/api/upload`, { headers: { origin }, multipart: { pageId, file: { name: "tafel.png", mimeType: "image/png", buffer: diagramPng() } } });
-    const src = (await upload.json()).url as string;
+    const src = z.object({ url: z.string() }).parse(await upload.json()).url;
     const { htmlState } = await import("../../modules/document-model/document-server");
     const { generation } = await (await page.request.get(`${origin}/api/pages/${pageId}`)).json();
     await command({ action: "document.sync", pageId, generation, update: Buffer.from(htmlState(`<p>Vorher.</p><img src="${src}" alt="Tafel"><p>Danach.</p>`)).toString("base64") });
@@ -224,8 +232,8 @@ test("a whiteboard selection: only what is selected goes along; a diagram become
     const doc = new Y.Doc();
     Y.applyUpdate(doc, Buffer.from(whiteboard.state, "base64"));
     const before = Y.encodeStateVector(doc);
-    const add = (values: Record<string, unknown>) => {
-      const m = new Y.Map<unknown>();
+    const add = (values: JsonMembers) => {
+      const m = new Y.Map<JsonMembers[string]>();
       for (const [key, value] of Object.entries(values)) m.set(key, value);
       doc.getMap("items").set(randomUUID(), m);
     };

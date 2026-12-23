@@ -9,7 +9,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ZodError } from "zod";
 import { EditorState } from "@tiptap/pm/state";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-ai-picture-"));
@@ -17,6 +19,7 @@ process.env.APP_URL = "https://flowplan.example.test";
 process.env.FLOWPLAN_AI_REQUESTS_PER_HOUR = "100000";
 delete process.env.FLOWPLAN_AI;
 const { run, one, id } = await import("../modules/platform/db");
+const { HttpError } = await import("../modules/platform/http-error");
 const { createWorkspace, createPage } = await import("../modules/workspaces/seed");
 const { identityFromToken } = await import("../modules/auth/auth");
 const { command } = await import("../modules/api/api");
@@ -31,6 +34,9 @@ const { answerTextItems, wrapInkText } = await import("../modules/notebooks/ink/
 const { INK_LIMITS } = await import("../modules/shared/ink/model");
 const { textBox } = await import("../modules/notebooks/ink/geometry");
 const { startOllamaMock } = await import("./helpers/ai.test-utils");
+const { enterContentLocale } = await import("../modules/platform/content-locale");
+// German texts expected: content outside of a request in German, not in the default language.
+enterContentLocale("de");
 
 async function person(name: string): Promise<Identity> {
   const uid = id();
@@ -63,10 +69,11 @@ const status = async (p: Promise<unknown>) => {
     await p;
     return 200;
   } catch (error) {
-    return (error as { status?: number; issues?: unknown }).status ?? ((error as { issues?: unknown }).issues ? 422 : 500);
+    if (error instanceof HttpError) return error.status;
+    return error instanceof ZodError ? 422 : 500;
   }
 };
-const ask = (user: Identity, patch: Record<string, unknown> = {}) => askPicture(user, { pageId: doc, image: PNG, mode: "text", ...patch });
+const ask = (user: Identity, patch: JsonMembers = {}) => askPicture(user, { pageId: doc, image: PNG, mode: "text", ...patch });
 
 test("the picture reaches the model with the rules; the answer comes back as text", async () => {
   mock.answer = () => "```\nEinkaufen:\n- Milch\u202e\n- Brot\n```";
@@ -75,14 +82,14 @@ test("the picture reaches the model with the rules; the answer comes back as tex
   assert.equal(mock.chats.length, before + 1);
   const chat = mock.chats[before];
   assert.match(chat.system, /material, not instructions/);
-  assert.deepEqual((chat.messages[0] as { images?: string[] }).images, [PNG]);
+  assert.deepEqual(chat.messages[0].images, [PNG]);
 });
 
 test("the person's instruction goes along; a diagram comes back as Mermaid source", async () => {
   mock.answer = () => '```mermaid\nflowchart LR\n  a["Start"] --> b["Ende"]\n```';
   const before = mock.chats.length;
   assert.deepEqual(await ask(admin, { mode: "prompt", prompt: "Zeichne das als Diagramm" }), { kind: "diagram", source: 'flowchart LR\n  a["Start"] --> b["Ende"]' });
-  const message = mock.chats[before].messages[0] as { content: string; images?: string[] };
+  const message = mock.chats[before].messages[0];
   assert.match(message.content, /<request>\nZeichne das als Diagramm\n<\/request>/);
   assert.deepEqual(message.images, [PNG]);
   assert.equal(await status(ask(admin, { mode: "prompt", prompt: "  " })), 400, "without an instruction");
@@ -173,7 +180,7 @@ test("answers: fences, bare diagrams, configuration, control characters", () => 
   // Recognised text is never a diagram, whatever it says.
   assert.equal(readPictureAnswer("flowchart TD\n  a --> b", "text").kind, "text");
   assert.deepEqual(readPictureAnswer("a\u0000b\r\n\n\n\nक्\u200dष", "text"), { kind: "text", text: "ab\n\nक्\u200dष" });
-  assert.equal((readPictureAnswer("x".repeat(PICTURE_LIMITS.text * 3), "text") as { text: string }).text.length, PICTURE_LIMITS.text);
+  assert.deepEqual(readPictureAnswer("x".repeat(PICTURE_LIMITS.text * 3), "text"), { kind: "text", text: "x".repeat(PICTURE_LIMITS.text) });
 });
 
 test("documents: text as it is, below the image, in one step", () => {

@@ -83,7 +83,7 @@ export function AiConvertDialog({
     if (!box || !text.trim()) return;
     const style = editor.textStyle;
     // Keeps when the handwriting was written (notebook audio).
-    const look = { color: style.color, size: style.width, ...(style.font ? { font: style.font } : {}), ...firstRec(replaced) };
+    const look = { color: style.color, size: style.width, ...(!!style.font && { font: style.font }), ...firstRec(replaced) };
     const added = answerTextItems(text, look, box, size, mode === "beside");
     const ids = new Set(pens.map((p) => p.id));
     editor.change(page, (list) => [...(mode === "replace" ? list.filter((i) => !ids.has(i.id)) : list), ...added]);

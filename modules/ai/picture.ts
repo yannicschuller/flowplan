@@ -127,7 +127,7 @@ export function readPictureAnswer(raw: string, mode: PictureMode): PictureAnswer
   return { kind: "text", text: (block ? block[1] : answer).replace(/[ \t]+$/gm, "").replace(/\n{3,}/g, "\n\n").slice(0, PICTURE_LIMITS.text).trim() };
 }
 
-export async function askPicture(user: Identity, raw: unknown, signal?: AbortSignal): Promise<PictureAnswer> {
+export async function askPicture(user: Identity, raw: Parameters<typeof input.parse>[0], signal?: AbortSignal): Promise<PictureAnswer> {
   const b = input.parse(raw);
   if (b.mode === "prompt" && !b.prompt) throw new HttpError(400, ct("Beschreibe kurz, was die KI mit dem Bild tun soll.", "Describe briefly what the AI should do with the picture."));
   const page = b.rowId ? (await requireRow(user, b.pageId, b.rowId, true)).page : await requirePage(user, b.pageId, true);

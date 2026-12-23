@@ -18,8 +18,7 @@ import { z } from "zod";
 import { errorMessage } from "@/modules/platform/error-message";
 import type { Row } from "@/modules/shared/record-types";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import type * as Y from "yjs";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { ArrowSquareOut, Database, FileText, Info, Sparkle, Stop, TreeStructure, UsersFour, Warning } from "@phosphor-icons/react";
 import { aiLocale } from "@/modules/i18n/i18n";
 import { aiPageReadable, aiUsable } from "@/modules/ui/ai-usable";
@@ -42,34 +41,12 @@ import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { showToast, showUndo } from "@/modules/ui/ui/toast";
 import { Modal, PageIcon, api, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
-import type { BoardApi } from "./board-context";
+import type { BoardAiControl } from "./board-ai-control";
 
 // Loaded when opened.
 const BoardPictureDialog = dynamic(() => import("./ai-picture"), { ssr: false });
 
 type Rect = { x: number; y: number; w: number; h: number };
-export type BoardAiControl = {
-  pageId: string;
-  editable: boolean;
-  selection: Set<string>;
-  read: () => WhiteboardItem[];
-  itemsMap: Y.Map<Y.Map<unknown>>;
-  change: (fn: () => void) => void;
-  addItem: (item: Omit<WhiteboardItem, "id" | "z"> & { z?: number }) => string;
-  setProps: (id: string, props: Partial<WhiteboardItem>) => void;
-  undo: Y.UndoManager;
-  visibleRect: () => Rect;
-  center: () => { x: number; y: number };
-  setSelection: (ids: Set<string>) => void;
-  fit: (list: WhiteboardItem[]) => void;
-  // Saves pending board changes (the server reads the stored board).
-  flush: () => Promise<void>;
-  onOpenPage: (pageId: string) => void;
-  // For a picture of the selection (#1536, ./ai-picture.tsx).
-  svg: () => SVGSVGElement | null;
-  lightCopy: <T>(copy: () => T) => T;
-  board: () => BoardApi;
-};
 type BoardAction = { key: string; label: string; title: string; icon: ReactNode; run: () => void };
 type View = "menu" | "cluster" | "summary" | "generate" | "records";
 type Running = { text: string; abort: AbortController };

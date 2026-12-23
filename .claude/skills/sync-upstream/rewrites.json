@@ -1027,7 +1027,7 @@
       "to": [
         "tests/ai-device.test.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type bridge replies and failures, retain malformed availability answers and count server calls and outgoing requests for encrypted summaries without replacing fetch. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type bridge replies and failures, retain malformed availability answers and count server calls and outgoing requests for encrypted summaries without replacing fetch. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Upstream's lines for pictures (#1536) are in."
     },
     {
       "from": "tests/app-devices.test.ts",
@@ -42002,7 +42002,7 @@
       "to": [
         "tests/whiteboard.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the optional cursor. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Type inserted board items, guard the original and restored generations and validate the raw sync response without replacing its presence data."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Use a guarded spread to include the optional cursor. Validate the string id returned by successful page.duplicate commands with createdResult before reading it. Type inserted board items, guard the original and restored generations and validate the raw sync response without replacing its presence data. The boxes of the free-spot test (#1536) are complete WhiteboardItem objects (type \"shape\", z 0) instead of a double cast."
     },
     {
       "from": "tests/widget-context-1033.test.ts",
@@ -44525,7 +44525,7 @@
       "to": [
         "tests/browser/whiteboard-snapping.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Upstream's changed lines of cd3c8e4b are in."
     },
     {
       "from": "tests/browser/whiteboard-text-fit.spec.ts",
@@ -64674,7 +64674,7 @@
       "to": [
         "modules/notebooks/ui/ink/ai-convert.tsx"
       ],
-      "note": "Cancel pending PNG rendering through useAbortableTask, revoke preview URL and abort recognition on close, validate error messages and pass async click handlers directly. AiConvertDialog defines box directly and leaves optional caching to the React Compiler."
+      "note": "The dialog itself is the shared AiPictureDialog (modules/editor-kit/ui/ai-picture.tsx, #1536), which cancels the PNG rendering and the request on close. AiConvertDialog defines box directly, leaves optional caching to the React Compiler and includes the optional font with a guarded spread."
     },
     {
       "from": "modules/notebooks/ui/ink/color-picker.tsx",
@@ -76014,7 +76014,7 @@
       "to": [
         "tests/ai-model-policy.test.ts"
       ],
-      "note": "The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Type model and quota patches, surface failures before model contact and compare the raw quota rule returned by the save command."
+      "note": "The AI helpers are imported from their owning files. Fork layout (modules.json): the import follows a file that moved to another module: modules/admin/metrics → modules/platform/metrics. Type model and quota patches, surface failures before model contact and compare the raw quota rule returned by the save command. Upstream's lines for pictures (#1536) are in."
     },
     {
       "from": "tests/calendar-sync-caldav.test.ts",
@@ -76208,7 +76208,7 @@
       "to": [
         "tests/helpers/ai.test-utils.ts"
       ],
-      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object."
+      "note": "Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Upstream's lines for pictures (#1536) are in; ChatRequest declares the optional images of a message and the request parser keeps them."
     },
     {
       "from": "tests/ai-feature-suggest.test.ts",
@@ -93619,7 +93619,7 @@
       "to": [
         "tests/ai-off.test.ts"
       ],
-      "note": "The fork's UI lives in modules/, so the AI entry-point scan reads files(\"modules\") instead of components/. The fork's UI lives in modules/: the entry-point scan reads files(\"modules\"), uiAi is checked in use-shell-preferences.ts (the split shell); strict lint: a full AiStatus object, OPENED_BY as a Map. Strict lint: the device availability and the feature module boots are typed DeviceAvailability and Partial<FeatureModulesBoot> instead of `as never`. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+      "note": "The fork's UI lives in modules/, so the AI entry-point scan reads files(\"modules\") instead of components/. The fork's UI lives in modules/: the entry-point scan reads files(\"modules\"), uiAi is checked in use-shell-preferences.ts (the split shell); strict lint: a full AiStatus object, OPENED_BY as a Map. Strict lint: the device availability and the feature module boots are typed DeviceAvailability and Partial<FeatureModulesBoot> instead of `as never`. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Upstream's lines for pictures (#1536) are in."
     },
     {
       "from": "tests/corners-pref.test.ts",
@@ -98482,6 +98482,96 @@
         "app/flowlets.css"
       ],
       "note": "A Flowlet's caption wraps, its buttons stay on one line and sit at the end: five of them were squeezed on phones."
+    },
+    {
+      "from": "modules/editor-kit/ui/ai-picture.tsx",
+      "names": [
+        "AiPictureDialog"
+      ],
+      "to": [
+        "modules/editor-kit/ui/ai-picture.tsx"
+      ],
+      "note": "Sync cd3c8e4b (#1536), K-Note look: the modes, then the instruction (named by aria-label, no visible label), then the picture in .ai-picture-stage; the paragraph that explained the configured AI is gone, the provider footer says it. While it runs, .ai-picture-status and Cancel sit in the action row; an answer has Back and Copy in .ai-picture-tools and the insert buttons in .ai-picture-inserts. The picture and the diagram preview load through useAbortableTask, a ref callback owns the picture's object URL, closing the dialog aborts the question."
+    },
+    {
+      "from": "modules/ai/ui/ai-picture-document.tsx",
+      "names": [
+        "DocumentPictureDialog"
+      ],
+      "to": [
+        "modules/ai/ui/ai-picture-document.tsx"
+      ],
+      "note": "Sync cd3c8e4b: the image's position is compared with undefined instead of checked with typeof."
+    },
+    {
+      "from": "modules/ai/picture.ts",
+      "names": [
+        "askPicture"
+      ],
+      "to": [
+        "modules/ai/picture.ts"
+      ],
+      "note": "Sync cd3c8e4b: the untrusted request is typed as the parser's input instead of unknown; it is parsed as upstream does."
+    },
+    {
+      "from": "modules/notebooks/ink/answer-text.ts",
+      "names": [
+        "answerTextItems"
+      ],
+      "to": [
+        "modules/notebooks/ink/answer-text.ts"
+      ],
+      "note": "Sync cd3c8e4b: the line step is size * LINE_HEIGHT.default (the added text never sets a line height) instead of lineHeightOf with a cast."
+    },
+    {
+      "from": "app/globals.css",
+      "selectors": [
+        ".ai-picture-body",
+        ".ai-picture-body p",
+        ".ai-picture-preview",
+        ".ai-picture-preview.is-diagram",
+        ".ai-picture-field",
+        ".ai-picture-field textarea",
+        ".ai-picture-field textarea.is-source",
+        ".ai-picture-error",
+        ".ai-picture-error > svg",
+        ".ai-picture-error > span",
+        ".ai-picture-error small",
+        ".ai-picture .modal-actions",
+        "@media (max-width: 600px) › .ai-picture-actions > .button"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync cd3c8e4b (#1536), K-Note look: the rules of the picture dialog are the fork's. .ai-picture-preview is .ai-picture-stage > img, .ai-picture-actions is .ai-picture-tools and .ai-picture-inserts, the error has no coloured panel, .ai-picture-status is the fork's own."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "aiPicture",
+        "withBootstrap",
+        "editorScenes"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "Sync cd3c8e4b: aiPicture reads the upload with zod and shares picturesOn (AI as if switched on) with the fork's scenes ai-picture-notebook, ai-picture-notebook-answer and ai-picture-whiteboard; withBootstrap takes what to wait for, for pages that are no document; ai-picture-answer covers the shared dialog only."
+    },
+    {
+      "from": "tests/ai-picture.test.ts",
+      "names": [],
+      "to": [
+        "tests/ai-picture.test.ts"
+      ],
+      "note": "Sync cd3c8e4b: errors are checked with instanceof HttpError and ZodError, answers are typed JsonMembers instead of cast, the content locale is German because the assertions name German texts; the length check of a long answer compares the whole result, the other assertions are upstream's."
+    },
+    {
+      "from": "tests/browser/ai-pictures.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/ai-pictures.spec.ts"
+      ],
+      "note": "Sync cd3c8e4b: the mock AI reads its request with zod and its port with tcpAddress, created pages are read with createdResult; no test.setTimeout, isMobile and hasTouch are set on every context. Locators and assertions are upstream's."
     }
   ]
 }

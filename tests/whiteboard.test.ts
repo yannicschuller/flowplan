@@ -200,7 +200,7 @@ test("whiteboards are copied, archived and restored with their items", async () 
 
 test("100 % keeps the middle of the canvas, or goes to the nearest element (#1544)", () => {
   const size = { width: 1000, height: 600 };
-  const box = (id: string, x: number, y: number) => ({ id, type: "rect", x, y, w: 200, h: 100 }) as unknown as WhiteboardItem;
+  const box = (id: string, x: number, y: number): WhiteboardItem => ({ id, type: "shape", x, y, w: 200, h: 100, z: 0 });
   // Zoomed out to 25 %, the middle of the canvas is (2000, 1200).
   const out = { x: 0, y: 0, zoom: 0.25 };
   assert.deepEqual(actualSizeView(out, size, [box("a", 1900, 1150)]), { x: 1500, y: 900, zoom: 1 });

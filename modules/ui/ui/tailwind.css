@@ -2271,9 +2271,9 @@
 @source inline("m-[0_0_theme(--spacing-fixed-16)] m-[0_0_theme(--spacing-fixed-18)] m-[0_0_theme(--spacing-fixed-20)]");
 @source inline("m-[0_0_theme(--spacing-fixed-22)] m-[0_0_theme(--spacing-fixed-28)] m-[0_0_theme(--spacing-fixed-4)]");
 @source inline("m-[0_0_theme(--spacing-fixed-4)_theme(--spacing-fixed-2)] m-[0_0_theme(--spacing-fixed-6)]");
-@source inline("m-[0_0_theme(--spacing-fixed-8)] m-[0_auto_theme(--spacing-fixed-12)]");
-@source inline("m-[0_auto_theme(--spacing-fixed-16)] m-[0_calc(-1*theme(--spacing-fixed-12))]");
-@source inline("m-[0_calc(-1*theme(--spacing-fixed-6))] m-[0_theme(--spacing-fixed-10)]");
+@source inline("m-[0_0_theme(--spacing-fixed-8)] m-[0_auto_theme(--spacing-fixed-16)]");
+@source inline("m-[0_calc(-1*theme(--spacing-fixed-12))] m-[0_calc(-1*theme(--spacing-fixed-6))]");
+@source inline("m-[0_theme(--spacing-fixed-10)]");
 @source inline("m-[0_theme(--spacing-fixed-10)_theme(--spacing-fixed-6)_theme(--spacing-fixed-7)]");
 @source inline("m-[0_theme(--spacing-fixed-2)] m-[0_theme(--spacing-fixed-2)_0_0] m-[0_theme(--spacing-fixed-3)]");
 @source inline("m-[0_theme(--spacing-fixed-4)] m-[0_theme(--spacing-fixed-4)_0_0] m-[10vh_auto_0]");
