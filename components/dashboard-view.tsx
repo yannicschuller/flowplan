@@ -35,6 +35,7 @@ import { tileTypes, tileSizes, type Tile, type TileSize, type TileType } from "@
 import type { DashboardSources } from "@/lib/dashboard";
 import type { DatabaseData } from "./database-view";
 import type { Field, Page, Role, Row, User, View } from "@/lib/types";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false });
 const FlowletHost = dynamic(() => loadView(() => import("./flowlet-host").then((m) => ({ default: m.FlowletHost }))), { ssr: false });
@@ -477,7 +478,7 @@ function TileBody({
           <ul className="dashboard-list">
             {(data.pages || []).map((page) => (
               <li key={page.id}>
-                <PageIcon name={page.icon} size={16} />
+                <PageIcon name={shownPageIcon(page.icon, page.kind)} size={16} />
                 <a href={`/#page=${page.id}`}>{page.title || t("Ohne Titel", "Untitled")}</a>
                 <small className="dashboard-muted">{shortDate(page.updated_at)}</small>
               </li>

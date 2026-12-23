@@ -12,6 +12,7 @@ import { EmptyState } from "./ui-kit";
 import { TagChip } from "./page-properties";
 import { pageLocationHash } from "@/lib/page-location";
 import { LOCALE_TAG } from "@/lib/locale-tag";
+import { shownPageIcon } from "@/lib/page-link-icons";
 import type { PageTag } from "@/lib/page-properties";
 import type { CollectionInfo, CollectionItem } from "@/lib/collections";
 import type { Bootstrap } from "@/lib/types";
@@ -279,7 +280,7 @@ export function CollectionView({
                   onOpen(i.pageId);
                 }}
               >
-                {i.type === "record" ? i.icon ? <PageIcon name={i.icon} /> : <Rows size={18} aria-hidden /> : <PageIcon name={i.type === "database" ? "table" : i.icon} />}
+                {i.type === "record" ? i.icon ? <PageIcon name={i.icon} /> : <Rows size={18} aria-hidden /> : <PageIcon name={shownPageIcon(i.icon, i.type)} />}
                 <strong>
                   {i.title || t("Ohne Titel", "Untitled")}
                   <small>

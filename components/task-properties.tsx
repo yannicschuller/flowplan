@@ -15,6 +15,7 @@ import { choiceChipClass } from "@/lib/option-colors";
 import { formatFieldDate, formatFieldNumber, formatTimestamp, isTimestampType } from "@/lib/field-format";
 import { pageLocationHash } from "@/lib/page-location";
 import type { TaskPropertiesOfDatabase, TaskPropertyField, TaskPropertyValue } from "@/lib/my-task-properties";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 // A value as words (the chip's title and for screen readers).
 function valueText(f: TaskPropertyField, v: TaskPropertyValue, untitled: string): string {
@@ -153,7 +154,7 @@ export function TaskPropertiesPicker({
         return (
           <fieldset key={d.databaseId} className="my-tasks-props-db" disabled={busy}>
             <legend>
-              <PageIcon name={d.icon} size={14} />
+              <PageIcon name={shownPageIcon(d.icon, "database")} size={14} />
               <span>{title}</span>
             </legend>
             {d.fields.length ? (

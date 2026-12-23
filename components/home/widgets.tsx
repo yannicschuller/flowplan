@@ -380,7 +380,7 @@ function RecentWidget({ widget, config }: Props<"recent">) {
         <div className="visited-list">
           {shown.map(({ page: p, at }) => (
             <button key={p.id} type="button" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
-              <PageIcon name={p.icon} size={16} />
+              <PageIcon name={shownPageIcon(p.icon, p.kind)} size={16} />
               <span>{p.title || t("Ohne Titel", "Untitled")}</span>
               <small>{when(at)}</small>
             </button>
@@ -414,7 +414,7 @@ function RecentCard({ page: p, index, note }: { page: Page; index: number; note:
         )}
       </div>
       <div className="recent-card-title">
-        <PageIcon name={p.icon} />
+        <PageIcon name={shownPageIcon(p.icon, p.kind)} />
         <strong>{p.title || t("Ohne Titel", "Untitled")}</strong>
       </div>
       <small>{note}</small>
@@ -523,7 +523,7 @@ function PagesWidget({ widget, config }: Props<"pages">) {
       {top.map((p) => (
         <button key={p.id} type="button" className="home-page-row" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
           <span className="page-row-icon">
-            <PageIcon name={p.icon} size={20} />
+            <PageIcon name={shownPageIcon(p.icon, p.kind)} size={20} />
           </span>
           <strong>{p.title || t("Ohne Titel", "Untitled")}</strong>
           <span>{kindLabel(p.kind, t)}</span>
@@ -548,7 +548,7 @@ function FavoritesWidget({ widget, config }: Props<"favorites">) {
         {pages.slice(0, config.max).map((p) => (
           <li key={p.id}>
             <button type="button" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
-              <PageIcon name={p.icon} size={16} />
+              <PageIcon name={shownPageIcon(p.icon, p.kind)} size={16} />
               <span>{p.title || t("Ohne Titel", "Untitled")}</span>
             </button>
           </li>
@@ -1486,8 +1486,8 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
     );
   const page = env.pages.find((p) => p.id === data.id);
   const title = config.title || page?.title || data.title || t("Ohne Titel", "Untitled");
-  const icon = page?.icon || data.icon || "file";
-  const items = (data.items || []) as { id: string; title: string; icon?: string; url: string; values?: string[] }[];
+  const icon = shownPageIcon(page?.icon || data.icon, page?.kind || data.kind);
+  const items = (data.items || []) as { id: string; kind?: string; title: string; icon?: string; url: string; values?: string[] }[];
   return (
     <>
       <div className="section-heading home-widget-head">
@@ -1507,7 +1507,7 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
               {items.map((item) => (
                 <li key={item.id}>
                   <button type="button" onClick={() => open(item.url)}>
-                    <PageIcon name={item.icon || "file"} size={16} />
+                    <PageIcon name={shownPageIcon(item.icon, item.kind)} size={16} />
                     <span>{item.title}</span>
                     {item.values && item.values.filter(Boolean).length > 0 && <small>{item.values.filter(Boolean).join(" · ")}</small>}
                   </button>

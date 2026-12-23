@@ -38,6 +38,7 @@ import { showToast, showUndo } from "../toast";
 import { Modal, PageIcon, api } from "../ui";
 import { Select } from "../select";
 import type { BoardApi } from "./board-context";
+import { shownPageIcon } from "@/lib/page-link-icons";
 
 // Loaded when opened.
 const BoardPictureDialog = dynamic(() => import("./ai-picture"), { ssr: false });
@@ -768,7 +769,7 @@ function RecordsForm({
           shown.map((x) => (
             <label key={x.id} className="transfer-target" data-active={target === x.id}>
               <input type="radio" name="wb-records-target" checked={target === x.id} disabled={busy} onChange={() => setTarget(x.id)} />
-              <PageIcon name={x.icon} size={16} />
+              <PageIcon name={shownPageIcon(x.icon, "database")} size={16} />
               <span>{x.title || t("Ohne Titel", "Untitled")}</span>
             </label>
           ))
