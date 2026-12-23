@@ -285,6 +285,11 @@
   padding: var(--space-4) 22px;
   border-top: 1px solid var(--border);
 }
+/* The longest provider's name breaks on a narrow phone. */
+.booking-connect .button {
+  max-width: 100%;
+  white-space: normal;
+}
 /* Its event was changed in the calendar: a question to the member. */
 .booking-question {
   flex: 1 1 100%;
