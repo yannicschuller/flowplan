@@ -122,11 +122,13 @@ The list of target databases is grouped by space. When a title exists twice, the
 
 {since=0.16.0} To link a missing record, type its title and choose **Create “Example Foundation” in Customers** at the bottom (or press Enter when nothing matches). It is linked at once; your record stays open. Not in forms, offline, or without create rights there.
 
-Relations appear as links in the record. The database search also finds records by the names of linked records, and relation filters offer these names directly.
+{since=0.17.0} **Filter** below the search narrows the list by the target database's properties until you close the picker; all conditions must match. Linked records that don't match stay below. Not in forms or offline.
+
+Relations appear as links in the record. The database search and relation filters know the linked records by name.
 
 In both directions, every link and unlink also changes the record on the other side. This needs edit rights on the linked record and its counterpart property. {since=0.11.5}
 
-Linked records show their icon, in the cell and in the picker. Clicking a linked record opens it in a window over the current table; **Close** returns to it. **Open in database** switches to the record's own database.
+Linked records show their icon. Clicking one opens it in a window over the current table. **Open in database** switches to the record's own database.
 
 ## Rollups
 
@@ -142,11 +144,11 @@ Earliest and latest date over **Created at** or **Edited at** give an instant in
 
 ## AI properties
 
-When [AI](/ai) is switched on, a property can take its value from an instruction to the AI – such as a summary or a category from other properties. Everything about it under [AI in databases](/ai-actions#ai-in-databases).
+When [AI](/ai) is switched on, a property can take its value from an instruction to the AI – such as a summary or a category from other properties. See [AI in databases](/ai-actions#ai-in-databases).
 
 ## Formulas
 
-Choose the type **Formula** in the property dialog. The editor offers 58 functions with search, categories, signatures and examples, suggestions while you type and a live preview on a record of your choice.
+Choose the type **Formula** in the property dialog. The editor offers 58 functions with search, categories, signatures and examples, suggestions while you type and a live preview on a record.
 
 ```
 round(prop("Effort") * prop("Hourly rate"), 2)

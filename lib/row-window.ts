@@ -72,7 +72,9 @@ export type RowWindow = {
 // window waited for them (now 12 ms without).
 export type RowSummaries = { total: number; summaries: Record<string, ColumnSummary | null>; cursor: string };
 
-async function readable(user: Identity, pageId: string) {
+// A database this person may open, with the properties they see (also
+// lib/relation-matching.ts).
+export async function readableDatabase(user: Identity, pageId: string) {
   const page = await requirePage(user, pageId);
   if (page.kind !== "database") throw new HttpError(400, "Keine Datenbank.");
   await requireUnlocked(user, page);
@@ -101,7 +103,7 @@ const summarised = (view: View, field: Field) => {
 };
 
 export async function windowRows(user: Identity, pageId: string, request: WindowRequest): Promise<RowWindow | RowSummaries | { ids: { id: string; version: number }[]; total: number; cursor: string }> {
-  const { page, role, stored, fields } = await readable(user, pageId);
+  const { page, role, stored, fields } = await readableDatabase(user, pageId);
   // Read before the records: a change after it comes again with the next window.
   const cursor = await rowsCursor(user, page, role);
   const slim = (rows: Row[]) => rows.map((r) => slimRow(r as Row & Record<string, unknown>, role));
@@ -170,7 +172,7 @@ async function viewSummaries(
 // The ids of the records a view shows, in its order, filtered and searched
 // on the server (the server-side PDF of a view, #1205, lib/export-content.ts).
 export async function viewRowIds(user: Identity, pageId: string, viewId: string, query = ""): Promise<string[]> {
-  const { page, role, stored, fields } = await readable(user, pageId);
+  const { page, role, stored, fields } = await readableDatabase(user, pageId);
   const view = viewOf(stored.views, viewId);
   const names = await labels(user, page, stored.settings?.sprints);
   const found = await queryDatabaseRows(user, page, fields, view, { query: query.slice(0, 200), role, labels: { members: names.members, sprints: names.sprints }, stored: true });
@@ -189,7 +191,7 @@ async function storedRows(pageId: string, ids: string[]) {
 // its order, as the browser shows them – only visible properties count),
 // in chunks: the header, then the records CSV_CHUNK at a time.
 export async function windowCsv(user: Identity, pageId: string, request: { view?: string; query?: string; searchIn?: string; columns?: string[]; content?: boolean }) {
-  const { page, role, stored, fields } = await readable(user, pageId);
+  const { page, role, stored, fields } = await readableDatabase(user, pageId);
   const view = viewOf(stored.views, request.view);
   const query = (request.query || "").slice(0, 200);
   const names = await labels(user, page, stored.settings?.sprints);
