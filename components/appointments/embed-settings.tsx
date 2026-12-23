@@ -64,7 +64,7 @@ export function EmbedSettings({ data, workspaceId, team, onSaved }: { data: Data
             <input id={`${id}-site`} required maxLength={300} inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://www.example.com" aria-invalid={wrong} aria-describedby={wrong ? `${id}-wrong` : undefined} value={text} onChange={(e) => { setText(e.target.value); setWrong(false); }} />
             {wrong && (
               <small id={`${id}-wrong`} role="alert" className="booking-error">
-                {t("Nur die Adresse der Website, mit https:// und ohne Pfad. Mit und ohne www sind zwei Websites.", "Only the website's address, with https:// and without a path. With and without www are two websites.")}
+                {t("Nur die Adresse der Website, mit https:// und ohne Pfad. Mit und ohne www sind zwei Websites.", "Only the website’s address, with https:// and without a path. With and without www are two websites.")}
               </small>
             )}
           </div>
@@ -115,7 +115,7 @@ function EmbedDialog({ data, onClose }: { data: Data; onClose: () => void }) {
           <option value="dark">{t("Dunkel", "Dark")}</option>
         </Select>
       </SettingRow>
-      <SwitchRow label={t("Ohne eigenen Hintergrund", "Without its own background")} description={t("Der Hintergrund deiner Website scheint durch. Wähle dazu helle oder dunkle Farben passend zu ihr.", "Your website's background shows through. Choose light or dark colours to match it.")} checked={clear} onChange={setClear} />
+      <SwitchRow label={t("Ohne eigenen Hintergrund", "Without its own background")} description={t("Der Hintergrund deiner Website scheint durch. Wähle dazu helle oder dunkle Farben passend zu ihr.", "Your website’s background shows through. Choose light or dark colours to match it.")} checked={clear} onChange={setClear} />
       <SettingRow id={`${id}-height`} label={t("Höhe", "Height")} description={t("Was nicht hineinpasst, lässt sich im Rahmen scrollen.", "What does not fit can be scrolled inside the frame.")}>
         <NumberField id={`${id}-height`} label={t("Höhe", "Height")} unit="px" min={EMBED_HEIGHT.min} max={EMBED_HEIGHT.max} required value={height} onChange={(n) => n !== null && setHeight(n)} />
       </SettingRow>

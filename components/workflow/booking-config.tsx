@@ -46,7 +46,7 @@ export function BookingConfig({ ctx, onChange }: { ctx: FormContext; onChange: (
             : t("Gemeint ist die Seite der Person, die den Workflow aktiviert. Er sieht nur ihre Buchungen.", "This is the page of the person who activates the workflow. It only sees their bookings.")}
         </small>
       </Labeled>
-      {res && !team && !own && <p className="muted small">{t("Du hast hier noch keine Buchungsseite. Du richtest sie in den Einstellungen unter „Buchungsseite“ ein.", "You do not have a booking page here yet. You set it up in the settings under “Booking page”.")}</p>}
+      {res && !team && !own && <p className="muted small">{t("Du hast hier noch keine Buchungsseite. Du richtest sie in den Einstellungen unter „Terminbuchung“ ein.", "You do not have a booking page here yet. You set it up in the settings under “Appointments”.")}</p>}
       {!!page && page.types.length + lost.length > 0 && (
         <fieldset className="wf-checks">
           <legend>{t("Nur diese Terminarten (leer: alle)", "Only these appointment types (empty: all)")}</legend>
