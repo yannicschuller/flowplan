@@ -579,6 +579,17 @@
   align-items: center;
   margin-left: auto;
 }
+/* "Tastatur ausblenden" (components/hide-keyboard-button.tsx) floats at the
+   right above the keyboard, right on the send button: the row ends before
+   it while it shows, and the tools scroll sideways where they do not fit. */
+html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-bar {
+  padding-right: calc(var(--control-touch) + var(--space-3));
+}
+html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-tools {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 .chat-composer-files {
   list-style: none;
   display: flex;
