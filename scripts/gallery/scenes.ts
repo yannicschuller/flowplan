@@ -7130,6 +7130,8 @@ const appUnlockScenes: Scene[] = [
     title: "Account: watches and quick actions",
     covers: ["components/watch-devices.tsx", "components/settings/user/account.tsx"],
     steps: async (page, ctx) => {
+      // Asked for in the iPhone app only (#1580).
+      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.0" })`);
       await page.route("**/api/watch/devices", (route) =>
         route.fulfill({
           json: { watches: [{ id: "w1", name: "Anna's Apple Watch", model: "Apple Watch Series 11", platform: "watchos", appVersion: "1.5.0", createdAt: Date.UTC(2026, 10, 2, 9, 30), lastUsedAt: Date.UTC(2026, 10, 20, 18, 5), approvals: true }] },
