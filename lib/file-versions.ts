@@ -365,6 +365,10 @@ export type FileVersion = {
 export type FileVersions = {
   id: string;
   name: string;
+  mime: string;
+  version: number;
+  // Not while the page is locked: the list is there, changes wait.
+  canChange: boolean;
   // The current one first, then the earlier ones, newest first.
   versions: FileVersion[];
   // Other pages that show the file (their readers see a new version too).
@@ -390,6 +394,9 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
   return {
     id: file.id,
     name: file.name,
+    mime: file.mime,
+    version: Number(file.version),
+    canChange: !blocked,
     versions: [
       {
         id: null,

@@ -452,6 +452,26 @@ test("the archive holds the current content, readable after a new version", asyn
   assert.equal(readFileSync(join(uploads, own), "utf8"), "zweite Fassung");
 });
 
+test("MCP and the API's file names: a new version, the list, restoring; a mark that changes with the content", async () => {
+  const { fileTools } = await import("../lib/mcp-files");
+  const { fileNamesFor } = await import("../lib/file-live-names-server");
+  const tool = async (as: Identity, name: string, args: object) => (await fileTools.find((t) => t.name === name)!.run(as, args as never)) as Record<string, unknown> & { versions: { id: string; url: string }[] };
+  const folder = await page("MCP");
+  const file = await upload(owner, folder, "a.txt", "eins");
+  assert.deepEqual((await fileNamesFor(viewer, [file.id])).files, []);
+  const next = await tool(owner, "upload_file_version", { fileId: file.id, content: Buffer.from("zwei").toString("base64") });
+  assert.deepEqual([next.id, next.version, next.name], [file.id, 2, "a.txt"]);
+  const [mark] = (await fileNamesFor(viewer, [file.id])).files;
+  assert.match(mark.content!, /^[0-9a-f]{12}$/);
+  const { versions: rows } = await tool(owner, "list_file_versions", { fileId: file.id });
+  assert.equal(rows[1].url, `/api/files/${file.id}?fileVersion=${rows[1].id}`);
+  await assert.rejects(tool(viewer, "list_file_versions", { fileId: file.id }), refused(403, /./));
+  await assert.rejects(tool(owner, "upload_file_version", { fileId: file.id, content: "eA==", expectedVersion: 1 }), refused(409, /inzwischen/));
+  await tool(owner, "restore_file_version", { fileId: file.id, versionId: rows[1].id });
+  assert.equal(await text(viewer, file.id), "eins");
+  assert.notEqual((await fileNamesFor(viewer, [file.id])).files[0].content, mark.content);
+});
+
 test("a failure inside the change leaves the file as it was", async () => {
   const folder = await page("Fehler");
   const file = await upload(owner, folder, "a.txt", "alt");
