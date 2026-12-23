@@ -346,3 +346,89 @@ test("a one-time link fills in the form, books once and shows one's own text; a 
     await context.close();
   }
 });
+
+// A team's page (#1656) against the real server: the owner asks a member,
+// who agrees in their own settings; a visitor books without learning a name
+// before, and the booking is handed over.
+test("a team's page: asked, agreed, booked with nobody named before, handed over", async ({ page, browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(180_000);
+  const phone = info.project.name === "mobile";
+  const { context, command, workspaceId } = await host(page, browser, phone);
+  const tag = randomBytes(4).toString("hex");
+  const mate = randomUUID(),
+    session = randomBytes(32).toString("hex"),
+    mateName = `Jonas ${tag}`;
+  withDb((db) => {
+    db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(mate, mate, mateName, `${mate}@test.invalid`, Date.now());
+    db.prepare("INSERT INTO members VALUES(?,?,?)").run(workspaceId, mate, "editor");
+    db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(session).digest("hex"), mate, "[]", Date.now() + 3_600_000);
+  });
+  const screen = { viewport: page.viewportSize(), isMobile: phone, hasTouch: phone, locale: "de-DE" };
+  const other = await browser.newContext(screen),
+    visitor = await browser.newContext(screen);
+  await other.addCookies([{ name: "flowplan_session", value: session, url: origin }]);
+  const picture = async (of: Page, name: string) => info.attach(name, { body: await of.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
+  const noOverflow = async (of: Page) => expect(await of.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);
+  try {
+    const own = await context.newPage();
+    await own.goto(`${origin}/#settings/appointments`);
+    const teams = own.locator("#appointment-teams");
+    await teams.getByLabel("Name des Teams").fill(`Beratung ${tag}`);
+    await teams.getByRole("button", { name: "Teamseite anlegen" }).click();
+    const members = own.locator("#appointment-members");
+    await members.getByLabel("Mitglied des Arbeitsbereichs").selectOption({ label: mateName }, { timeout: 30_000 });
+    await members.getByRole("button", { name: "Fragen", exact: true }).click();
+    await expect(members.getByRole("listitem").filter({ hasText: mateName })).toContainText("Gefragt");
+
+    const settings = async () => {
+      const mine = await (await context.request.get(`${origin}/api/scheduling/appointments?workspace=${workspaceId}`)).json();
+      return mine.teams.find((x: { title: string }) => x.title === `Beratung ${tag}`) as { id: string; slug: string };
+    };
+    const team = await settings();
+    const weekly = Object.fromEntries(["1", "2", "3", "4", "5", "6", "7"].map((d) => [d, [["00:00", "24:00"]]]));
+    await command({ action: "appointments.create", workspaceId, teamId: team.id, name: "Erstberatung", slug: "erstberatung", weekly, notice: 0, confirm: false, place: { kind: "address", value: "Hauptstr. 1" } });
+    await command({ action: "appointments.team", teamId: team.id, enabled: true });
+
+    const guest = await visitor.newPage();
+    const address = `${origin}/book/${team.slug}/erstberatung`;
+    expect((await guest.goto(address))?.status(), "nobody has agreed yet").toBe(404);
+    const his = await other.newPage();
+    await his.goto(`${origin}/#settings/appointments`);
+    await his.getByRole("button", { name: "Ich bin dabei" }).click({ timeout: 30_000 });
+    await expect(his.locator("#appointment-teams")).toContainText("Du bist dabei");
+    await noOverflow(his);
+
+    await guest.goto(address);
+    await guest.locator(".booking-times").getByRole("button").first().click({ timeout: 30_000 });
+    expect(await guest.content()).not.toContain(mateName);
+    await guest.getByLabel("Dein Name").fill("Eva Gast");
+    await guest.getByLabel("Deine E-Mail-Adresse").fill(`eva-${tag}@example.test`);
+    await guest.getByRole("button", { name: "Termin buchen" }).click();
+    await expect(guest.getByRole("heading", { name: "Dein Termin ist gebucht" })).toBeFocused({ timeout: 30_000 });
+
+    // The owner joins, then takes it over.
+    const me = (await (await context.request.get(`${origin}/api/bootstrap`)).json()).user as { id: string; name: string };
+    await command({ action: "appointments.teamMember", teamId: team.id, userId: me.id, hosts: true });
+    await own.reload();
+    await own.getByRole("button", { name: `Verwalten: Beratung ${tag}` }).click({ timeout: 30_000 });
+    const booked = own.locator("#appointment-bookings").getByRole("listitem");
+    await expect(booked).toContainText(`Bei: ${mateName}`);
+    await booked.getByRole("button", { name: "Übergeben: Eva Gast" }).click();
+    await noOverflow(own);
+    await picture(own, "1-team");
+    await booked.getByRole("button", { name: "Übergeben", exact: true }).click();
+    await expect(booked).toContainText(`Bei: ${me.name}`);
+
+    // Shown only where the page is to show them.
+    await command({ action: "appointments.team", teamId: team.id, people: true });
+    await guest.goto(`${origin}/book/${team.slug}`);
+    await expect(guest.getByRole("region", { name: "Unser Team" })).toContainText(mateName);
+    await noOverflow(guest);
+    await picture(guest, "2-public");
+  } finally {
+    await visitor.close();
+    await other.close();
+    await context.close();
+  }
+});
