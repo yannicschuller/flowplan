@@ -1,0 +1,184 @@
+import { test, expect, type Browser, type Page } from "@playwright/test";
+import { spawn, type ChildProcess } from "node:child_process";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { join } from "node:path";
+
+// Booking pages (#1655): a member adds an appointment type and switches the
+// page on in the settings; a visitor without an account chooses a time,
+// answers the question and confirms through the link of the e-mail – which
+// opening alone does not do –, moves the appointment and cancels it.
+//
+// The specs' servers send no e-mail, and booking pages need it. As in
+// unconfirmed-deletion.spec.ts one more server of the same build runs with
+// SMTP_HOST at a closed local port: the e-mails stay in its queue, where the
+// spec reads the link. Every day of the week is free around the clock, so
+// nothing depends on today's date.
+const base = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const port = Number(new URL(base).port || 80) + 70;
+const origin = `http://127.0.0.1:${port}`;
+const dataDir = `${process.env.FLOWPLAN_DATA_DIR}appointments`;
+
+function withDb<T>(fn: (db: DatabaseSync) => T): T {
+  const db = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
+  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+  try {
+    return fn(db);
+  } finally {
+    db.close();
+  }
+}
+const linkFor = (email: string) =>
+  withDb((db) => {
+    const mails = db.prepare("SELECT text FROM mail_queue WHERE recipient=? ORDER BY seq").all(email) as { text: string }[];
+    return /https?:\/\/[^\s/]+(\/book\/m\/[^\s"<]+)/.exec(mails.at(-1)?.text || "")?.[1] || "";
+  });
+
+let server: ChildProcess | null = null;
+test.beforeAll(async () => {
+  if (!process.env.FLOWPLAN_DATA_DIR) return;
+  test.setTimeout(120_000);
+  server = spawn(process.execPath, ["scripts/e2e-server.mjs"], {
+    env: { ...process.env, PORT: String(port), FLOWPLAN_DATA_DIR: dataDir, APP_URL: origin, SMTP_HOST: "127.0.0.1", SMTP_PORT: "9", SMTP_FROM: "Flowplan <flowplan@example.test>" },
+    stdio: "ignore",
+  });
+  for (let i = 0; i < 120; i++) {
+    try {
+      if ((await fetch(`${origin}/api/health`)).ok) return;
+    } catch {}
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  throw new Error("The server with e-mail did not start.");
+});
+test.afterAll(async () => {
+  if (!server) return;
+  const stopped = new Promise((done) => server!.once("exit", done));
+  server.kill("SIGTERM");
+  await stopped;
+});
+
+// An owner of the demo's workspace, with the building block on.
+async function host(page: Page, browser: Browser, phone: boolean) {
+  await page.request.post(`${origin}/api/auth/demo`, { headers: { origin } });
+  const boot = await (await page.request.get(`${origin}/api/bootstrap`)).json();
+  const uid = randomUUID(),
+    token = randomBytes(32).toString("hex");
+  withDb((db) => {
+    db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, "Mara Termin", `${uid}@test.invalid`, Date.now());
+    db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "owner");
+    db.prepare("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)").run(createHash("sha256").update(token).digest("hex"), uid, "[]", Date.now() + 3_600_000);
+  });
+  const context = await browser.newContext({
+    viewport: page.viewportSize(),
+    isMobile: phone,
+    hasTouch: phone,
+    locale: "de-DE",
+    storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: "flowplan-offline-offer", value: "never" }, { name: "flowplan-app-promo", value: "1" }] }] },
+  });
+  await context.addCookies([{ name: "flowplan_session", value: token, url: origin }]);
+  const command = async (data: Record<string, unknown>) => {
+    const r = await context.request.post(`${origin}/api/command`, { data, headers: { origin } });
+    expect(r.ok(), await r.text()).toBe(true);
+    return await r.json();
+  };
+  await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["scheduling", "appointments"] });
+  return { context, command, workspaceId: boot.workspace.id as string };
+}
+
+test("setting up a page, booking, confirming, moving and cancelling without an account", async ({ page, browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(180_000);
+  const phone = info.project.name === "mobile";
+  const { context, command, workspaceId } = await host(page, browser, phone);
+  const visitor = await browser.newContext({ viewport: page.viewportSize(), isMobile: phone, hasTouch: phone, locale: "de-DE", timezoneId: "America/New_York" });
+  const errors: string[] = [];
+  try {
+    // ---- The member's settings
+    const slug = `mara-${randomBytes(4).toString("hex")}`;
+    const own = await context.newPage();
+    own.on("pageerror", (e) => errors.push(e.message));
+    await own.goto(`${origin}/#settings/appointments`);
+    await own.getByRole("button", { name: "Terminart hinzufügen" }).click({ timeout: 30_000 });
+    const dialog = own.getByRole("dialog"); // its title is the name being typed
+    await dialog.getByLabel("Name", { exact: true }).fill("Kennenlernen");
+    await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(dialog).toContainText("Gespeichert");
+    await own.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(own.getByRole("button", { name: /^Kennenlernen/ })).toContainText("Buchbar");
+    await own.getByRole("textbox", { name: "Ende der Adresse" }).fill(slug);
+    await own.getByRole("button", { name: "Speichern", exact: true }).click();
+    await own.getByRole("switch", { name: "Buchungsseite einschalten" }).click();
+    await expect(own.getByRole("link", { name: `${origin}/book/${slug}` })).toBeVisible();
+
+    // Free around the clock, with a question.
+    const settings = await (await context.request.get(`${origin}/api/scheduling/appointments?workspace=${workspaceId}`)).json();
+    const weekly = Object.fromEntries(["1", "2", "3", "4", "5", "6", "7"].map((d) => [d, [["00:00", "24:00"]]]));
+    await command({ action: "appointments.update", typeId: settings.types[0].id, slug: "kennenlernen", weekly, notice: 0, place: { kind: "address", value: "Hauptstr. 1" }, questions: [{ id: "topic", label: "Worum geht es?", kind: "short", required: true }] });
+
+    // ---- The visitor
+    const guest = await visitor.newPage();
+    guest.on("pageerror", (e) => errors.push(e.message));
+    guest.on("console", (m) => m.type() === "error" && /Content Security Policy/i.test(m.text()) && errors.push(m.text()));
+    expect((await guest.goto(`${origin}/book/${slug}-x`))?.status()).toBe(404);
+    await guest.goto(`${origin}/book/${slug}`);
+    await expect(guest.getByRole("heading", { level: 1, name: "Mara Termin" })).toBeVisible();
+    await guest.getByRole("link", { name: /Kennenlernen/ }).click();
+    await expect(guest.getByLabel("Zeitzone")).toHaveValue("America/New_York");
+    const times = guest.locator(".booking-times");
+    await expect(times.getByRole("button").first()).toBeVisible({ timeout: 15_000 });
+    // The calendar with the keyboard: the next free day.
+    const grid = guest.getByRole("grid", { name: "Tag wählen" });
+    const firstDay = await grid.locator(".booking-day").first().getAttribute("data-date");
+    await grid.locator(".booking-day").first().focus();
+    await guest.keyboard.press("ArrowRight");
+    await expect(guest.locator(".dp-day:focus")).not.toHaveAttribute("data-date", firstDay!);
+    await expect(grid.locator(".booking-day").first()).toBeVisible({ timeout: 15_000 });
+    await guest.keyboard.press("Enter");
+    await times.getByRole("button").last().click();
+    await guest.getByLabel("Dein Name").fill("Eva Gast");
+    const email = `eva-${randomBytes(4).toString("hex")}@example.test`;
+    await guest.getByLabel("Deine E-Mail-Adresse").fill(email);
+    await guest.getByLabel("Worum geht es?").fill("Ein Boot");
+    expect(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);
+    await guest.getByRole("button", { name: "Termin anfragen" }).click();
+    await expect(guest.getByRole("heading", { name: "Fast fertig: Bestätige deinen Termin" })).toBeFocused({ timeout: 30_000 });
+
+    // The link: opening it twice confirms nothing.
+    await expect.poll(() => linkFor(email)).toMatch(/^\/book\/m\//);
+    const link = linkFor(email);
+    const state = () => withDb((db) => (db.prepare("SELECT b.state FROM appt_bookings b JOIN appt_visitors v ON v.booking_id=b.id WHERE v.email=?").get(email) as { state: string }).state);
+    await guest.goto(origin + link);
+    await expect(guest.getByRole("button", { name: "Termin bestätigen" })).toBeVisible();
+    await guest.reload();
+    await expect(guest.getByRole("button", { name: "Termin bestätigen" })).toBeVisible();
+    expect(state()).toBe("held");
+    await guest.getByRole("button", { name: "Termin bestätigen" }).click();
+    await expect(guest.getByRole("heading", { name: "Dein Termin ist gebucht" })).toBeVisible();
+    expect(state()).toBe("confirmed");
+
+    // The member sees who booked, with the answer.
+    await own.goto(`${origin}/#meetings`);
+    await own.goto(`${origin}/#settings/appointments`);
+    await own.getByRole("link", { name: "Eva Gast" }).click();
+    await expect(own.getByText("Ein Boot")).toBeVisible({ timeout: 15_000 });
+    await expect(own.getByRole("link", { name: email })).toBeVisible();
+
+    // Moving, then cancelling with a reason.
+    await guest.getByRole("button", { name: "Verschieben", exact: true }).click();
+    await expect(times.getByRole("button").first()).toBeVisible({ timeout: 15_000 });
+    await times.getByRole("button").first().click();
+    await guest.getByRole("button", { name: "Auf diese Zeit verschieben" }).click();
+    await expect(guest.getByText(/^Verschoben\. Mara Termin bekommt Bescheid/)).toBeVisible();
+    await guest.getByRole("button", { name: "Absagen", exact: true }).click();
+    await guest.getByLabel("Grund").fill("Krank");
+    await guest.getByRole("button", { name: "Ja, absagen" }).click();
+    await expect(guest.getByRole("heading", { name: "Dieser Termin ist abgesagt" })).toBeVisible();
+    expect(state()).toBe("cancelled");
+    expect(await visitor.cookies(), "no cookies").toEqual([]);
+    expect(errors).toEqual([]);
+  } finally {
+    await visitor.close();
+    await context.close();
+  }
+});
