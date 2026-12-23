@@ -116,7 +116,7 @@ import {
   type PageRef,
   type RowCard,
 } from "./render";
-import { actualSizeView, connectorLabelBox } from "@/lib/whiteboard-geometry";
+import { actualSizeView, connectorLabelBox, fitContentView } from "@/lib/whiteboard-geometry";
 import {
   fillColors,
   shapeKinds,
@@ -254,7 +254,6 @@ import { textMeasure } from "./text-fit-measure";
 import { boardFontClass, textArea } from "@/lib/whiteboard-text-style";
 import { isUndoSink } from "@/lib/system-undo";
 import { useSystemUndo } from "./system-undo";
-import { fitContentView } from "@/lib/whiteboard-geometry";
 
 const EmojiPicker = dynamic(() => loadView(() => import("../emoji-picker")), {
   ssr: false,

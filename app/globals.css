@@ -33827,10 +33827,17 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-mark {
   color: var(--blue);
 }
+/* One column no wider than the dialog: long language names and the three
+   appearances (French, 375 px) pushed it past the edge. */
 .onboarding-fields {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   margin-top: 20px;
+}
+.onboarding-fields .segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
 .onboarding-label {
   display: block;
