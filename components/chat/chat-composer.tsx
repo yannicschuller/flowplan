@@ -23,6 +23,8 @@ const MediaPickerDialog = dynamic(() => import("../media-picker"), { ssr: false 
 const ClipRecorder = dynamic(() => import("../clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
 
 export type ComposerPage = { id: string; title: string; icon: string; kind: string };
+// Made from the id: always an address of this instance, whatever a pick says.
+const fileUrl = (f: MediaPick) => `/api/files/${encodeURIComponent(f.id)}`;
 type Option = { key: string; label: string; token: string; icon: React.ReactNode; hint?: string };
 
 export function ChatComposer({
@@ -262,14 +264,14 @@ export function ChatComposer({
         <ul
           className="chat-composer-files"
           aria-label={t("Angehängte Dateien", "Attached files")}
-          {...{ [FILE_IMAGES_ATTRIBUTE]: JSON.stringify(files.filter((f) => isViewableImage(f.mime)).map((f) => ({ src: f.url, alt: f.name }))) }}
+          {...{ [FILE_IMAGES_ATTRIBUTE]: JSON.stringify(files.filter((f) => isViewableImage(f.mime)).map((f) => ({ src: fileUrl(f), alt: f.name }))) }}
         >
           {files.map((f) =>
             isViewableImage(f.mime) ? (
               <li key={f.id} className="chat-composer-image">
-                <a href={f.url} target="_blank" rel="noopener noreferrer" aria-label={f.name} title={f.name} {...{ [FILE_IMAGE_ATTRIBUTE]: "" }}>
+                <a href={fileUrl(f)} target="_blank" rel="noopener noreferrer" aria-label={f.name} title={f.name} {...{ [FILE_IMAGE_ATTRIBUTE]: "" }}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={f.url} alt="" />
+                  <img src={fileUrl(f)} alt="" />
                 </a>
                 <button type="button" className="icon-button" aria-label={t(`${f.name} entfernen`, `Remove ${f.name}`)} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
                   <X size={12} />
