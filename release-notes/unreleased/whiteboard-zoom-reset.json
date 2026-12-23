@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Whiteboard: Der Klick auf die Prozentzahl setzt den Zoom zurück, ohne dass die Ansicht zur Seite rutscht",
+  "en": "Whiteboard: clicking the percentage resets the zoom without the view sliding to the side",
+  "issues": [1544]
+}

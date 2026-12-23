@@ -244,6 +244,26 @@ export function contentBounds(
     : null;
 }
 
+// "100 %" in the bar (#1544): the middle of the canvas stays where it is, as
+// with + and −. If nothing would be in view there (zoomed out, the middle
+// can lie between the elements), it goes to the nearest element.
+export function actualSizeView(view: { x: number; y: number; zoom: number }, size: { width: number; height: number }, items: WhiteboardItem[]) {
+  const middle = { x: view.x + size.width / view.zoom / 2, y: view.y + size.height / view.zoom / 2 };
+  const around = (x: number, y: number) => ({ x: x - size.width / 2, y: y - size.height / 2, zoom: 1 });
+  const map = new Map(items.map((item) => [item.id, item]));
+  let nearest: { away: number; x: number; y: number } | null = null;
+  for (const item of items) {
+    const box = contentBounds([item], map);
+    if (!box) continue;
+    const dx = Math.max(box.x - middle.x, 0, middle.x - box.x - box.w);
+    const dy = Math.max(box.y - middle.y, 0, middle.y - box.y - box.h);
+    if (dx < size.width / 2 && dy < size.height / 2) return around(middle.x, middle.y);
+    const away = Math.hypot(dx, dy);
+    if (!nearest || away < nearest.away) nearest = { away, x: box.x + box.w / 2, y: box.y + box.h / 2 };
+  }
+  return nearest ? around(nearest.x, nearest.y) : around(middle.x, middle.y);
+}
+
 // ---------- Connector labels (#1053) ----------
 // A connector's text sits centred on its line, half way along the route, on
 // a pill of the canvas colour (components/whiteboard/render.tsx,
