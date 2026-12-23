@@ -15,6 +15,7 @@ import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-b
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
 import { firstRun, installAppShortcuts } from "@/lib/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, nativeSignedIn, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
+import { ownDragImage } from "@/lib/drag-image";
 import { currentOS } from "@/lib/device-os";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "./i18n";
@@ -4378,6 +4379,7 @@ export default function WorkspaceApp({
   // Where files from the computer are being dragged: "s:<space>" or "p:<page>".
   const [fileDrop, setFileDrop] = useState<string | null>(null);
   const [fileUploadDialog, setFileUploadDialog] = useState(false);
+  useEffect(() => ownDragImage(), []);
   useEffect(() => {
     // Dropped elsewhere or dragged out of the window: no highlight left.
     const end = (e: DragEvent) => {
