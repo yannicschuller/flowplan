@@ -6,6 +6,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time to report a bug! Please write in English if you can.
+        Using Claude Code? Type `/br` in a clone of this repository: it checks the docs and existing issues, drafts this report and creates it once you agree ([how it works](https://github.com/yannicschuller/flowplan/blob/main/CONTRIBUTING.md#reporting-with-claude-code)).
         **Security problems:** please don't open an issue – report them privately (see the link on the previous page).
         Problems with the iPhone/Android app belong here. Problems that only happen in the [desktop app](https://github.com/yannicschuller/flowplan-desktop/issues) are welcome in its repository – if you are unsure, report them here.
   - type: checkboxes
