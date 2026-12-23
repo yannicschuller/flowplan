@@ -1203,11 +1203,12 @@ async function restorableImage(
   }
 }
 // The commands that change the caller's own settings (#945): profile.*
-// (but the reads), the notification settings and the own shortcuts. Their
+// (but the reads), the notification settings, the own shortcuts and the own
+// start page with its notes (#1651: copied on one device, pasted on another). Their
 // other tabs and apps hear of it over the live channel
 // (lib/workspace-live.ts profileChanged) and load the bootstrap again.
 const OWN_SETTINGS_READS = new Set(["profile.toolbarLayoutState"]);
-const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly"]);
+const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly", "home.save", "home.reset", "home.note", "home.config"]);
 export const changesOwnSettings = (action: string) => (action.startsWith("profile.") && !OWN_SETTINGS_READS.has(action)) || OWN_SETTINGS.has(action);
 const GIT_EXPORT_ENDS = new Set([
   "space.gitExport",

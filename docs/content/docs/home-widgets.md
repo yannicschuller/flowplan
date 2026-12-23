@@ -30,7 +30,7 @@ Wie du Widgets hinzufügst, verschiebst und einstellst, steht unter [Startseite 
 | **Journal heute** | Der heutige Eintrag mit Serie – und schnell ein paar Zeilen dazuschreiben. |
 | **Angeheftete Seite** | Eine Seite mit Vorschau und Unterseiten. |
 | **Schnell erfassen** | Eine Idee in die Erfassungsdatenbank schreiben. |
-| **Notizzettel** | Ein kleiner Zettel nur für dich, auf allen Geräten. |
+| **Notizzettel** | Ein kleiner Zettel nur für dich, auf allen Geräten. {since=0.16.1} Was du schreibst, erscheint nach wenigen Sekunden auch auf deinen anderen offenen Geräten. |
 | **Fokus & Zeit** | Fokuszeit starten, Zeit auf einen Eintrag buchen, laufende Zeiterfassung und Stunden dieser Woche (siehe unten). |
 | **Links** | Deine Lesezeichen an einem Ort. |
 | **Instanz-Status** | Sicherungen, Fehlerquote, Hintergrunddienste und Speicher – nur für Admins. |
