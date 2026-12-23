@@ -98482,6 +98482,27 @@
         "app/flowlets.css"
       ],
       "note": "A Flowlet's caption wraps, its buttons stay on one line and sit at the end: five of them were squeezed on phones."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "sidebarTool",
+        "APPEARANCE",
+        "pageAction",
+        "boardTable",
+        "pages",
+        "editorScenes",
+        "databaseScenes",
+        "whiteboardScenes",
+        "dialogScenes",
+        "mailScenes",
+        "mobileScenes",
+        "SCENES"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "The scenes reach their surfaces through K-Note's menus. Helpers: pageAction searches the page menu (\"Search actions\") instead of opening upstream's submenus; sidebarTab adds Chat or Mail with \"+\" (the default tabs are Home and Meetings); sidebarTool uses \"More\" and \"Help & feedback\"; viewSettings opens the docked view settings panel, exportMenu the Export submenu, editProperty the column menu; spaceAction a space's \"…\" menu; readingMode the page menu's switch. A new upstream scene that uses upstream's own path takes these helpers. record-date-cell-calendar is dropped: a date cell opens with its calendar, record-date-cell shows it."
     }
   ]
 }

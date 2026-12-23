@@ -104,7 +104,7 @@ language, not on Flowplan's language).
   journal/sidebar grids built on it, keyboard moves with min/max, ranges,
   day parts.
 - Gallery: `page-reminder-calendar` (floating picker with time row),
-  `record-date-cell-calendar` (inline in a cell), plus the existing
+  `record-date-cell` (inline in a cell, open at once), plus the existing
   `date-chip-dialog`, `tasks-postpone-pick`, `phone-database-property-sheet`,
   `journal-pick-day` scenes, which now show the shared grid.
 - Browser specs that touch pickers: `journal-nav.spec.ts`,
