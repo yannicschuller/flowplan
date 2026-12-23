@@ -153,6 +153,14 @@ export const BLOCK_CORE: readonly BlockCore[] = [
     requires: ["scheduling", "calls"],
     label: { de: "Gastlinks", en: "Guest links" },
   },
+  // Public booking pages (#1655, lib/appointments/), off until switched on:
+  // a booking becomes a scheduled meeting.
+  {
+    id: "appointments",
+    group: "planning",
+    requires: ["scheduling"],
+    label: { de: "Terminbuchung", en: "Appointments" },
+  },
   {
     id: "mail",
     group: "planning",

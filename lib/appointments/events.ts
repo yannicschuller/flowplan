@@ -1,0 +1,42 @@
+// What happens to a firm booking (#1655), in one place: made, moved or
+// cancelled – by the visitor, the member, or because the member left. The
+// booking row is written here; listeners get the change inside the same
+// transaction, so they queue work rather than do it (no network).
+import { run } from "../db";
+import { bookingOfMeeting } from "./store";
+
+export type BookingChange = { kind: "made" | "moved" | "cancelled"; bookingId: string; hostId: string; typeId: string | null; meetingId: string | null; start: number; end: number };
+type Listener = (change: BookingChange) => Promise<void>;
+const listeners = ((globalThis as { flowplanBookingListeners?: Set<Listener> }).flowplanBookingListeners ??= new Set());
+export function onBookingChange(listener: Listener) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+async function tell(change: BookingChange) {
+  for (const listener of listeners) await listener(change);
+}
+
+export async function bookingMade(bookingId: string, meetingId: string, now: number) {
+  await run("UPDATE appt_bookings SET state='confirmed',meeting_id=?,hold_until=NULL,since=? WHERE id=?", meetingId, now, bookingId);
+  const b = await bookingOfMeeting(meetingId);
+  if (b) await tell({ kind: "made", bookingId, hostId: b.host_id, typeId: b.type_id, meetingId, start: b.starts_at, end: b.ends_at });
+}
+// Its meeting has another time (lib/scheduling/meetings.ts updateMeeting).
+export async function bookingMoved(meetingId: string, start: number, end: number, now: number, reason: string) {
+  const b = await bookingOfMeeting(meetingId);
+  if (!b) {
+    await run("UPDATE appt_bookings SET starts_at=?,ends_at=? WHERE meeting_id=?", start, end, meetingId);
+    return;
+  }
+  await run("UPDATE appt_bookings SET starts_at=?,ends_at=?,since=?,moves=moves+1 WHERE id=?", start, end, now, b.id);
+  await run("UPDATE appt_visitors SET reason=? WHERE booking_id=?", reason, b.id);
+  await tell({ kind: "moved", bookingId: b.id, hostId: b.host_id, typeId: b.type_id, meetingId, start, end });
+}
+// Its meeting goes (cancelMeeting), or the visitor was taken off it.
+export async function bookingCancelled(meetingId: string, now: number, reason: string) {
+  const b = await bookingOfMeeting(meetingId);
+  if (!b) return;
+  await run("UPDATE appt_bookings SET state='cancelled',meeting_id=NULL,since=? WHERE id=?", now, b.id);
+  await run("UPDATE appt_visitors SET reason=? WHERE booking_id=?", reason, b.id);
+  await tell({ kind: "cancelled", bookingId: b.id, hostId: b.host_id, typeId: b.type_id, meetingId, start: b.starts_at, end: b.ends_at });
+}

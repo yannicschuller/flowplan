@@ -194,6 +194,10 @@ test("routing under a verified domain: the publication and nothing else", async 
     "/manifest.webmanifest",
     "/sw.js",
     "/demo",
+    // Booking pages (#1655) live on the app's and the public address only.
+    "/book/anna",
+    "/book/m/token",
+    "/api/book/slots",
     "/_next/static/../../api/command",
   ])
     assert.deepEqual(route(path), { kind: "notFound" }, path);

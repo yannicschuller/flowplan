@@ -178,6 +178,8 @@ export async function keepSpaceTemplates(spaceId: string) {
 }
 // Removes a workspace with everything in it. Inside a transaction.
 export async function purgeWorkspace(wid: string) {
+  // Booked appointments (#1655) are cancelled, their visitors told.
+  await (await import("./appointments/lifecycle")).endAppointments({ workspaceId: wid });
   await purgePages(wid, await all<Page>("SELECT * FROM pages WHERE workspace_id=?", wid), true);
   await run(
     "DELETE FROM grants WHERE resource_id IN (SELECT id FROM spaces WHERE workspace_id=?) OR group_id IN (SELECT id FROM groups WHERE workspace_id=?)",
@@ -357,6 +359,8 @@ export async function removeFromWorkspace(userId: string, wid: string, spacesTo?
   await run("DELETE FROM group_members WHERE user_id=? AND group_id IN (SELECT id FROM groups WHERE workspace_id=?)", userId, wid);
   // Own collections of the workspace (#86) leave with the person.
   await run("DELETE FROM collections WHERE owner_id=? AND workspace_id=?", userId, wid);
+  // Their booking page (#1655): upcoming appointments are cancelled.
+  await (await import("./appointments/lifecycle")).endAppointments({ userId, workspaceId: wid });
   // Invitations to the workspace's meetings (#953) leave with the person.
   await run("DELETE FROM sched_attendees WHERE user_id=? AND meeting_id IN (SELECT id FROM sched_meetings WHERE workspace_id=?)", userId, wid);
   for (const table of ["favorites", "today_favorites", "date_reminders", "page_reminders", "notifications", "presence", "page_follows", "page_view_prefs", "view_personal_filters", "search_visits", "study_prefs"])

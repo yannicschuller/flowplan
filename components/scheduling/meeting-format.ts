@@ -37,6 +37,8 @@ export type MeetingDetail = {
   waiting: { id: string; name: string; since: number; state: string }[];
   // Its meeting room (#1472).
   room?: EventRoom | null;
+  // Booked on a booking page (#1655): for the member it was booked with.
+  booking?: { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string } | null;
 };
 
 export const MEETING_HASH = /^#?meetings?(?:\/([0-9a-f-]{36}))?$/i;

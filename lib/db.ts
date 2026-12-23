@@ -2198,6 +2198,11 @@ function migrate(d: DatabaseSync) {
   // mail_queue.queued_at (since when a mail waits; NULL for older rows). An
   // older version ignores them, so no new number.
   migrateOpsWarnings(d);
+  // Appointments (#1655, lib/appointments/): public booking pages with their
+  // appointment types, the bookings and what visitors told about
+  // themselves. An older version ignores the tables (and offers no booking
+  // pages; the booked meetings stay), so no new number.
+  migrateAppointments(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2714,6 +2719,36 @@ export function migrateOpsWarnings(d: DatabaseSync) {
     "CREATE TABLE IF NOT EXISTS ops_warnings(kind TEXT NOT NULL,subject TEXT NOT NULL DEFAULT '',level TEXT NOT NULL,since INTEGER NOT NULL,notified_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,facts TEXT NOT NULL DEFAULT '{}',PRIMARY KEY(kind,subject));",
   );
   if (!(d.prepare("PRAGMA table_info(mail_queue)").all() as { name: string }[]).some((c) => c.name === "queued_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN queued_at INTEGER");
+}
+// appt_pages: the address /book/<slug>. user_id: whose page it is, one per
+//   workspace; NULL is left for pages that belong to a team (#1656).
+// appt_types: the appointments offered there. `config` is the JSON of
+//   lib/appointments/config.ts (length, availability, buffers, place,
+//   questions, reminders …): a new setting needs no new column.
+// appt_bookings: state 'held' (waiting for the click in the e-mail until
+//   hold_until), 'confirmed' (then meeting_id is the scheduled meeting) or
+//   'cancelled'. What a booking needs of its type is copied here, so
+//   changing or deleting the type changes no booking. host_id: whose time it
+//   takes (not read from the page: a team's booking has one of several).
+//   since: when its time was last set (reminders due before are skipped).
+//   Nothing personal of the visitor is in this table.
+// appt_visitors: that is here – name, address, answers, reason – and goes
+//   after a while (lib/appointments/rounds.ts) without the booking, whose
+//   state and time can still be counted.
+// appt_reminders: reminders sent, per time of the booking.
+export function migrateAppointments(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS appt_pages(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id) ON DELETE CASCADE,slug TEXT NOT NULL UNIQUE,title TEXT NOT NULL,intro TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,UNIQUE(workspace_id,user_id));
+    CREATE INDEX IF NOT EXISTS appt_pages_user ON appt_pages(user_id);
+    CREATE TABLE IF NOT EXISTS appt_types(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES appt_pages(id) ON DELETE CASCADE,slug TEXT NOT NULL,name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,position INTEGER NOT NULL DEFAULT 0,config TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,UNIQUE(page_id,slug));
+    CREATE TABLE IF NOT EXISTS appt_bookings(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,host_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,type_id TEXT REFERENCES appt_types(id) ON DELETE SET NULL,type_name TEXT NOT NULL,meeting_id TEXT UNIQUE REFERENCES sched_meetings(id) ON DELETE SET NULL,state TEXT NOT NULL,starts_at INTEGER NOT NULL,ends_at INTEGER NOT NULL,buffer_before INTEGER NOT NULL DEFAULT 0,buffer_after INTEGER NOT NULL DEFAULT 0,room_id TEXT REFERENCES rooms(id) ON DELETE SET NULL,place TEXT NOT NULL,reminders TEXT NOT NULL DEFAULT '[]',nonce TEXT NOT NULL,hold_until INTEGER,moves INTEGER NOT NULL DEFAULT 0,since INTEGER NOT NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS appt_bookings_host ON appt_bookings(host_id,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_type ON appt_bookings(type_id,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_room ON appt_bookings(room_id,starts_at) WHERE room_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS appt_bookings_state ON appt_bookings(state,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_workspace ON appt_bookings(workspace_id);
+    CREATE TABLE IF NOT EXISTS appt_visitors(booking_id TEXT PRIMARY KEY REFERENCES appt_bookings(id) ON DELETE CASCADE,name TEXT NOT NULL,email TEXT NOT NULL,time_zone TEXT NOT NULL,locale TEXT NOT NULL,answers TEXT NOT NULL DEFAULT '[]',reason TEXT NOT NULL DEFAULT '');
+    CREATE INDEX IF NOT EXISTS appt_visitors_email ON appt_visitors(email);
+    CREATE TABLE IF NOT EXISTS appt_reminders(booking_id TEXT NOT NULL REFERENCES appt_bookings(id) ON DELETE CASCADE,start_ms INTEGER NOT NULL,minutes INTEGER NOT NULL,PRIMARY KEY(booking_id,start_ms,minutes));`);
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));

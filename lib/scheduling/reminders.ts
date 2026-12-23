@@ -65,5 +65,7 @@ export async function schedulingDueRound(now = Date.now()) {
   await run("DELETE FROM sched_sent WHERE start_ms<?", now - 2 * 86_400_000);
   await dropStale(null, now);
   await purgeEnded(now);
+  // Booked appointments (#1655): their visitors' reminders, held times.
+  fired += await (await import("../appointments/rounds")).appointmentsRound(now);
   return fired;
 }

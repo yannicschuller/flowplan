@@ -36,13 +36,14 @@ Switch the feature on again and everything is as before: nothing was deleted or 
 | Calls | Nobody starts or joins a call – the server refuses every join. Guest links go off with it. {since=0.14.0} |
 | Scheduled meetings | No meetings are planned or changed, also through the API and MCP; the response links in invitations stop working. Guest links go off with it. {since=0.14.0} |
 | Guest links | No guest links; existing ones no longer lead into a call. {since=0.14.0} |
+| Appointments | All booking pages answer like an unknown address and nothing new can be booked; what is booked stays as a meeting. {since=0.17.0} |
 | Email | The mail client is off as with its own switch under **Mail**: no **Mail** tab, the server answers "not found" ([Mail client](/mail-client)). The mail stays with the mail provider, the vaults stay stored. {since=0.16.0} |
 
 The instance has the same cards as your own settings ([Building blocks as cards](/settings#building-blocks-as-cards)); if something of a block exists on the instance, the question names how much. {since=0.13.0}
 
 ## Chat in new workspaces {since=0.14.0}
 
-Chat, calls, scheduled meetings and guest links are off in every workspace until its owners switch them on ([Workspace features](/workspace-appearance#workspace-features)). For chat there are two shortcuts below the list:
+Chat, calls, scheduled meetings and guest links are off in every workspace until its owners switch them on ([Workspace features](/workspace-appearance#workspace-features)), and so are appointments {since=0.17.0}. For chat there are two shortcuts below the list:
 
 - **Chat in new workspaces:** new workspaces have chat switched on from the start.
 - **Switch chat on everywhere → Switch on now** switches it on in all existing workspaces. Owners can switch it off again afterwards.

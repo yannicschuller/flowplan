@@ -47,6 +47,9 @@ export const FEATURE_MODULES = [
   // block (#199) – and guest links into a meeting's call.
   "scheduling",
   "guestlinks",
+  // Public booking pages (#1655, lib/appointments/): people without an
+  // account book an appointment, which becomes a scheduled meeting.
+  "appointments",
   // The mail client (docs/specs/mail.md): one's own mailboxes over
   // IMAP/SMTP, end-to-end encrypted in the browser. Its switch for the
   // instance is the setting mailClient (Administration → Mail, off by
@@ -63,8 +66,8 @@ export type FeatureModule = (typeof FEATURE_MODULES)[number];
 // change how a team works together, so nobody finds them unasked.
 // Scheduled meetings and their guest links (#953) as well: guest links let
 // people without an account into a call, so they stay off until the owners
-// decide.
-export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "scheduling", "guestlinks"];
+// decide. Booking pages (#1655) are public, so they as well.
+export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "scheduling", "guestlinks", "appointments"];
 // Features that are off on an instance until its administrators switch them
 // on with their own setting: the mail client (instance setting mailClient,
 // lib/mail-client-config.ts) – the relay connects to mail servers from the
@@ -192,6 +195,8 @@ export const OTHER_ENTRY_POINTS: Partial<Record<FeatureModule, string[]>> = {
   scheduling: ["components/scheduling/schedule-button.tsx"],
   // "Gastlink erstellen" of a meeting (#953).
   guestlinks: ["components/scheduling/meeting-view.tsx"],
+  // The section "Terminbuchung" of the settings (#1655).
+  appointments: ["components/settings/user/appointments.tsx"],
   // The Mail tab of the sidebar and mail cards' "Mail öffnen".
   mail: ["components/workspace-app.tsx"],
 };

@@ -157,6 +157,9 @@ export const notificationSubtypes = [
   "meeting_update", // a meeting you are invited to changed
   "meeting_cancel", // … or was cancelled
   "meeting_reminder", // a meeting starts soon
+  "booking_new", // someone booked an appointment with you (#1655)
+  "booking_moved", // … moved it
+  "booking_cancelled", // … or cancelled it
   "room_released", // the room of your event was given back or is taken (#1472)
   "meeting_guest", // a guest waits in a meeting's waiting room
   "call_ring", // a call in a conversation rings (#951, #952; push only)

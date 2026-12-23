@@ -6,7 +6,7 @@
 // Host header:
 //
 // - On the public host only the public routes answer (publicHostRoute):
-//   /share/…, /forms/…, /report, their APIs and the build's assets; other
+//   /share/…, /forms/…, /book/… (appointments, #1655), /report, their APIs and the build's assets; other
 //   pages go to the app (308), other API addresses are not found. No
 //   session cookie is read there (the request loses every cookie but the
 //   unlock cookie of password-protected links and the language).
@@ -53,10 +53,10 @@ export const onPublicHost = (host: string | null | undefined, env: Record<string
 export const publicBase = (env: Record<string, string | undefined> = process.env) => publicPagesOrigin(env) || appOrigin(env);
 
 // The pages that are public by nature.
-export const PUBLIC_PAGE = /^\/(share|forms)\/[^/]+(\/.*)?$|^\/report$/;
+export const PUBLIC_PAGE = /^\/(share|forms|book)\/[^/]+(\/.*)?$|^\/report$/;
 // Their APIs: reading and guest editing of shares, form submission and
 // drafts, report sending.
-export const PUBLIC_API = /^\/api\/(share|forms)\/[^/]+(\/.*)?$|^\/api\/report$/;
+export const PUBLIC_API = /^\/api\/(share|forms|book)\/[^/]+(\/.*)?$|^\/api\/report$/;
 // Build output and files every page needs (fonts, icons, the PDF viewer,
 // Typst, the 3D and DWG viewers, translations).
 // The pictures of a branding (#1127, /api/branding/<id>/<slot>): public,
@@ -94,7 +94,7 @@ export const framedByApp = (headers: HeaderGetter) =>
 export function appHostRedirect(path: string, search: string, method: string, env: Record<string, string | undefined> = process.env): string | null {
   const own = publicPagesOrigin(env);
   if (!own || (method !== "GET" && method !== "HEAD")) return null;
-  if (!/^\/share\/[^/]+(\/.*)?$|^\/report$/.test(path)) return null;
+  if (!/^\/(share|book)\/[^/]+(\/.*)?$|^\/report$/.test(path)) return null;
   if (path.startsWith("/share/") && new URLSearchParams(search).get("copy") === "1") return null;
   return `${own}${path}${search}`;
 }

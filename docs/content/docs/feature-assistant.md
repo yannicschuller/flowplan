@@ -14,13 +14,13 @@ Unter **Einstellungen → Funktionen** stehen die Funktionen als 25 Karten in f�
 | --- | --- |
 | **Schreiben** | **Dokumente** (immer an), **Notizbücher & Handschrift**, **PDF-Anmerkungen**, **Whiteboards**, **draw.io-Diagramme** |
 | **Ordnen** | **Datenbanken** (immer an), **Weitere Ansichten** (Board, Kalender, Zeitleiste, Galerie, Diagramm, Feed und Sprints), **Formulare & Umfragen**, **Dashboards**, **Journal** |
-| **Planen & Team** | **Aufgaben & Erinnerungen** (immer an), **Besprechungen & Transkription**, **Kommentare**, **Kalender-Abgleich**, **Zeiterfassung**, **Chat**, **Anrufe**, **Meetings planen** und **Gastlinks** ([Chat](/chat), [Anrufe](/calls), [Meetings planen](/scheduled-meetings)) {since=0.14.0}, **E-Mail** ([Mail-Client](/mail-client)) {since=0.16.0} |
+| **Planen & Team** | **Aufgaben & Erinnerungen** (immer an), **Besprechungen & Transkription**, **Kommentare**, **Kalender-Abgleich**, **Zeiterfassung**, **Chat**, **Anrufe**, **Meetings planen** und **Gastlinks** ([Chat](/chat), [Anrufe](/calls), [Meetings planen](/scheduled-meetings)) {since=0.14.0}, [**Terminbuchung**](/appointments) {since=0.17.0}, **E-Mail** ([Mail-Client](/mail-client)) {since=0.16.0} |
 | **Lernen** | **Lernkarten** |
 | **Teilen & Erweitern** | **Veröffentlichen & öffentliche Links**, **Workflows**, **Marketplace & Erweiterungen**, **KI** |
 
 **Dokumente**, **Datenbanken** und **Aufgaben & Erinnerungen** sind das, was Flowplan ausmacht: Sie haben keinen Schalter. Manche Bausteine brauchen andere: **Kalender-Abgleich** braucht **Weitere Ansichten**, **Gastlinks** brauchen **Meetings planen** und **Anrufe**. {since=0.14.0} Schaltest du einen Baustein aus, geht mit, was ihn braucht (**Damit geht auch: „Kalender-Abgleich“**); schaltest du einen ein, kommt mit, was er braucht.
 
-**Chat**, **Anrufe**, **Meetings planen** und **Gastlinks** sind in jedem Arbeitsbereich zuerst aus, bis die Eigentümer sie unter **Einstellungen → Arbeitsbereich → Funktionen** einschalten ([Funktionen des Arbeitsbereichs](/workspace-appearance#funktionen-des-arbeitsbereichs)). {since=0.14.0}
+**Chat**, **Anrufe**, **Meetings planen** und **Gastlinks** sind in jedem Arbeitsbereich zuerst aus, bis die Eigentümer sie unter **Einstellungen → Arbeitsbereich → Funktionen** einschalten ([Funktionen des Arbeitsbereichs](/workspace-appearance#funktionen-des-arbeitsbereichs)). {since=0.14.0} Die **Terminbuchung** auch; der Assistent schlägt sie nicht von selbst vor. {since=0.17.0}
 
 **E-Mail** ist auf einer Instanz aus, bis die Admins den Mail-Client unter **Mail** einschalten ([Mail-Client](/mail-client#einschalten)); bis dahin kann die Karte an sein, aber niemand hat einen Tab **Mail**. {since=0.16.0}
 

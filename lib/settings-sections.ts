@@ -801,6 +801,24 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    // One's own booking page (#1655, components/settings/user/appointments.tsx).
+    id: "appointments",
+    area: "settings",
+    level: "normal",
+    group: "workspace",
+    icon: "CalendarPlus",
+    title: { de: "Terminbuchung", en: "Appointments" },
+    description: { de: "Deine Buchungsseite: Andere wählen eine freie Zeit in deinem Kalender.", en: "Your booking page: others choose a free time in your calendar." },
+    keywords: {
+      de: "terminbuchung termin buchen buchungsseite terminart sprechstunde verfügbarkeit freie zeiten calendly link",
+      en: "appointments appointment book booking page type office hours availability free times scheduling calendly link",
+    },
+    entries: [
+      { title: { de: "Deine Buchungsseite", en: "Your booking page" }, keywords: { de: "adresse link einschalten", en: "address link switch on" }, anchor: "appointment-page" },
+      { title: { de: "Terminarten", en: "Appointment types" }, keywords: { de: "dauer zeiten ort fragen erinnerung", en: "length times place questions reminder" }, anchor: "appointment-types" },
+    ],
+  },
+  {
     id: "time",
     area: "settings",
     level: "normal",

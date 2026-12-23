@@ -1482,6 +1482,60 @@
       }
     },
     {
+      "id": "appointments",
+      "group": "planning",
+      "fixed": false,
+      "icon": "CalendarPlus",
+      "requires": [
+        "scheduling"
+      ],
+      "label": {
+        "de": "Terminbuchung",
+        "en": "Appointments",
+        "fr": "Prise de rendez-vous",
+        "pl": "Rezerwacja terminów",
+        "pt": "Marcações",
+        "zh": "预约",
+        "ru": "Запись на встречу",
+        "es": "Citas",
+        "hi": "अपॉइंटमेंट बुकिंग",
+        "zh-Hant": "預約"
+      },
+      "description": {
+        "de": "Eigene Buchungsseiten: Andere wählen eine freie Zeit in deinem Kalender, ohne Konto und ohne Mails hin und her.",
+        "en": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "fr": "Vos propres pages de réservation : les autres choisissent un créneau libre dans votre calendrier, sans compte et sans échange d’e-mails.",
+        "pl": "Własne strony rezerwacji: inni wybierają wolną godzinę w Twoim kalendarzu, bez konta i bez wymiany e-maili.",
+        "pt": "Páginas de marcações próprias: os outros escolhem uma hora livre no seu calendário, sem conta e sem trocas de e-mails.",
+        "zh": "自己的预约页面：别人可以在你的日历中选择空闲时间，无需账户，也不用来回发邮件。",
+        "ru": "Собственные страницы записи: другие выбирают свободное время в вашем календаре – без учётной записи и без переписки.",
+        "es": "Páginas de reservas propias: otros eligen una hora libre en tu calendario, sin cuenta y sin cruzar correos.",
+        "hi": "अपने बुकिंग पेज: दूसरे आपके कैलेंडर में खाली समय चुनते हैं, बिना खाते और बिना बार-बार ईमेल किए।",
+        "zh-Hant": "自己的預約頁面：別人可以在你的日曆中選擇空閒時間，無需帳號，也不用來回傳送郵件。"
+      },
+      "optIn": true,
+      "media": {
+        "still": "/features/en/appointments.webp",
+        "video": "/features/en/appointments.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/appointments.webp",
+            "video": "/features/de/appointments.webm",
+            "stillDark": "/features/de/appointments-dark.webp",
+            "videoDark": "/features/de/appointments-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/appointments.webp",
+            "video": "/features/en/appointments.webm",
+            "stillDark": "/features/en/appointments-dark.webp",
+            "videoDark": "/features/en/appointments-dark.webm"
+          }
+        }
+      }
+    },
+    {
       "id": "mail",
       "group": "planning",
       "fixed": false,
@@ -2729,7 +2783,8 @@
         "chat",
         "calls",
         "scheduling",
-        "guestlinks"
+        "guestlinks",
+        "appointments"
       ]
     },
     {
@@ -2812,7 +2867,8 @@
       "question": "guests",
       "answer": "no",
       "off": [
-        "guestlinks"
+        "guestlinks",
+        "appointments"
       ],
       "force": true
     },

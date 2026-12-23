@@ -80,6 +80,10 @@ With **Find a time** the dialog shows a grid for the meeting's day, as in Outloo
 
 On a phone the rows scroll sideways and are big enough to tap; tapping a free spot moves the meeting there.
 
+### Letting others book {since=0.17.0}
+
+With [Appointments](/appointments) others choose a free time with you themselves, without an account, on a page with its own address. Every booking becomes a meeting.
+
 ### Letting people vote
 
 Instead of one time, the kind **Poll** proposes several (up to 20). Everyone invited votes **Yes**, **Maybe** or **No** – members in the meeting, people without an account through the link in their e-mail, without seeing the others' votes. Whoever manages the meeting sees the totals and clicks **Take this time**: then the invitations with their calendar files go out.

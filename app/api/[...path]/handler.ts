@@ -1896,6 +1896,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           // Scheduled meetings this person organises, is invited to or
           // moderates (#953), as the meeting screen shows them.
           meetings: await (await import("@/lib/scheduling/meetings")).exportMeetings(user, wid),
+          // Their booking page with its types and bookings (#1655).
+          appointments: await (await import("@/lib/appointments/manage")).exportAppointments(user, wid),
           pages: await mapAsync(pages, async (p) => ({
             ...p,
             data:
