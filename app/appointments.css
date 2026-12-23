@@ -16,7 +16,7 @@
   background: var(--bg);
 }
 .booking-embed .booking-card {
-  width: 100%;
+  width: min(760px, 100%);
   border: 0;
   border-radius: 0;
   background: none;
@@ -289,6 +289,12 @@ html:has(.booking-embed-clear) {
   border-top: 0;
 }
 /* The code for one's own website (#1657). */
+.booking-embed-options .setting-row {
+  padding-inline: 0;
+}
+.booking-embed-options .setting-row:first-child {
+  border-top: 0;
+}
 .booking-embed-code {
   display: grid;
   gap: var(--space-2);

@@ -86,9 +86,12 @@ export function watchTheme(onChange: (dark: boolean, choice: ThemeChoice) => voi
   };
 }
 
+// A constant inside the script below; "<" escaped, so it never ends the tag.
+const literal = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
+
 // Before the first paint (app/layout.tsx); the same rule as isDark(). It
 // also follows later changes of the device and of other tabs, so pages
 // without the app (sign-in, shared pages, forms) change along. t() sets the
 // theme-color like syncThemeColor(), once more when the page has been read
 // (the body and a workspace's look are there then).
-export const THEME_SCRIPT = `(function(){var D=document;function t(){try{var m=D.head.querySelector(${JSON.stringify(`meta[${THEME_COLOR_META}]`)});if(!m){m=D.createElement("meta");m.name="theme-color";m.setAttribute(${JSON.stringify(THEME_COLOR_META)},"");D.head.prepend(m)}var b=D.body?getComputedStyle(D.body).backgroundColor:"";m.content=b&&b!=="rgba(0, 0, 0, 0)"&&b!=="transparent"?b:D.documentElement.dataset.theme==="dark"?${JSON.stringify(THEME_COLORS.dark)}:${JSON.stringify(THEME_COLORS.light)}}catch(e){}}function a(){try{var c=location.pathname.indexOf("/book/")===0&&(${EMBEDDED}.exec(location.search)||[])[1];if(!c)try{c=localStorage.getItem(${JSON.stringify(THEME_KEY)})}catch(e){}var d=c==="dark"||(c!=="light"&&window.matchMedia&&matchMedia(${JSON.stringify(SYSTEM_DARK)}).matches);D.documentElement.dataset.theme=d?"dark":"light"}catch(e){}t()}a();try{D.addEventListener("DOMContentLoaded",t);matchMedia(${JSON.stringify(SYSTEM_DARK)}).addEventListener("change",a);addEventListener("storage",a)}catch(e){}})()`;
+export const THEME_SCRIPT = `(function(){var D=document;function t(){try{var m=D.head.querySelector(${literal(`meta[${THEME_COLOR_META}]`)});if(!m){m=D.createElement("meta");m.name="theme-color";m.setAttribute(${literal(THEME_COLOR_META)},"");D.head.prepend(m)}var b=D.body?getComputedStyle(D.body).backgroundColor:"";m.content=b&&b!=="rgba(0, 0, 0, 0)"&&b!=="transparent"?b:D.documentElement.dataset.theme==="dark"?${literal(THEME_COLORS.dark)}:${literal(THEME_COLORS.light)}}catch(e){}}function a(){try{var c=location.pathname.indexOf("/book/")===0&&(${EMBEDDED}.exec(location.search)||[])[1];if(!c)try{c=localStorage.getItem(${literal(THEME_KEY)})}catch(e){}var d=c==="dark"||(c!=="light"&&window.matchMedia&&matchMedia(${literal(SYSTEM_DARK)}).matches);D.documentElement.dataset.theme=d?"dark":"light"}catch(e){}t()}a();try{D.addEventListener("DOMContentLoaded",t);matchMedia(${literal(SYSTEM_DARK)}).addEventListener("change",a);addEventListener("storage",a)}catch(e){}})()`;

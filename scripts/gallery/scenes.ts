@@ -7893,6 +7893,26 @@ const appointmentScenes: Scene[] = [
     steps: (page, ctx) => openAppointmentType(page, ctx, "Afterwards"),
   },
   {
+    id: "settings-appointment-websites",
+    group: "Settings",
+    title: "Appointments – websites that may show the page",
+    covers: ["components/appointments/embed-settings.tsx"],
+    steps: async (page, ctx) => {
+      await openAppointmentSettings(page, ctx);
+      await button(page, "Show code").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-appointment-contacts",
+    group: "Settings",
+    title: "Appointments – entering visitors as contacts",
+    covers: ["components/appointments/type-editor.tsx"],
+    steps: async (page, ctx) => {
+      await openAppointmentType(page, ctx, "Booking");
+      await page.getByText(/^Entered with the rights/).scrollIntoViewIfNeeded();
+    },
+  },
+  {
     id: "settings-appointment-embed",
     group: "Settings",
     title: "Appointments – the code for one's own website",
