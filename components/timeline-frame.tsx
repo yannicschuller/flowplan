@@ -147,8 +147,9 @@ export function useTimelineFrame({
     }
     if (!before.restored) {
       live.current.restored = true;
-      // As wide as it is now: `lane` is measured after this.
-      const visible = el ? Math.max(40, el.clientWidth - labelWidth(el)) : lane.width;
+      // As wide as it is now: `lane` is measured after this. Not laid out
+      // (hidden), it says nothing about the screen.
+      const visible = el?.clientWidth ? Math.max(40, el.clientWidth - labelWidth(el)) : lane.width;
       const stored = storageId ? chosenLeft(readScrollDay(storage(), storageId), visible, scale) : null;
       const day =
         stored ??
