@@ -8991,6 +8991,7 @@ export default function WorkspaceApp({
               locale={locale}
               onOpenRecord={(pageId, rowId) => void openPage(pageId, { pageId, rowId })}
               onPurgeSpace={(space) => setSpaceManager({ space, purge: true })}
+              onReload={() => refresh({ page: false })}
             />
           )}
           {screen === "study" && <StudyScreen workspaceId={boot.workspace.id} userId={boot.user.id} spaces={boot.spaces} onOpenPage={(id) => void openPage(id)} />}
