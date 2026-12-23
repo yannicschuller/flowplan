@@ -4,7 +4,6 @@
 // once something waits. One window at a time where the browser has locks; two
 // at once do no harm.
 import type { UnsentEntry } from "@/lib/unsent";
-import { unsentEntries } from "@/lib/unsent";
 import { reasonOf, sendUnsent, type SendResult } from "@/lib/unsent-sender";
 import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER } from "@/lib/idempotency-key";
 import { ACCOUNT_CHANGED, ACCOUNT_HEADER } from "@/lib/account-header";
