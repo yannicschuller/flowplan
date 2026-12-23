@@ -224,6 +224,10 @@ test("sheets: a line is never broken inside an emoji", () => {
     assert.equal(lines.join(""), text);
     assert.ok(lines.some((line) => line.includes("😀")), `width ${width}`);
   }
+  // A sheet so wide that the item's length is the limit, not the width.
+  const long = `${"a".repeat(INK_LIMITS.textLength - 1)}😀end`;
+  const wide = answerTextItems(long, { color: "#111111", size: 14 }, { x: 0, y: 0, w: 10, h: 10 }, { width: 14_400, height: 842 }, false);
+  assert.equal(wide.map((item) => item.text).join(""), long);
 });
 
 test("sheets: an answer that would push the sheet past its limit is refused as a whole", () => {

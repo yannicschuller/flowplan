@@ -7,6 +7,7 @@ import { reportError } from "@/modules/ui/ui/ui";
 import { useT } from "@/modules/i18n/ui/i18n";
 import type { InkEditor } from "@/modules/notebooks/ui/ink/use-ink-editor";
 import { clientToPage, type PageSize } from "@/modules/shared/ink/coords";
+import { withAnswer } from "@/modules/notebooks/ink/answer-text";
 import { placeImage } from "@/modules/notebooks/ink/image";
 import { inkId, type InkImage } from "@/modules/shared/ink/model";
 import { isPicture, preparePicture, uploadToPage, type NotebookPicture } from "@/modules/notebooks/ui/notebook-media";
@@ -59,14 +60,21 @@ export function useNotebookInsert({
     return clientToPage((left + right) / 2, (top + bottom) / 2, rect, size);
   }, [sizeOf]);
 
+  // False when the sheet holds no more elements (said through onError).
   const place = useCallback((sheetId: string, item: Omit<InkImage, "x" | "y" | "w" | "h" | "id" | "type">, natural: { width: number; height: number }, at?: XY | null, max = 0.6) => {
     const size = sizeOf(sheetId);
-    if (!size) return;
+    if (!size) return false;
     const box = placeImage(natural, size, { at: at ?? visibleCentre(sheetId), max });
     const image: InkImage = { id: inkId(), type: "image", ...box, ...item };
-    editor.change(sheetId, (list) => [...list, image]);
+    const next = withAnswer(editor.docRef.current.pages[sheetId] || [], [image]);
+    if (!next) {
+      onError(t("Hier ist kein Platz für weitere Elemente.", "There is no room for more elements here."));
+      return false;
+    }
+    editor.change(sheetId, () => next);
     editor.pick({ page: sheetId, id: image.id });
-  }, [editor, sizeOf, visibleCentre]);
+    return true;
+  }, [editor, onError, sizeOf, t, visibleCentre]);
 
   // Files from the picker, the camera, the clipboard or a drop.
   const insertFiles = useCallback(async (files: File[], sheetId = current(), at?: XY | null) => {

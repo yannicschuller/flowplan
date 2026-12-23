@@ -64882,7 +64882,7 @@
       "to": [
         "modules/notebooks/ui/use-notebook-insert.ts"
       ],
-      "note": "Bind paste to the latest committed insert handler, preserve drop location and clipboard priority, and stop stale media placement across permission and page changes."
+      "note": "Bind paste to the latest committed insert handler, preserve drop location and clipboard priority, and stop stale media placement across permission and page changes. place refuses a picture beyond INK_LIMITS.itemsPerPage (it would be dropped on save), says so and returns false; upstream's returns nothing."
     },
     {
       "from": "modules/notebooks/ui/use-pinch-zoom.ts",

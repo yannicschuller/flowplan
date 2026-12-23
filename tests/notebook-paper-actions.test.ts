@@ -191,7 +191,7 @@ test("a pending sticker follows its original sheet across scrolling but never re
     const insert = useNotebookInsert({ pageId, editor, current, canEdit: true, sizeOf: () => undefined, onBusy: () => {}, onError: assert.fail });
     return h(StickerPanel, {
       open: true, pageId, editor: { ...editor, change: (sheet) => { placed.push(sheet); } },
-      insert: { ...insert, place: (sheet) => { placed.push(sheet); } },
+      insert: { ...insert, place: (sheet) => { placed.push(sheet); return true; } },
       current, onClose: () => {}, onError: assert.fail,
     });
   }

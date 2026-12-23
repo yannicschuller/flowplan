@@ -12,7 +12,7 @@ const MIN_SIZE = 7;
 const MARGIN = 8;
 
 export function wrapInkText(text: string, width: number, look: Pick<InkText, "size" | "font">) {
-  const chars = Math.max(8, Math.floor(width / textWidth({ ...look, text: "x" })));
+  const chars = Math.min(INK_LIMITS.textLength, Math.max(8, Math.floor(width / textWidth({ ...look, text: "x" }))));
   return text.split("\n").flatMap((line) => {
     const indent = /^\s*/.exec(line)![0].slice(0, Math.floor(chars / 2));
     const out: string[] = [];
@@ -30,7 +30,7 @@ export function wrapInkText(text: string, width: number, look: Pick<InkText, "si
 
 // The sheet with the answer on it, null when it holds no more elements: ink
 // beyond INK_LIMITS.itemsPerPage is dropped when it is saved.
-export function withAnswer(list: InkItem[], added: InkText[], replaced?: ReadonlySet<string>): InkItem[] | null {
+export function withAnswer(list: InkItem[], added: InkItem[], replaced?: ReadonlySet<string>): InkItem[] | null {
   const next = [...(replaced ? list.filter((item) => !replaced.has(item.id)) : list), ...added];
   return next.length > INK_LIMITS.itemsPerPage ? null : next;
 }

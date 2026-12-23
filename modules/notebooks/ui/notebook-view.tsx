@@ -722,7 +722,8 @@ function NotebookSession({
       const picture = await preparePicture(new File([bytes], `${t("Diagramm", "Diagram")}.png`, { type: "image/png" }));
       const uploaded = await uploadToPage(pageId, picture.file);
       const natural = { width: (picture.width || 800) * 0.75, height: (picture.height || 600) * 0.75 };
-      insert.place(sheetId, { file: uploaded.id }, natural, { x: box.x + box.w / 2, y: box.y + box.h + natural.height / 2 + 12 });
+      const placed = insert.place(sheetId, { file: uploaded.id }, natural, { x: box.x + box.w / 2, y: box.y + box.h + natural.height / 2 + 12 });
+      if (!placed) return t("Hier ist kein Platz für weitere Elemente.", "There is no room for more elements here.");
     },
   });
   // "Insert PDF": the dialog asks how – as sheets (where: after the
@@ -746,14 +747,13 @@ function NotebookSession({
           const uploaded = await uploadToPage(pageId, new File([clip.blob], clipFileName(clip.title, clip.page), { type: "image/png" }));
           const pdf = pdfFileId(clip.src);
           if (!insertRef.current || !activeRef.current?.canEdit || !sizesRef.current?.has(sheetId)) return false;
-          insertRef.current.place(
+          return insertRef.current.place(
             sheetId,
             { file: uploaded.id, ...(!!pdf && { source: { file: pdf, page: clip.page, title: clip.title } }) },
             clip.points,
             at,
             0.8,
           );
-          return true;
         } catch (e) {
           if (!(e instanceof Error && e.name === "AbortError")) activeRef.current?.onError(e instanceof Error && e.message || t("Das Bild konnte nicht hochgeladen werden. Versuche es noch einmal.", "The picture could not be uploaded. Try again."));
           return false;

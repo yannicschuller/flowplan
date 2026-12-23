@@ -2372,7 +2372,7 @@
     },
     "tests/ai-picture.test.ts": {
       "upstream": "d1713f08a8b2901ee4e5e2359686ad5956bddc0e",
-      "fork": "1609dad70876ab5bf181e08a4cdc2119d90363d3"
+      "fork": "e038f971379e475d0415a71ee818914e3b9ce0dc"
     },
     "tests/ai-plan.test.ts": {
       "upstream": "80637155d8764661a5785d083e71138febca1601",
@@ -8752,7 +8752,7 @@
     },
     "tests/settings-file.test.ts": {
       "upstream": "1bb4e6a47ff5c2078c6d4f7d19183221e628664b",
-      "fork": "e9201711bca2be500abe58f440e085b81212e19c"
+      "fork": "515390be60ff3e1b77fbc450d106df466e5667b0"
     },
     "tests/settings-level.test.ts": {
       "upstream": "2cb2484f5acc19fca97036a7f703bbdd4b99858e",
