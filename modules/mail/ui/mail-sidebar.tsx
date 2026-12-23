@@ -179,8 +179,8 @@ function SidebarMailBody({ current }: { current: MailPlace | null }) {
                                 : share
                                   ? t(`„${accountLabel(account)}“ verlassen? Du bekommst nur wieder Zugriff, wenn es neu mit dir geteilt wird.`, `Leave “${accountLabel(account)}”? You only get access again if it is shared with you anew.`)
                                   : t(
-                                      `„${accountLabel(account)}“ aus Flowplan entfernen? Die Mails beim Anbieter bleiben; die Zugangsdaten und der Zwischenspeicher auf diesem Gerät werden gelöscht.`,
-                                      `Remove “${accountLabel(account)}” from Flowplan? The mail at the provider stays; the sign-in data and the cache on this device are deleted.`,
+                                      `„${accountLabel(account)}“ aus K-Note entfernen? Die Mails beim Anbieter bleiben; die Zugangsdaten und der Zwischenspeicher auf diesem Gerät werden gelöscht.`,
+                                      `Remove “${accountLabel(account)}” from K-Note? The mail at the provider stays; the sign-in data and the cache on this device are deleted.`,
                                     ),
                               share && !owner ? t("Verlassen", "Leave") : share ? t("Löschen", "Delete") : t("Entfernen", "Remove"),
                             ))

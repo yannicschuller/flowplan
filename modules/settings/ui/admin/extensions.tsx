@@ -149,8 +149,8 @@ export default function ExtensionsSection() {
         id="nextcloud-embeds"
         title={t("Nextcloud-Einbettungen", "Nextcloud embeds")}
         description={t(
-          "Öffentliche Freigabelinks eigener Nextcloud-Server in Seiten. Sie zeigen zuerst eine Karte; erst ein Klick lässt diesen Server die Datei abrufen, angezeigt wird sie in Flowplans eigenen Viewern, ohne Rahmen von Nextcloud.",
-          "Public share links of your own Nextcloud servers in pages. They show a card first; only a click makes this server fetch the file, which shows in Flowplan's own viewers, with no frame from Nextcloud.",
+          "Öffentliche Freigabelinks eigener Nextcloud-Server in Seiten. Sie zeigen zuerst eine Karte; erst ein Klick lässt diesen Server die Datei abrufen, angezeigt wird sie in K-Notes eigenen Viewern, ohne Rahmen von Nextcloud.",
+          "Public share links of your own Nextcloud servers in pages. They show a card first; only a click makes this server fetch the file, which shows in K-Note's own viewers, with no frame from Nextcloud.",
         )}
       >
         <NextcloudServers />

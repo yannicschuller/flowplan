@@ -25,7 +25,7 @@ function error(cause: unknown) {
         cause instanceof HttpError
           ? cause.message
           : cause instanceof z.ZodError
-            ? "Das Archiv entspricht nicht dem unterstützten Flowplan-Format."
+            ? "Das Archiv entspricht nicht dem unterstützten K-Note-Format."
             : "Sicherung konnte nicht verarbeitet werden.",
     },
     {
@@ -42,7 +42,7 @@ export async function GET(req: Request) {
         .string()
         .uuid()
         .parse(new URL(req.url).searchParams.get("workspace"));
-    const stream = await trackStream(user, "archive", "Flowplan", await exportArchiveStream(user, wid));
+    const stream = await trackStream(user, "archive", "K-Note", await exportArchiveStream(user, wid));
     return new Response(webReadable(stream), {
       headers: {
         "Content-Type": "application/zip",
@@ -85,7 +85,7 @@ export async function POST(req: Request) {
       Readable.from(req.body.pipeThrough(limit)),
       createWriteStream(file, { flags: "wx" }),
     );
-    return Response.json(await trackJob(user, "archive", "Flowplan", () => importArchive(user, wid, file), "import"));
+    return Response.json(await trackJob(user, "archive", "K-Note", () => importArchive(user, wid, file), "import"));
   } catch (e) {
     return error(e);
   } finally {

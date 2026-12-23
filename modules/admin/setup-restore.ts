@@ -207,7 +207,7 @@ export async function restoreBackupFile(path: string, keys: Key[], progress: Res
       writeFileSync(resolve(staging, "READY"), JSON.stringify(summary));
       cancelRestore();
       renameSync(staging, resolve(dataDir(), "restore-pending"));
-    } else throw new HttpError(400, "Das ist keine Flowplan-Sicherung (weder Datenbank noch Instanzsicherung).");
+    } else throw new HttpError(400, "Das ist keine K-Note-Sicherung (weder Datenbank noch Instanzsicherung).");
     // Someone set the instance up in the meantime: nothing is replaced.
     if (!(await firstAccount())) {
       cancelRestore();

@@ -174,7 +174,7 @@ test("Administration's restore takes a scheduled backup (.dump): only the databa
   // Not a Flowplan dump: refused, nothing staged.
   const other = join(dir, "other.dump");
   writeFileSync(other, "PGDMP kaputt");
-  await assert.rejects(stageDumpRestore(other), /keine gültige Flowplan-Datenbank/);
+  await assert.rejects(stageDumpRestore(other), /keine gültige K-Note-Datenbank/);
   assert.equal(pendingRestore(), null);
 });
 
@@ -235,10 +235,10 @@ test("a dump with objects Flowplan does not make is refused before it is staged,
   assert.ok(kinds.has("FUNCTION evil_trigger()") && kinds.has("TRIGGER users") && kinds.has("RULE workspaces"), [...kinds].join(", "));
   // Administration's restore and the setup screen (checkDumpBackup): refused, nothing staged.
   const { stageDumpRestore, checkDumpBackup, pendingRestore } = await import("../modules/admin/instance-backup");
-  await assert.rejects(checkDumpBackup(foreignDump), /Datenbankobjekte, die Flowplan nicht selbst erstellt/);
+  await assert.rejects(checkDumpBackup(foreignDump), /Datenbankobjekte, die K-Note nicht selbst erstellt/);
   const upload = join(dir, "fremd-upload.dump");
   copyFileSync(foreignDump, upload);
-  await assert.rejects(stageDumpRestore(upload), /Datenbankobjekte, die Flowplan nicht selbst erstellt/);
+  await assert.rejects(stageDumpRestore(upload), /Datenbankobjekte, die K-Note nicht selbst erstellt/);
   assert.equal(pendingRestore(), null);
   // The restore refuses it too (a dump staged by an older version).
   const { SCHEMA_VERSION } = await import("../modules/platform/db");

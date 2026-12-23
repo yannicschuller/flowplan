@@ -43,7 +43,7 @@ const { call, list } = mcpClient(handleMcpMessage);
 const ok = async (user: Identity, name: string, args: McpArguments): Promise<z.JSONType> => {
   const answer = await call(user, name, args);
   assert.equal(answer.error, false);
-  return JSON.parse(answer.text.replace(/^\[Flowplan content[^\n]*\n<<<\S+\n/, "").replace(/\n\S+>>>$/, ""));
+  return JSON.parse(answer.text.replace(/^\[K-Note content[^\n]*\n<<<\S+\n/, "").replace(/\n\S+>>>$/, ""));
 };
 const fieldsAnswer = z.record(z.string(), z.json());
 const idAnswer = z.object({ id: z.string() });
@@ -114,7 +114,7 @@ test("#919: record links keep their record through read_page and update_page", a
   assert.ok(read.parts[0].includes(`#page=${db}&row=${record})`) || read.parts[0].includes(`#page=${db}&row=${record}>)`));
   assert.ok(read.parts[0].includes(`&row=${record}&full=1`));
   // The text as read, written back: the links still name the record.
-  const text = read.parts[0].replace(/^\[Flowplan content[^\n]*\n<<<\S+\n/, "").replace(/\n\S+>>>$/, "");
+  const text = read.parts[0].replace(/^\[K-Note content[^\n]*\n<<<\S+\n/, "").replace(/\n\S+>>>$/, "");
   await ok(benWrite, "update_page", { pageId: created.id, markdown: text });
   const html = (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", created.id))!.html;
   assert.ok(html.includes(`page=${db}&amp;row=${record}`) || html.includes(`page=${db}&row=${record}`), html);

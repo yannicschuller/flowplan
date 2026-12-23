@@ -179,13 +179,13 @@ test("GitHub: opened, edited, merged → one comment, then updated", async () =>
   assert.equal(first.allowPrivate, false);
   const body = commentBody.parse(JSON.parse(first.body!)).body;
   // Markdown and mentions of the title are neutralised.
-  assert.equal(body, `<!-- flowplan-backlink -->\nLinked in Flowplan: [WEB-1 Login \\*fast\\* @⁠team](${link(login)})`);
+  assert.equal(body, `<!-- flowplan-backlink -->\nLinked in K-Note: [WEB-1 Login \\*fast\\* @⁠team](${link(login)})`);
 
   await send("github", githubPr(5, "WEB-1 login form, also WEB-2"));
   await gitBackLinksSettled();
   assert.deepEqual(stub.calls().slice(1), ["PATCH https://api.github.com/repos/acme/web/issues/comments/9001"]);
   const updated = stub.comments.get("9001")!.body;
-  assert.match(updated, /Linked in Flowplan:\n- \[WEB-1 [^\n]+\n- \[WEB-2 Logout\]/);
+  assert.match(updated, /Linked in K-Note:\n- \[WEB-1 [^\n]+\n- \[WEB-2 Logout\]/);
   assert.ok(updated.includes(link(logout)));
 
   // Merged with the same text: nothing new to say, no second comment.
@@ -196,7 +196,7 @@ test("GitHub: opened, edited, merged → one comment, then updated", async () =>
   // The references removed: the same comment says so.
   await send("github", githubPr(5, "Unrelated title"));
   await gitBackLinksSettled();
-  assert.equal(stub.comments.get("9001")!.body, "<!-- flowplan-backlink -->\nNo longer linked in Flowplan.");
+  assert.equal(stub.comments.get("9001")!.body, "<!-- flowplan-backlink -->\nNo longer linked in K-Note.");
   assert.equal(stub.comments.size, 1);
   const status = (await config()).backLink!;
   assert.equal(status.error, null);

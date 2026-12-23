@@ -32,3 +32,7 @@ export function deviceLabel(agent: string) {
   const d = deviceName(agent);
   return [d.app || d.browser, d.system].filter(Boolean).join(" · ");
 }
+
+// A device as people read it. The name itself stays "Flowplan app": sign-ins
+// are compared by it, a new one would report every app as a new device.
+export const shownDevice = (device: string) => device.replace(/^Flowplan (app|desktop)\b/, "K-Note $1");

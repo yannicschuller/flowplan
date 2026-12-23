@@ -136,7 +136,7 @@ export function requireAffineMemory(docBytes: number, heap: () => HeapStats = ge
   if (need > free * 0.9)
     throw new HttpError(
       413,
-      `Für diesen AFFiNE-Arbeitsbereich reicht der Arbeitsspeicher des Servers nicht: der Import braucht etwa ${Math.ceil(need / MB)} MB, frei sind ${Math.floor(free / MB)} MB. Mehr Arbeitsspeicher für Flowplan (NODE_OPTIONS=--max-old-space-size=…) hilft, oder den Arbeitsbereich in AFFiNE aufteilen.`,
+      `Für diesen AFFiNE-Arbeitsbereich reicht der Arbeitsspeicher des Servers nicht: der Import braucht etwa ${Math.ceil(need / MB)} MB, frei sind ${Math.floor(free / MB)} MB. Mehr Arbeitsspeicher für K-Note (NODE_OPTIONS=--max-old-space-size=…) hilft, oder den Arbeitsbereich in AFFiNE aufteilen.`,
     );
 }
 const TEXT_ID = "$blocksuite:internal:text$";

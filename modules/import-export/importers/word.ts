@@ -15,9 +15,9 @@ import { warningList, type ImportFile, type ImportTree } from "./types";
 
 export type LegacyOffice = "doc" | "onenote";
 
-export const DOC_REFUSAL = "Ältere Word-Dateien (.doc) kann Flowplan nicht lesen. Öffne die Datei in Word, LibreOffice oder Pages und speichere sie als .docx.";
+export const DOC_REFUSAL = "Ältere Word-Dateien (.doc) kann K-Note nicht lesen. Öffne die Datei in Word, LibreOffice oder Pages und speichere sie als .docx.";
 export const ONENOTE_REFUSAL =
-  "OneNote-Dateien (.one, .onetoc2, .onepkg) kann Flowplan nicht lesen. Exportiere in OneNote die Seite oder den Abschnitt als Word-Dokument (.docx) – unter Windows über Datei → Exportieren – und importiere es über „Microsoft Word“. Bietet deine OneNote-Version nur PDF an, lade das PDF als Datei hoch.";
+  "OneNote-Dateien (.one, .onetoc2, .onepkg) kann K-Note nicht lesen. Exportiere in OneNote die Seite oder den Abschnitt als Word-Dokument (.docx) – unter Windows über Datei → Exportieren – und importiere es über „Microsoft Word“. Bietet deine OneNote-Version nur PDF an, lade das PDF als Datei hoch.";
 export const legacyRefusal = (kind: LegacyOffice) => (kind === "doc" ? DOC_REFUSAL : ONENOTE_REFUSAL);
 // A skipped file inside a ZIP.
 export const legacySkipped = (name: string, kind: LegacyOffice) =>

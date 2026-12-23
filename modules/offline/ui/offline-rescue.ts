@@ -78,7 +78,7 @@ export function rescueWay(): RescueWay | null {
   return typeof window.showSaveFilePicker === "function" ? "picker" : "download";
 }
 export const rescueFileName = (workspace: string, day: string, part?: number) =>
-  `${exportName(workspace || "Flowplan")}-offline-${day}${part ? `-part${part}` : ""}.zip`;
+  `${exportName(workspace || "K-Note")}-offline-${day}${part ? `-part${part}` : ""}.zip`;
 
 // Chromium: the place to save, asked right away (the click's permission
 // ends after a few seconds). null: the person cancelled.

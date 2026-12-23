@@ -113,7 +113,7 @@ export const MIGRATION_GLOSSARY = {
     { theirs: "Templates", ours: T.templates, match: "same" },
     { theirs: "Favorites", ours: T.favourites, match: "same" },
     { theirs: "Bin", ours: T.trash, match: "same" },
-    { theirs: "Local-first sync", ours: null, match: "none", note: { de: "Flowplan speichert auf dem Server, den du oder dein Team betreibt, statt auf jedem Gerät; Export jederzeit möglich.", en: "Flowplan stores on the server you or your team runs instead of on every device; export at any time." } },
+    { theirs: "Local-first sync", ours: null, match: "none", note: { de: "K-Note speichert auf dem Server, den du oder dein Team betreibt, statt auf jedem Gerät; Export jederzeit möglich.", en: "K-Note stores on the server you or your team runs instead of on every device; export at any time." } },
   ],
   obsidian: [
     { theirs: "Vault", ours: T.space, match: "similar", note: { de: "Ein Tresor wird ein Seitenbaum in einem Bereich; mehrere Tresore passen in einen Arbeitsbereich.", en: "A vault becomes a page tree in a space; several vaults fit into one workspace." } },

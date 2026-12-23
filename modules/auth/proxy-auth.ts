@@ -97,7 +97,7 @@ export async function proxyAccount(person: ProxyIdentity, config: ProxyAuthConfi
         userId = await directoryAccountByEmail(person.email);
       }
       if (!userId) {
-        if (!config.autoCreate) throw new HttpError(403, "There is no Flowplan account for this user yet (AUTH_PROXY_AUTO_CREATE=false).");
+        if (!config.autoCreate) throw new HttpError(403, "There is no K-Note account for this user yet (AUTH_PROXY_AUTO_CREATE=false).");
         userId = id();
         const u = usersTable;
         const taken = (await orm.select({ one: sql`1` }).from(u).where(eq(u.subject, `proxy:${person.username}`)).limit(1)).length;

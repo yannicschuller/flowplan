@@ -53,12 +53,12 @@ export function useBiometricDevice(slot: AppBiometricSlot, enabled: boolean, ver
   return device ? { ...device, name: biometricName(device.kind, device.platform, t), face: device.kind === "face" } : null;
 }
 
-// A name for this app in lists ("Flowplan app · iPhone").
+// A name for this app in lists ("K-Note app · iPhone").
 export function appDeviceLabel() {
   const agent = typeof navigator === "undefined" ? "" : navigator.userAgent;
-  if (desktopApp()) return "Flowplan app · Mac";
+  if (desktopApp()) return "K-Note app · Mac";
   const system = /iPad/.test(agent) ? "iPad" : /iPhone/.test(agent) ? "iPhone" : /Android/.test(agent) ? "Android" : "";
-  return ["Flowplan app", system].filter(Boolean).join(" · ");
+  return ["K-Note app", system].filter(Boolean).join(" · ");
 }
 
 export function useAppUnlock(info: AppUnlockInfo | undefined) {

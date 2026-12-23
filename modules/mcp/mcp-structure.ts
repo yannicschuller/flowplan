@@ -350,7 +350,7 @@ function hiddenConditions(view: View | undefined, stored: Field[], readable: Set
       if (r.kind === "group") walk(r, underOr || (g.join === "or" && g.rules.length > 1));
       else if (hidden(r)) {
         if (underOr || (g.join === "or" && g.rules.length > 1))
-          throw new HttpError(409, "Diese Ansicht filtert in einer Oder-Gruppe nach Eigenschaften, die du nicht sehen kannst. Ändere ihre Filter in Flowplan.");
+          throw new HttpError(409, "Diese Ansicht filtert in einer Oder-Gruppe nach Eigenschaften, die du nicht sehen kannst. Ändere ihre Filter in K-Note.");
         const { kind: _kind, ...plain } = r;
         kept.push(plain);
       }
@@ -588,7 +588,7 @@ export const createSpaceInput = z.object({
   iconColor: spaceColorSchema.optional(),
   library: z.boolean().optional().describe("Show it as a library of books (get_library)"),
   parentId: z.uuid().optional().describe("Space to create it in (a sub-space; inherits its access unless private)"),
-  private: z.boolean().optional().describe("Only you (and who you invite in Flowplan) see it; default: the team (or the parent's people)"),
+  private: z.boolean().optional().describe("Only you (and who you invite in K-Note) see it; default: the team (or the parent's people)"),
 });
 export const updateSpaceInput = z.object({
   spaceId: z.uuid().describe("Space ID from list_workspaces"),
@@ -666,7 +666,7 @@ export async function updateSpace(user: Identity, args: z.infer<typeof updateSpa
 export const duplicateSpaceInput = z.object({
   spaceId: z.uuid().describe("Space ID from list_workspaces (a sub-space too)"),
   name: z.string().trim().min(1).max(500).optional().describe("Name of the copy; default: the name with \"(Kopie)\" or \"(copy)\""),
-  private: z.boolean().optional().describe("Only you see the copy (default true, as in Flowplan's dialog); false: the team (a sub-space: the parent's people)"),
+  private: z.boolean().optional().describe("Only you see the copy (default true, as in K-Note's dialog); false: the team (a sub-space: the parent's people)"),
 });
 
 // "Duplicate space" in the space's settings: the same command, so the same
@@ -694,7 +694,7 @@ export const structureTools: StructureTool[] = [
     name: "set_view",
     title: "Create, change or delete a database view",
     description:
-      `Creates a view of a database (without \`view\`), changes one (\`view\`: ID or name from read_page or query_database) or deletes one (\`delete: true\`; the records stay), as the view settings in Flowplan do. Layouts: ${VIEW_LAYOUTS.join(", ")}. Set name, layout, group by (board: columns) and sub-group (board: swimlanes), the date and end date property of a calendar or timeline, filters (all must hold) or a filterGroup (nested and/or groups), sorts, the visible properties in their order, position among the tabs, default, and per-layout settings. Properties by name or ID; the error lists the valid properties, operators and layouts. Only what you pass changes. Conditions on properties you cannot read stay as they are. Needs edit rights on the database; not for locked or encrypted databases; at most ${MAX_VIEWS} views. Answers the view and all views of the database.`,
+      `Creates a view of a database (without \`view\`), changes one (\`view\`: ID or name from read_page or query_database) or deletes one (\`delete: true\`; the records stay), as the view settings in K-Note do. Layouts: ${VIEW_LAYOUTS.join(", ")}. Set name, layout, group by (board: columns) and sub-group (board: swimlanes), the date and end date property of a calendar or timeline, filters (all must hold) or a filterGroup (nested and/or groups), sorts, the visible properties in their order, position among the tabs, default, and per-layout settings. Properties by name or ID; the error lists the valid properties, operators and layouts. Only what you pass changes. Conditions on properties you cannot read stay as they are. Needs edit rights on the database; not for locked or encrypted databases; at most ${MAX_VIEWS} views. Answers the view and all views of the database.`,
     input: setViewInput,
     write: true,
     // Replaces filters and sorts, deletes views.
@@ -705,7 +705,7 @@ export const structureTools: StructureTool[] = [
     name: "create_space",
     title: "Create a space",
     description:
-      "Creates a space in a workspace, like \"New space\" in Flowplan: name, icon (emoji), shown as a library or not, for the team or private, optionally inside another space (a sub-space, at most three levels). Needs editor rights in the workspace (not as a guest) and, for a sub-space, edit rights in the parent space. Encrypted spaces are created in Flowplan. Answers the new space's ID for create_page.",
+      "Creates a space in a workspace, like \"New space\" in K-Note: name, icon (emoji), shown as a library or not, for the team or private, optionally inside another space (a sub-space, at most three levels). Needs editor rights in the workspace (not as a guest) and, for a sub-space, edit rights in the parent space. Encrypted spaces are created in K-Note. Answers the new space's ID for create_page.",
     input: createSpaceInput,
     write: true,
     run: createSpace,
@@ -714,7 +714,7 @@ export const structureTools: StructureTool[] = [
     name: "update_space",
     title: "Change a space",
     description:
-      "Changes a space's name, icon or library setting, like its settings in Flowplan. Who sees it stays as it is. Needs the right to manage the space (its owners and the workspace's owners); not for encrypted spaces.",
+      "Changes a space's name, icon or library setting, like its settings in K-Note. Who sees it stays as it is. Needs the right to manage the space (its owners and the workspace's owners); not for encrypted spaces.",
     input: updateSpaceInput,
     write: true,
     run: updateSpace,
@@ -723,7 +723,7 @@ export const structureTools: StructureTool[] = [
     name: "duplicate_space",
     title: "Duplicate a space",
     description:
-      "Copies a space, like \"Duplicate space\" in its settings in Flowplan: all its active pages, databases, records and attachments as independent copies (links between them point into the copy), and its sub-spaces with their pages, as far as you can see them, at the same place in the tree. The copy goes right after the original (a sub-space's copy into the same parent space). Comments, history, shares and the trash are not copied; copied forms start switched off. Use it to make a new space from a template space. Needs the right to manage the space (its owners and the workspace's owners) and editor rights in the workspace; not for encrypted spaces. Answers the new space's ID and how many pages and sub-spaces it has.",
+      "Copies a space, like \"Duplicate space\" in its settings in K-Note: all its active pages, databases, records and attachments as independent copies (links between them point into the copy), and its sub-spaces with their pages, as far as you can see them, at the same place in the tree. The copy goes right after the original (a sub-space's copy into the same parent space). Comments, history, shares and the trash are not copied; copied forms start switched off. Use it to make a new space from a template space. Needs the right to manage the space (its owners and the workspace's owners) and editor rights in the workspace; not for encrypted spaces. Answers the new space's ID and how many pages and sub-spaces it has.",
     input: duplicateSpaceInput,
     write: true,
     run: duplicateSpaceTool,

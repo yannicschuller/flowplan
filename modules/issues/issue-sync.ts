@@ -402,7 +402,7 @@ async function pushComments(ctx: Context, rowId: string, number: number) {
     .orderBy(asc(commentsTable.created_at))
     .limit(MAX_COMMENTS);
   for (const c of comments) {
-    const posted = await ctx.api.comment(number, `**${c.name || "Flowplan"}** (Flowplan):\n\n${c.body}`);
+    const posted = await ctx.api.comment(number, `**${c.name || "K-Note"}** (K-Note):\n\n${c.body}`);
     await transaction(async () =>
       await orm
         .insert(CL)

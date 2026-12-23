@@ -311,7 +311,7 @@ test("exports: the current results as a static list or table, per reader", async
   const xhtml = documentXhtml(cleanHtml(forVera), { url: (u) => u, image: () => null });
   assert.match(String(xhtml), /Angebot Müller/);
   // Not expanded (e.g. a Git sync): a note instead of results.
-  assert.match(htmlToMarkdown(stored, { url: (u) => u, linked: () => null }), /Abfrage \(nur in K-Note\)|Query \(only in Flowplan\)/);
+  assert.match(htmlToMarkdown(stored, { url: (u) => u, linked: () => null }), /Abfrage \(nur in K-Note\)|Query \(only in K-Note\)/);
   // Tasks as a task list.
   const taskHtml = queryResultHtml(normalizeQueryConfig({ mode: "tasks" }), await runQueryBlock(ben, host, { mode: "tasks", tasks: { assignee: "me", sources: "documents" } }, { today }));
   assert.match(taskHtml, /<ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Angebot schreiben @Ben – Sprint/);

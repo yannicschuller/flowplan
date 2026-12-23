@@ -19,13 +19,13 @@ type Translate = Awaited<ReturnType<typeof useT>>;
 function systemHint(t: Translate, os: string | undefined) {
   if (os === "win32")
     return t(
-      "Erscheint sie nicht, prüfe in Windows unter Einstellungen → System → Benachrichtigungen, ob Flowplan Benachrichtigungen senden darf und „Nicht stören“ aus ist.",
-      "If it does not appear, check in Windows under Settings → System → Notifications that Flowplan may send notifications and “Do not disturb” is off.",
+      "Erscheint sie nicht, prüfe in Windows unter Einstellungen → System → Benachrichtigungen, ob K-Note Benachrichtigungen senden darf und „Nicht stören“ aus ist.",
+      "If it does not appear, check in Windows under Settings → System → Notifications that K-Note may send notifications and “Do not disturb” is off.",
     );
   if (os === "darwin")
     return t(
-      "Erscheint sie nicht, prüfe unter Systemeinstellungen → Mitteilungen → Flowplan, ob Mitteilungen erlaubt sind und kein Fokus aktiv ist.",
-      "If it does not appear, check in System Settings → Notifications → Flowplan that notifications are allowed and no Focus is on.",
+      "Erscheint sie nicht, prüfe unter Systemeinstellungen → Mitteilungen → K-Note, ob Mitteilungen erlaubt sind und kein Fokus aktiv ist.",
+      "If it does not appear, check in System Settings → Notifications → K-Note that notifications are allowed and no Focus is on.",
     );
   return t(
     "Erscheint sie nicht, prüfe die Benachrichtigungseinstellungen deines Systems und ob „Nicht stören“ aus ist.",

@@ -5,6 +5,7 @@
 import { AuthNotice, authRefusal } from "./auth-action";
 import { accountMessage } from "./account-message";
 import { displayDateTime } from "@/modules/shared/display-date";
+import { shownDevice } from "@/modules/shared/device-name";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useCallback, useState } from "react";
 import { Desktop, DeviceMobile, Globe } from "@phosphor-icons/react";
@@ -91,7 +92,7 @@ export function MySessions({ onError }: { onError: (message: string) => void }) 
           {sessions.map((s) => {
             const Icon = s.app === "Flowplan desktop" ? Desktop : ["iPhone", "Android"].includes(s.system) || s.app ? DeviceMobile : Globe;
             // Sessions from before this list have no device details.
-            const app = s.app === "Flowplan desktop" ? "K-Note desktop" : s.app === "Flowplan app" ? "K-Note app" : s.app;
+            const app = shownDevice(s.app);
             const name = app || s.browser || s.system ? [app || s.browser, s.system].filter(Boolean).join(t(" auf ", " on ")) : t("Unbekanntes Gerät", "Unknown device");
             return (
               <li key={s.id}>

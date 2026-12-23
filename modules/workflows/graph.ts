@@ -61,7 +61,7 @@ export type GraphIssue = { level: "error" | "warning"; code: string; nodeId?: st
 export function parseGraph(input: Parameters<typeof workflowGraphSchema.parse>[0]): WorkflowGraph {
   const version = (z.util.isObject(input) || Array.isArray(input) || input instanceof Function) && "version" in input ? input.version : undefined;
   if (version === Infinity || (Number.isFinite(version) && Number(version) > GRAPH_VERSION))
-    throw new Error("Dieser Workflow stammt aus einer neueren Flowplan-Version.");
+    throw new Error("Dieser Workflow stammt aus einer neueren K-Note-Version.");
   return workflowGraphSchema.parse(input);
 }
 

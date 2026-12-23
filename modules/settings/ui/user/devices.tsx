@@ -81,7 +81,7 @@ function DesktopAppCard() {
         label={t("Einstellungen der App", "App settings")}
         description={
           desktopOnMac()
-            ? t("Auch über Flowplan → Einstellungen … in der Menüleiste.", "Also from Flowplan → Settings… in the menu bar.")
+            ? t("Auch über K-Note → Einstellungen … in der Menüleiste.", "Also from K-Note → Settings… in the menu bar.")
             : t(
                 "Auch über Datei → Einstellungen … – die Menüleiste erscheint, wenn du Alt drückst.",
                 "Also from File → Settings… – the menu bar shows when you press Alt.",

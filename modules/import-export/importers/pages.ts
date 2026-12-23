@@ -26,8 +26,8 @@ const EXT = { "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "imag
 
 // Why a Pages file in an import was not taken (German, translated by
 // modules/i18n/i18n-errors.ts).
-export const PAGES_LOCKED = "Pages-Dateien mit Passwort kann Flowplan nicht lesen. Entferne in Pages das Passwort (Ablage → Passwort festlegen) oder exportiere das Dokument als Word-Datei (.docx).";
-export const PAGES_OLD = "Pages-Dateien aus iWork ’09 und älter kann Flowplan nicht lesen. Öffne die Datei in einer aktuellen Pages-Version und sichere sie erneut oder exportiere sie als Word-Datei (.docx).";
+export const PAGES_LOCKED = "Pages-Dateien mit Passwort kann K-Note nicht lesen. Entferne in Pages das Passwort (Ablage → Passwort festlegen) oder exportiere das Dokument als Word-Datei (.docx).";
+export const PAGES_OLD = "Pages-Dateien aus iWork ’09 und älter kann K-Note nicht lesen. Öffne die Datei in einer aktuellen Pages-Version und sichere sie erneut oder exportiere sie als Word-Datei (.docx).";
 export const pagesSkipped = (name: string, reason: PagesFailure | null) =>
   reason === "locked"
     ? `${name}: Pages-Datei mit Passwort übersprungen.`

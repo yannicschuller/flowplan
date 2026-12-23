@@ -213,7 +213,7 @@ test("one commit per run, only when something changed, with what the owner may r
   assert.ok(!existsSync(join(dir, shedDir)));
   const log = execFileSync("git", ["-C", dir, "log", "--format=%s"], { encoding: "utf8" }).trim().split("\n");
   assert.equal(log.length, 2);
-  assert.match(log[0], /^Flowplan export/);
+  assert.match(log[0], /^K-Note export/);
   // The remote URL in the working copy carries no token.
   assert.doesNotMatch(readFileSync(join(copyOf(projects), ".git", "config"), "utf8"), /secret-token/);
 });

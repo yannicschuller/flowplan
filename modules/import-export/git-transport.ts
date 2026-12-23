@@ -10,7 +10,7 @@ import { z } from "zod";
 import http from "isomorphic-git/http/node";
 import type { HttpClient } from "isomorphic-git";
 
-const author = () => ({ name: process.env.EXPORT_GIT_AUTHOR || "Flowplan", email: process.env.EXPORT_GIT_EMAIL || "flowplan@localhost" });
+const author = () => ({ name: process.env.EXPORT_GIT_AUTHOR || "K-Note", email: process.env.EXPORT_GIT_EMAIL || "flowplan@localhost" });
 
 // Where a working copy lives and how it reaches its remote. The instance
 // export uses <data>/git-export with the default transport, the export of
@@ -66,7 +66,7 @@ export async function commitAndPush(target: GitTarget, options: Awaited<ReturnTy
     fs,
     dir: target.dir,
     author: author(),
-    message: `Flowplan export ${new Date(at).toISOString().slice(0, 16).replace("T", " ")}`,
+    message: `K-Note export ${new Date(at).toISOString().slice(0, 16).replace("T", " ")}`,
   });
   await git.push({ ...options, remote: "origin", ref: target.branch, remoteRef: target.branch });
   return { commit, changes };

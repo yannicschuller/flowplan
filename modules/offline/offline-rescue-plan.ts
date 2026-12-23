@@ -397,7 +397,7 @@ export function planRescue(input: RescueInput): RescuePlan {
       path,
       text: Papa.unparse(
         {
-          fields: [...fields.map((f) => f.name), "Flowplan ID"],
+          fields: [...fields.map((f) => f.name), "K-Note ID"],
           data: rows.map((row) => [...fields.map((f) => label(f, row.cells[f.id])), row.id]),
         },
         { escapeFormulae: CSV_FORMULA },
@@ -537,7 +537,7 @@ function rescueIndex(pages: TreePage[], children: ReadonlyMap<string, TreePage[]
     return `<li>${own}${below.length ? `<ul>${below.map(item).join("")}</ul>` : ""}</li>`;
   };
   const roots = pages.filter((p) => !p.parent_id || !shown.has(p.parent_id.toLowerCase()));
-  const title = `${report.workspace || "Flowplan"} – ${t("Offline-Kopie", "Offline copy")}`;
+  const title = `${report.workspace || "K-Note"} – ${t("Offline-Kopie", "Offline copy")}`;
   return htmlPage(title, `<p>${escapeHtml(t("Siehe README.txt: eine Rettungskopie, möglicherweise unvollständig.", "See README.txt: a rescue copy, possibly incomplete."))}</p>\n<ul>${roots.map(item).join("")}</ul>`, lang);
 }
 
@@ -589,7 +589,7 @@ export function rescueReadme(report: RescueReport, meta: RescueReadmeMeta, t: Re
   const list = (heading: string, items: readonly string[]) => (items.length ? `${heading}\n${items.map((i) => `- ${i}`).join("\n")}` : "");
   const titled = (items: readonly RescueTitled[]) => items.map((i) => (i.title ? `${i.title || untitled} (${i.id})` : i.id));
   const head = [
-    `${report.workspace || "Flowplan"} – ${t("Offline-Kopie dieses Geräts", "Offline copy of this device")}`,
+    `${report.workspace || "K-Note"} – ${t("Offline-Kopie dieses Geräts", "Offline copy of this device")}`,
     "",
     t(
       "Eine Rettungskopie: was dieses Gerät offline gespeichert hatte. Sie kann unvollständig sein – nie geöffnete Seiten, Einträge und Dateien fehlen, wenn sie nicht gespeichert waren.",

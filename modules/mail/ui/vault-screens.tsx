@@ -32,7 +32,7 @@ const loadFailed = (cause: unknown) => {
 
 export function recoverySheet(key: string, t: T) {
   return [
-    t("Flowplan Mail – Wiederherstellungsschlüssel", "Flowplan Mail – recovery key"),
+    t("K-Note Mail – Wiederherstellungsschlüssel", "K-Note Mail – recovery key"),
     "",
     key,
     "",
@@ -132,8 +132,8 @@ export function MailSetup() {
           >
             <p>
               {t(
-                "Deine Mails laufen direkt zwischen diesem Browser und deinem Mailanbieter, verschlüsselt. Flowplan leitet nur verschlüsselte Daten weiter – die Administration kann weder Mails noch Passwörter lesen.",
-                "Your mail travels encrypted between this browser and your mail provider. Flowplan only passes on encrypted data – the administrators can read neither mails nor passwords.",
+                "Deine Mails laufen direkt zwischen diesem Browser und deinem Mailanbieter, verschlüsselt. K-Note leitet nur verschlüsselte Daten weiter – die Administration kann weder Mails noch Passwörter lesen.",
+                "Your mail travels encrypted between this browser and your mail provider. K-Note only passes on encrypted data – the administrators can read neither mails nor passwords.",
               )}
             </p>
             <p>

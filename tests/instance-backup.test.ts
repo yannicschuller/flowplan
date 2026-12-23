@@ -125,7 +125,7 @@ test("only intact Flowplan instance backups are accepted", async () => {
         "flowplan.sqlite": "x",
       }),
     ),
-    /Keine Flowplan-Instanzsicherung/,
+    /Keine K-Note-Instanzsicherung/,
   );
   await assert.rejects(
     stageInstanceRestore(

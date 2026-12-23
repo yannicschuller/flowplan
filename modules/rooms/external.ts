@@ -301,7 +301,7 @@ async function writeOut(c: CalendarRow, now: number): Promise<{ wrote: boolean; 
     if (left <= 0) return { wrote, more: true };
     const slot = c.closing ? undefined : await one<SlotRow>("SELECT * FROM room_slots WHERE id=?", e.slot_id);
     // Ended early: it was used until then.
-    if (slot?.state === "ended" && c.writes) await save(slot.id, e, Number(slot.start_ms), Number(slot.end_ms), { title: e.title || "Flowplan", note: "" });
+    if (slot?.state === "ended" && c.writes) await save(slot.id, e, Number(slot.start_ms), Number(slot.end_ms), { title: e.title || "K-Note", note: "" });
     else {
       await writer.remove(e.href, e.etag);
       wrote = true;

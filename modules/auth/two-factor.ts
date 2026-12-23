@@ -119,21 +119,21 @@ export async function startTotpSetup(user: Pick<User, "id">, locale: Locale) {
       target: ut.user_id,
       set: { secret: sql`excluded.secret`, enabled: 0, last_step: 0, created_at: sql`excluded.created_at`, enabled_at: null },
     });
-  return { secret, ...setupQr(secret, local.email, (await instanceSettings()).name || "Flowplan") };
+  return { secret, ...setupQr(secret, local.email, (await instanceSettings()).name || "K-Note") };
 }
 
 // The link for the app as a QR code. A long instance name is shortened until
 // the link fits; if even then it doesn't (a very long address), the app is
 // set up with the key shown as text.
 function setupQr(secret: string, email: string, issuer: string) {
-  for (const name of [issuer, issuer.slice(0, 24).trim(), "Flowplan"]) {
+  for (const name of [issuer, issuer.slice(0, 24).trim(), "K-Note"]) {
     const uri = otpauthUri(secret, email, name);
     try {
       const modules = qrModules(uri);
       return { uri, qr: { size: modules.length, path: qrPath(modules) } };
     } catch {}
   }
-  return { uri: otpauthUri(secret, email, "Flowplan"), qr: null };
+  return { uri: otpauthUri(secret, email, "K-Note"), qr: null };
 }
 
 const setupCodeInput = z.object({ code: z.string().max(20) });

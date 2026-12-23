@@ -77,7 +77,7 @@ export function issueReport(g: Pick<ErrorGroupView, "kind" | "route" | "action" 
     `Count: ${g.count} (first ${iso(g.firstSeen)}, last ${iso(g.lastSeen)})`,
     ...(versions.length ? [`Version: ${versions.join(", ")}`] : []),
     "",
-    "Stack (Flowplan's code):",
+    "Stack (K-Note's code):",
     ...(g.frames.length ? g.frames.map((f) => `  at ${frameText(f)}${f.mapped ? "" : " [compiled]"}`) : ["  (none)"]),
     "",
     "Recent occurrences:",
@@ -217,7 +217,7 @@ export function publicReport(
 const whereLine = (r: PublicErrorReport) => `${r.route}${r.action ? ` · ${r.action}` : ""}`;
 const kindNote = (r: PublicErrorReport) => (r.kind === "worker" ? " (background worker)" : r.kind === "job" ? " (background job)" : "");
 const versionLine = (r: PublicErrorReport) => `${r.version || "unknown"}${r.commit ? ` (commit ${r.commit})` : ""}`;
-const stackLines = (frames: string[]) => ["Stack (Flowplan's code):", ...(frames.length ? frames.map((f) => `  at ${f}`) : ["  (none)"])];
+const stackLines = (frames: string[]) => ["Stack (K-Note's code):", ...(frames.length ? frames.map((f) => `  at ${f}`) : ["  (none)"])];
 
 // The fields of .github/ISSUE_TEMPLATE/bug_report.yml the issue is filled
 // with (by their ids), and its title.
@@ -227,7 +227,7 @@ function issueFields(r: PublicErrorReport, frames: string[], message: string): G
   const recent = r.inRange !== r.count ? ` (${r.inRange}${r.rangeLabel ? ` in ${r.rangeLabel}` : " recently"})` : "";
   return {
     what: [
-      `The error monitoring of a Flowplan instance recorded this server error (status ${r.status}) ${r.count} ${r.count === 1 ? "time" : "times"} between ${r.firstSeen} and ${r.lastSeen}${recent}.`,
+      `The error monitoring of a K-Note instance recorded this server error (status ${r.status}) ${r.count} ${r.count === 1 ? "time" : "times"} between ${r.firstSeen} and ${r.lastSeen}${recent}.`,
       "",
       `**${r.name}**${message ? `: ${message}` : ""}`,
       "",
@@ -240,7 +240,7 @@ function issueFields(r: PublicErrorReport, frames: string[], message: string): G
     expected: "No server error.",
     // The template's "Installation details" (#630): what the error report
     // knows of the server – the version and commit, no instance details.
-    diagnostics: `Flowplan ${versionLine(r)}`,
+    diagnostics: `K-Note ${versionLine(r)}`,
     logs: stackLines(frames).join("\n"),
   };
 }

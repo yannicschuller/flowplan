@@ -71,7 +71,7 @@ async function handlePOST(req: Request) {
   // on every other route.
   const user = (await blockedRequest(req.headers)) ? null : await identityFromApiToken(req.headers.get("authorization"));
   if (!user || user.demo)
-    return rpcError(401, -32001, "A personal Flowplan API token is required (Authorization: Bearer fp_…).", {
+    return rpcError(401, -32001, "A personal K-Note API token is required (Authorization: Bearer fp_…).", {
       "WWW-Authenticate": 'Bearer realm="flowplan"',
     });
   if (limited(user.id)) {

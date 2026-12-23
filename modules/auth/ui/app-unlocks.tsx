@@ -7,6 +7,7 @@
 import { useCallback, useState } from "react";
 import { DeviceMobile } from "@phosphor-icons/react";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { shownDevice } from "@/modules/shared/device-name";
 import { clockOptions } from "@/modules/ui/clock";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
@@ -56,7 +57,7 @@ export function AppUnlocksRow() {
           <li key={key.id}>
             <DeviceMobile size={20} aria-hidden />
             <span>
-              <strong>{key.label || t("App", "App")}</strong>
+              <strong>{shownDevice(key.label) || t("App", "App")}</strong>
               <small>
                 {t("Eingerichtet", "Set up")}: {when(key.createdAt)}
                 {key.lastUsedAt ? ` · ${t("zuletzt benutzt", "last used")}: ${when(key.lastUsedAt)}` : ""} · {t(`${key.locks} Sperren`, `${key.locks} locks`)}

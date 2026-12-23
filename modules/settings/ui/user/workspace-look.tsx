@@ -470,15 +470,15 @@ function WorkspaceBranding({ workspaceId, owner }: { workspaceId: string; owner:
       id="look-branding"
       title={t("Logo und Symbol", "Logo and icon")}
       description={t(
-        "Erscheinen auf geteilten Links und Veröffentlichungen dieses Arbeitsbereichs, in Link-Vorschauen und als Symbol im Browser-Tab, solange er offen ist. Der Hinweis „Mit Flowplan“ bleibt im Fuß geteilter Seiten.",
-        "Shown on this workspace's shared links and publications, in link previews and as the browser tab's icon while it is open. The note “Made with Flowplan” stays in the footer of shared pages.",
+        "Erscheinen auf geteilten Links und Veröffentlichungen dieses Arbeitsbereichs, in Link-Vorschauen und als Symbol im Browser-Tab, solange er offen ist. Der Hinweis „Mit K-Note“ bleibt im Fuß geteilter Seiten.",
+        "Shown on this workspace's shared links and publications, in link previews and as the browser tab's icon while it is open. The note “Made with K-Note” stays in the footer of shared pages.",
       )}
     >
       <BrandAssetRow
         slot="logo"
         anchor="look-branding-logo"
         label={t("Logo", "Logo")}
-        description={t("SVG, PNG oder WebP bis 1 MB. Ersetzt Flowplans Zeichen in der Seitenleiste und im Kopf geteilter Seiten.", "SVG, PNG or WebP up to 1 MB. Replaces Flowplan's mark in the sidebar and in the header of shared pages.")}
+        description={t("SVG, PNG oder WebP bis 1 MB. Ersetzt K-Notes Zeichen in der Seitenleiste und im Kopf geteilter Seiten.", "SVG, PNG or WebP up to 1 MB. Replaces K-Note's mark in the sidebar and in the header of shared pages.")}
         url={assets.logo}
         editable={owner}
         onUpload={upload("logo")}

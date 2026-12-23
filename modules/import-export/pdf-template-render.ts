@@ -283,7 +283,7 @@ export function templateDiagnostics(diagnostics: TypstDiagnostic[]): TemplateDia
     // Line 0 is the PDF's title line, not the template's.
     const line = at && inTemplate ? Number(at[1]) : null;
     let message = d.message.split("\n")[0].replace(/\s*\(JsValue\(Error:[\s\S]*$/, "");
-    if (/failed to load package/i.test(message)) message = ct("Typst-Pakete sind in Flowplan nicht verfügbar.", "Typst packages are not available in Flowplan.");
+    if (/failed to load package/i.test(message)) message = ct("Typst-Pakete sind in K-Note nicht verfügbar.", "Typst packages are not available in K-Note.");
     else if (/access denied|failed to load file|file not found/i.test(message))
       message = ct("Diese Datei ist nicht verfügbar – eine Vorlage liest nur /data.json, /flowplan.typ und die übergebenen Bilder.", "This file is not available – a template reads only /data.json, /flowplan.typ and the pictures handed in.");
     return { line: line !== null && line >= 1 ? line : null, column: at && inTemplate ? Number(at[2]) + 1 : null, message: message.slice(0, 400), severity: d.severity === "warning" ? "warning" : "error", inTemplate };

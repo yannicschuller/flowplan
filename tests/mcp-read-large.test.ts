@@ -156,7 +156,7 @@ test("a worker thread out of memory gives read_page a clear tool error, not a cr
   const doc = await page("Riesig");
   const answer = await readPage(reader, { pageId: doc });
   assert.equal(answer.error, true);
-  assert.equal(answer.text, "This page is too large to read at once. Open it in Flowplan, or find the passage you need with search.");
+  assert.equal(answer.text, "This page is too large to read at once. Open it in K-Note, or find the passage you need with search.");
   const db = await page("Große Tabelle", "database");
   const refused = await readPage(reader, { pageId: db });
   assert.equal(refused.error, true);

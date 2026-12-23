@@ -1323,7 +1323,7 @@ const assigneesInput = z.object({ notify: z.boolean() });
 // now, who may still read the page and were not told since. `notify`
 // false: nobody is told, the offer goes away.
 export async function confirmMeetingAssignees(user: Identity, meetingId: string, input: Parameters<typeof assigneesInput.parse>[0]) {
-  if (user.apiScope) throw new HttpError(403, "Das kann nur eine Person in Flowplan bestätigen.");
+  if (user.apiScope) throw new HttpError(403, "Das kann nur eine Person in K-Note bestätigen.");
   const b = assigneesInput.parse(input ?? {});
   const { row, page } = await meetingFor(user, meetingId, true);
   let told = 0;

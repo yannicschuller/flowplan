@@ -138,7 +138,7 @@ export async function moveJson<T>(source: MoveSource, path: string, init: { meth
     const message = data instanceof Object && "error" in data ? data.error : undefined;
     throw new MoveError(Object.prototype.toString.call(message) === "[object String]" ? String(message) : `Die Quelle antwortet mit ${status}.`, status);
   }
-  if (data === null) throw new MoveError("Die Quelle antwortet nicht wie eine Flowplan-Instanz.");
+  if (data === null) throw new MoveError("Die Quelle antwortet nicht wie eine K-Note-Instanz.");
   return data;
 }
 
@@ -413,7 +413,7 @@ export function checkStagedDatabase(staging: string, manifest: Pick<MoveManifest
     };
   } catch (error) {
     if (error instanceof MoveError) throw error;
-    throw new MoveError("Die übertragene Datenbank ist keine gültige Flowplan-Datenbank.");
+    throw new MoveError("Die übertragene Datenbank ist keine gültige K-Note-Datenbank.");
   } finally {
     db.close();
   }

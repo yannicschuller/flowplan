@@ -137,11 +137,11 @@ test("refuses while an account exists, and backups from a newer version", async 
   db.exec(`PRAGMA user_version=${SCHEMA_VERSION + 1}`);
   db.close();
   await freshInstance();
-  await assert.rejects(restore.restoreUpload(newer, ""), /neueren Flowplan-Version/);
+  await assert.rejects(restore.restoreUpload(newer, ""), /neueren K-Note-Version/);
   // Neither SQLite nor ZIP.
   const junk = join(keep, "junk.bin");
   writeFileSync(junk, "kein Backup");
-  await assert.rejects(restore.restoreUpload(junk, ""), /keine Flowplan-Sicherung/);
+  await assert.rejects(restore.restoreUpload(junk, ""), /keine K-Note-Sicherung/);
   assert.equal(await firstAccount(), true);
   await backOnOld();
 });
@@ -158,7 +158,7 @@ test("a pg_dump with a function Flowplan does not make is refused, nothing is st
   const file = join(keep, result.name);
   copyFileSync(join(old, "backups", result.name), file);
   const dir = await freshInstance();
-  await assert.rejects(restore.restoreUpload(file, ""), /Datenbankobjekte, die Flowplan nicht selbst erstellt/);
+  await assert.rejects(restore.restoreUpload(file, ""), /Datenbankobjekte, die K-Note nicht selbst erstellt/);
   assert.equal(await firstAccount(), true, "nothing was replaced");
   assert.ok(!existsSync(join(dir, "restore-pending")));
   await backOnOld();

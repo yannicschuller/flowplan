@@ -70,7 +70,7 @@ export function reminderText(decks: { title: string; due: number }[]) {
   const more = open.length - 1;
   return `${cards} – „${first}“${more === 1 ? " und ein weiterer Stapel" : more > 1 ? ` und ${more} weitere Stapel` : ""}.`;
 }
-export const PAUSED_TEXT = "Lernerinnerungen pausiert: Du hast seit 30 Tagen nicht gelernt. Sobald du wieder lernst, erinnert Flowplan dich wieder.";
+export const PAUSED_TEXT = "Lernerinnerungen pausiert: Du hast seit 30 Tagen nicht gelernt. Sobald du wieder lernst, erinnert K-Note dich wieder.";
 
 const asIdentity = async (userId: string): Promise<Identity | null> => {
   const [person] = await orm

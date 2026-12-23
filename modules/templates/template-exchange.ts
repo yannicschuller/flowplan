@@ -106,7 +106,7 @@ export async function importTemplate(
   try {
     json = JSON.parse(raw.toString("utf8"));
   } catch {
-    throw new HttpError(400, "Keine gültige Flowplan-Vorlage.");
+    throw new HttpError(400, "Keine gültige K-Note-Vorlage.");
   }
   // A marketplace package (`.flowplan-template`) that reached the plain
   // template import: browsers that append ".zip" to the download (Safari,
@@ -120,7 +120,7 @@ export async function importTemplate(
   try {
     manifest = manifestSchema.parse(json);
   } catch {
-    throw new HttpError(400, "Keine gültige Flowplan-Vorlage.");
+    throw new HttpError(400, "Keine gültige K-Note-Vorlage.");
   }
   let content: unknown;
   try {

@@ -240,7 +240,7 @@ export const featureTools: FeatureTool[] = [
     name: "list_features",
     title: "List features",
     description:
-      "The building blocks of Flowplan (writing, organising, planning & team, learning, sharing & extending) and whether each is on for you: offAt says where one is off – instance (an administrator switched it off for everyone), workspace (the workspace's owners; only with workspaceId) or person (hidden by you or by the instance's default for new accounts) – and mayChange whether set_my_features can change it. Documents, databases and tasks are always on.",
+      "The building blocks of K-Note (writing, organising, planning & team, learning, sharing & extending) and whether each is on for you: offAt says where one is off – instance (an administrator switched it off for everyone), workspace (the workspace's owners; only with workspaceId) or person (hidden by you or by the instance's default for new accounts) – and mayChange whether set_my_features can change it. Documents, databases and tasks are always on.",
     input: z.object({ workspaceId: z.uuid().optional().describe("Also the switches of this workspace") }),
     write: false,
     run: listFeatures,
@@ -263,7 +263,7 @@ export const featureTools: FeatureTool[] = [
     name: "propose_instance_features",
     title: "Propose features for the instance",
     description:
-      "Makes a proposal which building blocks this Flowplan instance offers – switched off for everyone (level instance-off) or hidden for new accounts only (default-hidden) – with optional protective settings, as a setup link and a settings file for an administrator to open and confirm in the browser. It never changes anything itself, whoever calls it; block, answer and setting ids it does not know are left out and listed. answers: the feature assistant's answers (question ids purpose, team, talk, video, guests, writing, planning, automation, ai, signup, users; talk, video and guests do not count with team alone) for the reasons shown on the cards.",
+      "Makes a proposal which building blocks this K-Note instance offers – switched off for everyone (level instance-off) or hidden for new accounts only (default-hidden) – with optional protective settings, as a setup link and a settings file for an administrator to open and confirm in the browser. It never changes anything itself, whoever calls it; block, answer and setting ids it does not know are left out and listed. answers: the feature assistant's answers (question ids purpose, team, talk, video, guests, writing, planning, automation, ai, signup, users; talk, video and guests do not count with team alone) for the reasons shown on the cards.",
     input: z.object({
       level: z.enum(SETUP_LEVELS).optional().describe("instance-off: switched off for everyone; default-hidden (default): hidden for new accounts"),
       off: z.array(z.string().max(64)).max(64).optional().describe("Block ids to switch off or hide (list_features); the blocks that need one go along"),
