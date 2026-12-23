@@ -22,10 +22,12 @@
     return byVotes ? list.sort((a, b) => votes(b[1]) - votes(a[1])) : list;
   };
 
+  // The columns' colours (kit.css): what went well is green, what did not amber.
+  const COLOURS = [2, 3, 1, 4, 5, 6];
   const formats = () => [
     [t("Lief gut", "Went well"), t("Lief nicht gut", "Didn't go well"), t("Maßnahmen", "Actions")],
     [t("Anfangen", "Start"), t("Aufhören", "Stop"), t("Weitermachen", "Continue")],
-    [t("Wütend", "Mad"), t("Traurig", "Sad"), t("Froh", "Glad")],
+    [t("Froh", "Glad"), t("Traurig", "Sad"), t("Wütend", "Mad")],
   ];
   const begin = (names) => {
     const ids = names.map(kit.id);
@@ -167,7 +169,7 @@
         key: id,
         class: "column",
         "aria-label": name,
-        style: { "--c": `var(--kit-${(i % 6) + 1})` },
+        style: { "--c": `var(--kit-${COLOURS[i % 6]})` },
         ondragover(e) {
           if (!dragged) return;
           e.preventDefault();
