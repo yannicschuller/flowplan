@@ -4650,6 +4650,13 @@ export default function WorkspaceApp({
     return result;
   }
   function toggleSelected(pid: string, range: boolean) {
+    // Shift-click with nothing selected yet: the range starts at the open
+    // page, the one clicked before (#1535) – within one space, and only when
+    // its row shows (not below a folded page).
+    if (range && !lastSelected.current && !selectedPages.length && screen === "page" && pageId && pageId !== pid) {
+      const spaceOf = (id: string) => activePages.find((p) => p.id === id)?.space_id;
+      if (spaceOf(pageId) && spaceOf(pageId) === spaceOf(pid) && treeItems().some((row) => row.dataset.pageId === pageId)) lastSelected.current = pageId;
+    }
     setSelectedPages((previous) => {
       if (range && lastSelected.current) {
         const order = boot.spaces.flatMap((sp) =>
@@ -4950,10 +4957,36 @@ export default function WorkspaceApp({
       return result;
     });
   }
+  // The heading of a space, the row of a sub-space or "Noch keine Seiten"
+  // take pages too (#1534): an empty one has no page to drop beside. null
+  // where the page may not go or already is.
+  function spaceTarget(at: Element | null, source: string | null) {
+    const row = at?.closest<HTMLElement>("[data-drop-space]");
+    const id = row?.dataset.dropSpace;
+    if (!row || !id || !source || !writesIn(id)) return null;
+    const p = activePages.find((x) => x.id === source);
+    if (draggedPages(source).length < 2 && p?.space_id === id && !p.parent_id) return null;
+    return { row, id };
+  }
+  // At the end of the space's top level, as with "Verschieben nach …".
+  function moveToSpace(source: string, sid: string) {
+    if (draggedPages(source).length > 1) return void bulkPages("move", `space:${sid}`);
+    void movingChecked([source], { spaceId: sid }, async (meta) => {
+      markTreeMove();
+      const result = await act({ action: "page.move", pageId: source, spaceId: sid, parentId: null, ...(meta ? { meta } : {}) });
+      if (result) treeHaptic("success");
+      return result;
+    });
+  }
   // Moves a page dropped by the handle onto a row of the tree.
   treeHandleDropRef.current = (source, x, y) => {
     const target = touchTarget(x, y);
-    if (!target || target.id === source) return;
+    if (!target) {
+      const space = spaceTarget(document.elementFromPoint(x, y), source);
+      if (space) moveToSpace(source, space.id);
+      return;
+    }
+    if (target.id === source) return;
     moveInTree(source, target.id, target.placement);
   };
   // A page lifted by its handle (touch after the hold, pen and mouse once
@@ -4981,11 +5014,12 @@ export default function WorkspaceApp({
       // …but not past the pages: with the tabs (#1082) the list below the
       // navigation is short, and "Mehr" and "Erste Schritte" after the
       // tree could fill it.
-      scrollTargets: () => treeRoot.current?.querySelectorAll(".page-nav[data-page-id]"),
+      scrollTargets: () => treeRoot.current?.querySelectorAll(".page-nav[data-page-id], [data-drop-space]"),
       onMove: (point) => {
         const target = touchTarget(point.x, point.y);
+        const space = target ? null : spaceTarget(document.elementFromPoint(point.x, point.y), source);
         if (target && target.id !== source) markTreeRow(target.row, target.placement);
-        else markTreeRow(null);
+        else markTreeRow(space?.row ?? null, "inside");
       },
       onDrop: (point) => {
         done();
@@ -5213,6 +5247,7 @@ export default function WorkspaceApp({
       pageDragEnded.current = true;
       treeDragSource.current = null;
       setTreeDrop(null);
+      markTreeRow(null);
       setPageDrag(false);
     },
     dragOver: (e, p) => {
@@ -5514,6 +5549,7 @@ export default function WorkspaceApp({
                 onFocus={setTreeFocus}
                 onKey={treeNavKey}
                 rowProps={{
+                  "data-drop-space": sub.id,
                   ...(subspaceDrop?.id === sub.id ? { "data-drop": subspaceDrop.placement } : {}),
                   onContextMenu: (e) => {
                     e.preventDefault();
@@ -7112,6 +7148,27 @@ export default function WorkspaceApp({
         <div
           className="sidebar-scroll"
           ref={treeRoot}
+          // A page dragged onto a space or sub-space (#1534); rows of pages
+          // take it themselves (treeRowActions) and end the drop there.
+          onDragOver={(e) => {
+            if (!canCreate || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
+            const space = spaceTarget(e.target as Element, treeDragSource.current);
+            markTreeRow(space?.row ?? null, "inside");
+            if (!space) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+          }}
+          onDragLeave={(e) => {
+            if (treeDragSource.current && !e.currentTarget.contains(e.relatedTarget as Node)) markTreeRow(null);
+          }}
+          onDrop={(e) => {
+            const source = e.dataTransfer.getData("application/x-flowplan-page");
+            const space = source ? spaceTarget(e.target as Element, source) : null;
+            markTreeRow(null);
+            if (!space) return;
+            e.preventDefault();
+            moveToSpace(source, space.id);
+          }}
           // The stacked sidebar: a section heading's menu offers the tabs
           // (right click, the context menu key, a long press on touch).
           {...(!tabsActive && tabsPossible
@@ -7312,6 +7369,7 @@ export default function WorkspaceApp({
             >
               <div
                 className="nav-section-title"
+                data-drop-space={space.id}
                 draggable={reorderable}
                 onDragStart={(e) => {
                   if (!reorderable || (e.target as HTMLElement).closest(".nav-section-tools")) {
@@ -7517,7 +7575,7 @@ export default function WorkspaceApp({
                       {subspaceRows(space.id, 0, treeStop(space.id))}
                     </div>
                     {!activePages.some((p) => p.space_id === space.id) && !childSpaces(boot.spaces, space.id).length && (
-                      <span className="sidebar-empty">{t("Noch keine Seiten", "No pages yet")}</span>
+                      <span className="sidebar-empty" data-drop-space={space.id}>{t("Noch keine Seiten", "No pages yet")}</span>
                     )}
                   </div>
                 ) : null}
