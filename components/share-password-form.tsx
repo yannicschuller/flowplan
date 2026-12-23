@@ -7,7 +7,7 @@ import { LockKey, SpinnerGap } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { PasswordInput } from "./password-input";
 
-export function SharePasswordForm({ token }: { token: string }) {
+export function SharePasswordForm({ token, base = "share" }: { token: string; base?: "share" | "collect" }) {
   const t = useT();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -17,7 +17,7 @@ export function SharePasswordForm({ token }: { token: string }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/share/${encodeURIComponent(token)}/unlock`, {
+      const response = await fetch(`/api/${base}/${encodeURIComponent(token)}/unlock`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),

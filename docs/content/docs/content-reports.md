@@ -27,6 +27,7 @@ Unter jeder öffentlich erreichbaren Seite steht in der Fußzeile – neben **Im
 - unter Seiten, die über einen [Link mit eigenen Berechtigungen](/sharing#links-mit-eigenen-berechtigungen) geteilt sind,
 - unter [einzeln geteilten oder veröffentlichten Einträgen](/sharing#einzelne-eintraege-teilen),
 - unter [öffentlichen Formularen](/forms#formular-teilen) – nicht unter Formularen **Nur für Mitglieder**,
+- auf der Seite eines [Links zum Sammeln von Dateien](/folders#dateien-sammeln), {since=0.17.0}
 - unter Veröffentlichungen auf einer [eigenen Domain](/publishing#eigene-domain): Dort führt der Link zur Adresse der Instanz, weil die eigene Domain nur die Veröffentlichung zeigt.
 
 Nicht gemeldet werden können die [öffentliche Vorlagen-Galerie](/templates) (sie füllen die Admins selbst) und Dateien, die jemand direkt verlinkt hat – dafür meldet man die Seite, in der sie stehen.

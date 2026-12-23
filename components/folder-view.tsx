@@ -15,6 +15,7 @@ import {
   CopySimple,
   DotsThree,
   DownloadSimple,
+  EnvelopeSimple,
   FileZip,
   FolderSimple,
   FolderSimplePlus,
@@ -26,6 +27,7 @@ import {
   SortDescending,
   SquaresFour,
   Trash,
+  TrayArrowDown,
   TreeStructure,
   UploadSimple,
   X,
@@ -34,6 +36,7 @@ import { useLocale, useT } from "./i18n";
 import { api, PageIcon, reportError } from "./ui";
 import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
+import { CollectDialog } from "./collect-dialog";
 import { FileThumb, fileViewerProps } from "./file-thumb";
 import { fileImageProps } from "./file-image-viewer";
 import { FILE_REPLACED_EVENT, fileContentChanged } from "./file-content";
@@ -52,6 +55,9 @@ import { showToast, showUndo } from "./toast";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
 import { hasFolders, resolveDropped, takeDropped } from "@/lib/dropped-files";
 import { FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/lib/file-image-group";
+import { COLLECT_EVENT } from "@/lib/collect-client";
+import { moduleShownIn } from "@/lib/feature-modules";
+import { useHiddenModules } from "@/lib/feature-modules-client";
 import { carriesFiles } from "@/lib/file-page-uploads";
 import {
   canPickFolders,
@@ -137,6 +143,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     [busy, setBusy] = useState(false),
     [target, setTarget] = useState<Target | null>(null),
     [insert, setInsert] = useState<FolderFile | null>(null),
+    [collecting, setCollecting] = useState(false),
     [drop, setDrop] = useState<{ files: DraggedFiles; targetId: string } | null>(null),
     [over, setOver] = useState<string | null>(null);
   // With a finger a long press opens the menu instead of starting a drag.
@@ -213,6 +220,13 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       window.removeEventListener(FILE_REPLACED_EVENT, replaced);
     };
   }, [folderId, pages]);
+  // Asked for in the share dialog (#1661).
+  useEffect(() => {
+    const open = (e: Event) => (e as CustomEvent<string>).detail === folderId && setCollecting(true);
+    window.addEventListener(COLLECT_EVENT, open);
+    return () => window.removeEventListener(COLLECT_EVENT, open);
+  }, [folderId]);
+  const publishing = moduleShownIn(useHiddenModules(), "publishing");
   // A new version made elsewhere (#1659): its picture is loaded again.
   const times = useRef(new Map<string, string>());
   useEffect(() => {
@@ -302,6 +316,10 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
               { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(file.id) },
               { icon: <UploadSimple />, label: t("Neue Version hochladen …", "Upload new version …"), run: () => uploadFileVersion(file) },
               { icon: <ClockCounterClockwise />, label: t("Versionen …", "Versions …"), run: () => openFileVersions(file) },
+              // Sent through a link (#1661), with an address.
+              ...(file.sentBy?.email
+                ? [{ icon: <EnvelopeSimple />, label: t(`E-Mail an ${file.sentBy.email}`, `E-mail ${file.sentBy.email}`), run: () => void (location.href = `mailto:${encodeURIComponent(file.sentBy!.email)}`) }]
+                : []),
             ]
           : []),
       );
@@ -476,7 +494,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           target="_blank"
           rel="noopener noreferrer"
           draggable={false}
-          title={file.name}
+          title={file.sentBy?.name ? `${file.name} · ${file.sentBy.name}` : file.name}
           onClick={(e) => {
             // While files are being selected with the keyboard's help.
             if (!e.shiftKey && !e.metaKey && !e.ctrlKey) return;
@@ -495,7 +513,13 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       <span className="folder-meta">
         <span className="folder-size">{sizeText(file.size)}</span>
         <span className="folder-date">{day(file.createdAt)}</span>
-        <span className="folder-person">{file.createdBy?.name}</span>
+        {file.sentBy ? (
+          <span className="folder-person" title={[t("Über einen Link geschickt", "Sent through a link"), file.sentBy.email].filter(Boolean).join(" · ")}>
+            {file.sentBy.name || t("Über einen Link", "Through a link")}
+          </span>
+        ) : (
+          <span className="folder-person">{file.createdBy?.name}</span>
+        )}
       </span>
       <button
         type="button"
@@ -562,6 +586,12 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
                 {t("Neuer Unterordner", "New subfolder")}
               </button>
             )}
+            {canEdit && publishing && (
+              <button type="button" className="button compact" onClick={() => setCollecting(true)}>
+                <TrayArrowDown size={15} aria-hidden="true" />
+                {t("Dateien sammeln …", "Collect files …")}
+              </button>
+            )}
             {listing && !empty && (
               <button type="button" className="icon-button" aria-label={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} title={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} onClick={() => void downloadZip(folderZipUrl(folderId), t)}>
                 <FileZip size={17} />
@@ -578,9 +608,10 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
               </option>
             ))}
           </Select>
-          {((listing?.people.length ?? 0) > 1 || person) && (
+          {((listing?.people.length ?? 0) + (listing?.sent ? 1 : 0) > 1 || person) && (
             <Select aria-label={t("Hochgeladen von", "Uploaded by")} value={person} onChange={(e) => setPerson(e.target.value)}>
               <option value="">{t("Alle Personen", "All people")}</option>
+              {(listing?.sent || person === "sent") && <option value="sent">{t("Über einen Link geschickt", "Sent through a link")}</option>}
               {listing?.people.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -699,6 +730,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           {t("Weitere laden", "Load more")}
         </button>
       )}
+      {collecting && <CollectDialog folderId={folderId} onClose={() => setCollecting(false)} />}
       {target && (
         <FolderTargetDialog
           mode={target.mode}

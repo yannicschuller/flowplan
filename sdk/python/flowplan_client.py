@@ -608,6 +608,7 @@ FolderListing = TypedDict("FolderListing", {
     "pages": Required[list[dict[str, Any]]],  # Pages directly below the folder (first window only, not with `kind` or `person`)
     "files": Required[list[dict[str, Any]]],
     "total": Required[int],  # Files that match
+    "sent": bool,  # Some files came through a link to collect files (`person=sent`)
     "bytes": Required[int],  # Their size together
     "offset": Required[int],
     "people": Required[list[dict[str, Any]]],  # Who uploaded files here
@@ -2546,6 +2547,96 @@ CommandFolderCreateTreeResult = TypedDict("CommandFolderCreateTreeResult", {
     "folders": Required[list[dict[str, Any]]],
 }, total=False)
 
+# Make a link to collect files in a folder. Since 0.17.0. People without an account send files into the folder through the returned `url`. They see `title` (never the folder's name), `intro` and what they sent themselves. The rights of a share link: edit the folder and be allowed to share it publicly. The link works with your rights and your storage and stops with them. `password`: at least 6 characters. `expiresAt` (epoch milliseconds): 30 days from now when left out, null for no end. At most 20 links per folder. Not in end-to-end encrypted spaces (409).
+CommandCollectCreate = TypedDict("CommandCollectCreate", {
+    "action": Required[Literal["collect.create"]],
+    "pageId": Required[str],  # The folder
+    "title": Required[str],
+    "intro": str,
+    "password": Optional[str],
+    "expiresAt": Optional[int],
+    "options": dict[str, Any],
+}, total=False)
+
+CommandCollectCreateResult = TypedDict("CommandCollectCreateResult", {
+    "id": Required[str],
+    "url": Required[str],  # The public address
+    "title": Required[str],
+    "intro": Required[str],
+    "state": Required[Literal["open", "paused", "ended", "full", "folder", "off", "creator"]],  # `open` takes files; `folder`: the folder is locked, archived or encrypted; `off`: public links are switched off; `creator`: whoever made it may no longer share the folder
+    "password": Required[bool],
+    "expiresAt": Required[Optional[int]],
+    "options": Required[dict[str, Any]],
+    "files": Required[int],  # Arrived so far
+    "bytes": Required[int],
+    "visits": Required[int],  # Visits that sent something
+    "createdAt": Required[int],
+    "createdBy": Required[Optional[dict[str, Any]]],
+}, total=False)
+
+# Change, pause or resume a link to collect files. Since 0.17.0. Each field is optional and replaces what it names; `options` may hold only some of its keys. `enabled: false` pauses the link, `password: null` removes the password.
+CommandCollectUpdate = TypedDict("CommandCollectUpdate", {
+    "action": Required[Literal["collect.update"]],
+    "pageId": Required[str],  # The folder
+    "id": Required[str],  # The link
+    "title": str,
+    "intro": str,
+    "enabled": bool,
+    "password": Optional[str],
+    "expiresAt": Optional[int],
+    "options": dict[str, Any],
+}, total=False)
+
+CommandCollectUpdateResult = TypedDict("CommandCollectUpdateResult", {
+    "id": Required[str],
+    "url": Required[str],  # The public address
+    "title": Required[str],
+    "intro": Required[str],
+    "state": Required[Literal["open", "paused", "ended", "full", "folder", "off", "creator"]],  # `open` takes files; `folder`: the folder is locked, archived or encrypted; `off`: public links are switched off; `creator`: whoever made it may no longer share the folder
+    "password": Required[bool],
+    "expiresAt": Required[Optional[int]],
+    "options": Required[dict[str, Any]],
+    "files": Required[int],  # Arrived so far
+    "bytes": Required[int],
+    "visits": Required[int],  # Visits that sent something
+    "createdAt": Required[int],
+    "createdBy": Required[Optional[dict[str, Any]]],
+}, total=False)
+
+# Give a link to collect files a new address. Since 0.17.0. The old address stops working at once; everything else stays.
+CommandCollectRenew = TypedDict("CommandCollectRenew", {
+    "action": Required[Literal["collect.renew"]],
+    "pageId": Required[str],  # The folder
+    "id": Required[str],  # The link
+}, total=False)
+
+CommandCollectRenewResult = TypedDict("CommandCollectRenewResult", {
+    "id": Required[str],
+    "url": Required[str],  # The public address
+    "title": Required[str],
+    "intro": Required[str],
+    "state": Required[Literal["open", "paused", "ended", "full", "folder", "off", "creator"]],  # `open` takes files; `folder`: the folder is locked, archived or encrypted; `off`: public links are switched off; `creator`: whoever made it may no longer share the folder
+    "password": Required[bool],
+    "expiresAt": Required[Optional[int]],
+    "options": Required[dict[str, Any]],
+    "files": Required[int],  # Arrived so far
+    "bytes": Required[int],
+    "visits": Required[int],  # Visits that sent something
+    "createdAt": Required[int],
+    "createdBy": Required[Optional[dict[str, Any]]],
+}, total=False)
+
+# Delete a link to collect files. Since 0.17.0. What has arrived stays in the folder, with who sent it.
+CommandCollectDelete = TypedDict("CommandCollectDelete", {
+    "action": Required[Literal["collect.delete"]],
+    "pageId": Required[str],  # The folder
+    "id": Required[str],  # The link
+}, total=False)
+
+CommandCollectDeleteResult = TypedDict("CommandCollectDeleteResult", {
+    "ok": Required[Literal[True]],
+}, total=False)
+
 # Copy files into a folder. Copies of files the caller may read – of a folder, a document or any other page of the same workspace – into the folder `targetId` the caller may edit. Each copy is a file of its own with a new address and counts against the storage; annotations on a PDF stay with the original. A taken name gets a number. Not from or into end-to-end encrypted spaces.
 CommandFileCopy = TypedDict("CommandFileCopy", {
     "action": Required[Literal["file.copy"]],
@@ -4422,7 +4513,7 @@ CommandChatWebhookRevokeResult = TypedDict("CommandChatWebhookRevokeResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandFileMove", "CommandFileMoveCheck", "CommandFolderSameNames", "CommandFolderCheckTree", "CommandFolderCreateTree", "CommandFileCopy", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandAppointmentsPage", "CommandAppointmentsCreate", "CommandAppointmentsUpdate", "CommandAppointmentsDelete", "CommandAppointmentsCalendars", "CommandAppointmentsCalendarAnswer", "CommandAppointmentsLink", "CommandAppointmentsLinkDelete", "CommandAppointmentsNoShow", "CommandAppointmentsTeam", "CommandAppointmentsTeamDelete", "CommandAppointmentsTeamMember", "CommandAppointmentsTeamAnswer", "CommandAppointmentsHost", "CommandAppointmentsCancel", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandFileMove", "CommandFileMoveCheck", "CommandFolderSameNames", "CommandFolderCheckTree", "CommandFolderCreateTree", "CommandCollectCreate", "CommandCollectUpdate", "CommandCollectRenew", "CommandCollectDelete", "CommandFileCopy", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandAppointmentsPage", "CommandAppointmentsCreate", "CommandAppointmentsUpdate", "CommandAppointmentsDelete", "CommandAppointmentsCalendars", "CommandAppointmentsCalendarAnswer", "CommandAppointmentsLink", "CommandAppointmentsLinkDelete", "CommandAppointmentsNoShow", "CommandAppointmentsTeam", "CommandAppointmentsTeamDelete", "CommandAppointmentsTeamMember", "CommandAppointmentsTeamAnswer", "CommandAppointmentsHost", "CommandAppointmentsCancel", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -4745,7 +4836,7 @@ FolderQuery = TypedDict("FolderQuery", {
     "sort": Literal["name", "date", "size", "kind", "person"],  # Order of the files
     "dir": Literal["asc", "desc"],  # Direction
     "kind": Literal["all", "image", "video", "audio", "pdf", "model", "other"],  # Only this kind
-    "person": str,  # Only files uploaded by this person (user ID)
+    "person": str,  # Only files uploaded by this person (user ID); `sent`: those that came through a link to collect files
     "q": str,  # Name contains
     "offset": int,  # Paging offset
     "limit": int,  # Files per call
@@ -5756,6 +5847,10 @@ class FlowplanClient:
     def folder(self, page_id: str, query: Optional["FolderQuery"] = None, headers: Optional[dict[str, str]] = None) -> "FolderListing":
         """Files of a folder — A page of the kind `folder`: its files, sorted and paged, and with the first window the pages directly below it that you may read (folders first). Upload with POST /api/upload and `pageId`; move, copy, rename and delete with the commands `file.move`, `file.copy`, `file.rename` and `file.delete`. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/folder)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/folder", query=dict(query) if query else None, headers=headers)
+
+    def collect_links(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Links to collect files in a folder — Since 0.17.0. The links through which people without an account send files into this folder: how each stands (`state`; only `open` takes files), its options and how much has arrived. For those who may share the folder publicly. Made and changed with the commands `collect.create`, `collect.update`, `collect.renew` and `collect.delete`. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/collect-links)"""
+        return self._json("GET", "/api/pages/" + _p(page_id) + "/collect-links", headers=headers)
 
     def folder_zip(self, page_id: str, query: Optional["FolderZipQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
         """Download a folder as a ZIP — A page of the kind `folder` with its subfolders, or with `ids` a selection of its files and subfolders, as one ZIP: only what you may read, only the current version of each file. Written while it is sent, so the length is not known beforehand. Other pages below the folder are left out. A file that is deleted or moved during the download is left out and named in a text file at the end. At most 20,000 files and 50 GB (413), two downloads at a time per person (429). Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/zip)"""

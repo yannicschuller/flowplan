@@ -114,6 +114,7 @@ Besucher sehen Titel, Symbol, Cover, die gewählten Eigenschaften und das Dokume
 
 - **Web:** im Web veröffentlicht, mit eigener Domain, Passwort und Ablaufdatum; auch veröffentlichte Einträge.
 - **Links:** Name, Recht (Lesen, Kommentieren, Bearbeiten), Passwort, Ablaufdatum, seit wann und von wem; Bearbeiten-Links ohne Schutz sind markiert.
+- **Dateien sammeln:** [Links, über die Leute Dateien in einen Ordner schicken](/folders#dateien-sammeln). {since=0.17.0}
 - **Personen und Gruppen** mit eigenem Zugriff und ihrer Rolle, **offene Einladungen** und **öffentliche Formulare**.
 
 Dazu gehören Seiten, die du erstellt hast, und Seiten, auf denen du selbst einen Link erstellt oder die du veröffentlicht hast – solange du sie noch sehen darfst. Du siehst, was dir auch der Teilen-Dialog zeigt: Links, wenn du die Seite bearbeiten darfst; Adressen, Gruppen und Einladungen, wenn du sie mit Personen teilen darfst.

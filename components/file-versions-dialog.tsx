@@ -141,7 +141,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
                         {!version.id && <span className="file-version-badge">{t("Aktuell", "Current")}</span>}
                         {version.annotated && <span className="file-version-badge">{t("Mit Anmerkungen", "Annotated")}</span>}
                       </span>
-                      <span className="file-version-meta">{[at(version.createdAt), version.createdBy?.name, sizeText(version.size)].filter(Boolean).join(" · ")}</span>
+                      <span className="file-version-meta">{[at(version.createdAt), version.sentBy !== undefined ? (version.sentBy ? t(`geschickt von ${version.sentBy}`, `sent by ${version.sentBy}`) : t("über einen Link geschickt", "sent through a link")) : version.createdBy?.name, sizeText(version.size)].filter(Boolean).join(" · ")}</span>
                     </span>
                     <span className="file-version-actions">
                       {preview && (

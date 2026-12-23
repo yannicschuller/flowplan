@@ -465,6 +465,8 @@ export function auditToSecurity(actor: string, action: string, resource: string,
   if (action === "display.receiveCalls") return ["admin.settings", { actorId: actor, detail: `${resource} receive calls ${detail}` }];
   if (action === "display.remove") return ["display.revoked", { actorId: actor, detail: `removed ${resource}` }];
   if (action === "protection.reset") return ["protection.reset", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
+  // A link to collect files (#1661): the folder's id, never the address.
+  if (action === "collect.create") return ["share.created", { actorId: actor, detail: `collect ${resource}`.trim() }];
   if (action === "share.create") return ["share.created", { actorId: actor, detail: `${resource} ${detail}`.trim() }];
   // Emergency access (lib/emergency-access.ts): every step, before the
   // export rule (its export is a kind of its own).

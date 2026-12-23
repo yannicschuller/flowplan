@@ -56,6 +56,8 @@ The [chat](/chat) is open to members of the workspace, not to guests, and has to
 
 `upload_file_version` replaces the content of a file with a [new version](/media-library#versions-of-a-file) (`fileId` and `content` or `url`); the address stays. `list_file_versions` lists the versions, `restore_file_version` restores one. All three need edit rights on the file's page. {since=0.17.0}
 
+`create_collect_link` makes a [link to collect files](/folders#collect-files) for a folder, `list_collect_links` lists them with their state and number of files, `update_collect_link` changes, pauses or renews one, `delete_collect_link` deletes it. All need the right to share the folder publicly; a password can only be set in Flowplan. {since=0.17.0}
+
 `list_folder` lists the files of a [folder](/folders) and the pages below it, sorted, filtered and in parts. `create_page` with `kind: "folder"` creates a folder, `create_folders` many with their subfolders at once, `upload_file` uploads into it. `move_files` moves files between folders of the same workspace – all or none, with edit rights in both –, and `copy_files` copies files you may read into a folder. {since=0.17.0}
 
 ## Workflows

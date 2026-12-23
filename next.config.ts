@@ -282,9 +282,10 @@ const config: NextConfig = {
       },
       // Booking pages may be shown on the websites their owner allows (#1657):
       // proxy.ts sets the header for everything under /book/ – a rule here
-      // could not be taken back there. Never for private links.
+      // could not be taken back there. Never for private links and
+      // the pages that take files (#1661).
       { source: "/((?!book/).*)", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
-      ...["/book/m/:path*", "/book/link/:path*"].map((source) => ({ source, headers: [{ key: "X-Frame-Options", value: "DENY" }] })),
+      ...["/book/m/:path*", "/book/link/:path*", "/collect/:path*"].map((source) => ({ source, headers: [{ key: "X-Frame-Options", value: "DENY" }] })),
       // The HTML preview (#398, lib/html-preview.ts) sends no referrer at
       // all; a later rule wins over the one above (a route's own header
       // would not).

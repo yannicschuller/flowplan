@@ -23,6 +23,9 @@ const DEMO_QUOTA_MB = 25;
 const BLOCKED = new Set([
   "workspace.create",
   "share.create",
+  "collect.create",
+  "collect.update",
+  "collect.renew",
   "share.protect",
   "share.role",
   "page.publish",

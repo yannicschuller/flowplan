@@ -464,6 +464,13 @@ async function links() {
     creator: l.creator,
   }));
   shares.push(...records);
+  // Links to collect files (#1661, lib/collect-links.ts), revoked the same way.
+  shares.push(
+    ...(await all<{ id: string; name: string; title: string; page_id: string; created_at: number; creator: string | null }>(
+      `SELECT l.id,l.title name,p.title,p.id page_id,l.created_at,u.name creator FROM collect_links l JOIN pages p ON p.id=l.page_id LEFT JOIN users u ON u.id=l.created_by
+       WHERE p.deleted_at IS NULL ORDER BY l.created_at DESC LIMIT 200`,
+    )).map((l) => ({ id: l.id.slice(0, 12), name: l.name, role: "collect", page: l.title, pageId: l.page_id, createdAt: new Date(Number(l.created_at)).toISOString().replace("T", " ").slice(0, 19), creator: l.creator })),
+  );
   const published = (await all<{ id: string; title: string; updated_at: string }>(
     "SELECT id,title,updated_at FROM pages WHERE public_token IS NOT NULL AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 200",
   )).map((p) => ({ id: p.id, page: p.title, updatedAt: p.updated_at }));
@@ -679,7 +686,13 @@ export async function securityAction(admin: Identity, input: unknown, requestHea
       const link = await one<{ token: string; root_id: string }>("SELECT token,root_id FROM share_links WHERE token LIKE ?", `${b.id}%`);
       if (!link) {
         const record = await one<{ token: string; row_id: string }>("SELECT token,row_id FROM record_shares WHERE token LIKE ?", `${b.id}%`);
-        if (!record) throw new HttpError(404, "Diesen Link gibt es nicht mehr.");
+        if (!record) {
+          const collect = await one<{ id: string; page_id: string }>("SELECT id,page_id FROM collect_links WHERE id LIKE ?", `${b.id}%`);
+          if (!collect) throw new HttpError(404, "Diesen Link gibt es nicht mehr.");
+          await run("DELETE FROM collect_links WHERE id=?", collect.id);
+          securityEvent("admin.settings", { actorId: admin.id, headers: requestHeaders, severity: "info", detail: `collect link revoked ${collect.page_id}` });
+          break;
+        }
         await run("DELETE FROM record_shares WHERE token=?", record.token);
         await dropLiveProjections([record.token]);
         securityEvent("admin.settings", { actorId: admin.id, headers: requestHeaders, severity: "info", detail: `record share revoked ${record.row_id}` });

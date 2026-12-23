@@ -5,7 +5,7 @@
 // mounted while the dialog is open: their counts feed the summary, and a
 // half-filled form survives switching tabs.
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { ArrowSquareOut, CaretRight, Check, Copy, FolderSimple, Globe, Link as LinkIcon, Users } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretRight, Check, Copy, FolderSimple, Globe, Link as LinkIcon, TrayArrowDown, Users } from "@phosphor-icons/react";
 import type { Page, Role, Space } from "@/lib/types";
 import type { ShareLink } from "@/lib/share-links";
 import type { PublicAppearance, PublicAppearanceChange } from "@/lib/public-appearance";
@@ -19,6 +19,7 @@ import { ExpiryEditor, PasswordEditor, formatExpiry } from "./link-protection";
 import { PagePeople, type Shares } from "./page-people";
 import { PublicationDomain } from "./publication-domain";
 import { Hint } from "./share-hint";
+import { openCollect } from "@/lib/collect-client";
 import { ShareLinks } from "./share-links";
 import { Modal } from "./ui";
 import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
@@ -284,6 +285,28 @@ export function ShareDialog({
           {links && (
             <section {...panel("links")}>
               <ShareLinks pageId={page.id} links={shareLinks || []} act={act} sharing={sharing} />
+              {/* Links that only take files (#1661, components/collect-dialog.tsx). */}
+              {page.kind === "folder" && editable && (
+                <div className="sh-row sh-collect">
+                  <span className="sh-link-icon" aria-hidden>
+                    <TrayArrowDown />
+                  </span>
+                  <span className="sh-who">
+                    <strong>{t("Dateien sammeln", "Collect files")}</strong>
+                    <small>{t("Leute ohne Konto schicken Dateien in diesen Ordner, ohne ihn zu sehen.", "People without an account send files into this folder without seeing it.")}</small>
+                  </span>
+                  <button
+                    type="button"
+                    className="button compact"
+                    onClick={() => {
+                      onClose();
+                      openCollect(page.id);
+                    }}
+                  >
+                    {t("Dateien sammeln …", "Collect files …")}
+                  </button>
+                </div>
+              )}
             </section>
           )}
 
