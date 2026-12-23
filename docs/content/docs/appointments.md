@@ -4,7 +4,7 @@ keywords: Terminbuchung, Termin buchen, Buchungsseite, Terminart, Sprechstunde, 
 
 # Terminbuchung
 
-Gib anderen eine Seite, auf der sie selbst eine freie Zeit bei dir wählen. Sie brauchen kein Konto, sehen nur freie Zeiten und nie deine Termine. Aus jeder Buchung wird ein [Meeting](/scheduled-meetings).
+Gib anderen eine Seite, auf der sie selbst eine freie Zeit bei dir wählen. Sie brauchen kein Konto, sehen nur freie Zeiten und nie deine Termine. Aus jeder Buchung wird ein [Meeting](/scheduled-meetings). Für mehrere Mitglieder gibt es die [Terminbuchung im Team](/team-appointments).
 
 ## Einschalten {since=0.17.0}
 
@@ -155,7 +155,7 @@ Fehlt ein Bereich im Zustimmungsbildschirm, warnt Google die Person oder lehnt d
 - **Aus deinen Kalendern nur Zeiten.** Flowplan liest und speichert nur, von wann bis wann du belegt bist, nie Titel, Orte oder Teilnehmende. Google gibt nur diese Zeiten heraus; manche CalDAV-Server schicken ganze Termine, davon behält Flowplan nur die Zeiten. **Trennen** löscht sie sofort.
 - **Eingetragene Buchungen.** In deinem Kalender steht der Titel des Meetings mit dem Namen der Person, der Ort und ein Link zu Flowplan. Diese Einträge gehören dir: Die Löschung nach 30 Tagen, das Trennen und das Löschen deines Kontos entfernen sie dort nicht.
 - **Gelöscht nach 30 Tagen.** Name, E-Mail-Adresse, Antworten und Grund werden 30 Tage nach dem Termin gelöscht, bei einer Absage 30 Tage nach der Absage. Nicht bestätigte Anfragen verschwinden nach einem Tag. Zeit, Terminart und ob jemand erschienen ist bleiben für deine Zahlen, ohne Bezug zur Person.
-- **Beim Verlassen.** Verlässt du den Arbeitsbereich oder löschst du dein Konto, werden kommende Termine abgesagt und deine Seite samt Buchungen gelöscht.
+- **Beim Verlassen.** Verlässt du den Arbeitsbereich oder löschst du dein Konto, werden kommende Termine abgesagt und deine Seite samt Buchungen gelöscht. [Termine im Team](/team-appointments#wenn-jemand-geht) gehen an andere.
 - **Einmal-Links.** Gespeichert ist nur ein Fingerabdruck (SHA-256) des Links, dazu deine Notiz.
 - **Schutz vor Spam.** Eine unsichtbare Rechenaufgabe und Grenzen je Adresse und Terminart bremsen automatische Anfragen. IP-Adressen werden dafür nur gehasht im Arbeitsspeicher gezählt.
 

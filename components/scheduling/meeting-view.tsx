@@ -25,6 +25,7 @@ import { ContextMenu } from "../context-menu";
 import { Segmented, SettingsBlock, SettingsDisclosure, SettingsGroup, SettingsRow } from "../settings-dialog";
 import { formatDay, formatTime, formatWhen, meetingHash, type MeetingDetail, type MeetingListItem, type MeetingResponse } from "./meeting-format";
 import { CalendarChanged } from "../appointments/calendar-question";
+import { HostChange } from "../appointments/host-change";
 import type { MeetingDialogContext } from "./meeting-dialog";
 import { useRooms } from "../rooms/room-data";
 import { RoomState } from "../rooms/room-state";
@@ -382,7 +383,7 @@ function MeetingDetailView({
           </div>
         )}
       </section>
-      {m.me.attendee && m.status === "scheduled" && (
+      {m.me.attendee && !m.booking && m.status === "scheduled" && (
         <SettingsGroup title={t("Deine Antwort", "Your answer")}>
           <SettingsRow label={t("Kommst du?", "Are you coming?")} inline>
             <Segmented
@@ -413,6 +414,16 @@ function MeetingDetailView({
               {m.booking.name} · <a href={`mailto:${m.booking.email}`}>{m.booking.email}</a>
             </span>
           </SettingsRow>
+          {m.booking.team && (
+            <SettingsRow label={m.booking.team.name} hint={m.booking.team.hosts.map((h) => h.name).join(", ")}>
+              <HostChange bookingId={m.booking.id} name={m.booking.name} hosts={m.booking.team.hosts} others={m.booking.team.others} me={ctx.me.id} onChanged={async (from) => {
+                onChanged();
+                // No longer one's own.
+                if (from === ctx.me.id) navigate("#meetings");
+                else await load();
+              }} />
+            </SettingsRow>
+          )}
           {m.booking.answers.map((a, i) => (
             <SettingsRow key={i} label={a.label || t("Telefonnummer", "Phone number")} wide>
               <p className="mv-agenda">{a.value}</p>

@@ -3,9 +3,10 @@
 // takes place, what visitors are asked and the rules of booking. Everything
 // is saved together; what is already booked keeps its length and place.
 import { useId, useState } from "react";
-import { CalendarBlank, ChatCircleDots, HandHeart, MapPin, Plus, SlidersHorizontal, Timer, Trash } from "@phosphor-icons/react";
+import { CalendarBlank, ChatCircleDots, HandHeart, MapPin, Plus, SlidersHorizontal, Timer, Trash, UsersThree } from "@phosphor-icons/react";
 import type { Question, TimeRange, TypeConfig } from "@/lib/appointments/config";
 import type { OwnAppointments, OwnType, TypeOpen } from "@/lib/appointments/manage";
+import type { TeamMember, TeamType } from "@/lib/appointments/team";
 import { APPOINTMENT_LIMITS, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS, type PlaceKind, type QuestionKind, type Weekday } from "@/lib/appointments/shared";
 import { newIdempotencyKey } from "@/lib/idempotency-key";
 import { OPTION_COLORS, type OptionColor } from "@/lib/option-colors";
@@ -22,20 +23,23 @@ import { AfterTab } from "./after-settings";
 import { HolidaySettings } from "./holiday-settings";
 import { durationLabel } from "./labels";
 
-type Draft = { name: string; slug: string; enabled: TypeOpen; config: TypeConfig };
-type Tab = "general" | "times" | "place" | "questions" | "booking" | "after";
+type Hosts = { together: boolean; hosts: TeamType["hosts"] };
+type Draft = { name: string; slug: string; enabled: TypeOpen; config: TypeConfig } & Partial<Hosts>;
+type Tab = "general" | "team" | "times" | "place" | "questions" | "booking" | "after";
 type TabProps = { config: TypeConfig; set: (patch: Partial<TypeConfig>) => void };
 const DURATIONS = [15, 20, 30, 45, 60, 90, 120];
 const REMINDERS = [7 * 1440, 2 * 1440, 1440, 180, 60, 30, 15];
 const WORKDAY: TimeRange = ["09:00", "17:00"];
 
-export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; data: OwnAppointments; onClose: () => void; onSaved: () => Promise<void> }) {
+// Of a team's type (#1656) also with whom it is: `members` of its page.
+type EditorData = Pick<OwnAppointments, "base" | "rooms" | "calls"> & { page: { slug: string } };
+export function TypeEditor({ type, data, members, onClose, onSaved }: { type: OwnType | TeamType; data: EditorData; members?: TeamMember[]; onClose: () => void; onSaved: () => Promise<void> }) {
   const t = useT();
   const id = useId();
   const [tab, setTab] = useState<Tab>("general");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, run] = useSaveState();
-  const value: Draft = draft ?? { name: type.name, slug: type.slug, enabled: type.enabled, config: type.config };
+  const value: Draft = draft ?? { name: type.name, slug: type.slug, enabled: type.enabled, config: type.config, ...("hosts" in type ? { together: type.together, hosts: type.hosts } : {}) };
   const change = (patch: Partial<Draft>) => setDraft({ ...value, ...patch });
   const set = (patch: Partial<TypeConfig>) => change({ config: { ...value.config, ...patch } });
   const save = () =>
@@ -63,6 +67,7 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
       onSection={setTab}
       sections={[
         { id: "general", label: t("Allgemein", "General"), icon: SlidersHorizontal },
+        ...(members ? [{ id: "team" as const, label: t("Team", "Team"), icon: UsersThree }] : []),
         { id: "times", label: t("Zeiten", "Times"), icon: CalendarBlank },
         { id: "place", label: t("Ort", "Place"), icon: MapPin },
         { id: "questions", label: t("Fragen", "Questions"), icon: ChatCircleDots },
@@ -95,8 +100,8 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
                 label={t("Wer sie buchen kann", "Who can book it")}
                 value={value.enabled === "link" ? "link" : value.enabled ? "on" : "off"}
                 options={[
-                  { value: "on", title: t("Alle mit der Adresse", "Everyone with the address"), hint: t("Die Terminart steht auf deiner Seite.", "The type is on your page.") },
-                  { value: "link", title: t("Nur mit Einmal-Link", "One-time link only"), hint: t("Sie steht nicht auf deiner Seite, und ihre Adresse gibt es für andere nicht.", "It is not on your page, and its address does not exist for others.") },
+                  { value: "on", title: t("Alle mit der Adresse", "Everyone with the address"), hint: t("Die Terminart steht auf der Buchungsseite.", "The type is on the booking page.") },
+                  { value: "link", title: t("Nur mit Einmal-Link", "One-time link only"), hint: t("Sie steht nicht auf der Buchungsseite, und ihre Adresse gibt es für andere nicht.", "It is not on the booking page, and its address does not exist for others.") },
                   { value: "off", title: t("Niemand", "Nobody"), hint: t("Auch Einmal-Links gehen dann nicht. Was gebucht ist, bleibt.", "One-time links don't work then either. What is booked stays.") },
                 ]}
                 onPick={(open) => change({ enabled: open === "link" ? "link" : open === "on" })}
@@ -130,7 +135,7 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
                 ))}
               </Select>
             </SettingsRow>
-            <SettingsRow label={t("Ende der Adresse", "End of the address")} htmlFor={`${id}-slug`} hint={value.enabled === "link" ? t("Gilt, sobald die Terminart auf deiner Seite steht.", "Applies once the type is on your page.") : <span className="booking-url">{`${data.base}${data.page.slug}/${value.slug}`}</span>}>
+            <SettingsRow label={t("Ende der Adresse", "End of the address")} htmlFor={`${id}-slug`} hint={value.enabled === "link" ? t("Gilt, sobald die Terminart auf der Buchungsseite steht.", "Applies once the type is on the booking page.") : <span className="booking-url">{`${data.base}${data.page.slug}/${value.slug}`}</span>}>
               <input id={`${id}-slug`} maxLength={60} autoComplete="off" spellCheck={false} value={value.slug} onChange={(e) => change({ slug: e.target.value })} />
             </SettingsRow>
           </SettingsGroup>
@@ -143,12 +148,69 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
           </SettingsGroup>
         </SettingsSection>
       )}
+      {tab === "team" && members && <TeamTab together={!!value.together} hosts={value.hosts ?? []} members={members} change={change} />}
       {tab === "times" && <TimesTab config={value.config} set={set} />}
       {tab === "place" && <PlaceTab config={value.config} set={set} data={data} />}
       {tab === "questions" && <QuestionsTab config={value.config} set={set} address={type.enabled === "link" ? `${data.base}link/…` : `${data.base}${data.page.slug}/${type.slug}`} />}
       {tab === "booking" && <BookingTab config={value.config} set={set} />}
       {tab === "after" && <AfterTab config={value.config} set={set} />}
     </SettingsDialog>
+  );
+}
+
+// A team's type: together or in turn, and with whom (#1656).
+function TeamTab({ together, hosts, members, change }: Hosts & { members: TeamMember[]; change: (patch: Partial<Hosts>) => void }) {
+  const t = useT();
+  const id = useId();
+  const people = members.filter((m) => m.hosts);
+  return (
+    <SettingsSection title={t("Team", "Team")} hint={t("Ob ein Mitglied frei ist, prüft Flowplan selbst. Niemand sieht hier, wann oder warum jemand keine Zeit hat.", "Flowplan checks by itself whether a member is free. Nobody sees here when or why somebody has no time.")}>
+      <SettingsGroup title={t("Mit wem der Termin ist", "Whom the appointment is with")}>
+        <SettingsBlock>
+          <ChoiceCards
+            name={`${id}-mode`}
+            label={t("Mit wem der Termin ist", "Whom the appointment is with")}
+            value={together ? "together" : "turn"}
+            options={[
+              { value: "turn", title: t("Reihum", "In turn"), hint: t("Buchbar, wenn mindestens ein Mitglied frei ist. Flowplan verteilt gleichmäßig.", "Bookable when at least one member is free. Flowplan spreads the bookings evenly.") },
+              { value: "together", title: t("Gemeinsam", "Together||appointment"), hint: t("Buchbar, wenn alle ausgewählten Mitglieder frei sind.", "Bookable when all chosen members are free.") },
+            ]}
+            onPick={(mode) => change({ together: mode === "together" })}
+          />
+        </SettingsBlock>
+      </SettingsGroup>
+      <SettingsGroup title={t("Mitglieder", "Members")}>
+        <SettingsBlock>
+          {people.length ? (
+            <ul className="booking-hosts">
+              {people.map((m) => {
+                const host = hosts.find((h) => h.id === m.id);
+                return (
+                  <li key={m.id}>
+                    <label>
+                      <input type="checkbox" checked={!!host} onChange={(e) => change({ hosts: e.target.checked ? [...hosts, { id: m.id, priority: 1 }] : hosts.filter((h) => h.id !== m.id) })} />
+                      <span>
+                        {m.name}
+                        {!m.agreed && <small>{t("Hat noch nicht zugestimmt", "Has not agreed yet")}</small>}
+                      </span>
+                    </label>
+                    {host && !together && (
+                      <Select aria-label={t(`Vorrang: ${m.name}`, `Priority: ${m.name}`)} value={String(host.priority)} onChange={(e) => change({ hosts: hosts.map((h) => (h.id === m.id ? { ...h, priority: Number(e.target.value) } : h)) })}>
+                        <option value="2">{t("Zuerst", "First||priority")}</option>
+                        <option value="1">{t("Normal", "Normal")}</option>
+                        <option value="0">{t("Nur wenn sonst niemand kann", "Only if nobody else can")}</option>
+                      </Select>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="muted">{t("Füge zuerst auf der Teamseite Mitglieder hinzu.", "Add members on the team page first.")}</p>
+          )}
+        </SettingsBlock>
+      </SettingsGroup>
+    </SettingsSection>
   );
 }
 
@@ -234,7 +296,7 @@ function TimesTab({ config, set }: TabProps) {
   );
 }
 
-function PlaceTab({ config, set, data }: TabProps & { data: OwnAppointments }) {
+function PlaceTab({ config, set, data }: TabProps & { data: EditorData }) {
   const t = useT();
   const id = useId();
   const { kind, value } = config.place;

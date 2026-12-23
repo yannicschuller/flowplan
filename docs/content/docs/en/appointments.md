@@ -4,7 +4,7 @@ keywords: appointments, book an appointment, booking page, appointment type, off
 
 # Appointments
 
-Give others a page where they choose a free time with you themselves. They need no account, see only free times and never your appointments. Every booking becomes a [meeting](/scheduled-meetings).
+Give others a page where they choose a free time with you themselves. They need no account, see only free times and never your appointments. Every booking becomes a [meeting](/scheduled-meetings). For several members there are [team appointments](/team-appointments).
 
 ## Switching it on {since=0.17.0}
 
@@ -155,7 +155,7 @@ If a scope is missing on the consent screen, Google warns the person or refuses 
 - **Only times from your calendars.** Flowplan reads and stores only from when to when you are busy, never titles, places or attendees. Google hands out these times only; some CalDAV servers send whole events, of which Flowplan keeps only the times. **Disconnect** deletes them at once.
 - **Entered bookings.** Your calendar holds the meeting's title with the person's name, the place and a link to Flowplan. These entries are yours: the deletion after 30 days, disconnecting and deleting your account do not remove them there.
 - **Deleted after 30 days.** Name, e-mail address, answers and reason are deleted 30 days after the appointment, or 30 days after it was cancelled. Requests that were not confirmed disappear after a day. The time, the type and whether someone showed up stay for your numbers, with no link to the person.
-- **When you leave.** If you leave the workspace or delete your account, upcoming appointments are cancelled and your page is deleted with its bookings.
+- **When you leave.** If you leave the workspace or delete your account, upcoming appointments are cancelled and your page is deleted with its bookings. [Team appointments](/team-appointments#when-somebody-leaves) go to others.
 - **One-time links.** Only a fingerprint (SHA-256) of the link is stored, along with your note.
 - **Protection against spam.** An invisible calculation and limits per address and type slow down automated requests. IP addresses are only counted in memory, hashed.
 

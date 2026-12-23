@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { BookingFrame } from "@/components/appointments/booking-frame";
+import { BookingPeople } from "@/components/appointments/booking-people";
 import { durationLabel, placeLabel } from "@/components/appointments/labels";
 import { PublicLegalFooter } from "@/components/legal-footer-server";
 import { bookingPage } from "@/lib/appointments/book";
 import { serverT } from "@/lib/i18n-server";
 
-// A member's booking page (#1655, lib/appointments/): the appointments they
+// A member's booking page (#1655, lib/appointments/) or a team's (#1656): the appointments they
 // offer. Not for search engines; one that is unknown, off or gone is a 404.
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ page: string }> };
@@ -25,6 +26,7 @@ export default async function Page({ params }: Props) {
         <h1>{page.name}</h1>
         {page.intro && <p className="booking-text">{page.intro}</p>}
       </header>
+      {page.people && <BookingPeople page={page.slug} title={t("Unser Team", "Our team")} people={page.people} />}
       {page.types.length ? (
         <ul className="booking-types">
           {page.types.map((type) => (

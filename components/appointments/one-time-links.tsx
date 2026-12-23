@@ -16,7 +16,7 @@ import { showToast } from "../toast";
 import { api } from "../ui";
 
 const dayText = (ms: number) => new Date(ms).toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "long", year: "numeric" });
-export function OneTimeLinks({ data, onChanged }: { data: OwnAppointments; onChanged: () => Promise<void> }) {
+export function OneTimeLinks({ data, team = false, onChanged }: { data: Pick<OwnAppointments, "types" | "links"> & { page: { enabled: boolean } }; team?: boolean; onChanged: () => Promise<void> }) {
   const t = useT();
   const id = useId();
   const [typeId, setTypeId] = useState("");
@@ -70,14 +70,14 @@ export function OneTimeLinks({ data, onChanged }: { data: OwnAppointments; onCha
           <NumberField id={`${id}-days`} label={t("Gültig", "Valid for||duration")} unit={t("Tage", "days")} min={1} max={APPOINTMENT_LIMITS.linkDays} required value={days} onChange={(n) => n !== null && setDays(n)} />
         </div>
         <div className="booking-field">
-          <label htmlFor={`${id}-note`}>{t("Notiz, nur für dich", "Note, only for you")}</label>
+          <label htmlFor={`${id}-note`}>{team ? t("Notiz, nur für euch", "Note, only for your team") : t("Notiz, nur für dich", "Note, only for you")}</label>
           <input id={`${id}-note`} maxLength={120} autoComplete="off" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
         <button type="submit" className="button" disabled={status.state === "saving"}>
           <LinkSimple size={16} aria-hidden /> {t("Link erstellen", "Create link")}
         </button>
       </form>
-      {(!data.page.enabled || !type.enabled) && <p className="booking-link-note booking-warning">{t("Der Link geht erst, wenn deine Buchungsseite an und die Terminart nicht aus ist.", "The link only works once your booking page is on and the type is not off.")}</p>}
+      {(!data.page.enabled || !type.enabled) && <p className="booking-link-note booking-warning">{t("Der Link geht erst, wenn die Buchungsseite an und die Terminart nicht aus ist.", "The link only works once the booking page is on and the type is not off.")}</p>}
       {made && (
         <div className="booking-link-made" role="status">
           <p>{t("Kopiere den Link jetzt, später zeigt Flowplan ihn nicht mehr an.", "Copy the link now, Flowplan won't show it again.")}</p>

@@ -25,6 +25,7 @@ import { busyIn, calendarsOf, type AccountCalendar } from "./calendar-api";
 import { readConfig } from "./config";
 import type { AppointmentCalendars } from "./shared";
 import { clear, type Span } from "./slots";
+import { HOSTED } from "./store";
 
 const MINUTE = 60_000,
   HOUR = 60 * MINUTE,
@@ -37,6 +38,7 @@ export const LAST_KNOWN_MS = HOUR;
 // Each request, and everything together, while a visitor waits.
 const QUICK_MS = 5000;
 const PATIENCE_MS = 8000;
+const BRIEF_MS = 2500;
 export const MAX_CALENDARS = 30;
 export const NOT_NOW = "Gerade lassen sich hier keine Termine buchen. Bitte versuche es in ein paar Minuten noch einmal.";
 
@@ -68,9 +70,19 @@ export async function targetOf(userId: string) {
 }
 export const connectionById = async (id: string) => await one<ConnectionRow>("SELECT * FROM calendar_connections WHERE id=?", id);
 
+// The types a person can be booked with: those of their own page first, then
+// those of teams they agreed to (#1656).
+const typesWith = async (userId: string) =>
+  await all<{ config: string }>(
+    `SELECT t.config FROM appt_types t JOIN appt_pages p ON p.id=t.page_id
+      WHERE p.user_id=? OR EXISTS(SELECT 1 FROM appt_hosts h JOIN appt_members m ON m.page_id=p.id AND m.user_id=h.user_id AND m.hosts=1 AND m.agreed_at IS NOT NULL WHERE h.type_id=t.id AND h.user_id=?)
+      ORDER BY CASE WHEN p.user_id IS NULL THEN 1 ELSE 0 END,t.enabled DESC,p.created_at,t.position,t.created_at,t.id`,
+    userId,
+    userId,
+  );
 // Where whole days begin for a person: the zone of their appointment types.
 export async function personZone(userId: string) {
-  const type = await one<{ config: string }>("SELECT t.config FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE p.user_id=? ORDER BY t.enabled DESC,p.created_at,t.position,t.created_at,t.id LIMIT 1", userId);
+  const [type] = await typesWith(userId);
   return type ? readConfig(type.config).timeZone : "UTC";
 }
 
@@ -121,9 +133,10 @@ const lastKnown = (r: CalendarRow, now: number) => (r.fresh_at !== null && now -
 const covers = (r: CalendarRow, from: number, to: number) => Number(r.from_ms) <= from && Number(r.to_ms) >= to;
 
 // The booking being moved is in the calendar as well – entered by Flowplan
-// or from the mail: its own time does not stand in its way.
-async function ownTime(except: Except): Promise<Span | null> {
-  const b = except && (await one<{ starts_at: number; ends_at: number }>("SELECT starts_at,ends_at FROM appt_bookings WHERE id=? AND state='confirmed'", except.id));
+// or from the mail: its own time does not stand in its way. Only for those
+// it is with: somebody taking it over may have something else then.
+async function ownTime(userId: string, except: Except): Promise<Span | null> {
+  const b = except && (await one<{ starts_at: number; ends_at: number }>(`SELECT b.starts_at,b.ends_at FROM appt_bookings b WHERE b.id=? AND b.state='confirmed' AND ${HOSTED}`, except.id, userId, userId));
   return b ? [Number(b.starts_at), Number(b.ends_at)] : null;
 }
 export const without = (blocks: Span[], own: Span | null): Span[] => (own ? blocks.flatMap(([s, e]) => [[s, Math.min(e, own[0])] as Span, [Math.max(s, own[1]), e] as Span].filter(([a, b]) => b > a)) : blocks);
@@ -134,7 +147,7 @@ export async function isFree(userId: string, start: number, end: number, except?
   const rows = await busyCalendars(userId);
   if (!rows.length) return true;
   const answers = await ask(userId, rows, start, end, true);
-  const own = await ownTime(except);
+  const own = await ownTime(userId, except);
   const now = Date.now();
   let free = true,
     silent = false;
@@ -167,7 +180,7 @@ export async function refreshCalendars(userId: string, { quick = false, only }: 
     const rows = (await busyCalendars(userId)).filter((r) => !only || only.includes(r.id));
     if (!rows.length) return;
     const now = Date.now();
-    const types = await all<{ config: string }>("SELECT t.config FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE p.user_id=?", userId);
+    const types = await typesWith(userId);
     const horizon = Math.max(30, ...types.map((t) => readConfig(t.config).horizon));
     const from = now - DAY,
       to = now + (horizon + 2) * DAY;
@@ -183,13 +196,17 @@ export async function refreshCalendars(userId: string, { quick = false, only }: 
 }
 const due = (r: CalendarRow, now: number) => r.tried_at === null || now - Number(r.tried_at) >= (r.failed_since === null ? FRESH_MS : RETRY_MS);
 
-// Busy times for the list of free times, up to two minutes old.
-export async function overview(userId: string, from: number, to: number, except?: Except): Promise<Span[]> {
+// Busy times for the list of free times, up to two minutes old. `brief`: one
+// of several members (#1656) – a slow calendar holds up nobody for long, its
+// last known state counts meanwhile and the answer is kept for the next.
+export async function overview(userId: string, from: number, to: number, except?: Except, brief = false): Promise<Span[]> {
   let rows = await busyCalendars(userId);
   if (!rows.length) return [];
   const stale = rows.filter((r) => due(r, Date.now()));
   if (stale.length) {
-    await refreshCalendars(userId, { quick: true, only: stale.map((r) => r.id) });
+    const work = refreshCalendars(userId, { quick: true, only: stale.map((r) => r.id) });
+    if (brief) await patient(BRIEF_MS, work).catch(() => {});
+    else await work;
     rows = await busyCalendars(userId);
   }
   const now = Date.now();
@@ -199,7 +216,7 @@ export async function overview(userId: string, from: number, to: number, except?
     if (!blocks) throw new HttpError(503, NOT_NOW);
     all.push(...blocks);
   }
-  return without(mergeBlocks(all, from - DAY, to + DAY), await ownTime(except));
+  return without(mergeBlocks(all, from - DAY, to + DAY), await ownTime(userId, except));
 }
 
 // ---- Settings ----
@@ -326,14 +343,24 @@ export async function tellPerson(userId: string, n: { subtype: NotificationSubty
   );
 }
 
-// People with an open booking page: their calendars are read every quarter
+// Flowplan's own last known answer for one time, without asking anybody:
+// for a change inside a transaction (./hosts.ts).
+export async function knownFree(userId: string, start: number, end: number): Promise<boolean> {
+  const now = Date.now();
+  return (await busyCalendars(userId)).every((r) => {
+    const blocks = covers(r, start, end) ? lastKnown(r, now) : null;
+    return !!blocks && clear(blocks, start, end);
+  });
+}
+
+// People with an open booking page, their own or a team's: their calendars are read every quarter
 // of an hour, so there is a last known state, and those not reached every
 // five minutes. After an hour the person learns that nobody can book – once,
 // not again before it worked in between and a day has passed.
 export async function calendarsRound(now = Date.now()) {
   const people = await all<{ user_id: string }>(
     `SELECT DISTINCT x.user_id FROM appt_calendars c JOIN calendar_connections x ON x.id=c.connection_id JOIN users u ON u.id=x.user_id AND u.disabled=0
-      WHERE c.busy=1 AND EXISTS(SELECT 1 FROM appt_pages p WHERE p.user_id=x.user_id AND p.enabled=1)
+      WHERE c.busy=1 AND EXISTS(SELECT 1 FROM appt_pages p WHERE p.enabled=1 AND (p.user_id=x.user_id OR EXISTS(SELECT 1 FROM appt_members m WHERE m.page_id=p.id AND m.user_id=x.user_id AND m.hosts=1 AND m.agreed_at IS NOT NULL)))
         AND (c.tried_at IS NULL OR c.tried_at<? OR (c.failed_since IS NOT NULL AND c.tried_at<?)) LIMIT 500`,
     now - 15 * MINUTE,
     now - 5 * MINUTE,

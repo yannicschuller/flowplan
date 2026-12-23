@@ -1,0 +1,166 @@
+"use client";
+// One team booking page (#1656, lib/appointments/team.ts) for who manages
+// it: the same settings as a member's own page, who can be booked, and the
+// team's bookings to hand over. Never when somebody is busy.
+import { useCallback, useEffect, useId, useState } from "react";
+import { CaretLeft, Trash } from "@phosphor-icons/react";
+import type { TeamAppointments, TeamMember } from "@/lib/appointments/team";
+import { LOCALE_TAG } from "@/lib/locale-tag";
+import { confirmDanger } from "../confirm-dialog";
+import { useT } from "../i18n";
+import { browserZone, formatWhen } from "../scheduling/meeting-format";
+import { Select } from "../select";
+import { DangerZone, SaveState, SettingGroup, SettingRow, StatusBadge, useSaveState } from "../settings-ui";
+import { api } from "../ui";
+import { HostChange } from "./host-change";
+import { OneTimeLinks } from "./one-time-links";
+import { PageSettings, TypeList } from "./page-settings";
+import { BookingNumbers } from "./past-bookings";
+import { TypeEditor } from "./type-editor";
+
+export function TeamPage({ id, me, workspaceId, onBack, onError }: { id: string; me: string; workspaceId: string; onBack: () => void; onError: (message: string) => void }) {
+  const t = useT();
+  const [data, setData] = useState<TeamAppointments | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [status, run] = useSaveState();
+  const load = useCallback(async () => {
+    try {
+      setData(await api<TeamAppointments>(`/api/scheduling/appointments?team=${encodeURIComponent(id)}`));
+    } catch (e) {
+      onError((e as Error).message);
+    }
+  }, [id, onError]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const back = (
+    <button type="button" className="button booking-team-back" onClick={onBack}>
+      <CaretLeft size={16} aria-hidden /> {t("Zu deiner Buchungsseite", "To your booking page")}
+    </button>
+  );
+  if (!data)
+    return (
+      <>
+        {back}
+        <p className="setting-note">{t("Lädt …", "Loading …")}</p>
+      </>
+    );
+  const open = data.types.find((x) => x.id === editing) ?? null;
+  const remove = async () => {
+    if (!(await confirmDanger(t(`Teamseite „${data.page.title}“ löschen? Ihre Terminarten und Links gehen mit. Was schon gebucht ist, bleibt bei den Mitgliedern.`, `Delete the team page “${data.page.title}”? Its types and links go with it. What is already booked stays with the members.`), t("Löschen", "Delete")))) return;
+    const gone = await run(async () => {
+      await api("/api/command", { action: "appointments.teamDelete", teamId: id });
+      return true;
+    });
+    if (gone) onBack();
+  };
+  return (
+    <>
+      {back}
+      <PageSettings data={data} workspaceId={workspaceId} team={id} onSaved={load} />
+      <TeamMembers data={data} me={me} onChanged={load} />
+      <TypeList types={data.types} calls={data.calls} workspaceId={workspaceId} team={id} onEdit={setEditing} onChanged={load} onError={onError} />
+      <OneTimeLinks data={data} team onChanged={load} />
+      {data.upcoming.length > 0 && (
+        <SettingGroup id="appointment-bookings" title={t("Kommende Buchungen", "Upcoming bookings")} description={t("Wer übernimmt, muss frei sein. Wer gebucht hat, bekommt eine geänderte Einladung, keine zweite.", "Whoever takes over has to be free. The person who booked gets a changed invitation, not a second one.")}>
+          <ul className="booking-upcoming">
+            {data.upcoming.map((b) => (
+              <li key={b.id}>
+                <span>
+                  <strong>{b.name}</strong>
+                  <small>
+                    {b.type} · {formatWhen(b.start, Math.round((b.end - b.start) / 60_000), browserZone(), LOCALE_TAG)}
+                  </small>
+                  <small>{t(`Bei: ${b.hosts.map((h) => h.name).join(", ")}`, `With: ${b.hosts.map((h) => h.name).join(", ")}`)}</small>
+                </span>
+                {b.state === "held" && <StatusBadge tone="warn">{t("Noch nicht bestätigt", "Not confirmed yet")}</StatusBadge>}
+                <HostChange bookingId={b.id} name={b.name} hosts={b.hosts} others={b.others} me={me} onChanged={load} />
+              </li>
+            ))}
+          </ul>
+        </SettingGroup>
+      )}
+      <BookingNumbers numbers={data.numbers} team />
+      {data.owner && (
+        <DangerZone>
+          <SettingRow label={t("Teamseite löschen", "Delete team page")} description={status.state === "error" ? <SaveState status={status} /> : t("Was schon gebucht ist, bleibt bei den Mitgliedern.", "What is already booked stays with the members.")}>
+            <button type="button" className="button danger" onClick={() => void remove()}>
+              <Trash size={16} aria-hidden /> {t("Löschen", "Delete")}
+            </button>
+          </SettingRow>
+        </DangerZone>
+      )}
+      {open && <TypeEditor key={open.id} type={open} data={data} members={data.members} onClose={() => setEditing(null)} onSaved={load} />}
+    </>
+  );
+}
+
+function TeamMembers({ data, me, onChanged }: { data: TeamAppointments; me: string; onChanged: () => Promise<void> }) {
+  const t = useT();
+  const id = useId();
+  const [chosen, setChosen] = useState("");
+  const [status, run] = useSaveState();
+  const saving = status.state === "saving";
+  const set = (userId: string, patch: { hosts?: boolean; manages?: boolean }) =>
+    run(async () => {
+      await api("/api/command", { action: "appointments.teamMember", teamId: data.id, userId, ...patch });
+      await onChanged();
+    });
+  const off = async (m: TeamMember) => {
+    if (await confirmDanger(t(`${m.name} von der Seite nehmen? Neue Buchungen gehen dann an die anderen. Was schon gebucht ist, bleibt, bis du es übergibst.`, `Take ${m.name} off the page? New bookings then go to the others. What is already booked stays until you hand it over.`), t("Entfernen", "Remove"))) await set(m.id, { hosts: false });
+  };
+  const others = [...data.candidates, ...data.members.filter((m) => !m.hosts)];
+  const pick = others.find((p) => p.id === chosen) ?? others[0];
+  return (
+    <SettingGroup id="appointment-members" title={t("Mitglieder", "Members")} description={t("Wer gebucht werden kann. Jedes Mitglied stimmt selbst zu, vorher landet nichts bei ihm.", "Who can be booked. Each member agrees themselves; nothing reaches them before.")} actions={<SaveState status={status} />}>
+      {data.members.length > 0 && (
+        <ul className="booking-upcoming">
+          {data.members.map((m) => (
+            <li key={m.id}>
+              <span>
+                <strong>{m.name}</strong>
+                {m.manages && <small>{t("Verwaltet die Seite", "Manages the page")}</small>}
+              </span>
+              <span className="booking-actions">
+                {m.hosts && <StatusBadge tone={m.agreed ? "ok" : "warn"}>{m.agreed ? t("Dabei", "In||team") : t("Gefragt", "Asked")}</StatusBadge>}
+                {data.owner && (
+                  <button type="button" className="button compact" disabled={saving} aria-label={m.manages ? t(`Verwalten entziehen: ${m.name}`, `Withdraw managing: ${m.name}`) : t(`Verwalten lassen: ${m.name}`, `Let manage: ${m.name}`)} onClick={() => void set(m.id, { manages: !m.manages })}>
+                    {m.manages ? t("Verwalten entziehen", "Withdraw managing") : t("Verwalten lassen", "Let manage")}
+                  </button>
+                )}
+                {m.hosts && (
+                  <button type="button" className="button compact" disabled={saving} aria-label={t(`Entfernen: ${m.name}`, `Remove: ${m.name}`)} onClick={() => void off(m)}>
+                    {t("Entfernen", "Remove")}
+                  </button>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {pick && (
+        <form
+          className="booking-link-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void set(pick.id, { hosts: true });
+          }}
+        >
+          <div className="booking-field">
+            <label htmlFor={`${id}-member`}>{t("Mitglied des Arbeitsbereichs", "Member of the workspace")}</label>
+            <Select id={`${id}-member`} value={pick.id} onChange={(e) => setChosen(e.target.value)}>
+              {others.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <button type="submit" className="button" disabled={saving}>
+            {pick.id === me ? t("Mitmachen", "Join in") : t("Fragen", "Ask||person")}
+          </button>
+        </form>
+      )}
+    </SettingGroup>
+  );
+}

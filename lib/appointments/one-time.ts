@@ -35,15 +35,14 @@ export async function offerOfLink(token: unknown, now: number): Promise<(Offer &
   return offer && { ...offer, linkId: link.id };
 }
 
-// ---- The member's own links ----
+// ---- The links of a page ----
 
-export async function ownLinks(userId: string, workspaceId: string, now: number): Promise<OneTimeLink[]> {
+export async function ownLinks(pageId: string, now: number): Promise<OneTimeLink[]> {
   const rows = await all<LinkRow & { firm: number; held: number }>(
     `SELECT l.*,(SELECT COUNT(*) FROM appt_bookings b WHERE b.link_id=l.id AND b.state='confirmed') firm,(SELECT COUNT(*) FROM appt_bookings b WHERE b.link_id=l.id AND b.state='held' AND b.hold_until>?) held
-     FROM appt_links l JOIN appt_types t ON t.id=l.type_id JOIN appt_pages p ON p.id=t.page_id WHERE p.user_id=? AND p.workspace_id=? ORDER BY l.created_at DESC,l.id LIMIT 500`,
+     FROM appt_links l JOIN appt_types t ON t.id=l.type_id WHERE t.page_id=? ORDER BY l.created_at DESC,l.id LIMIT 500`,
     now,
-    userId,
-    workspaceId,
+    pageId,
   );
   return rows.map((l) => ({
     id: l.id,

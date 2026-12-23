@@ -16,6 +16,7 @@ import { browserZone, formatWhen } from "../scheduling/meeting-format";
 import { AfterBooking } from "./after-booking";
 import { ask, AskError } from "./ask";
 import { BookingHead } from "./booking-head";
+import { BookingPeople } from "./booking-people";
 import { SlotPicker } from "./slot-picker";
 
 // `link`: the token of a one-time link (#1667) the visitor came with.
@@ -94,6 +95,8 @@ export function BookingClient({ offer, link }: { offer: PublicOffer; link?: stri
       }
     />
   );
+  // A team's members, where its page shows them (#1656).
+  const people = offer.people && <BookingPeople page={offer.page.slug} title={offer.together ? t("Mit dabei sind", "It is with") : t("Mit einer dieser Personen", "With one of these people")} people={offer.people} />;
   if (step === "held" || step === "confirmed")
     return (
       <>
