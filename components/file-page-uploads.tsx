@@ -50,11 +50,14 @@ export function useFilePageUploads({
   onOpen,
   onSheets,
   onRecords,
+  onStored,
 }: {
   onCreated: (page: CreatedFilePage) => void;
   // Files dropped on a database view (#905): the records a queue made, once
   // it is through (the workspace offers to undo them together).
   onRecords?: (records: CreatedRecord[]) => void;
+  // A file arrived in a folder (#1658).
+  onStored?: (folderId: string) => void;
   onOpen: (pageId: string) => void;
   // Picked for a database ("Neue Seite", kind "Datenbank", #779): the
   // .csv, .xlsx and .numbers files, which become databases instead of pages.
@@ -64,6 +67,8 @@ export function useFilePageUploads({
   const [items, setItems] = useState<FilePageUpload[]>([]);
   const created = useRef(onCreated);
   created.current = onCreated;
+  const stored = useRef(onStored);
+  stored.current = onStored;
   const recordsMade = useRef(onRecords);
   recordsMade.current = onRecords;
   const reported = useRef(new Set<number>());
@@ -76,10 +81,13 @@ export function useFilePageUploads({
         prepare: compressImage,
         onChange: setItems,
         onCreated: (page) => created.current(page),
+        onStored: (folderId) => stored.current?.(folderId),
         onIdle: (done) => {
-          const made = done.filter((i) => i.state === "done" && !i.record).length;
+          const made = done.filter((i) => i.state === "done" && !i.record && !i.place.folder).length;
+          const filed = done.filter((i) => i.state === "done" && i.place.folder).length;
           const tr = texts.current;
-          setNote(made === 1 ? tr("1 Seite aus einer Datei erstellt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien erstellt`, `${made} pages created from files`) : "");
+          if (filed) setNote(filed === 1 ? tr("1 Datei hochgeladen", "1 file uploaded") : tr(`${filed} Dateien hochgeladen`, `${filed} files uploaded`));
+          else setNote(made === 1 ? tr("1 Seite aus einer Datei erstellt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien erstellt`, `${made} pages created from files`) : "");
           const records = done.filter((i) => i.state === "done" && i.record && !reported.current.has(i.key));
           for (const i of records) reported.current.add(i.key);
           if (records.length) recordsMade.current?.(records.map((i) => i.record!));
@@ -129,6 +137,8 @@ export function useFilePageUploads({
   const done = items.filter((i) => i.state === "done").length;
   // Records only (#905): their own words.
   const asRecords = items.length > 0 && items.every((i) => i.place.record);
+  // Into folders only (#1658).
+  const asFiles = items.length > 0 && items.every((i) => i.place.folder);
   const active = items.filter((i) => i.state === "waiting" || i.state === "uploading").length;
   const panel = (
     <>
@@ -156,13 +166,17 @@ export function useFilePageUploads({
       {items.length > 0 && (
         <section
           className="file-page-uploads"
-          aria-label={asRecords ? t("Dateien als Einträge hochladen", "Uploading files as records") : t("Dateien als Seiten hochladen", "Uploading files as pages")}
+          aria-label={asFiles ? t("Dateien hochladen", "Uploading files") : asRecords ? t("Dateien als Einträge hochladen", "Uploading files as records") : t("Dateien als Seiten hochladen", "Uploading files as pages")}
         >
           <header className="file-page-uploads-head">
             <strong>
               {active
                 ? t(`Hochladen … ${done} von ${items.length}`, `Uploading … ${done} of ${items.length}`)
-                : asRecords
+                : asFiles
+                  ? done === 1
+                    ? t("1 Datei hochgeladen", "1 file uploaded")
+                    : t(`${done} Dateien hochgeladen`, `${done} files uploaded`)
+                  : asRecords
                   ? done === 1
                     ? t("1 Eintrag erstellt", "1 record created")
                     : t(`${done} Einträge erstellt`, `${done} records created`)
@@ -205,6 +219,8 @@ export function useFilePageUploads({
                         : item.state === "done"
                           ? item.record
                             ? t("Eintrag erstellt", "Record created")
+                            : item.place.folder
+                              ? t("Hochgeladen", "Uploaded")
                             : t("Seite erstellt", "Page created")
                           : item.state === "cancelled"
                             ? t("Abgebrochen", "Cancelled")

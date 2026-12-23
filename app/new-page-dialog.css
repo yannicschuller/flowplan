@@ -38,6 +38,10 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
 }
+/* Nine kinds: three rows of three, none alone in the last row. */
+.np-types:has(> :nth-child(9):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .np-type {
   display: flex;
   flex-direction: column;

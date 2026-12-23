@@ -1,38 +1,28 @@
 "use client";
-import { haptic } from "@/lib/haptics";
 import { serverMessage } from "@/lib/server-message";
 import { LOCALE_TAG } from "@/lib/locale-tag";
 import { FILES_BULK_MAX } from "@/lib/bulk-limits";
 import { useT } from "./i18n";
-import { PdfThumbnail, openPdfPanel } from "./pdf-viewer";
-import { isDrawingFormat, isModelName, modelFormatOf } from "@/lib/model-formats";
-import { isHtmlName } from "@/lib/html-files";
-import { isPreviewableSheet, isSheetName, sheetKindOf } from "@/lib/sheet-files";
-import { isOfficeName, isPresentationKind, isPreviewableOffice, officeKindOf } from "@/lib/office-files";
+import { openPdfPanel } from "./pdf-viewer";
+import { FileThumb, fileViewerProps } from "./file-thumb";
+import { useItemMenu } from "./item-menu";
 import { Modal } from "./ui";
 import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { sheetAsDatabase } from "./sheet-as-database";
 import { MediaDuplicates } from "./media-duplicates";
 import { MediaTargetDialog, type MediaTargetMode } from "./media-target-dialog";
+import { FolderTargetDialog } from "./folder-target-dialog";
 import { FileNameField } from "./file-name-field";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type TouchEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowSquareIn,
   ArrowSquareOut,
   ArrowsMerge,
-  Blueprint,
-  Cube,
   Database,
-  File as FileIcon,
-  FileAudio,
-  FileCsv,
-  FileDoc,
-  FileHtml,
-  FilePpt,
+  CopySimple,
   FileText,
-  FileVideo,
-  FileXls,
+  FolderSimple,
   Images,
   SidebarSimple,
   LockSimple,
@@ -96,6 +86,7 @@ export function MediaLibrary({
     [usage, setUsage] = useState<MediaUsage | "duplicates">("all"),
     [duplicates, setDuplicates] = useState(0),
     [target, setTarget] = useState<{ mode: MediaTargetMode; item: MediaItem } | null>(null),
+    [folderTarget, setFolderTarget] = useState<{ mode: "move" | "copy"; item: MediaItem } | null>(null),
     [placed, setPlaced] = useState<{ text: string; pageId: string } | null>(null),
     [query, setQuery] = useState(""),
     [items, setItems] = useState<MediaItem[]>([]),
@@ -115,69 +106,7 @@ export function MediaLibrary({
   const requested = useRef(0);
   // A file's menu (#796): right click, a long press on touch screens or
   // Shift+F10 / the context menu key.
-  const [menu, setMenu] = useState<{ x: number; y: number; item: MediaItem; element: HTMLElement } | null>(null);
-  const press = useRef<{ x: number; y: number; timer: number; opened: boolean } | null>(null);
-  const menuHandlers = (item: MediaItem) => ({
-    onContextMenu: (e: MouseEvent<HTMLElement>) => {
-      if (e.shiftKey || (e.target as HTMLElement).closest("input")) return;
-      e.preventDefault();
-      // A long press already opened it (Android sends contextmenu too).
-      if (!press.current?.opened) setMenu({ x: e.clientX, y: e.clientY, item, element: e.currentTarget });
-    },
-    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-      if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
-      e.preventDefault();
-      const box = (e.target as HTMLElement).getBoundingClientRect();
-      setMenu({ x: box.left + 8, y: box.bottom, item, element: e.currentTarget });
-    },
-    onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (press.current) clearTimeout(press.current.timer);
-      press.current = null;
-      if (e.pointerType !== "touch" || (e.target as HTMLElement).closest("input")) return;
-      const { clientX: x, clientY: y } = e,
-        element = e.currentTarget;
-      const held: { x: number; y: number; timer: number; opened: boolean } = (press.current = {
-        x,
-        y,
-        opened: false,
-        timer: window.setTimeout(() => {
-          held.opened = true;
-          haptic("light");
-          setMenu({ x, y, item, element });
-        }, 500),
-      });
-    },
-    onPointerMove: (e: PointerEvent<HTMLElement>) => {
-      const held = press.current;
-      if (held && !held.opened && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 10) {
-        clearTimeout(held.timer);
-        press.current = null;
-      }
-    },
-    onPointerUp: () => {
-      if (press.current && !press.current.opened) {
-        clearTimeout(press.current.timer);
-        press.current = null;
-      }
-    },
-    onPointerCancel: () => {
-      if (press.current) clearTimeout(press.current.timer);
-      press.current = null;
-    },
-    // The tap that ends a long press does not also open the file (or, as
-    // a mousedown, close the menu again).
-    onTouchEnd: (e: TouchEvent<HTMLElement>) => {
-      if (press.current?.opened && e.cancelable) e.preventDefault();
-    },
-    onClickCapture: (e: MouseEvent<HTMLElement>) => {
-      // Not "Öffnen" in the menu, which clicks the file.
-      if (press.current?.opened && e.isTrusted) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-      press.current = null;
-    },
-  });
+  const { menu, setMenu, menuHandlers } = useItemMenu<MediaItem>();
   // A file uploaded into a conversation (#951): its message.
   const openChat = (item: MediaItem) => {
     if (!item.chat) return;
@@ -196,7 +125,9 @@ export function MediaLibrary({
       { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".media-thumb")?.click() },
       item.chat
         ? { icon: <FileText />, label: t("Im Chat öffnen", "Open in the chat"), run: () => openChat(item) }
-        : { icon: <FileText />, label: t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`), run: () => onOpen(item.pageId) },
+        : item.folder
+          ? { icon: <FolderSimple />, label: t(`Ordner „${item.pageTitle}“ öffnen`, `Open folder “${item.pageTitle}”`), run: () => onOpen(item.pageId) }
+          : { icon: <FileText />, label: t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`), run: () => onOpen(item.pageId) },
     ];
     if (item.kind === "pdf") items.push({ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(item.url, item.name) });
     if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => void sheetAsDatabase(item.url, t) });
@@ -204,6 +135,12 @@ export function MediaLibrary({
       items.push(
         { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database …"), run: () => setTarget({ mode: "record", item }) },
         { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page …"), run: () => setTarget({ mode: "page", item }) },
+        ...(pages.some((p) => p.kind === "folder")
+          ? [
+              ...(item.folder && item.canDelete ? [{ icon: <FolderSimple />, label: t("Verschieben …", "Move …"), run: () => setFolderTarget({ mode: "move", item }) }] : []),
+              { icon: <CopySimple />, label: t("In Ordner kopieren …", "Copy to folder …"), run: () => setFolderTarget({ mode: "copy", item }) },
+            ]
+          : []),
       );
     if (item.canRename) items.push({ icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(item.id) });
     if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash([item.id]) });
@@ -451,34 +388,9 @@ export function MediaLibrary({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={t(`${item.name} öffnen`, `Open ${item.name}`)}
-                data-pdf={item.kind === "pdf" ? item.name : undefined}
-                data-model={item.kind === "model" || isModelName(item.name) ? item.name : undefined}
-                data-html={isHtmlName(item.name) ? item.name : undefined}
-                data-sheet={isPreviewableSheet(item.name) ? item.name : undefined}
-                data-office={isPreviewableOffice(item.name) ? item.name : undefined}
+                {...fileViewerProps(item)}
               >
-                {item.kind === "image" ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.url} alt="" loading="lazy" />
-                ) : item.kind === "video" ? (
-                  <FileVideo size={36} />
-                ) : item.kind === "audio" ? (
-                  <FileAudio size={36} />
-                ) : item.kind === "pdf" ? (
-                  <PdfThumbnail src={item.url} width={180} />
-                ) : isDrawingFormat(modelFormatOf(item.name)) ? (
-                  <Blueprint size={36} weight="duotone" />
-                ) : item.kind === "model" || isModelName(item.name) ? (
-                  <Cube size={36} weight="duotone" />
-                ) : isHtmlName(item.name) ? (
-                  <FileHtml size={36} weight="duotone" />
-                ) : isSheetName(item.name) ? (
-                  sheetKindOf(item.name) === "csv" ? <FileCsv size={36} weight="duotone" /> : <FileXls size={36} weight="duotone" />
-                ) : isOfficeName(item.name) ? (
-                  isPresentationKind(officeKindOf(item.name)) ? <FilePpt size={36} weight="duotone" /> : <FileDoc size={36} weight="duotone" />
-                ) : (
-                  <FileIcon size={36} />
-                )}
+                <FileThumb file={item} />
               </a>
               {item.canDelete && (
                 <label className="media-select" title={t("Auswählen", "Select")}>
@@ -520,8 +432,17 @@ export function MediaLibrary({
                   <button
                     className="text-button media-page"
                     onClick={() => onOpen(item.pageId)}
-                    title={t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`)}
+                    title={
+                      item.folder
+                        ? t(`Ordner „${item.pageTitle}“ öffnen`, `Open folder “${item.pageTitle}”`)
+                        : t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`)
+                    }
                   >
+                    {item.folder && (
+                      <>
+                        <FolderSimple size={13} aria-hidden="true" /> <span className="sr-only">{t("Ordner:", "Folder:")} </span>
+                      </>
+                    )}
                     {item.pageTitle}
                   </button>
                 )}
@@ -620,6 +541,22 @@ export function MediaLibrary({
           onDone={(text, pageId) => {
             setTarget(null);
             setPlaced({ text, pageId });
+          }}
+        />
+      )}
+      {folderTarget && spaces && pages && (
+        <FolderTargetDialog
+          mode={folderTarget.mode}
+          files={[folderTarget.item]}
+          fromId={folderTarget.item.folder ? folderTarget.item.pageId : null}
+          workspaceId={workspaceId}
+          spaces={spaces}
+          pages={pages}
+          onClose={() => setFolderTarget(null)}
+          onDone={(text, pageId) => {
+            setFolderTarget(null);
+            setPlaced({ text, pageId });
+            setReload((n) => n + 1);
           }}
         />
       )}

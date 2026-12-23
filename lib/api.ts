@@ -1064,6 +1064,7 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       snapshots,
       present,
       backlinks,
+      folder: { revision: await folderRevision(p) },
       html: "",
     };
   if (p.kind === "notebook")
@@ -6466,7 +6467,7 @@ import { copyPublication } from "./publication-copy";
 import { purgeTrashedRow, restoreTrashedRow, trashRow } from "./row-trash";
 import { purgeTrashedFile, restoreFile, trashFiles, trashUnusedFiles } from "./file-trash";
 import { renameFile } from "./file-rename-server";
-import { copyFiles, moveCheck, moveFiles } from "./folders";
+import { copyFiles, folderRevision, moveCheck, moveFiles } from "./folders";
 import { useFile } from "./file-links";
 import { mediaToPage, mediaToRecord } from "./media-reuse";
 import { mergeFiles } from "./file-duplicates";

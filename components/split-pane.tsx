@@ -46,6 +46,7 @@ import { SPLIT_MAX, SPLIT_MIN, splitAtPointer, splitKeyValue, type SplitDirectio
 
 const DocumentEditor = dynamic(() => loadView(() => import("./editor")), { ssr: false, loading: () => <PageBodyLoading variant="document" /> });
 const DatabaseView = dynamic(() => loadView(() => import("./database-view")), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
+const FolderView = dynamic(() => loadView(() => import("./folder-view")), { ssr: false });
 const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
 const NotebookView = dynamic(() => loadView(() => import("./notebook/notebook-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const CoverPicker = dynamic(() => loadView(() => import("./cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
@@ -61,6 +62,7 @@ type PaneData = DatabaseData & {
   generation: string;
   whiteboard?: { state: string; generation: string };
   dashboard?: import("./dashboard-view").DashboardPayload;
+  folder?: { revision: string };
   notebook?: import("@/lib/notebook").NotebookPayload;
   locked?: { journalId: string; title?: string; icon?: string; digits?: number | null; canReset?: boolean; passkey?: boolean; appUnlock?: import("./app-unlock").AppUnlockInfo; protected?: import("./protected-lock").ProtectedLockInfo };
   journal?: unknown;
@@ -373,13 +375,15 @@ export function SplitPane({
         onLinked={() => void reload().then(() => changed.current(), () => {})}
         onError={onError}
       />
-      <SubPages
-        page={data.page}
-        pages={pages}
-        recordParents={recordParents}
-        onOpen={(id) => onOpenPage(id)}
-        onAdd={editable ? () => onAddSubPage(data.page.id, data.page.space_id) : undefined}
-      />
+      {data.page.kind !== "folder" && (
+        <SubPages
+          page={data.page}
+          pages={pages}
+          recordParents={recordParents}
+          onOpen={(id) => onOpenPage(id)}
+          onAdd={editable ? () => onAddSubPage(data.page.id, data.page.space_id) : undefined}
+        />
+      )}
     </>
   );
   let body: React.ReactNode;
@@ -455,6 +459,8 @@ export function SplitPane({
         onError={onError}
       />
     );
+  else if (data.page.kind === "folder" && data.folder)
+    body = <FolderView key={data.page.id} page={data.page} editable={editable} revision={data.folder.revision} spaces={spaces} pages={pages} onOpenPage={onOpenPage} />;
   else if (data.page.kind === "notebook" && data.notebook)
     body = <NotebookView key={data.page.id} pageId={data.page.id} userId={userId} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={onError} />;
   // An end-to-end encrypted document is decrypted only in the main view

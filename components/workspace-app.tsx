@@ -368,6 +368,7 @@ import { COMPACT_HEADER_CLASS, compactHeaderCommand, compactHeaderOn } from "@/l
 import { WhiteboardTitleCard } from "./whiteboard/title-card";
 import { htmlHasContent } from "@/lib/title-hint";
 import { NewPageDialog } from "./new-page-dialog";
+import { draggedFiles, FOLDER_FILES_TYPE, FOLDER_UPLOAD_EVENT, folderChanged, type DraggedFiles, type FolderUpload } from "@/lib/folder-client";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
 import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
@@ -527,6 +528,10 @@ const ItemQrDialog = dynamic(() => loadView(() => import("./item-qr")), { ssr: f
 const InboxSort = dynamic(() => loadView(() => import("./inbox-sort")), { ssr: false });
 // "Erinnern …" of a page or record (#810), loaded when opened.
 const PageReminderDialog = dynamic(() => loadView(() => import("./page-reminder")), { ssr: false });
+// Folders (#1658): the view, and files dragged onto a folder in the tree.
+const loadFolderView = () => import("./folder-view");
+const FolderView = dynamic(() => loadView(loadFolderView), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+const FolderDrop = dynamic(() => import("./folder-target-dialog").then((m) => m.FolderDrop), { ssr: false });
 const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
 // The media library (#164): loaded when opened (#796: with its menus, not
 // with every page).
@@ -659,6 +664,7 @@ type PageData = DatabaseData & {
   workflow?: import("./workflow/model").WorkflowState;
   dashboard?: import("./dashboard-view").DashboardPayload;
   notebook?: import("@/lib/notebook").NotebookPayload;
+  folder?: { revision: string };
   journal?: { days: JournalDay[]; settings?: JournalSettings };
   journalDay?: {
     journalId: string;
@@ -1938,6 +1944,8 @@ export default function WorkspaceApp({
         const load =
           kind === "whiteboard"
             ? loadWhiteboard
+            : kind === "folder"
+              ? loadFolderView
             : kind === "dashboard"
               ? () => import("./dashboard-view")
               : kind === "workflow"
@@ -3821,6 +3829,7 @@ export default function WorkspaceApp({
         (data.page.kind === "journal" && !!data.journal) ||
         (data.page.kind === "notebook" && !!data.notebook) ||
         (data.page.kind === "dashboard" && !!data.dashboard) ||
+        (data.page.kind === "folder" && !!data.folder) ||
         (data.page.kind === "workflow" && !!data.workflow) ||
         (data.page.kind === "whiteboard" && !!data.whiteboard)
       ),
@@ -4346,6 +4355,7 @@ export default function WorkspaceApp({
     onCreated: filePagesCreated,
     onOpen: (id) => void openPage(id),
     onSheets: (files, place) => setSheetDatabases({ files, place }),
+    onStored: (folderId) => folderChanged(folderId),
     // Files dropped on a database (#905): the view shows the new records;
     // "Rückgängig" moves them all to the trash again.
     onRecords: (records) => {
@@ -4363,6 +4373,21 @@ export default function WorkspaceApp({
       );
     },
   });
+  // Files for a folder (#1658): chosen or dropped in its view (also in the
+  // split view), or dropped on it in the tree – as entries, not as pages.
+  const uploadIntoFolder = ({ folderId, spaceId, files }: FolderUpload) => {
+    if (!files.length || needsConnection()) return;
+    filePages.upload(files, { spaceId, parentId: null, folder: folderId });
+  };
+  const folderUpload = useRef(uploadIntoFolder);
+  folderUpload.current = uploadIntoFolder;
+  useEffect(() => {
+    const upload = (e: Event) => folderUpload.current((e as CustomEvent<FolderUpload>).detail);
+    window.addEventListener(FOLDER_UPLOAD_EVENT, upload);
+    return () => window.removeEventListener(FOLDER_UPLOAD_EVENT, upload);
+  }, []);
+  // Files of a folder dragged onto another one in the tree.
+  const [folderDrop, setFolderDrop] = useState<{ files: DraggedFiles; targetId: string } | null>(null);
   // Files dropped on a database view (#905): straight into its one Files
   // property, else after asking which one (or to add one).
   const [filesDrop, setFilesDrop] = useState<{ files: File[]; databaseId: string; spaceId: string; title: string; options: FileFieldOptions } | null>(null);
@@ -4428,7 +4453,8 @@ export default function WorkspaceApp({
     if (!dropped.length || !filePagesAllowed(sid, parentId)) return;
     void resolveDropped(dropped).then(({ files, errors }) => {
       for (const error of errors) reportError(error);
-      if (files.length) filePages.upload(files, { spaceId: sid, parentId });
+      if (activePages.some((p) => p.id === parentId && p.kind === "folder")) uploadIntoFolder({ folderId: parentId!, spaceId: sid, files });
+      else if (files.length) filePages.upload(files, { spaceId: sid, parentId });
     });
   };
   // The file picker, from a click.
@@ -5268,6 +5294,15 @@ export default function WorkspaceApp({
         if (fileDrop !== `p:${p.id}`) setFileDrop(`p:${p.id}`);
         return;
       }
+      // Files of a folder (#1658): onto another folder.
+      if (e.dataTransfer.types.includes(FOLDER_FILES_TYPE)) {
+        if (p.kind !== "folder") return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = "move";
+        if (fileDrop !== `p:${p.id}`) setFileDrop(`p:${p.id}`);
+        return;
+      }
       if (!canCreate || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
       // Over its own row a page has nowhere to go.
       if (treeDragSource.current === p.id) {
@@ -5299,6 +5334,15 @@ export default function WorkspaceApp({
         e.stopPropagation();
         setFileDrop(null);
         uploadFilePages(takeDropped(e.dataTransfer), p.space_id, p.id);
+        return;
+      }
+      if (e.dataTransfer.types.includes(FOLDER_FILES_TYPE)) {
+        setFileDrop(null);
+        const files = draggedFiles(e.dataTransfer.getData(FOLDER_FILES_TYPE));
+        if (p.kind !== "folder" || !files) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (files.fromId !== p.id) setFolderDrop({ files, targetId: p.id });
         return;
       }
       // A space dropped onto one of its pages: its section handles it.
@@ -6116,6 +6160,7 @@ export default function WorkspaceApp({
       { label: t("Erfassen", "Capture"), keywords: t("eingang inbox notiz schnell erfassen", "eingang inbox notiz schnell erfassen inbox note quick capture"), icon: Tray, run: () => openQuickCapture(setCapture) },
       { label: t("Neue Datenbank", "New database"), keywords: t("tabelle projekt anlegen", "tabelle projekt anlegen table project create database"), icon: Table, run: () => addPage("database") },
       { label: t("Neues Whiteboard", "New whiteboard"), keywords: "board canvas zeichnen", icon: PresentationChart, run: () => addPage("whiteboard"), module: PAGE_KIND_MODULE.whiteboard },
+      { label: t("Neuer Ordner", "New folder"), keywords: t("dateien ablage hochladen", "dateien ablage hochladen files storage upload folder"), icon: FolderSimple, run: () => addPage("folder"), module: PAGE_KIND_MODULE.folder },
       { label: t("Neues Journal", "New journal"), keywords: t("tagebuch tag", "tagebuch tag diary day journal"), icon: Notebook, run: () => addPage("journal"), module: PAGE_KIND_MODULE.journal },
       // "Journal: Heute" – with several journals one per journal, the last used first.
       ...journalsByUse().map((journal, _, list) => ({
@@ -6971,13 +7016,16 @@ export default function WorkspaceApp({
             onError={notifyError}
           />
         )}
-        <SubPages
-          page={data.page}
-          pages={activePages}
-          recordParents={boot.recordParents}
-          onOpen={(id) => void openPage(id)}
-          onAdd={editable ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
-        />
+        {/* A folder lists the pages below it itself (#1658). */}
+        {data.page.kind !== "folder" && (
+          <SubPages
+            page={data.page}
+            pages={activePages}
+            recordParents={boot.recordParents}
+            onOpen={(id) => void openPage(id)}
+            onAdd={editable ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
+          />
+        )}
       </>
     ) : null;
   return (
@@ -8898,6 +8946,17 @@ export default function WorkspaceApp({
                     <NotebookView key={data.page.id} pageId={data.page.id} userId={boot.user.id} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={(message) => notifyError(message)} />
                   ) : data.page.kind === "dashboard" && data.dashboard ? (
                     <DashboardView key={data.page.id} pageId={data.page.id} dashboard={data.dashboard} editable={editable} userId={boot.user.id} members={boot.members} pages={activePages} onRefresh={refresh} onError={notifyError} />
+                  ) : data.page.kind === "folder" && data.folder ? (
+                    <FolderView
+                      key={data.page.id}
+                      page={data.page}
+                      editable={editable}
+                      revision={data.folder.revision}
+                      spaces={boot.spaces}
+                      pages={activePages}
+                      onOpenPage={(id) => void openPage(id)}
+                      onAddFolder={canCreate ? () => addPage("folder", data.page.id, data.page.space_id) : undefined}
+                    />
                   ) : data.page.kind === "workflow" && data.workflow ? (
                     <WorkflowView
                       key={`${data.page.id}-${data.workflow.draft?.generation || ""}`}
@@ -10819,6 +10878,17 @@ export default function WorkspaceApp({
       />
       <Toaster />
       {filePages.panel}
+      {folderDrop && (
+        <FolderDrop
+          key={`${folderDrop.targetId}/${folderDrop.files.files[0].id}`}
+          drop={folderDrop.files}
+          targetId={folderDrop.targetId}
+          workspaceId={boot.workspace.id}
+          spaces={boot.spaces}
+          pages={activePages}
+          onDone={() => setFolderDrop(null)}
+        />
+      )}
       {sheetDatabases && (
         <SheetDatabaseUpload
           {...sheetDatabases}
