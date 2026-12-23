@@ -488,6 +488,8 @@ const kindTitles: Record<NotificationKind, [string, string]> = {
   study: ["Lernen", "Study"],
   ai_quota: ["KI-Kontingent", "AI quota"],
   error_digest: ["Fehlerübersicht", "Error summary"],
+  ops_warning: ["Warnung", "Warning"],
+  ops_critical: ["Kritische Warnung", "Critical warning"],
   content_report: ["Meldung", "Report"],
   chat: ["Chat", "Chat"],
   meeting: ["Meeting", "Meeting"],
@@ -509,7 +511,7 @@ export async function notificationMessage(
   const url = `${appUrl()}${notificationUrl(notification)}`;
   const open = say("In Flowplan öffnen", "Open in Flowplan");
   const kind = (notification.kind || "comment") as NotificationKind;
-  const urgent = kind === "security" || kind === "incident";
+  const urgent = kind === "security" || kind === "incident" || kind === "ops_critical";
   if (!options.preview || options.encrypted || !notification.body)
     return { title: await instanceName(), text: say("Neue Benachrichtigung in Flowplan", "New notification in Flowplan"), url, open, urgent };
   // A task due today is no reminder (#1040): its own kind "task_due" now,

@@ -1,5 +1,5 @@
 ---
-keywords: Betrieb, Healthcheck, Fehlersuche, Logs, Desktop-Apps, Prometheus
+keywords: Betrieb, Healthcheck, Warnungen, Schwellen, Fehlersuche, Logs, Desktop-Apps, Prometheus
 ---
 
 # Betrieb und Fehlersuche
@@ -35,6 +35,37 @@ curl -H "Authorization: Bearer $FLOWPLAN_METRICS_TOKEN" https://flowplan.example
 Persönliche API-Tokens schalten die Details nicht frei.
 
 Für Kubernetes und Load Balancer gibt es zusätzlich `/api/health/live` (der Prozess antwortet) und `/api/health/ready` (Datenbank und im Cluster Redis und Bucket erreichbar; `503` beim Herunterfahren), siehe [Cluster-Modus](/cluster#gesundheit-bereitschaft-und-herunterfahren).
+
+## Warnungen zum Server {since=0.16.1}
+
+Flowplan meldet sich bei allen Administratoren, bevor der Server in Schwierigkeiten gerät. Es prüft jede Minute; die Warnungen sind nach dem Update an. Die Schwellen sind die Standardwerte:
+
+| Auslöser | Warnung | Kritisch |
+| --- | --- | --- |
+| Arbeitsspeicher | 5 Minuten über 90 % des Limits, oder in 30 Minuten um die Hälfte gestiegen und über 70 % | 5 Minuten über 95 % |
+| Speicherplatz | unter 10 % oder 2 GB frei, oder beim jetzigen Tempo in 24 Stunden voll | unter 5 % frei, oder in 6 Stunden voll |
+| CPU | 15 Minuten über 90 % | – |
+| Serverfehler | mindestens 20 in 10 Minuten und mehr als 5 % der Anfragen | – |
+| Warteschlangen | bei E-Mail, Push, Webhooks oder KI-Feldern kommt 30 Minuten nichts durch | – |
+| Dienste | – | S3-Speicher oder Datenbank 3 Minuten nicht erreichbar |
+
+**Wann eine Nachricht kommt:** eine zu Beginn, eine weitere nur, wenn es kritisch wird, nach 24 Stunden eine Erinnerung, falls es noch anhält, und am Ende eine kurze Entwarnung. Sie kommt erst, wenn die Werte einige Zeit deutlich unter der Schwelle liegen. Jede Nachricht nennt nur Zahlen, sagt, was du tun kannst, und führt zur [Überwachung](/monitoring); im Cluster steht dabei, welche Instanz es betrifft.
+
+**Wohin:** Posteingang und Push bei jeder Warnung, E-Mail nur bei kritischen, dazu verbundene Chat-Apps. Jeder Administrator ändert das für sich unter **Einstellungen → Benachrichtigungen** in den Zeilen **Warnungen zum Server** und **Kritische Warnungen zum Server**. Der [Webhook](/monitoring#warnungen-per-webhook) bekommt sie als `ops.server_warning`.
+
+**Einstellen:** Unter **Einstellungen → Instanz → Überwachung → Betrieb → Warnungen zum Server** schaltest du jeden Auslöser einzeln aus und änderst seine Schwellen; dort steht auch, was gerade anhält. Änderungen stehen im Aktivitätsprotokoll.
+
+So wird gemessen:
+
+- **Arbeitsspeicher:** gegen das Limit des Containers, ohne Limit gegen den ganzen Server. Datei-Cache, den das System bei Bedarf freigibt, zählt nicht mit. Die ersten 10 Minuten nach einem Start zählen nicht.
+- **Speicherplatz:** der Datenträger des Datenordners. Das Tempo stammt aus den letzten drei Stunden und muss in den meisten halben Stunden davon zu sehen sein – ein einzelner großer Upload löst nichts aus.
+- **CPU:** was Flowplan von seinem Limit braucht, nicht andere Programme auf dem Server. Ohne Limit zählen alle Kerne: Ein einzelner Prozess lastet einen Server mit vielen Kernen kaum aus.
+- **Serverfehler:** gezählt von der [Statistik](/monitoring#statistik). Ist sie aus, gibt es diese Warnung nicht.
+- **Warteschlangen:** Eine lange Schlange, die vorankommt, steht nicht. Ein einzelner Webhook-Empfänger, der nicht antwortet, löst nichts aus, erst zwei. KI-Felder, die auf ein neues Kontingent warten, zählen nicht.
+- **Fehlen Messwerte**, beginnt und endet keine Warnung. Nach einer Stunde ohne Werte, etwa weil eine Instanz im Cluster entfernt wurde, verfällt sie ohne Entwarnung.
+
+> [!WARNING]
+> **Ist die Datenbank weg**, kann Flowplan nichts speichern und keine Benachrichtigung zustellen. Dann bleiben nur das Server-Log und der Webhook, dessen Adresse Flowplan sich gemerkt hat – im Cluster meldet sich jede Instanz selbst. Sobald die Datenbank wieder antwortet, steht im Posteingang, wie lange sie weg war. Startet Flowplan während des Ausfalls neu, kennt es die Adresse nicht und bleibt stumm. Ist der ganze Server aus, kann er sich nicht melden: Prüfe [`/api/health`](#healthcheck) deshalb zusätzlich von außen.
 
 ## Nach dem ersten Start prüfen
 

@@ -37,6 +37,7 @@ export function AlertsForm({
     ["security", t("Sicherheitsvorfälle (sofort, siehe Sicherheit)", "Security incidents (right away, see Security)")],
     ["litestream_stuck", t("Litestream-Replik hängt (sofort, einmal je Vorfall)", "Litestream replica stuck (right away, once per incident)")],
     ["unexpected_restart", t("Unerwartete Neustarts: ein Absturz oder zwei in einer Stunde (sofort, einmal je Vorfall)", "Unexpected restarts: a crash or two within an hour (right away, once per incident)")],
+    ["server_warning", t("Warnungen zum Server: Arbeitsspeicher, Speicherplatz, CPU, Fehler, Warteschlangen, Dienste (sofort, mit Entwarnung)", "Server warnings: memory, disk space, CPU, errors, queues, services (right away, with an all-clear)")],
   ];
   return (
     <SettingGroup

@@ -40,6 +40,7 @@ import { activeRecently, diskUsage } from "./metrics";
 import { liveHubCounts } from "./document-live";
 import { workspaceLiveCount } from "./workspace-live";
 import { instanceId } from "./cluster/config";
+import { hostMemory } from "./restarts/tracker";
 import { hasPeers, multiProcess, processIndex, processTable, type ProcessRow } from "./cluster/processes";
 
 const MINUTE = 60_000,
@@ -248,6 +249,8 @@ export type ServerSample = {
   cgroupMem: number | null;
   cgroupAnon: number | null;
   cgroupFile: number | null;
+  // What the whole host has left (/proc/meminfo MemAvailable).
+  hostAvailable: number | null;
   heapUsed: number;
   heapTotal: number;
   external: number;
@@ -296,6 +299,7 @@ export function sampleNow(now = Date.now(), take = true): ServerSample {
     cgroupMem: container.used,
     cgroupAnon: container.anon,
     cgroupFile: container.file,
+    hostAvailable: hostMemory().available,
     heapUsed: mem.heapUsed,
     heapTotal: mem.heapTotal,
     external: mem.external,
@@ -363,8 +367,8 @@ export async function recordServerSample(now = Date.now()) {
   await refreshWorkerHeaps();
   const x = sampleNow(now);
   await run(
-    `INSERT INTO metrics_server(at,instance,wall_ms,cpu_us,cpu_limit,cpu_limited,rss,mem_limit,mem_limited,cgroup_mem,heap_used,heap_total,external_mem,array_buffers,documents,connections,streams,elu,disk_total,disk_free,database_bytes,upload_bytes,active,areas,host,process_index,pid,uptime_s,worker_heap_used,worker_heap_total,cgroup_anon,cgroup_file)
-     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(at,instance) DO UPDATE SET wall_ms=excluded.wall_ms,cpu_us=excluded.cpu_us,rss=excluded.rss,heap_used=excluded.heap_used,heap_total=excluded.heap_total,areas=excluded.areas,cgroup_mem=excluded.cgroup_mem,cgroup_anon=excluded.cgroup_anon,cgroup_file=excluded.cgroup_file,uptime_s=excluded.uptime_s,worker_heap_used=excluded.worker_heap_used,worker_heap_total=excluded.worker_heap_total`,
+    `INSERT INTO metrics_server(at,instance,wall_ms,cpu_us,cpu_limit,cpu_limited,rss,mem_limit,mem_limited,cgroup_mem,heap_used,heap_total,external_mem,array_buffers,documents,connections,streams,elu,disk_total,disk_free,database_bytes,upload_bytes,active,areas,host,process_index,pid,uptime_s,worker_heap_used,worker_heap_total,cgroup_anon,cgroup_file,host_available)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(at,instance) DO UPDATE SET wall_ms=excluded.wall_ms,cpu_us=excluded.cpu_us,rss=excluded.rss,heap_used=excluded.heap_used,heap_total=excluded.heap_total,areas=excluded.areas,cgroup_mem=excluded.cgroup_mem,cgroup_anon=excluded.cgroup_anon,cgroup_file=excluded.cgroup_file,host_available=excluded.host_available,uptime_s=excluded.uptime_s,worker_heap_used=excluded.worker_heap_used,worker_heap_total=excluded.worker_heap_total`,
     MINUTE_FLOOR(now),
     instanceKey(),
     Math.round(x.wallMs),
@@ -397,6 +401,7 @@ export async function recordServerSample(now = Date.now()) {
     x.workerHeapTotal,
     x.cgroupAnon,
     x.cgroupFile,
+    x.hostAvailable,
   );
   if (now % HOUR < MINUTE) await run("DELETE FROM metrics_server WHERE at<?", now - SERVER_KEEP_MS);
 }
@@ -480,7 +485,7 @@ type HostMinute = { rss: number; container: number | null; file: number | null; 
 // The key a row's host is counted under: its `host` ('' for a single
 // process) – or, rows from before 0.12.3 (no process number), its instance:
 // there only process 1's row had the container's figures and the others 0.
-const hostOf = (r: Pick<Row, "host" | "instance" | "process_index">) => (r.host || Number(r.process_index) > 0 ? r.host : r.instance);
+export const hostOf = (r: Pick<Row, "host" | "instance" | "process_index">) => (r.host || Number(r.process_index) > 0 ? r.host : r.instance);
 
 // One value per minute across instances: CPU added up (against the added
 // limits); memory once per host – the container's (the same figure in each

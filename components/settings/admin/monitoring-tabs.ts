@@ -13,7 +13,7 @@ export const TAB_ANCHORS: Record<MonitoringTab, readonly string[]> = {
   usage: ["traffic", "people", "signins", "ai", "storage"],
   security: ["errors", "upstream", "refused", "restarts", "events"],
   comms: ["chat-calls"],
-  operations: ["server", "system", "litestream", "queues", "workers", "deliveries", "instance", "alerts", "metrics", "metrics-clear"],
+  operations: ["server", "system", "litestream", "queues", "workers", "deliveries", "instance", "warnings", "alerts", "metrics", "metrics-clear"],
 };
 
 // The tab an anchor opens: a tab's own name, a card of it, else the overview.

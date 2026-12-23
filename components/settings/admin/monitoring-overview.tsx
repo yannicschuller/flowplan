@@ -41,6 +41,7 @@ import { useAdmin } from "../admin-context";
 import { useLive } from "./use-live";
 import { ago, bytes, compact, dateTime, dayAt, ms, num, percent, uptime } from "./monitoring-format";
 import { pushTile, relayHost } from "./push-format";
+import { ActiveWarnings } from "./monitoring-warnings";
 import { Recommendations } from "./monitoring-advice";
 import { useDocs } from "./parts";
 import { Card, EventList, Grid, ShareBar, sum, TabFrame, TONE_ICON, TONE_WORD, useOps, workerName, type Ops } from "./monitoring-parts";
@@ -63,6 +64,7 @@ export default function OverviewTab() {
           )}
           <SecondInstanceWarning s={d.system} />
           {litestreamNeedsWarning(d.system) && <LitestreamWarning s={d.system} reload={reload} />}
+          {d.warnings.length > 0 && <ActiveWarnings active={d.warnings} />}
           <Health d={d} />
           <Kpis d={d} />
           <Grid>

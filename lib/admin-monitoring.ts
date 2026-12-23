@@ -13,6 +13,7 @@
 import { accessSync, constants, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { all, one } from "./db";
+import { activeWarnings, warningsForAdmin } from "./ops-warnings-server";
 import { buildInfo } from "./build-info";
 import { instanceMetrics } from "./instance-ops";
 import { MAIL_ATTEMPTS, mailStatus } from "./mail";
@@ -580,6 +581,8 @@ export async function monitoringOverviewTab(now = Date.now(), update: UpdateStat
     // The second-instance and Litestream warnings (lib/cluster/system.ts).
     system: await systemOverview(now),
     alertsConfigured: await alertsConfigured(),
+    // Warnings that hold now (#1558).
+    warnings: await activeWarnings(),
   };
 }
 // Nutzung: requests and errors over the range, people, sign-ins, AI, storage.
@@ -624,6 +627,8 @@ export async function monitoringOperationsTab(now = Date.now(), range: RequestRa
     system: await systemOverview(now),
     queues: await queues(),
     deliveries: await deliveries(now, 7),
+    // The proactive warnings: thresholds and what holds now (#1558).
+    warnings: await warningsForAdmin(),
   };
 }
 export type MonitoringOverviewTab = Awaited<ReturnType<typeof monitoringOverviewTab>>;

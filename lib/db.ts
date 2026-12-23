@@ -2192,6 +2192,12 @@ function migrate(d: DatabaseSync) {
   // mails attached to it on purpose (what a mail card shows). An older
   // version ignores the table, so no new number.
   migrateRecordEntries(d);
+  // Proactive warnings to administrators (#1558, lib/ops-warnings-server.ts):
+  // ops_warnings – the warnings that hold now, one row per trigger and
+  // subject (host, queue, service), claimed before a message goes out – and
+  // mail_queue.queued_at (since when a mail waits; NULL for older rows). An
+  // older version ignores them, so no new number.
+  migrateOpsWarnings(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2702,6 +2708,12 @@ export function migrateRecordEntries(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS record_entries(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT NOT NULL,kind TEXT NOT NULL,at INTEGER NOT NULL,text TEXT NOT NULL DEFAULT '',mail TEXT,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS record_entries_row ON record_entries(row_id,at);
     CREATE INDEX IF NOT EXISTS record_entries_page ON record_entries(page_id);`);
+}
+export function migrateOpsWarnings(d: DatabaseSync) {
+  d.exec(
+    "CREATE TABLE IF NOT EXISTS ops_warnings(kind TEXT NOT NULL,subject TEXT NOT NULL DEFAULT '',level TEXT NOT NULL,since INTEGER NOT NULL,notified_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,facts TEXT NOT NULL DEFAULT '{}',PRIMARY KEY(kind,subject));",
+  );
+  if (!(d.prepare("PRAGMA table_info(mail_queue)").all() as { name: string }[]).some((c) => c.name === "queued_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN queued_at INTEGER");
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));
@@ -3828,6 +3840,9 @@ function migrateServerMetrics(d: DatabaseSync) {
     ["worker_heap_total", "INTEGER"],
     ["cgroup_anon", "INTEGER"],
     ["cgroup_file", "INTEGER"],
+    // The whole host's free memory (/proc/meminfo MemAvailable), for hosts
+    // without a container limit (#1558).
+    ["host_available", "INTEGER"],
   ])
     if (!serverColumns.has(name)) d.exec(`ALTER TABLE metrics_server ADD COLUMN ${name} ${type}`);
   for (const table of ["metrics_minute", "metrics_hour"])
