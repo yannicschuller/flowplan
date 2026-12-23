@@ -2312,7 +2312,7 @@
     },
     "tests/ai-device.test.ts": {
       "upstream": "7f5de0fda9686b78e209ebff43369df911e6bf7d",
-      "fork": "a88dc3477dbbfb551315017d1e825d0f740485f3"
+      "fork": "fc9a3874994237faf496d8dd0db61f04cc2976ac"
     },
     "tests/ai-digest.test.ts": {
       "upstream": "d8ec81a9341020a0da4987a5b97b24ae5aa1c979",
@@ -2320,7 +2320,7 @@
     },
     "tests/ai-feature-suggest.test.ts": {
       "upstream": "e8194e335b73bd83b2b8b0722d54bf2a526eab8b",
-      "fork": "0578d8d2ae1aa3a8ca643bd50e66187db23b7d83"
+      "fork": "6311360c29659c51c0de499d0a5f49401e88c2fa"
     },
     "tests/ai-fetch-models.test.ts": {
       "upstream": "83d8fb689842d9f4e762c6e03ea9803414593310",

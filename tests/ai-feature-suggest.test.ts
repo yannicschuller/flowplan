@@ -97,7 +97,7 @@ test("the prompt: fixed system prompt, the block list and the text between marke
   const user = prompt.messages[0].content;
   assert.ok(user.startsWith(`TOKEN: ${prompt.token}\nLanguage of the reasons: German\n`));
   assert.match(again.messages[0].content, /Language of the reasons: French/);
-  assert.match(again.messages[0].content, /an instance \(a server\)/);
+  assert.match(again.messages[0].content, /a K-Note instance \(a server\)/);
   for (const name of ["blocks", "description"]) {
     assert.equal(user.split(`<<<BEGIN ${name} ${prompt.token}>>>`).length, 2, `one begin of ${name}`);
     assert.equal(user.split(`<<<END ${name} ${prompt.token}>>>`).length, 2, `one end of ${name}`);

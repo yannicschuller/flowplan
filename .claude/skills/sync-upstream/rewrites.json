@@ -13,7 +13,7 @@
     },
     {
       "from": "app/mobile-ux.css",
-      "names": [
+      "selectors": [
         "@media (max-width: 767.98px) › .sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:not(#sidebar-filter):has(input:placeholder-shown)"
       ],
       "to": [
@@ -1021,7 +1021,7 @@
       "to": [
         "tests/ai-device.test.ts"
       ],
-      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type bridge replies and failures, retain malformed availability answers and count server calls and outgoing requests for encrypted summaries without replacing fetch. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Upstream's lines for pictures (#1536) are in."
+      "note": "Fork-added lines for the fork's own setup (registries of the api module, German test locale). Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Type bridge replies and failures, retain malformed availability answers and count server calls and outgoing requests for encrypted summaries without replacing fetch. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Upstream's lines for pictures (#1536) are in. The prompts call the app K-Note."
     },
     {
       "from": "tests/app-devices.test.ts",
@@ -75997,7 +75997,7 @@
       "to": [
         "tests/ai-feature-suggest.test.ts"
       ],
-      "note": "Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or default 500 fallback. Check control characters by code point and narrow actual module changes before comparing saved lists and bootstrap onboarding state."
+      "note": "Validate the numeric rejection status first. Only a nullish status uses the ZodError 400 or default 500 fallback. Check control characters by code point and narrow actual module changes before comparing saved lists and bootstrap onboarding state. The prompts call the app K-Note."
     },
     {
       "from": "tests/helpers/office.fixture.ts",
