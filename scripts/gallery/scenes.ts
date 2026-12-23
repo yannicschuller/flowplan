@@ -873,6 +873,172 @@ async function pickTree(page: Page, folderId: string, spaceId: string, files: Re
     { folderId, spaceId, files },
   );
 }
+// Links to collect files (#1661): the owner's dialog on a real folder, the
+// visitor's page on a real link with the sending made up, so nothing depends
+// on the spam check's seconds.
+const collectOwnerCovers = ["components/collect-dialog.tsx", "app/collect.css"];
+const collectPageCovers = ["components/collect-client.tsx", "components/collect-frame.tsx", "components/form-proof.tsx", "app/collect.css"];
+const COLLECT_UNTIL = Date.UTC(2030, 5, 30, 16);
+async function collectLink(ctx: SceneContext, title: string, extra: Record<string, unknown> = {}) {
+  const pageId = await ctx.fixture({ kind: "folder", title });
+  const link = (await ctx.command({
+    action: "collect.create",
+    pageId,
+    title: "Photos of the summer party",
+    intro: "Please send your best pictures by the end of June.\nWe make a book out of them.",
+    expiresAt: COLLECT_UNTIL,
+    options: { types: ["image", "video"] },
+    ...extra,
+  })) as { id: string; url: string };
+  return { pageId, id: link.id, path: new URL(link.url).pathname };
+}
+const collectFile = (name: string, kb: number, mimeType = "image/jpeg") => ({ name, mimeType, buffer: Buffer.alloc(kb * 1024, 1) });
+// Files whose name begins with "Way" stay on their way.
+async function collectAnswers(page: Page) {
+  let last = 0;
+  const onWay = new Set<string>();
+  await page.route("**/api/collect/**", async (route) => {
+    const request = route.request();
+    const [, what, file] = new URL(request.url()).pathname.split("/").slice(3);
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (what === "challenge") return await json({ challenge: null });
+    if (what === "visit") return await json(request.method() === "GET" ? { files: [] } : { visit: "gallery" });
+    if (what === "done") return await json({ ok: true });
+    if (!file) {
+      const { name } = request.postDataJSON() as { name: string };
+      const id = String(++last);
+      if (name.startsWith("Way")) onWay.add(id);
+      return await json({ id, partSize: 8 * 1024 * 1024 });
+    }
+    if (request.method() === "PUT") return onWay.has(file) ? undefined : await json({ received: 1 });
+    return await json({ id: file, name: file === "1" ? "Dance floor.jpg" : "Garland.jpg", size: file === "1" ? 2_400 * 1024 : 1_100 * 1024 });
+  });
+}
+async function collectStart(page: Page, ctx: SceneContext, title: string) {
+  const { path } = await collectLink(ctx, title);
+  await collectAnswers(page);
+  await ctx.open(path);
+  await page.getByLabel("Your name").fill("Ada Jensen");
+  await button(page, "On to the files").click();
+  await page.getByText("Choose files", { exact: true }).waitFor();
+}
+const collectPick = (page: Page, files: ReturnType<typeof collectFile>[]) => page.locator('.collect-pick input[type="file"]').setInputFiles(files);
+const collectScenes: Scene[] = [
+  {
+    id: "collect-links",
+    group: "Dialogs",
+    title: "Collect files: a folder's links",
+    covers: [...collectOwnerCovers, "components/folder-view.tsx", "components/link-protection.tsx"],
+    steps: async (page, ctx) => {
+      const { pageId } = await collectLink(ctx, "Party (links)");
+      const second = (await ctx.command({ action: "collect.create", pageId, title: "Receipts for the tax return", password: crypto.randomUUID(), expiresAt: null })) as { id: string };
+      await ctx.command({ action: "collect.update", pageId, id: second.id, enabled: false });
+      await ctx.open(`#page=${pageId}`);
+      await button(page, "Collect files …").first().click();
+      await waitDialog(page, "Collect files");
+      await dialog(page, "Collect files").getByText("paused").waitFor();
+      // The addresses are new with every run.
+      await page.locator(".collect-url input").evaluateAll((inputs) => inputs.forEach((i, n) => ((i as HTMLInputElement).value = `https://flowplan.example/collect/${n + 1}`)));
+    },
+  },
+  {
+    id: "collect-new",
+    group: "Dialogs",
+    title: "Collect files: a new link",
+    covers: collectOwnerCovers,
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Party (new)" });
+      await ctx.open(`#page=${id}`);
+      await button(page, "Collect files …").first().click();
+      await waitDialog(page, "Collect files");
+      await button(dialog(page, "Collect files"), "New link to collect files").click();
+      await page.getByRole("textbox", { name: "Title" }).last().fill("Photos of the summer party");
+      await page.getByRole("checkbox", { name: "Images" }).check();
+      await page.getByText("Limits", { exact: true }).click();
+    },
+  },
+  {
+    id: "collect-share-dialog",
+    group: "Dialogs",
+    title: "Share dialog of a folder – links and collecting files",
+    covers: ["components/share-dialog.tsx", "app/share-dialog.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Party (share)" });
+      await ctx.open(`#page=${id}`);
+      await openShare(page, ctx);
+      await waitDialog(page, "Share page");
+      await dialog(page, "Share page").getByRole("tab", { name: /^Links/ }).click();
+      await dialog(page, "Share page").getByText("Collect files", { exact: true }).waitFor();
+    },
+  },
+  {
+    id: "collect-start",
+    group: "Public",
+    title: "Send files – the start",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      const { path } = await collectLink(ctx, "Party (start)", { options: { types: ["image", "video"], email: "optional" } });
+      await collectAnswers(page);
+      await ctx.open(path);
+      await page.getByLabel("Your name").waitFor();
+    },
+  },
+  {
+    id: "collect-sending",
+    group: "Public",
+    title: "Send files – on their way, arrived and refused",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      await collectStart(page, ctx, "Party (sending)");
+      await collectPick(page, [collectFile("Dance floor.jpg", 2_400), collectFile("Garland.jpg", 1_100)]);
+      await page.locator('.collect-files [data-state="sent"]').nth(1).waitFor();
+      await collectPick(page, [collectFile("Way to the lake.jpg", 3_100), collectFile("Way back.mp4", 5_200, "video/mp4"), collectFile("Cake.jpg", 900), collectFile("Guest list.xlsx", 40)]);
+      await page.locator('.collect-files [data-state="refused"]').waitFor();
+      await page.locator('.collect-files [data-state="sending"]').nth(1).waitFor();
+    },
+  },
+  {
+    id: "collect-done",
+    group: "Public",
+    title: "Send files – done",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      await collectStart(page, ctx, "Party (done)");
+      await collectPick(page, [collectFile("Dance floor.jpg", 2_400), collectFile("Garland.jpg", 1_100)]);
+      await page.locator('.collect-files [data-state="sent"]').nth(1).waitFor();
+      await button(page, "Done").click();
+      await page.getByRole("heading", { name: "Thank you, everything is there" }).waitFor();
+    },
+  },
+  {
+    id: "collect-ended",
+    group: "Public",
+    title: "Send files – a link that takes nothing",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      const { pageId, id, path } = await collectLink(ctx, "Party (ended)");
+      await ctx.command({ action: "collect.update", pageId, id, enabled: false });
+      await ctx.open(path);
+      await page.getByRole("heading", { name: "You can't send anything here right now" }).waitFor();
+    },
+  },
+  {
+    id: "collect-password",
+    group: "Public",
+    title: "Send files – the password",
+    signedOut: true,
+    covers: [...collectPageCovers, "components/share-password-form.tsx"],
+    steps: async (page, ctx) => {
+      const { path } = await collectLink(ctx, "Party (password)", { password: crypto.randomUUID() });
+      await ctx.open(path);
+      await page.getByRole("heading", { name: "This link is protected" }).waitFor();
+    },
+  },
+];
 const treeCovers = ["components/folder-tree-upload.tsx", "components/folder-tree-uploads.tsx", "app/folder-tree.css"];
 const treeFiles = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Building site/Week ${1 + (i % 6)}/Report ${i + 1}.txt`, `Report ${i + 1}\n`.repeat(4000)]));
 const folderTreeScenes: Scene[] = [
@@ -10008,6 +10174,7 @@ export const SCENES: Scene[] = [
   ...pages,
   ...folderScenes,
   ...folderTreeScenes,
+  ...collectScenes,
   ...fileVersionScenes,
   ...editorScenes,
   ...databaseScenes,
