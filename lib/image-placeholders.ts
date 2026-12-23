@@ -19,7 +19,7 @@ import { requireUnlocked } from "./journal-extras";
 import { requirePage } from "./permissions";
 import { hiddenFileIds } from "./row-files";
 import { readableThroughLink } from "./file-links";
-import { readUpload, storageConfig } from "./storage";
+import { contentKey, readUpload, storageConfig } from "./storage";
 import { rgbaToThumbHash, thumbHashToBase64 } from "./thumbhash";
 import type { Identity, Page } from "./types";
 
@@ -67,19 +67,32 @@ async function eligible(file: Pick<FileRow, "mime" | "page_id">) {
   return !!page && !(await isEncryptedPage(page));
 }
 
-/** Stores what an upload computed (its bytes are at hand already). */
-export async function storePlaceholder(fileId: string, placeholder: Placeholder | null) {
+/** Stores what an upload computed (its bytes are at hand already). `key`: the
+ *  content it was computed from – not stored when a new version replaced it
+ *  meanwhile (#1659, lib/file-versions.ts). */
+export async function storePlaceholder(fileId: string, placeholder: Placeholder | null, key?: string) {
   // Checked again on storing: the space may have been encrypted meanwhile.
   const file = await one<FileRow>("SELECT id,page_id,mime FROM files WHERE id=?", fileId);
   if (!file) return;
   const keep = placeholder && await eligible(file) ? placeholder : null;
   await run(
-    "UPDATE files SET width=?,height=?,thumbhash=? WHERE id=?",
+    "UPDATE files SET width=?,height=?,thumbhash=? WHERE id=? AND COALESCE(content_key,id)=?",
     keep?.width ?? null,
     keep?.height ?? null,
     keep?.hash ?? "",
     fileId,
+    key ?? (await contentKey(fileId)),
   );
+}
+
+/** What an upload of a page would store (null: nothing to show); never throws. */
+export async function uploadPlaceholder(mime: string, pageId: string, data: { size: number; read: () => Uint8Array }): Promise<Placeholder | null> {
+  try {
+    return (await eligible({ mime, page_id: pageId })) && data.size <= MAX_BYTES ? await computePlaceholder(data.read()) : null;
+  } catch (error) {
+    console.error("Platzhalter konnte nicht berechnet werden:", (error as Error).message);
+    return null;
+  }
 }
 
 /** The placeholder of a new upload, computed from its bytes and stored.
@@ -113,9 +126,10 @@ async function backfillFile(fileId: string) {
   if (!file || file.thumbhash !== null) return;
   if (!(await eligible(file)) || file.size > MAX_BYTES) return await storePlaceholder(file.id, null);
   // Not here: gone for good, unless the bucket may still have it (asked again later).
-  const data = await readUpload(file.id);
+  const key = await contentKey(file.id);
+  const data = await readUpload(key);
   if (!data) return storageConfig() ? undefined : (await storePlaceholder(file.id, null));
-  await storePlaceholder(file.id, await computePlaceholder(data));
+  await storePlaceholder(file.id, await computePlaceholder(data), key);
 }
 
 /** Computes the placeholder of a file without one, one file at a time;

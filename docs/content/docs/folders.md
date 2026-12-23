@@ -22,7 +22,7 @@ Die [Suche](/search-and-notifications) findet die Dateien nach Namen, und [Medie
 
 ## Mit Dateien arbeiten {since=0.17.0}
 
-Das Menü einer Datei (**⋯**, Rechtsklick oder lange drücken) hat **Herunterladen**, **Link kopieren**, **In Seite einfügen …**, **Umbenennen**, **Verschieben …**, **In Ordner kopieren …** und **In den Papierkorb**. Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit <kbd>Umschalt</kbd> wählst du alle dazwischen.
+Das Menü einer Datei (**⋯**, Rechtsklick oder lange drücken) hat **Herunterladen**, **Link kopieren**, **In Seite einfügen …**, **Umbenennen**, **Neue Version hochladen …**, **Versionen …**, **Verschieben …**, **In Ordner kopieren …** und **In den Papierkorb**. Hake mehrere Dateien an, um sie zusammen zu verschieben, zu kopieren, herunterzuladen oder zu löschen; mit <kbd>Umschalt</kbd> wählst du alle dazwischen.
 
 | Taste | Wirkung |
 | --- | --- |
@@ -32,7 +32,7 @@ Das Menü einer Datei (**⋯**, Rechtsklick oder lange drücken) hat **Herunterl
 | <kbd>F2</kbd> | Umbenennen |
 | <kbd>Entf</kbd> | In den Papierkorb |
 
-In einem Ordner gibt es jeden Namen nur einmal: Eine zweite `Rechnung.pdf` wird zu `Rechnung (2).pdf`.
+In einem Ordner gibt es jeden Namen nur einmal: Lädst du eine zweite `Rechnung.pdf` hoch, fragt Flowplan: Als **neue Version** ersetzt sie die vorhandene, und du findest die alte unter [Versionen](/media-library#versionen-einer-datei). Mit **Beide behalten** wird sie zu `Rechnung (2).pdf`. Bei mehreren Dateien antwortest du für jede einzeln oder für alle.
 
 ## Verschieben {since=0.17.0}
 

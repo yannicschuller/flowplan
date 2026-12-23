@@ -32,6 +32,7 @@ import { safeFetch } from "./safe-fetch";
 import { uploadsDir } from "./storage";
 import type { Identity } from "./types";
 import { IN_MEMORY_FILE_MB } from "./upload-limit";
+import { fileRow, listFileVersions, requireVersionChange, restoreFileVersion, type Replaced } from "./file-versions";
 import { FOLDER_SORTS, listFolder } from "./folders";
 import { acceptUpload, uploadTooLarge, type UploadFields } from "./upload-request";
 import { maxUploadMbFor } from "./user-limits";
@@ -64,6 +65,21 @@ type UploadFileArgs = z.infer<typeof uploadFileInput>;
 export const renameFileInput = z.object({
   fileId: uuid("The file (the id in its address /api/files/<id>)"),
   name: z.string().trim().min(1).max(255).describe("The new name, without the extension or with the file's own; the extension never changes"),
+});
+
+export const uploadFileVersionInput = z.object({
+  fileId: uuid("The file that gets the new version (the id in its address /api/files/<id>)"),
+  content: uploadFileInput.shape.content,
+  url: uploadFileInput.shape.url,
+  name: z.string().trim().min(1).max(255).optional().describe("Name of the new content with its extension (default: the file's name). The file keeps its name; only the extension follows a picture or document of another format"),
+  mime: uploadFileInput.shape.mime,
+  expectedVersion: z.number().int().min(1).optional().describe("Refuse when the file has another version by now (version from list_file_versions)"),
+});
+export const fileVersionsInput = z.object({ fileId: uuid("The file (the id in its address /api/files/<id>)") });
+export const restoreFileVersionInput = z.object({
+  fileId: uuid("The file"),
+  versionId: uuid("The version (id from list_file_versions)"),
+  expectedVersion: z.number().int().min(1).optional().describe("Refuse when the file has another version by now"),
 });
 
 export const listFolderInput = z.object({
@@ -165,24 +181,21 @@ async function target(user: Identity, args: UploadFileArgs): Promise<UploadField
   return { get: (name) => fields.get(name), has: (name) => fields.has(name) };
 }
 
-// `allowPrivate` only for the tests' local server.
-export async function uploadFile(user: Identity, args: UploadFileArgs, options: { allowPrivate?: boolean } = {}) {
-  if (!args.content === !args.url) throw new HttpError(400, "Gib entweder den Inhalt (content) oder eine Adresse (url) an.");
-  if (args.content && !args.name) throw new HttpError(400, "Mit content braucht die Datei einen Namen mit Endung (name).");
-  const fields = await target(user, args);
+// The file of a call (its content or address) through the one way in for
+// uploads: a temporary file next to the uploads folder, as a streamed
+// upload (lib/multipart-stream.ts), that acceptUpload moves into place.
+async function storeUpload<T>(user: Identity, fields: UploadFields, args: Pick<UploadFileArgs, "content" | "url" | "name" | "mime">, allowPrivate: boolean) {
   const maxUploadMb = await maxUploadMbFor(user);
   let file: { bytes: Buffer; type?: string; name?: string };
   if (args.content) {
     // Refused before decoding when the text alone is too long.
     if (Math.floor((args.content.length * 3) / 4) > maxUploadMb * 1024 * 1024 + 3) throw uploadTooLarge(maxUploadMb, user);
     file = decodeContent(args.content);
-  } else file = await download(user, args.url!, maxUploadMb, !!options.allowPrivate);
+  } else file = await download(user, args.url!, maxUploadMb, allowPrivate);
   const name = args.name || file.name || "datei";
   // The claimed type as a browser sends it: given, from the answer or the
   // data: URL, else from the name; checked against the content below.
   const claimed = (args.mime || file.type || mimeOf(name)).toLowerCase();
-  // A temporary file next to the uploads folder, as a streamed upload
-  // (lib/multipart-stream.ts): acceptUpload moves it into place.
   const uploads = uploadsDir();
   sweepIncoming(uploads);
   const dir = incomingDir(uploads);
@@ -190,12 +203,19 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
   const path = resolve(dir, `${randomBytes(12).toString("hex")}.upload`);
   writeFileSync(path, file.bytes, { flag: "wx", mode: 0o600 });
   const upload = { name, type: claimed, path, size: file.bytes.length, head: Buffer.from(file.bytes.subarray(0, HEAD_BYTES)) };
-  let stored;
   try {
-    stored = (await acceptUpload(user, fields, upload)) as { id: string; url: string; name: string; mime: string; page?: { id: string; title: string } };
+    return { stored: (await acceptUpload(user, fields, upload)) as T, claimed, size: upload.size };
   } finally {
     rmSync(path, { force: true });
   }
+}
+
+// `allowPrivate` only for the tests' local server.
+export async function uploadFile(user: Identity, args: UploadFileArgs, options: { allowPrivate?: boolean } = {}) {
+  if (!args.content === !args.url) throw new HttpError(400, "Gib entweder den Inhalt (content) oder eine Adresse (url) an.");
+  if (args.content && !args.name) throw new HttpError(400, "Mit content braucht die Datei einen Namen mit Endung (name).");
+  const fields = await target(user, args);
+  const { stored, claimed, size } = await storeUpload<{ id: string; url: string; name: string; mime: string; page?: { id: string; title: string } }>(user, fields, args, !!options.allowPrivate);
   const picture = stored.mime.startsWith("image/");
   const alt = args.alt || stored.name.replace(/\.[a-z0-9]{1,8}$/i, "");
   const base = appUrl().replace(/\/$/, "");
@@ -206,7 +226,7 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
     name: stored.name,
     mime: stored.mime,
     // After the location was removed from a photo.
-    size: upload.size,
+    size,
     pageId: stored.page?.id ?? fields.get("pageId"),
     markdown: picture ? `![${markdownText(alt)}](${stored.url})` : markdownLink(stored.name, stored.url),
     ...(stored.page ? { page: { id: stored.page.id, title: stored.page.title, url: `${base}/#page=${stored.page.id}` } } : {}),
@@ -215,6 +235,22 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
       ? { note: "Stored as a plain download: its type is not shown in the browser (SVG, HTML and other types that could run code) or did not match the content." }
       : {}),
   };
+}
+
+// A new version of a file (#1659, lib/file-versions.ts).
+export async function uploadFileVersion(user: Identity, args: z.infer<typeof uploadFileVersionInput>, options: { allowPrivate?: boolean } = {}) {
+  if (!args.content === !args.url) throw new HttpError(400, "Gib entweder den Inhalt (content) oder eine Adresse (url) an.");
+  // Refused before anything is downloaded.
+  await requireVersionChange(user, args.fileId);
+  const file = await fileRow(args.fileId);
+  const map = new Map([
+    ["purpose", "version"],
+    ["fileId", args.fileId],
+    ...(args.expectedVersion ? [["expectedVersion", String(args.expectedVersion)] as const] : []),
+  ] as [string, string][]);
+  const fields: UploadFields = { get: (name) => map.get(name), has: (name) => map.has(name) };
+  const { stored } = await storeUpload<Replaced>(user, fields, { ...args, name: args.name || file?.name }, !!options.allowPrivate);
+  return { id: stored.id, url: stored.url, name: stored.name, mime: stored.mime, size: stored.size, version: stored.version, ...(stored.unchanged ? { unchanged: true, note: "The file already has this content." } : {}) };
 }
 
 export type FileTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; run: (user: Identity, args: never) => unknown };
@@ -239,6 +275,33 @@ export const fileTools: FileTool[] = [
     write: true,
     run: (async (user: Identity, args: z.infer<typeof renameFileInput>) =>
       await command(user, { action: "file.rename", fileId: args.fileId, name: args.name })) as FileTool["run"],
+  },
+  // Versions (#1659, lib/file-versions.ts).
+  {
+    name: "upload_file_version",
+    title: "Upload a new version of a file",
+    description:
+      "Replaces the content of an uploaded file with a new version: its address stays, every page that shows it shows the new content, and the earlier one stays in its versions (list_file_versions). Use it instead of upload_file when a file already exists. Give base64 `content` or a public https `url`, as for upload_file. The kind must stay (a PDF for a PDF, any picture for a picture). Handwriting and highlights on a PDF stay with the earlier version. Needs edit rights on the file's page; not for files of chats, comments, recordings, notebooks and encrypted spaces.",
+    input: uploadFileVersionInput,
+    write: true,
+    openWorld: true,
+    run: (async (user: Identity, args: z.infer<typeof uploadFileVersionInput>) => await uploadFileVersion(user, args)) as FileTool["run"],
+  },
+  {
+    name: "list_file_versions",
+    title: "List the versions of a file",
+    description: "The current and the earlier versions of a file, newest first: who, when, size, and the address to download each. Only for people who may change the file.",
+    input: fileVersionsInput,
+    write: false,
+    run: (async (user: Identity, { fileId }: z.infer<typeof fileVersionsInput>) => await listFileVersions(user, fileId)) as FileTool["run"],
+  },
+  {
+    name: "restore_file_version",
+    title: "Restore a version of a file",
+    description: "Makes an earlier version of a file (from list_file_versions) the current one again, as a new version: the content until now stays in the list.",
+    input: restoreFileVersionInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof restoreFileVersionInput>) => await restoreFileVersion(user, args.fileId, args.versionId, args.expectedVersion)) as FileTool["run"],
   },
   // Folders (#1658, lib/folders.ts).
   {

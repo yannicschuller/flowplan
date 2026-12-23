@@ -4,7 +4,8 @@
 import { AwsClient } from "aws4fetch";
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
-import { all, databaseBytes, one, tableSizes } from "./db";
+import { all, databaseBytes, one, tableSizes, STORED_CONTENTS } from "./db";
+import { fileVersionUsage } from "./instance-ops";
 import { storageConfig, storageStatus, uploadCacheStatus } from "./storage";
 
 const dataDir = () => resolve(/*turbopackIgnore: true*/ process.env.FLOWPLAN_DATA_DIR || "./data");
@@ -147,7 +148,9 @@ async function bucketContents() {
 export async function storageOverview() {
   const dir = dataDir();
   const files = await all<{ id: string; mime: string; size: number }>(
-    "SELECT id,mime,COALESCE(size,0) size FROM files",
+    // Every stored content by its key: the files and their earlier
+    // versions (#1659, lib/file-versions.ts).
+    `SELECT id,mime,size FROM ${STORED_CONTENTS} c`,
   );
   const mimeById = new Map(files.map((f) => [f.id, f.mime || ""]));
   const local = emptyMedia();
@@ -175,7 +178,7 @@ export async function storageOverview() {
     ),
     trashedPages: await count("SELECT COUNT(*) n FROM pages WHERE deleted_at IS NOT NULL"),
     rows: await count("SELECT COUNT(*) n FROM rows"),
-    files: files.length,
+    files: await count("SELECT COUNT(*) n FROM files"),
     comments:
       (await count("SELECT COUNT(*) n FROM comments")) +
       (await count("SELECT COUNT(*) n FROM inline_messages WHERE deleted=0")),
@@ -289,6 +292,8 @@ export async function storageOverview() {
         files: files.length,
         bytes: files.reduce((sum, f) => sum + Number(f.size), 0),
         byType: local,
+        // Of those, the earlier versions of files (#1659).
+        versions: await fileVersionUsage(),
       },
     },
     objectStorage,

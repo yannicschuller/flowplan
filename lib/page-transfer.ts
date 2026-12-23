@@ -35,7 +35,9 @@ export async function transferPages(
   // The files come along into the other workspace's quota.
   const bytes = Number(
     (await one<{ n: number }>(
-      `SELECT COALESCE(SUM(size),0) n FROM files WHERE page_id IN (${placeholders})`,
+      // With their earlier versions (#1659).
+      `SELECT COALESCE(SUM(size),0)+COALESCE((SELECT SUM(v.size) FROM file_versions v JOIN files f ON f.id=v.file_id WHERE f.page_id IN (${placeholders})),0) n FROM files WHERE page_id IN (${placeholders})`,
+      ...ids,
       ...ids,
     ))?.n || 0,
   );

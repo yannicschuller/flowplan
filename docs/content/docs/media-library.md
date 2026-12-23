@@ -44,3 +44,16 @@ Gib einer hochgeladenen Datei einen besseren Namen – aus `scan-0042.pdf` wird 
 Du bearbeitest den Namen; die Endung bleibt und steht neben dem Feld. **Enter** benennt um, **Escape** bricht ab. Der Name darf nicht leer sein, kein `/`, `\` und keine Steuerzeichen enthalten, nicht mit einem Punkt beginnen und ist mit Endung höchstens 200 Zeichen lang. Namen müssen nicht eindeutig sein – nur in einem [Ordner](/folders) gibt es jeden Namen einmal {since=0.17.0}.
 
 Die Datei behält Inhalt, Adresse, Rechte und alle Links auf sie. Downloads, Suche, Medien, Exporte und Dateikarten zeigen den neuen Namen. Blöcke, die die Datei mit ihrem Namen zeigen – eine Dateikarte, der Alternativtext eines Bilds, ein Link mit dem Namen als Text –, zeigen immer ihren aktuellen Namen, auch auf geteilten und veröffentlichten Seiten; die Seiten selbst ändern sich dabei nicht. Eine eigene Beschriftung bleibt. Wer die Seite offen hat, sieht es sofort. Umbenennen darf, wer die Seite der Datei bearbeiten darf – wie beim [Löschen](/media-and-files#medien-loeschen). In [verschlüsselten Bereichen](/encrypted-spaces) geht es nicht, weil der Name dort mit dem Inhalt verschlüsselt ist. Über die [API](/api-and-webhooks) ist es der Befehl `file.rename`, für KI-Assistenten das [MCP-Werkzeug](/mcp-tools) `rename_file`.
+
+## Versionen einer Datei {since=0.17.0}
+
+Hat sich eine Datei geändert, lade sie als neue Version hoch statt als zweite Datei. **Ihre Adresse bleibt**, und jede Seite, die sie zeigt, zeigt den neuen Inhalt. **Neue Version hochladen …** und **Versionen …** stehen im Menü der Datei: in [Ordnern](/folders), in den **Medien**, an Datei- und Bildblöcken, in einer **Dateien**-Eigenschaft und im PDF-Viewer.
+
+**Versionen …** zeigt, wer wann welche Version hochgeladen hat und wie groß sie ist. Du kannst jede ansehen, herunterladen und **wiederherstellen**. Wiederherstellen legt eine neue Version an; auch die bisherige bleibt erhalten.
+
+- **Dieselbe Art**: Ein PDF ersetzt ein PDF, ein Bild ein Bild. Der Name bleibt, die Endung folgt dem neuen Inhalt.
+- **Anmerkungen in PDFs** bleiben bei der Version, auf der sie entstanden sind. Die neue beginnt ohne; Flowplan sagt es dir vor dem Hochladen. Stellst du die alte Version wieder her, sind sie wieder da.
+- **Wer darf das?** Alle, die die Seite der Datei bearbeiten dürfen. Wer nur liest, sieht immer die aktuelle Version, ebenso alle mit einem Freigabelink.
+- **Wie lange?** Normalerweise bleiben die letzten 20 früheren Versionen, jede 90 Tage lang. Sie zählen zum [Speicher](/account-limits). Administratoren [ändern beides](/administration#grenzen-aufbewahrung) – 0 Versionen heißt, dass eine neue Version den Inhalt endgültig ersetzt – und sehen unter **Speicher & Sicherung**, wie viel Platz sie belegen.
+
+Kopien beginnen ohne frühere Versionen, und Exporte enthalten nur die aktuelle. Keine Versionen haben Dateien in [verschlüsselten Bereichen](/encrypted-spaces), im Chat und in Kommentaren, Aufnahmen und Clips sowie die Dateien von Notizbüchern.

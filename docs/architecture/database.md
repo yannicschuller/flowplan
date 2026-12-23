@@ -315,7 +315,7 @@ EXISTS` (READ COMMITTED lets two transactions pass the guard).
 | Group | Triggers | Decision |
 |---|---:|---|
 | Search queue (`search_*` → `search_dirty`) | 31 | PL/pgSQL; kept in phase 3 – the queue is how the index learns of changes on both databases, and what goes in is decided in JavaScript once (lib/search-index.ts) |
-| Offline change log (`offline_*` → `offline_changes`) | 18 | PL/pgSQL |
+| Offline change log (`offline_*` → `offline_changes`) | 19 | PL/pgSQL |
 | End-to-end encryption guards (`e2ee_*`: refuse plaintext, drop keys of removed members) | 17 | PL/pgSQL (a guard must hold for every write path) |
 | AI queues (`ai_embed_*`, `ai_auto_*`) | 12 | PL/pgSQL |
 | Insertion order (`<table>_seq`, schema 93) | 14 | SQLite only: `seq` is an identity on Postgres |
@@ -326,6 +326,7 @@ EXISTS` (READ COMMITTED lets two transactions pass the guard).
 | Snapshot appearance, page `created_at` (+ `seq` on SQLite), space position, home layouts, document tasks | 6 | PL/pgSQL; `spaces_position_insert` and `pages_created_at` hand-written (no rowid) |
 | Cache versions (`cache_*` → `cache_versions`, schema 109: a new random value per change of what the bootstrap keeps across requests – page roles, page lists, member lists; lib/cache-versions.ts) | 32 | PL/pgSQL (they must catch every writer, also other instances) |
 | Record previews (`row_previews_*` → `row_preview_dirty`, schema 110: records whose text changed; lib/record-previews.ts) | 4 | PL/pgSQL |
+| Contents of files (`file_version_content_delete`, `file_content_delete` → `pending_file_deletions`, schema 219: the bytes of a deleted version or a replaced file go, whatever deletes the row; lib/file-versions.ts) | 2 | PL/pgSQL |
 | Object storage queue (`storage_file_*`, only with S3) | 2 | SQLite: calls a JS function; Postgres: a PL/pgSQL trigger fills the queue, the worker polls it every 0.5 s (lib/storage.ts) |
 
 ### Backups, restores, instance moves

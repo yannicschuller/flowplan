@@ -159,6 +159,31 @@ export default function LimitsSection() {
           placeholder={data.metrics.retentionDays ? String(data.metrics.retentionDays) : "∞"}
         />
         <InstanceNumber
+          field="fileVersionsMax"
+          label={t("Versionen je Datei", "Versions per file")}
+          description={t(
+            "So viele frühere Versionen einer Datei bleiben höchstens. Sie zählen zum Speicher. 0 = keine: Eine neue Version ersetzt den Inhalt dann endgültig.",
+            "At most this many earlier versions of a file are kept. They count towards the storage. 0 = none: a new version then replaces the content for good.",
+          )}
+          max={1000}
+          fallback={20}
+          placeholder="20"
+        />
+        <InstanceNumber
+          field="fileVersionsDays"
+          label={t("Dateiversionen aufbewahren", "Keep file versions")}
+          description={
+            <>
+              {t("So lange bleibt eine frühere Version, nachdem sie ersetzt wurde. 0 = ohne Frist.", "This long an earlier version is kept after it was replaced. 0 = no limit.")}{" "}
+              <a href="#settings/instance/storage">{t("Belegter Speicher", "Storage used")}</a>
+            </>
+          }
+          unit={t("Tage", "days")}
+          max={3650}
+          fallback={90}
+          placeholder="90"
+        />
+        <InstanceNumber
           field="trashDays"
           label={t("Papierkorb leeren nach", "Empty the trash after")}
           description={t(

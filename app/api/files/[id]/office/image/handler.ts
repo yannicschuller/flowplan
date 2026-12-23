@@ -8,7 +8,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
-import { readableFile } from "@/lib/file-access";
+import { requestedFile } from "@/lib/file-versions";
 import { officeImageResponse } from "@/lib/office-preview";
 
 export const runtime = "nodejs";
@@ -20,7 +20,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
   try {
     const user = await requireUser();
     const fileId = z.uuid().parse((await params).id);
-    return await officeImageResponse(req, await readableFile(user, fileId));
+    return await officeImageResponse(req, await requestedFile(req, user, fileId));
   } catch (e) {
     if (e instanceof z.ZodError) return NextResponse.json({ error: "Datei fehlt." }, { status: 404 });
     if (!(e instanceof HttpError)) console.error(e);

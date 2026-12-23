@@ -23,8 +23,10 @@ import {
   PencilSimpleLine,
   Plus,
   X,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { SidePanel } from "./side-panel";
 import { useInkShortcuts, setPanelInkFocus } from "./ink/use-ink-editor";
@@ -231,7 +233,7 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
     return () => {
       alive = false;
     };
-  }, [src]);
+  }, [src, ann.content]);
   // The page asked for (a link to it), else where it was.
   useEffect(() => {
     if (!doc) return;
@@ -431,6 +433,17 @@ export default function PdfPanel({ src, title: given, page, request, onClose }: 
               onClick={() => void renameFileAsk({ id: renamable.id, name: renamable.name }, t).then((name) => name && setRenamed({ src, name }))}
             >
               <PencilSimple size={17} />
+            </button>
+          )}
+          {renamable?.canVersion && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Versionen", "Versions")}
+              title={t("Versionen", "Versions")}
+              onClick={() => openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime })}
+            >
+              <ClockCounterClockwise size={17} />
             </button>
           )}
         </>

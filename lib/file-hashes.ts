@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { all, one, run } from "./db";
 import { leaderDuty } from "./cluster/leader";
-import { withUploadFile } from "./storage";
+import { contentKey, withUploadFile } from "./storage";
 import { isEncryptedPage } from "./e2ee-server";
 import type { Identity, Page } from "./types";
 import type { LinkedFile } from "./file-links";
@@ -42,12 +42,14 @@ export async function hashPendingFiles(limit = 20, workspaceId?: string) {
     : await all<{ id: string }>("SELECT id FROM files WHERE sha256 IS NULL ORDER BY created_at,seq LIMIT ?", limit);
   for (const file of pending) {
     let hash = "";
+    // A new version meanwhile (#1659) brings its own hash.
+    const key = await contentKey(file.id);
     try {
-      hash = (await withUploadFile(file.id, sha256File)) ?? "";
+      hash = (await withUploadFile(key, sha256File)) ?? "";
     } catch {
       hash = "";
     }
-    await run("UPDATE files SET sha256=? WHERE id=? AND sha256 IS NULL", hash, file.id);
+    await run("UPDATE files SET sha256=? WHERE id=? AND sha256 IS NULL AND COALESCE(content_key,id)=?", hash, file.id, key);
   }
   return pending.length;
 }

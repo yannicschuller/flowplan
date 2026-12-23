@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowsOut,
   Cards,
+  ClockCounterClockwise,
   DownloadSimple,
   FileArrowDown,
   FilePdf,
@@ -18,6 +19,7 @@ import {
   X,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import { useInkShortcuts } from "./ink/use-ink-editor";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
@@ -82,9 +84,10 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
     };
   });
   async function close() {
-    if (!(await inkSaved())) return;
+    if (!(await inkSaved())) return false;
     setAnnotating(false);
     onClose();
+    return true;
   }
   // The viewer closes (ink saved first) and the dialog opens over the page.
   async function createCards() {
@@ -103,7 +106,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
     return () => {
       alive = false;
     };
-  }, [src]);
+  }, [src, ann.content]);
   // Keys, focus in and back to the opener, the page held (#727).
   const dialog = useViewerDialog((event) => {
     if (event.defaultPrevented) return;
@@ -221,6 +224,17 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
               onClick={() => void renameFileAsk({ id: renamable.id, name: renamable.name }, t).then((name) => name && setRenamed(name))}
             >
               <PencilSimple size={18} />
+            </button>
+          )}
+          {renamable?.canVersion && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Versionen", "Versions")}
+              title={t("Versionen", "Versions")}
+              onClick={() => void close().then((closed) => closed && openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime }))}
+            >
+              <ClockCounterClockwise size={18} />
             </button>
           )}
           {annotated && (

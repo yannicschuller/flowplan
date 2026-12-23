@@ -493,7 +493,7 @@ async function myLimits(user: Identity, memberOf: { id: string; name: string }[]
 // listed. Only when files lie in more than one workspace.
 async function bytesPerWorkspace(userId: string, memberOf: { id: string; name: string }[]) {
   const rows = await all<{ workspace_id: string | null; n: number | null }>(
-    "SELECT p.workspace_id, SUM(f.size) n FROM files f JOIN pages p ON p.id=f.page_id WHERE f.created_by=? GROUP BY p.workspace_id",
+    "SELECT p.workspace_id, SUM(f.size) n FROM (SELECT page_id,size,created_by FROM files UNION ALL SELECT f.page_id,v.size,v.created_by FROM file_versions v JOIN files f ON f.id=v.file_id) f JOIN pages p ON p.id=f.page_id WHERE f.created_by=? GROUP BY p.workspace_id",
     userId,
   );
   const names = new Map(memberOf.map((w) => [w.id, w.name]));
@@ -3182,6 +3182,10 @@ async function runCommand(
         break;
       case "file.moveCheck":
         result = await moveCheck(user, b);
+        break;
+      // Names a folder already has, before an upload into it (#1659).
+      case "folder.sameNames":
+        result = await (await import("./file-versions")).sameNames(user, b);
         break;
       case "file.copy":
         result = await copyFiles(user, b, afterCommit);

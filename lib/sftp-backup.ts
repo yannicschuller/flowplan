@@ -22,7 +22,7 @@ import { createReadStream, existsSync, readdirSync, rmSync, statSync } from "nod
 import { resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
-import { all, audit, one, run } from "./db";
+import { all, audit, one, run, STORED_CONTENTS } from "./db";
 import { HttpError } from "./auth";
 import { openSecret, sealSecret } from "./secret-box";
 import { encryptionEnabled, sealStream } from "./encryption";
@@ -281,7 +281,7 @@ async function mirrorUploads(session: SftpSession, folder: string, now: number, 
   // lacks are read from the bucket below, without filling the cache.
   const cached = localCacheMode();
   const mine = cached ? await localUploadNames() : existsSync(local) ? readdirSync(local).filter((n) => UPLOAD.test(n)) : [];
-  const listed = new Set((await all<{ id: string }>("SELECT id FROM files")).map((r) => String(r.id)));
+  const listed = new Set((await all<{ id: string }>(`SELECT id FROM ${STORED_CONTENTS} c`)).map((r) => String(r.id)));
   if (!mine.length && listed.size)
     return { files: 0, removed: 0, purged: 0, error: "Dateien nicht gespiegelt: Der Ordner uploads fehlt oder ist leer, obwohl die Datenbank Dateien verzeichnet." };
   const remoteDir = remotePath(folder, "uploads");

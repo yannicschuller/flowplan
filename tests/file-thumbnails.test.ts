@@ -15,6 +15,7 @@ Object.assign(globalThis, {
   HTMLElement: win.HTMLElement,
   Element: win.Element,
   Node: win.Node,
+  Event: win.Event,
   MouseEvent: win.MouseEvent,
   KeyboardEvent: win.KeyboardEvent,
 });

@@ -13,6 +13,7 @@ import {
   isRowKey,
   pageRows,
   planFiles,
+  planReplaced,
   planPages,
   planRecords,
   planStudy,
@@ -782,6 +783,12 @@ async function refreshNow({
     const files = planFiles({ keys, referenced: [...refs.referenced], includeRecords, cards: [...refs.cards], kept: keptFiles });
     files.add = byRank(files.add, (url) => rank(refs.referrers.get(url.slice("/api/files/".length).toLowerCase()) || []));
     for (const key of files.drop) await forget(key);
+    // Stored files with a new version (#1659) once more, first; without
+    // room for it the old content goes, never shown as the current one.
+    const replaced = planReplaced({ keys: await data.keys(), replaced: changes.files ?? [] });
+    for (const key of replaced.drop) await forget(key);
+    const stale = new Set(replaced.refresh);
+    files.add = [...replaced.refresh, ...files.add.filter((url) => !stale.has(url))];
     if (files.add.length) {
       total += files.add.length;
       progress();
@@ -805,13 +812,16 @@ async function refreshNow({
               if ((length || (await room(blob.size, isKept, counted))) && (await live())) {
                 await data.put(url, new Response(blob, { status: response.status, headers: response.headers }));
                 if (counted) {
+                  used -= budgeted.get(url)?.size ?? 0;
                   budgeted.set(url, { key: url, size: blob.size, kept: isKept });
                   used += blob.size;
                 }
                 result.fetched++;
+                stale.delete(url);
               }
             }
           }
+          if (stale.has(url)) await forget(url);
         } catch (error) {
           if (error instanceof SignedOut) throw error;
           incomplete = true;

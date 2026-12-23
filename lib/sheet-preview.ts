@@ -10,7 +10,7 @@ import { open } from "node:fs/promises";
 import Papa from "papaparse";
 import { HttpError } from "./auth";
 import { ct } from "./content-locale";
-import { localUpload, uploadPath } from "./storage";
+import { contentSource } from "./storage";
 import { SHEET_MAX_COLUMNS, SHEET_MAX_ROWS, SHEET_PREVIEW_LIMIT, sheetKindOf, type SheetPreview } from "./sheet-files";
 import { XLSX_LIMITS, readXlsx } from "./sheet-xlsx";
 // SheetJS only when a Numbers file is read.
@@ -93,13 +93,13 @@ const notPreviewable = (name: string) =>
   );
 
 // One sheet of a stored file, within the preview's size limit.
-export async function readStoredSheet(file: { id: string; name: string }, sheet = 0) {
+export async function readStoredSheet(file: { id: string; name: string; content_key?: string | null }, sheet = 0) {
   const kind = sheetKindOf(file.name);
   // Refused before the file is read.
   if (kind !== "csv" && kind !== "xlsx" && kind !== "numbers") throw notPreviewable(file.name);
   let handle;
   try {
-    handle = await open((await localUpload(file.id)) ?? uploadPath(file.id), "r");
+    handle = await open(await contentSource(file), "r");
   } catch {
     throw new HttpError(404, "Datei fehlt.");
   }
@@ -122,7 +122,7 @@ export async function readStoredSheet(file: { id: string; name: string }, sheet 
 // the person may make a database of the sheet, lib/sheet-database.ts).
 export async function sheetPreviewResponse(
   req: Request,
-  file: { id: string; name: string; mime: string },
+  file: { id: string; name: string; mime: string; content_key?: string | null },
   extra?: () => Promise<Partial<SheetPreview>>,
 ) {
   const preview = await readStoredSheet(file, Number(new URL(req.url).searchParams.get("sheet") || 0));

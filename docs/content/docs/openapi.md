@@ -21,6 +21,8 @@ Hochgeladene Bilder haben einen Platzhalter: Die Antwort von `POST /api/upload` 
 
 Dateien, die hinter der Größengrenze eines Proxys (Cloudflare: 100 MB) zu groß für eine Anfrage sind, gehen in Teilen {since=0.13.2}: `POST /api/uploads` mit Name, Größe und Ziel (`purpose: "upload"` mit den Formularfeldern von `POST /api/upload` oder `purpose: "import"`) prüft die Grenzen, bevor etwas gesendet wird, und antwortet mit einer ID und der Teilgröße (50 MB). Jeder Teil folgt mit `PUT /api/uploads/{id}?offset=…` als roher Inhalt; `GET /api/uploads/{id}` nennt, wie viel angekommen ist, zum Fortsetzen nach einem Verbindungsabbruch; `POST /api/uploads/{id}/complete` antwortet wie `POST /api/upload` (bei einem Import: eine `upload`-ID für `/api/import/source` oder `/api/import/zip`). Unfertige Uploads werden nach 6 Stunden gelöscht, `DELETE` bricht einen ab; je Person sind höchstens drei offen.
 
+Eine [neue Version](/media-library#versionen-einer-datei) einer Datei geht über dasselbe `POST /api/upload` mit `purpose=version` und `fileId` {since=0.17.0}. Mit `expectedVersion` lehnt Flowplan ab (409), wenn inzwischen jemand anderes die Datei geändert hat. `GET /api/files/{fileId}/versions` listet die Versionen, eine frühere lädst du mit `?fileVersion=<ID>`, und `POST /api/files/{fileId}/versions/{versionId}/restore` stellt sie wieder her.
+
 Das Dokument entsteht aus dem Code: Wo der Server Eingaben mit `zod` prüft (Eigenschaften und Ansichten einer Datenbank, die Aktionen, Export-Optionen), werden dieselben Schemas übernommen; der Rest ist in `lib/openapi.ts` aus den Routen beschrieben. Ein Test hält beides zusammen – jede Route unter `app/api`, jede Aktion von `command()` und die SDKs.
 
 ## Clients

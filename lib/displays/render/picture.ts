@@ -61,18 +61,20 @@ export async function filePicture(reader: Reader, address: string, view: ImageVi
   if (!size || size.width * size.height > MAX_PIXELS) return null;
   const shown = viewSize(size.width, size.height, view);
   return {
-    imageUrl: mediaUrl({ kind: "file", host: reader.host, source, file: file.id, view: viewQuery(view) }),
+    imageUrl: mediaUrl({ kind: "file", host: reader.host, source, file: file.id, view: viewQuery(view), ...(file.content_key ? { content: file.content_key } : {}) }),
     width: Math.max(1, Math.round(shown.width)),
     height: Math.max(1, Math.round(shown.height)),
   };
 }
 // The size is stored with uploads (lib/image-placeholders.ts); older ones
-// are read once and remembered: a file never changes under its id.
+// are read once and remembered by their content (#1659: a new version has
+// another key).
 const sizes = new Map<string, { width: number; height: number } | null>();
 async function fileSize(file: MediaFile) {
   if (file.width && file.height) return { width: file.width, height: file.height };
-  if (sizes.has(file.id)) return sizes.get(file.id)!;
-  const bytes = await readUpload(file.id);
+  const key = file.content_key ?? file.id;
+  if (sizes.has(key)) return sizes.get(key)!;
+  const bytes = await readUpload(key);
   // Not here now (a bucket out of reach): asked again next time.
   if (!bytes) return null;
   let size: { width: number; height: number } | null = null;
@@ -83,7 +85,7 @@ async function fileSize(file: MediaFile) {
     if (meta) size = { width: meta.autoOrient?.width ?? meta.width, height: meta.autoOrient?.height ?? meta.height };
   }
   if (sizes.size > 5000) sizes.clear();
-  sizes.set(file.id, size);
+  sizes.set(key, size);
   return size;
 }
 
@@ -155,7 +157,7 @@ async function boardSvg(reader: Reader, page: Page, drawn: boolean, frame = ""):
         const id = /^\/api\/files\/([0-9a-f-]{36})/i.exec(address)?.[1];
         const file = id && pictures++ < BOARD_PICTURES ? await reader.file(id, page.id) : null;
         if (!file || !IMAGES.has(file.mime) || file.mime === "image/svg+xml" || file.size > MAX_FILE_BYTES) return null;
-        return drawn ? await embedded(file) : `data:,${file.id}`;
+        return drawn ? await embedded(file) : `data:,${file.content_key ?? file.id}`;
       },
       page: async (id) => {
         const target = await reader.source(id);
@@ -176,7 +178,7 @@ async function boardSvg(reader: Reader, page: Page, drawn: boolean, frame = ""):
 // in reasonable memory.
 async function embedded(file: MediaFile): Promise<string | null> {
   const sharp = await sharpModule(),
-    bytes = await readUpload(file.id);
+    bytes = await readUpload(file.content_key ?? file.id);
   if (!sharp || !bytes) return null;
   try {
     const image = sharp(bytes, { limitInputPixels: MAX_PIXELS, animated: false }).autoOrient().resize({ width: BOARD_PICTURE_EDGE, height: BOARD_PICTURE_EDGE, fit: "inside", withoutEnlargement: true });
@@ -239,6 +241,8 @@ export async function mediaOf(id: string, width: MediaWidth, allowed: (host: str
   if (ref.kind === "file") {
     const file = await reader.file(ref.file, ref.source);
     if (!file || !IMAGES.has(file.mime) || file.size > MAX_FILE_BYTES) return null;
+    // An older id shows the file as it is now, kept under what it shows.
+    if (file.content_key) key = `${id} ${file.content_key}`;
     draw = () => drawFile(file, ref.view, width);
   } else if (ref.kind === "board") {
     const page = await reader.source(ref.board);
@@ -260,7 +264,7 @@ export async function mediaOf(id: string, width: MediaWidth, allowed: (host: str
 
 async function drawFile(file: MediaFile, query: string, width: number): Promise<Drawn | null> {
   const sharp = await sharpModule();
-  let bytes = await readUpload(file.id);
+  let bytes = await readUpload(file.content_key ?? file.id);
   if (!sharp || !bytes) return null;
   if (file.mime === "image/svg+xml") return bytes.length <= MAX_SVG ? await drawSvg(bytes.toString("utf8"), width) : null;
   let mime = file.mime;

@@ -4,7 +4,9 @@
 // lib/chunked-upload.ts, #862), so both answer alike. The fields are the
 // form's: pageId (or purpose "page" with spaceId and parentId, or purpose
 // "chat" with channelId, #951), purpose (cover, comment, e2ee, page,
-// record, chat), rowId, fileId; with purpose
+// record, chat, version), rowId, fileId; with purpose "version" (#1659,
+// lib/file-versions.ts) the file replaces the content of fileId, and
+// expectedVersion refuses it when another version came first; with purpose
 // "record" (files dropped on a database view, #905) also fileField and
 // createFileField.
 import { readFileSync, statSync } from "node:fs";
@@ -95,7 +97,25 @@ export async function checkUploadFields(user: Identity, fields: UploadFields) {
     if (fields.has("spaceId")) await uploadFilePlace(user, fields);
   } else if (fields.get("purpose") === "record") {
     if (fields.has("pageId")) await recordTarget(user, fields);
+  } else if (fields.get("purpose") === "version") {
+    if (fields.has("fileId")) await versionTarget(user, fields);
   } else if (fields.has("pageId")) await uploadTarget(user, fields);
+}
+
+// A new version of a file (#1659, lib/file-versions.ts): which one, and the
+// version it is based on.
+async function versionTarget(user: Identity, fields: UploadFields) {
+  const { requireVersionChange } = await import("./file-versions");
+  const fileId = z.uuid().parse(fields.get("fileId")).toLowerCase();
+  const { page } = await requireVersionChange(user, fileId);
+  const expected = fields.get("expectedVersion");
+  return { fileId, page, expected: expected ? z.coerce.number().int().min(1).parse(expected) : null };
+}
+// What it would add at most: without earlier versions kept, the content it
+// replaces goes. Checked again, exactly, with the change itself.
+async function versionRoom(fileId: string, size: number) {
+  const { fileRow, versionLimits } = await import("./file-versions");
+  return (await versionLimits()).max ? size : Math.max(0, size - Number((await fileRow(fileId))?.size || 0));
 }
 
 const COVER_TYPES = "Bitte PNG, JPEG, GIF, WebP oder AVIF verwenden.";
@@ -116,6 +136,11 @@ export async function checkUploadStart(user: Identity, fields: UploadFields, fil
   } else if (fields.get("purpose") === "record") {
     const { p } = await recordTarget(user, fields);
     await enforceQuota(p.workspace_id, file.size);
+  } else if (fields.get("purpose") === "version") {
+    const { fileId, page } = await versionTarget(user, fields);
+    const room = await versionRoom(fileId, file.size);
+    await enforceQuota(page.workspace_id, room);
+    return await enforceUserStorage(user, room);
   } else {
     const { p } = await uploadTarget(user, fields);
     await enforceQuota(p.workspace_id, file.size);
@@ -156,6 +181,20 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
       ...(placeholder ? { placeholder } : {}),
       page: { id: page.pageId, title: page.title, spaceId: place.spaceId, parentId: place.parentId },
     };
+  }
+  if (fields.get("purpose") === "version") {
+    const { fileId, page, expected } = await versionTarget(user, fields);
+    if (!file) throw new HttpError(400, "Datei fehlt.");
+    if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload, user);
+    const room = await versionRoom(fileId, file.size);
+    await enforceQuota(page.workspace_id, room);
+    await enforceUserStorage(user, room);
+    // The same checks as for any upload: the type from the content, no
+    // location in photos, a clean name.
+    const mime = uploadMime(file.type, file.name, file.head);
+    if (await stripLocationFile(file.path, mime)) file.size = statSync(file.path).size;
+    const { replaceFileContent } = await import("./file-versions");
+    return await replaceFileContent(user, fileId, { path: file.path, name: sanitizeFileName(file.name), mime, size: file.size }, { expected });
   }
   if (fields.get("purpose") === "record") {
     const { p, choice } = await recordTarget(user, fields);

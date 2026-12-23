@@ -368,6 +368,7 @@ import { COMPACT_HEADER_CLASS, compactHeaderCommand, compactHeaderOn } from "@/l
 import { WhiteboardTitleCard } from "./whiteboard/title-card";
 import { htmlHasContent } from "@/lib/title-hint";
 import { NewPageDialog } from "./new-page-dialog";
+import { FileVersionsHost } from "./file-versions";
 import { draggedFiles, FOLDER_FILES_TYPE, FOLDER_UPLOAD_EVENT, folderChanged, type DraggedFiles, type FolderUpload } from "@/lib/folder-client";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
@@ -10878,6 +10879,7 @@ export default function WorkspaceApp({
       />
       <Toaster />
       {filePages.panel}
+      <FileVersionsHost />
       {folderDrop && (
         <FolderDrop
           key={`${folderDrop.targetId}/${folderDrop.files.files[0].id}`}

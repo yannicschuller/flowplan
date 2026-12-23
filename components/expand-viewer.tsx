@@ -40,8 +40,10 @@ import {
   MagnifyingGlassPlus,
   PencilSimple,
   X,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import { useT } from "./i18n";
+import { openFileVersions } from "./file-versions";
 import { renameFileAsk, useFileRename } from "./file-rename";
 import {
   DIAGRAM_FIT_MAX,
@@ -450,6 +452,11 @@ export default function ExpandViewer({
                 )}
                 {renamable?.canRename &&
                   button(t("Umbenennen", "Rename"), <PencilSimple size={16} />, () => void renameFileAsk({ id: renamable.id, name: renamable.name }, t))}
+                {renamable?.canVersion &&
+                  button(t("Versionen", "Versions"), <ClockCounterClockwise size={16} />, () => {
+                    onClose();
+                    openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime });
+                  })}
               </>
             ) : (
               <>

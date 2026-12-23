@@ -653,6 +653,15 @@ const exact: Record<string, string> = {
   "Gruppen aus dem Verzeichnis (SSO, SCIM, LDAP) können nicht mit einer Einladung vergeben werden.": "Directory groups (SSO, SCIM, LDAP) cannot be given with an invitation.",
   // Rename and delete workspace groups (#816, lib/workspace-groups.ts).
   "Eine Gruppe mit diesem Namen gibt es in diesem Arbeitsbereich schon.": "A group with this name already exists in this workspace.",
+  // Versions of a file (#1659, lib/file-versions.ts).
+  "Dateien aus dem Chat haben keine Versionen.": "Files from the chat have no versions.",
+  "In verschlüsselten Bereichen gibt es noch keine Dateiversionen.": "There are no file versions in encrypted spaces yet.",
+  "Diese Datei gehört zu einer Aufnahme, einem Clip oder einem Kommentar und lässt sich nicht ersetzen.": "This file belongs to a recording, a clip or a comment and cannot be replaced.",
+  "Dateien eines Notizbuchs lassen sich nicht ersetzen: Seine Blätter beziehen sich auf die Seiten der Datei.": "Files of a notebook cannot be replaced: its sheets refer to the pages of the file.",
+  "Eine neue Version muss dieselbe Art von Datei sein, zum Beispiel ein PDF für ein PDF oder ein Bild für ein Bild. Lade die Datei sonst als eigene Datei hoch.": "A new version must be the same kind of file, for example a PDF for a PDF or a picture for a picture. Otherwise upload the file as a file of its own.",
+  "Die Datei wurde inzwischen von jemand anderem geändert. Lade sie neu und versuche es noch einmal.": "Someone else has changed the file in the meantime. Reload it and try again.",
+  "Diese Version gibt es nicht mehr.": "This version no longer exists.",
+  "Die Datei hat inzwischen eine neue Version. Deine Anmerkungen gehören zur vorigen – öffne die Datei neu.": "The file has a new version by now. Your annotations belong to the previous one – open the file again.",
   "Die Gruppe wurde inzwischen umbenannt. Bitte neu laden.": "The group was renamed meanwhile. Please reload.",
   // Directory groups by hand (lib/directory-groups.ts, #451).
   "Gruppenname fehlt.": "Group name missing.",

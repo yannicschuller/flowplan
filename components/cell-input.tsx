@@ -30,7 +30,7 @@ import { OptionInput, type CreateOption } from "./option-picker";
 import { isMultiPerson, personIds } from "@/lib/person-values";
 import { PageIcon } from "./ui";
 import { searchRelation } from "@/lib/relation-search";
-import { Cube, Eye, PencilSimple, Plus } from "@phosphor-icons/react";
+import { ClockCounterClockwise, Cube, Eye, PencilSimple, Plus } from "@phosphor-icons/react";
 import { isModelName } from "@/lib/model-formats";
 import { isHtmlName } from "@/lib/html-files";
 import { openHtml } from "./html-viewer";
@@ -41,6 +41,7 @@ import { openOffice } from "./office-viewer";
 import { fileImageProps } from "./file-image-viewer";
 import { FileNameField } from "./file-name-field";
 import { onFileRenamed } from "./file-rename";
+import { openFileVersions } from "./file-versions";
 // The records of a relation's database that can be made in its picker (#1517):
 // the database's name and what creates one there; true once it is there. The
 // id is the picker's, so trying the same title again never makes a second one.
@@ -904,6 +905,17 @@ function FilesInput({
                   onClick={() => setRenaming(url)}
                 >
                   <PencilSimple size={13} aria-hidden />
+                </button>
+              )}
+              {!disabled && fileIdOf(url) && names.has(url) && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  title={t("Versionen", "Versions")}
+                  aria-label={t(`Versionen von ${fileLabel(url, names)}`, `Versions of ${fileLabel(url, names)}`)}
+                  onClick={() => openFileVersions({ id: fileIdOf(url)!, name: fileLabel(url, names) })}
+                >
+                  <ClockCounterClockwise size={13} aria-hidden />
                 </button>
               )}
               {!disabled && (

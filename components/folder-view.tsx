@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import {
   ArrowSquareIn,
   ArrowSquareOut,
+  ClockCounterClockwise,
   CopySimple,
   DotsThree,
   DownloadSimple,
@@ -33,7 +34,9 @@ import { Button, EmptyState } from "./ui-kit";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { FileThumb, fileViewerProps } from "./file-thumb";
 import { fileImageProps } from "./file-image-viewer";
+import { FILE_REPLACED_EVENT, fileContentChanged } from "./file-content";
 import { FILE_RENAMED_EVENT, type FileRenamed } from "./file-rename";
+import { openFileVersions, uploadFileVersion } from "./file-versions";
 import { FileNameField } from "./file-name-field";
 import { FolderDrop, FolderTargetDialog } from "./folder-target-dialog";
 import { useItemMenu } from "./item-menu";
@@ -193,12 +196,24 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       setListing((l) => l && { ...l, files: l.files.map((f) => (f.id === file.id ? { ...f, name: file.name } : f)) });
     };
     window.addEventListener(FOLDER_CHANGED_EVENT, changed);
+    const replaced = () => setReload((n) => n + 1);
     window.addEventListener(FILE_RENAMED_EVENT, renamed);
+    window.addEventListener(FILE_REPLACED_EVENT, replaced);
     return () => {
       window.removeEventListener(FOLDER_CHANGED_EVENT, changed);
       window.removeEventListener(FILE_RENAMED_EVENT, renamed);
+      window.removeEventListener(FILE_REPLACED_EVENT, replaced);
     };
   }, [folderId, pages]);
+  // A new version made elsewhere (#1659): its picture is loaded again.
+  const times = useRef(new Map<string, string>());
+  useEffect(() => {
+    for (const file of files) {
+      const before = times.current.get(file.id);
+      if (before && before !== file.createdAt) fileContentChanged(file.id);
+      times.current.set(file.id, file.createdAt);
+    }
+  }, [files]);
   // Files that are gone are no longer selected.
   useEffect(() => {
     setSelected((s) => {
@@ -276,7 +291,13 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       items.push(
         { icon: <LinkSimple />, label: t("Link kopieren", "Copy link"), run: () => void copyLink(file) },
         { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page …"), run: () => setInsert(file) },
-        ...(canEdit ? [{ icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(file.id) }] : []),
+        ...(canEdit
+          ? [
+              { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(file.id) },
+              { icon: <UploadSimple />, label: t("Neue Version hochladen …", "Upload new version …"), run: () => uploadFileVersion(file) },
+              { icon: <ClockCounterClockwise />, label: t("Versionen …", "Versions …"), run: () => openFileVersions(file) },
+            ]
+          : []),
       );
     if (canEdit) items.push({ icon: <FolderSimple />, label: t("Verschieben …", "Move …"), run: () => setTarget({ mode: "move", files: them }) });
     items.push({ icon: <CopySimple />, label: t("In Ordner kopieren …", "Copy to folder …"), run: () => setTarget({ mode: "copy", files: them }) });

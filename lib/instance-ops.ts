@@ -33,6 +33,13 @@ export async function workspaceBytes(workspaceId: string) {
         workspaceId,
       ))?.n || 0,
     ) +
+    // Their earlier versions (#1659, lib/file-versions.ts).
+    Number(
+      (await one<{ n: number | null }>(
+        "SELECT SUM(v.size) n FROM file_versions v JOIN files f ON f.id=v.file_id JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=?",
+        workspaceId,
+      ))?.n || 0,
+    ) +
     Number(
       (await one<{ n: number | null }>(
         "SELECT SUM(length(tf.data)) n FROM template_files tf JOIN templates t ON t.id=tf.template_id WHERE t.workspace_id=?",
@@ -104,10 +111,15 @@ function fileSize(path: string) {
     return 0;
   }
 }
-// The uploads' bytes: files and the files kept with templates.
+// What the earlier versions of files take (#1659, lib/file-versions.ts).
+export async function fileVersionUsage() {
+  const row = await one<{ n: number; b: number | null }>("SELECT COUNT(*) n,SUM(size) b FROM file_versions");
+  return { files: Number(row?.n || 0), bytes: Number(row?.b || 0) };
+}
+// The uploads' bytes: files with their versions and the files kept with templates.
 export async function uploadBytes() {
   const sum = async (sql: string) => Number((await one<{ n: number }>(sql))?.n || 0);
-  return (await sum("SELECT COALESCE(SUM(size),0) n FROM files")) + (await sum("SELECT COALESCE(SUM(length(data)),0) n FROM template_files"));
+  return (await sum("SELECT COALESCE(SUM(size),0) n FROM files")) + (await fileVersionUsage()).bytes + (await sum("SELECT COALESCE(SUM(length(data)),0) n FROM template_files"));
 }
 // shared=false (the metrics of a cluster pod that does not lead): only what
 // belongs to this process, no counts from the database.
@@ -158,6 +170,7 @@ export async function workspaceUsage() {
     for (const r of await all<{ w: string | null; n: number | null }>(sql)) if (r.w) bytes.set(r.w, (bytes.get(r.w) || 0) + Number(r.n || 0));
   };
   await add("SELECT p.workspace_id AS w,SUM(f.size) AS n FROM files f JOIN pages p ON p.id=f.page_id GROUP BY p.workspace_id");
+  await add("SELECT p.workspace_id AS w,SUM(v.size) AS n FROM file_versions v JOIN files f ON f.id=v.file_id JOIN pages p ON p.id=f.page_id GROUP BY p.workspace_id");
   await add("SELECT t.workspace_id AS w,SUM(length(tf.data)) AS n FROM template_files tf JOIN templates t ON t.id=tf.template_id GROUP BY t.workspace_id");
   await add("SELECT workspace_id AS w,SUM(COALESCE(length(data),0)) AS n FROM notebook_stickers GROUP BY workspace_id");
   await add("SELECT workspace_id AS w,SUM(length(data)) AS n FROM notebook_templates GROUP BY workspace_id");

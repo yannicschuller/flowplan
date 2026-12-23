@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 218;
+export const SCHEMA_VERSION = 219;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2232,6 +2232,11 @@ function migrate(d: DatabaseSync) {
   // would take the files of a folder, which no text names, for unused,
   // hence the number.
   migrateFolders(d);
+  // Schema 219 – file versions (#1659, lib/file-versions.ts): the content of
+  // a file under a key of its own (files.content_key) and the earlier ones
+  // in file_versions. An older version would serve and copy the first
+  // content of a replaced file, hence the number.
+  migrateFileVersions(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4475,6 +4480,35 @@ export function migrateFolders(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS files_folder_size ON files(page_id,size,id) WHERE in_folder=1 AND deleted_at IS NULL;
     CREATE INDEX IF NOT EXISTS files_folder_kind ON files(page_id,mime,lower(name),id) WHERE in_folder=1 AND deleted_at IS NULL;`);
 }
+// Schema 219 – versions of a file (#1659, lib/file-versions.ts).
+// files.content_key: the name of the current content in the uploads folder
+// and the bucket; NULL – every file never replaced – is the file's own id.
+// files.version counts the contents (1 is the first), files.content_at says
+// when the current one replaced another (ms; NULL: never), and
+// files.version_session names the editing session that wrote it (saves of
+// one session can become one version). files.created_by, created_at, size,
+// mime, sha256 and the placeholder describe the current content.
+// file_versions keeps the earlier contents with the same facts, since when
+// they are replaced and the attribution of a picture from the image library;
+// file_version_ink the annotations (every saved state, as file_ink_versions)
+// a PDF had in that version. Triggers queue the bytes of a version or a
+// replaced file that is deleted, whatever deletes it.
+export function migrateFileVersions(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("content_key")) d.exec("ALTER TABLE files ADD COLUMN content_key TEXT");
+  if (!columns.includes("version")) d.exec("ALTER TABLE files ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
+  if (!columns.includes("content_at")) d.exec("ALTER TABLE files ADD COLUMN content_at INTEGER");
+  if (!columns.includes("version_session")) d.exec("ALTER TABLE files ADD COLUMN version_session TEXT");
+  d.exec(`CREATE UNIQUE INDEX IF NOT EXISTS files_content_key ON files(content_key) WHERE content_key IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_content_at ON files(content_at) WHERE content_at IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS file_versions(id TEXT PRIMARY KEY,file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,version INTEGER NOT NULL,content_key TEXT NOT NULL UNIQUE,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,sha256 TEXT,width INTEGER,height INTEGER,thumbhash TEXT,credit TEXT,created_by TEXT,created_at TEXT NOT NULL,replaced_at INTEGER NOT NULL,UNIQUE(file_id,version));
+    CREATE INDEX IF NOT EXISTS file_versions_replaced ON file_versions(replaced_at);
+    CREATE INDEX IF NOT EXISTS file_versions_created_by ON file_versions(created_by);
+    CREATE TABLE IF NOT EXISTS file_version_ink(version_id TEXT NOT NULL REFERENCES file_versions(id) ON DELETE CASCADE,version INTEGER NOT NULL,data TEXT NOT NULL,text TEXT NOT NULL DEFAULT '',recognized TEXT NOT NULL DEFAULT '{}',created_by TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(version_id,version));
+    CREATE TRIGGER IF NOT EXISTS file_version_content_delete AFTER DELETE ON file_versions BEGIN INSERT INTO pending_file_deletions SELECT OLD.content_key WHERE NOT EXISTS(SELECT 1 FROM pending_file_deletions WHERE id=OLD.content_key); END;
+    CREATE TRIGGER IF NOT EXISTS file_content_delete AFTER DELETE ON files WHEN OLD.content_key IS NOT NULL BEGIN INSERT INTO pending_file_deletions SELECT OLD.content_key WHERE NOT EXISTS(SELECT 1 FROM pending_file_deletions WHERE id=OLD.content_key); END;
+    CREATE TRIGGER IF NOT EXISTS offline_file_content AFTER UPDATE OF content_key ON files WHEN NEW.page_id IS NOT NULL BEGIN DELETE FROM offline_changes WHERE page_id=NEW.page_id AND row_id=''; INSERT INTO offline_changes VALUES(NEW.page_id,'',CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)); END;`);
+}
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
 }
@@ -4790,6 +4824,14 @@ export function migrateIdentities(d: DatabaseSync) {
     d.prepare("INSERT OR IGNORE INTO data_migrations(name,at) VALUES('identities-88',?)").run(Date.now());
   }
 }
+// Whether something stored under a key in the uploads folder is a file's
+// current content or that of an earlier version (#1659); the key thrice.
+export const CONTENT_IN_USE =
+  "SELECT 1 FROM files WHERE id=? AND content_key IS NULL UNION ALL SELECT 1 FROM files WHERE content_key=? UNION ALL SELECT 1 FROM file_versions WHERE content_key=? LIMIT 1";
+// Everything stored in the uploads folder for files: their current contents
+// and the earlier versions (id: the key, size, mime). For FROM.
+export const STORED_CONTENTS =
+  "(SELECT COALESCE(content_key,id) AS id,COALESCE(size,0) AS size,mime FROM files UNION ALL SELECT content_key AS id,size,mime FROM file_versions)";
 // Through one/all/run: the same on SQLite and on PostgreSQL.
 async function cleanDeletedFiles() {
   let cursor = "";
@@ -4804,7 +4846,8 @@ async function cleanDeletedFiles() {
       cursor = fileId;
       if (
         !/^[a-f0-9-]{36}$/i.test(fileId) ||
-        (await one("SELECT 1 FROM files WHERE id=?", fileId))
+        // Shown again meanwhile, or still a file's or a version's content.
+        (await one(CONTENT_IN_USE, fileId, fileId, fileId))
       )
         continue;
       try {

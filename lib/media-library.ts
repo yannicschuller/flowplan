@@ -32,6 +32,9 @@ export type MediaItem = {
   // This person may rename it (#1138, lib/file-rename-server.ts): the same
   // right as deleting, never in an end-to-end encrypted space.
   canRename?: boolean;
+  // May get a new version (#1659, lib/file-versions.ts; a file of a
+  // recording or a comment is refused there).
+  canVersion?: boolean;
   // A .csv, .xlsx or .numbers this person may make a database of, as in
   // its viewer (#796, lib/sheet-database.ts canMakeDatabase); only on
   // spreadsheets.
@@ -162,6 +165,7 @@ export async function mediaEntries(
       canDelete: !blocked,
       ...(blocked ? { deleteBlocked: blocked } : {}),
       canRename: !blocked && !encrypted,
+      canVersion: !blocked && !encrypted && page.kind !== "notebook",
       page: page as Page,
       sha256: sha256 || null,
       encrypted: !!encrypted,

@@ -45,7 +45,7 @@ export async function renameFileAsk(file: { id: string; name: string }, t: (de: 
 
 // The stored name of an uploaded file and whether this person may rename
 // it (GET /api/files/<id>/name); null when it cannot be read.
-export type FileNameState = { id: string; name: string; canRename: boolean; blocked?: string };
+export type FileNameState = { id: string; name: string; mime?: string; canRename: boolean; blocked?: string; canVersion?: boolean };
 export async function fileNameState(url: string): Promise<FileNameState | null> {
   const id = renamableFileId(url);
   if (!id) return null;

@@ -16,6 +16,8 @@ import { InkToolbar } from "./ink/ink-toolbar";
 import { useMenuPlacement } from "./ink/menu-placement";
 import { useInkEditor, type InkEditor } from "./ink/use-ink-editor";
 import { convertSelection } from "./ink/convert";
+import { fileSubAddress } from "@/lib/file-address";
+import { useFileContent } from "./file-content";
 import { PDF_INK_EVENT, renderPage, type PdfDocument } from "./pdf-viewer";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import type { PageSize } from "@/lib/ink/coords";
@@ -156,17 +158,22 @@ export type PdfNoticeText = { text: string; error?: boolean };
 export function usePdfAnnotations(src: string, title: string, annotating: boolean) {
   const t = useT();
   const editor = useInkEditor(emptyInk(), { active: annotating });
-  const inkUrl = `${src}/ink`;
+  const inkUrl = fileSubAddress(src, "/ink");
   const { reset } = editor;
+  // Another version of the PDF (#1659) is shown once nothing is being written
+  // on this one (a save on the earlier one is refused, lib/ink-store.ts).
+  const latest = useFileContent(src);
+  const [content, setContent] = useState(latest);
+  if (!annotating && content !== latest) setContent(latest);
   // Loaded with the PDF; null until then.
-  const [ink, setInk] = useState<{ version: number; canEdit: boolean } | null>(null);
+  const [ink, setInk] = useState<{ version: number; canEdit: boolean; fileVersion?: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState<PdfNoticeText | null>(null);
   const [versions, setVersions] = useState<InkVersion[] | null>(null);
   useEffect(() => {
     let alive = true;
-    api<{ doc: InkDoc; version: number; canEdit: boolean }>(inkUrl)
+    api<{ doc: InkDoc; version: number; canEdit: boolean; fileVersion?: number }>(inkUrl)
       .then((data) => {
         if (!alive) return;
         // Hidden for this person (#836): no "Anmerken" for a PDF without
@@ -180,7 +187,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
     return () => {
       alive = false;
     };
-  }, [inkUrl, reset]);
+  }, [inkUrl, reset, content]);
   const inkRef = useRef(ink);
   inkRef.current = ink;
 
@@ -218,6 +225,8 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
       const result = await api<{ version: number; conflict: { by: string | null; at: number; version: number } | null }>(inkUrl, {
         base: current.version,
         doc: snapshot,
+        // The version of the file it was written on (#1659).
+        fileVersion: current.fileVersion,
       });
       inkRef.current = { ...current, version: result.version };
       setInk((now) => (now ? { ...now, version: result.version } : now));
@@ -309,6 +318,8 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
   return {
+    // Changes with the version of the PDF shown: its document is read again.
+    content,
     editor,
     ink,
     saving,

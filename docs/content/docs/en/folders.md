@@ -22,7 +22,7 @@ Choose **New page → Folder** and add files with **Upload**, or drag them from 
 
 ## Work with files {since=0.17.0}
 
-A file's menu (**⋯**, right-click or long press) has **Download**, **Copy link**, **Insert into page …**, **Rename**, **Move …**, **Copy to folder …** and **Move to trash**. Tick several files to move, copy, download or delete them together; <kbd>Shift</kbd> selects everything in between.
+A file's menu (**⋯**, right-click or long press) has **Download**, **Copy link**, **Insert into page …**, **Rename**, **Upload new version …**, **Versions …**, **Move …**, **Copy to folder …** and **Move to trash**. Tick several files to move, copy, download or delete them together; <kbd>Shift</kbd> selects everything in between.
 
 | Key | Effect |
 | --- | --- |
@@ -32,7 +32,7 @@ A file's menu (**⋯**, right-click or long press) has **Download**, **Copy link
 | <kbd>F2</kbd> | Rename |
 | <kbd>Delete</kbd> | Move to trash |
 
-A name exists only once in a folder: a second `Invoice.pdf` becomes `Invoice (2).pdf`.
+A name exists only once in a folder: when you upload a second `Invoice.pdf`, Flowplan asks. As a **new version** it replaces the one there, and you find the old one under [Versions](/media-library#versions-of-a-file). With **Keep both** it becomes `Invoice (2).pdf`. For several files you answer for each one or for all.
 
 ## Move files {since=0.17.0}
 

@@ -196,8 +196,8 @@ async function subPages(user: Identity, folder: Page, options: { sort: FolderSor
 // Changes with every change of the folder's files: the open views look at
 // their window again (pages.updated_at alone counts whole seconds).
 export async function folderRevision(page: Pick<Page, "id" | "updated_at">): Promise<string> {
-  const r = await one<{ n: number; b: number | null; l: number | null }>(`SELECT COUNT(*) n,SUM(f.size) b,SUM(length(f.name)) l FROM files f WHERE ${IN_FOLDER}`, page.id);
-  return `${page.updated_at}/${Number(r?.n || 0)}/${Number(r?.b || 0)}/${Number(r?.l || 0)}`;
+  const r = await one<{ n: number; b: number | null; l: number | null; v: number | null }>(`SELECT COUNT(*) n,SUM(f.size) b,SUM(length(f.name)) l,SUM(f.version) v FROM files f WHERE ${IN_FOLDER}`, page.id);
+  return `${page.updated_at}/${Number(r?.n || 0)}/${Number(r?.b || 0)}/${Number(r?.l || 0)}/${Number(r?.v || 0)}`;
 }
 
 // How many files lie in each of these folders: one query.

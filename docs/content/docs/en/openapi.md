@@ -21,6 +21,8 @@ Uploaded images have a placeholder: the answer of `POST /api/upload` names, unde
 
 Files too large for one request behind a proxy's body limit (Cloudflare: 100 MB) go in parts {since=0.13.2}: `POST /api/uploads` with name, size and the target (`purpose: "upload"` with the form fields of `POST /api/upload`, or `purpose: "import"`) checks the limits before anything is sent and answers with an id and the part size (50 MB). Each part follows with `PUT /api/uploads/{id}?offset=…` as the raw body; `GET /api/uploads/{id}` says how much has arrived, to resume after a dropped connection; `POST /api/uploads/{id}/complete` answers like `POST /api/upload` (for an import: an `upload` id for `/api/import/source` or `/api/import/zip`). Unfinished uploads are removed after 6 hours, `DELETE` cancels one; at most three are open per person.
 
+A [new version](/media-library#versions-of-a-file) of a file uses the same `POST /api/upload` with `purpose=version` and `fileId` {since=0.17.0}. With `expectedVersion` Flowplan refuses (409) when someone else has changed the file meanwhile. `GET /api/files/{fileId}/versions` lists the versions, `?fileVersion=<ID>` downloads an earlier one, and `POST /api/files/{fileId}/versions/{versionId}/restore` restores it.
+
 The document is built from the code: where the server validates input with `zod` (properties and views of a database, the actions, export options), the same schemas are used; the rest is described from the routes in `lib/openapi.ts`. A test keeps them together – every route under `app/api`, every action of `command()` and the SDKs.
 
 ## Clients

@@ -216,6 +216,8 @@ export async function setUserLimits(userId: string, input: unknown) {
 
 export const userBytes = async (userId: string) =>
   Number((await one<{ n: number | null }>("SELECT SUM(size) n FROM files WHERE created_by=?", userId))?.n || 0) +
+  // Earlier versions of files (#1659) belong to who uploaded each.
+  Number((await one<{ n: number | null }>("SELECT SUM(size) n FROM file_versions WHERE created_by=?", userId))?.n || 0) +
   // Own stickers and paper templates of notebooks (lib/notebook-library.ts).
   Number((await one<{ n: number | null }>("SELECT SUM(COALESCE(length(data),0)) n FROM notebook_stickers WHERE user_id=?", userId))?.n || 0) +
   Number((await one<{ n: number | null }>("SELECT SUM(length(data)) n FROM notebook_templates WHERE created_by=?", userId))?.n || 0) +
@@ -269,7 +271,7 @@ export async function assertMayCreateWorkspace(user: Pick<Identity, "id" | "isAd
 }
 // For the administration: usage and limits of every account.
 export async function usersUsage() {
-  const bytes = new Map((await all<{ id: string; n: number }>("SELECT created_by id, SUM(size) n FROM files WHERE created_by IS NOT NULL GROUP BY created_by")).map((r) => [r.id, Number(r.n)]));
+  const bytes = new Map((await all<{ id: string; n: number }>("SELECT created_by id, SUM(size) n FROM (SELECT created_by,size FROM files UNION ALL SELECT created_by,size FROM file_versions) f WHERE created_by IS NOT NULL GROUP BY created_by")).map((r) => [r.id, Number(r.n)]));
   const owned = new Map((await all<{ id: string; n: number }>("SELECT user_id id, count(*) n FROM members WHERE role='owner' GROUP BY user_id")).map((r) => [r.id, Number(r.n)]));
   // Every workspace the person belongs to, in any role (the list shows the
   // count, the account's panel the names).
