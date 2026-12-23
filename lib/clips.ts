@@ -179,10 +179,12 @@ export async function transcribePendingClips(limit = 3, now = Date.now()) {
     if (!claimed.changes) continue;
     try {
       const { transcribe } = await import("./transcribe");
+      const { callLanguage } = await import("./calls/captions");
+      const language = await callLanguage(home.workspaceId);
       const { withUploadFile } = await import("./storage");
       const result = await withUploadFile(file.id, async (path) => {
         const audio = new Blob([readFileSync(path)], { type: file.mime });
-        return await transcribe(audio, file.name || "clip.webm", { endpoint: { url: transcriber.url, apiKey: transcriber.apiKey, model: transcriber.model, uploadMaxBytes: transcriber.uploadMaxBytes } });
+        return await transcribe(audio, file.name || "clip.webm", { language, detect: true, endpoint: { url: transcriber.url, apiKey: transcriber.apiKey, model: transcriber.model, uploadMaxBytes: transcriber.uploadMaxBytes } });
       });
       if (!result) throw new Error("file missing");
       const text = (result.segments.length ? result.segments.filter((s) => !s.hallucination && s.text.trim()).map((s) => s.text.trim()).join(" ") : result.text.trim()).slice(0, 100_000);

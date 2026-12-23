@@ -329,7 +329,7 @@ import {
   FORMULA_DATE_FORMAT,
   formulaDateText,
   formulaFormats,
-  formulaNumberFormat,
+  formulaNumberText,
   numberFormats,
   ratingMax,
   timeFormats,
@@ -3965,8 +3965,8 @@ function DatabaseViewBody({
         </span>
       );
     // Formulas with a number result take the chosen number format and unit.
-    if (f.type === "formula" && typeof v === "number" && formulaNumberFormat(f))
-      return formatFieldNumber(v, f);
+    const formulaNumber = formulaNumberText(f, v);
+    if (formulaNumber !== null) return formulaNumber;
     return cellText(v) || <span className="muted">—</span>;
   }
   // A record's property, compact (#519): the value as text or chips on a
@@ -3989,6 +3989,7 @@ function DatabaseViewBody({
     else if (f.type === "date") text = typeof v === "string" ? formatFieldDate(v, f) : "";
     else if (f.type === "number") text = typeof v === "number" ? formatFieldNumber(v, f) : cellText(v);
     else if (f.type === "formula" && formulaDateText(f, v) !== null) text = formulaDateText(f, v) || "";
+    else if (f.type === "formula" && typeof v === "number") text = formulaNumberText(f, v) || "";
     else if (f.type === "sprint") text = data.database.settings?.sprints?.find((s) => s.id === v)?.name || "";
     else if (f.type === "files") {
       const names = new Map((data.files || []).map((x) => [x.url, x.name]));

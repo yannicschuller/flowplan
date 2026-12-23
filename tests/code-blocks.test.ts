@@ -21,7 +21,7 @@ import {
   SHIKI_LANGUAGE_IDS,
 } from "../lib/code-languages";
 import { detectLanguage } from "../lib/code-detect";
-import { markdownToHtml } from "../lib/markdown-import";
+import { markdownHtml, markdownToHtml } from "../lib/markdown-import";
 import { htmlToMarkdown } from "../lib/markdown";
 import { EditorState } from "@tiptap/pm/state";
 import { documentSchema } from "../lib/document-schema";
@@ -29,7 +29,6 @@ import { codeHighlightKey, codeHighlightPlugin } from "../lib/code-highlight-plu
 import {
   htmlState,
   stateHtml,
-  markdownHtml,
   escaped,
 } from "../lib/document-server";
 import type { Identity } from "../lib/types";

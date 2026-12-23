@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "SLA: Endet die Arbeitszeit vor ihrem Beginn, sagt der Dialog das jetzt statt nur „Ungültige Eingabe.“",
+  "en": "SLA: when the working hours end before they begin, the dialog now says so instead of only “Invalid input.”",
+  "issues": [
+    1640
+  ]
+}

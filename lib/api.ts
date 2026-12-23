@@ -393,7 +393,6 @@ import {
   htmlState,
   storedDocument,
   stateHtml,
-  markdownHtml,
   escaped,
 } from "./document-server";
 import { importDocument, importedDocument, type ImportFormat } from "./document-import";

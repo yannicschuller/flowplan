@@ -148,7 +148,8 @@ const pageTarget: RecordingTarget = {
   },
   async results(user, contextId, info) {
     const { createPage } = await import("../seed");
-    const { htmlState, markdownHtml } = await import("../document-server");
+    const { htmlState } = await import("../document-server");
+    const { markdownHtml } = await import("../markdown-import");
     const { ct } = await import("../content-locale");
     const page = await one<Page>("SELECT * FROM pages WHERE id=? AND deleted_at IS NULL", contextId);
     if (!page) return { pageId: null };
@@ -616,8 +617,9 @@ async function transcriptAndSummary(user: Identity, r: RecordingRow, audioPath: 
   const transcriber = callTranscriber(choice);
   if (!audioPath || !transcriber) return null;
   const { transcribe } = await import("../transcribe");
+  const { callLanguage } = await import("./captions");
   const audio = new Blob([readFileSync(audioPath)], { type: "audio/ogg" });
-  const result = await transcribe(audio, "call.ogg", { endpoint: { url: transcriber.url, apiKey: transcriber.apiKey, model: transcriber.model, uploadMaxBytes: transcriber.uploadMaxBytes } });
+  const result = await transcribe(audio, "call.ogg", { language: await callLanguage(r.workspace_id), detect: true, endpoint: { url: transcriber.url, apiKey: transcriber.apiKey, model: transcriber.model, uploadMaxBytes: transcriber.uploadMaxBytes } });
   const stamp = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
   const lines = result.segments.length ? result.segments.filter((s) => !s.hallucination && s.text.trim()).map((s) => `[${stamp(s.start)}] ${s.text.trim()}`) : [result.text.trim()];
   const transcript = lines.join("\n").slice(0, 400_000);

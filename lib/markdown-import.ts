@@ -17,6 +17,12 @@ export function markdownToHtml(...args: Parameters<typeof markdownToRawHtml>) {
   const html = blockMarkers(markdownToRawHtml(...args));
   return cleanHtml(args[2]?.source ? html : withToggleIds(html));
 }
+// A Markdown text without files next to it (a file imported as a page, the
+// notes of a call): web links and pictures stay, any other target is
+// dropped. The same conversion as everywhere else, so numbered lists, tasks
+// and tables arrive as such (#1636).
+export const markdownHtml = (text: string) =>
+  markdownToHtml(text.replace(/\r\n?/g, "\n"), (href, kind) => ((kind === "image" ? /^https?:/i : /^(https?:|mailto:)/i).test(href.trim()) ? href.trim() : null)).trim();
 // The same with a link resolver and whiteboard lookup that read the
 // database (#127): answered ahead (lib/resolve-ahead.ts), the conversion
 // itself is synchronous.

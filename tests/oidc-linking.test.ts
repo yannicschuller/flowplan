@@ -120,10 +120,12 @@ test("an SSO account from before schema 88 is still found by its subject", async
 
 test("first SSO sign-in: a verified matching address offers linking, nothing is linked without proof", async () => {
   const ana = await localAccount("ana");
-  // Not verified by the provider: a separate account, as before.
-  const unverified = await link.resolveOidcSignIn(sso("ana-unverified", "ana@example.test", false), "de");
-  assert.equal(unverified.kind, "account");
-  assert.notEqual((unverified as { userId: string }).userId, ana.id);
+  // Not verified by the provider: refused with the way out, no second account (#1638).
+  await assert.rejects(link.resolveOidcSignIn(sso("ana-unverified", "Ana@example.test", false), "de"), (e: { status?: number; message: string }) => e.status === 409 && /schon ein Konto/.test(e.message));
+  assert.equal(await ids.identityOwner(ISSUER, "ana-unverified"), null);
+  assert.equal(Number((await one<{ n: number }>("SELECT COUNT(*) n FROM users WHERE lower(email)='ana@example.test'"))!.n), 1);
+  // An unverified address nobody uses: a new account as before.
+  assert.equal((await link.resolveOidcSignIn(sso("free-unverified", "free@example.test", false), "de")).kind, "account");
   // Verified: the existing account is offered, but nothing is attached yet.
   const offered = await link.resolveOidcSignIn(sso("ana-sub", "ANA@example.test"), "de");
   assert.deepEqual(offered, { kind: "link", candidateId: ana.id });

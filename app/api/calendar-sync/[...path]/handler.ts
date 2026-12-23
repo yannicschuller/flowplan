@@ -36,6 +36,8 @@ async function browserUser() {
   return user;
 }
 function failure(error: unknown) {
+  // Missing or wrong fields, or a body that is not JSON: the sender's mistake.
+  if (error instanceof z.ZodError || error instanceof SyntaxError) return NextResponse.json({ error: "Ungültige Eingabe." }, { status: 400 });
   const status = error instanceof HttpError ? error.status : serverError(error);
   if (status === 500) console.error("Calendar sync route", error);
   return NextResponse.json({ error: error instanceof HttpError ? error.message : "Fehler" }, { status });

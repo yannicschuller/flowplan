@@ -4,7 +4,7 @@ import type { Field } from "@/lib/types";
 import { cellText } from "@/lib/database";
 import { percentAggregate } from "@/lib/rollups";
 import { formatFieldNumber, ratingMax } from "@/lib/field-format";
-import { browserZone, hasOffset, isTimed, validDateValue } from "@/lib/date-values";
+import { browserZone, validDateValue } from "@/lib/date-values";
 import { formatDateValueHere } from "@/lib/clock-date";
 const errors: Record<string, string> = {
   "#ACCESS": tr("Kein Zugriff auf die verknüpfte Datenbank", "No access to the linked database"),
@@ -29,9 +29,9 @@ export function RollupValue({
     );
   if (value === null || value === undefined)
     return <span className="muted">—</span>;
-  // Earliest/latest Created or Edited time (#129) and other instants read
-  // in the viewer's time zone.
-  if (typeof value === "string" && validDateValue(value) && isTimed(value) && hasOffset(value))
+  // Earliest/latest date like a date property (#1643); Created or Edited
+  // time (#129) and other instants read in the viewer's time zone.
+  if (typeof value === "string" && validDateValue(value))
     return <span>{formatDateValueHere(value, browserZone())}</span>;
   if (typeof value !== "number") return <span>{cellText(value) || "—"}</span>;
   // Number properties use the same bar/ring display with their own format.

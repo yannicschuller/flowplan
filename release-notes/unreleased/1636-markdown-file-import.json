@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Markdown-Dateien als Seite importieren: Nummerierte Listen, Aufgaben und Tabellen kommen richtig an.",
+  "en": "Importing Markdown files as pages: numbered lists, tasks and tables arrive correctly.",
+  "issues": [
+    1636
+  ]
+}

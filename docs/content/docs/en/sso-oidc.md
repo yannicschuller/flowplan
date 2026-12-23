@@ -91,6 +91,8 @@ An account can sign in several ways: with e-mail and password, through LDAP and 
 
 **At the first SSO sign-in:** When an SSO identity signs in for the first time, its provider has **verified** its e-mail address (`email_verified`), and exactly one Flowplan account with that address signs in with a password, LDAP or a passkey, Flowplan does not create a new account. A page asks instead: "An account with this e-mail already exists – connect it?" You confirm the existing account with its password (plus the code from the app when it is turned on) or its passkey; then both are connected and you are signed in. **Create a separate account instead** is offered only when the instance allows new SSO accounts (see `OIDC_NEW_ACCOUNTS` under [Configuration](/en/configuration#sign-in)). Nothing is ever connected without that proof; wrong passwords and codes count towards the lockout after too many attempts, as at a normal sign-in.
 
+{since=0.16.1} **Address not verified:** If the provider does not report `email_verified` as true and the address already belongs to an account with a password, a passkey or LDAP, Flowplan refuses the first SSO sign-in instead of creating a second account. Sign in as usual then and connect SSO in the settings (see above).
+
 Good to know:
 
 - A connected account with e-mail and password keeps its name, picture and admin right; SSO group mappings still do not change its memberships.

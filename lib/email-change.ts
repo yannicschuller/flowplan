@@ -28,7 +28,7 @@ import { z } from "zod";
 import { all, one, run } from "./db";
 import { db } from "./db-driver";
 import { HttpError, acceptInvites, appUrl, hash } from "./auth";
-import { mailConfig, queueLinkMail } from "./mail";
+import { dispatchMail, mailConfig, queueLinkMail } from "./mail";
 import { allow } from "./action-limits";
 import { securityEvent } from "./security-events";
 import { auditAsync } from "./audit";
@@ -171,6 +171,8 @@ export async function requestEmailChange(userId: string, input: unknown, locale:
     label: tr("Änderung abbrechen", "Cancel the change"),
     url: `${base()}/email-change?token=${cancel}&cancel=1`,
   });
+  // Both messages now, not with the next round of the queue (#1648).
+  void dispatchMail();
   securityEvent("account.email_change_requested", { actorId: userId });
   return pending;
 }
