@@ -8,6 +8,7 @@ import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { chromiumChannel } from "../chromium.mjs";
 
 const require = createRequire(new URL("../../package.json", import.meta.url));
 export const { chromium } = require("playwright");
@@ -21,6 +22,7 @@ export const PASSWORD = "kickoff-atlas-2026!";
 
 export async function launch() {
   return chromium.launch({
+    channel: chromiumChannel,
     ...(!!process.env.CHROMIUM && { executablePath: process.env.CHROMIUM }),
     args: ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu"],
   });

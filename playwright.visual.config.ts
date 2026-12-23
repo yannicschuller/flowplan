@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { chromiumCandidates } from "./scripts/chromium.mjs";
+import { chromiumCandidates, chromiumChannel } from "./scripts/chromium.mjs";
 
 // Visual regression tests (tests/visual): screenshots of key screens of the
 // production build, compared with the committed baselines in
@@ -34,6 +34,7 @@ export default defineConfig({
   },
   use: {
     headless: true,
+    channel: chromiumChannel,
     locale: "de-DE",
     timezoneId: "Europe/Berlin",
     colorScheme: "light",
