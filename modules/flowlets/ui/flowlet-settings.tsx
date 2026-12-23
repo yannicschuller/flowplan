@@ -168,7 +168,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
       >
         {!state.on && (
           <div className="setting-row wide">
-            <p className="ws-note">{t("Flowlets sind auf dieser Instanz ausgeschaltet.", "Flowlets are switched off on this instance.")}</p>
+            <p className="ws-note m-[0] text-secondary-text [font-size:var(--text-md)] [line-height:1.5]">{t("Flowlets sind auf dieser Instanz ausgeschaltet.", "Flowlets are switched off on this instance.")}</p>
           </div>
         )}
         {state.on && state.canCreate && (
@@ -265,7 +265,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
                 description={t("Neue Versionen stehen auf der Seite im Marketplace; „In Flowplan öffnen“ holt sie hierher. Flowplan fragt dort nicht selbst nach.", "New versions are on its page in the Marketplace; “Open in Flowplan” brings them here. Flowplan never asks there by itself.")}
               >
                 <span className="flowlet-source">
-                  <span className="ws-value">{flowlet.publisher ? t(`Marketplace, von ${flowlet.publisher}`, `Marketplace, by ${flowlet.publisher}`) : t("Die aktive Version wurde hier hochgeladen", "The active version was uploaded here")}</span>
+                  <span className="ws-value max-w-[44ch] text-secondary-text [font-size:var(--text-md)]">{flowlet.publisher ? t(`Marketplace, von ${flowlet.publisher}`, `Marketplace, by ${flowlet.publisher}`) : t("Die aktive Version wurde hier hochgeladen", "The active version was uploaded here")}</span>
                   <MarketplaceLink config={marketplace} path={`/t/${flowlet.marketplace.slug}`} className="button compact">
                     <Storefront aria-hidden /> {t("Nach Updates sehen", "Look for updates")}
                   </MarketplaceLink>
@@ -273,13 +273,13 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
               </SettingRow>
             )}
             <SettingRow label={t("Blöcke", "Blocks")}>
-              <span className="ws-value">{flowlet.blocks.map((b) => `${b.icon ? b.icon + " " : ""}${b.label}`).join(", ")}</span>
+              <span className="ws-value max-w-[44ch] text-secondary-text [font-size:var(--text-md)]">{flowlet.blocks.map((b) => `${b.icon ? b.icon + " " : ""}${b.label}`).join(", ")}</span>
             </SettingRow>
             <SettingRow label={t("Fragt nach", "Asks for")} description={flowlet.consent.approved ? t("Freigegeben für die aktive Version.", "Approved for the active version.") : t("Wartet auf die Freigabe beim Einfügen.", "Waits for the approval when inserted.")}>
-              <span className="ws-value">{flowlet.requested.length ? flowlet.requested.map((g) => grantLabel(g, t)).join(" · ") : t("nur sich selbst zeigen", "only show itself")}</span>
+              <span className="ws-value max-w-[44ch] text-secondary-text [font-size:var(--text-md)]">{flowlet.requested.length ? flowlet.requested.map((g) => grantLabel(g, t)).join(" · ") : t("nur sich selbst zeigen", "only show itself")}</span>
             </SettingRow>
             <SettingRow label={t("Netzwerk", "Network")} description={t("Nur Ursprünge, die das Flowlet anfragt, die freigegeben sind und die die Administration erlaubt.", "Only origins the Flowlet asks for, that were approved and that the administrators allow.")}>
-              <span className="ws-value">{flowlet.consent.network.length ? flowlet.consent.network.join(", ") : t("Kein Netzwerkzugriff", "No network access")}</span>
+              <span className="ws-value max-w-[44ch] text-secondary-text [font-size:var(--text-md)]">{flowlet.consent.network.length ? flowlet.consent.network.join(", ") : t("Kein Netzwerkzugriff", "No network access")}</span>
             </SettingRow>
             {owner && (
               <SwitchRow
@@ -295,7 +295,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
                   <li key={v.hash} className="flowlet-version">
                     <strong>{v.version}</strong>
                     <code title={v.hash}>{v.hash.slice(0, 12)}</code>
-                    <span className="ws-note">
+                    <span className="ws-note m-[0] text-secondary-text [font-size:var(--text-md)] [line-height:1.5]">
                       {[
                         day(v.createdAt),
                         v.author,

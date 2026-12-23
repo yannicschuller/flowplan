@@ -19923,6 +19923,7 @@
   "Timer started: {0}": "Licznik czasu uruchomiony: {0}",
   "times": "razy",
   "Times": "Czasy",
+  "Times||display": "",
   "timestamp(date)": "znacznik czasu (data)",
   "Tint columns": "Koloruj kolumny",
   "Tinted": "Przyciemniane",

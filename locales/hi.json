@@ -19923,6 +19923,7 @@
   "Timer started: {0}": "टाइमर शुरू हुआ: {0}",
   "times": "बार",
   "Times": "गुणा",
+  "Times||display": "",
   "timestamp(date)": "timestamp(तारीख)",
   "Tint columns": "कॉलम रंगें",
   "Tinted": "रंगा हुआ",

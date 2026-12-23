@@ -30,6 +30,7 @@ import { joinFlowletLive } from "./flowlet-live";
 import { parseFlowletSnapshot, type FlowletSnapshot } from "@/modules/document-model/flowlet-snapshot";
 import { openSnapshotDialog } from "./flowlet-snapshot-offer";
 import { figureOf, registerTaker, storedSnapshots, type SnapshotTaker } from "./flowlet-snapshots";
+import { cn } from "@/modules/ui/cn";
 import { showToast } from "@/modules/ui/ui/toast";
 import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
 import { openFlowletEditor } from "@/modules/ui/ui/flowlet-editor-open";
@@ -213,7 +214,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       : null;
 
   const caption = () => {
-    const row = el("div", "plugin-block-caption flowlet-caption");
+    const row = el("div", cn("plugin-block-caption flowlet-caption px-2.5 py-1 border-t border-t-border text-sm text-muted-foreground"));
     row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${block.label} · ${plugin.name}`));
     if (options.editable && sources.length && consent.approved) {
       const gear = el("button", "flowlet-bind-button", tr("Datenquellen", "Data sources"));
@@ -494,7 +495,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     frame.setAttribute("allow", "");
     frame.setAttribute("loading", "lazy");
     frame.title = `${plugin.name}: ${block.label}`;
-    frame.className = "plugin-block-frame";
+    frame.className = cn("plugin-block-frame block w-full [border:0] [background:transparent]");
     if (!options.fill) frame.style.height = `${clampFrameHeight(plugin.size.height, plugin.size.maxHeight)}px`;
     frame.src = block.entry;
     frame.addEventListener("load", () =>
@@ -670,7 +671,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       }
     };
     window.addEventListener("message", listener);
-    const wrapper = el("div", "plugin-block-body");
+    const wrapper = el("div", cn("plugin-block-body border border-border rounded-md overflow-hidden bg-background"));
     if (options.notice) wrapper.append(el("p", "flowlet-notice", options.notice));
     wrapper.append(frame);
     if (options.editable && !options.preview && sources.some((s) => !bindings[s] || unmapped(s))) {

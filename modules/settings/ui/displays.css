@@ -9,6 +9,11 @@
 .display-code::placeholder {
   color: var(--muted);
 }
+/* The code field gives way, the button keeps its text on one line. */
+.settings-shell .settings-body .display-code + .button {
+  flex: none;
+  white-space: nowrap;
+}
 .display-list {
   display: grid;
   margin: 0;

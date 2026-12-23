@@ -101,7 +101,7 @@ export function FlowletAdminSettings() {
             {rows.map((row) => (
               <li key={row.id} className="flowlet-version">
                 <strong>{row.name}</strong>
-                <span className="ws-note">
+                <span className="ws-note m-[0] text-secondary-text [font-size:var(--text-md)] [line-height:1.5]">
                   {row.version} · {row.workspace}
                   {row.publisher && ` · ${t(`Marketplace, von ${row.publisher}`, `Marketplace, by ${row.publisher}`)}`}
                 </span>

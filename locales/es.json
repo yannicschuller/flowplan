@@ -19923,6 +19923,7 @@
   "Timer started: {0}": "Temporizador iniciado: {0}",
   "times": "veces",
   "Times": "Multiplicación",
+  "Times||display": "",
   "timestamp(date)": "timestamp(fecha)",
   "Tint columns": "Colorear columnas",
   "Tinted": "Tintado",

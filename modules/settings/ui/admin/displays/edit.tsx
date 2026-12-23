@@ -67,7 +67,7 @@ export function DisplayEditor({ display, view, endpoint, post, onClose }: { disp
       sections={[
         { id: "general", label: t("Allgemein", "General"), icon: SlidersHorizontal },
         { id: "content", label: t("Inhalte", "Content"), icon: PlayCircle },
-        { id: "times", label: t("Zeiten", "Times"), icon: CalendarBlank },
+        { id: "times", label: t("Zeiten", "Times||display"), icon: CalendarBlank },
         { id: "actions", label: t("Aktionen", "Actions"), icon: Wrench },
       ]}
       footer={
@@ -387,7 +387,7 @@ function TimesTab({ value, zone, onChange }: { value: Content; zone: string; onC
   const setSlots = (next: typeof slots) => onChange({ schedule: { power, slots: next } });
   const window = { days: WORKDAYS, from: "07:00", to: "19:00" };
   return (
-    <SettingsSection title={t("Zeiten", "Times")} hint={t(`Alle Zeiten in der Zeitzone ${zone}.`, `All times in the time zone ${zone}.`)}>
+    <SettingsSection title={t("Zeiten", "Times||display")} hint={t(`Alle Zeiten in der Zeitzone ${zone}.`, `All times in the time zone ${zone}.`)}>
       <SettingsGroup title={t("Eingeschaltet", "Switched on")}>
         <SettingsToggle
           label={t("Immer an", "Always on")}

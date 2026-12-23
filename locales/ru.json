@@ -19923,6 +19923,7 @@
   "Timer started: {0}": "Таймер запущен: {0}",
   "times": "раз",
   "Times": "Время",
+  "Times||display": "",
   "timestamp(date)": "timestamp(дата)",
   "Tint columns": "Подкрашивать столбцы",
   "Tinted": "Тонированный",

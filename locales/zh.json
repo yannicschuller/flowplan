@@ -19923,6 +19923,7 @@
   "Timer started: {0}": "计时器已启动：{0}",
   "times": "次",
   "Times": "时间",
+  "Times||display": "",
   "timestamp(date)": "timestamp(日期)",
   "Tint columns": "为列着色",
   "Tinted": "着色",
