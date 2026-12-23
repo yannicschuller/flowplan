@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openGroupSettings } from "./database-controls";
 import type { JsonMembers } from "../../modules/shared/json-value";
 
 // #1438: galleries group like tables and lists – groups that fold, with
@@ -57,8 +58,7 @@ test("a gallery is grouped from the toolbar, folds its groups and keeps that", a
   const db = await setup(page, "Galerie Gruppen", {}, ROWS);
   await page.goto(`/#page=${db.id}`);
   await expect(page.locator(".gallery .record-card")).toHaveCount(4);
-  await page.getByRole("button", { name: /^Gruppieren/ }).click();
-  await page.getByRole("dialog", { name: "Gruppierung", exact: true }).getByRole("radio", { name: "Status", exact: true }).click();
+  await (await openGroupSettings(page)).getByRole("radio", { name: "Status", exact: true }).click();
   await expect.poll(async () => (await db.read()).database.views[0].groupBy).toBe("status");
   await page.keyboard.press("Escape");
 
@@ -81,7 +81,7 @@ test("a gallery is grouped from the toolbar, folds its groups and keeps that", a
   await expect(page.locator(".gallery-group .record-card")).toHaveCount(4);
 
   // A new record takes the group's value.
-  await page.getByTitle("Eintrag in Done hinzufügen", { exact: true }).click();
+  await page.getByRole("button", { name: "Eintrag in Done hinzufügen", exact: true }).click();
   await expect.poll(async () => (await db.read()).rows.filter((r) => r.cells.status === "Done").length).toBe(2);
   expect(errors).toEqual([]);
 });

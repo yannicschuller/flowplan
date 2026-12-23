@@ -45,7 +45,7 @@ test("the offline copy updates quietly, an old one that cannot be updated is sai
   // The next update succeeds: gone.
   await context.unroute("**/api/offline/changes**");
   await page.goto("/?quiet=2#home");
-  await expect(page.locator(".sidebar-bottom")).toBeVisible();
+  await expect(page.locator("aside.sidebar")).toBeVisible();
   await expect
     .poll(() => page.evaluate(async () => (await (await (await caches.open("flowplan-settings")).match("/__flowplan-offline"))!.json()).lastRefresh > Date.now() - 60 * 60_000), { timeout: 60_000 })
     .toBe(true);

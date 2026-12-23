@@ -3410,7 +3410,7 @@
     },
     "tests/browser/flowlet-surfaces.spec.ts": {
       "upstream": "60e77bc24fdafd0035c7879cd2f89eb3b81c3ff6",
-      "fork": "b938d6426b3ccf344d5185de3ebffc5b1ecd06dc"
+      "fork": "c8d819c7053006caaaca46fc14ef9e56ea5c11f4"
     },
     "tests/browser/footnotes-rtl-markdown.spec.ts": {
       "upstream": "b3eb7e0b34b01432dbf4792203e8a4a2aba312b7",
@@ -3502,7 +3502,7 @@
     },
     "tests/browser/gallery-groups.spec.ts": {
       "upstream": "3499cb1e239fcaf3a543cd0e4eee205c1ac02ac0",
-      "fork": "a4ac91e8ecd32300b8798f82d9a077a13b6bd9fa"
+      "fork": "b91f0f1936e50b633ff3cb79c1fdcedc59630f9e"
     },
     "tests/browser/git-integration.spec.ts": {
       "upstream": "0fa7dcc69f6bde9f24b9410d7d1d7a6dc4e8eaae",
@@ -4186,7 +4186,7 @@
     },
     "tests/browser/notification-format.spec.ts": {
       "upstream": "77d5feae6a9dbd22d2920f7406c764822f8b5d03",
-      "fork": "d9f1f2b3b0637554400cb929bd2ac680be86c217"
+      "fork": "ecd348055cfa5b0ba6a1a00071bbd7d62549350b"
     },
     "tests/browser/notification-settings.spec.ts": {
       "upstream": "2b3471e887349b43fd0158b637cf975d86eb8ede",
@@ -4218,7 +4218,7 @@
     },
     "tests/browser/offline-copy-quiet.spec.ts": {
       "upstream": "31acdf72b5fe7aa3a4fdb5ae54aa5130d7113d40",
-      "fork": "48f4b4285b8916f68a6173e7d03933105576ff9f"
+      "fork": "da6401296ccd53b7efad68d1e65a585cc3eeb58c"
     },
     "tests/browser/offline-create-copy.spec.ts": {
       "upstream": "1d99b4254765357203661e2976929dd67ef9c254",
@@ -4446,7 +4446,7 @@
     },
     "tests/browser/present-display.spec.ts": {
       "upstream": "a33cabfb1bf886901f79f2f1b9b24771d66343c7",
-      "fork": "63993c6a459a03254316662a01b8272ef99bdd61"
+      "fork": "706d586579d0977f0a345d57287dbb516cf6dd39"
     },
     "tests/browser/print-app.spec.ts": {
       "upstream": "96163a7ac3ee305b30358fc536ecf40d8ad61b02",
@@ -5474,7 +5474,7 @@
     },
     "tests/browser/voice-rooms.spec.ts": {
       "upstream": "3e829fa235f04986bdf9bbcbf9e148f91bc50e7d",
-      "fork": "faae58567dc8d61223e059b57f625f19cac287be"
+      "fork": "a399baa61606ce170a61a00f9e176570bf51e41d"
     },
     "tests/browser/web-clip.spec.ts": {
       "upstream": "87f011f49b38d9891e8e0f31349b1e44bc941d87",

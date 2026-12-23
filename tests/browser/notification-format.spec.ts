@@ -182,7 +182,7 @@ test("a workflow's message: placeholders as chips, the picker, and values that s
   await expect(message.locator(".math-inline .katex")).toBeVisible();
   // The picker inserts a chip at the cursor.
   await message.focus();
-  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End");
   // The editor hears of the new place a moment later (selectionchange).
   await page.waitForTimeout(300);
   await page.keyboard.type(" von ");

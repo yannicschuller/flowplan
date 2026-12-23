@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
-import { expect, test, type Browser } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import * as Y from "yjs";
 import type { JsonMembers } from "../../modules/shared/json-value";
 import { fakeDisplay } from "../../scripts/gallery/present-display";
@@ -43,6 +43,14 @@ async function person(browser: Browser, name: string, phone: boolean, groups: st
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   return { uid, context };
 }
+// In the page menu's "More", which a phone's sheet shows unfolded.
+async function showOnDisplay(page: Page) {
+  const entry = page.getByRole("menuitem", { name: "Show on a display …" });
+  const more = page.getByRole("menuitem", { name: "More", exact: true });
+  await expect(entry.or(more).first()).toBeVisible();
+  if (!(await entry.isVisible())) await more.click();
+  await entry.click();
+}
 const DECK =
   '<h1>Review</h1><p>Where we stand</p><aside data-callout="note"><p>Only for me</p></aside><h1>Numbers</h1><p>12 new customers</p><h1>Outlook</h1><p>Two hires</p>';
 
@@ -66,7 +74,7 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await page.goto(`${origin}/#page=${pageId}`);
   await page.reload();
   await page.getByRole("button", { name: "Page actions" }).first().click();
-  await page.getByRole("menuitem", { name: "Show on a display …" }).click();
+  await showOnDisplay(page);
   await expect(page.getByRole("dialog").getByRole("button", { name: display.name })).toBeVisible();
   // Pictures for the report of the run.
   await page.screenshot({ path: info.outputPath("choose.png") });
@@ -126,7 +134,7 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   const theirs = await other.context.newPage();
   await theirs.goto(`${origin}/#page=${pageId}`);
   await theirs.getByRole("button", { name: "Page actions" }).first().click();
-  await theirs.getByRole("menuitem", { name: "Show on a display …" }).click();
+  await showOnDisplay(theirs);
   await expect(theirs.getByRole("dialog")).toContainText("Dana Presents is presenting");
   await theirs.getByRole("dialog").getByRole("button", { name: display.name }).click();
   await expect(theirs.getByRole("alertdialog")).toContainText("Dana Presents is presenting on");
@@ -170,7 +178,7 @@ test("a whiteboard on a display: its frames one after the other", async ({ brows
   await page.goto(`${origin}/#page=${pageId}`);
   await page.reload();
   await page.getByRole("button", { name: "Page actions" }).first().click();
-  await page.getByRole("menuitem", { name: "Show on a display …" }).click();
+  await showOnDisplay(page);
   await page.getByRole("dialog").getByRole("button", { name: display.name }).click();
   // A picture that really arrives, on the remote and on the display.
   const picture = page.locator(".present-remote-current img");

@@ -58,8 +58,8 @@ test("a record linked by someone else survives closing the picker while creating
   await asked.promise;
 
   await command({ action: "row.update", pageId: orders, rowId: order, version: (await stored())?.version ?? 0, cells: { customer: [theirs] } });
-  await search.fill("Stiftung");
-  await expect(page.getByRole("checkbox", { name: "Stiftung", exact: true })).toBeChecked({ timeout: 15_000 });
+  // Behind the picker, which is a sheet on phones.
+  await expect(page.getByRole("button", { name: "Kunde: Stiftung, ändern", includeHidden: true })).toBeAttached({ timeout: 15_000 });
   await page.keyboard.press("Escape");
   await expect(search).toHaveCount(0);
   answer.resolve();

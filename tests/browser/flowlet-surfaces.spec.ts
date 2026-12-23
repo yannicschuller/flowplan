@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ZipFile } from "yazl";
 import * as Y from "yjs";
+import { addViewButton, addViewOfType } from "./database-controls";
 
 // Flowlets on dashboards, in database views and on whiteboards (#1318): the
 // frame in each place, its approval there, the view's filter and sort,
@@ -163,11 +164,7 @@ test("database: a view shown by a Flowlet, with the view's filter and sort", asy
   await approve(pluginId, db);
   await page.goto(`/#page=${db}`);
   if (info.project.name !== "mobile") {
-    await page.getByRole("button", { name: "Ansicht hinzufügen" }).first().click();
-    const dialog = page.getByRole("dialog", { name: "Ansicht hinzufügen" });
-    await dialog.locator(".view-type-card").filter({ hasText: "Flowlet" }).click();
-    await expect(field(dialog, "Flowlet")).toBeVisible();
-    await dialog.getByRole("button", { name: "Ansicht erstellen" }).click();
+    await addViewOfType(page, addViewButton(page), "Flowlet");
   } else {
     const { database: now } = await (await page.request.get(`/api/pages/${db}`)).json();
     const bindings = JSON.stringify({ tasks: { database: db, view: "flow", properties: { title: "title", done: "done", due: "due" } } });

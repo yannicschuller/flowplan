@@ -38,11 +38,7 @@ test("a voice room is joined with one click in the sidebar and lists who is in i
 
   await page.goto(`${origin}/#home`);
   const nav = page.locator("[data-chat-nav]");
-  // The sidebar's Chat tab (#1082); a click before the page has started is lost.
-  await expect(async () => {
-    if (!(await nav.isVisible())) await page.getByRole("tab", { name: /^Chat/ }).click();
-    await expect(nav).toBeVisible({ timeout: 5000 });
-  }).toPass({ timeout: 60_000 });
+  await expect(nav).toBeVisible({ timeout: 60_000 });
   const room = nav.locator(`[data-voice-room="${channelId}"]`);
   await expect(room).toBeVisible({ timeout: 30_000 });
   await expect(room.locator(".chat-voice-people")).toHaveCount(0);

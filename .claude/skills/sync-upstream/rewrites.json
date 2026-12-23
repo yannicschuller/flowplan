@@ -78398,7 +78398,7 @@
       "to": [
         "tests/browser/notification-format.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The inbox opens by a fresh load (the panel is not kept in the address). Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames, the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The inbox opens by a fresh load (the panel is not kept in the address). Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. The end of the text on macOS is Meta+ArrowDown."
     },
     {
       "from": "tests/browser/notification-sound.spec.ts",
@@ -97109,7 +97109,7 @@
       "to": [
         "tests/browser/present-display.spec.ts"
       ],
-      "note": "Typed bodies; no raised test timeout (strict rules)."
+      "note": "Typed bodies; no raised test timeout (strict rules). On a desktop \"Show on a display …\" is in the page menu's \"More\" (showOnDisplay)."
     },
     {
       "from": "tests/browser/share-screen.spec.ts",
@@ -97683,7 +97683,7 @@
       "to": [
         "tests/browser/flowlet-surfaces.spec.ts"
       ],
-      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking)."
+      "note": "Command answers are parsed with zod instead of cast, and test.setTimeout is dropped (no-flake-masking). The \"+\" menu adds a Flowlet view at once, with the first Flowlet (addViewOfType)."
     },
     {
       "from": "app/api/rooms/[[...path]]/handler.ts",
@@ -98091,7 +98091,7 @@
       "to": [
         "tests/browser/gallery-groups.spec.ts"
       ],
-      "note": "No raised test timeout (no-flake-masking); the fork's class .gallery-group; typed answers. Sync ee1381b1: Sync ee1381b1: a gallery's group is the fork's .gallery-group (upstream: .database-gallery-group)."
+      "note": "No raised test timeout (no-flake-masking); the fork's class .gallery-group; typed answers. Sync ee1381b1: a gallery's group is the fork's .gallery-group (upstream: .database-gallery-group). Grouping is set through openGroupSettings (the settings panel on a desktop); a gallery also has the fork's \"New\" card, so a group's \"+\" is found by its button name."
     },
     {
       "from": "tests/browser/offline-copy-quiet.spec.ts",
@@ -98099,7 +98099,7 @@
       "to": [
         "tests/browser/offline-copy-quiet.spec.ts"
       ],
-      "note": "No raised test timeout (no-flake-masking); nothing else."
+      "note": "No raised test timeout (no-flake-masking). aside.sidebar shows that the sidebar has started: .sidebar-bottom is empty here."
     },
     {
       "from": "tests/browser/relation-create.spec.ts",
