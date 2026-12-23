@@ -362,7 +362,7 @@ test("a booking page in a frame of an allowed website, the visitor becomes a con
   const picture = async (of: Page, name: string) => info.attach(name, { body: await of.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
   // The other website: whatever code the dialog gives.
   let code = "";
-  const website = createServer((_, res) => res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><title>Website</title><h1>Meine Website</h1>${code}`));
+  const website = createServer((_, res) => res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><meta name="viewport" content="width=device-width"><title>Website</title><h1>Meine Website</h1>${code}`));
   await new Promise<void>((done) => website.listen(0, "127.0.0.1", done));
   const sitePort = (website.address() as AddressInfo).port;
   const site = `http://localhost:${sitePort}`;

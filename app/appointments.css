@@ -16,7 +16,7 @@
   background: var(--bg);
 }
 .booking-embed .booking-card {
-  width: 100%;
+  width: min(760px, 100%);
   border: 0;
   border-radius: 0;
   background: none;
