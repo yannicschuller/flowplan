@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Seitenleiste am Computer: Unterseiten und Unterbereiche lassen sich auf jeder Ebene wieder mit dem Pfeil aufklappen.",
+  "en": "Sidebar on computers: sub-pages and sub-spaces unfold again with their arrow on every level.",
+  "issues": [1630]
+}
