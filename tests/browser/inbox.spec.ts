@@ -94,7 +94,7 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
     await page.keyboard.press("Escape");
   }
   // Two incidents of one rule: one row, with the severity; it opens.
-  const similar = inbox.getByRole("button", { name: /2 Sicherheitsvorfälle: Abtasten von Adressen und IDs/ });
+  const similar = inbox.locator("button.notification-row", { hasText: /2 Sicherheitsvorfälle: Abtasten von Adressen und IDs/ });
   await expect(similar).toHaveAttribute("aria-expanded", "false");
   await expect(similar).toContainText("Warnung");
   await similar.click();
