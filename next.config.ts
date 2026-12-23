@@ -208,6 +208,8 @@ const config: NextConfig = {
       "./release-notes/*.json",
       // …and the next release's fragments, until the release collects them.
       "./release-notes/unreleased/*.json",
+      // The fonts of the preview images (lib/share-image.tsx, #1547).
+      "./assets/share/*",
     ],
   },
   // What the tracing finds but the server never loads: sharp for Next.js's

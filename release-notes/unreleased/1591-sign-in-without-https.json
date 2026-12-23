@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Ohne HTTPS bietet die Anmeldeseite zuerst E-Mail und Passwort an, nicht mehr den Passkey.",
+  "en": "Without HTTPS, the sign-in page offers e-mail and password first instead of the passkey.",
+  "issues": [
+    1591
+  ]
+}

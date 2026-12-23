@@ -179,10 +179,15 @@ test("a workflow's message: placeholders as chips, the picker, and values that s
   await expect(message.locator(".rich-text-placeholder")).toHaveText("Start.inputs.name");
   await expect(message.locator(".math-inline .katex")).toBeVisible();
   // The picker inserts a chip at the cursor.
+  // The editor hears of the new place a moment later (selectionchange), and
+  // 20 ms after the focus ProseMirror puts its remembered caret back: a key
+  // pressed in between is lost, so again until the caret stays at the end.
   await message.focus();
-  await page.keyboard.press("ControlOrMeta+End");
-  // The editor hears of the new place a moment later (selectionchange).
-  await page.waitForTimeout(300);
+  await expect(async () => {
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.waitForTimeout(300);
+    expect(await message.evaluate((el) => !!el.querySelector("strong")?.contains(getSelection()!.anchorNode))).toBe(false);
+  }).toPass();
   await page.keyboard.type(" von ");
   await expect(message.locator("strong")).toHaveText("Hallo");
   // Typed at the end, not at the start (the caret had moved).

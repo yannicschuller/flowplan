@@ -204,7 +204,7 @@ export default function DatabaseStudy({
             <strong>{counts?.learning ?? "–"}</strong> {t("in der Lernphase", "learning")}
           </li>
           <li className="study-count review">
-            <strong>{counts?.review ?? "–"}</strong> {t("fällig", "due")}
+            <strong>{counts?.review ?? "–"}</strong> {t("fällig", "due||cards")}
           </li>
         </ul>
         <div className="study-actions">

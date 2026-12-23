@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ownSettingSaved } from "./own-setting-saves";
 import { DEFAULT_SETTINGS_LEVEL, settingsLevelOf, type SettingsLevel, type SettingsLevelBoot } from "./settings-level";
 
 // The settings level (#294, lib/settings-level.ts) in the browser: set from
@@ -45,5 +46,6 @@ export async function setOwnSettingsLevel(mutate: (body: Record<string, unknown>
     throw e;
   } finally {
     pending--;
+    ownSettingSaved();
   }
 }

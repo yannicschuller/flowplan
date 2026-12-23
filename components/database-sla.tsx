@@ -137,7 +137,7 @@ export function DatabaseSla({
             <input type="time" value={draft.hours.from} onChange={(e) => e.target.value && set({ hours: { ...draft.hours, from: e.target.value } })} />
           </label>
           <label>
-            {t("Bis", "To")}
+            {t("Bis", "To||range")}
             <input type="time" value={draft.hours.to === "24:00" ? "23:59" : draft.hours.to} onChange={(e) => e.target.value && set({ hours: { ...draft.hours, to: e.target.value } })} />
           </label>
           <label>

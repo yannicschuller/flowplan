@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Mit ungelesenen Chat-Nachrichten baute sich die Seite nach dem Öffnen manchmal ein zweites Mal auf, und ein Klick in diesem Moment ging verloren",
+  "en": "With unread chat messages, the page was sometimes built a second time after opening, and a click at that moment was lost",
+  "issues": [1543]
+}

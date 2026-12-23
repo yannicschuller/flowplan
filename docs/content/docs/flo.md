@@ -22,9 +22,11 @@ Flo antwortet **nur aus dieser Dokumentation**. Für jede Frage durchsucht der F
 
 Flo kennt außerdem den aktuellen Zustand der Dienste, die Flowplan selbst betreibt – Flowplan Cloud unter app.flowplan.org, die Website, diese Doku und die anderen gehosteten Dienste – von der [Statusseite](https://status.flowplan.org). Fragst du, ob etwas ausgefallen, langsam oder nicht erreichbar ist, oder hat ein gehosteter Dienst gerade ein Problem, liest der Flo-Dienst die öffentlichen Daten der Statusseite (alle fünf Minuten geprüft) und gibt sie zusammen mit der Doku an Claude; Claude selbst ruft weiterhin nichts ab. Über einen Flowplan-Server, den du selbst betreibst, weiß die Statusseite nichts – dafür verweist Flo dich auf die Fehlersuche in dieser Doku.
 
+Fragst du nach etwas Fertigem, etwa einer Vorlage, einem Theme oder einem Flowlet, kann Flo dich auf passende Einträge im [Marketplace](https://marketplace.flowplan.org) hinweisen. Dafür liest der Flo-Dienst die öffentliche Liste des Marketplace und gibt höchstens fünf passende Einträge an Claude. Viele Einträge stammen aus der Community – sieh dir die Seite eines Eintrags an, bevor du ihn benutzt.
+
 Steht etwas nicht in der Doku, sagt Flo das und verweist dich auf die Doku, die Community auf Discord oder GitHub. Fragen, die nichts mit Flowplan zu tun haben, lehnt Flo kurz ab.
 
-Antworten sind Text mit wenig Formatierung – Listen, Fett, Code – und enthalten nur Links in diese Doku, auf flowplan.org, zur Statusseite, zu Flowplans GitHub-Repositorys und zur Discord-Einladung. Alles andere in einer Antwort erscheint als Text, nie als klickbarer Link oder als Code, der ausgeführt wird.
+Antworten sind Text mit wenig Formatierung – Listen, Fett, Code – und enthalten nur Links in diese Doku, auf flowplan.org, zur Statusseite, zum Marketplace, zu Flowplans GitHub-Repositorys und zur Discord-Einladung. Alles andere in einer Antwort erscheint als Text, nie als klickbarer Link oder als Code, der ausgeführt wird.
 
 > [!WARNING]
 > Antworten können falsch sein. Ein Sprachmodell kann einen Abschnitt falsch verstehen, zwei Funktionen verwechseln oder eine Bedingung weglassen. Bei allem, was wichtig ist – einem Update, einer Sicherung, einer Einstellung auf deinem Server –, lies den verlinkten Abschnitt, bevor du danach handelst.
@@ -38,7 +40,8 @@ Was an Anthropic geht:
 - deine Frage,
 - die letzten Fragen und Antworten dieses Gesprächs (höchstens die letzten sechs Nachrichten – jede Frage und jede Antwort zählt einzeln – und zusammen höchstens etwa 4.000 Zeichen), damit Nachfragen funktionieren,
 - die Ausschnitte aus dieser Doku, die Flo für die Antwort ausgewählt hat,
-- wenn es für die Frage wichtig ist, der aktuelle Zustand der gehosteten Dienste von Flowplan von der öffentlichen Statusseite.
+- wenn es für die Frage wichtig ist, der aktuelle Zustand der gehosteten Dienste von Flowplan von der öffentlichen Statusseite,
+- wenn du nach etwas Fertigem fragst, passende Einträge aus der öffentlichen Liste des Marketplace. Der Marketplace selbst erfährt nichts über dich oder deine Frage.
 
 Was nicht an Anthropic geht: dein Name, deine IP-Adresse, Cookies, der unten beschriebene Sitzungsschlüssel oder sonst etwas über dich. Flo weiß nicht, wer du bist, und muss es auch nicht wissen. Schreib keine persönlichen oder vertraulichen Angaben in eine Frage – sie würden als Teil des Textes mitgeschickt.
 

@@ -80,7 +80,7 @@ const CODE_ALLOWED: Record<string, string> = {
   "lib/demo-content.ts": "demo text colour (content)",
   "lib/mail.ts": "e-mails: no workspace look",
   "lib/weekly-digest.ts": "e-mails: no workspace look",
-  "app/opengraph-image.tsx": "the brand's share image",
+  "lib/share-image.tsx": "the brand's share image, the same on every Flowplan site (#1547)",
   "lib/mobile-widget-theme.ts": "the app widgets' colours without a workspace look (sent to the app)",
   "app/manifest.ts": "installed app: Flowplan's colours",
   "lib/web-manifest.ts": "installed app: Flowplan's colours without a branding accent (#1127)",

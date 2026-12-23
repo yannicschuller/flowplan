@@ -38,7 +38,7 @@ const status = async (fn: () => unknown) => {
   }
 };
 const space = (await act({ action: "space.create", workspaceId: wid, name: "Team" })).id;
-const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
+const { securityWritesSettled: tick } = await import("../lib/security-events");
 
 test("setting a PIN revokes the journal's links, publications and public forms and says how many", async () => {
   const parent = (await act({ action: "page.create", workspaceId: wid, spaceId: space, title: "Handbuch" })).id;

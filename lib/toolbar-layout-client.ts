@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { ownSettingSaved } from "./own-setting-saves";
 import { defaultToolbarLayout, sameToolbarLayout, toolbarLayoutOf, type ToolbarLayout } from "./toolbar-layout";
 
 // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts) in the
@@ -101,6 +102,7 @@ export function saveToolbarLayout(next: ToolbarLayout, { save, reload, redo }: T
     })
     .finally(() => {
       pending--;
+      ownSettingSaved();
     });
 }
 function subscribe(listener: () => void) {
