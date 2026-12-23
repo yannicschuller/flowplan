@@ -20461,6 +20461,9 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
 .mon-health-text strong {
   font-size: var(--text-md);
   font-weight: 600;
+  /* "Hintergrunddienste" is wider than a phone's tile (#1584). */
+  hyphens: auto;
+  overflow-wrap: anywhere;
 }
 .mon-health-text small {
   color: var(--secondary);
