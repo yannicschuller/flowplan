@@ -22,17 +22,16 @@ test("chat: a pasted picture and a dropped file are attached", async ({ page }) 
   }
   await page.addInitScript(() => localStorage.setItem("flowplan-offline-offer", "never"));
   await page.context().addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
-  const boot = await (await page.request.get("/api/bootstrap")).json();
   const command = async (data: object) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  await command({ action: "workspace.modules", workspaceId: boot.workspace.id, turnOn: ["chat"] });
-  // A space of its own: its "Allgemein" comes with the list of channels.
-  const spaceId = (await command({ action: "space.create", workspaceId: boot.workspace.id, name: `Bilder ${uid.slice(0, 8)}` })).id as string;
-  const list = await (await page.request.get(`/api/chat/channels?workspace=${boot.workspace.id}`)).json();
-  const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === spaceId);
+  // A new person has no workspace before opening the app: one of their own.
+  const wid = (await command({ action: "workspace.create", name: "Chat mit Bildern" })).id as string;
+  await command({ action: "workspace.modules", workspaceId: wid, turnOn: ["chat"] });
+  const list = await (await page.request.get(`/api/chat/channels?workspace=${wid}`)).json();
+  const general = list.channels.find((c: { general: boolean }) => c.general);
   await page.goto(`/#chat/${general.id}`);
   const field = page.locator(".chat-composer textarea").first();
   await expect(field).toBeEnabled({ timeout: 60_000 });
