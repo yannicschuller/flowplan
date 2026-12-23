@@ -6706,7 +6706,7 @@ export default function WorkspaceApp({
                   <Dropdown.Separator className="dropdown-separator" />
                   <Dropdown.Item className="dropdown-item" onSelect={() => void openProfileSwitcher()}>
                     <ArrowsLeftRight />
-                    {t("Instanz wechseln …", "Switch instance …")}
+                    {t("Profil wechseln …", "Switch profile …")}
                   </Dropdown.Item>
                 </>
               )}

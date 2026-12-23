@@ -21,7 +21,7 @@ type FlowplanApp = {
   // address of one never signed in (#69; app 1.1 and newer).
   openProfiles?: () => void;
   // The app's own sheet of its profiles (name, address, the active one
-  // checked; add and manage): "Instanz wechseln …" in the workspace menu and
+  // checked; add and manage): "Profil wechseln …" in the workspace menu and
   // a long press on the own account row. Takes nothing and answers nothing –
   // the page never learns the person's other instances.
   openProfileSwitcher?: () => void;
@@ -416,7 +416,7 @@ export function offlineUnsupportedReason(
   return "browser";
 }
 
-// "Other server? Switch profile" at the bottom of the sign-in pages (#69):
+// "Switch profile" at the bottom of the sign-in pages (#69):
 // inside the iPhone, iPad and Android app the way to its profiles – another
 // instance, or another address for this one before signing in. "bridge":
 // the app's openProfiles (app 1.1+, which brings the person back to this
@@ -439,7 +439,7 @@ export function openAppProfiles() {
   } catch {}
 }
 
-// "Instanz wechseln …" in the workspace menu and the long press on the own
+// "Profil wechseln …" in the workspace menu and the long press on the own
 // account row: inside the iPhone, iPad and Android app only. "switcher": the
 // app's own sheet of its profiles (openProfileSwitcher); "profiles": older
 // apps with openProfiles only get their profile screen; null: nothing (a
