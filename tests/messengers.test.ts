@@ -17,6 +17,7 @@ delete process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE;
 delete process.env.FLOWPLAN_MESSENGER_ALLOW_PRIVATE;
 delete process.env.FLOWPLAN_TELEGRAM_BOT_TOKEN;
 const { run, one, all, id } = await import("../lib/db");
+const { securityWritesSettled } = await import("../lib/security-events");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap } = await import("../lib/api");
 const M = await import("../lib/messengers");
@@ -88,7 +89,7 @@ test("connecting: tokens are sealed, never shown, the event is recorded", async 
   await assert.rejects(M.connectMessenger(ada, { service: "gotify", server: "https://other.example.test" }), /fehlt/);
   // … while the same server keeps the stored one.
   await M.connectMessenger(ada, { service: "gotify", server: "https://gotify.example.test" });
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await securityWritesSettled();
   assert.ok(await one("SELECT 1 FROM security_events WHERE kind='account.messenger_added' AND actor_id=?", ada.id));
   assert.ok(!JSON.stringify(await all("SELECT detail FROM security_events")).includes("AppTokenSecret"));
   // API tokens never manage connections.
@@ -159,7 +160,7 @@ test("ntfy: JSON publishing with topic, click, priority, tags and the access tok
   assert.equal(basic.headers.Authorization, `Basic ${Buffer.from("ben:pw").toString("base64")}`);
   assert.equal(basic.url, "https://ntfy.example.test/");
   await M.removeMessenger(ben, { id: (await M.messengerOverview(ben)).targets[0].id });
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await securityWritesSettled();
   assert.ok(await one("SELECT 1 FROM security_events WHERE kind='account.messenger_removed' AND actor_id=?", ben.id));
 });
 
@@ -342,7 +343,7 @@ test("the instance's Telegram bot: getMe on saving, sealed, never in the answer"
   assert.ok(!JSON.stringify(await M.messengerAdminStatus()).includes("BotTokenSecretValue"));
   assert.ok(!(await one<{ value: string }>("SELECT value FROM instance_settings WHERE key='messengers'"))!.value.includes("BotTokenSecretValue"));
   assert.equal(sent[0].url, "https://tg-proxy.example.test/bot987654:BotTokenSecretValue_abcdefghij/getMe");
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await securityWritesSettled();
   assert.ok(await one("SELECT 1 FROM security_events WHERE kind='admin.messenger_bot' AND actor_id=?", root.id));
   // A refused token is not stored.
   answer = () => ({ status: 401, body: '{"ok":false}' });
