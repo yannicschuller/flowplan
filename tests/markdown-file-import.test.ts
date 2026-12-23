@@ -35,3 +35,18 @@ test("a line without end stays text, pictures written into the text do not count
   const code = markdownHtml(`\`\`\`\n${"x*".repeat(15_000)}\n\`\`\`\n\nafter`);
   assert.match(code, /<pre[\s\S]*x\*x\*[\s\S]*<\/pre>\s*<p>after/);
 });
+
+test("spacing lines make no empty paragraphs (#1683)", () => {
+  const { html } = importedDocument("markdown", "Eins\n\n\n\n&nbsp;\n\n<br>\n\n<br/>&nbsp;\n\nZwei  \nDrei\n\n```\na\n\n&nbsp;\n<br>\n```\n\n| A | B |\n| - | - |\n| &nbsp; | 2 |\n");
+  assert.equal(html.match(/<p>(?:\s|<br ?\/?>)*<\/p>/g)?.length ?? 0, html.match(/<td[^>]*><p>\s*<\/p>/g)?.length ?? 0);
+  assert.match(html, /<p>Zwei<br ?\/?>Drei<\/p>/);
+  assert.match(html, /<code[^>]*>a\n\n&amp;nbsp;\n&lt;br&gt;/);
+  assert.match(html, /<table/);
+});
+
+test("frontmatter that stays in the text is a code block, not a heading (#1683)", () => {
+  const { html } = importedDocument("markdown", "---\ntitle: Test\nauthor: `AI`\n---\n# Plan\n\nText\n");
+  assert.match(html, /^<pre[^>]*><code class="language-yaml">title: Test\nauthor: `AI`\n?<\/code><\/pre><h1>Plan<\/h1>/);
+  // Two rules around a text are no frontmatter.
+  assert.match(importedDocument("markdown", "---\n\nText\n\n---\n").html, /^<hr ?\/?><p>Text<\/p><hr ?\/?>$/);
+});
