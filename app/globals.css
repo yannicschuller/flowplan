@@ -4673,8 +4673,10 @@ tr:hover .row-open,
   display: none;
 }
 @media (forced-colors: none) {
+  /* !important: a field's own colour utility (a later layer) would show the
+     native value through the overlay. */
   .date-part > input:not(:focus, :invalid):has(+ .date-display) {
-    color: transparent;
+    color: transparent !important;
   }
   .date-part:has(> input:not(:focus, :invalid)) > .date-display {
     display: block;
