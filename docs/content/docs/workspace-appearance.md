@@ -55,7 +55,7 @@ Klar, Lagune und Atelier sind von Notion, AppFlowy und AFFiNE inspiriert; übern
 
 **Schalter:** Seitenleiste schlicht (eine Kopfzeile mit Posteingang und neuer Seite, Startseite und Meetings als Tabs), Arbeitsbereich unten in der Seitenleiste, aktive Zeile grau und fett, Formatierungsleiste nur bei Bedarf (deine eigene Einstellung geht vor), „+ Tag / + Eigenschaft“ erst beim Zeigen auf den Kopf der Seite, Werkzeuge der Datenbank-Ansichten als Symbole neben den Tabs, eine ruhige obere Leiste mit „Bearbeitet vor …“ und „Link kopieren“ und **Loslegen mit** auf leeren Seiten. Kein Schalter entfernt eine Funktion; was er verschiebt, bleibt erreichbar.
 
-**Teilen:** **Als Datei exportieren** speichert ein Theme als JSON-Datei, **Theme aus Datei importieren …** öffnet eine solche Datei im Editor. **Veröffentlichen …** reicht es beim [Marketplace](/marketplace) ein, mit vier Vorschaubildern, die Flowplan aus dem Theme zeichnet.
+**Teilen:** **Als Datei exportieren** speichert ein Theme als JSON-Datei, **Theme aus Datei importieren …** öffnet eine solche Datei im Editor. **Veröffentlichen …** reicht es beim [Marketplace](/marketplace) ein, mit vier Vorschaubildern, die Flowplan aus dem Theme zeichnet – auf Wunsch [direkt aus dem Dialog](/marketplace#direkt-aus-flowplan-einreichen). {since=0.16.1}
 
 ## Branding der Instanz {since=0.15.0}
 
