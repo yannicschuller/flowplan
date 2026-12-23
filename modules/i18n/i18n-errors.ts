@@ -2167,7 +2167,7 @@ const exact = {
   "Zuerst eine Webhook-Adresse speichern.": "Save a webhook address first.",
   "Das Ende der Wartung muss nach dem Beginn liegen.": "The end of the maintenance must be after its start.",
   "Das Ende der Wartung liegt in der Vergangenheit.": "The end of the maintenance is in the past.",
-  // block extensions (modules/marketplace/plugins.ts, modules/document-model/plugin-protocol.ts)
+  // block extensions (modules/marketplace/plugins.ts, modules/shared/plugin-protocol.ts)
   "Block-Erweiterungen werden nur über HTTPS geladen.": "Block extensions are only loaded over HTTPS.",
   "Diese Adresse ist für Block-Erweiterungen nicht freigegeben.": "This address is not allowed for block extensions.",
   "Das Manifest leitet auf eine andere Adresse um.": "The manifest redirects to another address.",

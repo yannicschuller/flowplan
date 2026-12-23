@@ -78,7 +78,7 @@ const flowletData = z
     }
   }, "Ungültige Daten.");
 
-// Its bindings (modules/flowlets/flowlet-manifest.ts), as JSON text like a block's
+// Its bindings (modules/shared/flowlet-manifest.ts), as JSON text like a block's
 // data-plugin-bindings: "" for none.
 const flowletBindings = z
   .string()

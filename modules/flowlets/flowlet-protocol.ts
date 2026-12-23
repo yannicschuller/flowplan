@@ -1,10 +1,10 @@
 // Protocol "flowplan-plugin/2" (#1318): the messages between a Flowlet's
 // sandboxed frame and the page around it (modules/flowlets/ui/flowlet-block.ts,
 // the SDK in modules/flowlets/flowlet-sdk.ts). Block extensions on another address keep
-// "flowplan-plugin/1" (modules/document-model/plugin-protocol.ts). Client-safe.
+// "flowplan-plugin/1" (modules/shared/plugin-protocol.ts). Client-safe.
 import { z } from "zod";
-import { MAX_BLOCK_TEXT, NONCE_PATTERN, byteLength, MAX_BLOCK_DATA } from "@/modules/document-model/plugin-protocol";
-import { FLOWLET_PROTOCOL, recordQuerySchema, recordValuesSchema } from "./flowlet-manifest";
+import { MAX_BLOCK_TEXT, NONCE_PATTERN, byteLength, MAX_BLOCK_DATA } from "@/modules/shared/plugin-protocol";
+import { FLOWLET_PROTOCOL, recordQuerySchema, recordValuesSchema } from "@/modules/shared/flowlet-manifest";
 
 const envelope = { protocol: z.literal(FLOWLET_PROTOCOL), nonce: z.string().regex(NONCE_PATTERN) };
 const request = { ...envelope, id: z.string().min(1).max(64) };

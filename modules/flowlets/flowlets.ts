@@ -67,7 +67,7 @@ import {
   type FlowletManifest,
   type PropertyType,
   type RecordQuery,
-} from "./flowlet-manifest";
+} from "@/modules/shared/flowlet-manifest";
 import type { Field, FilterGroup, Identity, Page } from "@/modules/shared/types";
 
 const uuid = z.uuid();

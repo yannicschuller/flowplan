@@ -31,7 +31,7 @@ CLI can call `POST /api/flowlets` with a write API token.
 
 ## Manifest v2 and protocol 2
 
-`flowplan-plugin.json` with `"manifestVersion": 2` (`modules/flowlets/flowlet-manifest.ts`):
+`flowplan-plugin.json` with `"manifestVersion": 2` (`modules/shared/flowlet-manifest.ts`):
 `blocks` (with the `dataSources` they use), `dataSources` (typed properties),
 `grants`, `size`, `settings`. Protocol `flowplan-plugin/2`
 (`modules/flowlets/flowlet-protocol.ts`) next to v1, with the SDK served at

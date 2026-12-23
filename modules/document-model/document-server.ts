@@ -211,7 +211,7 @@ export function cleanHtml(html: string, transform?: sanitize.Transformer) {
         "data-plugin-type",
         "data-plugin-label",
         "data-plugin-data",
-        // A Flowlet's bindings (#1318, modules/flowlets/flowlet-manifest.ts).
+        // A Flowlet's bindings (#1318, modules/shared/flowlet-manifest.ts).
         "data-plugin-bindings",
         "data-workflow-button",
         "data-label",

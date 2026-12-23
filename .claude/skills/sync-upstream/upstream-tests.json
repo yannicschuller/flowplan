@@ -6472,7 +6472,7 @@
     },
     "tests/flowlets.test.ts": {
       "upstream": "d1c38e3c0aa639f3d7dbb9d24d335509e85b4a42",
-      "fork": "5af5be0777662e53739c801b9cdb584bb0bdd74c"
+      "fork": "f45508e610309fb736615b27f9447abd091e795c"
     },
     "tests/footnote-format.test.ts": {
       "upstream": "abac643fca6ca2f58af1d9f6d6b243681b6ad355",
@@ -7080,7 +7080,7 @@
     },
     "tests/journal-pin-readers.test.ts": {
       "upstream": "47b036ea77c81f2a8c025b7a36972cc9c042898e",
-      "fork": "1e233f691bf26ff8ea41cd110c6fef484ff2f7e5"
+      "fork": "827762f6123448095353e6dbb492751adbd82518"
     },
     "tests/journal-pin-shares.test.ts": {
       "upstream": "94bf3f53e84d20ba3e51889e055ebb1f27f2002a",
@@ -8048,7 +8048,7 @@
     },
     "tests/plugins.test.ts": {
       "upstream": "fcb8096e312a6299f3955c568efae4443de9b158",
-      "fork": "e19a31a536c53949d571b95d196ee509bae754f7"
+      "fork": "c3087ab0753885a65cfc1458e3c0c0bede0a8c2e"
     },
     "tests/pointer-drag-frames.test.ts": {
       "upstream": "1bbe9a83bae3e35220356008b8d8f8616519120e",

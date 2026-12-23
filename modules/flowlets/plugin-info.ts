@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parsedJson } from "@/modules/shared/json-value";
-import { dataSourceSchema } from "./flowlet-manifest";
+import { dataSourceSchema } from "@/modules/shared/flowlet-manifest";
 
 export const pluginInfo = z.object({
   id: z.string(), name: z.string(), version: z.string(),

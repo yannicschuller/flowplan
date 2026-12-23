@@ -1,7 +1,7 @@
 // A block of a block extension (modules/marketplace/plugins.ts): the plugin's page in a
 // sandboxed frame – scripts only, never the same origin, so it cannot read
 // cookies, storage or the page around it. Everything it may do goes through
-// the postMessage protocol of modules/document-model/plugin-protocol.ts: each message is
+// the postMessage protocol of modules/shared/plugin-protocol.ts: each message is
 // checked for its source (this frame's window, opaque origin "null"), its
 // shape and the nonce handed over at start; writing needs edit rights and
 // the "write:block" permission, database queries a granted database and a
@@ -26,7 +26,7 @@ import {
   pluginContext,
   trustedSource,
   type HostMessage,
-} from "@/modules/document-model/plugin-protocol";
+} from "@/modules/shared/plugin-protocol";
 // The plugins of a page's workspace, fetched once per page for a minute.
 const pageCache = new Map<string, { at: number; list: Promise<PluginInfo[]> }>();
 export function forgetPagePlugins(pageId: string) {
@@ -87,7 +87,7 @@ type MountOptions = {
   blockType: string;
   label: string;
   data: string;
-  // A Flowlet's bindings (JSON, modules/flowlets/flowlet-manifest.ts).
+  // A Flowlet's bindings (JSON, modules/shared/flowlet-manifest.ts).
   bindings?: string;
   onBindings?: (bindings: string) => void;
   // Editors in an editable document; everyone else reads.

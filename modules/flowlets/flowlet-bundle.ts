@@ -10,8 +10,8 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { HttpError } from "@/modules/platform/http-error";
 import { readZip } from "@/modules/import-export/archive";
-import { MANIFEST_FILE } from "@/modules/document-model/plugin-protocol";
-import { BUNDLE_PATH, flowletManifestSchema, type FlowletManifest } from "./flowlet-manifest";
+import { MANIFEST_FILE } from "@/modules/shared/plugin-protocol";
+import { BUNDLE_PATH, flowletManifestSchema, type FlowletManifest } from "@/modules/shared/flowlet-manifest";
 
 export const BUNDLE_LIMITS = {
   zipBytes: 5 * 1024 * 1024,

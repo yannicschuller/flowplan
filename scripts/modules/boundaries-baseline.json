@@ -4,7 +4,6 @@
     "modules/ai/results.ts -> modules/meetings/meetings.ts",
     "modules/document-model/document-schema.ts -> modules/nextcloud/nextcloud-links.ts",
     "modules/document-model/document-server.ts -> modules/nextcloud/nextcloud-links.ts",
-    "modules/document-model/plugin-node.ts -> modules/flowlets/flowlet-manifest.ts",
     "modules/documents/related-pages.ts -> modules/ai/access.ts",
     "modules/documents/related-pages.ts -> modules/ai/chunks.ts",
     "modules/documents/related-pages.ts -> modules/ai/semantic.ts",

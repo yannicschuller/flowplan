@@ -15,9 +15,9 @@
 import { z } from "zod";
 import { tr, PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
-import { blockText, byteLength, clampFrameHeight, createNonce, decodeBlockData, encodeBlockData, trustedSource } from "@/modules/document-model/plugin-protocol";
+import { blockText, byteLength, clampFrameHeight, createNonce, decodeBlockData, encodeBlockData, trustedSource } from "@/modules/shared/plugin-protocol";
 import { applyStatePatch, flowletPermissionError, openableUrl, parseFlowletMessage } from "@/modules/flowlets/flowlet-protocol";
-import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type RecordQuery } from "@/modules/flowlets/flowlet-manifest";
+import { COMPATIBLE_FIELDS, FLOWLET_PROTOCOL, OPTIONAL_GRANTS, decodeBindings, isNetworkGrant, networkOrigin, type Bindings, type DataSource, type RecordQuery } from "@/modules/shared/flowlet-manifest";
 import { FLOWLET_TOKENS } from "@/modules/flowlets/flowlet-sdk";
 import { showToast } from "@/modules/ui/ui/toast";
 import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";

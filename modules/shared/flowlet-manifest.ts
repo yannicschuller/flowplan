@@ -6,7 +6,7 @@
 // No server imports. Design note: docs/specs/flowlets.md.
 import { z } from "zod";
 import { bindingSchema, bindingsSchema, manifestKey as key, type Binding, type Bindings } from "@/modules/shared/flowlet-bindings";
-import { DEFAULT_FRAME_HEIGHT, MAX_FRAME_HEIGHT, MIN_FRAME_HEIGHT } from "@/modules/document-model/plugin-protocol";
+import { DEFAULT_FRAME_HEIGHT, MAX_FRAME_HEIGHT, MIN_FRAME_HEIGHT } from "@/modules/shared/plugin-protocol";
 
 export const FLOWLET_PROTOCOL = "flowplan-plugin/2";
 export const FLOWLET_SDK_VERSION = "1";

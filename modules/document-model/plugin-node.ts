@@ -1,6 +1,6 @@
 import { Node } from "@tiptap/core";
-import { blockText, storedBlockData } from "./plugin-protocol";
-import { storedBindings } from "@/modules/flowlets/flowlet-manifest";
+import { blockText, storedBlockData } from "@/modules/shared/plugin-protocol";
+import { storedBindings } from "@/modules/shared/flowlet-manifest";
 // A block of a block extension (modules/marketplace/plugins.ts). The stored HTML names the
 // plugin and block type, keeps the plugin's data (JSON, at most 64 KB) and
 // the plain text it handed over for search and exports; the frame is drawn
@@ -18,7 +18,7 @@ export const PluginBlock = Node.create({
       label: { default: "" },
       data: { default: "null" },
       text: { default: "" },
-      // A Flowlet's bindings (#1318, modules/flowlets/flowlet-manifest.ts): per data
+      // A Flowlet's bindings (#1318, modules/shared/flowlet-manifest.ts): per data
       // source the database, its view and the mapped properties.
       bindings: { default: "" },
     };

@@ -23,9 +23,9 @@ const { writeZip } = await import("../modules/import-export/archive");
 const { saveInstanceSettings } = await import("../modules/instance/instance-settings");
 const flowlets = await import("../modules/flowlets/flowlets");
 const { readBundle, BUNDLE_LIMITS } = await import("../modules/flowlets/flowlet-bundle");
-const manifestLib = await import("../modules/flowlets/flowlet-manifest");
+const manifestLib = await import("../modules/shared/flowlet-manifest");
 const protocol = await import("../modules/flowlets/flowlet-protocol");
-const v1 = await import("../modules/document-model/plugin-protocol");
+const v1 = await import("../modules/shared/plugin-protocol");
 const plugins = await import("../modules/marketplace/plugins");
 const { publicPluginIds } = await import("../modules/document-model/public-plugins");
 

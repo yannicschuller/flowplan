@@ -5791,7 +5791,7 @@
       ]
     },
     {
-      "from": "modules/flowlets/flowlet-manifest.ts",
+      "from": "modules/shared/flowlet-manifest.ts",
       "to": "modules/shared/flowlet-bindings.ts",
       "names": [
         "bindingSchema",

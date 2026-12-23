@@ -61396,7 +61396,7 @@
       "note": "Preserve source tabs and line breaks, remove only ASCII controls and resolve currency symbols with a map."
     },
     {
-      "from": "modules/document-model/plugin-protocol.ts",
+      "from": "modules/shared/plugin-protocol.ts",
       "names": [
         "validatePluginSettings",
         "encodeBlockData",
@@ -61407,7 +61407,7 @@
         "parsePluginMessage"
       ],
       "to": [
-        "modules/document-model/plugin-protocol.ts"
+        "modules/shared/plugin-protocol.ts"
       ],
       "note": "Validate plugin settings, attributes, heights and messages at their boundaries and type decoded JSON without changing nonce, size or permission checks."
     },

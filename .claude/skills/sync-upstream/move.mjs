@@ -81,6 +81,8 @@ export const FOLDERS = {
   "lib/mail": ["mail", false],
   "lib/mail-app": ["mail", true],
   "lib/scheduling": ["scheduling", false],
+  "lib/rooms": ["rooms", false],
+  "lib/displays": ["displays", false],
   "components/ui-kit": ["ui", true],
   "components/study": ["study", false],
   "components/whiteboard": ["whiteboards", false],
@@ -94,6 +96,8 @@ export const FOLDERS = {
   "components/calls": ["calls", false],
   "components/chat": ["chat", false],
   "components/scheduling": ["scheduling", false],
+  "components/rooms": ["rooms", false],
+  "components/displays": ["displays", false],
   "components/mail": ["mail", false],
 };
 // Never rewritten (contents), though files in them may still move.

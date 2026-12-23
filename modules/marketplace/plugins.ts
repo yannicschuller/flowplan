@@ -1,6 +1,6 @@
 // Block extensions ("Block-Erweiterungen"): workspace owners register a
 // plugin by the address of its manifest (flowplan-plugin.json, see
-// modules/document-model/plugin-protocol.ts). Its blocks render in sandboxed frames
+// modules/shared/plugin-protocol.ts). Its blocks render in sandboxed frames
 // (modules/editor-kit/ui/plugin-block.ts); the only door back into Flowplan is the
 // postMessage protocol, and the only data it can ask the server for is a
 // database query with the reader's own rights, for databases an owner
@@ -33,7 +33,7 @@ import {
   pluginManifestSchema,
   validatePluginSettings,
   type PluginManifest,
-} from "../document-model/plugin-protocol";
+} from "@/modules/shared/plugin-protocol";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { flowletHashes, flowletView, flowletsOn, forgetBundle } from "@/modules/flowlets/flowlets";
