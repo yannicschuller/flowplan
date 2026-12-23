@@ -481,3 +481,38 @@ input.sd-switch:focus-visible {
     width: 100%;
   }
 }
+/* Flat groups (className "sd-flat" on the dialog): no frames, a plain
+   heading over a hairline and rows as wide as the dialog, like the settings
+   window itself. */
+.sd-flat .sd-section {
+  gap: 24px;
+}
+.sd-flat .sd-group {
+  align-content: start;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.sd-flat .sd-group-title {
+  margin-bottom: 4px;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--text-md);
+  letter-spacing: normal;
+  text-transform: none;
+}
+.sd-flat .sd-row,
+.sd-flat .sd-block {
+  padding: 8px 0;
+  border-top: 0;
+}
+.sd-flat .sd-group > .sd-footer {
+  margin-top: 8px;
+  padding: 12px 0;
+  border-radius: 0;
+  background: var(--modal-bg, var(--bg));
+}
+.sd-flat .sd-danger {
+  border-top: 1px solid var(--border);
+}

@@ -859,14 +859,6 @@
       "note": "Fork product: the sponsor link is removed from Settings → About (sponsorVisible, nativeAppAgent, hideSponsorInPage and aboutInfo's user agent are gone), and the source link is the fork's repository; upstream's sponsor tests and search words are dropped. Expect the K-Note display name or fork link in the user interface."
     },
     {
-      "from": "tests/accent-literals.test.ts",
-      "names": [],
-      "to": [
-        "tests/accent-literals.test.ts"
-      ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours. Infer the CODE_ALLOWED map from its literal and look entries up through Object.hasOwn."
-    },
-    {
       "from": "tests/account-create.test.ts",
       "names": [],
       "to": [
@@ -28615,22 +28607,6 @@
     {
       "from": "app/globals.css",
       "names": [
-        ".ws-list"
-      ],
-      "to": [
-        "modules/capture/ui/inbound-mail-settings.tsx",
-        "modules/settings/ui/user/groups.tsx",
-        "modules/settings/ui/user/members.tsx",
-        "modules/settings/ui/user/spaces.tsx",
-        "modules/settings/ui/user/tags.tsx",
-        "modules/settings/ui/admin/rooms.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
         ".ws-item-text"
       ],
       "to": [
@@ -46219,18 +46195,6 @@
         "modules/calls/ui/call-panel.tsx"
       ],
       "note": "Report failed media and leave actions in the call controls."
-    },
-    {
-      "from": "modules/calls/ui/call-panel.tsx",
-      "names": [
-        "ReactMenu",
-        "MoreMenu",
-        "Settings"
-      ],
-      "to": [
-        "modules/calls/ui/call-panel.tsx"
-      ],
-      "note": "Report failures from reaction, hand, video effect, audio mode and device controls. Resolve the conversation slot on mount, manage live audio streams and sinks per device, and abort superseded channel checks while retaining in-call drafts, notice timing and focus."
     },
     {
       "from": "modules/calls/ui/call-panel.tsx",
@@ -96346,40 +96310,6 @@
       "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
     },
     {
-      "from": "modules/displays/web/client/main.ts",
-      "names": [
-        "data",
-        "(module scope)",
-        "show",
-        "usable",
-        "load",
-        "rotate",
-        "slides",
-        "moved",
-        "step",
-        "readNotes",
-        "paint",
-        "press",
-        "watch",
-        "read",
-        "loadAll",
-        "apply",
-        "loadTexts",
-        "events",
-        "pairing",
-        "beat",
-        "lock",
-        "stayAwake",
-        "buttons",
-        "move",
-        "tick"
-      ],
-      "to": [
-        "modules/displays/web/client/main.ts"
-      ],
-      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
-    },
-    {
       "from": "modules/displays/web/client/pair.ts",
       "names": [
         "Pairing"
@@ -96407,18 +96337,6 @@
       ],
       "to": [
         "modules/displays/web/client/room.ts"
-      ],
-      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
-    },
-    {
-      "from": "modules/displays/web/client/sw.ts",
-      "names": [
-        "sw",
-        "(module scope)",
-        "fresh"
-      ],
-      "to": [
-        "modules/displays/web/client/sw.ts"
       ],
       "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs."
     },
@@ -96463,14 +96381,6 @@
         "tests/displays-api.test.ts"
       ],
       "note": "Typed answers for the fork's strict lint; two 50 ms sleeps that waited for nothing are gone."
-    },
-    {
-      "from": "tests/browser/display-web.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/display-web.spec.ts"
-      ],
-      "note": "Typed for the fork's strict lint."
     },
     {
       "from": "app/api/admin/displays/handler.ts",
@@ -96684,16 +96594,6 @@
       "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
     },
     {
-      "from": "modules/displays/ui/present-dialog.tsx",
-      "names": [
-        "PresentDialog"
-      ],
-      "to": [
-        "modules/displays/ui/present-dialog.tsx"
-      ],
-      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
-    },
-    {
       "from": "modules/displays/ui/present-host.tsx",
       "names": [
         "PresentHost"
@@ -96710,18 +96610,6 @@
         "modules/displays/ui/present-remote.css"
       ],
       "note": "Sync ee1381b1: The error above a list of the send dialog keeps its distance."
-    },
-    {
-      "from": "modules/displays/ui/present-remote.tsx",
-      "names": [
-        "isEnded",
-        "PresentRemote",
-        "SlideStage"
-      ],
-      "to": [
-        "modules/displays/ui/present-remote.tsx"
-      ],
-      "note": "Sync ee1381b1: Strict types and effects; presenter-time and the slide use utilities."
     },
     {
       "from": "modules/displays/ui/render-blocks.tsx",
@@ -96747,16 +96635,6 @@
       "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
     },
     {
-      "from": "modules/displays/ui/send-display.tsx",
-      "names": [
-        "SendDisplay"
-      ],
-      "to": [
-        "modules/displays/ui/send-display.tsx"
-      ],
-      "note": "Sync ee1381b1: Strict types and effects; the warning uses the call panel's hint()."
-    },
-    {
       "from": "modules/displays/ui/share-screen.tsx",
       "names": [
         "Refused",
@@ -96779,31 +96657,6 @@
       "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
     },
     {
-      "from": "modules/settings/ui/admin/displays/edit.tsx",
-      "names": [
-        "Post",
-        "DisplayEditor",
-        "GeneralTab",
-        "ContentTab",
-        "ActionsTab"
-      ],
-      "to": [
-        "modules/settings/ui/admin/displays/edit.tsx"
-      ],
-      "note": "Sync ee1381b1: Strict types; SettingsNote instead of sd-note, number fields as utilities."
-    },
-    {
-      "from": "modules/settings/ui/admin/displays/item-form.tsx",
-      "names": [
-        "ItemForm",
-        "TargetPicker"
-      ],
-      "to": [
-        "modules/settings/ui/admin/displays/item-form.tsx"
-      ],
-      "note": "Sync ee1381b1: Strict types; search and choices as utilities."
-    },
-    {
       "from": "modules/settings/ui/admin/displays/names.ts",
       "names": [
         "kindNames",
@@ -96816,60 +96669,12 @@
       "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
     },
     {
-      "from": "modules/settings/ui/admin/displays/shared.tsx",
-      "names": [
-        "DisplaysData",
-        "useDisplays",
-        "usePairing",
-        "PairForm"
-      ],
-      "to": [
-        "modules/settings/ui/admin/displays/shared.tsx"
-      ],
-      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
-    },
-    {
       "from": "modules/settings/ui/displays.css",
       "names": [],
       "to": [
         "modules/settings/ui/displays.css"
       ],
       "note": "Sync ee1381b1: The code's rule moved into utilities in share-screen.tsx."
-    },
-    {
-      "from": "modules/settings/ui/user/displays.tsx",
-      "names": [
-        "Displays"
-      ],
-      "to": [
-        "modules/settings/ui/user/displays.tsx"
-      ],
-      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
-    },
-    {
-      "from": "modules/ui/ui/show-on-display.ts",
-      "names": [
-        "showOnDisplay",
-        "usePresentDisplays"
-      ],
-      "to": [
-        "modules/ui/ui/show-on-display.ts"
-      ],
-      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
-    },
-    {
-      "from": "scripts/gallery/display-seed.ts",
-      "names": [
-        "BODIES",
-        "routeDisplay",
-        "fakeLive",
-        "joined",
-        "joinedSent"
-      ],
-      "to": [
-        "scripts/gallery/display-seed.ts"
-      ],
-      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules."
     },
     {
       "from": "scripts/gallery/present-display.ts",
@@ -97774,16 +97579,6 @@
       "note": "Sync ee1381b1: useRooms loads through useAbortableTask; a failed load shows no rooms."
     },
     {
-      "from": "modules/rooms/ui/room-picker.tsx",
-      "names": [
-        "RoomPicker"
-      ],
-      "to": [
-        "modules/rooms/ui/room-picker.tsx"
-      ],
-      "note": "Sync ee1381b1: The availability request runs through useAbortableTask (250 ms delay, an outdated one is aborted)."
-    },
-    {
       "from": "modules/rooms/ui/room-state.tsx",
       "names": [
         "RoomState"
@@ -97792,41 +97587,6 @@
         "modules/rooms/ui/room-state.tsx"
       ],
       "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
-    },
-    {
-      "from": "modules/rooms/ui/rooms-day.tsx",
-      "names": [
-        "hoursOf",
-        "RoomsDay"
-      ],
-      "to": [
-        "modules/rooms/ui/rooms-day.tsx"
-      ],
-      "note": "Sync ee1381b1: The day loads through useAbortableTask; hoursOf works out its start and end."
-    },
-    {
-      "from": "modules/settings/ui/admin/room-calendar.tsx",
-      "names": [
-        "post",
-        "Connected",
-        "Connect"
-      ],
-      "to": [
-        "modules/settings/ui/admin/room-calendar.tsx"
-      ],
-      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged."
-    },
-    {
-      "from": "modules/settings/ui/admin/rooms.tsx",
-      "names": [
-        "loadRoomsAdmin",
-        "RoomsSection",
-        "RoomDialog"
-      ],
-      "to": [
-        "modules/settings/ui/admin/rooms.tsx"
-      ],
-      "note": "Sync ee1381b1: Loads through useAbortableTask; the list uses the fork's Tailwind classes beside ws-list and ws-item."
     },
     {
       "from": "modules/ui/ui/escape-layers.ts",
@@ -98184,14 +97944,6 @@
         "tests/whiteboard-label-gap-1053.test.ts"
       ],
       "note": "Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
-    },
-    {
-      "from": "tests/browser/admin-displays.spec.ts",
-      "names": [],
-      "to": [
-        "tests/browser/admin-displays.spec.ts"
-      ],
-      "note": "Lint: rows and answers are read with zod instead of type assertions."
     },
     {
       "from": "tests/browser/display-web-server.spec.ts",
@@ -98790,6 +98542,417 @@
         "app/flowlet-snapshots.css"
       ],
       "note": "K-Note look: the dialog's footer is the shared modal-actions; a list of tasks stands flush."
+    },
+    {
+      "from": "tests/accent-literals.test.ts",
+      "names": [],
+      "to": [
+        "tests/accent-literals.test.ts"
+      ],
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); also reads the component style sheets that moved from app/ next to their components (modules/**/*.css). Untangle math: the plot palette is modules/math/plot-config.ts (PLOT_COLORS, newPlot), so text-menu.tsx and editor.tsx no longer write the blue and leave the list. Tailwind: the permanently dark presenter bar keeps its fixed focus colour through --color-wb-player-focus. Upward cut: the demo content is modules/api/demo-content.ts (api layer), so the allow-list names that path. Guard the new blue action palette as well as the original brand colours. Infer the CODE_ALLOWED map from its literal and look entries up through Object.hasOwn. The display's own page (display.css) may define K-Note's accent as its default palette (PAGE_TOKENS)."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".ws-list"
+      ],
+      "to": [
+        "modules/capture/ui/inbound-mail-settings.tsx",
+        "modules/settings/ui/user/groups.tsx",
+        "modules/settings/ui/user/members.tsx",
+        "modules/settings/ui/user/spaces.tsx",
+        "modules/settings/ui/user/tags.tsx"
+      ],
+      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
+      "inlineUtilities": true
+    },
+    {
+      "from": "modules/calls/ui/call-panel.tsx",
+      "names": [
+        "ReactMenu",
+        "MoreMenu",
+        "Settings"
+      ],
+      "to": [
+        "modules/calls/ui/call-panel.tsx"
+      ],
+      "note": "Report failures from reaction, hand, video effect, audio mode and device controls. Resolve the conversation slot on mount, manage live audio streams and sinks per device, and abort superseded channel checks while retaining in-call drafts, notice timing and focus. The More menu hands its button to the send-to-display panel, which opens at it."
+    },
+    {
+      "from": "modules/displays/web/client/main.ts",
+      "names": [
+        "data",
+        "(module scope)",
+        "show",
+        "usable",
+        "load",
+        "rotate",
+        "slides",
+        "moved",
+        "step",
+        "readNotes",
+        "paint",
+        "press",
+        "watch",
+        "read",
+        "loadAll",
+        "apply",
+        "loadTexts",
+        "events",
+        "pairing",
+        "beat",
+        "lock",
+        "stayAwake",
+        "buttons",
+        "move",
+        "tick",
+        "dress"
+      ],
+      "to": [
+        "modules/displays/web/client/main.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs. K-Note's surface colours in the contrast check (dress); pages are measured again once the typeface has arrived."
+    },
+    {
+      "from": "modules/displays/web/client/sw.ts",
+      "names": [
+        "sw",
+        "(module scope)",
+        "fresh"
+      ],
+      "to": [
+        "modules/displays/web/client/sw.ts"
+      ],
+      "note": "Sync ee1381b1: Typed for the fork's strict lint (failureOf and report from api.ts instead of casts and void promises), no change of behaviour. Rebuild with node scripts/display-page.mjs. Also keeps /fonts.css and /fonts/ for a display without a network."
+    },
+    {
+      "from": "tests/browser/display-web.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/display-web.spec.ts"
+      ],
+      "note": "Typed for the fork's strict lint. The policy allows the fork's own fonts (font-src 'self')."
+    },
+    {
+      "from": "modules/displays/ui/present-dialog.tsx",
+      "names": [
+        "PresentDialog"
+      ],
+      "to": [
+        "modules/displays/ui/present-dialog.tsx"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules. K-Note's look: a popover at the page's menu on the desktop, a sheet on phones (DisplayPanel), rows instead of cards."
+    },
+    {
+      "from": "modules/displays/ui/present-remote.tsx",
+      "names": [
+        "isEnded",
+        "PresentRemote",
+        "SlideStage"
+      ],
+      "to": [
+        "modules/displays/ui/present-remote.tsx"
+      ],
+      "note": "Sync ee1381b1: Strict types and effects; presenter-time and the slide use utilities. The next slide and the notes share one column (present-remote-side)."
+    },
+    {
+      "from": "modules/displays/ui/send-display.tsx",
+      "names": [
+        "SendDisplay"
+      ],
+      "to": [
+        "modules/displays/ui/send-display.tsx"
+      ],
+      "note": "Sync ee1381b1: Strict types and effects; the warning uses the call panel's hint(). K-Note's look: a popover at the More button on the desktop, a sheet on phones (DisplayPanel, prop anchor)."
+    },
+    {
+      "from": "modules/settings/ui/admin/displays/edit.tsx",
+      "names": [
+        "Post",
+        "DisplayEditor",
+        "GeneralTab",
+        "ContentTab",
+        "ActionsTab",
+        "TimesTab"
+      ],
+      "to": [
+        "modules/settings/ui/admin/displays/edit.tsx"
+      ],
+      "note": "Sync ee1381b1: Strict types; SettingsNote instead of sd-note, number fields as utilities. K-Note's look: flat groups (sd-flat), one Sharing group for the three switches, playlist entries as one row with tools on hover, 'Paired by' on the Actions tab."
+    },
+    {
+      "from": "modules/settings/ui/admin/displays/item-form.tsx",
+      "names": [
+        "ItemForm",
+        "TargetPicker"
+      ],
+      "to": [
+        "modules/settings/ui/admin/displays/item-form.tsx"
+      ],
+      "note": "Sync ee1381b1: Strict types; search and choices as utilities. The picture row has no hint."
+    },
+    {
+      "from": "modules/settings/ui/admin/displays/shared.tsx",
+      "names": [
+        "DisplaysData",
+        "useDisplays",
+        "usePairing",
+        "PairForm",
+        "useStatusText",
+        "DisplayRow"
+      ],
+      "to": [
+        "modules/settings/ui/admin/displays/shared.tsx"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules. K-Note's look: a display's row is a tile, its name and place and one line; the pairing hint comes from the caller. The reader of the content is named only when it is someone else."
+    },
+    {
+      "from": "modules/settings/ui/user/displays.tsx",
+      "names": [
+        "OwnDisplays",
+        "Displays"
+      ],
+      "to": [
+        "modules/settings/ui/user/displays.tsx"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules. The tips are gone; the code's row says where the code is. A code opened while the settings are open is noticed too (hashchange)."
+    },
+    {
+      "from": "modules/ui/ui/show-on-display.ts",
+      "names": [
+        "showOnDisplay",
+        "usePresentDisplays",
+        "ShowRequest"
+      ],
+      "to": [
+        "modules/ui/ui/show-on-display.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules. A request says whether it came from the page's menu (menu), so the panel opens at that button; shell-top-bar.tsx and palette-actions.ts set it."
+    },
+    {
+      "from": "scripts/gallery/display-seed.ts",
+      "names": [
+        "BODIES",
+        "routeDisplay",
+        "fakeLive",
+        "joined",
+        "joinedSent",
+        "state"
+      ],
+      "to": [
+        "scripts/gallery/display-seed.ts"
+      ],
+      "note": "Sync ee1381b1: Typed declarations and handled rejections for the strict rules. K-Note's accent."
+    },
+    {
+      "from": "modules/rooms/ui/room-picker.tsx",
+      "names": [
+        "RoomPicker"
+      ],
+      "to": [
+        "modules/rooms/ui/room-picker.tsx"
+      ],
+      "note": "Sync ee1381b1: The availability request runs through useAbortableTask (250 ms delay, an outdated one is aborted). K-Note's look: the two choices are switches at the row's end, shorter notes."
+    },
+    {
+      "from": "modules/rooms/ui/rooms-day.tsx",
+      "names": [
+        "hoursOf",
+        "RoomsDay"
+      ],
+      "to": [
+        "modules/rooms/ui/rooms-day.tsx"
+      ],
+      "note": "Sync ee1381b1: The day loads through useAbortableTask; hoursOf works out its start and end. The date stands once on the left, date field and previous/today/next on the right."
+    },
+    {
+      "from": "modules/settings/ui/admin/room-calendar.tsx",
+      "names": [
+        "post",
+        "Connected",
+        "Connect",
+        "RoomCalendarDialog",
+        "DetailsToggle"
+      ],
+      "to": [
+        "modules/settings/ui/admin/room-calendar.tsx"
+      ],
+      "note": "Sync ee1381b1: Lint rules of the fork (no type assertions, unknown parameters, void or empty handlers); behaviour unchanged. K-Note's look: flat groups (sd-flat), shorter texts."
+    },
+    {
+      "from": "modules/settings/ui/admin/rooms.tsx",
+      "names": [
+        "loadRoomsAdmin",
+        "RoomsSection",
+        "RoomDialog"
+      ],
+      "to": [
+        "modules/settings/ui/admin/rooms.tsx"
+      ],
+      "note": "Sync ee1381b1: Loads through useAbortableTask; the list uses the fork's Tailwind classes beside ws-list and ws-item. Now the same list as the displays (.display-list) with the tools on hover, no longer ws-list; the dialog has flat groups (sd-flat)."
+    },
+    {
+      "from": "tests/browser/admin-displays.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/admin-displays.spec.ts"
+      ],
+      "note": "Lint: rows and answers are read with zod instead of type assertions. 'Paired by' is read on the Actions tab; the row names the reader only when it is someone else."
+    },
+    {
+      "from": "modules/settings/ui/admin/displays.tsx",
+      "names": [
+        "DisplaysSection"
+      ],
+      "to": [
+        "modules/settings/ui/admin/displays.tsx"
+      ],
+      "note": "K-Note's look: the paired displays are one plain list, the pairing hint goes into the code's row."
+    },
+    {
+      "from": "modules/settings/ui/admin/qr-codes.tsx",
+      "names": [
+        "QrCodes"
+      ],
+      "to": [
+        "modules/settings/ui/admin/qr-codes.tsx"
+      ],
+      "note": "K-Note's look: every field is a settings row with its label, the warning is plain red text."
+    },
+    {
+      "from": "modules/displays/web/page.ts",
+      "names": [
+        "displayPolicy",
+        "displayPage"
+      ],
+      "to": [
+        "modules/displays/web/page.ts"
+      ],
+      "note": "The page loads the fork's own typeface: font-src 'self' and /fonts.css."
+    },
+    {
+      "from": "modules/settings/ui/displays.css",
+      "selectors": [
+        ".display-list",
+        ".display-list li",
+        ".display-list li > svg",
+        ".display-list-text strong",
+        ".display-list-text small",
+        ".display-item",
+        ".display-item-text",
+        ".display-item-tools",
+        ".display-item-tools .number-field",
+        ".display-item > .display-add",
+        ".display-add",
+        ".display-targets",
+        ".display-list-side",
+        ".display-item-tools .icon-button"
+      ],
+      "to": [
+        "modules/settings/ui/displays.css"
+      ],
+      "note": "K-Note's look: rows without a frame, tools on hover (.display-tools), pages to choose from as rows."
+    },
+    {
+      "from": "modules/rooms/ui/rooms.css",
+      "selectors": [
+        ".room-picker-note",
+        ".room-picker label.room-show",
+        ".room-show input",
+        ".room-show small",
+        ".rooms-day-list li",
+        ".rooms-day-list small",
+        ".rooms-day-track",
+        ".room-dialog form",
+        ".room-calendar",
+        ".room-calendar small"
+      ],
+      "to": [
+        "modules/rooms/ui/rooms.css"
+      ],
+      "note": "K-Note's look: switches at the row's end, thin round bars, flat groups in the dialogs."
+    },
+    {
+      "from": "modules/displays/ui/present-remote.css",
+      "selectors": [
+        ".present-dialog-list",
+        ".present-dialog-list li > button:first-child",
+        ".present-dialog-list li > button:first-child:hover:not(:disabled)",
+        ".present-dialog-list li > button:first-child > svg",
+        ".present-dialog-list strong",
+        ".present-dialog-list small",
+        ".present-dialog-note",
+        ".send-display [role=\"alert\"] + section",
+        ".send-display section + section",
+        ".send-display section + p",
+        ".send-display h3",
+        ".present-dialog-list .send-display-sent",
+        ".send-display-sent > svg",
+        ".present-remote",
+        ".present-remote-header h1",
+        ".present-remote-where",
+        ".present-remote-hint",
+        ".present-remote-current",
+        ".present-remote-next",
+        ".present-remote-notes",
+        ".present-remote-next h2",
+        ".present-remote-notes h2",
+        ".present-remote-next > p",
+        ".present-remote-notes > p",
+        ".present-remote-stage",
+        ".present-remote-next .present-remote-stage",
+        ".present-remote-tools .button"
+      ],
+      "to": [
+        "modules/displays/ui/present-remote.css"
+      ],
+      "note": "K-Note's look: rows with hover instead of cards, a popover's width, the remote without boxes."
+    },
+    {
+      "from": "modules/displays/web/client/display.css",
+      "selectors": [
+        ":root",
+        ":root[data-theme=\"light\"]",
+        "body",
+        ".identify",
+        ".transcribed",
+        ".transcribed::before",
+        ".urgent",
+        "button",
+        "button.danger",
+        ".code-text",
+        ".big-clock",
+        ".status-word",
+        ".pointer",
+        ".h",
+        ".b",
+        ".code",
+        "pre",
+        ".callout",
+        ".c-gray",
+        ".c-brown",
+        ".c-orange",
+        ".c-yellow",
+        ".c-green",
+        ".c-blue",
+        ".c-purple",
+        ".c-pink",
+        ".c-red",
+        ".chip",
+        ".card .late",
+        ".day .weekday",
+        ".headline",
+        ".room-card .name",
+        ".room-card .status",
+        ".code-card .title",
+        ".number .value",
+        ".line .value",
+        ".legend .value"
+      ],
+      "to": [
+        "modules/displays/web/client/display.css"
+      ],
+      "note": "K-Note's colours, typefaces, radii and lines; upstream's sizes and layout for a screen read from metres away stay."
     }
   ]
 }

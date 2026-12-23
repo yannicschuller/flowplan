@@ -8,7 +8,7 @@
 .room-picker-note {
   display: grid;
   gap: var(--space-1);
-  color: var(--secondary);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 .room-picker-note:empty {
@@ -22,24 +22,21 @@
   color: var(--danger);
   font-size: var(--text-sm);
 }
-/* A checkbox beside its text, not the forms' stacked label. */
+/* A switch at the end of its text, not the forms' stacked label. */
 .room-picker label.room-show {
   display: flex;
   flex-direction: row;
-  align-items: flex-start;
-  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
   margin: 0;
+  padding-block: var(--space-1);
   font-size: var(--text-md);
   font-weight: 400;
 }
-.room-show input {
-  flex: none;
-  width: auto;
-  margin-block-start: 3px;
-}
 .room-show small {
   display: block;
-  color: var(--secondary);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 .room-state {
@@ -72,8 +69,15 @@
   gap: var(--space-2);
   margin-block-end: var(--space-3);
 }
+.rooms-day-bar strong {
+  flex: 1 1 auto;
+}
 .rooms-day-bar .input {
   width: auto;
+}
+.rooms-day-steps {
+  display: inline-flex;
+  align-items: center;
 }
 .rooms-day-list {
   display: grid;
@@ -86,7 +90,13 @@
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: var(--space-2) var(--space-4);
   padding-block: var(--space-3);
+}
+.rooms-day-list li + li {
   border-block-start: 1px solid var(--border);
+}
+.rooms-day-name strong {
+  font-size: var(--text-md);
+  font-weight: 500;
 }
 .rooms-day-name,
 .rooms-day-times {
@@ -97,14 +107,15 @@
   overflow-wrap: anywhere;
 }
 .rooms-day-list small {
-  color: var(--secondary);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 .rooms-day-track {
   position: relative;
-  height: var(--space-3);
+  height: 6px;
+  margin-block: 6px 2px;
   overflow: hidden;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-full);
   background: var(--hover);
 }
 .rooms-day-track span {
@@ -115,7 +126,7 @@
 .room-dialog form,
 .room-calendar {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 .room-equipment,
 .room-workspaces {
@@ -151,7 +162,7 @@
   overflow-wrap: anywhere;
 }
 .room-calendar small {
-  color: var(--secondary);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 .room-calendar .room-taken {
@@ -162,6 +173,9 @@
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-block-start: var(--space-3);
+}
+.room-conflicts li > span {
+  font-size: var(--text-md);
 }
 .room-conflicts {
   display: grid;

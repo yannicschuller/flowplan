@@ -535,7 +535,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                   </PageMenu.Item>
                 )}
                 {presentDisplays && (data.page.kind === "document" || data.page.kind === "whiteboard") && !data.locked && !data.encrypted && (
-                  <PageMenu.Item className="dropdown-item" onSelect={() => showOnDisplay({ pageId: data.page.id })}>
+                  <PageMenu.Item className="dropdown-item" onSelect={() => showOnDisplay({ pageId: data.page.id, menu: true })}>
                     <Screencast />
                     {t("Auf Bildschirm zeigen …", "Show on a display …")}
                   </PageMenu.Item>

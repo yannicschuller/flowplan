@@ -66,7 +66,7 @@ import { useHiddenModules } from "@/modules/feature-modules/feature-modules-clie
 
 // "Send to a display" (modules/displays/ui/send-display.tsx) comes from the
 // shell as a slot too: the displays are built on the calls.
-function SendDisplay(props: { view: SessionView; session: CallSession; onClose: () => void }) {
+function SendDisplay(props: { view: SessionView; session: CallSession; anchor: HTMLElement | null; onClose: () => void }) {
   const [Dialog] = useState(() => slot("SendDisplay"));
   return (
     <Suspense fallback={null}>
@@ -580,14 +580,19 @@ function ReactMenu({ view, session }: { view: SessionView; session: CallSession 
 function MoreMenu({ view, session, settings, onSettings, onTools }: { view: SessionView; session: CallSession; settings: boolean; onSettings: () => void; onTools: () => void }) {
   const t = useT();
   const [open, setOpen] = useState(false),
-    [sending, setSending] = useState(false);
+    // The button "An Display senden" opens from, while it is open.
+    [sending, setSending] = useState<HTMLElement | null>(null);
   const button = useRef<HTMLButtonElement | null>(null);
   const menu = useMenuKeys<HTMLDivElement>({ open, close: () => setOpen(false), trigger: button });
-  const stopSending = useCallback(() => setSending(false), []);
+  const stopSending = useCallback(() => setSending(null), []);
   const video = videoAllowed(view.mode);
   const background = (view.blur ? view.effect : view.lastEffect).kind === "image" ? t("Virtueller Hintergrund", "Virtual background") : t("Hintergrund weichzeichnen", "Blur background");
   const pick = (run: () => void) => () => {
     run();
+    setOpen(false);
+  };
+  const send = () => {
+    setSending(button.current);
     setOpen(false);
   };
   return (
@@ -613,7 +618,7 @@ function MoreMenu({ view, session, settings, onSettings, onTools }: { view: Sess
             <Check size={16} className={MENU_CHECK} aria-hidden />
           </button>
           {view.call?.displays && !session.guest && (
-            <button type="button" role="menuitem" className={MENU_ITEM} onClick={pick(() => setSending(true))}>
+            <button type="button" role="menuitem" className={MENU_ITEM} onClick={send}>
               <MonitorPlay size={18} aria-hidden /> <span className={MENU_TEXT}>{t("An Display senden", "Send to a display")}</span>
             </button>
           )}
@@ -622,7 +627,7 @@ function MoreMenu({ view, session, settings, onSettings, onTools }: { view: Sess
           </button>
         </div>
       )}
-      {sending && <SendDisplay view={view} session={session} onClose={stopSending} />}
+      {sending && <SendDisplay view={view} session={session} anchor={sending} onClose={stopSending} />}
     </>
   );
 }

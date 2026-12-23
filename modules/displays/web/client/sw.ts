@@ -2,7 +2,7 @@
 // the television is up before the server, and nobody is there to press
 // "Reload". The page and its files come from the network and from the last
 // copy without it; pictures from the copy first – their address changes with
-// what they show. No other request passes here.
+// what they show. Of the app's files only its typefaces pass here.
 export {};
 // The parts of a worker's own interfaces used here: the page's types know
 // only the window.
@@ -28,7 +28,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== location.origin) return;
   if (url.searchParams.has("live")) return;
   if (url.pathname.startsWith("/api/display/media/")) event.respondWith(media(request));
-  else if (url.pathname === "/display" || url.pathname.startsWith("/display/")) event.respondWith(fresh(request, url));
+  else if (["/display", "/fonts.css"].includes(url.pathname) || /^\/(display|fonts)\//.test(url.pathname)) event.respondWith(fresh(request, url));
 });
 
 async function fresh(request: Request, url: URL): Promise<Response> {

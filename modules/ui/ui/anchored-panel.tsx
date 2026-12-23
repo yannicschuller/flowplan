@@ -1,6 +1,7 @@
 "use client";
 // A panel that hangs under a button, right-aligned with it, with no backdrop:
-// the share panel under "Teilen". It is a dialog without a focus trap: Escape
+// the share panel under "Teilen". At the foot of the window it stands above
+// its button. It is a dialog without a focus trap: Escape
 // and a press anywhere outside close it (not the button it hangs from – that
 // one toggles it – and not menus, lists or dialogs opened from inside),
 // and the focus returns to the button. It follows the button when the
@@ -32,18 +33,25 @@ export function AnchoredPanel({
   children: ReactNode;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<{ top: number; right: number; room: number } | null>(null);
-  // Under the button and as far right as it, within the window.
+  const [place, setPlace] = useState<{ side: "top" | "bottom"; offset: number; right: number; room: number } | null>(null);
+  // Under the button (above it where only there is room) and as far right as
+  // it, within the window.
   useLayoutSync(() => {
     if (!open) return;
     const measure = () => {
       const box = anchor.getBoundingClientRect();
       const safe = safeInsets();
       const top = Math.round(box.bottom + 6);
+      const below = Math.round(window.innerHeight - top - 8 - safe.bottom),
+        above = Math.round(box.top - 6 - 8 - safe.top);
+      const up = below < 240 && above > below;
+      const width = document.documentElement.clientWidth;
+      const free = width - 8 - safe.left - (panel.current?.offsetWidth ?? 0);
       setPlace({
-        top,
-        right: Math.max(8 + safe.right, Math.round(document.documentElement.clientWidth - box.right)),
-        room: Math.max(240, Math.round(window.innerHeight - top - 8 - safe.bottom)),
+        side: up ? "bottom" : "top",
+        offset: up ? Math.round(window.innerHeight - box.top + 6) : top,
+        right: Math.max(8 + safe.right, Math.min(free, Math.round(width - box.right))),
+        room: Math.max(240, up ? above : below),
       });
     };
     measure();
@@ -89,7 +97,8 @@ export function AnchoredPanel({
       aria-label={label}
       tabIndex={-1}
       className={`anchored-panel ${className}`}
-      style={place ? { top: place.top, right: place.right, maxHeight: place.room } : { visibility: "hidden" }}
+      data-side={place?.side}
+      style={place ? { [place.side]: place.offset, right: place.right, maxHeight: place.room } : { visibility: "hidden" }}
     >
       {children}
     </div>,

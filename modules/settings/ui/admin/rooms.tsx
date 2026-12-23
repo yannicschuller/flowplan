@@ -61,14 +61,11 @@ export default function RoomsSection() {
         ]}
         action={<FixLink href={docs("rooms")}>{t("Anleitung", "Guide")}</FixLink>}
       >
-        {t("Mitglieder buchen Räume in Meetings und Kalendereinträgen. Jeder Raum ist zur selben Zeit nur einmal vergeben.", "Members book rooms in meetings and calendar records. Each room is given out only once at a time.")}
-        {" "}
         <a href="#settings/instance/displays">{t("Raum-Displays koppeln", "Pair room displays")}</a>
       </AdminStatus>
       <SettingGroup
         id="list"
         title={t("Räume", "Rooms")}
-        description={t("In dieser Reihenfolge stehen sie bei der Auswahl.", "They are offered in this order.")}
         actions={
           <>
             <SaveState status={saveState} />
@@ -81,19 +78,28 @@ export default function RoomsSection() {
         }
       >
         {n ? (
-          <ul className="ws-list display-grid m-0 p-0 list-none" aria-label={t("Räume", "Rooms")}>
+          <ul className="display-list" aria-label={t("Räume", "Rooms")}>
             {data.rooms.map((r, i) => (
-              <li className="ws-item border-t border-t-border" key={r.id}>
-                <span className="ws-item-icon display-grid place-items-center rounded-fixed-10 bg-surface text-secondary-text" aria-hidden>
+              <li key={r.id}>
+                <span className="setting-row-tile" aria-hidden>
                   <MapPin size={18} />
                 </span>
-                <div className="ws-item-text display-grid gap-fixed-3 min-w-0 text-md-plus">
+                <span className="display-list-text">
                   <strong>{r.name}</strong>
-                  <small>{[seats(t, r.capacity), roomDetails(t, r), r.allWorkspaces ? "" : r.workspaces.length === 1 ? t("1 Arbeitsbereich", "1 workspace") : t(`${r.workspaces.length} Arbeitsbereiche`, `${r.workspaces.length} workspaces`)].filter(Boolean).join(" · ")}</small>
-                  {r.calendar && <small>{calendarLine(t, r.calendar)}</small>}
+                  <small>
+                    {[
+                      seats(t, r.capacity),
+                      roomDetails(t, r),
+                      r.allWorkspaces ? "" : r.workspaces.length === 1 ? t("1 Arbeitsbereich", "1 workspace") : t(`${r.workspaces.length} Arbeitsbereiche`, `${r.workspaces.length} workspaces`),
+                      // What is wrong with it goes first, in a line of its own.
+                      r.calendar && !calendarNote(t, r.calendar) && calendarLine(t, r.calendar),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </small>
                   {r.calendar && calendarNote(t, r.calendar) && <small className="room-taken">{calendarNote(t, r.calendar)}</small>}
-                </div>
-                <div className="ws-item-controls min-w-0">
+                </span>
+                <span className="display-list-side display-tools">
                   <button type="button" className="icon-button" disabled={i === 0} aria-label={t(`${r.name} nach oben`, `Move ${r.name} up`)} onClick={() => move(i, -1)}>
                     <ArrowUp size={16} aria-hidden />
                   </button>
@@ -119,13 +125,13 @@ export default function RoomsSection() {
                   >
                     <Trash size={16} aria-hidden />
                   </button>
-                </div>
+                </span>
               </li>
             ))}
           </ul>
         ) : (
           <EmptyState
-            icon={<MapPin size={32} aria-hidden />}
+            icon={<MapPin size={18} aria-hidden />}
             title={t("Noch keine Räume", "No rooms yet")}
             action={
               <button type="button" className="button primary" onClick={add}>
@@ -167,14 +173,14 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
       await onSave({ ...d, name: d.name.trim(), equipment: [...data.equipment.filter((e) => d.equipment.includes(e)), ...words] });
     });
   return (
-    <Modal open onClose={onClose} title={d.id ? t("Raum bearbeiten", "Edit room") : t("Raum hinzufügen", "Add a room")} className="room-dialog">
+    <Modal open onClose={onClose} title={d.id ? t("Raum bearbeiten", "Edit room") : t("Raum hinzufügen", "Add a room")} className="room-dialog sd-flat">
       <form
         onSubmit={async (e) => {
           e.preventDefault();
           if (valid) await save();
         }}
       >
-        <SettingsGroup title={t("Raum", "Room")}>
+        <SettingsGroup>
           <SettingsRow label={t("Name", "Name")} htmlFor="room-name">
             <input id="room-name" className="input" value={d.name} maxLength={80} required autoFocus onChange={(e) => change({ name: e.target.value })} />
           </SettingsRow>
@@ -187,7 +193,7 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
           <SettingsRow label={t("Stockwerk", "Floor")} htmlFor="room-floor">
             <input id="room-floor" className="input" value={d.floor} maxLength={80} onChange={(e) => change({ floor: e.target.value })} />
           </SettingsRow>
-          <SettingsRow label={t("Zeitzone", "Time zone")} hint={t("Wo der Raum ist: danach endet sein Tag am Display.", "Where the room is: its day on the display ends by it.")}>
+          <SettingsRow label={t("Zeitzone", "Time zone")}>
             <Select value={d.timeZone} aria-label={t("Zeitzone", "Time zone")} onChange={(e) => change({ timeZone: e.target.value })}>
               {[...new Set([d.timeZone, ...timeZones()])].map((z) => (
                 <option key={z} value={z}>
@@ -224,7 +230,7 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
           )}
           <SettingsToggle
             label={t("Einchecken nötig", "Check-in required")}
-            hint={t("Checkt niemand ein, wird der Raum wieder frei. Der Termin bleibt.", "If nobody checks in, the room is released. The event stays.")}
+            hint={t("Checkt niemand ein, wird der Raum wieder frei.", "If nobody checks in, the room is released.")}
             checked={d.checkin}
             onChange={(checkin) => change({ checkin })}
           />
@@ -244,9 +250,6 @@ function RoomDialog({ draft, data, onClose, onSave }: { draft: Draft; data: Data
           </SettingsRow>
         </SettingsGroup>
         <SettingsGroup title={t("QR-Codes am Raum-Display", "QR codes on the room display")} labelled>
-          <SettingsBlock>
-            <small>{t("Zum Beispiel das Gäste-WLAN. Alle im Raum können sie scannen.", "For example the guest Wi-Fi. Everyone in the room can scan them.")}</small>
-          </SettingsBlock>
           <QrCodes codes={d.guestQr} onChange={(guestQr) => change({ guestQr })} min={0} />
         </SettingsGroup>
         <DialogFooter text={<SaveState status={status} />}>

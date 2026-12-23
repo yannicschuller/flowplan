@@ -6,6 +6,7 @@
 import { useState } from "react";
 import type { AdminDisplay } from "@/modules/displays/admin";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
@@ -19,7 +20,11 @@ const ENDPOINT = "/api/displays";
 export default function OwnDisplays() {
   const t = useT();
   const { boot } = useUserSettings();
-  const [asked] = useState(() => !!linkedCode());
+  const [asked, setAsked] = useState(() => !!linkedCode());
+  // A display's code opened while the settings are.
+  useWindowListener("hashchange", () => {
+    if (linkedCode()) setAsked(true);
+  });
   if (boot.instance?.ownDisplays) return <Displays />;
   if (!asked) return null;
   return (
@@ -60,8 +65,8 @@ function Displays() {
         description={
           <>
             {t(
-              "Zeig Dashboards, Kalender und Dokumente auf deinem Fernseher, Apple TV oder Tablet. Öffne dort K-Note und gib den Code ein, den es zeigt.",
-              "Show dashboards, calendars and documents on your TV, Apple TV or tablet. Open K-Note there and enter the code it shows.",
+              "Zeig Dashboards, Kalender und Dokumente auf deinem Fernseher, Apple TV oder Tablet.",
+              "Show dashboards, calendars and documents on your TV, Apple TV or tablet.",
             )}
             {boot.user.isAdmin && (
               <>
@@ -83,6 +88,10 @@ function Displays() {
               pairing.rows({
                 view,
                 anchor: "pair",
+                hint: t(
+                  "Öffne dort K-Note, im Browser eines Fernsehers die Adresse dieser Instanz mit „/display“ am Ende. Oder scanne den QR-Code mit deinem Handy.",
+                  "Open K-Note there, in a TV's browser this instance's address with “/display” at the end. Or scan the QR code with your phone.",
+                ),
                 onPaired: (id) => {
                   showNotice(t("Display gekoppelt. Lege jetzt fest, was es zeigt.", "Display paired. Now choose what it shows."));
                   setOpen(id);
@@ -103,20 +112,7 @@ function Displays() {
                     )}
               </p>
             )}
-            {view.pairing && view.displays.length > 0 && (
-              <p className="setting-note">
-                {t(
-                  "Dokumente und Whiteboards zeigst du dort direkt von der Seite aus: „⋯ → Auf Bildschirm zeigen …“.",
-                  "Show documents and whiteboards there right from the page: “⋯ → Show on a display …”.",
-                )}
-              </p>
-            )}
             {view.displays.length > 0 && <DisplayList view={view} onOpen={setOpen} onRemove={remove} />}
-            {view.pairing && !view.displays.length && (
-              <p className="setting-note">
-                {t("Im Browser eines Fernsehers öffnest du dafür die Adresse dieser Instanz mit „/display“ am Ende.", "In a TV's browser, open this instance's address with “/display” at the end.")}
-              </p>
-            )}
           </>
         )}
       </SettingGroup>

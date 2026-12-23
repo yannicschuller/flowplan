@@ -15,6 +15,9 @@ const BRAND = /#(?:0069c4|62aef0|005bab|90caff|e5f2ff|22394e|3b3fd8|959bff|2c2fb
 // Custom properties that define the default palette (modules/appearance/workspace-theme.ts
 // overrides them) or are palettes of their own.
 const TOKENS = new Set(["--blue", "--blue-light", "--accent-strong", "--focus-ring", "--cell-selection", "--cell-selection-strong", "--primary-hover", "--chart-1", "--auth-panel", "--color-wb-player-focus"]);
+// A page of its own, without app/globals.css: its palette until the workspace's
+// brand arrives (main.ts dress()).
+const PAGE_TOKENS = new Map([["modules/displays/web/client/display.css", new Set(["--accent", "--accent-mark"])]]);
 // Rules that keep Flowplan's colours on purpose.
 const SELECTORS: [RegExp, string][] = [
   [/\.look-swatch-default/, "the swatch for Flowplan's own accent in the settings"],
@@ -50,7 +53,7 @@ function offenders(file: string) {
       for (const m of declaration.matchAll(BRAND)) {
         const before = declaration.slice(0, m.index);
         const property = /^\s*(--[\w-]+)\s*:/.exec(declaration)?.[1];
-        if (property && TOKENS.has(property)) continue;
+        if (property && (TOKENS.has(property) || PAGE_TOKENS.get(file)?.has(property))) continue;
         // A fallback: var(--x, #…) – the colour of Flowplan's own look.
         if (/var\(--[\w-]+,\s*$/.test(before)) continue;
         const selector = stack[stack.length - 1] || "";

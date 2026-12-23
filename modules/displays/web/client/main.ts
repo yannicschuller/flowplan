@@ -544,7 +544,7 @@ function dress(next: State) {
     // Charts and bars: as far towards the text's colour as it takes to stand
     // out from the tile (3:1).
     const dark = root.dataset.theme === "dark";
-    const surface = luminance(dark ? [30, 29, 37] : [255, 255, 255]);
+    const surface = luminance(dark ? [38, 38, 38] : [246, 245, 244]);
     let mark = accent;
     for (let share = 0; share <= 1; share += 0.1) {
       mark = accent.map((c) => Math.round(c + ((dark ? 255 : 0) - c) * share));
@@ -823,6 +823,13 @@ window.addEventListener("resize", () => {
   measure();
   resized = performance.now();
 });
+// The page's typeface arrives after the first picture: what is measured into
+// pages is laid out again, everything else flows by itself.
+let typeface = false;
+if (document.fonts)
+  document.fonts.addEventListener("loadingdone", () => {
+    typeface = true;
+  });
 if (light && light.addListener) light.addListener(() => state && dress(state));
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && paired) read().catch(report);
@@ -833,6 +840,10 @@ function tick() {
   if (resized && clock - resized > 400) {
     resized = 0;
     if (state) standing = null;
+  }
+  if (typeface) {
+    typeface = false;
+    if (state && standing && standing.view.layout) standing = null;
   }
   if (jumped()) {
     stateTag = null;

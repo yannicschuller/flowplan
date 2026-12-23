@@ -112,13 +112,12 @@ test("a display is paired from its QR code, gets content and a message, and is r
   await expect(dialog.getByRole("button", { name: "Ausblenden" })).toBeVisible();
   expect((await state()).message).toMatchObject({ text: "Um 11 Uhr Probealarm", level: "info" });
 
-  // The list names its state, what it shows and whose rights that has.
+  // The list names its state and what it shows, the device who paired it.
+  await expect(dialog.getByRole("tabpanel")).toContainText("Gekoppelt von Dana Display");
   await dialog.getByRole("button", { name: "Schließen" }).first().click();
   const row = page.locator(".display-list li", { hasText: "Empfang" });
   await expect(row).toContainText("Online");
   await expect(row).toContainText("Zeigt: Willkommen im Haus");
-  await expect(row).toContainText("Mit den Leserechten von Dana Display");
-  await expect(row).toContainText("Gekoppelt von Dana Display");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 
   await row.getByRole("button", { name: "Empfang bearbeiten" }).click();

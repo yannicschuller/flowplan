@@ -15,46 +15,65 @@
   --space-2: calc(var(--u) * 1);
   --space-3: calc(var(--u) * 1.8);
   --space-4: calc(var(--u) * 3);
-  --radius: calc(var(--u) * 0.7);
-  --bg: #121117;
-  --surface: #1e1d25;
-  --line: #34323d;
-  --text: #f3f2f7;
-  --muted: #aaa6b5;
-  --accent: #6d72ff;
+  --radius: calc(var(--u) * 0.5);
+  /* K-Note's own colours (app/globals.css), as plain values. */
+  --bg: #202020;
+  --surface: #262626;
+  --line: #383838;
+  --text: #f0efed;
+  --muted: #a39f99;
+  --accent: #0069c4;
   --on-accent: #ffffff;
-  --accent-mark: #8b8fff;
-  --free: #45c07a;
-  --busy: #ff7a6e;
-  --checkin: #f5b83d;
-  --gray: #a3a0ad;
-  --brown: #c99b78;
-  --orange: #f29450;
-  --yellow: #dfb63c;
-  --green: #58bd7d;
-  --blue: #6aa5f8;
-  --purple: #b18cf0;
-  --pink: #ee83b0;
-  --red: #f47f77;
+  --accent-mark: #62aef0;
+  --free: #86cda0;
+  --busy: #ff8f96;
+  --checkin: #e8a35a;
+  --gray: #c3c7d1;
+  --gray-soft: rgba(170, 175, 190, 0.18);
+  --brown: #d8b9a0;
+  --brown-soft: rgba(190, 140, 100, 0.2);
+  --orange: #f0b88a;
+  --orange-soft: rgba(235, 145, 80, 0.18);
+  --yellow: #e8c98a;
+  --yellow-soft: rgba(240, 200, 100, 0.14);
+  --green: #a8d8b9;
+  --green-soft: rgba(90, 170, 120, 0.18);
+  --blue: #b4c6f5;
+  --blue-soft: rgba(110, 140, 240, 0.2);
+  --purple: #cfbdf2;
+  --purple-soft: rgba(160, 120, 230, 0.2);
+  --pink: #f0b5cf;
+  --pink-soft: rgba(230, 110, 165, 0.18);
+  --red: #f3b0b0;
+  --red-soft: rgba(235, 110, 110, 0.18);
 }
 :root[data-theme="light"] {
-  --bg: #fbfaf7;
-  --surface: #ffffff;
-  --line: #dedad0;
-  --text: #1a1920;
-  --muted: #5e5a68;
-  --free: #14773f;
-  --busy: #b3261e;
-  --checkin: #8a5a00;
-  --gray: #65626e;
-  --brown: #84553a;
-  --orange: #b4500f;
-  --yellow: #8a6500;
-  --green: #1f7a42;
-  --blue: #1f66c1;
-  --purple: #7440c4;
-  --pink: #b52d6a;
-  --red: #c0362c;
+  --bg: #ffffff;
+  --surface: #f6f5f4;
+  --line: #e6e6e6;
+  --text: #252522;
+  --muted: #696660;
+  --free: #2f7a4c;
+  --busy: #b42318;
+  --checkin: #9a5410;
+  --gray: #5b606a;
+  --gray-soft: #eff0f3;
+  --brown: #7a553e;
+  --brown-soft: #f4ece7;
+  --orange: #96541f;
+  --orange-soft: #fbeee3;
+  --yellow: #74612c;
+  --yellow-soft: #fbf1dc;
+  --green: #3f6d52;
+  --green-soft: #e8f3ec;
+  --blue: #3f6aa8;
+  --blue-soft: #e9f0fc;
+  --purple: #6b4fa3;
+  --purple-soft: #f1ecfb;
+  --pink: #9c4270;
+  --pink-soft: #fbebf3;
+  --red: #a64f52;
+  --red-soft: #fbecec;
 }
 * {
   box-sizing: border-box;
@@ -71,7 +90,7 @@ body {
 }
 body {
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  font-family: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
   font-size: var(--text-m);
   line-height: 1.35;
   -webkit-user-select: none;
@@ -298,7 +317,7 @@ p {
   background: var(--accent);
   color: var(--on-accent);
   font-size: calc(var(--u) * 9);
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
 }
 /* A recording runs: above everything, also a black screen. */
@@ -308,7 +327,7 @@ p {
   z-index: 4;
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius);
-  background: #1e1d25;
+  background: #262626;
   color: #ffffff;
   font-size: var(--text-s);
 }
@@ -319,7 +338,7 @@ p {
   height: 0.6em;
   margin-right: 0.5em;
   border-radius: 50%;
-  background: #f04438;
+  background: #e5484d;
 }
 .urgent {
   display: flex;
@@ -327,10 +346,10 @@ p {
   justify-content: center;
   margin: calc(var(--space-3) * -1) calc(var(--u) * -3);
   padding: var(--space-4) calc(var(--u) * 6);
-  background: #a3150d;
+  background: #b42318;
   color: #ffffff;
   font-size: var(--text-xxl);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   text-align: center;
   white-space: pre-line;
@@ -348,13 +367,13 @@ button {
   min-height: calc(var(--u) * 5);
   margin: var(--space-1);
   padding: 0 var(--space-3);
-  border: calc(var(--u) * 0.15) solid var(--line);
+  border: calc(var(--u) * 0.1) solid var(--line);
   border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font: inherit;
   font-size: var(--text-m);
-  font-weight: 600;
+  font-weight: 500;
   touch-action: manipulation;
 }
 button.primary {
@@ -363,8 +382,8 @@ button.primary {
   color: var(--on-accent);
 }
 button.danger {
-  border-color: #a3150d;
-  background: #a3150d;
+  border-color: #b42318;
+  background: #b42318;
   color: #ffffff;
 }
 button:disabled {
@@ -398,9 +417,9 @@ button:focus {
   color: var(--muted);
 }
 .code-text {
-  font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
   font-size: calc(var(--u) * 8);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.06em;
   line-height: 1.1;
   white-space: nowrap;
@@ -445,7 +464,7 @@ button:focus {
 .big-clock {
   margin-top: var(--space-3);
   font-size: calc(var(--u) * 14);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
 }
@@ -491,7 +510,7 @@ button:focus {
   align-items: center;
   color: var(--status);
   font-size: calc(var(--u) * 8);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.15;
 }
 /* Never by colour alone: full, half or open. */
@@ -656,7 +675,7 @@ html:not(.portrait) .beside .title {
   margin: calc(var(--u) * -0.9) 0 0 calc(var(--u) * -0.9);
   border: calc(var(--u) * 0.2) solid #ffffff;
   border-radius: 50%;
-  background: #d92d20;
+  background: #c62f33;
   box-shadow: 0 0 calc(var(--u) * 0.6) rgba(0, 0, 0, 0.5);
 }
 
@@ -686,7 +705,7 @@ table tr,
   break-inside: avoid;
 }
 .h {
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
 }
 .h1 {
@@ -702,7 +721,7 @@ table tr,
   break-after: avoid;
 }
 .b {
-  font-weight: 700;
+  font-weight: 600;
 }
 .i {
   font-style: italic;
@@ -712,7 +731,7 @@ table tr,
 }
 .code,
 pre {
-  font-family: ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", monospace;
   font-size: 0.86em;
 }
 .code,
@@ -795,9 +814,8 @@ blockquote {
 .callout {
   display: flex;
   padding: 0.7em 0.9em;
-  border-left: 0.3em solid var(--c, var(--line));
   border-radius: calc(var(--u) * 0.4);
-  background: var(--surface);
+  background: var(--soft, var(--surface));
 }
 .callout .icon {
   flex: none;
@@ -850,30 +868,39 @@ td {
 
 .c-gray {
   --c: var(--gray);
+  --soft: var(--gray-soft);
 }
 .c-brown {
   --c: var(--brown);
+  --soft: var(--brown-soft);
 }
 .c-orange {
   --c: var(--orange);
+  --soft: var(--orange-soft);
 }
 .c-yellow {
   --c: var(--yellow);
+  --soft: var(--yellow-soft);
 }
 .c-green {
   --c: var(--green);
+  --soft: var(--green-soft);
 }
 .c-blue {
   --c: var(--blue);
+  --soft: var(--blue-soft);
 }
 .c-purple {
   --c: var(--purple);
+  --soft: var(--purple-soft);
 }
 .c-pink {
   --c: var(--pink);
+  --soft: var(--pink-soft);
 }
 .c-red {
   --c: var(--red);
+  --soft: var(--red-soft);
 }
 .ink {
   color: var(--c);
@@ -883,8 +910,8 @@ td {
   max-width: 100%;
   padding: 0 0.5em;
   overflow: hidden;
-  border: calc(var(--u) * 0.12) solid var(--c);
-  border-radius: 1em;
+  border-radius: calc(var(--u) * 0.3);
+  background: var(--soft);
   color: var(--c);
   text-overflow: ellipsis;
   vertical-align: bottom;
@@ -967,7 +994,7 @@ td {
 }
 .card .late {
   color: var(--busy);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 /* ---- Calendar ---- */
@@ -993,7 +1020,7 @@ td {
 }
 .day .weekday {
   display: block;
-  font-weight: 700;
+  font-weight: 600;
 }
 .day.today .weekday {
   color: var(--text);
@@ -1099,7 +1126,7 @@ td {
 }
 .headline {
   font-size: calc(var(--u) * 7.5);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.1;
   overflow-wrap: break-word;
 }
@@ -1143,7 +1170,7 @@ td {
 .room-card .name {
   overflow: hidden;
   font-size: var(--text-l);
-  font-weight: 700;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1152,7 +1179,7 @@ td {
   align-items: center;
   margin-top: var(--space-1);
   color: var(--status);
-  font-weight: 700;
+  font-weight: 600;
 }
 .seats,
 .what {
@@ -1173,7 +1200,7 @@ td {
 .code-card .title {
   margin-top: var(--space-2);
   font-size: 1.2em;
-  font-weight: 700;
+  font-weight: 600;
 }
 .code-card .text {
   color: var(--muted);
@@ -1260,7 +1287,7 @@ td {
 .number .value {
   overflow: hidden;
   font-size: calc(var(--u) * 5);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1461,7 +1488,7 @@ td {
   right: 0;
   transform: translateY(-160%);
   font-size: var(--text-s);
-  font-weight: 700;
+  font-weight: 600;
 }
 .line .labels {
   display: flex;
@@ -1511,7 +1538,7 @@ td {
 }
 .legend .value {
   margin-left: 0.6em;
-  font-weight: 700;
+  font-weight: 600;
 }
 .swatch {
   flex: none;
@@ -1588,7 +1615,7 @@ td {
 /* The code fits its column in wide system fonts too (macOS, Apple TV). */
 .share-code {
   font-size: calc(var(--u) * 3);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
   white-space: nowrap;

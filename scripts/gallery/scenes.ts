@@ -1746,7 +1746,7 @@ const pages: Scene[] = [
     id: "call-send-display",
     group: "Dialogs",
     title: "Call – send it to a display",
-    covers: ["modules/displays/ui/send-display.tsx", "modules/calls/ui/call-panel.tsx", "modules/displays/ui/present-remote.css"],
+    covers: ["modules/displays/ui/send-display.tsx", "modules/displays/ui/display-panel.tsx", "modules/calls/ui/call-panel.tsx", "modules/displays/ui/present-remote.css"],
     realTime: true,
     steps: async (page, ctx) => {
       const list = sendList();
@@ -7547,6 +7547,37 @@ const appUnlockScenes: Scene[] = [
       await page.getByRole("group", { name: "Time window 1" }).waitFor();
     },
   },
+  {
+    id: "admin-display-page",
+    group: "Settings",
+    title: "Instance: choosing the page a display shows",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays/item-form.tsx", "modules/settings/ui/displays.css"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      const found = (id: string, title: string, place: string) => ({ id, title, place, views: [{ id: `${id}-week`, name: "Week" }, { id: `${id}-month`, name: "Month" }] });
+      await page.route("**/api/admin/displays", (route) => route.fulfill({ json: { targets: [found("p1", "Team calendar", "Teamspace"), found("p2", "Trade fairs", "Teamspace · Marketing"), found("p3", "Holidays", "Teamspace · HR")] } }));
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Content" }).click();
+      await page.getByRole("button", { name: "Add content" }).first().click();
+      await page.getByLabel("What", { exact: true }).selectOption("calendar");
+      await page.getByRole("radio", { name: /^Trade fairs/ }).check();
+      await page.getByLabel("View", { exact: true }).waitFor();
+    },
+  },
+  {
+    id: "admin-display-actions",
+    group: "Settings",
+    title: "Instance: a display's message, identify, reload and remove",
+    instanceSettings: { displays: true },
+    covers: ["modules/settings/ui/admin/displays/edit.tsx"],
+    steps: async (page, ctx) => {
+      await pairedDisplays(page, ctx);
+      await button(page, "Edit Reception").click();
+      await page.getByRole("tab", { name: "Actions" }).click();
+      await page.getByRole("button", { name: "Identify" }).waitFor();
+    },
+  },
 ];
 
 // Presenting a page on a display (#1479, modules/displays/ui/), with a
@@ -7581,7 +7612,7 @@ const presentScenes: Scene[] = [
     group: "Dialogs",
     title: "Show on a display: choosing it",
     instanceSettings: { displays: true },
-    covers: ["modules/displays/ui/present-dialog.tsx", "modules/displays/ui/present-host.tsx", "modules/ui/ui/show-on-display.ts", "modules/displays/ui/present-remote.css"],
+    covers: ["modules/displays/ui/present-dialog.tsx", "modules/displays/ui/display-panel.tsx", "modules/displays/ui/present-host.tsx", "modules/ui/ui/show-on-display.ts", "modules/displays/ui/present-remote.css"],
     steps: async (page, ctx) => {
       await (await onDisplay(page, ctx)).remove().catch((error) => console.warn("The scene's display was not removed", error));
     },

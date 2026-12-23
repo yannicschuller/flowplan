@@ -2,9 +2,29 @@
    remote with the slide, the next one, notes, pointer and zoom
    (modules/displays/ui/). Computers: slide beside notes; phones: the slide,
    large buttons below it, the notes under them. */
+.anchored-panel.present-dialog {
+  width: min(340px, calc(100vw - 16px));
+  padding: var(--space-3) var(--space-2) var(--space-2);
+}
+/* Every text stands where the rows' icons do. */
+.anchored-panel.present-dialog :is(h2, h3, p) {
+  padding-inline: var(--space-2);
+}
+.present-dialog-title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.present-dialog p {
+  margin: 0;
+  font-size: var(--text-md);
+}
+/* In a dialog or a sheet the rows' hover reaches a little past the text. */
+.modal .present-dialog-list {
+  margin-inline: calc(-1 * var(--space-2));
+}
 .present-dialog-list {
   display: grid;
-  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -14,25 +34,31 @@
   align-items: center;
   gap: var(--space-2);
 }
-.present-dialog-list li > button:first-child {
+.present-dialog-list li > button:first-child,
+.present-dialog-list .send-display-sent {
   display: flex;
   flex: 1;
   align-items: center;
   justify-content: flex-start;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--surface);
+  padding: 6px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
   color: var(--text);
   text-align: start;
+}
+.present-dialog-list li > button:first-child {
   cursor: pointer;
 }
-.present-dialog-list li > button:first-child:hover:not(:disabled) {
-  background: var(--hover);
+@media (hover: hover) {
+  .present-dialog-list li > button:first-child:hover:not(:disabled) {
+    background: var(--hover);
+  }
 }
-.present-dialog-list li > button:first-child > svg {
+.present-dialog-list li > button:first-child > svg,
+.send-display-sent > svg {
   flex: none;
   color: var(--secondary);
 }
@@ -42,41 +68,39 @@
   overflow-wrap: anywhere;
 }
 .present-dialog-list strong {
-  font-weight: 550;
+  font-size: var(--text-md);
+  font-weight: 500;
 }
 .present-dialog-list small {
-  color: var(--secondary);
+  color: var(--muted);
   font-size: var(--text-sm);
 }
 .present-dialog-list small:empty {
   display: none;
 }
-.present-dialog-note {
-  margin: var(--space-3) 0 0;
+.present-dialog .present-dialog-note {
+  margin-top: var(--space-2);
   font-size: var(--text-sm);
 }
 /* "Send to a display" from a call (#1518): the same rows, in sections. */
 .send-display [role="alert"] + section,
 .send-display section + section,
 .send-display section + p {
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
 }
 .send-display h3 {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
+  color: var(--muted);
   font-size: var(--text-sm);
-}
-.present-dialog-list .send-display-sent {
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.send-display-sent > svg {
-  flex: none;
-  color: var(--secondary);
+  font-weight: 500;
 }
 .send-display-sent > span {
   flex: 1;
+}
+@media (hover: none) {
+  .present-dialog-list li > button:first-child {
+    min-height: var(--control-touch);
+  }
 }
 .present-remote-overlay {
   position: fixed;
@@ -90,14 +114,15 @@
   grid-template-areas:
     "header header"
     "offline offline"
-    "current next"
-    "tools notes"
-    "hint notes";
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-  gap: var(--space-3);
+    "current side"
+    "tools side"
+    "hint side"
+    ". side";
+  grid-template-columns: minmax(0, 7fr) minmax(0, 3fr);
+  grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+  gap: var(--space-3) var(--space-6);
   height: 100dvh;
-  padding: calc(var(--space-4) + var(--safe-top, 0px)) var(--space-4) calc(var(--space-4) + var(--safe-bottom, 0px));
+  padding: calc(var(--space-3) + var(--safe-top, 0px)) var(--space-6) calc(var(--space-4) + var(--safe-bottom, 0px));
   background: var(--bg);
   color: var(--text);
 }
@@ -124,7 +149,8 @@
   min-width: 0;
   margin: 0;
   overflow: hidden;
-  font-size: var(--text-xl);
+  font-size: var(--text-lg);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -137,63 +163,62 @@
 }
 .present-remote-where,
 .present-remote-hint {
-  color: var(--secondary);
+  color: var(--muted);
+  font-size: var(--text-md);
 }
 .present-remote-offline {
   grid-area: offline;
   margin: 0;
   color: var(--danger);
 }
-.present-remote-current,
-.present-remote-next,
-.present-remote-notes {
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
 .present-remote-current {
   grid-area: current;
   display: grid;
+  min-height: 0;
   place-items: center;
 }
-.present-remote-next {
-  grid-area: next;
+/* What comes next and the notes: beside the slide, without boxes. */
+.present-remote-side {
+  grid-area: side;
   display: flex;
   flex-direction: column;
+  gap: var(--space-5);
+  min-height: 0;
+}
+.present-remote-next {
+  flex: none;
 }
 .present-remote-notes {
-  grid-area: notes;
-  max-height: 42vh;
-  min-height: 24vh;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
-.present-remote-next h2,
-.present-remote-notes h2 {
-  margin: 0;
-  padding: var(--space-2) var(--space-3) 0;
-  color: var(--secondary);
-  font-size: var(--text-sm);
-  font-weight: 600;
+.present-remote-notes .presenter-notes-text {
+  padding-inline: 0;
 }
-.present-remote-next > p,
-.present-remote-notes > p {
+.present-remote-side h2 {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+.present-remote-side p.muted {
   margin: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
+  font-size: var(--text-md);
 }
 /* The shape of a television, as large as its box. */
 .present-remote-stage {
   position: relative;
   display: grid;
   place-items: center;
-  width: min(100%, calc((100dvh - 210px) * 16 / 9));
-  max-height: 100%;
+  width: min(100%, calc((100dvh - 190px) * 16 / 9));
   aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
 }
 .present-remote-next .present-remote-stage {
-  width: min(100%, calc((58vh - 110px) * 16 / 9));
-  margin: auto;
+  width: min(100%, calc(36vh * 16 / 9));
 }
 .present-remote-area {
   position: relative;
@@ -252,8 +277,8 @@
 }
 .present-remote-tools .button {
   justify-content: center;
-  min-width: 132px;
-  min-height: 48px;
+  min-width: 120px;
+  min-height: 40px;
 }
 .present-remote-hint {
   grid-area: hint;
@@ -282,6 +307,13 @@ body:has(.modal.present-remote-code) .modal-overlay {
     height: auto;
     min-height: 100dvh;
   }
+  .present-remote {
+    gap: var(--space-3);
+    padding-inline: var(--space-4);
+  }
+  .present-remote-side {
+    display: contents;
+  }
   .present-remote-stage {
     width: 100%;
   }
@@ -291,8 +323,7 @@ body:has(.modal.present-remote-code) .modal-overlay {
     display: none;
   }
   .present-remote-notes {
-    max-height: none;
-    min-height: 0;
+    grid-area: notes;
   }
   /* Back and next, large enough to hit without looking. */
   .present-remote-tools {

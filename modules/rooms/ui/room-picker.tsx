@@ -56,11 +56,11 @@ export function RoomPicker({
   // What of the event shows in the room: the organizer's choice, off at first.
   const shown = ({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) => (
     <label className="room-show">
-      <input type="checkbox" checked={checked} disabled={disabled || (!mayShow && !checked)} onChange={(e) => onChange(e.target.checked)} />
       <span>
         {label}
         <small>{mayShow ? hint : t("Einschalten kann das nur, wer den Termin organisiert.", "Only the event's organizer can switch this on.")}</small>
       </span>
+      <input className="sd-switch" type="checkbox" checked={checked} disabled={disabled || (!mayShow && !checked)} onChange={(e) => onChange(e.target.checked)} />
     </label>
   );
   return (
@@ -96,11 +96,11 @@ export function RoomPicker({
                   `Der externe Kalender dieses Raums antwortet seit ${formatMoment(chosen.external.staleSince, LOCALE_TAG, zone)} nicht. Neue Belegungen von dort fehlen vielleicht.`,
                   `This room's external calendar hasn't answered since ${formatMoment(chosen.external.staleSince, LOCALE_TAG, zone)}. New bookings from there may be missing.`,
                 )
-              : t("Dieser Raum hat auch einen externen Kalender. Wird er dort zur selben Zeit vergeben, verliert dein Termin den Raum und du bekommst eine Nachricht.", "This room also has an external calendar. If it is given out there for the same time, your event loses the room and you get a notification.")}
+              : t("Wird der Raum im externen Kalender zur selben Zeit vergeben, verliert dein Termin ihn und du bekommst eine Nachricht.", "If the room is given out in its external calendar for the same time, your event loses it and you get a notification.")}
           </p>
         )}
         {chosen?.checkinMin && (
-          <p>{t(`Wer nicht innerhalb von ${chosen.checkinMin} Minuten nach Beginn eincheckt, verliert den Raum.`, `Without a check-in within ${chosen.checkinMin} minutes after the start, the room is released.`)}</p>
+          <p>{t(`Ohne Check-in in den ersten ${chosen.checkinMin} Minuten wird der Raum frei.`, `Without a check-in in the first ${chosen.checkinMin} minutes, the room is released.`)}</p>
         )}
       </div>
       {value && (
@@ -113,7 +113,7 @@ export function RoomPicker({
           })}
           {shown({
             label: t("Notizen im Raum zeigen", "Show the notes in the room"),
-            hint: t("Agenda, Notizen, Aufgaben und Entscheidungen stehen live am Raum-Display, das Transkript nie.", "Agenda, notes, tasks and decisions show live on the room display, never the transcript."),
+            hint: t("Live am Raum-Display, das Transkript nie.", "Live on the room display, never the transcript."),
             checked: value.notes,
             onChange: (notes) => onChange({ ...value, notes }),
           })}

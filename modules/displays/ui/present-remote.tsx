@@ -330,20 +330,22 @@ export function PresentRemote({ id, onClose }: { id: string; onClose: () => void
         <Cursor size={14} aria-hidden="true" />
         {t("Zeiger: mit der Maus oder dem Finger über die Folie fahren.", "Pointer: move the mouse or a finger over the slide.")}
       </p>
-      <section className="present-remote-next" aria-label={t("Nächste Folie", "Next slide")}>
-        <h2>{t("Als Nächstes", "Up next")}</h2>
-        {next ? <SlideStage slide={next} /> : <p className="muted">{index >= info.count - 1 ? t("Ende der Präsentation", "End of the presentation") : t("Lädt …", "Loading …")}</p>}
-      </section>
-      <section className="present-remote-notes" aria-label={t("Notizen", "Notes")}>
-        <h2>{t("Notizen", "Notes")}</h2>
-        {slide?.notes.length ? (
-          <div className="document-editor presenter-notes-text">
-            <Blocks blocks={slide.notes} />
-          </div>
-        ) : (
-          <p className="muted">{t("Keine Notizen für diese Folie. Auf dem Bildschirm sind Notizen nie zu sehen.", "No notes for this slide. Notes never show on the display.")}</p>
-        )}
-      </section>
+      <div className="present-remote-side">
+        <section className="present-remote-next" aria-label={t("Nächste Folie", "Next slide")}>
+          <h2>{t("Als Nächstes", "Up next")}</h2>
+          {next ? <SlideStage slide={next} /> : <p className="muted">{index >= info.count - 1 ? t("Ende der Präsentation", "End of the presentation") : t("Lädt …", "Loading …")}</p>}
+        </section>
+        <section className="present-remote-notes" aria-label={t("Notizen", "Notes")}>
+          <h2>{t("Notizen", "Notes")}</h2>
+          {slide?.notes.length ? (
+            <div className="document-editor presenter-notes-text">
+              <Blocks blocks={slide.notes} />
+            </div>
+          ) : (
+            <p className="muted">{t("Keine Notizen für diese Folie. Auf dem Bildschirm sind Notizen nie zu sehen.", "No notes for this slide. Notes never show on the display.")}</p>
+          )}
+        </section>
+      </div>
       {phone && <PhoneCode id={id} onClose={() => setPhone(false)} />}
     </main>
   );

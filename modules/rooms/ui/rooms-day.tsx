@@ -48,19 +48,19 @@ export function RoomsDay({ workspaceId, onClose }: { workspaceId: string; onClos
   return (
     <Modal open onClose={onClose} title={t("Räume", "Rooms")} wide className="rooms-day">
       <div className="rooms-day-bar">
-        <button type="button" className="icon-button" aria-label={t("Vorheriger Tag", "Previous day")} onClick={() => setDay(addDays(day, -1))}>
-          <CaretLeft size={16} aria-hidden />
-        </button>
+        <strong>{formatDay(start, LOCALE_TAG)}</strong>
         <input className="input" type="date" value={day} aria-label={t("Tag", "Day")} onChange={(e) => e.target.value && setDay(e.target.value)} />
-        <button type="button" className="icon-button" aria-label={t("Nächster Tag", "Next day")} onClick={() => setDay(addDays(day, 1))}>
-          <CaretRight size={16} aria-hidden />
-        </button>
-        {day !== today && (
-          <button type="button" className="button compact" onClick={() => setDay(today)}>
+        <span className="rooms-day-steps">
+          <button type="button" className="icon-button" aria-label={t("Vorheriger Tag", "Previous day")} onClick={() => setDay(addDays(day, -1))}>
+            <CaretLeft size={16} aria-hidden />
+          </button>
+          <button type="button" className="text-button" disabled={day === today} onClick={() => setDay(today)}>
             {t("Heute", "Today")}
           </button>
-        )}
-        <strong>{formatDay(start, LOCALE_TAG)}</strong>
+          <button type="button" className="icon-button" aria-label={t("Nächster Tag", "Next day")} onClick={() => setDay(addDays(day, 1))}>
+            <CaretRight size={16} aria-hidden />
+          </button>
+        </span>
       </div>
       {!rooms ? (
         <ListSkeleton rows={3} />

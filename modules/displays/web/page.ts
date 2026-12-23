@@ -1,7 +1,7 @@
 // The display in a browser (#1474, docs/specs/displays.md): /display, for
 // smart TVs, Fire TV, a Raspberry Pi or a tablet next to a door. A page of
 // its own beside the app – no app shell, no React, none of its styles and
-// scripts: old television browsers (Chrome 68) could not run them, and it
+// scripts, only its typefaces (public/fonts.css): old television browsers (Chrome 68) could not run them, and it
 // stays open for weeks. Its script and styles are built from client/ by
 // scripts/display-page.mjs into public/display (npm run regen).
 //
@@ -19,6 +19,7 @@ export const displayPolicy = (media: string[] = []) =>
     "script-src 'self'",
     "style-src 'self'",
     "img-src 'self'",
+    "font-src 'self'",
     `connect-src ${["'self'", ...media].join(" ")}`,
     "worker-src 'self'",
     "manifest-src 'self'",
@@ -44,6 +45,7 @@ export function displayPage(locale: Locale, name: string, version: string) {
 <title>${text(name)}</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="manifest" href="/display/manifest.webmanifest">
+<link rel="stylesheet" href="/fonts.css">
 <link rel="stylesheet" href="/display/display.css?v=${DISPLAY_ASSETS.css}">
 </head>
 <body>

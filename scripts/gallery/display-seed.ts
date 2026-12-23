@@ -119,7 +119,7 @@ export function state(more: Partial<State> = {}, items: DisplayItemType[] = []):
     lang: "en",
     hour12: false,
     display: { id: "display", name: "Meeting room Alster", kind: "room" },
-    brand: { name: "Example Ltd", accent: "#4146E6", logoUrl: null },
+    brand: { name: "Example Ltd", accent: "#0069c4", logoUrl: null },
     appearance: "dark",
     power: { on: true, until: null },
     message: null,

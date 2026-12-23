@@ -3,7 +3,7 @@
 // member paired themselves (../../user/displays.tsx, #1516) share: loading
 // and changing them, pairing with the code a screen shows (also from its QR
 // code), and the list. `view.own` tells the two apart.
-import { useCallback, useId, useState } from "react";
+import { useCallback, useId, useState, type ReactNode } from "react";
 import { Monitor } from "@phosphor-icons/react";
 import type { AdminDisplay, AdminDisplays } from "@/modules/displays/admin";
 import type { PendingDisplay } from "@/modules/displays/pairing";
@@ -69,7 +69,7 @@ function useStatusText() {
 }
 
 // The paired displays. In one's own list (#1516) without the kind; the
-// administration's names whose each one is. `onRemove`: for those that only
+// administration's names the kind of each. `onRemove`: for those that only
 // can go (switched off, a workspace the person has left).
 export function DisplayList({ view, onOpen, onRemove }: { view: AdminDisplays; onOpen: (id: string) => void; onRemove?: (display: AdminDisplay) => void }) {
   return (
@@ -95,27 +95,25 @@ function DisplayRow({ display: d, own, onOpen, onRemove }: { display: AdminDispl
       : d.items.length
         ? t(`Playlist: ${d.items.map((i) => itemName(i, names, t)).join(", ")}`, `Playlist: ${d.items.map((i) => itemName(i, names, t)).join(", ")}`)
         : t("Noch keine Inhalte", "No content yet");
-  const sharers = [...new Map(d.items.filter((i) => i.sharedBy && !(own && i.mine)).map((i) => [i.sharedBy!.id, i.sharedBy!.name])).values()];
+  // Whose read rights its content has; one's own go without saying.
+  const sharers = [...new Map(d.items.filter((i) => i.sharedBy && !i.mine).map((i) => [i.sharedBy!.id, i.sharedBy!.name])).values()];
   const lost = d.items.filter((i) => i.unavailable).length;
+  const place = [own ? "" : kindNames(t)[d.kind], d.room?.name, own && d.workspace && !d.workspace.member ? t("Arbeitsbereich ohne Zugriff", "Workspace without access") : d.workspace?.name];
   return (
     <li>
-      <Monitor size={20} aria-hidden />
+      <span className="setting-row-tile" aria-hidden>
+        <Monitor size={18} />
+      </span>
       <span className="display-list-text">
-        <strong>{d.name}</strong>
+        <span className="display-list-name">
+          <strong>{d.name}</strong>
+          <small>{place.filter(Boolean).join(" · ")}</small>
+        </span>
         <small>
-          {[
-            own ? "" : kindNames(t)[d.kind],
-            d.room?.name,
-            own && d.workspace && !d.workspace.member ? t("Arbeitsbereich ohne Zugriff", "Workspace without access") : d.workspace?.name,
-            d.model || platformNames(t)[d.platform],
-          ]
+          {[d.status === "offline" && seen ? t(`Zuletzt gesehen: ${seen}`, `Last seen: ${seen}`) : shows, sharers.length > 0 && t(`Mit den Leserechten von ${sharers.join(", ")}`, `With the read rights of ${sharers.join(", ")}`)]
             .filter(Boolean)
             .join(" · ")}
         </small>
-        {!own && d.owner?.name && <small>{t(`Gekoppelt von ${d.owner.name}`, `Paired by ${d.owner.name}`)}</small>}
-        <small>{shows}</small>
-        {sharers.length > 0 && <small>{t(`Mit den Leserechten von ${sharers.join(", ")}`, `With the read rights of ${sharers.join(", ")}`)}</small>}
-        {d.status === "offline" && seen && <small>{t(`Zuletzt gesehen: ${seen}`, `Last seen: ${seen}`)}</small>}
       </span>
       <span className="display-list-side">
         {lost > 0 && <StatusBadge tone="warn">{lost === 1 ? t("1 Inhalt nicht verfügbar", "1 item unavailable") : t(`${lost} Inhalte nicht verfügbar`, `${lost} items unavailable`)}</StatusBadge>}
@@ -157,7 +155,7 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
     // The used code leaves the address.
     if (linkedCode()) history.replaceState(history.state, "", `${location.pathname}${location.search}${settingsHash(home)}`);
   };
-  const rows = ({ view, anchor, onPaired }: { view: AdminDisplays; anchor?: string; onPaired: (id: string) => void }) =>
+  const rows = ({ view, anchor, hint, onPaired }: { view: AdminDisplays; anchor?: string; hint: ReactNode; onPaired: (id: string) => void }) =>
     !device ? (
       <form
         id={anchor}
@@ -169,7 +167,7 @@ export function usePairing({ endpoint, post, home }: Pick<DisplaysData, "post"> 
       >
         <div className="setting-text display-grid min-w-[0]">
           <label htmlFor={fieldId}>{t("Code auf dem Display", "Code on the display")}</label>
-          <small>{t("Oder scanne den QR-Code auf dem Display mit deinem Handy.", "Or scan the QR code on the display with your phone.")}</small>
+          <small>{hint}</small>
         </div>
         <div className="setting-control min-w-[0]">
           <input
@@ -270,9 +268,7 @@ function PairForm({
       <SettingRow
         id={`${id}-workspace`}
         label={t("Arbeitsbereich", "Workspace")}
-        description={
-          view.own ? t("Aus ihm kommen die Inhalte.", "Its content is what the display can show.") : t("Aus ihm kommen Räume und Inhalte.", "Its rooms and content are the ones to choose from.")
-        }
+        description={view.own ? undefined : t("Aus ihm kommen Räume und Inhalte.", "Its rooms and content are the ones to choose from.")}
       >
         <Select
           id={`${id}-workspace`}

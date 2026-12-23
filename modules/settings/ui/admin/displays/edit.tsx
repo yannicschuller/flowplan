@@ -17,7 +17,7 @@ import { Segmented, SettingsBlock, SettingsDialog, SettingsFooter, SettingsGroup
 import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { showNotice } from "@/modules/ui/ui/ui";
 import { ItemForm, type ItemDraft } from "./item-form";
-import { itemName, kindNames, roomOpenTo, typeNames } from "./names";
+import { itemName, kindNames, platformNames, roomOpenTo, typeNames } from "./names";
 import { KINDS, type DisplaysData } from "./shared";
 
 type Post = DisplaysData["post"];
@@ -59,6 +59,7 @@ export function DisplayEditor({ display, view, endpoint, post, onClose }: { disp
     });
   return (
     <SettingsDialog
+      className="sd-flat"
       title={display.name}
       subtitle={[view.own ? "" : kindNames(t)[display.kind], display.workspace?.name].filter(Boolean).join(" · ")}
       onClose={onClose}
@@ -97,7 +98,7 @@ export function DisplayEditor({ display, view, endpoint, post, onClose }: { disp
       {tab === "general" && <GeneralTab value={shownGeneral} onChange={(patch) => setGeneral({ ...shownGeneral, ...patch })} display={display} view={view} />}
       {tab === "content" && <ContentTab value={shownContent} onChange={(patch) => setContent({ ...shownContent, ...patch })} display={display} view={view} endpoint={endpoint} />}
       {tab === "times" && <TimesTab value={shownContent} zone={shownGeneral.zone} onChange={(patch) => setContent({ ...shownContent, ...patch })} />}
-      {tab === "actions" && <ActionsTab display={display} post={post} onClose={onClose} />}
+      {tab === "actions" && <ActionsTab display={display} view={view} post={post} onClose={onClose} />}
     </SettingsDialog>
   );
 }
@@ -107,11 +108,12 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
   const id = useId();
   const kinds = kindNames(t);
   const rooms = view.rooms.filter((r) => roomOpenTo(r, display.workspace?.id));
+  const noMediaServer = t("Dafür braucht die Instanz einen Medienserver (LiveKit).", "The instance needs a media server (LiveKit) for this.");
   const zones = useMemo(() => [...new Set([value.zone, "UTC", ...Intl.supportedValuesOf("timeZone")])], [value.zone]);
   return (
     <SettingsSection title={t("Allgemein", "General")}>
       <SettingsGroup>
-        <SettingsRow label={t("Name", "Name")} htmlFor={`${id}-name`} hint={t("Steht auf dem Display, solange es nichts anderes zeigt.", "Shown on the display while it shows nothing else.")}>
+        <SettingsRow label={t("Name", "Name")} htmlFor={`${id}-name`}>
           <input id={`${id}-name`} maxLength={80} value={value.name} onChange={(e) => onChange({ name: e.target.value })} />
         </SettingsRow>
         {!view.own && (
@@ -126,7 +128,7 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
           </SettingsRow>
         )}
         {(rooms.length > 0 || value.roomId) && (
-          <SettingsRow label={t("Raum", "Room")} htmlFor={`${id}-room`} hint={t("Buchungen, Check-in und Raumansicht.", "Bookings, check-in and the room view.")}>
+          <SettingsRow label={t("Raum", "Room")} htmlFor={`${id}-room`}>
             <Select id={`${id}-room`} value={value.roomId} onChange={(e) => onChange({ roomId: e.target.value })}>
               <option value="">{t("Kein Raum", "No room")}</option>
               {rooms.map((r) => (
@@ -138,44 +140,38 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
           </SettingsRow>
         )}
       </SettingsGroup>
-      {value.kind === "room" && (
-        <SettingsGroup title={t("Bildschirm teilen", "Share screen")}>
-          <SettingsToggle
-            label={t("Laptops dürfen auf dieses Display teilen", "Laptops may share to this display")}
-            hint={
-              view.mediaServer
-                ? t("Wer im Raum den Code auf dem Display eingibt, teilt seinen Bildschirm, auch ohne Konto. Der Code gilt einmal und höchstens 15 Minuten.", "Whoever enters the code on the display shares their screen, also without an account. The code works once and for 15 minutes at most.")
-                : t("Dafür braucht die Instanz einen Medienserver (LiveKit).", "The instance needs a media server (LiveKit) for this.")
-            }
-            checked={value.screenShare}
-            disabled={!view.mediaServer && !value.screenShare}
-            onChange={(screenShare) => onChange({ screenShare })}
-          />
-        </SettingsGroup>
-      )}
-      {value.kind === "room" && !view.own && (
-        <SettingsGroup title={t("Anrufe", "Calls")}>
-          <SettingsToggle
-            label={t("Anrufe dürfen an dieses Display gesendet werden", "Calls may be sent to this display")}
-            hint={
-              view.mediaServer
-                ? t("Wer in einem Anruf ist und den Raum buchen darf, holt ihn mit einem Klick dazu, wenn er frei ist. Mikrofon und Kamera schaltet nur jemand im Raum ein.", "Whoever is in a call and may book the room brings it in with one click when it is free. Only somebody in the room switches the microphone and the camera on.")
-                : t("Dafür braucht die Instanz einen Medienserver (LiveKit).", "The instance needs a media server (LiveKit) for this.")
-            }
-            checked={value.receiveCalls}
-            disabled={!view.mediaServer}
-            onChange={(receiveCalls) => onChange({ receiveCalls })}
-          />
-        </SettingsGroup>
-      )}
-      {!view.own && (
-        <SettingsGroup title={t("Präsentieren", "Presenting")}>
-          <SettingsToggle
-            label={t("Zum Präsentieren freigeben", "Open for presenting")}
-            hint={t("Mitglieder des Arbeitsbereichs dürfen ihre Dokumente und Whiteboards hier zeigen, mit ihren eigenen Rechten. Gäste nicht.", "Members of the workspace may show their documents and whiteboards here, with their own rights. Guests may not.")}
-            checked={value.present}
-            onChange={(present) => onChange({ present })}
-          />
+      {(value.kind === "room" || !view.own) && (
+        <SettingsGroup title={t("Freigaben", "Sharing")}>
+          {!view.own && (
+            <SettingsToggle
+              label={t("Zum Präsentieren freigeben", "Open for presenting")}
+              hint={t("Mitglieder zeigen hier Dokumente und Whiteboards mit ihren eigenen Rechten, Gäste nicht.", "Members show documents and whiteboards here with their own rights, guests don't.")}
+              checked={value.present}
+              onChange={(present) => onChange({ present })}
+            />
+          )}
+          {value.kind === "room" && (
+            <SettingsToggle
+              label={t("Laptops dürfen auf dieses Display teilen", "Laptops may share to this display")}
+              hint={view.mediaServer ? t("Mit dem Code, den das Display zeigt, auch ohne Konto.", "With the code the display shows, also without an account.") : noMediaServer}
+              checked={value.screenShare}
+              disabled={!view.mediaServer && !value.screenShare}
+              onChange={(screenShare) => onChange({ screenShare })}
+            />
+          )}
+          {value.kind === "room" && !view.own && (
+            <SettingsToggle
+              label={t("Anrufe dürfen an dieses Display gesendet werden", "Calls may be sent to this display")}
+              hint={
+                view.mediaServer
+                  ? t("Von allen, die den Raum buchen dürfen. Mikrofon und Kamera schaltet nur jemand im Raum ein.", "By everyone who may book the room. Only somebody in the room switches the microphone and the camera on.")
+                  : noMediaServer
+              }
+              checked={value.receiveCalls}
+              disabled={!view.mediaServer}
+              onChange={(receiveCalls) => onChange({ receiveCalls })}
+            />
+          )}
         </SettingsGroup>
       )}
       <SettingsGroup title={t("Darstellung", "Appearance")}>
@@ -202,7 +198,7 @@ function GeneralTab({ value, onChange, display, view }: { value: General; onChan
             ))}
           </Select>
         </SettingsRow>
-        <SettingsRow label={t("Zeitzone", "Time zone")} htmlFor={`${id}-zone`} hint={t("Für Uhrzeiten und den Zeitplan.", "For times and the schedule.")}>
+        <SettingsRow label={t("Zeitzone", "Time zone")} htmlFor={`${id}-zone`}>
           <Select id={`${id}-zone`} value={value.zone} onChange={(e) => onChange({ zone: e.target.value })}>
             {zones.map((z) => (
               <option key={z} value={z}>
@@ -255,8 +251,8 @@ function ContentTab({ value, onChange, display, view, endpoint }: { endpoint: st
     <SettingsSection
       title={t("Inhalte", "Content")}
       hint={t(
-        "Du gibst Inhalte mit deinen Leserechten frei: Verlierst du den Zugriff, verschwinden sie vom Display. Verschlüsselte und geschützte Seiten lassen sich nicht zeigen.",
-        "You share content with your own read rights: if you lose access, it disappears from the display. Encrypted and protected pages can't be shown.",
+        "Du gibst Inhalte mit deinen Leserechten frei: Verlierst du den Zugriff, verschwinden sie vom Display.",
+        "You share content with your own read rights: if you lose access, it disappears from the display.",
       )}
     >
       {display.workspace && !display.workspace.member && (
@@ -281,11 +277,11 @@ function ContentTab({ value, onChange, display, view, endpoint }: { endpoint: st
                   </span>
                   {item.unavailable && !item.assign && <StatusBadge tone="warn">{t("Nicht verfügbar", "Unavailable")}</StatusBadge>}
                   {!item.mine && item.title !== null && display.workspace?.member && (
-                    <button type="button" className="button compact display-add" aria-pressed={!!item.assign} onClick={() => put(item, { assign: !item.assign })}>
+                    <button type="button" className="button compact" aria-pressed={!!item.assign} onClick={() => put(item, { assign: !item.assign })}>
                       {t("Mit meinen Rechten zeigen", "Show with my rights")}
                     </button>
                   )}
-                  <span className="display-item-tools">
+                  <span className="display-item-tools display-tools">
                     <span className="number-field inline-flex items-center [background:var(--bg)] overflow-hidden">
                       <input
                         type="number"
@@ -318,7 +314,7 @@ function ContentTab({ value, onChange, display, view, endpoint }: { endpoint: st
             })}
             <SettingsBlock>
               {!items.length && <small>{playlist.id ? t("Leer: Dann läuft die andere Playlist.", "Empty: the other playlist runs instead.") : t("Noch keine Inhalte.", "No content yet.")}</small>}
-              <button type="button" className="button compact display-add" disabled={!display.workspace?.member} onClick={() => setEditing({ slot: playlist.id, item: null })}>
+              <button type="button" className="text-button display-add" disabled={!display.workspace?.member} onClick={() => setEditing({ slot: playlist.id, item: null })}>
                 <Plus size={16} aria-hidden />
                 {t("Inhalt hinzufügen", "Add content")}
               </button>
@@ -391,23 +387,23 @@ function TimesTab({ value, zone, onChange }: { value: Content; zone: string; onC
       <SettingsGroup title={t("Eingeschaltet", "Switched on")}>
         <SettingsToggle
           label={t("Immer an", "Always on")}
-          hint={t("Sonst wird der Bildschirm außerhalb der Zeiten schwarz. Den Fernseher selbst schaltet K-Note nicht aus.", "Otherwise the screen goes black outside these times. K-Note doesn't switch the TV itself off.")}
+          hint={t("Sonst wird der Bildschirm außerhalb der Zeiten schwarz.", "Otherwise the screen goes black outside these times.")}
           checked={!power.length}
           onChange={(always) => setPower(always ? [] : [window])}
         />
         {power.map((w, i) => (
-          <SettingsBlock key={i}>
+          <SettingsBlock key={i} className="display-times">
             <WindowFields value={w} label={t(`Zeitfenster ${i + 1}`, `Time window ${i + 1}`)} onChange={(patch) => setPower(power.map((x, j) => (j === i ? { ...x, ...patch } : x)))} />
             {power.length > 1 && (
-              <button type="button" className="text-button display-add" onClick={() => setPower(power.filter((_, j) => j !== i))}>
-                {t("Zeitfenster entfernen", "Remove time window")}
+              <button type="button" className="icon-button" aria-label={t("Zeitfenster entfernen", "Remove time window")} title={t("Zeitfenster entfernen", "Remove time window")} onClick={() => setPower(power.filter((_, j) => j !== i))}>
+                <Trash size={16} aria-hidden />
               </button>
             )}
           </SettingsBlock>
         ))}
         {power.length > 0 && power.length < 14 && (
           <SettingsBlock>
-            <button type="button" className="button compact display-add" onClick={() => setPower([...power, { ...window, days: [6, 7] }])}>
+            <button type="button" className="text-button display-add" onClick={() => setPower([...power, { ...window, days: [6, 7] }])}>
               <Plus size={16} aria-hidden />
               {t("Zeitfenster hinzufügen", "Add time window")}
             </button>
@@ -416,18 +412,18 @@ function TimesTab({ value, zone, onChange }: { value: Content; zone: string; onC
       </SettingsGroup>
       <SettingsGroup title={t("Playlists nach Tageszeit", "Playlists by time of day")}>
         {slots.map((slot, i) => (
-          <SettingsBlock key={slot.id}>
+          <SettingsBlock key={slot.id} className="display-times">
             <input aria-label={t("Name der Playlist", "Playlist name")} id={`${id}-${slot.id}`} maxLength={60} value={slot.name} onChange={(e) => setSlots(slots.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
             <WindowFields value={slot} label={slot.name} onChange={(patch) => setSlots(slots.map((x, j) => (j === i ? { ...x, ...patch } : x)))} />
-            <button type="button" className="text-button display-add" onClick={() => setSlots(slots.filter((_, j) => j !== i))}>
-              {t("Playlist entfernen", "Remove playlist")}
+            <button type="button" className="icon-button" aria-label={t("Playlist entfernen", "Remove playlist")} title={t("Playlist entfernen", "Remove playlist")} onClick={() => setSlots(slots.filter((_, j) => j !== i))}>
+              <Trash size={16} aria-hidden />
             </button>
           </SettingsBlock>
         ))}
         <SettingsBlock>
-          <small>{t("Zum Beispiel morgens Ankündigungen, sonst das Dashboard. Die Inhalte legst du unter „Inhalte“ fest.", "For example announcements in the morning, the dashboard otherwise. Choose what each one shows under “Content”.")}</small>
+          <small>{t("Was jede zeigt, legst du unter „Inhalte“ fest.", "Choose what each one shows under “Content”.")}</small>
           {slots.length < 10 && (
-            <button type="button" className="button compact display-add" onClick={() => setSlots([...slots, { id: newIdempotencyKey(), name: t("Morgens", "Morning"), days: WORKDAYS, from: "07:00", to: "10:00" }])}>
+            <button type="button" className="text-button display-add" onClick={() => setSlots([...slots, { id: newIdempotencyKey(), name: t("Morgens", "Morning"), days: WORKDAYS, from: "07:00", to: "10:00" }])}>
               <Plus size={16} aria-hidden />
               {t("Playlist hinzufügen", "Add playlist")}
             </button>
@@ -438,7 +434,7 @@ function TimesTab({ value, zone, onChange }: { value: Content; zone: string; onC
   );
 }
 
-function ActionsTab({ display, post, onClose }: { display: AdminDisplay; post: Post; onClose: () => void }) {
+function ActionsTab({ display, view, post, onClose }: { display: AdminDisplay; view: AdminDisplays; post: Post; onClose: () => void }) {
   const t = useT();
   const id = useId();
   const [text, setText] = useState("");
@@ -515,8 +511,8 @@ function ActionsTab({ display, post, onClose }: { display: AdminDisplay; post: P
           </button>
         </SettingsRow>
         <SettingsRow
-          label={[display.model, display.osVersion].filter(Boolean).join(" · ") || t("Unbekanntes Gerät", "Unknown device")}
-          hint={[display.appVersion && t(`App ${display.appVersion}`, `App ${display.appVersion}`), display.error && t(`Letzter Fehler: ${display.error}`, `Last error: ${display.error}`)].filter(Boolean).join(" · ") || undefined}
+          label={[display.model || platformNames(t)[display.platform], display.osVersion].filter(Boolean).join(" · ")}
+          hint={[!view.own && display.owner?.name && t(`Gekoppelt von ${display.owner.name}`, `Paired by ${display.owner.name}`), display.appVersion && t(`App ${display.appVersion}`, `App ${display.appVersion}`), display.error && t(`Letzter Fehler: ${display.error}`, `Last error: ${display.error}`)].filter(Boolean).join(" · ") || undefined}
         />
       </SettingsGroup>
       <SettingsGroup danger>

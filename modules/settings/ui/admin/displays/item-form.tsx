@@ -117,7 +117,7 @@ export function ItemForm({
             <SettingsRow label={t("Text", "Text")} htmlFor={`${id}-text`} wide>
               <textarea id={`${id}-text`} rows={3} maxLength={1000} value={welcome.text} onChange={(e) => setWelcome({ ...welcome, text: e.target.value })} />
             </SettingsRow>
-            <SettingsRow label={t("Bild", "Picture")} hint={t("Aus der Mediathek des Arbeitsbereichs.", "From the workspace's media library.")}>
+            <SettingsRow label={t("Bild", "Picture")}>
               {picture && (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img className="display-welcome-picture" src={`/api/files/${picture}`} alt={t("Gewähltes Bild", "Chosen picture")} />

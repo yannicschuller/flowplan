@@ -14,6 +14,8 @@
   flex: none;
   white-space: nowrap;
 }
+/* The displays and the rooms (settings/ui/admin/rooms.tsx): a tile, the name
+   with a muted line, what one can do on the right. */
 .display-list {
   display: grid;
   margin: 0;
@@ -22,17 +24,18 @@
 }
 .display-list li {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) 22px;
-}
-.display-list li {
+  padding: 10px var(--space-4);
   border-top: 1px solid var(--border);
 }
-.display-list li > svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--secondary);
+/* The settings window has no cards: the rows end where its headings end. */
+.settings-dialog-body .display-list li {
+  padding-inline: 0;
+  border-top: 0;
+}
+.settings-dialog-body #displays .setting-note {
+  padding-inline: 0;
 }
 .display-list-text {
   display: grid;
@@ -41,12 +44,22 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.display-list-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
 .display-list-text strong {
-  font-weight: 550;
+  font-size: var(--text-md);
+  font-weight: 500;
 }
 .display-list-text small {
-  color: var(--secondary);
+  color: var(--muted);
   font-size: var(--text-sm);
+}
+.display-list-text .room-taken {
+  color: var(--danger);
 }
 .display-list-side {
   display: flex;
@@ -55,13 +68,36 @@
   justify-content: flex-end;
   gap: var(--space-2);
 }
-/* One item of a playlist: its name, then its tools in one line. */
-.display-item {
-  grid-template-columns: minmax(0, 1fr) auto;
+.display-list .display-tools {
+  gap: 0;
+}
+/* A row's tools show with the pointer on it or the focus in it, always on
+   touch. */
+@media (hover: hover) {
+  .display-tools .icon-button {
+    opacity: 0;
+  }
+  :is(.display-list li, .display-item):is(:hover, :focus-within) .display-tools .icon-button {
+    opacity: 1;
+  }
+  :is(.display-list li, .display-item):is(:hover, :focus-within) .display-tools .icon-button:disabled {
+    opacity: var(--disabled-opacity);
+  }
+}
+/* One item of a playlist in one line: what it shows, how long, its tools. */
+.sd-block.display-item {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+/* On a line of its own, under the text. */
+.display-item > .button {
+  order: 1;
 }
 .display-item-text {
   display: grid;
+  flex: 1 1 160px;
   gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
@@ -76,26 +112,50 @@
 }
 .display-item-tools {
   display: flex;
-  flex-wrap: wrap;
-  grid-column: 1 / -1;
   align-items: center;
-  gap: var(--space-1);
 }
 .display-item-tools .number-field {
-  margin-right: auto;
+  width: 104px;
+  margin-right: var(--space-1);
 }
-.display-item-tools .number-field {
-  width: 120px;
+/* A quiet button under a list: adds one more, or takes the last away. */
+.text-button.display-add {
+  justify-self: start;
+  gap: 6px;
+  margin-inline-start: -8px;
+  padding: 5px 8px;
+  border-radius: var(--radius-control);
 }
-.display-item > .display-add {
-  grid-column: 1 / -1;
+@media (hover: hover) {
+  .text-button.display-add:not(:disabled):hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.display-error {
+  color: var(--danger);
+}
+/* Several QR codes: a line between them. */
+.display-qr + .display-qr {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+/* A time window or a playlist: its fields, the bin at the end. */
+.sd-block.display-times {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.display-times > input {
+  grid-column: 1;
+}
+.display-times > .icon-button {
+  grid-row: 1;
+  grid-column: 2;
 }
 /* The weekday toggles are labels: without the global label margin. */
 .display-window .sla-day {
   margin: 0;
-}
-.display-add {
-  justify-self: start;
 }
 .display-window,
 .display-window-times {
@@ -111,11 +171,26 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+/* The pages to choose from: rows, not cards. */
 .display-targets {
   display: grid;
-  gap: var(--space-2);
   max-height: 320px;
   overflow-y: auto;
+}
+.display-targets .sd-choice {
+  border: 0;
+  background: none;
+}
+.display-targets .sd-choice:not([data-active="true"]) .sd-choice-mark {
+  border-color: var(--muted);
+}
+.display-targets .sd-choice[data-active="true"] {
+  background: var(--hover);
+}
+@media (hover: hover) {
+  .display-targets .sd-choice:hover {
+    background: var(--hover);
+  }
 }
 .display-welcome-picture {
   max-width: 120px;
@@ -130,19 +205,24 @@
 @media (max-width: 700px) {
   .display-list li {
     flex-wrap: wrap;
-    padding-inline: var(--space-4);
   }
   .display-list-side {
     flex: 1 0 100%;
     justify-content: flex-start;
-    padding-left: 32px;
+    padding-left: 44px;
   }
   .display-list-side .button {
     min-height: var(--control-touch);
     margin-left: auto;
   }
-  .display-item-tools .icon-button {
+  .display-tools .icon-button {
     width: var(--control-touch);
     height: var(--control-touch);
+  }
+}
+@media (max-width: 600px) {
+  .sd-flat .display-qr input,
+  .sd-flat .sd-row-control > input:not([type="checkbox"]) {
+    width: 100%;
   }
 }

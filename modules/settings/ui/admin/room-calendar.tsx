@@ -56,7 +56,7 @@ export function RoomCalendarDialog({ room, onChange, onClose }: { room: AdminRoo
   const [again, setAgain] = useState(false);
   const connected = room.calendar && !again;
   return (
-    <Modal open onClose={onClose} title={t(`Externer Kalender: ${room.name}`, `External calendar: ${room.name}`)} className="room-dialog">
+    <Modal open onClose={onClose} title={t(`Externer Kalender: ${room.name}`, `External calendar: ${room.name}`)} className="room-dialog sd-flat">
       {connected ? (
         <Connected room={room} calendar={room.calendar!} onChange={onChange} onAgain={() => setAgain(true)} onClose={onClose} />
       ) : (
@@ -79,7 +79,7 @@ const DetailsToggle = ({ checked, onChange, disabled }: { checked: boolean; onCh
   return (
     <SettingsToggle
       label={t("Titel und Organisator am Raum-Display zeigen", "Show title and organizer on the room display")}
-      hint={t("Für Termine aus dem externen Kalender. Sonst steht dort nur „Belegt“. Als privat markierte Termine bleiben immer verborgen.", "For events from the external calendar. Otherwise it only says “Busy”. Events marked as private always stay hidden.")}
+      hint={t("Sonst steht dort nur „Belegt“. Private Termine bleiben immer verborgen.", "Otherwise it only says “Busy”. Private events always stay hidden.")}
       checked={checked}
       disabled={disabled}
       onChange={onChange}
@@ -107,11 +107,11 @@ function Connected({ room, calendar, onChange, onAgain, onClose }: { room: Admin
   const note = calendarNote(t, calendar);
   return (
     <div className="room-calendar">
-      <SettingsGroup title={t("Verbindung", "Connection")}>
+      <SettingsGroup>
         <SettingsBlock>
           <p className="room-calendar-name">
             <strong>{calendar.label || calendar.host}</strong>
-            <small>{[calendar.kind === "ics" ? t("iCal-Link", "iCal link") : "CalDAV", calendar.label !== calendar.host ? calendar.host : "", calendar.syncedAt ? t(`gelesen ${formatMoment(calendar.syncedAt, LOCALE_TAG)}`, `read ${formatMoment(calendar.syncedAt, LOCALE_TAG)}`) : t("noch nicht gelesen", "not read yet")].filter(Boolean).join(" · ")}</small>
+            <small>{[calendar.kind === "ics" ? t("iCal-Link", "iCal link") : "CalDAV", calendar.label !== calendar.host ? calendar.host : "", calendar.syncedAt ? t(`zuletzt gelesen ${formatMoment(calendar.syncedAt, LOCALE_TAG)}`, `last read ${formatMoment(calendar.syncedAt, LOCALE_TAG)}`) : t("noch nicht gelesen", "not read yet")].filter(Boolean).join(" · ")}</small>
           </p>
           {(note || calendar.staleSince) && (
             <p className="room-taken" role="status">
@@ -208,16 +208,16 @@ function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => 
         if (valid && !saving) await submit();
       }}
     >
-      <SettingsGroup title={t("Kalender", "Calendar")}>
+      <SettingsGroup>
         <SettingsBlock>
           <small>
             {t(
-              "Der Raum gilt als belegt, wenn er dort vergeben ist. Bei Überschneidungen hat der externe Kalender Vorrang; wer in K-Note gebucht hat, bekommt eine Nachricht.",
-              "The room counts as taken whenever it is given out there. Where both overlap, the external calendar comes first; whoever booked in K-Note gets a notification.",
+              "Ist der Raum dort vergeben, gilt er auch hier als belegt. Bei Überschneidungen hat der externe Kalender Vorrang.",
+              "Whenever the room is given out there, it counts as taken here too. Where both overlap, the external calendar comes first.",
             )}
           </small>
         </SettingsBlock>
-        <SettingsRow label={t("Art", "Type")} wide>
+        <SettingsRow label={t("Art", "Type")}>
           <Segmented
             name="room-calendar-kind"
             label={t("Art", "Type")}
@@ -234,11 +234,11 @@ function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => 
         </SettingsRow>
         <SettingsRow
           label={kind === "ics" ? t("iCal-Link", "iCal link") : t("Server-Adresse", "Server address")}
-          hint={kind === "ics" ? t("Nur lesen: Buchungen aus K-Note sieht dort niemand.", "Read only: nobody there sees K-Note's bookings.") : t("Zum Beispiel cloud.example.org bei Nextcloud.", "For example cloud.example.org for Nextcloud.")}
+          hint={kind === "ics" ? t("Nur lesen: Buchungen aus K-Note sieht dort niemand.", "Read only: nobody there sees K-Note's bookings.") : undefined}
           htmlFor="room-calendar-url"
           wide
         >
-          <input id="room-calendar-url" className="input" value={account.url} maxLength={2000} required autoFocus autoComplete="off" spellCheck={false} onChange={(e) => type({ url: e.target.value })} />
+          <input id="room-calendar-url" className="input" placeholder={kind === "ics" ? "https://" : "cloud.example.org"} value={account.url} maxLength={2000} required autoFocus autoComplete="off" spellCheck={false} onChange={(e) => type({ url: e.target.value })} />
         </SettingsRow>
         {kind === "caldav" && (
           <>

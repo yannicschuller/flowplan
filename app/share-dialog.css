@@ -667,6 +667,9 @@ button.sh-value:hover {
   transform-origin: top right;
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
 }
+.anchored-panel[data-side="bottom"] {
+  transform-origin: bottom right;
+}
 .anchored-panel.share-panel {
   --sh-pad: 16px;
   --sh-green: #2f7a4c;

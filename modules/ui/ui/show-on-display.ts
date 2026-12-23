@@ -3,7 +3,8 @@
 // in one place (present-host.tsx) and hear of it here.
 import { useSyncExternalStore } from "react";
 
-export type ShowRequest = { pageId: string; index?: number };
+// `menu`: asked for from the open page's own menu, so the choice hangs from it.
+export type ShowRequest = { pageId: string; index?: number; menu?: boolean };
 export const SHOW_EVENT = "flowplan:show-on-display";
 export class ShowOnDisplayEvent extends Event {
   constructor(readonly request: ShowRequest) {

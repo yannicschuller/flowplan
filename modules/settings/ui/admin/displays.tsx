@@ -36,7 +36,6 @@ export default function DisplaysSection() {
   return (
     <>
       <AdminStatus items={items} action={<FixLink href={docs("displays")}>{t("Anleitung", "Guide")}</FixLink>}>
-        {t("Ein Display ist ein Gerät, keine Person: Es zeigt nur, was ihm hier zugewiesen ist.", "A display is a device, not a person: it only shows what is assigned to it here.")}{" "}
         <a href="#settings/instance/rooms">{t("Räume verwalten", "Manage rooms")}</a>
       </AdminStatus>
       <SettingGroup id="displays-switch" title={t("Displays", "Displays")}>
@@ -63,11 +62,11 @@ export default function DisplaysSection() {
         <SettingGroup
           id="pair"
           title={t("Display koppeln", "Pair a display")}
-          description={t("Der Fernseher oder das Tablet zeigt einen Code mit acht Zeichen, zehn Minuten lang gültig.", "The TV or tablet shows a code of eight characters, valid for ten minutes.")}
           actions={pairing.error}
         >
           {pairing.rows({
             view,
+            hint: t("Den zeigt der Fernseher oder das Tablet, zehn Minuten lang. Oder scanne dort den QR-Code mit deinem Handy.", "The TV or tablet shows it for ten minutes. Or scan its QR code with your phone."),
             onPaired: (id) => {
               showNotice(t("Display gekoppelt. Lege jetzt fest, was es zeigt.", "Display paired. Now choose what it shows."));
               setOpen(id);
@@ -78,7 +77,6 @@ export default function DisplaysSection() {
       <SettingGroup
         id="display-list"
         title={t("Gekoppelte Displays", "Paired displays")}
-        description={t("Ein Display ohne Kontakt seit drei Minuten gilt als offline.", "A display without contact for three minutes counts as offline.")}
       >
         {view.displays.length ? (
           <DisplayList view={view} onOpen={setOpen} />

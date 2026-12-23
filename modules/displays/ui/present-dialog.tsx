@@ -8,10 +8,13 @@ import { Monitor } from "@phosphor-icons/react";
 import type { PresentTarget } from "@/modules/displays/present";
 import { confirmAsk } from "@/modules/ui/ui/confirm-dialog";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { api, ApiError, Modal, reportError } from "@/modules/ui/ui/ui";
+import { api, ApiError, reportError } from "@/modules/ui/ui/ui";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import type { ShowRequest } from "@/modules/ui/ui/show-on-display";
-import "@/modules/displays/ui/present-remote.css";
+import { DisplayPanel } from "./display-panel";
+
+// The page's "…" button, while it shows.
+const pageMenu = () => [...document.querySelectorAll<HTMLElement>('.page-top-actions .icon-button[aria-haspopup="menu"]')].filter((button) => button.getClientRects().length > 0).at(-1) ?? null;
 
 // The refusal of a display where somebody presents names them.
 const taken = z.object({ running: z.object({ id: z.string(), by: z.string() }) });
@@ -20,7 +23,8 @@ export function PresentDialog({ request, onStart, onClose }: { request: ShowRequ
   const t = useT();
   const [displays, setDisplays] = useState<PresentTarget[] | null>(null),
     [reload, setReload] = useState(0),
-    [busy, setBusy] = useState("");
+    [busy, setBusy] = useState(""),
+    [anchor] = useState(() => (request.menu ? pageMenu() : null));
   const load = useCallback((signal: AbortSignal) => api<{ displays: PresentTarget[] }>(`/api/displays/present?page=${encodeURIComponent(request.pageId)}`, undefined, {}, signal), [request.pageId]);
   useAbortableTask(load, {
     reload,
@@ -54,17 +58,17 @@ export function PresentDialog({ request, onStart, onClose }: { request: ShowRequ
     }
   };
   return (
-    <Modal open onClose={onClose} title={t("Auf Bildschirm zeigen", "Show on a display")} className="present-dialog">
+    <DisplayPanel anchor={anchor} onClose={onClose} title={t("Auf Bildschirm zeigen", "Show on a display")}>
       {!displays ? (
-        <p role="status">{t("Lädt …", "Loading …")}</p>
+        <p className="muted" role="status">{t("Lädt …", "Loading …")}</p>
       ) : !displays.length ? (
-        <p>{t("Gerade ist kein Display an, auf dem du präsentieren darfst. Schalte deines ein und versuch es noch einmal.", "No display you may present on is on right now. Switch yours on and try again.")}</p>
+        <p className="muted">{t("Gerade ist kein Display an, auf dem du präsentieren darfst. Schalte deines ein und versuch es noch einmal.", "No display you may present on is on right now. Switch yours on and try again.")}</p>
       ) : (
         <ul className="present-dialog-list">
           {displays.map((display) => (
             <li key={display.id}>
               <button type="button" onClick={() => start(display)} disabled={!!busy}>
-                <Monitor size={20} aria-hidden="true" />
+                <Monitor size={18} aria-hidden="true" />
                 <span>
                   <strong>{display.name}</strong>
                   <small>
@@ -81,7 +85,7 @@ export function PresentDialog({ request, onStart, onClose }: { request: ShowRequ
           ))}
         </ul>
       )}
-      <p className="muted present-dialog-note">{t("Alle im Raum sehen die Seite, solange du präsentierst. Sprechernotizen siehst nur du.", "Everyone in the room sees the page while you present. Only you see the speaker notes.")}</p>
-    </Modal>
+      <p className="muted present-dialog-note">{t("Alle im Raum sehen die Seite, die Notizen nur du.", "Everyone in the room sees the page, only you see the notes.")}</p>
+    </DisplayPanel>
   );
 }
