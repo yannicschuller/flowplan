@@ -29,6 +29,10 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 const shownFocusable = (root: ParentNode) =>
   [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
 
+// What the editor opens beside the popover (components/layer-host.ts) is the
+// editor's too: the list of a styled select, a filter's calendar (#1694).
+const ownLayer = (target: Node | null) => target instanceof Element && !!target.closest(".fp-select-list, .date-picker-popover");
+
 export function CellPopover({
   label,
   display,
@@ -82,8 +86,7 @@ export function CellPopover({
     const outside = (e: PointerEvent) => {
       const target = e.target as Node;
       if (box.current?.contains(target) || cell?.contains(target) || anchor.current?.contains(target)) return;
-      // The list of the clock-change choice (a styled select) is the editor's too.
-      if (target instanceof Element && target.closest(".fp-select-list")) return;
+      if (ownLayer(target)) return;
       const active = document.activeElement;
       if (active instanceof HTMLElement && box.current?.contains(active)) active.blur();
       close();
@@ -175,7 +178,7 @@ export function CellPopover({
     if (box.current?.contains(to)) return;
     clearTimeout(blurTimer.current);
     blurTimer.current = setTimeout(() => {
-      if (box.current && !box.current.contains(document.activeElement)) close();
+      if (box.current && !box.current.contains(document.activeElement) && !ownLayer(document.activeElement)) close();
     }, 120);
   };
   return (

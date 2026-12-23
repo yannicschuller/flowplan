@@ -263,6 +263,13 @@ test("the filter's controls keep a table cell's editor open", async ({ page }, i
   await page.keyboard.press("Escape");
   await expect(calendar).toHaveCount(0);
   await expect(picker.locator(".relation-filter-panel")).toBeVisible();
+  // A day picked with the keyboard, too.
+  await picker.getByRole("button", { name: "Kalender öffnen: Filterwert" }).click();
+  await expect(calendar.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(calendar).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(picker.locator(".relation-filter-panel")).toBeVisible();
   // A press beside the controls keeps the editor too.
   await picker.locator("small").first().click();
   await page.waitForTimeout(300);
