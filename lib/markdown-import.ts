@@ -5,6 +5,7 @@ import { cleanHtml, escaped } from "./document-server";
 import { shallowHtml } from "./html-nesting";
 import { markdownToRawHtml, type MarkdownImportOptions } from "./markdown-html";
 import { withToggleIds } from "./block-ids";
+import { splitFrontmatter } from "./frontmatter";
 
 export type { MarkdownImportOptions } from "./markdown-html";
 
@@ -20,10 +21,28 @@ export function markdownToHtml(...args: Parameters<typeof markdownToRawHtml>) {
 // A Markdown text without files next to it (a file imported as a page, the
 // notes of a call): web links and pictures stay, any other target is
 // dropped. The same conversion as everywhere else, so numbered lists, tasks
-// and tables arrive as such (#1636).
+// and tables arrive as such (#1636). Lines with nothing but `&nbsp;` or
+// `<br>`, which AI answers use as spacing, make no empty paragraphs (#1683).
 export function markdownHtml(text: string) {
-  const parts = longLinesApart(text.replace(/\r\n?/g, "\n"));
-  return parts.map((part) => (part.plain ? `<p>${escaped(part.text)}</p>` : markdownToHtml(part.text, webTarget))).join("").trim();
+  const parts = longLinesApart(readableFrontmatter(text.replace(/\r\n?/g, "\n")));
+  return parts
+    .map((part) => (part.plain ? `<p>${escaped(part.text)}</p>` : markdownToHtml(part.text, webTarget).replace(EMPTY_PARAGRAPH, "").replace(LOOSE_BREAKS, "$1")))
+    .join("")
+    .trim();
+}
+const EMPTY_PARAGRAPH = /<p>(?:\s|&nbsp;|<br\s?\/?>)*<\/p>/g;
+// A `<br>` on a line of its own between two blocks.
+const LOOSE_BREAKS = /(^|<\/(?:p|h[1-6]|ul|ol|table|pre|blockquote|details|aside|div|figure)>|<hr\s?\/?>)\s*(?:<br\s?\/?>\s*)+/g;
+// Frontmatter still at the top was not taken over (unknown keys): a code
+// block, as Markdown would read it as a line and a heading.
+function readableFrontmatter(text: string) {
+  const { data, body } = splitFrontmatter(text);
+  if (!Object.keys(data).length) return text;
+  const lines = text.replace(/^\uFEFF/, "").split("\n");
+  const end = lines.findIndex((line, i) => i > 0 && /^(?:---|\.\.\.)[ \t]*$/.test(line));
+  const yaml = lines.slice(1, end).join("\n");
+  const fence = "`".repeat(Math.max(3, ...[...yaml.matchAll(/`+/g)].map((m) => m[0].length + 1)));
+  return `${fence}yaml\n${yaml}\n${fence}\n\n${body}`;
 }
 const webTarget = (href: string, kind: "link" | "image") => ((kind === "image" ? /^https?:/i : /^(https?:|mailto:)/i).test(href.trim()) ? href.trim() : null);
 // Reading emphasis and links takes marked much longer than linear time in a
