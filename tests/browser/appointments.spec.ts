@@ -92,6 +92,9 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
   const { context, command, workspaceId } = await host(page, browser, phone);
   const visitor = await browser.newContext({ viewport: page.viewportSize(), isMobile: phone, hasTouch: phone, locale: "de-DE", timezoneId: "America/New_York" });
   const errors: string[] = [];
+  // The gallery's server sends no e-mail and has no such page: the pictures
+  // of the visitor's steps are in this spec's report.
+  const picture = async (of: Page, name: string) => info.attach(name, { body: await of.screenshot({ fullPage: true }), contentType: "image/png" });
   try {
     // ---- The member's settings
     const slug = `mara-${randomBytes(4).toString("hex")}`;
@@ -111,6 +114,8 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await own.getByRole("switch", { name: "Buchungsseite einschalten" }).click();
     await expect(own.getByRole("link", { name: `${origin}/book/${slug}` })).toBeVisible();
 
+    await picture(own, "1-settings");
+
     // Free around the clock, with a question.
     const settings = await (await context.request.get(`${origin}/api/scheduling/appointments?workspace=${workspaceId}`)).json();
     const weekly = Object.fromEntries(["1", "2", "3", "4", "5", "6", "7"].map((d) => [d, [["00:00", "24:00"]]]));
@@ -123,6 +128,7 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     expect((await guest.goto(`${origin}/book/${slug}-x`))?.status()).toBe(404);
     await guest.goto(`${origin}/book/${slug}`);
     await expect(guest.getByRole("heading", { level: 1, name: "Mara Termin" })).toBeVisible();
+    await picture(guest, "2-page");
     await guest.getByRole("link", { name: /Kennenlernen/ }).click();
     await expect(guest.getByLabel("Zeitzone")).toHaveValue("America/New_York");
     const times = guest.locator(".booking-times");
@@ -135,11 +141,13 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await expect(guest.locator(".dp-day:focus")).not.toHaveAttribute("data-date", firstDay!);
     await expect(grid.locator(".booking-day").first()).toBeVisible({ timeout: 15_000 });
     await guest.keyboard.press("Enter");
+    await picture(guest, "3-times");
     await times.getByRole("button").last().click();
     await guest.getByLabel("Dein Name").fill("Eva Gast");
     const email = `eva-${randomBytes(4).toString("hex")}@example.test`;
     await guest.getByLabel("Deine E-Mail-Adresse").fill(email);
     await guest.getByLabel("Worum geht es?").fill("Ein Boot");
+    await picture(guest, "4-details");
     expect(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);
     await guest.getByRole("button", { name: "Termin anfragen" }).click();
     await expect(guest.getByRole("heading", { name: "Fast fertig: Bestätige deinen Termin" })).toBeFocused({ timeout: 30_000 });
@@ -153,8 +161,10 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await guest.reload();
     await expect(guest.getByRole("button", { name: "Termin bestätigen" })).toBeVisible();
     expect(state()).toBe("held");
+    await picture(guest, "5-confirm");
     await guest.getByRole("button", { name: "Termin bestätigen" }).click();
     await expect(guest.getByRole("heading", { name: "Dein Termin ist gebucht" })).toBeVisible();
+    await picture(guest, "6-booked");
     expect(state()).toBe("confirmed");
 
     // The member sees who booked, with the answer.
@@ -163,6 +173,7 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     await own.getByRole("link", { name: "Eva Gast" }).click();
     await expect(own.getByText("Ein Boot")).toBeVisible({ timeout: 15_000 });
     await expect(own.getByRole("link", { name: email })).toBeVisible();
+    await picture(own, "7-meeting");
 
     // Moving, then cancelling with a reason.
     await guest.getByRole("button", { name: "Verschieben", exact: true }).click();
