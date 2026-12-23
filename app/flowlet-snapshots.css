@@ -46,6 +46,9 @@
   height: auto;
 }
 /* The box is its marker. */
+.flowlet-snapshot ul:has(> .is-task) {
+  padding: 0;
+}
 .flowlet-snapshot li.is-task {
   list-style: none;
 }
@@ -96,12 +99,6 @@
 }
 .flowlet-snapshot-dialog p {
   margin: 0;
-}
-.flowlet-snapshot-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
 }
 /* In the app the frame shows; printed, the still picture. The frame's copy
    in a print view would be empty. */

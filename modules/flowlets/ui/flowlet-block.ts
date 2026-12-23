@@ -141,6 +141,18 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 }
 
+// Phosphor's Database, Image, ClockCounterClockwise, PencilSimple, Check and
+// Prohibit (this file builds plain DOM, without React).
+const icon = (path: string) => `<svg viewBox="0 0 256 256" width="16" height="16" aria-hidden="true" focusable="false"><path fill="currentColor" d="${path}"/></svg>`;
+const ICONS = {
+  sources: icon("M128,24C74.17,24,32,48.6,32,80v96c0,31.4,42.17,56,96,56s96-24.6,96-56V80C224,48.6,181.83,24,128,24Zm80,104c0,9.62-7.88,19.43-21.61,26.92C170.93,163.35,150.19,168,128,168s-42.93-4.65-58.39-13.08C55.88,147.43,48,137.62,48,128V111.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64ZM69.61,53.08C85.07,44.65,105.81,40,128,40s42.93,4.65,58.39,13.08C200.12,60.57,208,70.38,208,80s-7.88,19.43-21.61,26.92C170.93,115.35,150.19,120,128,120s-42.93-4.65-58.39-13.08C55.88,99.43,48,89.62,48,80S55.88,60.57,69.61,53.08ZM186.39,202.92C170.93,211.35,150.19,216,128,216s-42.93-4.65-58.39-13.08C55.88,195.43,48,185.62,48,176V159.36c17.06,15,46.23,24.64,80,24.64s62.94-9.68,80-24.64V176C208,185.62,200.12,195.43,186.39,202.92Z"),
+  picture: icon("M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,16V158.75l-26.07-26.06a16,16,0,0,0-22.63,0l-20,20-44-44a16,16,0,0,0-22.62,0L40,149.37V56ZM40,172l52-52,80,80H40Zm176,28H194.63l-36-36,20-20L216,181.38V200ZM144,100a12,12,0,1,1,12,12A12,12,0,0,1,144,100Z"),
+  version: icon("M136,80v43.47l36.12,21.67a8,8,0,0,1-8.24,13.72l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48A95.44,95.44,0,0,0,60.08,60.15C52.81,67.51,46.35,74.59,40,82V64a8,8,0,0,0-16,0v40a8,8,0,0,0,8,8H72a8,8,0,0,0,0-16H49c7.15-8.42,14.27-16.35,22.39-24.57a80,80,0,1,1,1.66,114.75,8,8,0,1,0-11,11.64A96,96,0,1,0,128,32Z"),
+  edit: icon("M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM92.69,208H48V163.31l88-88L180.69,120ZM192,108.68,147.31,64l24-24L216,84.68Z"),
+  check: icon("M229.66,77.66l-128,128a8,8,0,0,1-11.32,0l-56-56a8,8,0,0,1,11.32-11.32L96,188.69,218.34,66.34a8,8,0,0,1,11.32,11.32Z"),
+  blocked: icon("M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm88,104a87.56,87.56,0,0,1-20.41,56.28L71.72,60.4A88,88,0,0,1,216,128ZM40,128A87.56,87.56,0,0,1,60.41,71.72L184.28,195.6A88,88,0,0,1,40,128Z"),
+};
+
 export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
   const { plugin } = options;
   const surface: FlowletSurface = options.surface || (options.pageId || !options.workspaceId ? "page" : "home");
@@ -160,6 +172,9 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
   const sources = block.dataSources || [];
   const dataSources = plugin.dataSources || {};
   element.classList.add("plugin-block", "flowlet-block");
+  // A tile, a view, a widget and a board element have an edge of their own.
+  const framed = !!options.preview || surface === "page";
+  element.classList.toggle("is-framed", framed);
   // Where the frame runs: a page, or the start page of a workspace.
   const host = options.pageId || !options.workspaceId ? { pageId: options.pageId } : { workspaceId: options.workspaceId };
   // Records of a bound database again (set while the frame runs).
@@ -213,38 +228,45 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       ? { pageId: options.pageId, rowId: options.rowId, blockId: () => options.blockId?.(true) || "", pluginId: plugin.id, version: options.pinned, blockType: block.type, name: options.label || block.label, take, changed: fillPrint }
       : null;
 
-  const caption = () => {
-    const row = el("div", cn("plugin-block-caption flowlet-caption px-2.5 py-1 border-t border-t-border text-sm text-muted-foreground"));
-    row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${block.label} · ${plugin.name}`));
-    if (options.editable && sources.length && consent.approved) {
-      const gear = el("button", "flowlet-bind-button", tr("Datenquellen", "Data sources"));
-      gear.type = "button";
-      gear.addEventListener("click", () => showBindings());
-      row.append(gear);
+  // On a page the block carries its name; a tile, a view and a board element
+  // have theirs above it already, and the editor's preview its own choice.
+  // The block's actions: icons that show on hover, focus and touch screens
+  // (app/flowlets.css). In the preview the hint above names the button.
+  const action = (name: string, symbol: string, run: () => void) => {
+    const button = el("button", options.preview ? "flowlet-bind-button" : "icon-button flowlet-action", options.preview ? name : undefined);
+    button.type = "button";
+    if (!options.preview) {
+      button.innerHTML = symbol;
+      button.setAttribute("aria-label", name);
+      button.title = name;
     }
+    button.addEventListener("click", run);
+    return button;
+  };
+  const caption = () => {
+    const row = el("div", cn("plugin-block-caption flowlet-caption text-sm text-muted-foreground"));
+    if (surface === "page" && !options.preview) {
+      const name = block.label === plugin.name ? plugin.name : `${block.label} · ${plugin.name}`;
+      row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${name}`));
+    }
+    if (options.editable && sources.length && consent.approved) row.append(action(tr("Datenquellen", "Data sources"), ICONS.sources, () => showBindings()));
     if (taker) {
-      const still = el("button", "flowlet-bind-button", tr("Standbild aktualisieren", "Refresh still picture"));
-      still.type = "button";
-      still.title = tr("Was veröffentlichte Seiten, Exporte und Ausdrucke statt des Blocks zeigen", "What published pages, exports and printouts show in place of the block");
-      still.addEventListener("click", () => {
+      const still = action(tr("Standbild aktualisieren", "Refresh still picture"), ICONS.picture, () => {
         openSnapshotDialog([taker]).catch(console.error);
       });
+      still.title = tr("Standbild aktualisieren (für veröffentlichte Seiten, Exporte und Ausdrucke)", "Refresh still picture (for published pages, exports and printouts)");
       row.append(still);
     }
-    if (options.preview || !options.editable) return row;
-    if (options.onVersion) {
-      const pick = el("button", "flowlet-bind-button", options.pinned ? tr(`Version ${plugin.version} (angeheftet)`, `Version ${plugin.version} (pinned)`) : tr("Version", "Version"));
-      pick.type = "button";
-      pick.addEventListener("click", () => showVersions());
-      row.append(pick);
+    if (!options.preview && options.editable) {
+      if (options.onVersion && options.pinned) {
+        const pin = el("button", "flowlet-bind-button", tr(`Version ${plugin.version} (angeheftet)`, `Version ${plugin.version} (pinned)`));
+        pin.type = "button";
+        pin.addEventListener("click", () => showVersions());
+        row.append(pin);
+      } else if (options.onVersion) row.append(action(tr("Version", "Version"), ICONS.version, () => showVersions()));
+      if (plugin.canEdit) row.append(action(tr("Bearbeiten", "Edit"), ICONS.edit, () => openFlowletEditor({ pluginId: plugin.id })));
     }
-    if (plugin.canEdit) {
-      const edit = el("button", "flowlet-bind-button", tr("Bearbeiten", "Edit"));
-      edit.type = "button";
-      edit.addEventListener("click", () => openFlowletEditor({ pluginId: plugin.id }));
-      row.append(edit);
-    }
-    return row;
+    return row.childElementCount ? row : null;
   };
 
   // ---- The version this block stays on ----
@@ -257,15 +279,15 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     const select = el("select");
     select.append(new Option(tr("Immer die aktive Version", "Always the active version"), ""));
     row.append(select);
-    const hint = el("p", "flowlet-consent-text", tr("Eine angeheftete Version bleibt, auch wenn eine neue aktiviert wird. Zur Wahl stehen Versionen, deren Berechtigungen schon freigegeben wurden.", "A pinned version stays when a new one is activated. You can choose versions whose permissions were approved already."));
+    const hint = el("p", "flowlet-consent-text", tr("Zur Wahl stehen Versionen, deren Berechtigungen schon freigegeben sind.", "You can choose versions whose permissions are already approved."));
     const actions = el("div", "flowlet-consent-actions");
-    const save = el("button", "button primary", tr("Übernehmen", "Apply"));
+    const save = el("button", "button primary compact", tr("Übernehmen", "Apply"));
     save.type = "button";
     save.addEventListener("click", () => options.onVersion?.(select.value));
     // Until the versions are there: a choice made before would be lost, and
     // a pinned block would seem to follow the active version.
     select.disabled = save.disabled = true;
-    const cancel = el("button", "button", tr("Abbrechen", "Cancel"));
+    const cancel = el("button", "button compact", tr("Abbrechen", "Cancel"));
     cancel.type = "button";
     cancel.addEventListener("click", () => start());
     actions.append(cancel, save);
@@ -310,30 +332,37 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
         "p",
         "flowlet-consent-text",
         asksMore
-          ? tr("Die neue Version fragt nach weiteren Berechtigungen. Sie lädt erst, wenn du sie freigibst:", "The new version asks for more permissions. It loads once you approve them:")
-          : tr("Dieses Flowlet läuft abgeschottet und fragt nach diesen Berechtigungen – immer nur mit den Rechten der Person, die die Seite liest:", "This Flowlet runs isolated and asks for these permissions – always only with the rights of the person reading the page:"),
+          ? tr("Die neue Version lädt, sobald du ihre weiteren Berechtigungen freigibst:", "The new version loads once you approve its additional permissions:")
+          : tr("Läuft abgeschottet, nur mit den Rechten der Person, die die Seite liest. Es fragt nach:", "Runs isolated, only with the rights of the person reading the page. It asks for:"),
       ),
     );
-    const list = el("ul", "flowlet-consent-list");
+    // No <ul>: a document's lists have a rhythm of their own.
+    const list = el("div", "flowlet-consent-list");
+    list.setAttribute("role", "list");
     const optional: HTMLInputElement[] = [];
     for (const grant of consent.requested) {
-      const item = el("li", consent.wider.includes(grant) && asksMore ? "is-new" : undefined);
+      const item = el("div", consent.wider.includes(grant) && asksMore ? "is-new" : undefined);
+      item.setAttribute("role", "listitem");
+      const blocked = isNetworkGrant(grant) && !consent.network.includes(networkOrigin(grant));
       if (OPTIONAL_GRANTS.includes(grant)) {
         const label = el("label");
         const check = el("input");
         check.type = "checkbox";
         check.value = grant;
         optional.push(check);
-        label.append(check, document.createTextNode(" " + grantLabel(grant)));
+        label.append(check, el("span", undefined, grantLabel(grant)));
         item.append(label);
-      } else item.textContent = grantLabel(grant);
-      if (isNetworkGrant(grant) && !consent.network.includes(networkOrigin(grant)))
-        item.append(el("small", "flowlet-consent-note", " " + tr("(von der Administration nicht freigegeben – bleibt gesperrt)", "(not allowed by the administrators – stays blocked)")));
+      } else {
+        item.innerHTML = blocked ? ICONS.blocked : ICONS.check;
+        item.append(el("span", undefined, grantLabel(grant)));
+      }
+      if (blocked)
+        item.append(el("small", "flowlet-consent-note", tr("Von der Administration nicht freigegeben, bleibt gesperrt", "Not allowed by the administrators, stays blocked")));
       list.append(item);
     }
     box.append(list);
     const actions = el("div", "flowlet-consent-actions");
-    const approve = el("button", "button primary", tr("Erlauben", "Allow"));
+    const approve = el("button", "button primary compact", tr("Erlauben", "Allow"));
     approve.type = "button";
     approve.addEventListener("click", () => {
       approve.disabled = true;
@@ -406,7 +435,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
             if (draft[key]?.database !== database) draft[key] = { database, properties: {} };
             const { fields, views } = await fieldsOf(database);
             const viewLabel = el("label", "flowlet-binding-row");
-            viewLabel.append(el("span", undefined, tr("Ansicht (Filter und Sortierung)", "View (filter and sort)")));
+            viewLabel.append(el("span", undefined, tr("Ansicht", "View")));
             const viewSelect = el("select");
             viewSelect.append(new Option(tr("Alle Datensätze", "All records"), ""));
             for (const v of views) viewSelect.append(new Option(v.name, v.id));
@@ -445,14 +474,14 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
         }
       }).catch((error) => console.error("Flowlet bindings failed to load", error));
     const actions = el("div", "flowlet-consent-actions");
-    const save = el("button", "button primary", tr("Übernehmen", "Apply"));
+    const save = el("button", "button primary compact", tr("Übernehmen", "Apply"));
     save.type = "button";
     save.addEventListener("click", () => {
       bindings = draft;
       options.onBindings?.(Object.keys(draft).length ? JSON.stringify(draft) : "");
       start();
     });
-    const cancel = el("button", "button", tr("Abbrechen", "Cancel"));
+    const cancel = el("button", "button compact", tr("Abbrechen", "Cancel"));
     cancel.type = "button";
     cancel.addEventListener("click", () => start());
     actions.append(cancel, save);
@@ -671,19 +700,20 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       }
     };
     window.addEventListener("message", listener);
-    const wrapper = el("div", cn("plugin-block-body border border-border rounded-md overflow-hidden bg-background"));
+    const wrapper = el("div", cn("plugin-block-body bg-background", framed && "border border-border rounded-md overflow-hidden"));
     if (options.notice) wrapper.append(el("p", "flowlet-notice", options.notice));
     wrapper.append(frame);
     if (options.editable && !options.preview && sources.some((s) => !bindings[s] || unmapped(s))) {
       const hint = el("div", "flowlet-unbound");
       hint.append(el("span", undefined, sources.some((s) => !bindings[s]) ? tr("Noch nicht mit einer Datenbank verknüpft.", "Not bound to a database yet.") : tr("Dem Flowlet fehlen noch Eigenschaften dieser Datenbank.", "The Flowlet still needs properties of this database.")));
-      const bind = el("button", "button", tr("Verknüpfen", "Bind"));
+      const bind = el("button", "button compact", tr("Verknüpfen", "Bind"));
       bind.type = "button";
       bind.addEventListener("click", () => showBindings());
       hint.append(bind);
       wrapper.prepend(hint);
     }
-    wrapper.append(caption());
+    const footer = caption();
+    if (footer) wrapper.append(footer);
     show(wrapper);
   };
   const stop = () => {

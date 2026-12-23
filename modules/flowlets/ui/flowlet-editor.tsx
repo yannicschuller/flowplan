@@ -8,13 +8,14 @@
 // (flowlet-editor-open.ts) from the settings and from a block.
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { z } from "zod";
-import { ArrowClockwise, FilePlus, PencilSimple, Sparkle, Trash, UploadSimple } from "@phosphor-icons/react";
+import { ArrowClockwise, File as FileIcon, FileCss, FileHtml, FileJs, FilePlus, PencilSimple, SlidersHorizontal, Sparkle, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { ApiError, Modal, api, reportError } from "@/modules/ui/ui/ui";
 import { confirmAsk, confirmDanger, promptText } from "@/modules/ui/ui/confirm-dialog";
 import { errorText } from "@/modules/platform/error-message";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { Select } from "@/modules/ui/ui/select";
 import { showToast } from "@/modules/ui/ui/toast";
 import { AiProviderFooter, useAiAvailability } from "@/modules/ui/ui/ai-context";
 import { aiLocale } from "@/modules/i18n/i18n";
@@ -36,6 +37,16 @@ const TEXT = /\.(html?|m?js|css|json|map|txt|md|svg)$/i;
 let serial = 0;
 const editorFiles = (state: FlowletState): EditorFile[] => state.files.map((f) => ({ id: ++serial, path: f.path, text: f.text, ...(f.text === null && { from: f.path }) }));
 const payload = (files: EditorFile[]) => files.map((f) => (f.text !== null ? { path: f.path, text: f.text } : f.base64 !== undefined ? { path: f.path, base64: f.base64 } : { path: f.path, from: f.from || f.path }));
+const FILE_ICONS = new Map(
+  Object.entries({
+    html: <FileHtml size={16} aria-hidden />,
+    htm: <FileHtml size={16} aria-hidden />,
+    js: <FileJs size={16} aria-hidden />,
+    mjs: <FileJs size={16} aria-hidden />,
+    css: <FileCss size={16} aria-hidden />,
+  }),
+);
+const fileIcon = (path: string) => (path === MANIFEST ? <SlidersHorizontal size={16} aria-hidden /> : (FILE_ICONS.get(path.split(".").pop()?.toLowerCase() || "") ?? <FileIcon size={16} aria-hidden />));
 // Typed by hand: any object, its parts looked at one by one.
 const anyManifest = z.looseObject({});
 type Manifest = z.infer<typeof anyManifest>;
@@ -249,11 +260,11 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
         state && (
           <>
             {status !== "idle" && (
-              <button type="button" className="button" disabled={thinking} onClick={() => { discard().catch(reportError); }}>
+              <button type="button" className="button compact" disabled={thinking} onClick={() => { discard().catch(reportError); }}>
                 {t("Verwerfen", "Discard")}
               </button>
             )}
-            <button type="button" className="button primary" disabled={thinking} onClick={() => { openPublish().catch(reportError); }}>
+            <button type="button" className="button primary compact" disabled={thinking} onClick={() => { openPublish().catch(reportError); }}>
               {t("Veröffentlichen …", "Publish …")}
             </button>
           </>
@@ -269,7 +280,7 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
         <div className="flowlet-problem" role="alert">
           <span>{problem}</span>
           {status === "conflict" && (
-            <button type="button" className="button" onClick={() => { reload().catch(reportError); }}>
+            <button type="button" className="button compact" onClick={() => { reload().catch(reportError); }}>
               {t("Neu laden", "Reload")}
             </button>
           )}
@@ -309,7 +320,8 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
                           setPane("code");
                         }}
                       >
-                        {file.path === MANIFEST ? t("Manifest", "Manifest") : file.path}
+                        {fileIcon(file.path)}
+                        <span>{file.path === MANIFEST ? t("Manifest", "Manifest") : file.path}</span>
                       </button>
                       {file.path !== MANIFEST && (
                         <span className="flowlet-file-actions">
@@ -325,11 +337,11 @@ export default function FlowletEditor({ target, onClose }: { target: FlowletEdit
                   ))}
               </ul>
               <div className="flowlet-files-add">
-                <button type="button" className="button" disabled={thinking} onClick={() => { addFile().catch(reportError); }}>
-                  <FilePlus aria-hidden /> {t("Neue Datei", "New file")}
+                <button type="button" className="flowlet-file" disabled={thinking} onClick={() => { addFile().catch(reportError); }}>
+                  <FilePlus size={16} aria-hidden /> <span>{t("Neue Datei", "New file")}</span>
                 </button>
-                <button type="button" className="button" disabled={thinking} onClick={() => picker.current?.click()}>
-                  <UploadSimple aria-hidden /> {t("Hochladen", "Upload")}
+                <button type="button" className="flowlet-file" disabled={thinking} onClick={() => picker.current?.click()}>
+                  <UploadSimple size={16} aria-hidden /> <span>{t("Hochladen", "Upload")}</span>
                 </button>
                 <input
                   ref={picker}
@@ -411,24 +423,24 @@ function ManifestForm({ manifest, disabled, onChange }: { manifest: Manifest | n
   const grants = grantsOf(manifest);
   return (
     <div className="flowlet-manifest">
-      <div className="flowlet-field">
+      <div className="flowlet-field is-row">
         <label htmlFor={`${id}n`}>{t("Name", "Name")}</label>
         <input id={`${id}n`} maxLength={60} disabled={disabled} value={words(manifest.name)} onChange={(e) => onChange({ ...manifest, name: e.target.value })} />
       </div>
-      <div className="flowlet-field">
+      <div className="flowlet-field is-row">
         <label htmlFor={`${id}d`}>{t("Beschreibung", "Description")}</label>
         <input id={`${id}d`} maxLength={300} disabled={disabled} value={words(manifest.description)} onChange={(e) => onChange({ ...manifest, description: e.target.value || undefined })} />
       </div>
       <fieldset className="flowlet-grants" disabled={disabled}>
-        <legend>{t("Berechtigungen", "Permissions")}</legend>
+        <legend className="flowlet-heading">{t("Berechtigungen", "Permissions")}</legend>
         {PLAIN_GRANTS.map((grant) => (
-          <label key={grant} className="flowlet-check">
+          <label key={grant} className="checkbox-label">
             <input type="checkbox" checked={grants.includes(grant)} onChange={(e) => onChange({ ...manifest, grants: e.target.checked ? [...grants, grant] : grants.filter((g) => g !== grant) })} />
             <span>{grantLabel(grant, t)}</span>
           </label>
         ))}
         {grants.filter(isNetworkGrant).map((grant) => (
-          <label key={grant} className="flowlet-check">
+          <label key={grant} className="checkbox-label">
             <input type="checkbox" checked onChange={() => onChange({ ...manifest, grants: grants.filter((g) => g !== grant) })} />
             <span>{grantLabel(grant, t)}</span>
           </label>
@@ -475,15 +487,15 @@ function Preview({ state, onStart }: { state: FlowletState; onStart: () => void 
   return (
     <section className="flowlet-preview" aria-label={t("Vorschau", "Preview")}>
       <header>
-        <h3>{t("Vorschau", "Preview")}</h3>
+        <h3 className="flowlet-heading">{t("Vorschau", "Preview")}</h3>
         {plugin && plugin.blocks.length > 1 && (
-          <select aria-label={t("Block", "Block")} value={block?.type} onChange={(e) => setType(e.target.value)}>
+          <Select aria-label={t("Block", "Block")} value={block?.type} onChange={(e) => setType(e.target.value)}>
             {plugin.blocks.map((b) => (
               <option key={b.type} value={b.type}>
                 {b.label}
               </option>
             ))}
-          </select>
+          </Select>
         )}
         {hash && (
           <button type="button" className="icon-button" aria-label={t("Vorschau neu laden", "Reload the preview")} title={t("Vorschau neu laden", "Reload the preview")} onClick={() => setRound((n) => n + 1)}>
@@ -499,12 +511,12 @@ function Preview({ state, onStart }: { state: FlowletState; onStart: () => void 
       {hash ? (
         <>
           <div ref={frame} />
-          <p className="flowlet-muted">{t("Mit Beispieldaten, bis du unter „Datenquellen“ eine Datenbank verknüpfst. Deine Datensätze werden hier nur gelesen, das Netzwerk bleibt gesperrt.", "With sample data until you bind a database under “Data sources”. Your records are only read here, the network stays blocked.")}</p>
+          <p className="flowlet-muted">{t("Beispieldaten, bis du unter „Datenquellen“ eine Datenbank verknüpfst. Nur lesend, ohne Netzwerk.", "Sample data until you bind a database under “Data sources”. Read-only, without network.")}</p>
         </>
       ) : (
         <p className="flowlet-preview-start">
           <span>{t("Die Vorschau zeigt deinen Entwurf. Er beginnt mit deiner ersten Änderung.", "The preview shows your draft. It begins with your first change.")}</span>
-          <button type="button" className="button" onClick={onStart}>
+          <button type="button" className="button compact" onClick={onStart}>
             {t("Entwurf beginnen", "Begin a draft")}
           </button>
         </p>
@@ -516,7 +528,6 @@ function Preview({ state, onStart }: { state: FlowletState; onStart: () => void 
 function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run: (body: AiRequest, signal: AbortSignal) => Promise<{ result: AiResult; undo: () => void }> }) {
   const t = useT();
   const locale = useLocale();
-  const id = useId();
   const [prompt, setPrompt] = useState(""),
     [database, setDatabase] = useState(""),
     [databases, setDatabases] = useState<{ id: string; title: string }[]>([]),
@@ -547,37 +558,41 @@ function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run
   const result = answer?.result;
   return (
     <section ref={abortOnLeave} className="flowlet-ai" aria-label={t("Mit KI ändern", "Change with AI")}>
-      <h3>
+      <h3 className="flowlet-heading">
         <Sparkle size={16} aria-hidden /> {t("Mit KI ändern", "Change with AI")}
       </h3>
-      <div className="flowlet-field">
-        <label htmlFor={`${id}p`}>{t("Was soll das Flowlet tun?", "What should the Flowlet do?")}</label>
-        <textarea
-          id={`${id}p`}
-          rows={3}
-          maxLength={2000}
-          value={prompt}
-          disabled={busy}
-          placeholder={t("Zeig die Einträge als Karten mit Fortschrittsbalken und einem Filter oben.", "Show the records as cards with a progress bar and a filter at the top.")}
-          onChange={(e) => setPrompt(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && ready) ask().catch(reportError);
-          }}
-        />
-      </div>
-      <div className="flowlet-field">
-        <label htmlFor={`${id}d`}>{t("Passend zu dieser Datenbank (freiwillig)", "To fit this database (optional)")}</label>
-        <select id={`${id}d`} value={database} disabled={busy} onChange={(e) => setDatabase(e.target.value)}>
-          <option value="">–</option>
+      <textarea
+        aria-label={t("Was soll das Flowlet tun?", "What should the Flowlet do?")}
+        rows={3}
+        maxLength={2000}
+        value={prompt}
+        disabled={busy}
+        placeholder={t("Zeig die Einträge als Karten mit Fortschrittsbalken und einem Filter oben.", "Show the records as cards with a progress bar and a filter at the top.")}
+        onChange={(e) => setPrompt(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && ready) ask().catch(reportError);
+        }}
+      />
+      <div className="flowlet-ai-row">
+        <Select aria-label={t("Passend zu dieser Datenbank (freiwillig)", "To fit this database (optional)")} value={database} disabled={busy} onChange={(e) => setDatabase(e.target.value)}>
+          <option value="">{t("Ohne Datenbank", "No database")}</option>
           {databases.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title || t("Ohne Titel", "Untitled")}
             </option>
           ))}
-        </select>
+        </Select>
+        {busy && (
+          <button type="button" className="button compact" onClick={() => stop.current?.abort()}>
+            {t("Abbrechen", "Cancel")}
+          </button>
+        )}
+        <button type="button" className="button compact" disabled={!ready} onClick={() => { ask().catch(reportError); }}>
+          {busy ? t("Schreibt …", "Writing …") : t("Ändern", "Change")}
+        </button>
       </div>
       <p className="flowlet-muted">
-        {t("Die KI sieht deine Beschreibung, den Code und von der Datenbank nur Namen und Typen der Eigenschaften – keine Einträge. Sie ändert deinen Entwurf, veröffentlichen musst du selbst.", "The AI sees your description, the code and of the database only the names and types of its properties – no records. It changes your draft, publishing is up to you.")}
+        {t("Die KI sieht Beschreibung und Code, von der Datenbank nur die Eigenschaften, keine Einträge.", "The AI sees the description and the code, of the database only its properties, no records.")}
       </p>
       {problem && (
         <p className="flowlet-problem" role="alert">
@@ -602,7 +617,7 @@ function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run
           )}
           <button
             type="button"
-            className="button"
+            className="button compact"
             disabled={busy}
             onClick={() => {
               answer.undo();
@@ -614,16 +629,6 @@ function AiPanel({ state, busy, run }: { state: FlowletState; busy: boolean; run
         </div>
       )}
       <AiProviderFooter />
-      <div className="flowlet-consent-actions">
-        {busy && (
-          <button type="button" className="button" onClick={() => stop.current?.abort()}>
-            {t("Abbrechen", "Cancel")}
-          </button>
-        )}
-        <button type="button" className="button primary" disabled={!ready} onClick={() => { ask().catch(reportError); }}>
-          <Sparkle size={14} aria-hidden /> {busy ? t("Schreibt …", "Writing …") : t("Ändern", "Change")}
-        </button>
-      </div>
     </section>
   );
 }

@@ -4,6 +4,7 @@
 // it, what it asks for in plain words, and what installing does in the
 // chosen workspace – a new Flowlet, an update that waits to be activated,
 // or why it is not possible.
+import { Check, Prohibit } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { grantLabel } from "./flowlet-block";
@@ -13,7 +14,8 @@ import type { FlowletPreview } from "@/modules/flowlets/flowlet-preview";
 // (modules/editor-kit/ui/marketplace.tsx).
 const TEXT = "m-0 mb-2";
 const ERROR = "m-0 mb-2 text-md text-marketplace-error dark:text-marketplace-error-dark marketplace-error";
-const WARNINGS = "m-0 mb-2 py-2.5 pr-3 pl-7 rounded-[0.5rem] bg-surface text-md display-grid gap-1";
+const GRANTS = "m-0 mb-2 p-0 list-none text-md display-grid gap-1";
+const GRANT = "flex items-start gap-2 min-w-0 wrap-anywhere [&>svg]:mt-0.5 [&>svg]:flex-none [&>svg]:text-muted-foreground";
 
 export type { FlowletPreview };
 
@@ -49,12 +51,15 @@ export function FlowletImport({ name, flowlet, workspaceId }: { name: string; fl
       {flowlet.grants.length ? (
         <>
           <p className={TEXT}>{t("Fragt nach:", "Asks for:")}</p>
-          <ul className={WARNINGS}>
+          <ul className={GRANTS}>
             {flowlet.grants.map(({ grant, blocked }) => (
-              <li key={grant}>
-                {grantLabel(grant, t)}
-                {here?.wider.includes(grant) && <strong> · {t("neu", "new||permission")}</strong>}
-                {blocked && <span className="muted"> · {t("von der Administration nicht erlaubt", "not allowed by the administrators")}</span>}
+              <li key={grant} className={GRANT}>
+                {blocked ? <Prohibit size={16} aria-hidden /> : <Check size={16} aria-hidden />}
+                <span>
+                  {grantLabel(grant, t)}
+                  {here?.wider.includes(grant) && <strong> · {t("neu", "new||permission")}</strong>}
+                  {blocked && <span className="muted"> · {t("von der Administration nicht erlaubt", "not allowed by the administrators")}</span>}
+                </span>
               </li>
             ))}
           </ul>
