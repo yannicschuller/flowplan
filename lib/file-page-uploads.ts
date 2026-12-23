@@ -37,29 +37,31 @@ export type Sender = (form: FormData, options: { size: number; onProgress: (prog
 // that refuses does so before the file is sent.
 export function filePageForm(file: File, place: FilePagePlace) {
   const form = new FormData();
+  // With its name: a file of a chosen folder would otherwise go up under its
+  // whole path (webkitRelativePath, in Chrome).
   if (place.record) {
     form.set("purpose", "record");
     form.set("pageId", place.record.databaseId);
     if (place.record.fileField) form.set("fileField", place.record.fileField);
     if (place.record.createFileField) form.set("createFileField", "1");
-    form.set("file", file);
+    form.set("file", file, file.name);
     return form;
   }
   if (place.version) {
     form.set("purpose", "version");
     form.set("fileId", place.version);
-    form.set("file", file);
+    form.set("file", file, file.name);
     return form;
   }
   if (place.folder) {
     form.set("pageId", place.folder);
-    form.set("file", file);
+    form.set("file", file, file.name);
     return form;
   }
   form.set("purpose", "page");
   form.set("spaceId", place.spaceId);
   if (place.parentId) form.set("parentId", place.parentId);
-  form.set("file", file);
+  form.set("file", file, file.name);
   return form;
 }
 

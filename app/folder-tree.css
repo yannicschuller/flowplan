@@ -69,6 +69,11 @@
   display: block;
   width: 100%;
 }
+/* One below the other: narrow screens give a document's placeholder fixed
+   rows (app/globals.css), which put two of these lines on top of each other. */
+.folder-tree-upload > :is(.upload-placeholder-status, .upload-placeholder-bar) {
+  grid-row: auto;
+}
 .folder-tree-current {
   overflow: hidden;
   text-overflow: ellipsis;
