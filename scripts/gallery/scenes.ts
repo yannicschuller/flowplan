@@ -4928,6 +4928,38 @@ const databaseScenes: Scene[] = [
       await updates.scrollIntoViewIfNeeded();
     },
   },
+  // Submitting straight from the publish dialog (#1542): before connecting,
+  // and connected (a connection put into this browser; nothing is sent).
+  {
+    id: "marketplace-publish",
+    group: "Dialogs",
+    title: "Publish to the marketplace",
+    path: (c) => `#page=${c.ids.workflowId}`,
+    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "app/marketplace.css"],
+    steps: async (page) => {
+      await page.getByRole("button", { name: "Publish to the marketplace …" }).click();
+      await page.locator(".marketplace-direct").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "marketplace-publish-connected",
+    group: "Dialogs",
+    title: "Publish to the marketplace: connected, with licence and rights",
+    path: (c) => `#page=${c.ids.workflowId}`,
+    covers: ["components/marketplace.tsx", "components/marketplace-direct.tsx", "app/marketplace.css"],
+    steps: async (page) => {
+      const publish = page.getByRole("button", { name: "Publish to the marketplace …" });
+      await publish.waitFor();
+      await page.evaluate(async () => {
+        const { user, instance } = await (await fetch("/api/bootstrap")).json();
+        const grant = { origin: instance.marketplace.origin, token: `mpg_${"x".repeat(43)}`, expiresAt: Date.now() + 86_400_000, name: "Mara" };
+        localStorage.setItem(`flowplan-marketplace-grant:${user.id}`, JSON.stringify(grant));
+      });
+      await publish.click();
+      await page.locator(".marketplace-account").waitFor();
+      await page.locator(".marketplace-actions").scrollIntoViewIfNeeded();
+    },
+  },
   {
     id: "flowlet-marketplace-import",
     group: "Dialogs",

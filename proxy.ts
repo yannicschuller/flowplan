@@ -31,7 +31,8 @@ import { appHostRedirect, appOrigin, framedByApp, onPublicHost, PUBLIC_HOST_HEAD
 // (docs/specs/mail.md, mailConnectOrigins below): its relay as a WebSocket
 // on this host (covered by 'self' in current browsers, named for older
 // ones) and the OAuth token endpoints of the providers whose client id the
-// administrators set. Empty while the mail client is off.
+// administrators set. Empty while the mail client is off. And the
+// marketplace (marketplaceConnectOrigins below).
 export function contentSecurityPolicy(nonce: string | null, dev: boolean, pluginOrigins: string[] = [], https = true, editorFrames: string[] = [], embeds: EmbedPolicy = { google: true }, connect: string[] = []) {
   const scripts = nonce
     ? `'self' 'nonce-${nonce}' 'strict-dynamic'`
@@ -114,6 +115,23 @@ async function mailConnectOrigins(host: string, https: boolean): Promise<string[
   // The relay on the host the page came from (only a plain host name and port).
   const relay = /^[a-z0-9.-]+(:\d{1,5})?$/.test(host) ? [`${https ? "wss" : "ws"}://${host}`] : [];
   return [...relay, ...mailConnectCache.origins];
+}
+// The configured marketplace, for submitting from the publish dialog (#1542,
+// lib/marketplace-connect.ts): only the app itself (/), only while the
+// marketplace is on, and only the browser goes there.
+let marketplaceCache: { at: number; origins: string[] } | null = null;
+async function marketplaceConnectOrigins(path: string): Promise<string[]> {
+  if (path !== "/") return [];
+  if (!marketplaceCache || Date.now() - marketplaceCache.at >= CACHE_MS) {
+    let origins: string[] = [];
+    try {
+      const { marketplaceConfig } = await import("./lib/marketplace-config");
+      const config = await marketplaceConfig();
+      origins = config ? [config.origin] : [];
+    } catch {}
+    marketplaceCache = { at: Date.now(), origins };
+  }
+  return marketplaceCache.origins;
 }
 // The host of FLOWPLAN_EXTENSION_ORIGIN when it is not the app's own.
 function extensionHost() {
@@ -266,7 +284,10 @@ export async function proxy(request: NextRequest) {
   const dev = process.env.NODE_ENV === "development";
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const https = servedOverHttps(request);
-  const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), https, editorFrameOrigins(path), await embedPolicy(), await mailConnectOrigins((request.headers.get("host") || "").toLowerCase(), https));
+  const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), https, editorFrameOrigins(path), await embedPolicy(), [
+    ...(await mailConnectOrigins((request.headers.get("host") || "").toLowerCase(), https)),
+    ...(await marketplaceConnectOrigins(path)),
+  ]);
   const headers = new Headers(request.headers);
   headers.delete(CUSTOM_HOST_HEADER);
   headers.delete(PUBLIC_HOST_HEADER);

@@ -55,7 +55,7 @@ Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colo
 
 **Switches:** a plain sidebar (one head row with the inbox and a new page, Home and Meetings as tabs), the workspace at the bottom of the sidebar, the active row grey and bold, the formatting toolbar only on demand (your own setting wins), “+ Tag / + Property” only when pointing at the page's head, the tools of database views as icons beside the tabs, a quiet top bar with “Edited … ago” and “Copy link”, and **Get started with** on empty pages. No switch removes a function; what it moves stays reachable.
 
-**Sharing:** **Export as a file** saves a theme as a JSON file, **Import a theme from a file …** opens such a file in the editor. **Publish …** submits it to the [marketplace](/marketplace), with four preview pictures Flowplan draws from the theme.
+**Sharing:** **Export as a file** saves a theme as a JSON file, **Import a theme from a file …** opens such a file in the editor. **Publish …** submits it to the [marketplace](/marketplace), with four preview pictures Flowplan draws from the theme – [straight from the dialog](/marketplace#submitting-straight-from-flowplan) if you like. {since=0.16.1}
 
 ## Instance branding {since=0.15.0}
 
