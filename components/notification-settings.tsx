@@ -69,6 +69,14 @@ const kindHints: Record<NotificationKind, [string, string]> = {
     "Nur für Administratoren: montags, welche Serverfehler in der letzten Woche neu waren oder wiederkamen – nur Anzahl, Route und Fehlername. Ein Tipp öffnet Einstellungen → Administration → Überwachung.",
     "Administrators only: on Mondays, which server errors were new or came back in the last week – only count, route and error name. A tap opens Settings → Administration → Monitoring.",
   ],
+  ops_warning: [
+    "Nur für Administratoren: wenn Arbeitsspeicher, Speicherplatz oder CPU knapp werden, viele Serverfehler auftreten oder eine Warteschlange steht – mit Entwarnung. Schwellen unter Einstellungen → Instanz → Überwachung → Betrieb.",
+    "Administrators only: when memory, disk space or CPU run low, many server errors occur or a queue is stuck – with an all-clear. Thresholds under Settings → Instance → Monitoring → Operations.",
+  ],
+  ops_critical: [
+    "Nur für Administratoren: wenn Arbeitsspeicher oder Speicherplatz fast aufgebraucht sind oder der S3-Speicher oder die Datenbank nicht antwortet – mit Entwarnung.",
+    "Administrators only: when memory or disk space are almost used up, or the S3 storage or the database does not answer – with an all-clear.",
+  ],
   content_report: [
     "Nur für Administratoren: wenn jemand über „Inhalt melden“ eine veröffentlichte oder geteilte Seite oder ein öffentliches Formular meldet. Ein Tipp öffnet die Meldung unter Einstellungen → Instanz → Meldungen.",
     "Administrators only: when someone reports a published or shared page or a public form through “Report content”. A tap opens the report under Settings → Instance → Reports.",

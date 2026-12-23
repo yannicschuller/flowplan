@@ -188,8 +188,10 @@ Planned: `settings/webhooks` (Webhooks out of `api`).
   series from `adminSummary().charts`).
 - `#settings/instance/monitoring` is the full dashboard (`components/settings/admin/monitoring.tsx`,
   data from `lib/admin-monitoring.ts`): health, KPIs, charts, queues, events
-  with filters, quick actions, workers, alerts by webhook and the
-  statistics switch.
+  with filters, quick actions, workers, server warnings with
+  their thresholds (`monitoring-warnings.tsx`; rules in
+  `lib/ops-warnings-rules.ts`, storing and sending in
+  `lib/ops-warnings-server.ts`), alerts by webhook and the statistics switch.
 - `#settings/instance/push` (`components/settings/admin/push.tsx`, `/api/admin/push`,
   `lib/push-status.ts`): the push relay in use (official or
   `PUSH_RELAY_URL`), on/off with the reason, `APP_URL`, whether

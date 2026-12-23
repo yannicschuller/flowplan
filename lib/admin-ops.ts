@@ -10,7 +10,9 @@ import { z } from "zod";
 import { all, audit, one, run } from "./db";
 import { HttpError } from "./auth";
 import { CSV_FORMULA } from "./cell-text";
-import { ct } from "./content-locale";
+import { contentLocale, ct } from "./content-locale";
+import { localeTag } from "./i18n";
+import { warningText } from "./ops-warnings";
 import { flushOpsEvents, opsEventKinds, type OpsEventKind } from "./ops-events";
 import { sweepIdempotencyKeys } from "./idempotency";
 import { instanceMetrics, workspaceUsage } from "./instance-ops";
@@ -284,7 +286,10 @@ async function writeSetting(key: string, value: unknown) {
 // (lib/litestream-health.ts) – sent once per incident, not once a day.
 // unexpected_restart: a crash, or two unexpected restarts within an hour
 // (lib/restarts/history.ts) – also once per incident.
-export const alertEvents = ["backup_failed", "storage_high", "worker_error", "login_failures", "security", "litestream_stuck", "unexpected_restart"] as const;
+// server_warning: memory, disk, CPU, server errors, queues or services
+// (#1558, lib/ops-warnings-server.ts) – at the start, when it becomes
+// critical, once a day while it lasts, and at the end.
+export const alertEvents = ["backup_failed", "storage_high", "worker_error", "login_failures", "security", "litestream_stuck", "unexpected_restart", "server_warning"] as const;
 export type AlertEvent = (typeof alertEvents)[number];
 type StoredAlerts = { url: string; events: AlertEvent[]; secret: string; version?: number };
 const ALERTS_KEY = "opsAlerts";
@@ -304,6 +309,8 @@ async function storedAlerts(): Promise<(StoredAlerts & { plainSecret: string }) 
   if ((stored.version ?? 0) < 3 && !events.includes("litestream_stuck")) events.push("litestream_stuck");
   // … and before unexpected restarts (version 4).
   if ((stored.version ?? 0) < 4 && !events.includes("unexpected_restart")) events.push("unexpected_restart");
+  // … and before the server's own warnings (version 5).
+  if ((stored.version ?? 0) < 5 && !events.includes("server_warning")) events.push("server_warning");
   return { ...stored, events, plainSecret };
 }
 // Whether alerts go to a webhook at all (the monitoring overview's quick
@@ -345,7 +352,7 @@ export async function saveAlertSettings(actorId: string, input: unknown) {
     throw new HttpError(400, "Die Webhook-Adresse muss mit https:// beginnen.");
   const previous = await storedAlerts();
   const secret = !newSecret && previous?.plainSecret ? previous.plainSecret : randomBytes(24).toString("base64url");
-  await writeSetting(ALERTS_KEY, { url: parsed.toString(), events: [...new Set(events)], secret: sealSecret(secret, "ops-alerts"), version: 4 });
+  await writeSetting(ALERTS_KEY, { url: parsed.toString(), events: [...new Set(events)], secret: sealSecret(secret, "ops-alerts"), version: 5 });
   await audit(actorId, "admin.ops.alerts", "instance", parsed.host);
   return await alertSettingsForAdmin();
 }
@@ -385,6 +392,9 @@ export async function activeAlerts(
     });
   const restarts = await (await import("./restarts/history")).openRestartIncident(now).catch(() => null);
   if (restarts) result.push({ event: "unexpected_restart", detail: String(restarts.restarts) });
+  const warnings = await (await import("./ops-warnings-server")).activeWarnings().catch(() => []);
+  if (warnings.length)
+    result.push({ event: "server_warning", detail: warnings.map((w) => warningText(w.params, ct, localeTag(contentLocale()))?.title).filter(Boolean).join(", ") });
   return result;
 }
 
@@ -397,16 +407,17 @@ const alertTitle = (event: AlertEvent | "test") =>
     security: ct("Sicherheitsvorfall", "Security incident"),
     litestream_stuck: ct("Litestream-Replik hängt", "Litestream replica stuck"),
     unexpected_restart: ct("Unerwartete Neustarts", "Unexpected restarts"),
+    server_warning: ct("Warnung zum Server", "Server warning"),
     test: ct("Test-Benachrichtigung", "Test notification"),
   })[event];
 
-async function deliver(config: { url: string; plainSecret: string }, event: AlertEvent | "test", detail: string, now: number, extra: Record<string, string> = {}) {
+async function deliver(config: { url: string; plainSecret: string; instance?: string }, event: AlertEvent | "test", detail: string, now: number, extra: Record<string, string> = {}) {
   const body = JSON.stringify({
     event: `ops.${event}`,
     title: alertTitle(event),
     detail,
     ...extra,
-    instance: (await instanceSettings()).name || "Flowplan",
+    instance: config.instance ?? ((await instanceSettings()).name || "Flowplan"),
     url: process.env.APP_URL || "",
     at: new Date(now).toISOString(),
   });
@@ -434,6 +445,7 @@ const alertTitleIn = (event: AlertEvent) => (say: (de: string, en: string) => st
     security: say("Sicherheitsvorfall", "Security incident"),
     litestream_stuck: say("Litestream-Replik hängt", "Litestream replica stuck"),
     unexpected_restart: say("Unerwartete Neustarts", "Unexpected restarts"),
+    server_warning: say("Warnung zum Server", "Server warning"),
   })[event];
 
 // Sends each configured alert that holds now, once per event and day: to
@@ -448,7 +460,7 @@ export async function checkHealthAlerts(now = Date.now()) {
   const sent: { event: AlertEvent; status: number | null; error: string | null }[] = [];
   for (const alert of await activeAlerts(now)) {
     // Sent once per incident when it is found (sendIncidentAlert).
-    if (alert.event === "litestream_stuck" || alert.event === "unexpected_restart") continue;
+    if (alert.event === "litestream_stuck" || alert.event === "unexpected_restart" || alert.event === "server_warning") continue;
     const toWebhook = !!webhook && webhook.events.includes(alert.event);
     if (!toWebhook && !admins) continue;
     // Claimed before sending, so two runs at once do not both send.
@@ -489,6 +501,28 @@ export async function sendSecurityAlert(rule: SecurityRule, detail: string, now 
   const title = securityRules[rule];
   return deliver(config, "security", `${ct(title.de, title.en)}${detail ? ` – ${securityDetail(detail, ct)}` : ""}`, now, { rule, severity: title.severity });
 }
+
+// The server's own warnings (#1558, lib/ops-warnings-server.ts), each step
+// once (`key`). Not to the administrators' chat apps from here either: the
+// warning is a notification for each of them (kinds "ops_warning" and
+// "ops_critical"), which reaches their chat apps by that kind.
+export async function sendWarningAlert(key: string, detail: string, extra: Record<string, string>, now = Date.now()) {
+  const webhook = await alertWebhook("server_warning");
+  if (!webhook) return null;
+  if (!(await run("INSERT INTO ops_alerts(event,day,sent_at) VALUES('server_warning',?,?) ON CONFLICT DO NOTHING", key.slice(0, 80), now)).changes) return null;
+  const result = await deliver(webhook, "server_warning", detail, now, extra);
+  await run("UPDATE ops_alerts SET status=?,error=? WHERE event='server_warning' AND day=?", result.status, result.error, key.slice(0, 80));
+  return result;
+}
+// The webhook with all it takes to call it without the database (kept in
+// memory, for when the database itself is away); null: not wanted.
+export type AlertWebhook = { url: string; plainSecret: string; instance: string };
+export async function alertWebhook(event: AlertEvent): Promise<AlertWebhook | null> {
+  const config = await storedAlerts();
+  if (!config?.plainSecret || !config.events.includes(event)) return null;
+  return { url: config.url, plainSecret: config.plainSecret, instance: (await instanceSettings()).name || "Flowplan" };
+}
+export const sendWarningDirectly = (webhook: AlertWebhook, detail: string, extra: Record<string, string>, now = Date.now()) => deliver(webhook, "server_warning", detail, now, extra);
 
 export async function sendTestAlert(actorId: string) {
   const config = await storedAlerts();

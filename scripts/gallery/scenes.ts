@@ -2594,6 +2594,31 @@ const pages: Scene[] = [
       await page.locator("#system").scrollIntoViewIfNeeded();
     },
   },
+  // Überwachung → Betrieb, the server's own warnings (#1558): two that hold
+  // and the triggers with their thresholds.
+  {
+    id: "admin-monitoring-warnings",
+    group: "Admin",
+    title: "Monitoring: server warnings with their thresholds",
+    covers: ["components/settings/admin/monitoring-warnings.tsx", "lib/ops-warnings.ts", "app/admin-monitoring.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/admin/monitoring?view=operations*", async (route) => {
+        const response = await route.fetch();
+        const d = await response.json();
+        d.warnings = {
+          ...d.warnings,
+          active: [
+            { trigger: "disk", subject: "", level: "critical", since: Date.now() - 42 * 60_000, params: { trigger: "disk", level: "critical", state: "start", reason: "pace", free: 7.4 * 1024 ** 3, total: 80 * 1024 ** 3, share: 0.0925, hours: 4.6 } },
+            { trigger: "queues", subject: "mail", level: "warning", since: Date.now() - 5 * 60_000, params: { trigger: "queues", queue: "mail", level: "warning", state: "start", waiting: 12, minutes: 35 } },
+          ],
+        };
+        await route.fulfill({ response, json: d });
+      });
+      await ctx.open("#settings/instance/monitoring/warnings");
+      await page.locator("#warnings .mon-warnings").waitFor();
+      await page.locator("#warnings").evaluate((e) => e.scrollIntoView({ block: "start" }));
+    },
+  },
   // "Instance status" among three other small widgets: the heading's link
   // goes below the title instead of over it.
   {

@@ -19,7 +19,7 @@ Darüber steht, wie viel Arbeitsspeicher Flowplan belegt und was die Zahl umfass
 - **Nutzung**: **Anfragen & Fehler** (5xx) mit Anfragen pro Minute und p95-Antwortzeit, **Aktive Personen** je Stunde (7 Tage), **Anmeldungen** erfolgreich und fehlgeschlagen je Tag (14 Tage), **KI-Nutzung** (Tokens je Tag und je Funktion) und **Speicher** nach Art mit den größten Arbeitsbereichen.
 - **Fehler & Sicherheit**: **Fehler im Detail**, **Fehler bei Fremddiensten**, **Abgewiesene Anfragen**, **Neustarts** und alle **Ereignisse** der letzten 14 Tage, filterbar.
 - **Chat & Anrufe**: siehe unten.
-- **Betrieb**: **Server** (CPU, Arbeitsspeicher, Datenträger), **System** (ein Container oder Cluster), die Litestream-Replik, **Warteschlangen** (Suchindex, E-Mail, Push, KI, S3, Webhooks), **Hintergrunddienste**, **Zustellungen** je Tag, **Instanz in Zahlen**, **Warnungen per Webhook** und **Statistik**.
+- **Betrieb**: **Server** (CPU, Arbeitsspeicher, Datenträger), **System** (ein Container oder Cluster), die Litestream-Replik, **Warteschlangen** (Suchindex, E-Mail, Push, KI, S3, Webhooks), **Hintergrunddienste**, **Zustellungen** je Tag, **Instanz in Zahlen**, [**Warnungen zum Server**](/operations#warnungen-zum-server) {since=0.16.1}, **Warnungen per Webhook** und **Statistik**.
 
 Jedes Diagramm zeigt beim Zeigen, Tippen oder mit den Pfeiltasten die Werte und hat **Als Tabelle**.
 
@@ -104,8 +104,9 @@ Unter **Einstellungen → Instanz → Überwachung → Betrieb → Warnungen per
 | Sicherheitsvorfälle | Sofort bei jedem neuen Vorfall der [Erkennungsregeln](/security-monitoring#erkennungsregeln) (`ops.security`, mit `rule` und `severity`). |
 | Litestream-Replik hängt | Sofort, einmal je Vorfall: Die [Litestream-Replik im Bucket hängt](/restore#litestream-zustand-reparieren) (`ops.litestream_stuck`). {since=0.10.0} |
 | Unerwartete Neustarts | Sofort, einmal je Vorfall: ein Absturz oder zwei unerwartete [Neustarts](#neustarts) innerhalb einer Stunde (`ops.unexpected_restart`). {since=0.10.0} |
+| Warnungen zum Server | Sofort bei Beginn, Verschlimmerung, nach 24 Stunden und am Ende einer [Warnung](/operations#warnungen-zum-server) (`ops.server_warning`, mit `trigger`, `level` und `state`: `start`, `critical`, `reminder` oder `end`). {since=0.16.1} |
 
-Flowplan prüft alle zehn Minuten und sendet je Ereignis höchstens **eine Nachricht pro Tag** als `POST` mit JSON:
+Flowplan prüft alle zehn Minuten und sendet je Ereignis (außer den sofortigen) höchstens **eine Nachricht pro Tag** als `POST` mit JSON:
 
 ```json
 { "event": "ops.storage_high", "title": "Speicher > 90 %", "detail": "Agentur: 93 %", "instance": "Flowplan", "url": "https://flowplan.example.org", "at": "2026-10-22T08:10:00.000Z" }

@@ -188,7 +188,7 @@ export async function queueMail(to: string, subject: string, text: string, html:
   const messageIds = [options.messageId, options.inReplyTo, ...(options.references || [])].filter((m): m is string => !!m);
   if (messageIds.some((m) => !/^<[^\s<>]{1,250}@[^\s<>]{1,250}>$/.test(m))) return false;
   await run(
-    "INSERT INTO mail_queue(id,recipient,subject,text,html,next_at,from_name,ics,reply_to,message_id,refs,attachments) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+    "INSERT INTO mail_queue(id,recipient,subject,text,html,next_at,from_name,ics,reply_to,message_id,refs,attachments,queued_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
     id(),
     to,
     headerSafe(subject).slice(0, 250),
@@ -201,6 +201,7 @@ export async function queueMail(to: string, subject: string, text: string, html:
     options.messageId ?? null,
     options.inReplyTo || options.references?.length ? JSON.stringify({ inReplyTo: options.inReplyTo || null, references: (options.references || []).slice(-20) }) : null,
     options.attachments?.length ? JSON.stringify(options.attachments) : null,
+    Date.now(),
   );
   return true;
 }

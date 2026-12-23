@@ -79,6 +79,64 @@
 .mon-grid > :is(.wide, #errors, #upstream, #restarts, #workers, #litestream, #alerts) {
   grid-column: 1 / -1;
 }
+/* ---------- Server warnings (monitoring-warnings.tsx, #1558) ---------- */
+.mon-warnings-active {
+  margin-bottom: 14px;
+}
+.mon-advice.mon-warnings-active > li.critical {
+  border-left-color: var(--danger);
+}
+.mon-warnings {
+  display: grid;
+}
+.mon-warnings fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3) 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+.mon-warnings-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.mon-warnings-head > div {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-md);
+}
+.mon-warnings-head small {
+  font-size: var(--text-sm);
+}
+.mon-warnings-hint {
+  color: var(--warn-text);
+  font-size: var(--text-sm);
+}
+.mon-warnings-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.mon-warnings-fields label {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.mon-warnings-fields input {
+  width: 100%;
+  min-width: 0;
+}
+.mon-warnings .mon-advice-actions {
+  align-items: center;
+  margin-top: var(--space-4);
+}
 /* Statistics and their danger zone close the operations tab. */
 .mon-panel > .danger-zone {
   margin-top: 0;

@@ -6,6 +6,8 @@
 // their `body` as it is (translated where the server's catalogue knows it).
 import { securityDetail, securityRules, type SecurityRule } from "./security-kinds";
 import { isNotificationSubtype, notificationCategory, type NotificationCategory, type NotificationSubtype } from "./notification-kinds";
+import { warningText } from "./ops-warnings";
+import { LOCALE_TAG } from "./locale-tag";
 import type { Bootstrap } from "./types";
 import { meetingWhenOf } from "./scheduling/when-text";
 
@@ -211,6 +213,12 @@ export function notificationLine(
       if (!rule) return plain();
       return { category, subtype, title: t(rule.de, rule.en), detail: securityDetail(p.detail || "", t) || undefined, severity: severity ?? (rule.severity === "critical" ? "critical" : "warn"), plain: false };
     }
+    // The server's own warnings (#1558, lib/ops-warnings.ts).
+    case "server_warning": {
+      const text = warningText(p, t, LOCALE_TAG);
+      if (!text) return plain();
+      return { category, subtype, title: text.title, place: text.host || undefined, detail: text.detail, severity: p.state === "end" ? undefined : (severity ?? "warn"), plain: false };
+    }
     // Reports of public content (lib/content-reports.ts): a new one for the
     // administrators, and a restriction for the person who published.
     case "content_report":
@@ -240,6 +248,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
   switch (line.subtype) {
     case "incident":
       return t("Zum Vorfall", "View incident");
+    case "server_warning":
+      return t("Zur Überwachung", "Open monitoring");
     case "content_report":
       return t("Zur Meldung", "View report");
     case "approval":
