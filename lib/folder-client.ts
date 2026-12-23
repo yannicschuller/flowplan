@@ -84,7 +84,7 @@ export function folderTargets(options: readonly MoveTarget[], fromId: string | n
 // "Ordner hochladen …" only where the browser can pick folders and there
 // are any to pick: not on phones, whose browsers say they can.
 export const canPickFolders = () =>
-  typeof document !== "undefined" && "webkitdirectory" in document.createElement("input") && window.matchMedia("(any-pointer: fine)").matches;
+  typeof document !== "undefined" && "webkitdirectory" in document.createElement("input") && window.matchMedia("(pointer: fine)").matches;
 
 // The address of a folder as a ZIP (lib/folder-zip.ts), or of files chosen
 // in it. The first 13 characters of an id are enough there.
