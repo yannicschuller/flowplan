@@ -122,6 +122,8 @@ Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Ti
 
 {since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten **„Beispiel-Stiftung“ in Kunden erstellen**, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank, und du bleibst im aktuellen Eintrag. Das Angebot siehst du nur, wenn du dort Einträge erstellen darfst; in Formularen und offline fehlt es.
 
+{since=0.17.0} **Filtern** unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa **Status: Aktiv**, mit denselben Bedingungen wie die [Filter einer Ansicht](/databases#filtern-sortieren-gruppieren). Mehrere Bedingungen gelten zusammen, die Suche sucht darin. Schon verknüpfte Einträge, die nicht passen, stehen darunter. Der Filter gilt, bis du die Auswahl schließt; in Formularen und offline fehlt er.
+
 Relationen erscheinen im Eintrag als Links. Die Datenbanksuche findet Einträge auch über die Namen verknüpfter Einträge, Relationsfilter bieten diese Namen direkt an.
 
 In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst – sonst lehnt Flowplan die Änderung ab. {since=0.11.5}

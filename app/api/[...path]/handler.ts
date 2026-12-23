@@ -8,6 +8,7 @@ import { CSV_FORMULA } from "@/lib/cell-text";
 import { jsonTextWithTag, jsonWithTag } from "@/lib/etag";
 import { openDatabase, rowsKind, type RowsKind } from "@/lib/page-open";
 import { windowCsv, windowRows } from "@/lib/row-window";
+import { matchingRecords } from "@/lib/relation-matching";
 import { bootstrapResponse } from "@/lib/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/lib/kept-answers";
 import { linkTargets } from "@/lib/link-targets";
@@ -1934,7 +1935,7 @@ export const POST = withRequestLocale(
   withIdempotency(handlePOST, {
     skip: (req) => {
       const path = new URL(req.url).pathname.replace(/^\/api\//, "");
-      return readsWithBody.has(path) || /^whiteboards\/[^/]+\/cursor$/.test(path);
+      return readsWithBody.has(path) || /^whiteboards\/[^/]+\/cursor$/.test(path) || /^pages\/[^/]+\/matching$/.test(path);
     },
     atomic: (req) => new URL(req.url).pathname === "/api/command",
     check: checkOrigin,
@@ -1999,6 +2000,10 @@ async function handlePOST(
     // the body) and what its widgets do (lib/home-widgets.ts).
     if (path.length === 2 && path[0] === "home" && path[1] === "data")
       return NextResponse.json(await homeData(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
+    // The filter of the relation picker (#1694, lib/relation-matching.ts):
+    // reads, with the conditions in the body.
+    if (path.length === 3 && path[0] === "pages" && path[2] === "matching")
+      return NextResponse.json(await matchingRecords(user, z.uuid().parse(path[1]), await readJsonLimited(req, 1_000_000, "Anfrage zu groß.")), { headers: { "Cache-Control": "no-store" } });
     // The open app reports that it is open and how long it has been idle.
     if (path.length === 1 && path[0] === "activity")
       return NextResponse.json(await recordActivity(user, await req.json().catch(() => null)), { headers: { "Cache-Control": "no-store" } });

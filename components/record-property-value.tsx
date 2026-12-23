@@ -163,7 +163,7 @@ export function RecordPropertyValue({
             onBlur={(e) => {
               const to = e.relatedTarget;
               const panel = body.current?.closest('[role="dialog"]');
-              if (!(to instanceof Element) || panel?.contains(to) || to.closest(".fp-select-list")) return;
+              if (!(to instanceof Element) || panel?.contains(to) || to.closest(".fp-select-list, .date-picker-popover")) return;
               if (to === button.current) return;
               close(false);
             }}

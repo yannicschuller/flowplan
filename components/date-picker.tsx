@@ -12,7 +12,7 @@ import { createPortal } from "react-dom";
 import { CalendarBlank } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { CalendarGrid, type DayState } from "./calendar-grid";
-import { layerHost } from "./layer-host";
+import { escapeForLayer, layerHost } from "./layer-host";
 import { dayPart, isDay, pickRange, withDayPart, type DayRange } from "@/lib/date-grid";
 import { followScroll, stopFollowing } from "@/lib/scroll-follow";
 
@@ -182,7 +182,7 @@ export function DatePickerPopover({
       onKeyDown={(e) => {
         // The page's and a table's keys stay out of the picker.
         e.stopPropagation();
-        if (e.key !== "Escape" || e.defaultPrevented) return;
+        if (e.key !== "Escape" || (e.defaultPrevented && !escapeForLayer(e.nativeEvent))) return;
         e.preventDefault();
         close.current(true);
       }}
