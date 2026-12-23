@@ -67,6 +67,9 @@ const GATE = /aiUsable\(|useAiAvailability\(|useAiRoute\(|useAi\(\)|moduleShown\
 const OPENED_BY: Record<string, string> = {
   "components/ai-actions.tsx": "components/ai-writer.tsx",
   "components/ai-database.tsx": "components/database-view.tsx",
+  // Also from the lasso's bar (ink-selection-bar.tsx) and the board's
+  // (whiteboard/ai-panel.tsx), each with its own gate.
+  "components/ai-picture.tsx": "components/editor.tsx",
   "components/ai-plan.tsx": "components/ai-ask.tsx",
   "components/ai-quota-bars.tsx": "components/settings/user/usage.tsx",
   "components/ai-quota.tsx": "components/settings/user/usage.tsx",

@@ -41,6 +41,8 @@ Mit dem Lasso (Taste ++L++) tippst du einen Strich oder Text an, um genau ihn au
 ## Handschrift in Text umwandeln
 Ist KI auf deiner Instanz eingerichtet und für die Seite freigegeben, wandelt „In Text umwandeln“ die markierte Handschrift mit dem KI-Modell der Instanz um (es muss Bilder verstehen, z. B. ein Vision-Modell in Ollama). Der markierte Ausschnitt geht dabei als Bild an das Modell. Den erkannten Text kannst du bearbeiten und dann anstelle der Handschrift oder daneben einfügen oder kopieren. In Journalen mit PIN und auf für die KI gesperrten Seiten gibt es die Funktion nicht.
 
+{since=0.16.1} Ist **KI für Bilder** eingeschaltet, heißt der Knopf **Mit KI auswerten**: Er liest auch Bilder in der Auswahl und nimmt eine [eigene Anweisung](/ai-writing#ki-fuer-bilder) an, etwa um eine Skizze als Diagramm nachzuzeichnen.
+
 ## Bilder, Sticker und eigene Papiervorlagen
 
 **Bilder und Sticker.** Über **Einfügen** (Bildsymbol) kommen Bilder aus einer Datei, direkt von der Kamera, aus den Bildern der Seite oder als Sticker aufs Blatt; Bilder lassen sich auch einfügen (++⌘ V++) oder aufs Blatt ziehen. Ein Bild erscheint in einem Rahmen: ziehen zum Verschieben, an den Ecken zum Vergrößern (Umschalt: frei), am Griff oben zum Drehen. Der Rahmen bietet Zuschneiden, Nach vorne/Nach hinten (über oder unter die Handschrift), Deckkraft, Duplizieren, Löschen und „Als Sticker speichern“. Mit dem Lasso tippst du ein Bild an, um es wieder zu bearbeiten. Bilder sind Anhänge der Seite, in der Suche enthalten und im PDF-Export dabei. Eigene Sticker (aus Bildern oder Lasso-Auswahlen) siehst nur du, in allen Notizbüchern des Arbeitsbereichs.

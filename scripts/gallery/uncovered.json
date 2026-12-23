@@ -22,7 +22,6 @@
     "components/html-viewer-dialog.tsx",
     "components/image-annotator.tsx",
     "components/inbox-sort.tsx",
-    "components/ink/ai-convert.tsx",
     "components/ink/ink-style-picker.tsx",
     "components/link-question.tsx",
     "components/markdown-records-import.tsx",
