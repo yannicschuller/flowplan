@@ -44,8 +44,9 @@ export async function storeUploadFile(
   user: Identity,
   page: UploadOwner,
   // sha256: the content hash when the caller has it already. folder: an
-  // entry of the folder page (#1658, lib/folders.ts).
-  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null; folder?: boolean },
+  // entry of the folder page (#1658, lib/folders.ts). sourceSha256: the hash
+  // as it was sent, when the server changed it (#1660).
+  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null; sourceSha256?: string | null; folder?: boolean },
 ) {
   const sha256 = file.sha256 ?? (await sha256File(file.path));
   const path = uploadPath(file.id);
@@ -77,7 +78,7 @@ export async function storeFolderCopy(
 async function store(
   user: Identity,
   page: UploadOwner,
-  file: { id: string; name: string; mime: string; size: number; sha256?: string | null; folder?: boolean },
+  file: { id: string; name: string; mime: string; size: number; sha256?: string | null; sourceSha256?: string | null; folder?: boolean },
   // Writes the file inside the transaction (null: it is in place already).
   write: ((path: string) => void) | null,
 ) {
@@ -107,7 +108,7 @@ async function store(
     // needed (lib/folders.ts stores its copies through this module).
     const name = file.folder ? await (await import("./folders")).nameInFolder(pageId, file.name) : file.name;
     await run(
-      "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256,in_folder) VALUES(?,?,?,?,?,?,?,?)",
+      "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256,source_sha256,in_folder) VALUES(?,?,?,?,?,?,?,?,?)",
       file.id,
       pageId,
       name,
@@ -115,6 +116,7 @@ async function store(
       file.size,
       user.id,
       file.sha256 ?? null,
+      file.sourceSha256 ?? null,
       file.folder ? 1 : 0,
     );
     if (file.folder) await (await import("./folders")).folderEdited(user, pageId);

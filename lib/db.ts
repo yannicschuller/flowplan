@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 219;
+export const SCHEMA_VERSION = 220;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2237,6 +2237,11 @@ function migrate(d: DatabaseSync) {
   // in file_versions. An older version would serve and copy the first
   // content of a replaced file, hence the number.
   migrateFileVersions(d);
+  // Schema 220 – whole folders (#1660, lib/folder-tree.ts): the hash a photo
+  // had before its location was removed (files.source_sha256). An older
+  // version would leave it standing when it replaces the content, hence the
+  // number.
+  migrateSourceHash(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4508,6 +4513,14 @@ export function migrateFileVersions(d: DatabaseSync) {
     CREATE TRIGGER IF NOT EXISTS file_version_content_delete AFTER DELETE ON file_versions BEGIN INSERT INTO pending_file_deletions SELECT OLD.content_key WHERE NOT EXISTS(SELECT 1 FROM pending_file_deletions WHERE id=OLD.content_key); END;
     CREATE TRIGGER IF NOT EXISTS file_content_delete AFTER DELETE ON files WHEN OLD.content_key IS NOT NULL BEGIN INSERT INTO pending_file_deletions SELECT OLD.content_key WHERE NOT EXISTS(SELECT 1 FROM pending_file_deletions WHERE id=OLD.content_key); END;
     CREATE TRIGGER IF NOT EXISTS offline_file_content AFTER UPDATE OF content_key ON files WHEN NEW.page_id IS NOT NULL BEGIN DELETE FROM offline_changes WHERE page_id=NEW.page_id AND row_id=''; INSERT INTO offline_changes VALUES(NEW.page_id,'',CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)); END;`);
+}
+// Schema 220 – files.source_sha256 (#1660): the SHA-256 of a file as it was
+// sent, where the server changed it (a photo loses its location,
+// lib/upload-safety.ts); NULL: stored as sent, then sha256 says it. The same
+// folder uploaded again is recognised by it and not sent twice.
+export function migrateSourceHash(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "source_sha256"))
+    d.exec("ALTER TABLE files ADD COLUMN source_sha256 TEXT");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

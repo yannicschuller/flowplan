@@ -1,5 +1,5 @@
 ---
-keywords: ordner, unterordner, dateien, dateiablage, dateimanager, dms, hochladen, verschieben, kopieren, kacheln, liste, dateien teilen, freigeben
+keywords: ordner, unterordner, ganze ordner hochladen, zip, als zip herunterladen, dateien, dateiablage, dateimanager, dms, hochladen, verschieben, kopieren, kacheln, liste, dateien teilen, freigeben
 ---
 
 # Ordner
@@ -11,6 +11,25 @@ Ein Ordner ist eine Seite für Dateien. Er liegt im Seitenbaum neben deinen Doku
 Wähle **Neue Seite → Ordner** und lade mit **Hochladen** Dateien hinein oder zieh sie vom Computer in den Ordner, auch direkt auf seinen Namen in der Seitenleiste. Es gelten dieselbe Upload-Größe und derselbe Speicher wie für andere Dateien.
 
 **Neuer Unterordner** legt einen Ordner darunter an. Auch andere Seiten unter einem Ordner stehen darin, zum Beispiel ein Dokument mit Hinweisen.
+
+## Ganze Ordner hochladen {since=0.17.0}
+
+Zieh einen Ordner vom Computer in einen Ordner, auf eine Seite im Seitenbaum oder auf einen Bereich, oder wähle **Ordner hochladen …**. Flowplan legt die Unterordner genauso an. Gibt es einen Unterordner schon, kommen die Dateien dort hinein.
+
+Vor dem Start siehst du, wie viele Dateien und Ordner es sind, wie groß alles ist und was wegbleibt: zu große Dateien, Systemdateien wie `.DS_Store` und `Thumbs.db` oder Ordner, die du nicht ändern kannst. Liegt eine Datei mit demselben Inhalt schon da, wird sie nicht noch einmal hochgeladen.
+
+Der Fortschritt steht unten am Rand, und du kannst dabei weiterarbeiten. **Abbrechen** hört sofort auf; was schon angekommen ist, bleibt. Ist die Verbindung weg, wartet der Upload und geht danach von selbst weiter. Hast du die Seite neu geladen, zieh denselben Ordner noch einmal hinein: Es fehlt dann nur der Rest.
+
+Auf einmal gehen 20.000 Dateien und 2.000 Ordner, höchstens 20 ineinander. Browser auf dem Handy können keine Ordner auswählen, dort fehlt der Eintrag. Leere Ordner kommen nur beim Ziehen mit.
+
+## Als ZIP herunterladen {since=0.17.0}
+
+**Ordner als ZIP herunterladen** packt einen Ordner mit seinen Unterordnern ein, **Als ZIP herunterladen** die angehakten Dateien. Denselben Eintrag gibt es im Menü **⋯** der Seite.
+
+- Im ZIP ist nur, was du lesen darfst, in der aktuellen Version. Gesperrte Unterordner fehlen.
+- Andere Seiten unter dem Ordner, etwa Dokumente, sind nicht dabei. Dafür gibt es den [Export](/export).
+- In ein ZIP passen höchstens 20.000 Dateien und 50 GB, und pro Person laufen zwei gleichzeitig.
+- Wird eine Datei während des Downloads gelöscht, nennt sie `Fehlende Dateien.txt` im ZIP.
 
 ## Dateien finden und ansehen {since=0.17.0}
 
@@ -32,7 +51,7 @@ Das Menü einer Datei (**⋯**, Rechtsklick oder lange drücken) hat **Herunterl
 | <kbd>F2</kbd> | Umbenennen |
 | <kbd>Entf</kbd> | In den Papierkorb |
 
-In einem Ordner gibt es jeden Namen nur einmal: Lädst du eine zweite `Rechnung.pdf` hoch, fragt Flowplan: Als **neue Version** ersetzt sie die vorhandene, und du findest die alte unter [Versionen](/media-library#versionen-einer-datei). Mit **Beide behalten** wird sie zu `Rechnung (2).pdf`. Bei mehreren Dateien antwortest du für jede einzeln oder für alle.
+In einem Ordner gibt es jeden Namen nur einmal: Lädst du eine zweite `Rechnung.pdf` hoch, fragt Flowplan: Als **neue Version** ersetzt sie die vorhandene, und du findest die alte unter [Versionen](/media-library#versionen-einer-datei). Mit **Beide behalten** wird sie zu `Rechnung (2).pdf`, mit **Überspringen** bleibt alles, wie es ist. Bei mehreren Dateien antwortest du für jede einzeln oder für alle.
 
 ## Verschieben {since=0.17.0}
 
@@ -51,7 +70,7 @@ Verschieben lassen sich nur Dateien aus Ordnern. Eine Datei aus einem Dokument k
 
 Wer den Ordner lesen darf, sieht und lädt seine Dateien. Wer ihn bearbeiten darf, lädt hoch, benennt um, verschiebt und löscht, auch als eingeladener Gast. Auf einem gesperrten Ordner geht nur Lesen. Mehr dazu unter [Teilen](/sharing).
 
-Über einen Freigabelink oder [veröffentlicht](/publishing) zeigt ein Ordner seine Dateien nur zum Lesen, auch mit einem Link, der Bearbeiten erlaubt. Wer eine Datei hochgeladen hat, steht dort nicht. Unterordner sind dabei, wenn du Unterseiten mit teilst.
+Über einen Freigabelink oder [veröffentlicht](/publishing) zeigt ein Ordner seine Dateien nur zum Lesen, auch mit einem Link, der Bearbeiten erlaubt. Wer eine Datei hochgeladen hat, steht dort nicht. Unterordner sind dabei, wenn du Unterseiten mit teilst. Besucher können die gezeigten Dateien auch als ZIP herunterladen.
 
 ## Löschen und Export {since=0.17.0}
 
@@ -61,12 +80,11 @@ Der [Markdown-Export](/export) als ZIP nimmt die Dateien mit, bis er etwa 60 MB 
 
 ## API und KI-Assistenten {since=0.17.0}
 
-`GET /api/pages/{pageId}/folder?sort=name&offset=0&limit=100` listet die Dateien eines Ordners und die Seiten darunter. Hochgeladen wird mit `POST /api/upload` und `pageId`. Die Befehle `file.move` und `file.copy` bringen Dateien in einen Ordner, `file.moveCheck` nennt vorher die Folgen. Mehr unter [API](/api-and-webhooks); für KI-Assistenten gibt es [MCP-Werkzeuge](/mcp-tools#dateien-hochladen).
+`GET /api/pages/{pageId}/folder?sort=name&offset=0&limit=100` listet die Dateien eines Ordners und die Seiten darunter. Hochgeladen wird mit `POST /api/upload` und `pageId`. Die Befehle `file.move` und `file.copy` bringen Dateien in einen Ordner, `file.moveCheck` nennt vorher die Folgen. `folder.createTree` legt viele Unterordner auf einmal an, `folder.checkTree` vergleicht vorher. `GET /api/pages/{pageId}/zip` liefert den Ordner als ZIP, mit `?ids=` nur eine Auswahl und mit `?info=1` nur Anzahl und Größe. Mehr unter [API](/api-and-webhooks); für KI-Assistenten gibt es [MCP-Werkzeuge](/mcp-tools#dateien-hochladen).
 
 ## Grenzen {since=0.17.0}
 
 - In [verschlüsselten Bereichen](/encrypted-spaces) gibt es noch keine Ordner.
-- Ganze Ordner vom Computer und mehrere Dateien als ZIP gehen noch nicht: Mehrere gewählte Dateien werden einzeln heruntergeladen.
 - Ein Ordner lässt sich nicht als Vorlage speichern. **Duplizieren** nimmt seinen Inhalt mit.
 - Offline zeigt ein Ordner seine Dateien nicht.
 

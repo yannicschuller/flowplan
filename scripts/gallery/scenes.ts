@@ -888,6 +888,107 @@ async function versionedPdf(page: Page, ctx: SceneContext, title: string, annota
   await folderDates(page);
   return { folder, id };
 }
+// A whole folder chosen on the computer (#1660): handed to the page as its
+// folder picker does, which phones do not have.
+async function pickTree(page: Page, folderId: string, spaceId: string, files: Record<string, string>) {
+  await page.evaluate(
+    ({ folderId, spaceId, files }) => {
+      const picked = Object.entries(files).map(([path, content]) => {
+        const file = new File([content], path.split("/").pop()!, { type: path.endsWith(".pdf") ? "application/pdf" : "text/plain" });
+        Object.defineProperty(file, "webkitRelativePath", { value: path });
+        return file;
+      });
+      window.dispatchEvent(new CustomEvent("flowplan:folder-upload", { detail: { folderId, spaceId, files: [], tree: { picked } } }));
+    },
+    { folderId, spaceId, files },
+  );
+}
+const treeCovers = ["components/folder-tree-upload.tsx", "components/folder-tree-uploads.tsx", "app/folder-tree.css"];
+const treeFiles = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Building site/Week ${1 + (i % 6)}/Report ${i + 1}.txt`, `Report ${i + 1}\n`.repeat(4000)]));
+const folderTreeScenes: Scene[] = [
+  {
+    // The storage and the largest file are the server's: shown smaller here,
+    // so something stays out.
+    id: "folder-tree-summary",
+    group: "Dialogs",
+    title: "Upload a whole folder: the summary before the start",
+    covers: [...treeCovers, "components/file-versions-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (tree)");
+      await folderLook(page, "list");
+      await page.route("**/api/command", async (route) => {
+        if (route.request().postDataJSON()?.action !== "folder.checkTree") return await route.continue();
+        const response = await route.fetch();
+        const json = await response.json();
+        json.limits.maxFileBytes = 100_000;
+        await route.fulfill({ response, json });
+      });
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Floor plan.png" }).waitFor();
+      await folderDates(page);
+      await pickTree(page, id, ctx.ids.spaceId, {
+        ...treeFiles(18),
+        "Building site/.DS_Store": "x",
+        "Building site/Film of the hall.txt": "x".repeat(120_000),
+      });
+      await waitDialog(page, "Upload “Building site”");
+    },
+  },
+  {
+    id: "folder-tree-names",
+    group: "Dialogs",
+    title: "Upload a whole folder: new version, keep both or skip",
+    covers: [...treeCovers, "components/file-versions-dialog.tsx", "app/file-versions.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Archive" });
+      const { folders } = (await ctx.command({ action: "folder.createTree", spaceId: ctx.ids.spaceId, parentId: id, paths: ["Offers", "Offers/2026"] })) as unknown as { folders: { id: string }[] };
+      for (const [i, name] of ["Kitchen.txt", "Bathroom.txt", "Windows.txt"].entries())
+        await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: folders[i ? 1 : 0].id, file: { name, mimeType: "text/plain", buffer: Buffer.from("First offer\n") } } });
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Offers" }).first().waitFor();
+      await pickTree(page, id, ctx.ids.spaceId, { "Offers/Kitchen.txt": "Second offer\n", "Offers/2026/Bathroom.txt": "Second offer\n", "Offers/2026/Windows.txt": "First offer\n", "Offers/2026/Doors.txt": "New\n" });
+      await waitDialog(page, "Upload “Offers”");
+      await page.getByRole("radiogroup", { name: "For Offers/2026/Bathroom.txt" }).getByRole("radio", { name: "Skip" }).check();
+    },
+  },
+  {
+    // Some files arrive, the others stay on their way.
+    id: "folder-tree-progress",
+    group: "Pages",
+    title: "A whole folder on its way up",
+    covers: [...treeCovers, "components/file-page-uploads.tsx", "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Photos of the year" });
+      await ctx.open(`#page=${id}`);
+      await page.getByText("The folder is empty").waitFor();
+      let sent = 0;
+      await page.route("**/api/upload", async (route) => (++sent <= 9 ? await route.continue() : undefined));
+      await pickTree(page, id, ctx.ids.spaceId, treeFiles(24));
+      await waitDialog(page, "Upload “Building site”");
+      await dialog(page, "Upload “Building site”").getByRole("button", { name: "Upload", exact: true }).click();
+      await page.getByText("9 of 24 files").waitFor();
+      await page.getByRole("link", { name: "Building site" }).first().waitFor();
+    },
+  },
+  {
+    id: "folder-tree-paused",
+    group: "Pages",
+    title: "A whole folder stops: the same refusal again and again",
+    covers: treeCovers,
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Photos of the summer" });
+      await ctx.open(`#page=${id}`);
+      await page.getByText("The folder is empty").waitFor();
+      let sent = 0;
+      await page.route("**/api/upload", async (route) => (++sent <= 3 ? await route.continue() : await route.fulfill({ status: 413, json: { error: "The storage of the workspace is full." } })));
+      await pickTree(page, id, ctx.ids.spaceId, treeFiles(12));
+      await waitDialog(page, "Upload “Building site”");
+      await dialog(page, "Upload “Building site”").getByRole("button", { name: "Upload", exact: true }).click();
+      await page.getByText("The upload is waiting").waitFor();
+      await page.getByRole("link", { name: "Building site" }).first().waitFor();
+    },
+  },
+];
 const fileVersionScenes: Scene[] = [
   {
     id: "file-versions",
@@ -932,7 +1033,7 @@ const fileVersionScenes: Scene[] = [
   {
     id: "folder-same-names",
     group: "Dialogs",
-    title: "Files a folder already has: new version or keep both",
+    title: "Files a folder already has: new version, keep both or skip",
     covers: [...versionCovers, "components/file-page-uploads.tsx", "lib/same-names.ts"],
     steps: async (page, ctx) => {
       const { id } = await folderFixture(ctx, "Renovation (again)");
@@ -1571,13 +1672,28 @@ const pages: Scene[] = [
       await ctx.open(`#chat/${general.id}`);
       const field = page.locator(".chat-composer textarea").first();
       await field.waitFor();
-      await field.evaluate((el) => {
+      await field.evaluate(async (el) => {
         const data = new DataTransfer();
-        const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
-        data.items.add(new File([png], "screenshot.png", { type: "image/png" }));
+        for (const [name, from, to] of [
+          ["screenshot.png", "#7c9cf5", "#c9d6ff"],
+          ["plan.png", "#f2b36d", "#fbe6c9"],
+        ]) {
+          const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 300 });
+          const draw = canvas.getContext("2d")!;
+          const fill = draw.createLinearGradient(0, 0, 480, 300);
+          fill.addColorStop(0, from);
+          fill.addColorStop(1, to);
+          draw.fillStyle = fill;
+          draw.fillRect(0, 0, 480, 300);
+          draw.fillStyle = "#ffffff";
+          draw.fillRect(150, 90, 180, 24);
+          draw.fillRect(150, 138, 120, 24);
+          const png = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), "image/png"));
+          data.items.add(new File([png], name, { type: "image/png" }));
+        }
         el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
       });
-      await page.locator(".chat-composer-files button").first().waitFor();
+      await page.locator(".chat-composer-files img").nth(1).waitFor();
     },
   },
   {
@@ -9980,6 +10096,7 @@ const themeScenes: Scene[] = [
 export const SCENES: Scene[] = [
   ...pages,
   ...folderScenes,
+  ...folderTreeScenes,
   ...fileVersionScenes,
   ...editorScenes,
   ...databaseScenes,

@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Ganze Ordner hochladen: Unterordner entstehen von selbst, mit Übersicht vor dem Start, Fortschritt, Abbrechen und Weitermachen nach einer Unterbrechung; gleiche Namen als neue Version, beide behalten oder überspringen. Ordner und Auswahlen als ZIP herunterladen, auch aus geteilten Ordnern",
+  "en": "Upload whole folders: subfolders are created by themselves, with a summary before the start, progress, cancel and going on after an interruption; same names as a new version, keep both or skip. Download folders and selections as a ZIP, also from shared folders",
+  "fr": "Téléverser des dossiers entiers avec leurs sous-dossiers : résumé avant le départ, progression, annulation et reprise après une interruption ; mêmes noms : nouvelle version, conserver les deux ou passer. Dossiers et sélections à télécharger en ZIP, aussi depuis les dossiers partagés",
+  "zh": "上传整个文件夹：自动创建子文件夹，开始前显示概览，可查看进度、取消并在中断后继续；同名文件可作为新版本、两个都保留或跳过。可将文件夹和所选文件下载为 ZIP，共享文件夹也支持",
+  "issues": [
+    1660
+  ]
+}

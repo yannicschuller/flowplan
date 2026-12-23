@@ -438,7 +438,8 @@ export async function copyFiles(user: Identity, input: Record<string, unknown>, 
       if (!from) throw new HttpError(404, "Datei fehlt.");
       await storeFolderCopy(user, target, { id: fid, name: file.name || "Datei", mime: file.mime, size: Number(file.size || 0), sha256: file.sha256 || null, from });
       await run(
-        "UPDATE files SET width=(SELECT o.width FROM files o WHERE o.id=?),height=(SELECT o.height FROM files o WHERE o.id=?),thumbhash=(SELECT o.thumbhash FROM files o WHERE o.id=?) WHERE id=?",
+        "UPDATE files SET width=(SELECT o.width FROM files o WHERE o.id=?),height=(SELECT o.height FROM files o WHERE o.id=?),thumbhash=(SELECT o.thumbhash FROM files o WHERE o.id=?),source_sha256=(SELECT o.source_sha256 FROM files o WHERE o.id=?) WHERE id=?",
+        file.id,
         file.id,
         file.id,
         file.id,

@@ -3,7 +3,7 @@
 // what each choice does with the upload queue (lib/file-page-uploads.ts).
 // Of two files of one drop with the same name only the first is asked about;
 // the others come beside it, so neither replaces the other. Pure.
-export type SameNameChoice = "version" | "both";
+export type SameNameChoice = "version" | "both" | "skip";
 export type SameNameFile = { index: number; name: string; fileId: string; annotated: boolean; replaceable: boolean };
 type Found = { name: string; file: { id: string; mime: string; name: string; annotated: boolean; replaceable: boolean } };
 
@@ -29,3 +29,5 @@ export function versionTargets(count: number, asked: readonly SameNameFile[], ch
   });
   return targets;
 }
+// The indexes of the files that stay at home ("Überspringen", #1660).
+export const skipped = (asked: readonly SameNameFile[], choices: readonly SameNameChoice[]) => new Set(asked.filter((_, i) => choices[i] === "skip").map((file) => file.index));

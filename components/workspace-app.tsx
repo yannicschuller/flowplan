@@ -279,7 +279,9 @@ import {
   CalendarCheck,
   CalendarDot,
   CalendarDots,
+  FileZip,
   FolderSimple,
+  FolderSimplePlus,
   ArrowsInSimple,
   ArrowsOutSimple,
   ArrowLeft,
@@ -369,10 +371,11 @@ import { WhiteboardTitleCard } from "./whiteboard/title-card";
 import { htmlHasContent } from "@/lib/title-hint";
 import { NewPageDialog } from "./new-page-dialog";
 import { FileVersionsHost } from "./file-versions";
-import { draggedFiles, FOLDER_FILES_TYPE, FOLDER_UPLOAD_EVENT, folderChanged, type DraggedFiles, type FolderUpload } from "@/lib/folder-client";
+import { canPickFolders, draggedFiles, folderZipUrl, FOLDER_FILES_TYPE, FOLDER_UPLOAD_EVENT, folderChanged, type DraggedFiles, type FolderUpload } from "@/lib/folder-client";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
+import { useFolderTreeUploads } from "./folder-tree-uploads";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
-import { resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
+import { hasFolders, resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
 import {
   FollowButton,
@@ -4374,11 +4377,29 @@ export default function WorkspaceApp({
       );
     },
   });
+  // Whole folders (#1660): into a folder, below another page or at the top
+  // of a space. The tree hears of the new folders once per step.
+  const folderTrees = useFolderTreeUploads({
+    onFolders: ({ spaceId, parentId }) => {
+      if (parentId) foldPage(parentId, false);
+      else foldSpace(spaceId, false);
+      window.dispatchEvent(new Event("flowplan:pages-changed"));
+    },
+  });
+  const treePlace = (spaceId: string, parentId: string | null) => ({
+    spaceId,
+    parentId,
+    name: (parentId ? activePages.find((p) => p.id === parentId)?.title : boot.spaces.find((s) => s.id === spaceId)?.name) || t("Ohne Titel", "Untitled"),
+  });
+  const pickFolderTree = (sid: string) => {
+    if (filePagesAllowed(sid, null, true)) folderTrees.pick(treePlace(sid, null));
+  };
   // Files for a folder (#1658): chosen or dropped in its view (also in the
   // split view), or dropped on it in the tree – as entries, not as pages.
-  const uploadIntoFolder = ({ folderId, spaceId, files }: FolderUpload) => {
-    if (!files.length || needsConnection()) return;
-    filePages.upload(files, { spaceId, parentId: null, folder: folderId });
+  const uploadIntoFolder = ({ folderId, spaceId, files, tree }: FolderUpload) => {
+    if ((!files.length && !tree) || needsConnection()) return;
+    if (tree) folderTrees.add(tree, treePlace(spaceId, folderId));
+    else filePages.upload(files, { spaceId, parentId: null, folder: folderId });
   };
   const folderUpload = useRef(uploadIntoFolder);
   folderUpload.current = uploadIntoFolder;
@@ -4428,17 +4449,19 @@ export default function WorkspaceApp({
       document.removeEventListener("dragleave", end);
     };
   }, []);
-  const filePagesAllowed = (sid: string, parentId: string | null) => {
+  const filePagesAllowed = (sid: string, parentId: string | null, folders = false) => {
     if (!canCreate) return false;
     const space = boot.spaces.find((s) => s.id === sid) as { encrypted?: number; encrypt_titles?: number } | undefined;
     if (!space) return false;
     if (space.encrypted || space.encrypt_titles) {
-      showNotice(
-        t(
-          "In verschlüsselten Bereichen kannst du Dateien nur in eine Seite ziehen, nicht als eigene Seiten hochladen.",
-          "In encrypted spaces you can only drop files into a page, not upload them as pages of their own.",
-        ),
-      );
+      if (folders) showNotice(t("In verschlüsselten Bereichen gibt es noch keine Ordner.", "There are no folders in encrypted spaces yet."));
+      else
+        showNotice(
+          t(
+            "In verschlüsselten Bereichen kannst du Dateien nur in eine Seite ziehen, nicht als eigene Seiten hochladen.",
+            "In encrypted spaces you can only drop files into a page, not upload them as pages of their own.",
+          ),
+        );
       return false;
     }
     if (needsConnection()) return false;
@@ -4449,14 +4472,29 @@ export default function WorkspaceApp({
     return true;
   };
   // Files dropped on the tree: a package (a Pages document that is a
-  // folder) goes up zipped, another folder gets a message (#799).
-  const uploadFilePages = (dropped: Dropped, sid: string, parentId: string | null) => {
-    if (!dropped.length || !filePagesAllowed(sid, parentId)) return;
+  // folder) goes up zipped (#799), another folder with everything in it
+  // (#1660). Files dropped along with it go into the folder it is dropped
+  // on; elsewhere they become pages, as ever.
+  const uploadFilePages = (everything: Dropped, sid: string, parentId: string | null) => {
+    const folders = hasFolders(everything);
+    if (!everything.length || !filePagesAllowed(sid, parentId, folders)) return;
+    const intoFolder = activePages.some((p) => p.id === parentId && p.kind === "folder");
+    let dropped = everything;
+    if (folders) {
+      const trees = intoFolder ? everything : everything.filter((item) => hasFolders([item]));
+      folderTrees.add({ dropped: trees }, treePlace(sid, parentId));
+      dropped = everything.filter((item) => !trees.includes(item));
+      if (!dropped.length) return;
+    }
     void resolveDropped(dropped).then(({ files, errors }) => {
       for (const error of errors) reportError(error);
-      if (activePages.some((p) => p.id === parentId && p.kind === "folder")) uploadIntoFolder({ folderId: parentId!, spaceId: sid, files });
+      if (intoFolder) uploadIntoFolder({ folderId: parentId!, spaceId: sid, files });
       else if (files.length) filePages.upload(files, { spaceId: sid, parentId });
     });
+  };
+  // A folder with its subfolders as a ZIP (#1660).
+  const downloadFolder = async (id: string) => {
+    if (!needsConnection()) await (await import("./folder-zip")).downloadZip(folderZipUrl(id), t);
   };
   // The file picker, from a click.
   // `databases`: a .csv, .xlsx or .numbers becomes a database ("Neue Seite", #779).
@@ -7535,6 +7573,13 @@ export default function WorkspaceApp({
                                 <UploadSimple />
                                 {t("Datei hochladen …", "Upload file …")}
                               </Dropdown.Item>
+                              {/* With its subfolders, as folders (#1660). */}
+                              {canPickFolders() && featureShown("folders") && !(space as { encrypted?: number }).encrypted && !(space as { encrypt_titles?: number }).encrypt_titles && (
+                                <Dropdown.Item className="dropdown-item" onSelect={() => pickFolderTree(space.id)}>
+                                  <FolderSimplePlus />
+                                  {t("Ordner hochladen …", "Upload folder …")}
+                                </Dropdown.Item>
+                              )}
                             </>
                           )}
                           {/* Its record contents and files on this device too (#417). */}
@@ -8396,6 +8441,12 @@ export default function WorkspaceApp({
                       )}
                     </PageMenu.Section>
                     <PageMenu.Section label={t("Teilen & Export", "Share & export")}>
+                      {data.page.kind === "folder" && (
+                        <PageMenu.Item className="dropdown-item" onSelect={() => void downloadFolder(data.page.id)}>
+                          <FileZip />
+                          {t("Als ZIP herunterladen", "Download as ZIP")}
+                        </PageMenu.Item>
+                      )}
                       {!data.encrypted && (
                         <PageMenu.Item
                           className="dropdown-item"
@@ -10730,6 +10781,12 @@ export default function WorkspaceApp({
                           <DownloadSimple />
                           {t("Exportieren", "Export")}
                         </Dropdown.Item>
+                        {target.kind === "folder" && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => void downloadFolder(target.id)}>
+                            <FileZip />
+                            {t("Als ZIP herunterladen", "Download as ZIP")}
+                          </Dropdown.Item>
+                        )}
                         <Dropdown.Item
                           className="dropdown-item"
                           onSelect={() =>
@@ -10878,7 +10935,10 @@ export default function WorkspaceApp({
         onMenu={() => setNav((open) => !open)}
       />
       <Toaster />
-      {filePages.panel}
+      <div className="upload-panels">
+        {folderTrees.panel}
+        {filePages.panel}
+      </div>
       <FileVersionsHost />
       {folderDrop && (
         <FolderDrop

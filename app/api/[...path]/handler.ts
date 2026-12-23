@@ -314,6 +314,11 @@ async function handleGET(
     // Keep public asset authorization identical when the catch-all handles the URL.
     if (path.length === 4 && path[0] === "share" && path[2] === "files")
       return await fileResponse(req, await withShareRequest(req, async () => await publicFile(path[1], path[3])));
+    // A shared folder's files as one ZIP (#1660, lib/folder-zip.ts).
+    if (path.length === 5 && path[0] === "share" && path[2] === "folders" && path[4] === "zip") {
+      const { publicFolderZip } = await import("@/lib/folder-zip");
+      return await withShareRequest(req, async () => await publicFolderZip(req, path[1], z.uuid().parse(path[3])));
+    }
     // Calendar subscriptions: the secret link is the authorization.
     if (path.length === 2 && path[0] === "calendar" && path[1].endsWith(".ics"))
       return new Response(await calendarFeed(path[1].slice(0, -4)), {
@@ -866,6 +871,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 3 && path[0] === "pages" && path[2] === "folder") {
       const { listFolder } = await import("@/lib/folders");
       return NextResponse.json(await listFolder(user, z.uuid().parse(path[1]), Object.fromEntries([...url.searchParams].filter(([, value]) => value))), { headers: { "Cache-Control": "no-store" } });
+    }
+    // A folder with its subfolders, or a selection of it, as one ZIP
+    // (#1660, lib/folder-zip.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "zip") {
+      const { folderZip } = await import("@/lib/folder-zip");
+      return await folderZip(req, user, z.uuid().parse(path[1]));
     }
     // The tasks of a document and the databases they can move to (#420).
     if (path.length === 3 && path[0] === "pages" && path[2] === "tasks-to-database")

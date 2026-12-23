@@ -576,6 +576,8 @@ async function renderPublishedPage({
           state={publicFolderState(query)}
           path={href(page.id)}
           empty={!pages.some((p) => p.parent_id === page.id)}
+          folders={pages.some((p) => p.parent_id === page.id && p.kind === "folder")}
+          zip={`/api/share/${token}/folders/${page.id}/zip`}
         />
       ) : page.kind === "notebook" ? (
         canvas(<PublicNotebook label={page.title} sheets={await publicNotebookSheets(page, token)} />)

@@ -603,6 +603,41 @@ html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-c
   align-items: center;
   gap: 4px;
 }
+/* An attached picture before sending (#1692): a thumbnail, its remove button
+   on the corner. */
+.chat-composer-image {
+  position: relative;
+  flex: none;
+}
+.chat-composer-image a {
+  display: block;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.chat-composer-image a:hover {
+  border-color: var(--focus-border);
+}
+.chat-composer-image a:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+.chat-composer-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.chat-composer-image .icon-button {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
 /* "Auch in den Kanal senden" (threads): its own line below the tools and
    the send button, checkbox and text side by side – in a narrow thread it
    wrapped between them, the checkbox above its text. */

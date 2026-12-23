@@ -13,6 +13,7 @@ import { useT } from "../i18n";
 import { PageIcon } from "../ui";
 import { applyChoice, matchPeople, refsIn, toTokens, triggerAt, wrapSelection, type ComposerRef, type Trigger } from "@/lib/chat-client";
 import { resolveDropped, takeDropped, takePasted, type Dropped } from "@/lib/dropped-files";
+import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/lib/file-image-group";
 import type { MediaPick } from "../media-picker";
 import type { PersonPresence } from "@/lib/chat-presence";
 import { PresenceDot } from "./presence";
@@ -22,6 +23,8 @@ const MediaPickerDialog = dynamic(() => import("../media-picker"), { ssr: false 
 const ClipRecorder = dynamic(() => import("../clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
 
 export type ComposerPage = { id: string; title: string; icon: string; kind: string };
+// Made from the id: always an address of this instance, whatever a pick says.
+const fileUrl = (f: MediaPick) => `/api/files/${encodeURIComponent(f.id)}`;
 type Option = { key: string; label: string; token: string; icon: React.ReactNode; hint?: string };
 
 export function ChatComposer({
@@ -256,16 +259,34 @@ export function ChatComposer({
       }}
     >
       {(files.length > 0 || uploading.length > 0) && (
-        <ul className="chat-composer-files" aria-label={t("Angehängte Dateien", "Attached files")}>
-          {files.map((f) => (
-            <li key={f.id} className="chip">
-              {clipIds.has(f.id) ? <FilmStrip size={12} aria-hidden="true" /> : <Paperclip size={12} aria-hidden="true" />}
-              <span>{f.name}</span>
-              <button type="button" className="icon-button" aria-label={t(`${f.name} entfernen`, `Remove ${f.name}`)} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
-                <X size={12} />
-              </button>
-            </li>
-          ))}
+        // Pictures as thumbnails (#1692), each a link that opens the viewer with
+        // all attached pictures (components/file-image-viewer.tsx).
+        <ul
+          className="chat-composer-files"
+          aria-label={t("Angehängte Dateien", "Attached files")}
+          {...{ [FILE_IMAGES_ATTRIBUTE]: JSON.stringify(files.filter((f) => isViewableImage(f.mime)).map((f) => ({ src: fileUrl(f), alt: f.name }))) }}
+        >
+          {files.map((f) =>
+            isViewableImage(f.mime) ? (
+              <li key={f.id} className="chat-composer-image">
+                <a href={fileUrl(f)} target="_blank" rel="noopener noreferrer" aria-label={f.name} title={f.name} {...{ [FILE_IMAGE_ATTRIBUTE]: "" }}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={fileUrl(f)} alt="" />
+                </a>
+                <button type="button" className="icon-button" aria-label={t(`${f.name} entfernen`, `Remove ${f.name}`)} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
+                  <X size={12} />
+                </button>
+              </li>
+            ) : (
+              <li key={f.id} className="chip">
+                {clipIds.has(f.id) ? <FilmStrip size={12} aria-hidden="true" /> : <Paperclip size={12} aria-hidden="true" />}
+                <span>{f.name}</span>
+                <button type="button" className="icon-button" aria-label={t(`${f.name} entfernen`, `Remove ${f.name}`)} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
+                  <X size={12} />
+                </button>
+              </li>
+            ),
+          )}
           {uploading.map((name, i) => (
             <li key={`uploading-${i}`} className="chip" title={t("Wird hochgeladen …", "Uploading …")}>
               <CircleNotch size={12} className="spin" aria-label={t("Wird hochgeladen …", "Uploading …")} />

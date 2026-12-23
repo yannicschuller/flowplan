@@ -3187,6 +3187,14 @@ async function runCommand(
       case "folder.sameNames":
         result = await (await import("./file-versions")).sameNames(user, b);
         break;
+      // A folder with its subfolders on its way in (#1660, lib/folder-tree.ts):
+      // what is there already, and the folders themselves, in one step.
+      case "folder.checkTree":
+        result = await (await import("./folder-tree")).checkTree(user, b);
+        break;
+      case "folder.createTree":
+        result = await (await import("./folder-tree")).createTree(user, b, afterCommit);
+        break;
       case "file.copy":
         result = await copyFiles(user, b, afterCommit);
         break;
@@ -6127,6 +6135,8 @@ async function runCommand(
         "group.delete",
         "group.usage",
         "space.access",
+        // Only reads what a folder has before an upload into it (#1660).
+        "folder.checkTree",
         // Only reads what a template would bring (#653).
         "template.properties",
         // Only reads what moving pages into a database would change (#926).

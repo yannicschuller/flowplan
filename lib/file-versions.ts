@@ -153,6 +153,8 @@ export type NewContent = {
   mime: string;
   size: number;
   sha256?: string | null;
+  // Its hash as it was sent, when a photo lost its location (#1660).
+  sourceSha256?: string | null;
 };
 export type ReplaceOptions = {
   // The version the change is based on: another current one is refused (409).
@@ -207,7 +209,7 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
       let name = versionName(file.name || "Datei", next.name);
       if (file.in_folder && name !== file.name) name = await (await import("./folders")).nameInFolder(page.id, name, file.id);
       await run(
-        `UPDATE files SET content_key=?,version=version+1,content_at=?,version_session=?,name=?,former_names=?,mime=?,size=?,sha256=?,created_by=?,created_at=?,width=?,height=?,thumbhash=? WHERE id=?`,
+        `UPDATE files SET content_key=?,version=version+1,content_at=?,version_session=?,name=?,former_names=?,mime=?,size=?,sha256=?,source_sha256=?,created_by=?,created_at=?,width=?,height=?,thumbhash=? WHERE id=?`,
         key,
         Date.now(),
         options.session ?? null,
@@ -216,6 +218,7 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
         next.mime,
         next.size,
         sha256,
+        next.sourceSha256 ?? null,
         user.id,
         nowText(),
         placeholder?.width ?? null,
