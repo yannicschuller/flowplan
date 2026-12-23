@@ -76,6 +76,8 @@ function watchKeyboard() {
   const vv = window.visualViewport;
   const root = document.documentElement;
   const coarse = window.matchMedia("(pointer: coarse)");
+  const anyCoarse = window.matchMedia("(any-pointer: coarse)");
+  const app = isMobileApp(window as unknown as { FlowplanApp?: unknown }, navigator.userAgent);
   if (viewport.width !== window.innerWidth) Object.assign(viewport, keyboardViewport(window.innerWidth, vv?.height ?? window.innerHeight));
   let frame = 0;
   let inset = -1;
@@ -89,7 +91,7 @@ function watchKeyboard() {
     shellViewportApplies({
       userAgent: navigator.userAgent,
       maxTouchPoints: navigator.maxTouchPoints || 0,
-      app: isMobileApp(window as unknown as { FlowplanApp?: unknown }, navigator.userAgent),
+      app,
       standalone: window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true,
     });
   let shell: number | null = null;
@@ -101,6 +103,7 @@ function watchKeyboard() {
       height: vv?.height ?? window.innerHeight,
       coarse: coarse.matches,
       typing: typing(),
+      touchApp: app && anyCoarse.matches,
     });
     // What of the layout viewport lies below the visible area. Zoomed in,
     // the two do not line up with the keyboard; the toolbar stays put.

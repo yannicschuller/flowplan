@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Android-App: Beim Schreiben verschwindet die Navigationsleiste, und die Formatierungsleiste sitzt direkt über der Tastatur.",
+  "en": "Android app: while you write, the navigation bar steps aside and the formatting bar sits right above the keyboard.",
+  "issues": [
+    1567
+  ]
+}
