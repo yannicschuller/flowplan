@@ -1082,6 +1082,7 @@ const exact: Record<string, string> = {
   "Dieser Link ist mit einem Passwort geschützt.": "This link is protected with a password.",
   "Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.": "Too many attempts. Please try again in 15 minutes.",
   "Bitte ausfüllen.": "Please answer.",
+  "Zu viele Versuche. Bitte in einer Stunde erneut versuchen.": "Too many attempts. Please try again in an hour.",
   "Ungültige Anfrage.": "Invalid request.",
   "Link nicht gefunden.": "Link not found.",
   "Das Passwort stimmt nicht.": "The password is wrong.",

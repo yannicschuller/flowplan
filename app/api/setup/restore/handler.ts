@@ -46,7 +46,7 @@ const failure = (e: unknown) => {
 async function guard(req: Request) {
   if (req.headers.get("authorization")) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   const address = clientAddress(req.headers);
-  if (!allow(`setup-restore:${address}`, 60, 3_600_000)) throw new HttpError(429, "Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.");
+  if (!allow(`setup-restore:${address}`, 60, 3_600_000)) throw new HttpError(429, "Zu viele Versuche. Bitte in einer Stunde erneut versuchen.");
   const token = req.headers.get("x-flowplan-setup") || "";
   if (!setupAllowed(token)) securityEvent("login.refused", { headers: req.headers, detail: "setup restore without setup token" });
   await requireSetupRestore(token);
