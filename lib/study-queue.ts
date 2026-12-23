@@ -42,6 +42,11 @@ export type Queue = {
   nextDue: number | null;
 };
 
+// Until when a learning card counts as today's: a step begun just before the
+// day's end still belongs to this session ("Again" at 03:55 comes back at
+// 04:05). The overview counts the same way (lib/study-stats.ts).
+export const learningDayEnd = (now: number, dayEnd: number, ahead = LEARN_AHEAD_MS) => Math.max(dayEnd, now + Math.min(ahead, LEARN_AHEAD_MS) + 1);
+
 // FNV-1a, for orders that are random but the same all day.
 export function seededRank(seed: string, key: string) {
   let h = 0x811c9dc5;
@@ -57,9 +62,7 @@ const byKey = (seed: string) => (a: QueueCard, b: QueueCard) => seededRank(seed,
 export function buildQueue(input: QueueInput): Queue {
   const { now, dayEnd, day } = input;
   const ahead = input.learnAhead ?? LEARN_AHEAD_MS;
-  // A learning step begun just before the day's end still belongs to this
-  // session: "Again" at 03:55 comes back at 04:05.
-  const learningEnd = Math.max(dayEnd, now + Math.min(ahead, LEARN_AHEAD_MS) + 1);
+  const learningEnd = learningDayEnd(now, dayEnd, ahead);
   const learning: QueueCard[] = [],
     reviews: QueueCard[] = [],
     fresh: QueueCard[] = [];

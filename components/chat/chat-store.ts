@@ -119,9 +119,16 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 const snapshot = () => revision;
+// While React takes over the server's page: the server knows no list, so
+// one that is already here waits until then. Otherwise the unread count
+// appears where the server's page has none, and React builds the whole page
+// anew – a click just then is lost (#1543).
+const HYDRATING = -1;
+const serverSnapshot = () => HYDRATING;
 export function useChatList(workspaceId: string): { list: ChatList | null; error: string | null } {
-  useSyncExternalStore(subscribe, snapshot, snapshot);
+  const hydrating = useSyncExternalStore(subscribe, snapshot, serverSnapshot) === HYDRATING;
   const entry = entryOf(workspaceId);
   if (!entry.list && !entry.loading && !entry.error && typeof window !== "undefined") queueMicrotask(() => void loadChatList(workspaceId));
+  if (hydrating) return { list: null, error: null };
   return { list: entry.list, error: entry.list ? null : entry.error };
 }

@@ -51,9 +51,10 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
     await nav.getByRole("checkbox", { name: `Alpha ${tag} auswählen` }).check();
     await nav.getByRole("checkbox", { name: `Beta ${tag} auswählen` }).check();
   } else {
-    // Shift-click starts a selection (Ctrl/⌘-click alone opens a new tab,
-    // #279); while selecting, Ctrl/⌘-click adds a page.
-    await title(`Alpha ${tag}`).click({ modifiers: ["Shift"] });
+    // Shift-click takes the open page along (#1535), so the button starts
+    // the selection here; while selecting, Ctrl/⌘-click adds a page.
+    await nav.getByRole("button", { name: "Seiten auswählen" }).first().click();
+    await title(`Alpha ${tag}`).click();
     await title(`Beta ${tag}`).click({ modifiers: ["ControlOrMeta"] });
   }
   const bar = nav.getByRole("toolbar", { name: "Seitenauswahl" });
@@ -87,7 +88,8 @@ test("sidebar selects several pages for moving, duplicating and trashing and dra
     await nav.getByRole("checkbox", { name: `Alpha ${tag} auswählen` }).check();
     await nav.getByRole("checkbox", { name: `Beta ${tag} auswählen` }).check();
   } else {
-    await title(`Alpha ${tag}`).click({ modifiers: ["Shift"] });
+    await nav.getByRole("button", { name: "Seiten auswählen" }).first().click();
+    await title(`Alpha ${tag}`).click();
     await title(`Beta ${tag}`).click({ modifiers: ["Shift"] });
     await expect(bar).toContainText("2 ausgewählt");
   }

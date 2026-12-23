@@ -958,7 +958,7 @@ export function FocusSession({
           <div className="study-answer-bar">
             {!shown.revealed ? (
               <button className="button primary study-reveal" onClick={reveal}>
-                {shown.card.typed ? t("Prüfen", "Check") : t("Antwort zeigen", "Show answer")} <kbd>{shown.card.typed ? "↵" : t("Leertaste", "Space")}</kbd>
+                {shown.card.typed ? t("Prüfen", "Check") : t("Antwort zeigen", "Show answer")} <kbd>{shown.card.typed ? "↵" : t("Leertaste", "Space||key")}</kbd>
               </button>
             ) : (
               <>

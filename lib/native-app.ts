@@ -102,6 +102,10 @@ type FlowplanApp = {
   // `expiresAt`: a call token for the app's own requests of this call only
   // (lib/calls/app-tokens.ts) – the app never reads the page's session.
   calls?: { join: (context: { kind: string; id: string; token?: string; expiresAt?: number }) => boolean };
+  // The system's text size as a factor from 1 to 1.5 (#1570; apps newer than
+  // 1.6.0): read in <head>, a change comes as the event
+  // "flowplan:text-scale" (lib/app-text-scale.ts).
+  textScale?: number;
   // Face ID, Touch ID or the fingerprint for the locks (flowplan-app's
   // biometric unlock; lib/app-biometric.ts): secrets the page made, kept in
   // the keychain / Keystore behind the biometrics, per slot.

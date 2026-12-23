@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "In der Navigation sitzt der Punkt für ungelesene Nachrichten direkt am Chat-Symbol.",
+  "en": "In the navigation, the dot for unread messages sits right on the chat icon.",
+  "issues": [
+    1576
+  ]
+}

@@ -58,7 +58,9 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
   // A colleague with a session of her own.
   const db = new DatabaseSync(join(dataDir, "flowplan.sqlite"));
   db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
-  const uid = randomUUID(),
+  // An id after the demo's: hers is the side that gives way when both offer
+  // at once, so the first side ignores her offer (mesh-transport.ts).
+  const uid = `ffffffff${randomUUID().slice(8)}`,
     token = randomBytes(32).toString("hex");
   db.prepare("INSERT INTO users(id,subject,name,email,onboarded_at) VALUES(?,?,?,?,?)").run(uid, uid, "Anruf Kollegin", `${uid}@test.invalid`, Date.now());
   db.prepare("INSERT INTO members VALUES(?,?,?)").run(boot.workspace.id, uid, "editor");
@@ -82,6 +84,15 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     await panel.getByRole("button", { name: "Mikrofon an", exact: true }).click();
     await expect(panel.getByRole("button", { name: "Stummschalten", exact: true })).toBeVisible();
 
+    // Her event stream comes up late, as on a slow connection: the first
+    // side's offer is sent before and reaches nobody. Both must connect all
+    // the same (once they waited for each other for good).
+    let late = false;
+    await other.route("**/api/calls/stream?*", async (route) => {
+      late = true;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue();
+    });
     // Whoever opens the page sees the running call and joins it.
     await open(other, board.id);
     const join = other.getByRole("button", { name: "Anruf läuft – beitreten" });
@@ -94,11 +105,12 @@ test("two people join a call on a whiteboard, connect and write in its chat", as
     await otherPanel.getByRole("button", { name: "Kamera an", exact: true }).click();
 
     // Peer to peer: the connection comes up, the other's microphone plays.
-    await expect(otherPanel.locator(".call-badge.call-connecting")).toHaveCount(0, { timeout: 30_000 });
-    await expect(panel.locator(".call-badge.call-connecting")).toHaveCount(0, { timeout: 30_000 });
+    // ("connecting" turns into "no connection" after a while: neither may stay.)
+    for (const side of [otherPanel, panel]) await expect(side.locator(".call-badge.call-connecting, .call-badge.call-stalled")).toHaveCount(0, { timeout: 30_000 });
     await expect
       .poll(() => other.locator(".call-audio audio").evaluateAll((els) => els.map((el) => ((el as HTMLAudioElement).srcObject as MediaStream | null)?.getAudioTracks()[0]?.readyState ?? "none")), { timeout: 30_000 })
       .toEqual(["live"]);
+    expect(late, "her event stream was held back").toBe(true);
     // Her camera shows as video on the first side.
     await expect(panel.locator(".call-tile.has-video video")).toHaveCount(1, { timeout: 30_000 });
     await expect(panel.locator(".call-tile.has-video")).toContainText("Anruf Kollegin");

@@ -1,0 +1,6 @@
+{
+  "section": "fixes",
+  "de": "Beim Ziehen einer Karte in „Meine Aufgaben“ hängt nur noch diese Karte am Zeiger, nicht auch ein Stück der nächsten.",
+  "en": "Dragging a card in “My tasks” now shows only that card at the pointer, not a piece of the next one too.",
+  "issues": [1556]
+}

@@ -16,6 +16,8 @@ async function setup(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
+  // The account is shared with a run before (a retry).
+  for (const panel of ["related", "backlinks"]) await command({ action: "profile.discoveryFold", panel, collapsed: false });
   const stamp = `${Date.now()}`;
   const spaceId = boot.spaces[0].id as string;
   const create = async (title: string) => (await command({ action: "page.create", spaceId, title, kind: "document" })).id as string;

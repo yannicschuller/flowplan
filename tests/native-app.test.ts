@@ -181,11 +181,16 @@ test("publishing to the marketplace: the hand-over only where the window can hav
 
 test("the publish dialog arms the desktop window right before window.open and falls back to the file", () => {
   const source = readFileSync("components/marketplace.tsx", "utf8");
-  const open = source.slice(source.indexOf("function openMarketplace()"), source.indexOf("const busy ="));
+  const open = source.slice(source.indexOf("function openMarketplace("), source.indexOf("const busy ="));
   assert.ok(open.indexOf("armDesktopMarketplace(config.origin);") < open.indexOf("window.open(submitAddress("), "armed first");
   assert.match(open, /if \(way !== "handover"\) \{/, "older desktop apps and the mobile apps: the file");
   assert.match(open, /if \(!win\) \{\s*void handToFile\("blocked"/, "no window: the file");
   assert.match(open, /window\.setTimeout\(\(\) => \{\s*if \(!ready\) void handToFile\("silent", pkg, false\);\s*\}, READY_MS\);/, "no \"ready\": the file");
+  // The connect window (#1542) the same way, and only where the hand-over works.
+  const direct = readFileSync("components/marketplace-direct.tsx", "utf8");
+  assert.ok(direct.indexOf("armDesktopMarketplace(origin);") > 0);
+  assert.ok(direct.indexOf("armDesktopMarketplace(origin);") < direct.indexOf("window.open(connectAddress("), "armed first");
+  assert.match(direct, /marketplacePublishWay\(\) === "handover"\)/);
 });
 
 test("inside a Flowplan app (#314): by the bridge or the user agent, not in browsers", () => {
