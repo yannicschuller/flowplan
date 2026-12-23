@@ -59,15 +59,16 @@ const headingId = (text) =>
 // The docs in docs/content are upstream's and say Flowplan; the app is called
 // K-Note. The name changes in the text, but not in code, addresses, headers
 // and file names, and not where the text is about what upstream runs itself:
-// its hosted service, marketplace, push relay and apps in the App Store.
+// its hosted service, marketplace, Discord, published images, push relay
+// and apps in the App Store.
 const UPSTREAM_PAGES = new Set(["docs-in-your-ai", "flo", "hosted", "marketplace"]);
-const UPSTREAM = /(?<!docs\.)flowplan\.org|yannicschuller|App Store/;
+const UPSTREAM = /(?<!docs\.)flowplan\.org|yannicschuller|App Store|GitHub Container Registry|(?:templates from the|Vorlagen aus dem) [mM]arketplace/;
 const productName = (text) =>
   UPSTREAM.test(text)
     ? text
     : text
         .split(/(`[^`]+`)/)
-        .map((part, i) => (i % 2 ? part : part.replace(/(?<![\w/@._-])Flowplan(?=s?\b)(?!\.\w|_|\/| (?:Cloud|Marketplace)\b)/g, "K-Note")))
+        .map((part, i) => (i % 2 ? part : part.replace(/(?<![\w/@._-])Flowplan(?=s?\b)(?!\.\w|_|\/|[ -](?:Cloud|Marketplace|Discord)\b)/g, "K-Note")))
         .join("");
 
 // Markdown to plain text: links keep their words, images, HTML and

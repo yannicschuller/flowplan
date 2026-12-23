@@ -45,6 +45,9 @@ test("the bundled help calls the app K-Note, and what upstream runs itself Flowp
   assert.ok(texts("api-and-webhooks").some((text) => text.includes("X-Flowplan-Signature")));
   assert.ok(texts("hosted").some((text) => text.includes("Flowplan")));
   assert.ok(!texts("hosted").some((text) => text.includes("K-Note")));
+  assert.ok(texts("templates").some((text) => text.includes("with Open in Flowplan there")));
+  assert.ok(help.en.some((s) => s.paragraphs.some((text) => text.includes("Support K-Note"))));
+  for (const s of [...help.de, ...help.en]) for (const text of s.paragraphs) assert.doesNotMatch(text, /K-Note[- ]Discord|K-Note.*GitHub Container Registry/);
   // An address or a store entry of upstream is never offered as K-Note's.
   for (const s of [...help.de, ...help.en])
     for (const text of s.paragraphs) if (/(?<!docs\.)flowplan\.org|App Store/.test(text)) assert.doesNotMatch(text, /K-Note/, `${s.slug}: ${text.slice(0, 120)}`);
