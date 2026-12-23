@@ -412,8 +412,9 @@ export function PublishDialog({ config, source, onClose }: { config: Marketplace
 
   const [person] = useState(personId);
   const connection = useMarketplaceConnection(config.origin, person, (win) => {
-    if (valid) openMarketplace(win);
-    else win.close();
+    if (valid) openMarketplace(win ?? undefined);
+    else win?.close();
+    return valid;
   });
   // Straight to the marketplace with the connection's token. The connection
   // is asked first: when it ended, the person connects again and nothing

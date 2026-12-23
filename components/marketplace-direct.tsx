@@ -37,16 +37,17 @@ type T = (de: string, en: string) => string;
 const withoutDirect = new Set<string>();
 
 export type ConnectState = "idle" | "connecting" | "declined" | "silent" | "blocked" | "address";
-// `onOldMarketplace` gets the window that was opened: it goes on with the
-// hand-over there, in the same click.
-export function useMarketplaceConnection(origin: string, personId: string | null, onOldMarketplace: (win: Window) => void) {
+// `fallback` goes on with the older ways: in the window that was opened (an
+// older marketplace) or, with null, without one (the browser blocked it).
+// False when the form isn't filled in yet, so nothing was handed over.
+export function useMarketplaceConnection(origin: string, personId: string | null, fallback: (win: Window | null) => boolean) {
   const [grant, setGrant] = useState<Grant | null>(() => (personId ? readGrant(personId, origin) : null));
   const [state, setState] = useState<ConnectState>("idle");
   const [offered, setOffered] = useState(() => !!personId && !withoutDirect.has(origin) && marketplacePublishWay() === "handover");
   const stop = useRef<() => void>(() => {});
-  const old = useRef(onOldMarketplace);
+  const old = useRef(fallback);
   useEffect(() => {
-    old.current = onOldMarketplace;
+    old.current = fallback;
   });
   useEffect(() => () => stop.current(), []);
 
@@ -58,7 +59,7 @@ export function useMarketplaceConnection(origin: string, personId: string | null
     armDesktopMarketplace(origin);
     const win = window.open(connectAddress(origin), "_blank", CONNECT_WINDOW);
     if (!win) {
-      setState("blocked");
+      setState(old.current(null) ? "idle" : "blocked");
       return;
     }
     setState("connecting");
