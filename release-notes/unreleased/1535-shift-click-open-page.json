@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Seitenleiste: Umschalt+Klick wählt jetzt alles von der offenen Seite bis zur angeklickten aus, die offene Seite eingeschlossen.",
-  "en": "Sidebar: Shift+click now selects everything from the open page to the one clicked, including the open page.",
-  "issues": [1535]
-}

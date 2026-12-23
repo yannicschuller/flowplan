@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Seitenleiste: Seiten lassen sich auf den Namen eines Bereichs oder Unterbereichs ziehen, auch wenn er noch leer ist.",
-  "en": "Sidebar: drag pages onto the name of a space or sub-space, even when it is still empty.",
-  "issues": [1534]
-}

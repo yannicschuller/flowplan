@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Die Kontoeinstellungen fragen im Browser nicht mehr vergeblich nach Uhren.",
-  "en": "In a browser, the account settings no longer ask for watches in vain.",
-  "issues": [1580]
-}

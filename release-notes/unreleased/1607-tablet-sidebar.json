@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Auf dem Tablet sind Seitentitel in der Seitenleiste besser lesbar: Griff und **+** erscheinen erst nach langem Drücken.",
-  "en": "On tablets, page titles in the sidebar are easier to read: the handle and **+** appear after a long press.",
-  "issues": [
-    1607
-  ]
-}

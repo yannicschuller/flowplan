@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Datenbanken ohne eigenes Symbol zeigen überall das Datenbank-Symbol, auch auf der Startseite und in Listen.",
-  "en": "Databases without an icon of their own show the database icon everywhere, also on the home page and in lists.",
-  "issues": [
-    1577
-  ]
-}

@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "SSO: Bestätigt der Anbieter die E-Mail-Adresse nicht und gibt es schon ein Konto mit ihr, entsteht kein zweites Konto mehr. Ein Hinweis erklärt, wie du SSO verbindest.",
-  "en": "SSO: when the provider does not verify the e-mail address and an account already uses it, no second account is created any more. A message explains how to connect SSO.",
-  "issues": [
-    1638
-  ]
-}

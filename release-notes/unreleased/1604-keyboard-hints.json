@@ -1,9 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Tastenkürzel stehen auf Touch-Geräten nur noch da, wenn eine Tastatur benutzt wird, und die Startseite heißt auch auf dem Handy „Startseite“.",
-  "en": "On touch devices keyboard hints show only once a keyboard is used.",
-  "issues": [
-    1603,
-    1604
-  ]
-}

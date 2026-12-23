@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "E-Mails zum Bestätigen der Adresse und zum Zurücksetzen des Passworts gehen sofort raus statt bis zu einer Minute später.",
-  "en": "E-mails for confirming an address or resetting a password go out at once instead of up to a minute later.",
-  "issues": [
-    1648
-  ]
-}

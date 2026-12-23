@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Anrufe: Wer mit langsamer Verbindung beitrat, blieb manchmal ohne Ton und Bild der anderen – die Verbindung kommt jetzt auch dann zustande",
-  "en": "Calls: people joining on a slow connection were sometimes left without the others' sound and video – the connection now comes about then too",
-  "issues": [1626]
-}

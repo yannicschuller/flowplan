@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "API: Der Kalender-Abgleich beantwortet falsche Eingaben mit 400 statt mit einem Serverfehler.",
-  "en": "API: calendar sync answers wrong input with 400 instead of a server error.",
-  "issues": [
-    1641
-  ]
-}

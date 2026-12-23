@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Übersetzungen: Die polnische Oberfläche nennt Schalter, Tabellen, Einträge, Passkeys und vieles mehr jetzt beim richtigen Namen und übersetzt „Flowplan“ nicht mehr. Einzelne falsche Wörter in den anderen Sprachen sind ebenfalls korrigiert.",
-  "en": "Translations: the Polish interface now uses the right words for switches, tables, records, passkeys and much more and no longer translates “Flowplan”. Single wrong words in the other languages are corrected too.",
-  "issues": [1565]
-}

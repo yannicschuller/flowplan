@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Der Dialog zu Offline-Konflikten setzt den Fokus nicht mehr auf „Schließen“.",
-  "en": "The offline conflict dialog no longer puts the focus on the close button.",
-  "issues": [
-    1611
-  ]
-}

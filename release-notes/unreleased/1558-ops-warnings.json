@@ -1,6 +1,0 @@
-{
-  "section": "features",
-  "de": "Warnungen zum Server: Administratoren erfahren rechtzeitig, wenn Arbeitsspeicher, Speicherplatz oder CPU knapp werden, viele Fehler auftreten, eine Warteschlange steht oder S3-Speicher oder Datenbank ausfallen, mit Entwarnung am Ende. Schwellen unter Einstellungen → Instanz → Überwachung → Betrieb.",
-  "en": "Server warnings: administrators hear in good time when memory, disk space or CPU run low, many errors occur, a queue is stuck, or the S3 storage or database fails, with an all-clear at the end. Thresholds under Settings → Instance → Monitoring → Operations.",
-  "issues": [1558]
-}

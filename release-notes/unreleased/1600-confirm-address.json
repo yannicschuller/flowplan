@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Legst du als Admin ein Konto an, kannst du die Adresse gleich selbst bestätigen; auch in der Tabelle der Benutzer. Offene Einladungen gelten dann sofort.",
-  "en": "When you create an account as an administrator, you can confirm its address yourself; also in the table of users. Waiting invitations then take effect right away.",
-  "issues": [
-    1600
-  ]
-}

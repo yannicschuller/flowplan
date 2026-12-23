@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Offline Geschriebenes wird gesendet, sobald die Instanz wieder antwortet – auch bei geschlossener Seite und nach einem Neustart. Bis dahin steht oben „Nicht gesendet“.",
-  "en": "What you write offline is sent as soon as the instance answers again, also while the page is closed and after a restart. Until then “Not sent” shows at the top.",
-  "issues": [1561]
-}

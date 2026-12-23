@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Datenbanken: Zahlen aus Formeln und Daten aus Rollups erscheinen im selben Format wie in den übrigen Zellen, ohne Rundungsreste.",
-  "en": "Databases: numbers from formulas and dates from rollups use the same format as other cells, without rounding noise.",
-  "issues": [
-    1643
-  ]
-}

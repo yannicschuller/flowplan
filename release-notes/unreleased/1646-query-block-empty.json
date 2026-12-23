@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Abfrage-Block: Ohne Bedingung sagen Einstellungen und Block dasselbe, und es steht nicht mehr „0 Treffer“ da.",
-  "en": "Query block: without a condition the settings and the block say the same, and “0 matches” is gone.",
-  "issues": [
-    1646
-  ]
-}

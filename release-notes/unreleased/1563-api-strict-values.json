@@ -1,8 +1,0 @@
-{
-  "section": "breaking",
-  "de": "API: row.create und rows.import mit einem API-Token lehnen ungültige Werte und unbekannte Eigenschaften jetzt mit 400 ab und nennen die Eigenschaft, statt sie zu speichern. Skripte, die Text in Zahlen, unmögliche Daten oder nicht vorhandene Felder senden, müssen angepasst werden.",
-  "en": "API: row.create and rows.import with an API token now refuse invalid values and unknown properties with 400 and name the property instead of storing them. Scripts that send text in numbers, impossible dates or fields that do not exist need to be adjusted.",
-  "issues": [
-    1563
-  ]
-}

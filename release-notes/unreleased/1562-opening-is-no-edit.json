@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Ein Whiteboard nur zu öffnen zählt nicht mehr als Bearbeitung: keine Benachrichtigung an Follower und kein Eintrag bei „Zuletzt bearbeitet“.",
-  "en": "Just opening a whiteboard no longer counts as editing it: followers are not notified and it does not show up as recently edited.",
-  "issues": [
-    1562
-  ]
-}

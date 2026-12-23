@@ -1,8 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Diagramme, die Einträge zählen, haben ganze Zahlen an der Achse.",
-  "en": "Charts that count records show whole numbers on their axis.",
-  "issues": [
-    1609
-  ]
-}

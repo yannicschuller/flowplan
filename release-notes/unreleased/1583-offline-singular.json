@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Eine einzelne wartende Offline-Änderung wird jetzt in der Einzahl angezeigt.",
-  "en": "A single offline change that is waiting is now shown in the singular.",
-  "issues": [1583]
-}

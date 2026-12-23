@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "API: Eine Rolle für eine unbekannte Person zu ändern, ein unbekanntes Konto zu sperren oder abzumelden oder einen unbekannten Kommentar zu erledigen, ergibt jetzt 404 statt einer Erfolgsmeldung.",
-  "en": "API: changing the role of an unknown person, disabling or signing out an unknown account or resolving an unknown comment now answers 404 instead of reporting success.",
-  "issues": [
-    1579
-  ]
-}

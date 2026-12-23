@@ -1,5 +1,0 @@
-{
-  "section": "security",
-  "de": "Next.js 16.5.3 mit mehreren Sicherheitskorrekturen, unter anderem gegen Abstürze durch präparierte Anfragen. Ein Update wird empfohlen.",
-  "en": "Next.js 16.5.3 with several security fixes, among them against crashes caused by crafted requests. Updating is recommended."
-}

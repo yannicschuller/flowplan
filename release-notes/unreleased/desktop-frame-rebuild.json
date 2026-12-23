@@ -1,6 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Desktop-App auf dem Mac: Schließen, Minimieren und Zoomen liegen nicht mehr über Logo und Seitentitel.",
-  "en": "Desktop app on the Mac: the close, minimise and zoom buttons no longer cover the logo and page title.",
-  "issues": [1543]
-}

@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Vorlagen und neue Datenbanken: Ansichten heißen wie in der Auswahl, auf Deutsch „Zeitleiste“ statt „Timeline“.",
-  "en": "Templates and new databases: views have the same names as in the view picker, in every language.",
-  "issues": [
-    1590
-  ]
-}

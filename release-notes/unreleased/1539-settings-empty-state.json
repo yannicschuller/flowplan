@@ -1,6 +1,0 @@
-{
-  "section": "improvements",
-  "de": "Leere Listen in den Einstellungen (etwa „Noch kein Display“) stehen ruhig in ihrer Karte, ohne gestrichelten Rahmen direkt am Kartenrand.",
-  "en": "Empty lists in Settings (such as \"No display yet\") sit calmly in their card, without a dashed frame right at the card's edge.",
-  "issues": [1539]
-}

@@ -1,8 +1,0 @@
-{
-  "section": "fixes",
-  "de": "Whiteboard: Beim Öffnen und mit „Alles anzeigen“ liegt nichts mehr unter der Werkzeugleiste.",
-  "en": "Whiteboard: on opening and with “Show everything”, nothing lies under the toolbar any more.",
-  "issues": [
-    1585
-  ]
-}
