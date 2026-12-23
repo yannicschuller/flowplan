@@ -487,3 +487,50 @@ test("a failure inside the change leaves the file as it was", async () => {
   assert.equal(keys().length, before);
   await transaction(async () => {});
 });
+
+test("the question before an upload: who is asked, what the answers do, the upload's form", async () => {
+  const { filesToAsk, versionTargets } = await import("../lib/same-names");
+  const { filePageUploads } = await import("../lib/file-page-uploads");
+  const there = (fid: string, name: string, replaceable = true) => ({ name, file: { id: fid, name, mime: "application/pdf", annotated: false, replaceable } });
+  const files = [
+    { name: "neu.pdf", type: "application/pdf" },
+    { name: "a.pdf", type: "application/pdf" },
+    { name: "a.pdf", type: "application/pdf" },
+    { name: "b.pdf", type: "image/png" },
+    { name: "c.pdf", type: "" },
+  ];
+  const asked = filesToAsk(files, [there("A", "a.pdf"), there("B", "b.pdf"), there("C", "c.pdf")], sameFileKind);
+  // The second a.pdf comes beside the first; a picture does not become a PDF.
+  assert.deepEqual(asked.map((f) => [f.index, f.fileId, f.replaceable]), [[1, "A", true], [3, "B", false], [4, "C", true]]);
+  assert.deepEqual(versionTargets(files.length, asked, ["version", "version", "both"]), [null, "A", null, null, null]);
+  const sent: Record<string, unknown>[] = [];
+  const replaced: string[] = [];
+  await new Promise<void>((done) => {
+    const queue = filePageUploads({
+      send: (form) => {
+        sent.push(Object.fromEntries([...form.entries()].filter(([k]) => k !== "file")));
+        return { done: Promise.resolve(form.get("purpose") ? { id: "A", url: "/api/files/A", name: "a.pdf", version: 2 } : {}), cancel() {} };
+      },
+      onChange: () => {},
+      onVersion: (file) => replaced.push(file.id),
+      onIdle: () => done(),
+    });
+    queue.add([new File(["x"], "neu.pdf"), new File(["y"], "a.pdf")], { spaceId: "s", parentId: null, folder: "F" }, [null, "A"]);
+  });
+  assert.deepEqual(sent, [{ pageId: "F" }, { purpose: "version", fileId: "A" }]);
+  assert.deepEqual(replaced, ["A"]);
+});
+
+test("addresses below a version keep it", async () => {
+  const { fileSubAddress, versionAddress } = await import("../lib/file-address");
+  const { officeImageUrl } = await import("../lib/office-files");
+  const { sheetPreviewUrl } = await import("../lib/sheet-files");
+  const { OWN_FILE } = await import("../lib/file-image-group");
+  const version = randomUUID();
+  const src = versionAddress(`/api/files/${version}`, version);
+  assert.equal(fileSubAddress(src, "/ink"), `/api/files/${version}/ink?fileVersion=${version}`);
+  assert.equal(officeImageUrl(src, "a b"), `/api/files/${version}/office/image?name=a%20b&fileVersion=${version}`);
+  assert.equal(sheetPreviewUrl(`/api/files/${version}`, 2), `/api/files/${version}/sheet?sheet=2`);
+  assert.ok(OWN_FILE.test(src) && OWN_FILE.test(`/api/files/${version}`));
+  assert.ok(!OWN_FILE.test(`${src}&x=1`) && !OWN_FILE.test(`/api/share/abc/files/${version}?fileVersion=${version}`));
+});

@@ -13,6 +13,8 @@ import { sheetAsDatabase } from "./sheet-as-database";
 import { MediaDuplicates } from "./media-duplicates";
 import { MediaTargetDialog, type MediaTargetMode } from "./media-target-dialog";
 import { FolderTargetDialog } from "./folder-target-dialog";
+import { onFileReplaced } from "./file-content";
+import { openFileVersions, uploadFileVersion } from "./file-versions";
 import { FileNameField } from "./file-name-field";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -30,6 +32,7 @@ import {
   Rows,
   Trash,
   UploadSimple,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import type { MediaItem, MediaKind, MediaUsage } from "@/lib/media-library";
 
@@ -143,6 +146,11 @@ export function MediaLibrary({
           : []),
       );
     if (item.canRename) items.push({ icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(item.id) });
+    if (item.canVersion)
+      items.push(
+        { icon: <UploadSimple />, label: t("Neue Version hochladen …", "Upload new version …"), run: () => uploadFileVersion(item) },
+        { icon: <ClockCounterClockwise />, label: t("Versionen …", "Versions …"), run: () => openFileVersions(item) },
+      );
     if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash([item.id]) });
     return items;
   }
@@ -194,7 +202,12 @@ export function MediaLibrary({
   useEffect(() => {
     const changed = () => setReload((n) => n + 1);
     window.addEventListener("flowplan:pages-changed", changed);
-    return () => window.removeEventListener("flowplan:pages-changed", changed);
+    // A new version (#1659): its size and picture.
+    const stop = onFileReplaced(changed);
+    return () => {
+      stop();
+      window.removeEventListener("flowplan:pages-changed", changed);
+    };
   }, []);
   const toggle = (id: string) =>
     setSelected((current) => {

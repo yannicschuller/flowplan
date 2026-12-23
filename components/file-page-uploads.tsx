@@ -7,8 +7,13 @@
 // refused file keeps its line with the reason until the panel is closed.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowSquareOut, UploadSimple, X } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
 import { useT } from "./i18n";
-import { endedSession, Modal } from "./ui";
+import { api, endedSession, Modal } from "./ui";
+import { fileReplaced } from "./file-content";
+import { UploadBar } from "./upload-bar";
+import { sameFileKind } from "@/lib/file-kinds";
+import { filesToAsk, versionTargets, type SameNameFile } from "@/lib/same-names";
 import { Select } from "./select";
 import { compressImage } from "@/lib/image-compress";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
@@ -25,25 +30,10 @@ import {
   type FilePageUploader,
 } from "@/lib/file-page-uploads";
 
-// The bar's share as a custom property: no style attribute (CSP).
-function Bar({ share, label, text }: { share: number; label: string; text: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => ref.current?.style.setProperty("--upload-share", String(share)), [share]);
-  return (
-    <span
-      ref={ref}
-      className="upload-placeholder-bar"
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(share * 100)}
-      aria-valuetext={text}
-    >
-      <span className="upload-placeholder-fill" />
-    </span>
-  );
-}
+const SameNamesDialog = dynamic(() => import("./file-versions-dialog").then((m) => ({ default: m.SameNamesDialog })), { ssr: false });
+type SameNamesAnswer = { files: Parameters<typeof filesToAsk>[1]; limits: { max: number; days: number } };
+// Names asked about in one request (lib/file-versions.ts sameNames).
+const NAMES_MAX = 500;
 
 export function useFilePageUploads({
   onCreated,
@@ -82,6 +72,7 @@ export function useFilePageUploads({
         onChange: setItems,
         onCreated: (page) => created.current(page),
         onStored: (folderId) => stored.current?.(folderId),
+        onVersion: (file) => fileReplaced(file),
         onIdle: (done) => {
           const made = done.filter((i) => i.state === "done" && !i.record && !i.place.folder).length;
           const filed = done.filter((i) => i.state === "done" && i.place.folder).length;
@@ -114,13 +105,36 @@ export function useFilePageUploads({
     return () => window.removeEventListener("beforeunload", warn);
   }, [busy]);
 
+  // One question per drop, one after the other.
+  const [questions, setQuestions] = useState<{ files: File[]; place: FilePagePlace; asked: SameNameFile[]; limits: SameNamesAnswer["limits"] }[]>([]);
+  const question = questions[0];
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<(FilePagePlace & { databases?: boolean }) | null>(null);
   const sheets = useRef(onSheets);
   sheets.current = onSheets;
   const upload = useCallback(
     (files: File[], place: FilePagePlace) => {
-      if (files.length) uploader.add(files, place);
+      if (!files.length) return;
+      if (!place.folder) return uploader.add(files, place);
+      // A folder that already has one of the names (#1659): asked first,
+      // whether the file there gets a new version. Without an answer (an
+      // older server) the new files get a number, as before.
+      void (async () => {
+        const found: SameNamesAnswer = { files: [], limits: { max: 1, days: 0 } };
+        const names = [...new Set(files.map((file) => file.name))];
+        try {
+          for (let i = 0; i < names.length; i += NAMES_MAX) {
+            const answer = await api<SameNamesAnswer>("/api/command", { action: "folder.sameNames", pageId: place.folder, names: names.slice(i, i + NAMES_MAX) });
+            found.files = [...found.files, ...answer.files];
+            found.limits = answer.limits;
+          }
+        } catch {
+          return uploader.add(files, place);
+        }
+        const asked = filesToAsk(files, found.files, sameFileKind);
+        if (!asked.length) uploader.add(files, place);
+        else setQuestions((now) => [...now, { files, place, asked, limits: found.limits }]);
+      })();
     },
     [uploader],
   );
@@ -160,6 +174,18 @@ export function useFilePageUploads({
           e.target.value = "";
         }}
       />
+      {question && (
+        <SameNamesDialog
+          key={question.asked.map((f) => f.fileId).join()}
+          files={question.asked}
+          limits={question.limits}
+          onClose={() => setQuestions((now) => now.slice(1))}
+          onAnswer={(choices) => {
+            uploader.add(question.files, question.place, versionTargets(question.files.length, question.asked, choices));
+            setQuestions((now) => now.slice(1));
+          }}
+        />
+      )}
       <p className="sr-only" role="status" aria-live="polite">
         {note}
       </p>
@@ -205,7 +231,7 @@ export function useFilePageUploads({
                     {item.name}
                   </span>
                   {going && (
-                    <Bar
+                    <UploadBar
                       share={share}
                       label={t(`Hochladen von „${item.name}“`, `Uploading “${item.name}”`)}
                       text={`${percent(share)} – ${of(item.loaded, item.size)}`}
@@ -220,7 +246,9 @@ export function useFilePageUploads({
                           ? item.record
                             ? t("Eintrag erstellt", "Record created")
                             : item.place.folder
-                              ? t("Hochgeladen", "Uploaded")
+                              ? item.place.version
+                                ? t("Neue Version", "New version")
+                                : t("Hochgeladen", "Uploaded")
                             : t("Seite erstellt", "Page created")
                           : item.state === "cancelled"
                             ? t("Abgebrochen", "Cancelled")

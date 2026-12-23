@@ -9,11 +9,12 @@
 // Files dropped on a database view (#905) go the same queue as records:
 // a place with `record` (POST /api/upload, purpose "record"). Files for a
 // folder (#1658) too: a place with `folder`, stored as they are (photos do
-// not shrink: a folder keeps the original).
+// not shrink: a folder keeps the original); with `version` as the new version
+// of that file (#1659).
 import { isCancelled, sendWithProgress, type Progress } from "./upload-progress";
 
 export type RecordPlace = { databaseId: string; fileField?: string; createFileField?: boolean };
-export type FilePagePlace = { spaceId: string; parentId: string | null; record?: RecordPlace; folder?: string };
+export type FilePagePlace = { spaceId: string; parentId: string | null; record?: RecordPlace; folder?: string; version?: string };
 export type CreatedRecord = { pageId: string; rowId: string; fileField: string };
 export type CreatedFilePage = { id: string; title: string; spaceId: string; parentId: string | null };
 export type FilePageUpload = {
@@ -28,7 +29,8 @@ export type FilePageUpload = {
   place: FilePagePlace;
 };
 
-type Answer = { page?: CreatedFilePage; record?: CreatedRecord };
+type StoredVersion = { id: string; url: string; name: string; version: number };
+type Answer = { page?: CreatedFilePage; record?: CreatedRecord } & Partial<StoredVersion>;
 export type Sender = (form: FormData, options: { size: number; onProgress: (progress: Progress) => void }) => { done: Promise<Answer>; cancel(): void };
 
 // The form of one file: where the page goes before the file, so a place
@@ -40,6 +42,12 @@ export function filePageForm(file: File, place: FilePagePlace) {
     form.set("pageId", place.record.databaseId);
     if (place.record.fileField) form.set("fileField", place.record.fileField);
     if (place.record.createFileField) form.set("createFileField", "1");
+    form.set("file", file);
+    return form;
+  }
+  if (place.version) {
+    form.set("purpose", "version");
+    form.set("fileId", place.version);
     form.set("file", file);
     return form;
   }
@@ -63,6 +71,8 @@ export function filePageUploads(options: {
   onCreated?: (page: CreatedFilePage, item: FilePageUpload) => void;
   // A file arrived in a folder.
   onStored?: (folderId: string) => void;
+  // It became a new version of a file there.
+  onVersion?: (file: StoredVersion) => void;
   // All files of the queue are through (made, refused or cancelled).
   onIdle?: (items: FilePageUpload[]) => void;
 }) {
@@ -97,7 +107,8 @@ export function filePageUploads(options: {
           const done = { state: "done" as const, loaded: file.size, size: file.size, page: answer.page, record: answer.record };
           patch(key, done);
           if (answer.page) options.onCreated?.(answer.page, items.find((i) => i.key === key)!);
-          else if (next.place.folder) options.onStored?.(next.place.folder);
+          if (next.place.version && answer.version && answer.url) options.onVersion?.(answer as StoredVersion);
+          if (next.place.folder) options.onStored?.(next.place.folder);
         } catch (error) {
           if (isCancelled(error) || items.find((i) => i.key === key)?.state === "cancelled") patch(key, { state: "cancelled" });
           else patch(key, { state: "failed", error: (error as Error).message });
@@ -118,11 +129,12 @@ export function filePageUploads(options: {
     if (current?.key === key) current.cancel();
   };
   return {
-    add(chosen: File[], place: FilePagePlace) {
-      for (const file of chosen) {
+    // `versions`: per file the one it becomes a new version of, or null.
+    add(chosen: File[], place: FilePagePlace, versions: readonly (string | null)[] = []) {
+      for (const [i, file] of chosen.entries()) {
         const key = ++serial;
         files.set(key, file);
-        items = [...items, { key, name: file.name, size: file.size, loaded: 0, state: "waiting", place }];
+        items = [...items, { key, name: file.name, size: file.size, loaded: 0, state: "waiting", place: versions[i] ? { ...place, version: versions[i]! } : place }];
       }
       changed();
       void run();

@@ -70,7 +70,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/database-timeline.tsx", ["--bar-left", "--timeline-depth"], "timeline bars"],
   ["components/database-view.tsx", ["--sticky-left"], "where each frozen column of a table sticks (#1172)"],
   ["components/timeline-frame.tsx", ["--timeline-day", "--timeline-line", "--timeline-line-offset", "--timeline-scroll", "--timeline-week-offset", "--timeline-weekend-color", "--timeline-width"], "the timeline's scale"],
-  ["components/file-page-uploads.tsx", ["--upload-share"], "upload progress"],
+  ["components/upload-bar.tsx", ["--upload-share"], "upload progress"],
   ["components/file-thumbnails.tsx", ["--file-thumb", "--file-thumbs-width"], "the size of a Files cell's image thumbnails and the column's room for them (#1311)"],
   ["components/forward-swipe.ts", ["--forward-swipe-x", "--forward-swipe-y"], "a swipe's offset"],
   ["components/sheet-gesture.ts", ["--sheet-pin-bottom", "--sheet-pin-top", "--sheet-pin-x", "--sheet-scrim", "--sheet-scrim-transition"], "a dragged sheet and its fading scrim"],
