@@ -4764,9 +4764,11 @@ async function runCommand(
         await requireUnlocked(user, p);
         // A record's comment: only with access to the record (as react).
         const commentId = uuid.parse(b.commentId);
-        const rowId =
-          (await one<{ row_id: string | null }>("SELECT row_id FROM comments WHERE id=? AND page_id=?", commentId, p.id))?.row_id ??
-          (await one<{ row_id: string | null }>("SELECT row_id FROM shared_comments WHERE id=? AND page_id=?", commentId, p.id))?.row_id;
+        const comment =
+          (await one<{ row_id: string | null }>("SELECT row_id FROM comments WHERE id=? AND page_id=?", commentId, p.id)) ??
+          (await one<{ row_id: string | null }>("SELECT row_id FROM shared_comments WHERE id=? AND page_id=?", commentId, p.id));
+        if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
+        const rowId = comment.row_id;
         if (rowId) await requireRow(user, p.id, rowId);
         await run(
           "UPDATE comments SET resolved=? WHERE id=? AND page_id=?",
@@ -5369,8 +5371,9 @@ async function runCommand(
           wid(),
           target,
         );
+        if (!old) throw new HttpError(404, "Mitglied nicht gefunden.");
         if (
-          old?.role === "owner" &&
+          old.role === "owner" &&
           role !== "owner" &&
           (await all(
             "SELECT user_id FROM members WHERE workspace_id=? AND role=?",
@@ -5874,6 +5877,7 @@ async function runCommand(
             400,
             "Eigenes Konto kann nicht deaktiviert werden.",
           );
+        if (!(await one("SELECT 1 FROM users WHERE id=?", uid))) throw new HttpError(404, "Benutzer nicht gefunden.");
         await setUserDisabled(uid, !!b.disabled);
         securityEvent("admin.user", { actorId: user.id, detail: `${b.disabled ? "disabled" : "enabled"} ${uid}` });
         break;
@@ -5956,6 +5960,7 @@ async function runCommand(
         break;
       case "admin.revoke":
         requireAdmin(user);
+        if (!(await one("SELECT 1 FROM users WHERE id=?", uuid.parse(b.userId)))) throw new HttpError(404, "Benutzer nicht gefunden.");
         await run("DELETE FROM sessions WHERE user_id=?", uuid.parse(b.userId));
         securityEvent("session.revoked", { actorId: user.id, detail: `all sessions of ${b.userId}` });
         break;
