@@ -1808,13 +1808,28 @@ const pages: Scene[] = [
       await ctx.open(`#chat/${general.id}`);
       const field = page.locator(".chat-composer textarea").first();
       await field.waitFor();
-      await field.evaluate((el) => {
+      await field.evaluate(async (el) => {
         const data = new DataTransfer();
-        const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
-        data.items.add(new File([png], "screenshot.png", { type: "image/png" }));
+        for (const [name, from, to] of [
+          ["screenshot.png", "#7c9cf5", "#c9d6ff"],
+          ["plan.png", "#f2b36d", "#fbe6c9"],
+        ]) {
+          const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 300 });
+          const draw = canvas.getContext("2d")!;
+          const fill = draw.createLinearGradient(0, 0, 480, 300);
+          fill.addColorStop(0, from);
+          fill.addColorStop(1, to);
+          draw.fillStyle = fill;
+          draw.fillRect(0, 0, 480, 300);
+          draw.fillStyle = "#ffffff";
+          draw.fillRect(150, 90, 180, 24);
+          draw.fillRect(150, 138, 120, 24);
+          const png = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), "image/png"));
+          data.items.add(new File([png], name, { type: "image/png" }));
+        }
         el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
       });
-      await page.locator(".chat-composer-files button").first().waitFor();
+      await page.locator(".chat-composer-files img").nth(1).waitFor();
     },
   },
   {

@@ -57,6 +57,14 @@ test("chat: a pasted picture and a dropped file are attached", async ({ page }) 
   await expect(files.getByRole("button", { name: "bild.png entfernen" })).toBeVisible({ timeout: 30_000 });
   expect(await send("drop", "gezogen.png")).toBe(true);
   await expect(files.getByRole("button", { name: "gezogen.png entfernen" })).toBeVisible({ timeout: 30_000 });
+  // Small previews (#1692); a click opens the viewer, not a tab.
+  await expect(files.locator("img")).toHaveCount(2);
+  await files.getByRole("link", { name: "bild.png" }).click();
+  const viewer = page.locator(".image-viewer");
+  await expect(viewer).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(viewer).toHaveCount(0);
+  await expect(files.locator("img")).toHaveCount(2);
   await field.fill("Mit Bildern");
   await page.locator(".chat-composer").first().getByRole("button", { name: "Senden", exact: true }).click();
   const message = page.locator("[data-chat-message]").filter({ hasText: "Mit Bildern" });

@@ -137,3 +137,31 @@ test("right click on a read-only page: copy, but no cut or paste", async ({ page
     .poll(() => page.evaluate(async () => (await navigator.clipboard.readText()).trim()))
     .toBe("Lesen");
 });
+
+// The browser's spelling suggestions are only in its own menu (#1689).
+test("right click twice on the same spot: the browser's menu", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "A right click with the mouse.");
+  await documentWith(page, "<p>Ein Wrot mit Fehler</p>");
+  // Bubbles to the window last: who prevented the browser's menu.
+  await page.evaluate(() => {
+    const seen: boolean[] = [];
+    (window as unknown as { seen: boolean[] }).seen = seen;
+    window.addEventListener("contextmenu", (e) => seen.push(e.defaultPrevented));
+  });
+  const seen = () => page.evaluate(() => (window as unknown as { seen: boolean[] }).seen);
+  const menu = page.locator(".text-menu.context");
+  const word = await wordAt(page, "Wrot");
+  await page.mouse.click(word.x, word.y, { button: "right" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByText("Rechtschreibvorschläge: noch einmal rechtsklicken")).toBeVisible();
+  await page.mouse.click(word.x + 3, word.y + 1, { button: "right" });
+  await expect(menu).toHaveCount(0);
+  await expect.poll(seen).toEqual([true, false]);
+  // Then the text menu again; elsewhere it moves there.
+  await page.mouse.click(word.x, word.y, { button: "right" });
+  await expect(menu).toBeVisible();
+  const other = await wordAt(page, "Fehler");
+  await page.mouse.click(other.x, other.y, { button: "right" });
+  await expect(menu).toBeVisible();
+  await expect.poll(seen).toEqual([true, false, true, true]);
+});
