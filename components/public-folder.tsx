@@ -61,7 +61,7 @@ export async function PublicFolder({
     <section className="folder-view" aria-label={t("Dateien", "Files")}>
       <div className="folder-toolbar">
         <p className="muted folder-total">
-          {total === 1 ? t(`1 Datei · ${sizeText(bytes)}`, `1 file · ${sizeText(bytes)}`) : t(`${total} Dateien · ${sizeText(bytes)}`, `${total} files · ${sizeText(bytes)}`)}
+          {total === 1 ? t(`1 Datei · ${sizeText(bytes, lang)}`, `1 file · ${sizeText(bytes, lang)}`) : t(`${total} Dateien · ${sizeText(bytes, lang)}`, `${total} files · ${sizeText(bytes, lang)}`)}
         </p>
         {everything}
         <nav className="folder-links" aria-label={t("Sortieren nach", "Sort by")}>
@@ -101,7 +101,7 @@ export async function PublicFolder({
               <span className="folder-name">{file.name}</span>
             </a>
             <span className="folder-meta">
-              <span className="folder-size">{sizeText(file.size)}</span>
+              <span className="folder-size">{sizeText(file.size, lang)}</span>
               <span className="folder-date">{day(file.createdAt)}</span>
             </span>
             <a className="icon-button folder-more" href={file.url} download={file.name} aria-label={t(`${file.name} herunterladen`, `Download ${file.name}`)} title={t("Herunterladen", "Download")}>

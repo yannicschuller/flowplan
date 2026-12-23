@@ -40,7 +40,6 @@
 .folder-search {
   flex: 1 1 160px;
   min-width: 0;
-  max-width: 280px;
 }
 .folder-filters {
   margin-left: auto;

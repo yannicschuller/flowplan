@@ -10,6 +10,7 @@ import { DatabaseSync } from "node:sqlite";
 import { deflateSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { onPostgres } from "./helpers/backend";
 import type { Identity } from "../lib/types";
 import type { Replaced } from "../lib/file-versions";
 
@@ -479,11 +480,19 @@ test("a failure inside the change leaves the file as it was", async () => {
   const folder = await page("Fehler");
   const file = await upload(owner, folder, "a.txt", "alt");
   const before = keys().length;
-  await run("CREATE TRIGGER versions_fail BEFORE UPDATE OF content_key ON files BEGIN SELECT RAISE(ABORT,'kaputt'); END"); // sqlite-only
+  if (onPostgres) {
+    await run("CREATE FUNCTION versions_fail_fn() RETURNS trigger LANGUAGE plpgsql AS $f$ BEGIN RAISE EXCEPTION 'kaputt'; END $f$");
+    await run("CREATE TRIGGER versions_fail BEFORE UPDATE OF content_key ON files FOR EACH ROW EXECUTE FUNCTION versions_fail_fn()");
+  } else {
+    await run("CREATE TRIGGER versions_fail BEFORE UPDATE OF content_key ON files BEGIN SELECT RAISE(ABORT,'kaputt'); END"); // sqlite-only
+  }
   try {
     await assert.rejects(replace(owner, file.id, "a.txt", "neu"));
   } finally {
-    await run("DROP TRIGGER versions_fail");
+    if (onPostgres) {
+      await run("DROP TRIGGER versions_fail ON files");
+      await run("DROP FUNCTION versions_fail_fn()");
+    } else await run("DROP TRIGGER versions_fail"); // sqlite-only
   }
   assert.equal(await text(owner, file.id), "alt");
   assert.equal((await list(owner, file.id)).length, 1);
