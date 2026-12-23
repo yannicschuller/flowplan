@@ -302,13 +302,15 @@ export function filterChipText(
   fields: Pick<Field, "id" | "name" | "type">[],
   t: (de: string, en: string) => string,
   people: Pick<{ id: string; name: string }, "id" | "name">[] = [],
+  // Names of other values that are stored as ids (a relation's records).
+  nameOf?: (value: string) => string | undefined,
 ): string {
   const field = fields.find((f) => f.id === chip.field);
   const name = field?.name || t("gelöschte Eigenschaft", "deleted property");
   const c = chip.condition;
   const words = valueless(c.op, t);
   if (words) return `${name}: ${words}`;
-  const person = (v: string) => (field && ["person", "created_by", "updated_by"].includes(field.type) ? people.find((p) => p.id === v)?.name || v : v);
+  const person = (v: string) => nameOf?.(v) ?? (field && ["person", "created_by", "updated_by"].includes(field.type) ? people.find((p) => p.id === v)?.name || v : v);
   const values = (c.values?.length ? c.values : [c.value]).filter((v) => v !== undefined && v !== "").map(person);
   const shown = c.op === "between" && c.to ? `${person(c.value)} – ${person(c.to)}` : values.join(", ");
   const sign = NEGATED.has(c.op) ? " ≠ " : c.op === "gt" || c.op === "after" ? " > " : c.op === "lt" || c.op === "before" ? " < " : c.op === "gte" || c.op === "on_or_after" ? " ≥ " : c.op === "lte" || c.op === "on_or_before" ? " ≤ " : ": ";

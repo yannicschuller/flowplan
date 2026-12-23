@@ -4,8 +4,8 @@ import { test, expect, type Page } from "@playwright/test";
 // also below partial matches, not once a record has exactly that title –
 // and links it while the person stays in the record they edit. A repeated
 // Enter or a double click makes one record; a refusal keeps the text.
-type Rows = { id: string; cells: Record<string, unknown> }[];
-async function setup(page: Page, tag: string) {
+type Rows = { id: string; version: number; cells: Record<string, unknown> }[];
+async function setup(page: Page, tag: string, customerFields: unknown[] = []) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
@@ -21,7 +21,7 @@ async function setup(page: Page, tag: string) {
     await command({ action: "database.update", pageId: id, version: db.version, fields, views: [{ id: "t", name: "Tabelle", type: "table", filters: [], sorts: [] }] });
     return id;
   };
-  const customers = await database(`Kunden ${tag}`, [{ id: "title", name: "Name", type: "text" }]);
+  const customers = await database(`Kunden ${tag}`, [{ id: "title", name: "Name", type: "text" }, ...customerFields]);
   const orders = await database(`Angebote ${tag}`, [
     { id: "title", name: "Name", type: "text" },
     { id: "customer", name: "Kunde", type: "relation", relationPage: customers },
@@ -48,6 +48,9 @@ test("a missing record is created in the relation picker and linked", async ({ p
   await entry.getByRole("button", { name: /^Kunde: .*, ändern$/ }).click();
   const search = page.getByRole("searchbox", { name: "Kunde: Einträge suchen" });
   const offer = page.locator(".relation-create");
+  // A database with nothing but titles has no filter (#1694).
+  await expect(search).toBeVisible();
+  await expect(page.locator(".relation-filter")).toHaveCount(0);
 
   // Nothing typed, or a record of that title: no offer.
   await expect(search).toBeVisible();
@@ -127,5 +130,156 @@ test("a table cell creates and links the missing record too", async ({ page }, i
   expect(created).toHaveLength(1);
   // (The cell shows the link before the server has it.)
   await expect.poll(async () => (await rows(orders)).find((r) => r.id === order)?.cells.customer).toEqual([created[0].id]);
+  for (const id of [orders, customers]) await command({ action: "page.delete", pageId: id });
+});
+
+// #1694: the picker filters the records by the linked database's properties.
+const customerFields = [
+  { id: "state", name: "Status", type: "select", options: ["Aktiv", "Ehemalig"] },
+  { id: "land", name: "Land", type: "text" },
+  { id: "since", name: "Seit", type: "date" },
+];
+async function customersFor({ command, customers }: Awaited<ReturnType<typeof setup>>) {
+  const add = async (title: string, state: string, land: string) => (await command({ action: "row.create", pageId: customers, cells: { title, state, land, since: "2020-05-04" } })).id as string;
+  return { acme: await add("Acme", "Aktiv", "Kiel"), contoso: await add("Contoso", "Aktiv", "Bonn"), nordwind: await add("Nordwind", "Ehemalig", "Kiel") };
+}
+
+test("the relation picker filters by the linked database's properties", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const db = await setup(page, `filter${info.project.name}${Date.now()}`, customerFields);
+  const { command, rows, customers, orders, order } = db;
+  const { acme, nordwind } = await customersFor(db);
+  const linked = async () => (await rows(orders)).find((r) => r.id === order)?.cells.customer;
+  await command({ action: "row.update", pageId: orders, rowId: order, version: (await rows(orders)).find((r) => r.id === order)!.version, cells: { customer: [nordwind] } });
+
+  await page.goto(`/#page=${orders}&row=${order}`);
+  const skip = page.getByRole("button", { name: "Überspringen" });
+  if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();
+  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  await entry.getByRole("button", { name: /^Kunde: .*, ändern$/ }).click();
+  const picker = page.locator(".relation-picker");
+  const search = picker.getByRole("searchbox", { name: "Kunde: Einträge suchen" });
+  const box = (name: string) => picker.getByRole("checkbox", { name, exact: true });
+  const chips = picker.locator(".relation-filter .toolbar-chip");
+  await expect(picker.getByText("1 ausgewählt · 4 Treffer")).toBeVisible();
+
+  // One small button; a condition without its value limits nothing yet.
+  await picker.getByRole("button", { name: "Filtern", exact: true }).click();
+  await expect(picker.getByLabel("Filter-Eigenschaft")).toBeFocused();
+  await expect(picker.getByText("4 Treffer")).toBeVisible();
+  await picker.getByLabel("Filterwert", { exact: true }).selectOption("Aktiv");
+  await expect(picker.getByText("1 ausgewählt · 2 Treffer")).toBeVisible();
+  await expect(box("Acme")).toBeVisible();
+  // The linked record that does not match stays, apart from the others.
+  const outside = picker.getByRole("group", { name: "Passt nicht zum Filter" });
+  await expect(outside.getByRole("checkbox", { name: "Nordwind" })).toBeChecked();
+
+  // Escape closes the controls only and returns to their chip.
+  await picker.getByLabel("Filterwert", { exact: true }).focus();
+  await page.keyboard.press("Escape");
+  await expect(picker.locator(".relation-filter-panel")).toHaveCount(0);
+  await expect(chips.first()).toBeFocused();
+  await expect(chips.first()).toHaveText("Status: Aktiv");
+
+  // A second condition (AND), typed; Enter goes on to the search.
+  await picker.getByRole("button", { name: "Filter hinzufügen", exact: true }).click();
+  await picker.getByLabel("Filter-Eigenschaft").selectOption({ label: "Land" });
+  await picker.getByLabel("Filterwert", { exact: true }).fill("kiel");
+  await page.keyboard.press("Enter");
+  await expect(search).toBeFocused();
+  await expect(picker.getByText("1 ausgewählt · 1 Treffer")).toBeVisible();
+  await expect(box("Contoso")).toHaveCount(0);
+  await page.screenshot({ path: `test-results/${info.project.name}-relation-filter.png` });
+  // Nothing sticks out of the picker, on a phone neither.
+  expect(await picker.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+
+  // The search looks within the filter; a record it hides is no missing one.
+  await search.fill("Contoso");
+  await expect(picker.getByText("„Contoso“ gibt es schon, passt aber nicht zum Filter.")).toBeVisible();
+  await expect(picker.locator(".relation-create")).toHaveCount(0);
+
+  // A record made here is ticked although it does not match.
+  await search.fill("Neukunde");
+  await picker.locator(".relation-create").click();
+  await expect(outside.getByRole("checkbox", { name: "Neukunde" })).toBeChecked();
+  const made = (await rows(customers)).find((r) => r.cells.title === "Neukunde")!.id;
+  await expect.poll(linked).toEqual([nordwind, made]);
+
+  // Ticking a match keeps what the filter hides; unticking a hidden one works.
+  await search.fill("");
+  await box("Acme").check();
+  await expect.poll(linked).toEqual([nordwind, made, acme]);
+  await outside.getByRole("checkbox", { name: "Nordwind" }).uncheck();
+  await expect.poll(linked).toEqual([made, acme]);
+  await expect(outside.getByRole("checkbox", { name: "Nordwind" })).not.toBeChecked();
+
+  // Without the filter all are back, and opened again there is none.
+  await picker.getByRole("button", { name: "Filter aufheben", exact: true }).click();
+  await expect(chips).toHaveCount(0);
+  await expect(picker.getByRole("button", { name: "Filtern", exact: true })).toBeFocused();
+  await expect(picker.getByText("2 ausgewählt · 5 Treffer")).toBeVisible();
+
+  expect(errors).toEqual([]);
+  for (const id of [orders, customers]) await command({ action: "page.delete", pageId: id });
+});
+
+test("the filter's controls keep a table cell's editor open", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Phones show the records as a list.");
+  test.setTimeout(120_000);
+  const db = await setup(page, `filterzelle${Date.now()}`, customerFields);
+  const { command, customers, orders, order } = db;
+  await customersFor(db);
+  await page.goto(`/#page=${orders}`);
+  const skip = page.getByRole("button", { name: "Überspringen" });
+  if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();
+  await page.locator(`tr[data-row-id="${order}"]`).locator("td", { has: page.locator(".relation-links") }).click();
+  const picker = page.locator(".relation-picker");
+  await expect(picker.getByRole("searchbox")).toBeFocused();
+  // By keyboard: Tab from the search reaches the filter.
+  await page.keyboard.press("Tab");
+  await expect(picker.getByRole("button", { name: "Filtern", exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  const property = picker.getByLabel("Filter-Eigenschaft");
+  await expect(property).toBeFocused();
+
+  // The open list of a select: Escape closes it alone, a click picks.
+  await page.keyboard.press("Enter");
+  const list = page.locator(".fp-select-list");
+  await expect(list).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(property).toBeFocused();
+  await picker.locator(".relation-filter-panel .fp-select").first().click();
+  await list.getByText("Seit", { exact: true }).click();
+  // The date picker, in a layer outside the cell.
+  await picker.getByRole("button", { name: "Kalender öffnen: Filterwert" }).click();
+  const calendar = page.locator(".date-picker-popover");
+  await expect(calendar).toBeVisible();
+  // Longer than the editor waits before it closes.
+  await page.waitForTimeout(300);
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(calendar).toHaveCount(0);
+  await expect(picker.locator(".relation-filter-panel")).toBeVisible();
+  // A day picked with the keyboard, too.
+  await picker.getByRole("button", { name: "Kalender öffnen: Filterwert" }).click();
+  await expect(calendar.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(calendar).toHaveCount(0);
+  await page.waitForTimeout(300);
+  await expect(picker.locator(".relation-filter-panel")).toBeVisible();
+  // A press beside the controls keeps the editor too.
+  await picker.locator("small").first().click();
+  await page.waitForTimeout(300);
+  await expect(picker).toBeVisible();
+  // Removed: the focus stays in the picker, then Escape closes the cell.
+  await picker.getByRole("button", { name: "Filter 1 entfernen" }).click();
+  await expect(picker.getByRole("button", { name: "Filtern", exact: true })).toBeFocused();
+  await page.waitForTimeout(300);
+  await expect(picker).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(picker).toHaveCount(0);
   for (const id of [orders, customers]) await command({ action: "page.delete", pageId: id });
 });
