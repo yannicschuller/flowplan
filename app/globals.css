@@ -50313,7 +50313,8 @@ td > span > .required-missing:only-child {
 .upload-panels {
   position: fixed;
   inset-inline-start: calc(12px + var(--safe-left, 0px));
-  bottom: calc(16px + var(--safe-bottom, 0px));
+  /* Above the phone's tab bar. */
+  bottom: calc(var(--tab-bar-space, var(--safe-bottom, 0px)) + 16px);
   z-index: 79;
   display: grid;
   gap: 8px;
