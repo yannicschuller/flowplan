@@ -7771,7 +7771,7 @@ const publicScenes: Scene[] = [
     title: "Booking page – nothing to book here (a used one-time link, too)",
     path: "/book/link/used",
     signedOut: true,
-    covers: ["app/book/not-found.tsx", "app/book/link/[token]/page.tsx", "components/appointments/booking-frame.tsx"],
+    covers: ["app/book/not-found.tsx", "components/theme-on-mount.tsx", "app/book/link/[token]/page.tsx", "components/appointments/booking-frame.tsx"],
   },
   {
     id: "appointment-after",
@@ -7942,7 +7942,7 @@ const publicScenes: Scene[] = [
 ];
 
 const errorScenes: Scene[] = [
-  { id: "not-found", group: "Errors", title: "404", path: "/does-not-exist", signedOut: true },
+  { id: "not-found", group: "Errors", title: "404", path: "/does-not-exist", signedOut: true, covers: ["app/not-found.tsx"] },
   { id: "not-found-signed-in", group: "Errors", title: "404 (signed in)", path: "/does-not-exist" },
   {
     id: "unknown-page",
