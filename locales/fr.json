@@ -15008,7 +15008,6 @@
   "Round": "Arrondi",
   "round supports zero to ten decimal places.": "round prend en charge de zéro à dix décimales.",
   "round(number, places?)": "round(nombre, décimales?)",
-  "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)": "round(prop(\"Effort (h)\") * prop(\"Taux horaire de l’équipe\"), 0)",
   "Rounded": "Arrondi",
   "Rounded rectangle": "Rectangle arrondi",
   "Rounds down to the next whole number.": "Arrondit au nombre entier inférieur.",

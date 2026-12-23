@@ -108,3 +108,23 @@ test("the demo workspace is in English for English visitors", async () => {
   const german = /\b(und|der|die|das|nicht|Aufgabe|Seite)\b|[äöüß]/;
   for (const doc of docs) assert.ok(!german.test(doc.html.replace(/<[^>]+>/g, " ")), `${doc.title}: ${doc.html.slice(0, 200)}`);
 });
+
+test("the demo's cost formula names the fields as they are called in every language", async () => {
+  const { createWorkspace } = await import("../lib/seed");
+  const { seedDemoShowcase } = await import("../lib/demo-content");
+  const { ensureCatalog } = await import("../lib/i18n-catalogs-server");
+  for (const locale of ["de", "en", "es", "fr", "hi", "pl", "pt", "ru", "zh", "zh-Hant"] as const) {
+    await ensureCatalog(locale);
+    const uid = await user(`Guest ${locale}`);
+    await withContentLocale(locale, async () => {
+      const wid = await createWorkspace(uid, "Demo");
+      const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
+      await seedDemoShowcase(wid, space, uid);
+    });
+    const schemas = await all<{ fields: string }>("SELECT ds.fields FROM databases ds JOIN pages p ON p.id=ds.page_id JOIN members m ON m.workspace_id=p.workspace_id WHERE m.user_id=?", uid);
+    const fields = schemas.map((s) => JSON.parse(s.fields) as { id: string; name: string; formula?: string }[]).find((f) => f.some((x) => x.id === "cost"))!;
+    const names = [...fields.find((f) => f.id === "cost")!.formula!.matchAll(/prop\("([^"]+)"\)/g)].map((m) => m[1]);
+    assert.equal(names.length, 2, locale);
+    for (const name of names) assert.ok(fields.some((f) => f.name === name), `${locale}: ${name}`);
+  }
+});
