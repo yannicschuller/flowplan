@@ -525,12 +525,12 @@ test("the question before an upload: who is asked, what the answers do, the uplo
 });
 
 test("addresses below a version keep it", async () => {
-  const { fileSubAddress, versionAddress } = await import("../lib/file-address");
+  const { fileSubAddress } = await import("../lib/file-address");
   const { officeImageUrl } = await import("../lib/office-files");
   const { sheetPreviewUrl } = await import("../lib/sheet-files");
   const { OWN_FILE } = await import("../lib/file-image-group");
   const version = randomUUID();
-  const src = versionAddress(`/api/files/${version}`, version);
+  const src = `/api/files/${version}?fileVersion=${version}`;
   assert.equal(fileSubAddress(src, "/ink"), `/api/files/${version}/ink?fileVersion=${version}`);
   assert.equal(officeImageUrl(src, "a b"), `/api/files/${version}/office/image?name=a%20b&fileVersion=${version}`);
   assert.equal(sheetPreviewUrl(`/api/files/${version}`, 2), `/api/files/${version}/sheet?sheet=2`);

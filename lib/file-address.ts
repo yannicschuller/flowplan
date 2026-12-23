@@ -5,9 +5,6 @@
 // version.
 export const VERSION_QUERY = String.raw`(?:\?fileVersion=[0-9a-f-]{36})?`;
 
-export const versionAddress = (src: string, versionId: string | null) => (versionId ? `${src}?fileVersion=${versionId}` : src);
-export const isVersionAddress = (src: string) => /[?&]fileVersion=/.test(src);
-
 // `sub` (with a query of its own) below the file: fileSubAddress(src, "/ink").
 export function fileSubAddress(src: string, sub: string) {
   const [path, query] = src.split("?");

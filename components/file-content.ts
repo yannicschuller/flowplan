@@ -28,7 +28,7 @@ const SELECTOR = 'img[src*="/api/files/"],video[src*="/api/files/"],video[poster
 
 // The address with the file's mark; unchanged for files that did not
 // change while this page was open, and for earlier versions.
-export function markedAddress(address: string): string {
+function markedAddress(address: string): string {
   const id = idIn(address);
   const mark = id && marks.get(id);
   if (!mark || address.includes("fileVersion=")) return address;
