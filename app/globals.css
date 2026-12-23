@@ -27050,9 +27050,19 @@ h3 .block-reactions {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding: 28px clamp(16px, 5vw, 56px) 48px;
+  padding: max(28px, calc(var(--safe-top, 0px) + 12px)) max(clamp(16px, 5vw, 56px), var(--safe-right, 0px)) max(48px, var(--safe-bottom, 0px))
+    max(clamp(16px, 5vw, 56px), var(--safe-left, 0px));
   background: var(--bg);
   color: var(--text);
+}
+/* The document scrolls here: nothing shows behind the status bar (#1575). */
+.not-found::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: var(--safe-top, 0px);
+  background: var(--bg);
 }
 .not-found-brand {
   display: inline-flex;
@@ -47963,9 +47973,12 @@ html.native-app body {
   --auth-panel: linear-gradient(160deg, #24267a, #3a2c8c 60%, #5b42b0);
 }
 .login.auth-split {
+  /* .login's glow, from the window's height: the strip below repeats it. */
+  --auth-glow-x: 85%;
   flex-direction: row;
   align-items: stretch;
   padding: 0;
+  background: radial-gradient(60rem 30rem at var(--auth-glow-x) -10dvh, var(--blue-light), transparent 70%), var(--surface);
 }
 .auth-panel {
   display: none;
@@ -47976,7 +47989,24 @@ html.native-app body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 24px 32px;
+  --auth-pad-top: max(24px, var(--safe-top, 0px));
+  --auth-pad-x: 32px;
+  padding: var(--auth-pad-top) var(--auth-pad-x) 24px;
+}
+/* The document scrolls here: a strip in the page's own background keeps the
+   title and the fields out of the status bar (#1575). It takes no room, and
+   without a status bar over the page it has no height. */
+.auth-side::before {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  align-self: stretch;
+  height: var(--safe-top, 0px);
+  margin: calc(-1 * var(--auth-pad-top)) calc(-1 * var(--auth-pad-x)) calc(var(--auth-pad-top) - var(--safe-top, 0px));
+  background: radial-gradient(60rem 30rem at var(--auth-glow-x) -10dvh, var(--blue-light), transparent 70%), var(--surface);
+  pointer-events: none;
 }
 .login-column {
   flex: 1;
@@ -48204,7 +48234,9 @@ html.native-app body {
 }
 @media (max-width: 700px) {
   .auth-side {
-    padding: max(16px, var(--safe-top, 0px)) 16px max(12px, var(--safe-bottom, 0px));
+    --auth-pad-top: max(16px, var(--safe-top, 0px));
+    --auth-pad-x: 16px;
+    padding-bottom: max(12px, var(--safe-bottom, 0px));
   }
   .login-head h1 {
     font-size: var(--display-xl);
@@ -48271,7 +48303,12 @@ html.native-app body {
     text-wrap: balance;
   }
   .auth-side {
-    padding: 32px 56px 24px;
+    --auth-pad-top: max(32px, var(--safe-top, 0px));
+    --auth-pad-x: 56px;
+  }
+  /* The same glow, seen from the column beside the panel (45 %). */
+  .auth-side::before {
+    --auth-glow-x: 72.73%;
   }
   /* The panel carries the logo and the instance's name. */
   .auth-split .login-brand,
