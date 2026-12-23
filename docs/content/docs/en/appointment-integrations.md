@@ -38,7 +38,7 @@ If you use a proxy of your own in front of Flowplan, it must not add an `X-Frame
 
 Flowplan can enter whoever books as a record in a database, for example in the contacts of your [CRM](/crm). Choose the database in the appointment type under **Booking → Enter visitors in**. By default it says **Do not enter**.
 
-You can choose databases with an e-mail property that you may write to. Encrypted and locked databases are not offered.
+You can choose databases with an e-mail property that you may write to. Encrypted and locked databases are not offered; if none fits, the setting is missing.
 
 **What is entered:** name, e-mail address and phone number, as far as the database has properties for them. The answers to your questions are not copied.
 

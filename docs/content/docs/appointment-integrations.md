@@ -36,9 +36,9 @@ Steht ein eigener Proxy vor Flowplan, darf er für `/book` keinen Header `X-Fram
 
 ## Besucher als Kontakte {since=0.17.0}
 
-Flowplan kann, wer bucht, als Eintrag in eine Datenbank aufnehmen, zum Beispiel in die Kontakte deines [CRM](/crm). Die Datenbank wählst du in der Terminart unter **Buchung → Besucher eintragen in**. Voreingestellt ist **Nicht eintragen**.
+Flowplan kann, wer bucht, als Eintrag in eine Datenbank aufnehmen, zum Beispiel in die Kontakte deines [CRM](/crm). Die Datenbank wählst du in der Terminart unter **Buchen → Besucher eintragen in**. Voreingestellt ist **Nicht eintragen**.
 
-Zur Wahl stehen Datenbanken mit einer E-Mail-Eigenschaft, in die du schreiben darfst. Verschlüsselte und gesperrte Datenbanken gehören nicht dazu.
+Zur Wahl stehen Datenbanken mit einer E-Mail-Eigenschaft, in die du schreiben darfst. Verschlüsselte und gesperrte Datenbanken gehören nicht dazu; passt keine, fehlt die Einstellung.
 
 **Was eingetragen wird:** Name, E-Mail-Adresse und Telefonnummer, soweit die Datenbank Eigenschaften dafür hat. Die Antworten auf deine Fragen werden nicht übernommen.
 

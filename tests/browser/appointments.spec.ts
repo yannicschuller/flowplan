@@ -1,6 +1,8 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 
@@ -342,6 +344,94 @@ test("a one-time link fills in the form, books once and shows one's own text; a 
     await past.getByRole("button", { name: "Rückgängig: Eva Gast" }).click();
     await expect(past.getByRole("button", { name: "Nicht erschienen: Eva Gast" })).toBeVisible();
   } finally {
+    await visitor.close();
+    await context.close();
+  }
+});
+
+// A booking page on one's own website (#1657): allowed in the settings, shown
+// in a frame of a real page of another origin and booked there; the same page
+// at an address that is not on the list gets nothing. Who booked becomes a
+// contact.
+test("a booking page in a frame of an allowed website, the visitor becomes a contact", async ({ page, browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  test.setTimeout(180_000);
+  const phone = info.project.name === "mobile";
+  const { context, command, workspaceId } = await host(page, browser, phone);
+  const visitor = await browser.newContext({ viewport: page.viewportSize(), isMobile: phone, hasTouch: phone, locale: "de-DE" });
+  const picture = async (of: Page, name: string) => info.attach(name, { body: await of.screenshot({ fullPage: true, animations: "disabled" }), contentType: "image/png" });
+  // The other website: whatever code the dialog gives.
+  let code = "";
+  const website = createServer((_, res) => res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(`<!doctype html><title>Website</title><h1>Meine Website</h1>${code}`));
+  await new Promise<void>((done) => website.listen(0, "127.0.0.1", done));
+  const sitePort = (website.address() as AddressInfo).port;
+  const site = `http://localhost:${sitePort}`;
+  try {
+    const slug = `mara-${randomBytes(4).toString("hex")}`;
+    const weekly = Object.fromEntries(["1", "2", "3", "4", "5", "6", "7"].map((d) => [d, [["00:00", "24:00"]]]));
+    await command({ action: "appointments.create", workspaceId, name: "Kennenlernen", slug: "kennenlernen", weekly, notice: 0, place: { kind: "address", value: "Hauptstr. 1" } });
+    await command({ action: "appointments.page", workspaceId, slug, enabled: true });
+    const boot = await (await context.request.get(`${origin}/api/bootstrap?workspace=${workspaceId}`)).json();
+    const people = `Leute ${slug}`;
+    const { id: contacts } = await command({ action: "page.create", workspaceId, spaceId: boot.spaces[0].id, kind: "database", databaseKind: "contacts", title: people });
+
+    // ---- The settings
+    const own = await context.newPage();
+    await own.goto(`${origin}/#settings/appointments`);
+    const sites = own.locator("#appointment-websites");
+    await sites.getByLabel("Adresse der Website").fill("http://www.example.com/seite");
+    await sites.getByRole("button", { name: "Erlauben" }).click({ timeout: 30_000 });
+    await expect(sites.getByRole("alert")).toContainText("ohne Pfad");
+    await sites.getByLabel("Adresse der Website").fill(site);
+    await sites.getByRole("button", { name: "Erlauben" }).click();
+    await expect(sites.getByRole("listitem")).toContainText(site);
+    await sites.getByRole("button", { name: "Code anzeigen" }).click();
+    const dialog = own.getByRole("dialog");
+    await dialog.getByLabel("Was", { exact: true }).selectOption("kennenlernen");
+    code = await dialog.getByLabel("Füge das in den HTML-Code deiner Website ein").inputValue();
+    expect(code).toContain(`/book/${slug}/kennenlernen?`);
+    expect(code).not.toContain("<script");
+    expect(await own.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "no sideways scrolling").toBe(true);
+    await picture(own, "1-code");
+    await dialog.getByRole("button", { name: "Schließen" }).last().click();
+    await expect(dialog).toBeHidden();
+
+    await own.getByRole("button", { name: /^Kennenlernen/ }).click();
+    await dialog.getByRole("tab", { name: "Buchen" }).click();
+    await dialog.getByLabel("Besucher eintragen in").selectOption({ label: people });
+    await picture(own, "2-contacts");
+    await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(dialog).toContainText("Gespeichert");
+
+    // ---- The website
+    const guest = await visitor.newPage();
+    // Not on the list: the browser shows nothing of the page.
+    await guest.goto(`http://127.0.0.1:${sitePort}`);
+    await guest.locator("iframe").scrollIntoViewIfNeeded();
+    await expect.poll(() => guest.frames().some((f) => f.url().startsWith("chrome-error:"))).toBe(true);
+    await guest.goto(site);
+    await guest.locator("iframe").scrollIntoViewIfNeeded();
+    const frame = guest.frameLocator("iframe");
+    await frame.locator(".booking-times").getByRole("button").first().click({ timeout: 30_000 });
+    await expect(frame.getByText(/als Kontakt gespeichert/)).toBeVisible();
+    await frame.getByLabel("Dein Name").fill("Eva Gast");
+    const email = `eva-${randomBytes(4).toString("hex")}@example.test`;
+    await frame.getByLabel("Deine E-Mail-Adresse").fill(email);
+    await picture(guest, "3-website");
+    await frame.getByRole("button", { name: "Termin anfragen" }).click();
+    await expect(frame.getByRole("heading", { name: "Fast fertig: Bestätige deinen Termin" })).toBeVisible({ timeout: 30_000 });
+    expect(await visitor.cookies(), "no cookies").toEqual([]);
+
+    // The link of the e-mail in a tab of its own, never in a frame.
+    await expect.poll(() => linkFor(email)).toMatch(/^\/book\/m\//);
+    const answer = await guest.goto(origin + linkFor(email));
+    expect(answer?.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
+    await guest.getByRole("button", { name: "Termin bestätigen" }).click();
+    await expect(guest.getByRole("heading", { name: "Dein Termin ist gebucht" })).toBeVisible();
+    await expect.poll(() => withDb((db) => (db.prepare("SELECT cells FROM rows WHERE page_id=?").all(contacts) as { cells: string }[]).filter((r) => r.cells.includes(email) && r.cells.includes("Eva Gast")).length), { timeout: 30_000 }).toBe(1);
+  } finally {
+    website.closeAllConnections();
+    website.close();
     await visitor.close();
     await context.close();
   }
