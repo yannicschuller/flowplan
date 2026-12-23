@@ -18,8 +18,6 @@
 // storage), so sheets keep their pictures and paper when a sticker or
 // template is deleted, and share links, publications, copies and exports
 // treat them like every other file of the page.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { z } from "zod";
 import { all, id, one, run } from "./db";
@@ -28,7 +26,7 @@ import { isGuest, requireMember, requirePage } from "./permissions";
 import { requireUnlocked } from "./journal-extras";
 import { hiddenFileIds } from "./row-files";
 import { isEncryptedPage } from "./e2ee-server";
-import { ensureLocal } from "./storage";
+import { readUpload as readStored } from "./storage";
 import { storeUpload } from "./page-upload";
 import { enforceQuota } from "./instance-ops";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
@@ -52,18 +50,14 @@ export const NOTEBOOK_LIBRARY_LIMITS = {
 const INK_MIME = "application/x-flowplan-ink";
 const uuid = z.uuid();
 const nameSchema = z.string().trim().min(1).max(120);
-const uploads = () => resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
 const r2 = (n: number) => Math.round(n * 100) / 100;
 // Pixels of a picture as points (96 per inch, like the browser shows them).
 const PX = 0.75;
 
 async function readUpload(fileId: string) {
-  await ensureLocal(fileId);
-  try {
-    return readFileSync(resolve(uploads(), fileId));
-  } catch {
-    throw new HttpError(404, "Datei fehlt.");
-  }
+  const data = await readStored(fileId);
+  if (!data) throw new HttpError(404, "Datei fehlt.");
+  return data;
 }
 
 // A notebook page the person writes on (pictures, stickers and paper go

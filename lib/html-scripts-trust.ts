@@ -16,7 +16,7 @@ import { z } from "zod";
 import { all, one, run } from "./db";
 import { HttpError } from "./auth";
 import { readableFile, type StoredFile } from "./file-access";
-import { localUpload, uploadPath } from "./storage";
+import { uploadSource } from "./storage";
 import { isHtmlName } from "./html-files";
 import { htmlPreviewLimit, htmlPreviewScriptsAllowed } from "./html-preview";
 import { ct } from "./content-locale";
@@ -50,7 +50,7 @@ async function save(userId: string, entries: Entry[]) {
 
 // The content's hash, as stored on this server (null: the bytes are gone).
 export async function htmlFileHash(fileId: string): Promise<string | null> {
-  const path = (await localUpload(fileId)) ?? uploadPath(fileId);
+  const path = await uploadSource(fileId);
   try {
     const hash = createHash("sha256");
     for await (const chunk of createReadStream(path)) hash.update(chunk as Buffer);

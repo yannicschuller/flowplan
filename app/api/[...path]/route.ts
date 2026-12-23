@@ -74,6 +74,9 @@ import * as nextcloudPath from "../nextcloud/[[...path]]/handler";
 import * as shareTokenNextcloudPath from "../share/[token]/nextcloud/[[...path]]/handler";
 import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
 import * as filesIdSheet from "../files/[id]/sheet/handler";
+import * as filesIdVersions from "../files/[id]/versions/handler";
+import * as filesIdVersionsId from "../files/[id]/versions/[versionId]/handler";
+import * as filesIdVersionsIdRestore from "../files/[id]/versions/[versionId]/restore/handler";
 import * as formsTokenFontsFontId from "../forms/[token]/fonts/[fontId]/handler";
 import * as formsToken from "../forms/[token]/handler";
 import * as formsTokenChallenge from "../forms/[token]/challenge/handler";
@@ -198,6 +201,9 @@ const routes = apiRoutes([
   ["files/[id]/office", filesIdOffice],
   ["files/[id]/office/image", filesIdOfficeImage],
   ["files/[id]/sheet", filesIdSheet],
+  ["files/[id]/versions", filesIdVersions],
+  ["files/[id]/versions/[versionId]", filesIdVersionsId],
+  ["files/[id]/versions/[versionId]/restore", filesIdVersionsIdRestore],
   ["forms/[token]/fonts/[fontId]", formsTokenFontsFontId],
   ["forms/[token]", formsToken],
   ["forms/[token]/challenge", formsTokenChallenge],

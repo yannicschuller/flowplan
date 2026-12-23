@@ -30,7 +30,7 @@ export const DISPLAY_LOCKED = "Ein Journal mit PIN oder eine geschützte Seite l
 export const DISPLAY_UNSUITABLE = "Dieser Inhalt lässt sich auf Displays nicht zeigen.";
 export const DISPLAY_PERSONAL = "Dieses Dashboard hat keine Kacheln, die sich auf Displays zeigen lassen. Persönliche Kacheln wie „Meine Aufgaben“ bleiben dort leer.";
 
-export type MediaFile = { id: string; page_id: string; name: string; mime: string; size: number; width: number | null; height: number | null };
+export type MediaFile = { id: string; page_id: string; name: string; mime: string; size: number; width: number | null; height: number | null; content_key: string | null };
 type SpaceRow = Pick<Space, "id" | "visibility" | "parent_id">;
 
 export class Reader {
@@ -136,7 +136,7 @@ export class Reader {
   }
   private async lookUpFile(fileId: string, source: string): Promise<MediaFile | null> {
     if (!/^[0-9a-f-]{36}$/i.test(fileId)) return null;
-    const file = await one<MediaFile & { deleted_at: string | null }>("SELECT id,page_id,name,mime,size,width,height,deleted_at FROM files WHERE id=?", fileId);
+    const file = await one<MediaFile & { deleted_at: string | null }>("SELECT id,page_id,name,mime,size,width,height,content_key,deleted_at FROM files WHERE id=?", fileId);
     if (!file?.page_id || file.deleted_at) return null;
     const owner = await this.source(file.page_id);
     if (owner) {

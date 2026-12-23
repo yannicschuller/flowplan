@@ -341,6 +341,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "file_links.created_by": "move",
   "file_ink.updated_by": "move",
   "file_ink_versions.created_by": "move",
+  "file_versions.created_by": "move",
+  "file_version_ink.created_by": "move",
   "templates.created_by": "move",
   "whiteboard_templates.created_by": "move",
   "whiteboard_private.started_by": "move",

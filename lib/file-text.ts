@@ -1,7 +1,6 @@
-import { ensureLocal } from "./storage";
+import { contentSource } from "./storage";
 import { isPagesName } from "./office-files";
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs";
-import { resolve } from "node:path";
 import { all, run } from "./db";
 import { MAX_PDF_TEXT, pdfScanImages, pdfText } from "./pdf-text";
 import { OFFICE_TYPES, officeKind, officeText } from "./office-text";
@@ -46,13 +45,8 @@ const IMAGE_TYPES = ["image/png", "image/jpeg"];
 // files uploaded without a specific type.
 const officeMimes = Object.keys(OFFICE_TYPES);
 
-async function extract(file: { id: string; name: string; mime: string }) {
-  await ensureLocal(file.id);
-  const path = resolve(
-    process.env.FLOWPLAN_DATA_DIR || "./data",
-    "uploads",
-    file.id,
-  );
+async function extract(file: { id: string; name: string; mime: string; content_key: string | null }) {
+  const path = await contentSource(file);
   const size = statSync(path).size;
   const office = officeKind(file.mime, file.name);
   if (office) {
@@ -114,8 +108,8 @@ async function extract(file: { id: string; name: string; mime: string }) {
 // Extracts text of PDFs, Office, Numbers and Pages files and images without a stored result;
 // failures are stored too, so a broken file is not retried on every run.
 export async function extractPendingFileTexts(limit = 5) {
-  const pending = await all<{ id: string; name: string; mime: string }>(
-    `SELECT f.id,f.name,f.mime FROM files f LEFT JOIN file_texts t ON t.file_id=f.id
+  const pending = await all<{ id: string; name: string; mime: string; content_key: string | null; version: number }>(
+    `SELECT f.id,f.name,f.mime,f.content_key,f.version FROM files f LEFT JOIN file_texts t ON t.file_id=f.id
      WHERE t.file_id IS NULL AND f.deleted_at IS NULL AND (f.mime IN (${["application/pdf", ...IMAGE_TYPES, ...officeMimes].map(() => "?").join(",")})
        OR lower(f.name) LIKE '%.docx' OR lower(f.name) LIKE '%.xlsx' OR lower(f.name) LIKE '%.pptx'
        OR lower(f.name) LIKE '%.odt' OR lower(f.name) LIKE '%.ods' OR lower(f.name) LIKE '%.odp'
@@ -138,12 +132,14 @@ export async function extractPendingFileTexts(limit = 5) {
         (error as Error).message,
       );
     }
-    // The file may have been deleted meanwhile; then nothing is stored.
+    // The file may have been deleted meanwhile, or replaced by a new version
+    // (#1659), whose text the next round reads; then nothing is stored.
     await run(
-      "INSERT INTO file_texts(file_id,text,status) SELECT id,?,? FROM files WHERE id=? ON CONFLICT DO NOTHING",
+      "INSERT INTO file_texts(file_id,text,status) SELECT id,?,? FROM files WHERE id=? AND version=? ON CONFLICT DO NOTHING",
       text.slice(0, MAX_PDF_TEXT),
       status,
       file.id,
+      file.version,
     );
   }
   return pending.length;

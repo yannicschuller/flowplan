@@ -17,6 +17,7 @@
 // slides or the document shows, read up to OFFICE_IMAGE_BYTES, with the
 // type sniffed from its bytes (PNG, JPEG, GIF, WebP – no SVG, no EMF/WMF)
 // and served as that type with nosniff and a sandbox.
+import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
 import { posix } from "node:path";
 import { HttpError } from "./auth";
@@ -25,7 +26,7 @@ import { ct } from "./content-locale";
 import { decode } from "./office-text";
 import { OFFICE_LIMITS, OFFICE_PREVIEW_LIMIT, officeKindOf, type OfficeBlock, type OfficePreview, type OfficeSlide } from "./office-files";
 import { attributes, isType, relationships, relsOf, zipParts, type Part } from "./sheet-xlsx";
-import { localUpload, uploadPath } from "./storage";
+import { contentSource } from "./storage";
 import { PAGES_LIMITS, readPages } from "./pages-reader";
 
 // The largest file the preview reads: FLOWPLAN_OFFICE_PREVIEW_MB, default
@@ -726,7 +727,7 @@ export function shownImages(preview: OfficePreview) {
 // bytes already in memory (a Nextcloud file loaded for the viewer, #1274,
 // lib/nextcloud.ts), never a stored upload.
 type GivenBytes = { bytes: Buffer; version: string };
-async function fileBytes(file: { id: string; name: string }, given?: GivenBytes) {
+async function fileBytes(file: { id: string; name: string; content_key?: string | null }, given?: GivenBytes) {
   if (given) {
     const limit = officePreviewLimit();
     if (given.bytes.length > limit) {
@@ -737,7 +738,7 @@ async function fileBytes(file: { id: string; name: string }, given?: GivenBytes)
   }
   let handle;
   try {
-    handle = await open((await localUpload(file.id)) ?? uploadPath(file.id), "r");
+    handle = await open(await contentSource(file), "r");
   } catch {
     throw new HttpError(404, "Datei fehlt.");
   }
@@ -748,7 +749,7 @@ async function fileBytes(file: { id: string; name: string }, given?: GivenBytes)
       const mb = Math.round((limit / 1024 / 1024) * 10) / 10;
       throw new HttpError(413, ct(`Die Datei ist zu groß für die Vorschau (höchstens ${mb} MB).`, `The file is too large for the preview (at most ${mb} MB).`));
     }
-    return { bytes: await handle.readFile(), version: `${stat.size}:${stat.mtimeMs}` };
+    return { bytes: await handle.readFile(), version: `${file.content_key ?? ""}:${stat.size}:${stat.mtimeMs}` };
   } finally {
     await handle.close();
   }
@@ -771,7 +772,7 @@ async function imagesOf(file: { id: string; name: string }, bytes: Buffer, versi
   return images;
 }
 
-export async function officePreviewResponse(_req: Request, file: { id: string; name: string; mime: string }, given?: GivenBytes) {
+export async function officePreviewResponse(_req: Request, file: { id: string; name: string; mime: string; content_key?: string | null }, given?: GivenBytes) {
   previewable(file.name);
   const { bytes, version } = await fileBytes(file, given);
   const preview = await readOffice(bytes, file.name);
@@ -786,7 +787,7 @@ export async function officePreviewResponse(_req: Request, file: { id: string; n
 }
 
 // GET …/office/image?name=<part>: one picture the preview shows.
-export async function officeImageResponse(req: Request, file: { id: string; name: string; mime: string }, given?: GivenBytes) {
+export async function officeImageResponse(req: Request, file: { id: string; name: string; mime: string; content_key?: string | null }, given?: GivenBytes) {
   previewable(file.name);
   const name = new URL(req.url).searchParams.get("name") || "";
   const missing = () => new HttpError(404, ct("Bild nicht gefunden.", "Picture not found."));
@@ -796,8 +797,12 @@ export async function officeImageResponse(req: Request, file: { id: string; name
   const parts: Map<string, Part> = await zipParts(bytes, (entry) => (entry === name ? { max: OFFICE_IMAGE_BYTES } : null), { left: OFFICE_IMAGE_BYTES }, errors);
   const data = parts.get(name)?.data;
   if (!data) throw missing();
+  // Asked again every time, as the file itself (#1659): a new version may
+  // have another picture under the same address.
+  const tag = `"o-${createHash("sha256").update([file.id, version, name].join("\n")).digest("base64url").slice(0, 27)}"`;
   const type = sniffImage(data);
   if (!type) throw new HttpError(415, ct("Dieses Bild kann die Vorschau nicht zeigen.", "The preview cannot show this picture."));
+  if (req.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: { "Cache-Control": "private, no-cache", ETag: tag } });
   return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": type,
@@ -805,7 +810,8 @@ export async function officeImageResponse(req: Request, file: { id: string; name
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "Content-Disposition": "inline",
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, no-cache",
+      ETag: tag,
     },
   });
 }

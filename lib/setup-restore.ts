@@ -59,6 +59,14 @@ const running = () => {
   return !!p && p.phase !== "done" && p.phase !== "error";
 };
 
+// The stored contents a backup's database refers to: files (since schema 219
+// under a key of their own once replaced) and their earlier versions (#1659).
+function storedContents(reader: DatabaseSync): string[] {
+  const keyed = (reader.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "content_key"); // sqlite-only
+  const query = keyed ? "SELECT COALESCE(content_key,id) id FROM files UNION ALL SELECT content_key FROM file_versions" : "SELECT id FROM files";
+  return (reader.prepare(query).all() as { id: string }[]).map((r) => String(r.id));
+}
+
 // The encrypted backup needs a key that is not here.
 export class KeyRequired extends HttpError {
   needsKey = true;
@@ -178,7 +186,7 @@ export async function restoreBackupFile(path: string, keys: Key[], progress: Res
         checked = checkBackupDatabase(database);
         const reader = new DatabaseSync(database, { readOnly: true });
         try {
-          ids = (reader.prepare("SELECT id FROM files").all() as { id: string }[]).map((r) => String(r.id)).filter((n) => UPLOAD.test(n));
+          ids = storedContents(reader).filter((n) => UPLOAD.test(n));
         } finally {
           reader.close();
         }

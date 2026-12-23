@@ -28,6 +28,11 @@ export const instanceSettingsSchema = z.object({
   // Days in the trash before pages, spaces, records and templates are
   // deleted for good (0 = never; lib/trash.ts).
   trashDays: z.number().int().min(0).max(3650).default(30),
+  // Earlier versions of a file (#1659, lib/file-versions.ts): at most this
+  // many (0 = none are kept) and for this many days after they were
+  // replaced (0 = no limit).
+  fileVersionsMax: z.number().int().min(0).max(1000).default(20),
+  fileVersionsDays: z.number().int().min(0).max(3650).default(90),
   maxUploadMb: z.number().int().min(1).max(MAX_UPLOAD_MB),
   allowWorkspaceCreation: z.boolean(),
   // Anyone may create an account with e-mail and password (the first
@@ -260,6 +265,8 @@ const defaults: InstanceSettings = {
   defaultQuotaMb: null,
   retentionDays: null,
   trashDays: 30,
+  fileVersionsMax: 20,
+  fileVersionsDays: 90,
   maxUploadMb: 10,
   allowWorkspaceCreation: true,
   allowSignup: false,

@@ -70,7 +70,7 @@ import {
 import { sendTestPush } from "@/lib/push-test";
 import { listPageTemplates } from "@/lib/page-templates";
 import { fileResponse } from "@/lib/file-response";
-import { readableFile } from "@/lib/file-access";
+import { requestedFile } from "@/lib/file-versions";
 import { MAX_PLACEHOLDER_IDS, placeholderForUpload, placeholdersFor } from "@/lib/image-placeholders";
 import { publicFile } from "@/lib/publication";
 import { withShareRequest } from "@/lib/share-access";
@@ -1878,7 +1878,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       });
     }
     if (path[0] === "files" && path[1]) {
-      const file = await readableFile(user, path[1]);
+      // ?fileVersion=<id>: an earlier version (#1659), for those who may change the file.
+      const file = await requestedFile(req, user, path[1]);
       const response = await fileResponse(req, file);
       // Files of protected pages (#950) stay out of the offline copy.
       return file.page_id && (await noOfflineCopy(file.page_id)) ? withNoCopy(response) : response;

@@ -15,7 +15,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { HttpError, checkOrigin, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
-import { readableFile } from "@/lib/file-access";
+import { requestedFile } from "@/lib/file-versions";
 import { sheetPreviewResponse } from "@/lib/sheet-preview";
 import { canMakeDatabase, sheetToDatabase } from "@/lib/sheet-database";
 
@@ -38,7 +38,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
   try {
     const user = await requireUser();
     const fileId = z.uuid().parse((await params).id);
-    const file = await readableFile(user, fileId);
+    const file = await requestedFile(req, user, fileId);
     return await sheetPreviewResponse(req, file, async () => ({ asDatabase: await canMakeDatabase(user, file) }));
   } catch (e) {
     return failure(e);
