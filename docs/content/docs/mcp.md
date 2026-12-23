@@ -86,8 +86,10 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `read_whiteboard` | Die [Elemente eines Whiteboards](/mcp-blocks#whiteboards) mit ihren IDs {since=0.13.3} | Lesen |
 | `query_database` | Datensätze mit Eigenschaften nach Namen, Eigenschaftsdefinitionen, Ansichten; Textfilter, eine gespeicherte Ansicht, Blättern | Lesen |
 | `get_record` | Ein Datensatz mit allen Eigenschaften und seinem Datensatzdokument | Lesen |
+| `record_activity` | Wer welche Eigenschaft eines Datensatzes wann geändert hat (alt → neu), wie im Reiter [**Aktivität**](/databases) {since=0.14.3} | Lesen |
 | `my_tasks` | Deine Aufgaben aus Dokumenten und Datensätzen, mit Fälligkeit | Lesen |
 | `get_diagnostics` | Version, Kanal, Build und Build-Datum der Instanz mit einer Zeile für einen [Fehlerbericht](/troubleshooting#was-in-einen-fehlerbericht-gehoert); mit einem Token immer ohne die Admin-Angaben {since=0.12.2} | Lesen |
+| `study_decks` | Deine [Lernkarten-Stapel](/flashcards-app) eines Arbeitsbereichs mit dem, was heute noch zu lernen ist | Lesen |
 | `optimize_flashcard_parameters` | Passt die FSRS-Parameter eines [Lernkarten-Stapels](/flashcards-optimize) (oder eines Teils davon) an deine Wertungen an und empfiehlt eine Behaltensrate mit der Arbeit je Rate; speichert nichts {since=0.11.0} | Lesen |
 | `create_page` | Neues Dokument, neue Datenbank oder neues Whiteboard; Dokumente können mit Markdown-Inhalt beginnen, Datenbanken mit eigenen Eigenschaften {since=0.13.2}, Whiteboards aus Mermaid oder einem JSON Canvas {since=0.13.3} | Schreiben |
 | `add_whiteboard_items`, `update_whiteboard_items`, `remove_whiteboard_items` | Haftnotizen, Text, Formen, Verbinder, Rahmen und Linkkarten auf einem [Whiteboard](/mcp-blocks#whiteboards) hinzufügen, ändern und entfernen {since=0.13.3} | Schreiben |
@@ -107,6 +109,10 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `upload_file` | Lädt ein Bild oder eine Datei zu einer Seite hoch und liefert Markdown zum Einfügen {since=0.13.3} | Schreiben |
 | `save_collection` | Neue Sammlung anlegen oder Name, Abfrage, Emoji und Teilen ändern | Schreiben |
 | `delete_collection` | Sammlung in den Papierkorb legen | Schreiben |
+| `list_chat_channels`, `read_chat`, `read_chat_thread`, `search_chat` | [Chat](/mcp-tools#chat): Kanäle und Direktnachrichten auflisten, Nachrichten und Threads lesen und durchsuchen {since=0.14.0} | Lesen |
+| `post_chat_message` | Schreibt eine Nachricht in einen Kanal, eine Direktnachricht oder einen Thread {since=0.14.0} | Schreiben |
+| `list_scheduled_meetings`, `create_scheduled_meeting` | [Geplante Meetings](/scheduled-meetings) auflisten und (mit Schreib-Token) planen | Lesen, Schreiben |
+| `create_meeting_note`, `get_meeting_note` | [Meeting-Notiz](/meetings#api-und-mcp) aus Aufnahme oder Transkript anlegen und abrufen; braucht „KI und Transkription“ am Token | Lesen, Schreiben |
 | `set_flashcard_parameters` | Speichert deine FSRS-Parameter für einen Stapel, einen Teil davon oder alle Stapel, oder setzt sie zurück {since=0.11.0} | Schreiben |
 | `list_features` | Die [Funktionen](/feature-assistant) mit Gruppe, ob sie für dich an sind, wo eine aus ist (Instanz, Arbeitsbereich, du) und ob du sie ändern darfst {since=0.13.0} | Lesen |
 | `set_my_features` | Blendet Funktionen nur für dich aus oder ein, wie **Einstellungen → Funktionen** {since=0.13.0} | Schreiben |
