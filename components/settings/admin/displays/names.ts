@@ -31,6 +31,10 @@ export function itemName(item: { type: DisplayItemType; title: string | null; co
   if (!("pageId" in item.config)) return names[item.type];
   return item.title === null ? t(`${names[item.type]} (für dich nicht lesbar)`, `${names[item.type]} (not readable for you)`) : item.title || t("Ohne Titel", "Untitled");
 }
+// The workspace a new display is suggested for (#1599): where the device was
+// before, else the open one, else the first it may be paired in.
+export const pairingWorkspace = (workspaces: { id: string }[], open: string | undefined, before?: string) =>
+  before ?? (workspaces.some((w) => w.id === open) ? open! : (workspaces[0]?.id ?? ""));
 // Whether a room can be used in a workspace (null: a room of all of them).
 export const roomOpenTo = (room: { workspaces: string[] | null }, workspaceId: string | undefined) => !!workspaceId && (!room.workspaces || room.workspaces.includes(workspaceId));
 // What a display says it shows, besides its items (docs/specs/displays.md §3
