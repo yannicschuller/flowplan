@@ -2,17 +2,9 @@ import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
 import { openShare } from "./page-top-bar";
 import { formProof } from "./form-proof";
-import { addViewButton, openAdvancedFilter, openView } from "./database-controls";
+import { addViewButton, openAdvancedFilter, openView, phoneNewRecord, searchView } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
 
-// The view's search: the "Suchen" chip turns into the field (and folds back
-// when it is left empty).
-async function databaseSearch(page: Page) {
-  const field = page.getByLabel("Datenbank durchsuchen", { exact: true });
-  if (!(await field.isVisible()))
-    await page.locator("button.toolbar-chip", { hasText: "Suchen" }).first().click();
-  return field;
-}
 test("workspace, documents, databases and mobile navigation", async ({
   page,
 }, testInfo) => {
@@ -68,9 +60,11 @@ test("workspace, documents, databases and mobile navigation", async ({
   await expect(page.locator(".data-table")).toBeVisible();
   await page.getByRole("button", { name: "Board", exact: true }).click();
   await expect(page.locator(".board")).toBeVisible();
-  await page.getByRole("button", { name: "Neu", exact: true }).click();
+  // A phone's one "+" asks for the title first (#1606).
+  const phone = testInfo.project.name === "mobile";
+  await (phone ? phoneNewRecord(page) : page.getByRole("button", { name: "Neu", exact: true })).click();
   await expect(
-    page.getByRole("heading", { name: "Eintrag", exact: true }),
+    page.getByRole("heading", { name: phone ? "Neuer Eintrag" : "Eintrag", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Schließen", exact: true }).click();
   await page.getByRole("button", { name: "Kalender", exact: true }).click();
@@ -2202,9 +2196,9 @@ test("chart views aggregate filtered rows, persist settings, export and open sou
     page.getByRole("dialog", { name: "Eintrag", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
-  await (await databaseSearch(page)).fill("Alpha");
+  await searchView(page, "Alpha");
   await expect(chart.locator("tbody tr")).toHaveText(["Open31"]);
-  await (await databaseSearch(page)).fill("");
+  await searchView(page, "");
   await configure();
   await dialog
     .getByRole("combobox", { name: "Diagrammtyp", exact: true })
@@ -2439,13 +2433,12 @@ test("feed views show rich documents, load more entries and preserve searchable 
     .getByRole("button", { name: "Weitere 1 Einträge anzeigen", exact: true })
     .click();
   await expect(feed.getByRole("article")).toHaveCount(21);
-  await (await databaseSearch(page))
-    .fill("Suchnadel");
+  await searchView(page, "Suchnadel");
   await expect(feed.getByRole("article")).toHaveCount(1);
   await expect(
     feed.getByRole("article", { name: "Feed Beta", exact: true }),
   ).toBeVisible();
-  await (await databaseSearch(page)).fill("");
+  await searchView(page, "");
   await expect(feed.getByRole("article")).toHaveCount(20);
   await alpha
     .getByRole("button", { name: "1 Kommentare zu Feed Alpha", exact: true })
@@ -2904,12 +2897,12 @@ test("grouped tables and lists collapse independently, select visible rows and m
     .getByRole("button", { name: "Gruppe A einklappen", exact: true })
     .click();
   await expect(a.locator(".record-list-item")).toHaveCount(0);
-  await (await databaseSearch(page)).fill("Alpha");
+  await searchView(page, "Alpha");
   await expect(page.locator(".record-list-item")).toHaveCount(1);
   await expect(page.locator(".group-view-toolbar")).toContainText(
     "2 Gruppen · 1 Einträge",
   );
-  await (await databaseSearch(page)).fill("");
+  await searchView(page, "");
   await page
     .getByRole("button", { name: "Alle ausklappen", exact: true })
     .click();

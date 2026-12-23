@@ -1,0 +1,9 @@
+{
+  "section": "improvements",
+  "de": "Auf dem Handy haben alle Datenbank-Ansichten dieselbe schlanke Werkzeugzeile, und das **+** in der Leiste unten legt einen Eintrag an, ohne etwas zu verdecken.",
+  "en": "On phones every database view has the same slim tools row, and the **+** in the bar at the bottom adds a record without covering anything.",
+  "issues": [
+    1605,
+    1606
+  ]
+}

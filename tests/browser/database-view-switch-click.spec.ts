@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { viewTabs } from "./database-controls";
 
 // Switching database views cross-fades (#338, components/database-view.tsx,
 // app/globals.css). While a view transition runs the browser hit-tests
@@ -48,7 +49,7 @@ for (const motion of ["full", "reduced"] as const)
     const { db, row, done, command } = await fixture(page);
     try {
       await page.goto(`/#page=${db.id}`);
-      const tabs = page.locator(".database-tabs");
+      const tabs = viewTabs(page);
       await expect(tabs.getByRole("button", { name: "Liste", exact: true })).toHaveAttribute("aria-current", "true", { timeout: 30_000 });
       await expect(page.getByText("Einkaufen").first()).toBeVisible();
       const tab = (await tabs.getByRole("button", { name: "Tabelle", exact: true }).boundingBox())!;

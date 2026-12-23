@@ -2,7 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 
 // The database view's search field (components/database-toolbar.tsx
 // SearchChip, #650): the text and the placeholder sit in the middle of the
-// chip – on a phone (16 px, the 38 px chip) as on a desktop. The open chip
+// chip. On phones a database page searches in a sheet (#1013, #1605;
+// database-quick-search.spec.ts). The open chip
 // is a <div>; without flex of its own its field sat on a line at the top.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -51,25 +52,19 @@ async function measure(page: Page) {
 }
 
 test("the database search's text and placeholder sit in the middle of the field (#650)", async ({ page }, info) => {
-  const phone = info.project.name === "mobile";
+  test.skip(info.project.name === "mobile", "Phones search in a sheet.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await openDatabase(page, info.project.name);
-  // On phones a table view searches in a sheet (#1013); the chip is in the
-  // toolbar of the other views, here the board's.
-  if (phone) await page.locator(".phone-view-chips").getByRole("button", { name: "Board", exact: true }).tap();
-
   const chip = page.locator("button.toolbar-chip", { hasText: "Suchen" }).first();
-  if (phone) await chip.tap();
-  else await chip.click();
+  await chip.click();
   const field = page.getByLabel("Datenbank durchsuchen", { exact: true });
   await expect(field).toBeFocused();
   await expect(field).toHaveAttribute("placeholder", "Suchen …");
 
   const check = async () => {
     const m = await measure(page);
-    // Phones: 16 px (iOS zooms into a field below), the 38 px chip.
-    expect(m.fontSize).toBe(phone ? 16 : 12);
+    expect(m.fontSize).toBe(12);
     // The field is in the middle of the chip …
     expect(Math.abs(m.contentCentre - m.chipCentre)).toBeLessThanOrEqual(1);
     // … and its line fits into it, so the text box is centred in it.

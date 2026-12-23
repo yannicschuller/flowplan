@@ -6,6 +6,7 @@
 import { Bell, House, List, MagnifyingGlass, Plus, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { useT } from "./i18n";
+import { usePhoneNewAction } from "./phone-new-action";
 import { useNavDrawerShown } from "@/lib/nav-drawer";
 import { coveredBelow } from "@/lib/keyboard-caret";
 import { keyboardViewport, softKeyboardOpen } from "@/lib/soft-keyboard";
@@ -339,6 +340,10 @@ export function MobileTabBar({
   // the current one.
   const menuOpen = useNavDrawerShown();
   const current = menuOpen ? null : active;
+  // On a database the "+" makes a record (#1606); with the navigation open
+  // over it, a page as everywhere.
+  const newRecord = usePhoneNewAction();
+  const record = menuOpen ? null : newRecord;
   const unreadLabel =
     unread > 0
       ? t(`Posteingang, ${unread} ungelesen`, `Inbox, ${unread} unread`)
@@ -362,7 +367,7 @@ export function MobileTabBar({
         onClick={onHome}
       >
         <House size={22} weight={current === "home" ? "fill" : "regular"} aria-hidden="true" />
-        <span>{t("Start", "Home")}</span>
+        <span>{t("Startseite", "Home")}</span>
       </button>
       <button type="button" className="mobile-tab" aria-haspopup="dialog" onClick={onSearch}>
         <MagnifyingGlass size={22} aria-hidden="true" />
@@ -371,11 +376,11 @@ export function MobileTabBar({
       <button
         type="button"
         className="mobile-tab mobile-tab-new"
-        onClick={onNew}
-        disabled={!onNew}
+        onClick={record ? record.run : onNew}
+        disabled={!record && !onNew}
         // Only the round "+" shows (#297), so the name is given here.
-        aria-label={t("Neue Seite", "New page")}
-        title={onNew ? t("Neue Seite", "New page") : t("Du kannst hier keine Seiten erstellen.", "You cannot create pages here.")}
+        aria-label={record ? t("Neuer Eintrag", "New record") : t("Neue Seite", "New page")}
+        title={record ? t("Neuer Eintrag", "New record") : onNew ? t("Neue Seite", "New page") : t("Du kannst hier keine Seiten erstellen.", "You cannot create pages here.")}
       >
         <span className="mobile-tab-new-icon" aria-hidden="true">
           <Plus size={24} weight="bold" />

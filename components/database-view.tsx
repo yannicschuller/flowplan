@@ -295,7 +295,6 @@ import {
   GearSix,
   Columns,
   ArrowsDownUp,
-  MagnifyingGlass,
   Repeat,
   PushPin,
   EnvelopeSimple,
@@ -1463,7 +1462,9 @@ function DatabaseViewBody({
   // "Tabelle" was chosen for it on this device. Desktop: never.
   const phoneLayout = useMedia(PHONE_MEDIA);
   const [phoneTables, setPhoneTable] = usePhoneTables();
-  const phoneTableView = phoneLayout && view.type === "table" && routeNavigation && !compact && !record;
+  const phoneBar = phoneLayout && routeNavigation && !compact && !record;
+  // The compact tools (#1605) belong to every view of that page.
+  const phoneTableView = phoneBar && view.type === "table";
   const phoneCards = phoneTableView && !showsPhoneTable(phoneTables, view.id);
   // "Seiten" (#1173): the table (not grouped, not the phone's cards) in
   // pages; back to the first one whenever what it shows changes – the view,
@@ -2229,12 +2230,12 @@ function DatabaseViewBody({
       const target = e.target as HTMLElement | null;
       if (target?.closest?.(".toolbar-chip-search, .phone-search, [role='dialog'], .ProseMirror")) return;
       e.preventDefault();
-      if (phoneTableView) setPhoneSheet("search");
+      if (phoneBar) setPhoneSheet("search");
       else setSearchFocus((n) => n + 1);
     };
     document.addEventListener("keydown", down, true);
     return () => document.removeEventListener("keydown", down, true);
-  }, [searchShortcut, phoneTableView]);
+  }, [searchShortcut, phoneBar]);
   // The title first, then the view's order: the properties of the cards.
   const phoneFields = useMemo(
     () => (phoneCards ? phoneCardFields(view, [fields[0], ...orderedFields.filter((f) => f.id !== fields[0]?.id)], hiddenFields, shown, data.database.settings) : []),
@@ -5451,7 +5452,7 @@ function DatabaseViewBody({
     if (!f || isEmptyValue(value, f.type)) return null;
     return display({ id: "", cells: { [f.id]: value }, version: 0 } as unknown as Row, f, "button");
   };
-  // The round "+" of table views on phones, as cards or the table (#1013).
+  // What the bottom bar's "+" opens on a phone, in every view (#1606).
   function phoneQuickAdd() {
     if (!editable || phoneLocked || selection.size > 0) return null;
     const quick = quickAddFields(view, phoneTitleFirst, hiddenFields, phoneReadOnly, data.database.settings);
@@ -5470,23 +5471,6 @@ function DatabaseViewBody({
     const all = groupedCards ? [] : viewOrder();
     return (
       <section className="phone-cards" aria-label={t(`${view.name} – Karten`, `${view.name} – cards`)}>
-        {paging.ready && !shown.length && (
-          <div className="phone-cards-empty">
-            {appliedQuery || activeFilterCount ? <MagnifyingGlass size={28} aria-hidden /> : <Rows size={28} aria-hidden />}
-            <p>{appliedQuery || activeFilterCount ? t("Keine Einträge passen zur Suche oder zu den Filtern.", "No records match the search or the filters.") : t("Noch keine Einträge.", "No records yet.")}</p>
-            {query ? (
-              <button type="button" className="button" onClick={() => setQuery("")}>
-                {t("Suche leeren", "Clear search")}
-              </button>
-            ) : activeFilterCount && viewEditable ? (
-              <button type="button" className="button" onClick={() => void updateView({ filters: [], filterGroup: { kind: "group", join: "and", rules: [] } })}>
-                {t("Filter entfernen", "Remove filters")}
-              </button>
-            ) : editable && !phoneLocked ? (
-              <small>{t("Tippe auf +, um den ersten Eintrag zu erstellen.", "Tap + to add the first record.")}</small>
-            ) : null}
-          </div>
-        )}
         {groupedCards
           ? groups
               .filter((g) => g.rows.length || !groupSettings.hideEmpty)
@@ -5521,7 +5505,6 @@ function DatabaseViewBody({
               {paging.window && shownCount > data.rows.length && <MoreRows auto remaining={shownCount - data.rows.length} onMore={() => void paging.loadMore()} />}
             </>
           )}
-        {phoneQuickAdd()}
         {selection.size > 0 && (
           <PhoneSelectBar
             count={selection.size}
@@ -5635,9 +5618,9 @@ function DatabaseViewBody({
           {editable && (
             <>
               <DatabaseImportMenu onTable={() => importRef.current?.click()} onFiles={onFilesPick} />
-              {/* Table views on phones, as cards or the table: the round
-                  "+" (quick add) instead. */}
-              {!phoneTableView && (
+              {/* A database page on phones: the bottom bar's "+" (quick add)
+                  instead (#1606). */}
+              {!phoneBar && (
                 <button
                   className="button primary compact"
                   onClick={() => createRow()}
@@ -5694,14 +5677,19 @@ function DatabaseViewBody({
         }
         sheet={phoneSheet}
         onSheet={setPhoneSheet}
-        active={{ filter: filter.active, sort: sort.active, group: group.active }}
+        active={{ filter: filter.active || (quiet && personalActive), sort: sort.active, group: group.active }}
         filterChips={filterChips(filterGroup).map((chip) => ({ ...chip, text: filterChipText(chip, fields, t, members) }))}
         onRemoveFilter={viewEditable ? (index) => void updateView({ filters: [], filterGroup: withoutFilterChip(filterGroup, index) }) : undefined}
         query={query}
         onQuery={setQuery}
         onConfigure={viewEditable ? () => setConfig(true) : undefined}
-        table={!phoneCards}
-        onTable={(table) => setPhoneTable(view.id, table)}
+        table={phoneTableView ? !phoneCards : undefined}
+        onTable={phoneTableView ? (table) => setPhoneTable(view.id, table) : undefined}
+        without={[
+          // As the toolbar's chips (components/database-toolbar.tsx).
+          ...(view.type === "study" ? (["search", "sort"] as const) : []),
+          ...(["table", "list", "board", "gallery"].includes(view.type) ? [] : (["group"] as const)),
+        ]}
         onReset={
           viewEditable
             ? {
@@ -5719,6 +5707,20 @@ function DatabaseViewBody({
                 {shownCount === 1 ? t("1 Eintrag", "1 record") : t(`${shownCount} Einträge`, `${shownCount} records`)}
               </p>
             </>
+          ) : sheet === "filter" && quiet ? (
+            // Whoever may not change the view filters it for themselves (#1347).
+            <PersonalFilterBar
+              view={view}
+              fields={fields}
+              related={related}
+              members={members}
+              personal={personal && !paging.window ? personal : undefined}
+              onChange={changePersonal}
+              onAdvanced={(index) => {
+                setPhoneSheet(null);
+                setPersonalAdvanced(index);
+              }}
+            />
           ) : sheet === "filter" ? (
             <FilterChipBody
               view={view}
@@ -5827,11 +5829,11 @@ function DatabaseViewBody({
           <SearchChip key={searchRequest} query={query} onQuery={setQuery} fields={fields} searchIn={searchField} onSearchIn={setSearchIn} startOpen onFold={() => setCompactSearch(false)} />
         </div>
       )}
-      {/* Phones (#992, #1013): the same view chips and tools for the cards
-          and the real table. */}
-      {phoneTableView && headTitle && <div className="database-compact-head database-compact-head-phone">{headTitle}</div>}
-      {phoneTableView && phoneTools()}
-      {!compact && !phoneTableView && (<CompactHead title={headTitle}>
+      {/* Phones (#992, #1013): the same view chips and tools for the cards,
+          the real table and every other view (#1605). */}
+      {phoneBar && headTitle && <div className="database-compact-head database-compact-head-phone">{headTitle}</div>}
+      {phoneBar && phoneTools()}
+      {!compact && !phoneBar && (<CompactHead title={headTitle}>
       {/* The view tabs and, at the row's end, the search – in reading mode
           (and wherever the view may not be changed, #1347) with filter and
           sort as plain icons beside it, their details below the tabs. */}
@@ -6217,7 +6219,7 @@ function DatabaseViewBody({
       <ViewTransition key={view.id} enter="none" exit="db-view-out" default="none">
       <>
       {phoneCards && phoneList()}
-      {phoneTableView && !phoneCards && phoneQuickAdd()}
+      {phoneBar && phoneQuickAdd()}
       {view.type === "table" && !phoneCards && (
         <ScrollFade
           className="data-table-scroll pinned-table-scroll"
@@ -6716,7 +6718,7 @@ function DatabaseViewBody({
               "A board's columns come from a select, status or person property.",
             )}
           </span>
-          <button type="button" className="button compact" onClick={() => setGroupChipOpen(true)}>
+          <button type="button" className="button compact" onClick={() => (phoneBar ? setPhoneSheet("group") : setGroupChipOpen(true))}>
             <Rows size={15} aria-hidden />
             {t("Gruppieren nach", "Group by")}
           </button>
@@ -7185,10 +7187,10 @@ function DatabaseViewBody({
         </p>
       )}
       {paging.ready && shown.length === 0 && view.type !== "form" && view.type !== "chart" && view.type !== "study" && view.type !== "flowlet" && !(view.type === "checklist" && (editable || !checklistRuleNow)) && (
-        // The view's one empty state (#717): the timeline and the feed show
-        // no notice of their own. The funnel only while a search or filter
-        // hides records, with the way back of the phone's cards (clear the
-        // search, remove the filters; the cards show their own buttons);
+        // The view's one empty state (#717, #1601): the timeline, the feed
+        // and the phone's cards show no notice of their own. The funnel only
+        // while a search or filter hides records, with the way back (clear
+        // the search, remove the filters);
         // "Add your first record" is a button.
         <EmptyState
           className="database-empty"
@@ -7203,7 +7205,7 @@ function DatabaseViewBody({
           }
           action={
             appliedQuery || activeFilterCount ? (
-              phoneCards ? undefined : query ? (
+              query ? (
                 <Button onClick={() => setQuery("")}>{t("Suche leeren", "Clear search")}</Button>
               ) : activeFilterCount && viewEditable ? (
                 <Button onClick={() => void updateView({ filters: [], filterGroup: { kind: "group", join: "and", rules: [] } })}>{t("Filter entfernen", "Remove filters")}</Button>
