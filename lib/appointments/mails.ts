@@ -22,17 +22,26 @@ import { userClockHours } from "../user-clock";
 import { userLocale } from "../user-locale";
 import { PHONE_QUESTION } from "./config";
 import { textParts } from "./links";
-import { answersOf, bookingPageUrl, offerOfType, manageUrl, meetingAddress, placeOf, type Booking } from "./store";
+import { TYPE_BY_LINK, answersOf, bookingPageUrl, hostsOf, identityOf, offerOfType, manageUrl, meetingAddress, placeOf, type Booking } from "./store";
 
 type Tr = (de: string, en: string) => string;
 const minutesOf = (b: Pick<Booking, "starts_at" | "ends_at">) => Math.round((b.ends_at - b.starts_at) / 60_000);
 
-// The name the page goes by – its member's own, unless they chose another.
+// The page and type it was booked on, while they are there.
 async function pageOf(b: Booking) {
-  return await one<{ title: string; page: string; type: string }>("SELECT p.title,p.slug page,t.slug type FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE t.id=?", b.type_id ?? "");
+  return await one<{ title: string; page: string; type: string; enabled: number }>("SELECT p.title,p.slug page,t.slug type,t.enabled FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE t.id=?", b.type_id ?? "");
 }
+// Whom it is with: the name the page goes by – its member's own, unless
+// they chose another. A team (#1656) names nobody before the appointment is
+// firm; then who it is, and the team.
 export async function hostName(b: Booking) {
-  return (await pageOf(b))?.title || (await one<{ name: string }>("SELECT name FROM users WHERE id=?", b.host_id))?.name || "Flowplan";
+  const page = await pageOf(b);
+  if (!b.team_id) return page?.title || (await identityOf(b.host_id))?.name || "Flowplan";
+  const team = page?.title ?? (await one<{ title: string }>("SELECT title FROM appt_pages WHERE id=?", b.team_id))?.title ?? "Flowplan";
+  if (b.state !== "confirmed") return team;
+  const names: string[] = [];
+  for (const id of await hostsOf(b)) names.push((await identityOf(id))?.name ?? "");
+  return names.filter(Boolean).length ? `${names.filter(Boolean).join(", ")} (${team})` : team;
 }
 // Where it takes place, for the calendar file and the mail.
 export async function placeText(b: Booking, m: MeetingRow | null, tr: Tr): Promise<{ text: string; url: string | null }> {
@@ -108,7 +117,9 @@ export async function mailHold(b: Booking) {
   );
 }
 
-export type VisitorNews = "confirmed" | "moved" | "cancelled";
+// handed: somebody else of the team has it now (#1656). The calendar file
+// changes the entry the visitor has, it does not make a second one.
+export type VisitorNews = "confirmed" | "moved" | "cancelled" | "handed";
 // To the visitor's address on the meeting (lib/scheduling/meetings.ts
 // mailTo), instead of the invitation other addresses get.
 export async function mailVisitor(b: Booking, m: MeetingRow, news: VisitorNews, by: { visitor: boolean }) {
@@ -122,11 +133,13 @@ export async function mailVisitor(b: Booking, m: MeetingRow, news: VisitorNews, 
     confirmed: tr(`Gebucht: ${b.type_name}`, `Booked: ${b.type_name}`),
     moved: tr(`Verschoben: ${b.type_name}`, `Moved: ${b.type_name}`),
     cancelled: tr(`Abgesagt: ${b.type_name}`, `Cancelled: ${b.type_name}`),
+    handed: tr(`Geändert: ${b.type_name}`, `Changed: ${b.type_name}`),
   }[news];
   const lead = {
     confirmed: tr(`Dein Termin „${b.type_name}“ mit ${host} steht.`, `Your appointment “${b.type_name}” with ${host} is booked.`),
     moved: by.visitor ? tr(`Du hast „${b.type_name}“ mit ${host} verschoben.`, `You moved “${b.type_name}” with ${host}.`) : tr(`${host} hat „${b.type_name}“ verschoben.`, `${host} moved “${b.type_name}”.`),
     cancelled: by.visitor ? tr(`Du hast „${b.type_name}“ mit ${host} abgesagt.`, `You cancelled “${b.type_name}” with ${host}.`) : tr(`${host} hat „${b.type_name}“ abgesagt.`, `${host} cancelled “${b.type_name}”.`),
+    handed: tr(`Dein Termin „${b.type_name}“ ist jetzt mit ${host}. Zeit und Ort bleiben gleich.`, `Your appointment “${b.type_name}” is now with ${host}. Time and place stay the same.`),
   }[news];
   const off = news === "cancelled";
   const ics = await icsOf(b, m, { name: b.visitor.name, email: b.visitor.email }, { title: `${b.type_name} (${host})`, cancel: off, url, place: place.url ?? place.text, host });
@@ -135,7 +148,7 @@ export async function mailVisitor(b: Booking, m: MeetingRow, news: VisitorNews, 
     locale,
     subject,
     [lead, visitorWhen(b, locale), off ? "" : place.url ? { text: place.text, url: place.url } : place.text],
-    off ? (page ? { label: tr("Neuen Termin buchen", "Book another time"), url: bookingPageUrl(page.page, page.type) } : undefined) : { label: tr("Verschieben oder absagen", "Move or cancel"), url },
+    off ? (page && page.enabled !== TYPE_BY_LINK ? { label: tr("Neuen Termin buchen", "Book another time"), url: bookingPageUrl(page.page, page.type) } : undefined) : { label: tr("Verschieben oder absagen", "Move or cancel"), url },
     ics,
   );
 }
@@ -160,7 +173,10 @@ export async function mailAfterwards(b: Booking, kind: "thanks" | "noShow", text
   const locale = await visitorLocale(b);
   const tr = translate(locale);
   const host = await hostName(b);
-  const again = kind === "noShow" ? await offerOfType(b.type_id) : null;
+  // A type only by one-time link has no address to book at again.
+  const offer = kind === "noShow" ? await offerOfType(b.type_id) : null;
+  const again = offer?.type.enabled === TYPE_BY_LINK ? null : offer;
+  const alone = !!offer && !again;
   await toVisitor(
     b,
     locale,
@@ -168,28 +184,31 @@ export async function mailAfterwards(b: Booking, kind: "thanks" | "noShow", text
     [
       kind === "thanks" ? tr(`Das war dein Termin „${b.type_name}“ mit ${host}:`, `This was your appointment “${b.type_name}” with ${host}:`) : tr(`Wir haben dich bei „${b.type_name}“ mit ${host} vermisst:`, `We missed you at “${b.type_name}” with ${host}:`),
       visitorWhen(b, locale),
-      text ? { own: text } : kind === "thanks" ? tr("Danke für deine Zeit!", "Thank you for your time!") : tr("Wenn du magst, such dir eine neue Zeit aus.", "If you like, choose a new time."),
+      text ? { own: text } : kind === "thanks" ? tr("Danke für deine Zeit!", "Thank you for your time!") : alone ? "" : tr("Wenn du magst, such dir eine neue Zeit aus.", "If you like, choose a new time."),
     ],
     again ? { label: tr("Neuen Termin buchen", "Book another time"), url: bookingPageUrl(again.page.slug, again.type.slug) } : undefined,
   );
 }
 
-// To the member: by e-mail with the calendar file, and in the inbox when
-// the visitor did it.
-export async function tellHost(b: Booking, m: MeetingRow, news: VisitorNews, by: { visitor: boolean }) {
-  const host = await one<{ name: string; email: string; disabled: number }>("SELECT name,email,disabled FROM users WHERE id=?", b.host_id);
+// To a member it is with (`userId`): by e-mail with the calendar file, and
+// in the inbox when the visitor or somebody else (`by.actor`) did it.
+// passed: somebody else of the team has it now instead of them.
+type HostNews = VisitorNews | "passed";
+export async function tellHost(b: Booking, m: MeetingRow, userId: string, news: HostNews, by: { visitor: boolean; actor?: { id: string; name: string } | null }) {
+  const host = await one<{ name: string; email: string; disabled: number }>("SELECT name,email,disabled FROM users WHERE id=?", userId);
   if (!host || host.disabled) return;
-  const locale = (await userLocale(b.host_id)) ?? contentLocale();
+  const other = by.visitor || !by.actor || by.actor.id === userId ? "" : by.actor.name;
+  const locale = (await userLocale(userId)) ?? contentLocale();
   await ensureCatalog(locale);
   const tr = translate(locale);
-  const when = meetingWhen(Number(m.starts_at), m.duration_min, m.time_zone, localeTag(locale), await userClockHours(b.host_id, locale));
-  if (by.visitor) {
-    const subtype = ({ confirmed: "booking_new", moved: "booking_moved", cancelled: "booking_cancelled" } as const)[news];
+  const when = meetingWhen(Number(m.starts_at), m.duration_min, m.time_zone, localeTag(locale), await userClockHours(userId, locale));
+  if (by.visitor || other || news === "handed") {
+    const subtype = ({ confirmed: "booking_new", moved: "booking_moved", cancelled: "booking_cancelled", handed: "booking_handed", passed: "booking_passed" } as const)[news];
     await run(
       `INSERT INTO notifications(id,user_id,body,page_id,kind,link,${NOTIFICATION_FIELDS}) VALUES(?,?,?,NULL,'meeting',?,${NOTIFICATION_FIELD_VALUES})`,
       randomUUID(),
-      b.host_id,
-      `${{ confirmed: "Gebucht", moved: "Verschoben", cancelled: "Abgesagt" }[news]}: ${m.title}`,
+      userId,
+      `${{ confirmed: "Gebucht", moved: "Verschoben", cancelled: "Abgesagt", handed: "Jetzt dein Termin", passed: "Abgegeben" }[news]}: ${m.title}`,
       `#meeting/${m.id}`,
       ...notificationFields({ subtype, params: { meeting: m.title, when, ...meetingWhenParams(Number(m.starts_at), m.duration_min, m.time_zone) } }),
     );
@@ -199,22 +218,27 @@ export async function tellHost(b: Booking, m: MeetingRow, news: VisitorNews, by:
     confirmed: tr(`Neue Buchung: ${m.title}`, `New booking: ${m.title}`),
     moved: tr(`Verschoben: ${m.title}`, `Moved: ${m.title}`),
     cancelled: tr(`Abgesagt: ${m.title}`, `Cancelled: ${m.title}`),
+    handed: tr(`Jetzt dein Termin: ${m.title}`, `Your appointment now: ${m.title}`),
+    passed: tr(`Abgegeben: ${m.title}`, `Handed over: ${m.title}`),
   }[news];
   const who = b.visitor.name;
   const lead = {
     confirmed: tr(`${who} (${b.visitor.email}) hat „${b.type_name}“ gebucht.`, `${who} (${b.visitor.email}) booked “${b.type_name}”.`),
-    moved: by.visitor ? tr(`${who} hat den Termin verschoben.`, `${who} moved the appointment.`) : tr("Du hast den Termin verschoben.", "You moved the appointment."),
-    cancelled: by.visitor ? tr(`${who} hat den Termin abgesagt.`, `${who} cancelled the appointment.`) : tr("Du hast den Termin abgesagt.", "You cancelled the appointment."),
+    moved: by.visitor ? tr(`${who} hat den Termin verschoben.`, `${who} moved the appointment.`) : other ? tr(`${other} hat den Termin verschoben.`, `${other} moved the appointment.`) : tr("Du hast den Termin verschoben.", "You moved the appointment."),
+    cancelled: by.visitor ? tr(`${who} hat den Termin abgesagt.`, `${who} cancelled the appointment.`) : other ? tr(`${other} hat den Termin abgesagt.`, `${other} cancelled the appointment.`) : tr("Du hast den Termin abgesagt.", "You cancelled the appointment."),
+    handed: tr(`Du hast jetzt den Termin mit ${who} (${b.visitor.email}).`, `You now have the appointment with ${who} (${b.visitor.email}).`),
+    passed: tr("Jemand anderes aus dem Team hat den Termin übernommen.", "Someone else from the team has taken over the appointment."),
   }[news];
   const lines = [lead, when];
   if (b.visitor.reason && by.visitor && news !== "confirmed") lines.push(`${tr("Grund", "Reason||appointment")}: ${b.visitor.reason}`);
-  if (news === "confirmed") for (const a of answersOf(b.visitor)) lines.push(`${a.label || tr("Telefonnummer", "Phone number")}: ${a.value}`);
+  if (news === "confirmed" || news === "handed") for (const a of answersOf(b.visitor)) lines.push(`${a.label || tr("Telefonnummer", "Phone number")}: ${a.value}`);
   const url = meetingAddress(m.id);
   const place = placeOf(b);
-  const action = news === "cancelled" ? undefined : { label: tr("Meeting öffnen", "Open meeting"), url };
+  const off = news === "cancelled" || news === "passed";
+  const action = off ? undefined : { label: tr("Meeting öffnen", "Open meeting"), url };
   const html = await mailLayout(subject, lines.map((l) => mailEscape(l).replace(/\n/g, "<br>")), action, locale);
   // Entered in their calendar directly (#1666): no second copy by mail.
-  const entered = await one("SELECT 1 FROM appt_events WHERE booking_id=?", b.id);
-  const ics = entered ? undefined : await icsOf(b, m, { name: host.name, email: host.email }, { title: m.title, cancel: news === "cancelled", url, place: place.kind === "call" ? url : place.value || url, host: host.name });
+  const entered = await one("SELECT 1 FROM appt_events e JOIN calendar_connections x ON x.id=e.connection_id WHERE e.booking_id=? AND x.user_id=?", b.id, userId);
+  const ics = entered ? undefined : await icsOf(b, m, { name: host.name, email: host.email }, { title: m.title, cancel: off, url, place: place.kind === "call" ? url : place.value || url, host: host.name });
   await queueMail(host.email, subject, `${[...lines, ...(action ? [`${action.label}: ${action.url}`] : [])].join("\n\n")}\n`, html, { ics });
 }

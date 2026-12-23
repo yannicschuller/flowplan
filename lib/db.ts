@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 215;
+export const SCHEMA_VERSION = 216;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2217,6 +2217,11 @@ function migrate(d: DatabaseSync) {
   // a link be used twice and drop the new settings of a type on saving,
   // hence the number.
   migrateAppointmentExtras(d);
+  // Schema 216 – team booking pages (#1656, lib/appointments/team.ts): who
+  // is in a team, the hosts of a type and further hosts of a booking; a
+  // team's bookings stay when their host goes. An older version would take
+  // a booking's first host for its only one, hence the number.
+  migrateAppointmentTeams(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2807,6 +2812,85 @@ export function migrateAppointmentExtras(d: DatabaseSync) {
   ])
     if (!have.has(name)) d.exec(`ALTER TABLE appt_bookings ADD COLUMN ${name} ${type}`);
   d.exec("CREATE INDEX IF NOT EXISTS appt_bookings_link ON appt_bookings(link_id) WHERE link_id IS NOT NULL");
+}
+// A team page is an appt_pages row without a user_id; people: it shows its
+// members' names and pictures. appt_types.together: only times at which
+// all hosts are free (0: the hosts take turns).
+// appt_members: who belongs to a team page. manages: may change it (owners
+//   always may); hosts: was asked to be booked through it; agreed_at: said
+//   yes, and counts from then on.
+// appt_hosts: whom a type is booked with; priority 0 to 2, higher first.
+// appt_bookings.team_id: booked on this team page. host_id is the meeting's
+//   organiser and, for a team's booking, NULL once that person has left;
+//   appt_booking_hosts: the others who take part.
+// appt_events: one entry per booking and calendar account, no longer one
+//   per booking.
+// SQLite drops NOT NULL and UNIQUE only by copying the tables: what hangs
+// on the bookings is kept aside meanwhile, since dropping the old table
+// would delete it. PostgreSQL: a data step (lib/data-steps.ts).
+export function migrateAppointmentTeams(d: DatabaseSync) {
+  const columns = (table: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string; notnull: number }[]);
+  if (!columns("appt_pages").some((c) => c.name === "people")) d.exec("ALTER TABLE appt_pages ADD COLUMN people INTEGER NOT NULL DEFAULT 0");
+  if (!columns("appt_types").some((c) => c.name === "together")) d.exec("ALTER TABLE appt_types ADD COLUMN together INTEGER NOT NULL DEFAULT 0");
+  if (!columns("appt_bookings").some((c) => c.name === "team_id")) d.exec("ALTER TABLE appt_bookings ADD COLUMN team_id TEXT REFERENCES appt_pages(id) ON DELETE SET NULL");
+  const sqlOf = (name: string) => (d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?").get(name) as { sql: string }).sql;
+  const kept = ["appt_visitors", "appt_reminders"];
+  if (columns("appt_bookings").some((c) => c.name === "host_id" && c.notnull)) {
+    const list = columns("appt_bookings").map((c) => c.name).join(",");
+    d.exec("SAVEPOINT appt_bookings_216");
+    try {
+      const create = sqlOf("appt_bookings")
+        .replace(/CREATE TABLE\s+"?appt_bookings"?/i, "CREATE TABLE appt_bookings_216")
+        .replace("host_id TEXT NOT NULL", "host_id TEXT");
+      d.exec(`${create};
+        INSERT INTO appt_bookings_216(${list}) SELECT ${list} FROM appt_bookings;
+        ${kept.map((t) => `CREATE TEMP TABLE ${t}_216 AS SELECT * FROM ${t};`).join("\n")}
+        CREATE TEMP TABLE appt_events_216 AS SELECT id,booking_id FROM appt_events WHERE booking_id IS NOT NULL;
+        DROP TABLE appt_bookings;
+        ALTER TABLE appt_bookings_216 RENAME TO appt_bookings;
+        ${kept.map((t) => `INSERT OR IGNORE INTO ${t} SELECT * FROM temp.${t}_216; DROP TABLE temp.${t}_216;`).join("\n")}
+        UPDATE appt_events SET booking_id=(SELECT k.booking_id FROM temp.appt_events_216 k WHERE k.id=appt_events.id) WHERE id IN (SELECT id FROM temp.appt_events_216);
+        DROP TABLE temp.appt_events_216;`);
+    } catch (error) {
+      d.exec("ROLLBACK TO appt_bookings_216; RELEASE appt_bookings_216");
+      throw error;
+    }
+    d.exec("RELEASE appt_bookings_216");
+  }
+  if (sqlOf("appt_events").includes("booking_id TEXT UNIQUE")) {
+    const list = columns("appt_events").map((c) => c.name).join(",");
+    d.exec("SAVEPOINT appt_events_216");
+    try {
+      const create = sqlOf("appt_events")
+        .replace(/CREATE TABLE\s+"?appt_events"?/i, "CREATE TABLE appt_events_216")
+        .replace("booking_id TEXT UNIQUE", "booking_id TEXT");
+      d.exec(`${create};
+        INSERT INTO appt_events_216(${list}) SELECT ${list} FROM appt_events;
+        DROP TABLE appt_events;
+        ALTER TABLE appt_events_216 RENAME TO appt_events;`);
+    } catch (error) {
+      d.exec("ROLLBACK TO appt_events_216; RELEASE appt_events_216");
+      throw error;
+    }
+    d.exec("RELEASE appt_events_216");
+  }
+  // The copies come without the indexes of the tables before.
+  d.exec(`CREATE INDEX IF NOT EXISTS appt_bookings_host ON appt_bookings(host_id,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_type ON appt_bookings(type_id,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_room ON appt_bookings(room_id,starts_at) WHERE room_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS appt_bookings_state ON appt_bookings(state,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_workspace ON appt_bookings(workspace_id);
+    CREATE INDEX IF NOT EXISTS appt_bookings_link ON appt_bookings(link_id) WHERE link_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS appt_bookings_team ON appt_bookings(team_id,starts_at) WHERE team_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS appt_events_booking ON appt_events(booking_id,connection_id);
+    CREATE INDEX IF NOT EXISTS appt_events_connection ON appt_events(connection_id,event_id);
+    CREATE INDEX IF NOT EXISTS appt_events_due ON appt_events(next_at);
+    CREATE TABLE IF NOT EXISTS appt_members(page_id TEXT NOT NULL REFERENCES appt_pages(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,hosts INTEGER NOT NULL DEFAULT 0,manages INTEGER NOT NULL DEFAULT 0,agreed_at INTEGER,created_at INTEGER NOT NULL,PRIMARY KEY(page_id,user_id));
+    CREATE INDEX IF NOT EXISTS appt_members_user ON appt_members(user_id);
+    CREATE TABLE IF NOT EXISTS appt_hosts(type_id TEXT NOT NULL REFERENCES appt_types(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,priority INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(type_id,user_id));
+    CREATE INDEX IF NOT EXISTS appt_hosts_user ON appt_hosts(user_id);
+    CREATE TABLE IF NOT EXISTS appt_booking_hosts(booking_id TEXT NOT NULL REFERENCES appt_bookings(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(booking_id,user_id));
+    CREATE INDEX IF NOT EXISTS appt_booking_hosts_user ON appt_booking_hosts(user_id);`);
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));

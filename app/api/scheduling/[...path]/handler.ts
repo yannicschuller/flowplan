@@ -15,6 +15,8 @@
 //                                    is in a running meeting now (presence)
 //   GET /api/scheduling/appointments?workspace=          one's own booking page,
 //                                    its types and upcoming bookings (#1655)
+//   GET /api/scheduling/appointments?team=               a team's page, for who
+//                                    manages it (#1656)
 //   GET /api/scheduling/settings                         one's own switch
 //                                    "in finding a time"
 import { serverError } from "@/lib/request-context";
@@ -23,6 +25,7 @@ import { z } from "zod";
 import { HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { ownAppointments } from "@/lib/appointments/manage";
+import { teamAppointments } from "@/lib/appointments/team";
 import { withReadMemo } from "@/lib/read-memo";
 import { one } from "@/lib/db";
 import { fullMember, listMeetings, meetingStatusFor, meetingView, requireMeeting } from "@/lib/scheduling/meetings";
@@ -77,7 +80,8 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
         }
         // One's own booking page, its types and upcoming bookings (#1655).
         case "appointments":
-          return await ownAppointments(user, q("workspace"));
+          // A team's, for who manages it (#1656).
+          return q("team") ? await teamAppointments(user, q("team")) : await ownAppointments(user, q("workspace"));
         case "settings":
           return { freebusyOff: !!(await one<{ freebusy_off: number }>("SELECT freebusy_off FROM users WHERE id=?", user.id))?.freebusy_off };
         default:

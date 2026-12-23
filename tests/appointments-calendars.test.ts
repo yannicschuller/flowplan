@@ -399,6 +399,65 @@ test("deleted or moved in the calendar: the member is asked, nothing happens by 
   assert.equal(await one("SELECT 1 FROM appt_events"), undefined);
 });
 
+// A team's booking (#1656): in every host's own calendar, and what happens
+// to it in one of them is only asked of that person.
+test("a team's booking: an entry per host, moved, handed over and asked about one by one", async () => {
+  google.busy = [];
+  account = "ben-team@gmail.test";
+  const bens = await connect(ben, "google", { use: "enter" });
+  await act(ben, { action: "appointments.calendars", target: { connection: bens.cid, calendar: "main" } });
+  const teamId = (await act(anna, { action: "appointments.team", workspaceId: wid, title: "Crew" })).id as string;
+  for (const u of [anna, ben]) await act(anna, { action: "appointments.teamMember", teamId, userId: u.id, hosts: true });
+  await act(ben, { action: "appointments.teamAnswer", teamId, agree: true });
+  const both = (await act(anna, { action: "appointments.create", workspaceId: wid, teamId, together: true, slug: "both", name: "Both", timeZone: "Europe/Berlin", weekly, notice: 0, duration: 60, confirm: false, place: { kind: "address", value: "x" } })).id as string;
+  await act(anna, { action: "appointments.team", teamId, enabled: true });
+  const { challenge, difficulty } = issueChallenge(`book:${both}`, Date.now() - 5000);
+  await mails();
+  await withContentLocale("en", async () => await book.requestBooking({ page: "crew", type: "both", start: at(27, 10), name: "Tia", email: "tia@example.org", timeZone: "Europe/Berlin", proof: { challenge, nonce: solveChallenge(challenge, difficulty) } }, ""));
+  const token = decodeURIComponent(/\/book\/m\/([^\s"<]+)/.exec((await mails("tia@example.org"))[0].text)![1]);
+  await work();
+  assert.deepEqual(events().map((e) => e.start), [at(27, 10), at(27, 10)]);
+  const b = (await one<{ id: string }>("SELECT id FROM appt_bookings WHERE type_id=?", both))!;
+  const entry = async (u: Identity) => (await one<{ event_id: string }>("SELECT e.event_id FROM appt_events e JOIN calendar_connections c ON c.id=e.connection_id WHERE e.booking_id=? AND c.user_id=?", b.id, u.id))?.event_id ?? "";
+  await book.moveBooking(token, at(27, 13), "", "");
+  await work();
+  assert.deepEqual(events().map((e) => e.start), [at(27, 13), at(27, 13)]);
+  // Ben deletes his: Ben is asked, Anna is not and cannot answer for him.
+  google.events.delete(await entry(ben));
+  later(61 * MINUTE);
+  await checkEntered();
+  const asked = async (u: Identity) => (await ownAppointments(u, wid)).upcoming.find((x) => x.id === b.id)?.question?.found ?? null;
+  assert.deepEqual([await asked(anna), await asked(ben)], [null, "deleted"]);
+  await fails(() => act(anna, { action: "appointments.calendarAnswer", bookingId: b.id, answer: "keep" }), 409);
+  await act(ben, { action: "appointments.calendarAnswer", bookingId: b.id, answer: "keep" });
+  await work();
+  assert.equal(events().length, 2);
+  await book.cancelBooking(token, "", "");
+  await work();
+  assert.equal(events().length, 0);
+  // In turn and handed over: out of one calendar, into the other.
+  const turn = (await act(anna, { action: "appointments.create", workspaceId: wid, teamId, hosts: [{ id: anna.id, priority: 2 }, { id: ben.id }], slug: "turn", name: "Turn", timeZone: "Europe/Berlin", weekly, notice: 0, duration: 60, confirm: false, place: { kind: "address", value: "x" } })).id as string;
+  const second = issueChallenge(`book:${turn}`, Date.now() - 5000);
+  await withContentLocale("en", async () => await book.requestBooking({ page: "crew", type: "turn", start: at(28, 10), name: "Tia", email: "tia@example.org", timeZone: "Europe/Berlin", proof: { challenge: second.challenge, nonce: solveChallenge(second.challenge, second.difficulty) } }, ""));
+  await work();
+  const t = (await one<{ id: string }>("SELECT id FROM appt_bookings WHERE type_id=?", turn))!;
+  const whose = async () => (await all<{ name: string }>("SELECT u.name FROM appt_events e JOIN calendar_connections c ON c.id=e.connection_id JOIN users u ON u.id=c.user_id WHERE e.booking_id=? AND e.gone=0", t.id)).map((r) => r.name);
+  assert.deepEqual(await whose(), ["Anna"]);
+  google.events.clear(); // one mock is everybody's calendar
+  await run("UPDATE appt_events SET made=0 WHERE booking_id=?", t.id);
+  await act(anna, { action: "appointments.host", bookingId: t.id, to: ben.id });
+  await work();
+  assert.deepEqual(await whose(), ["Ben"]);
+  assert.equal(events().length, 1);
+  await act(anna, { action: "appointments.teamDelete", teamId });
+  await run("DELETE FROM sched_meetings");
+  await run("DELETE FROM appt_bookings WHERE type_name='Turn' OR type_name='Both'");
+  await act(ben, { action: "calendarSync.disconnect", connectionId: bens.cid });
+  google.events.clear();
+  await run("DELETE FROM appt_events");
+  await mails();
+});
+
 test("Microsoft: least rights, the refresh asks for its own; free, declined and cancelled events do not count", async () => {
   account = "anna@contoso.test";
   const made = await connect(anna, "microsoft", { use: "busy" });

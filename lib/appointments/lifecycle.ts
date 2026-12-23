@@ -1,19 +1,24 @@
 // Booking pages when their member leaves the workspace, their account goes
-// or merges with another, or the workspace is deleted (#1655).
+// or merges with another, or the workspace is deleted (#1655). A team's
+// bookings (#1656) stay with the team (./hosts.ts leaveTeams).
 import { all, one, run } from "../db";
 import { announceMeeting, attendeesOf, meetingRow } from "../scheduling/meetings";
 import { bookingCancelled } from "./events";
 import { mailVisitor } from "./mails";
+import { leaveTeams, setHosts } from "./hosts";
 import { forgetVisitor } from "./rounds";
 import { bookingById } from "./store";
 
 // Upcoming bookings are cancelled and their visitors told; then the pages,
 // types, bookings and everything visitors told are deleted. Before the
-// membership goes, inside the transaction.
+// membership goes, inside the transaction. A team's upcoming ones are only
+// cancelled when nobody else of it can take them.
 export async function endAppointments(where: { userId: string; workspaceId?: string } | { workspaceId: string; userId?: undefined }, now = Date.now()) {
-  const cond = [where.userId ? "host_id=?" : "", where.workspaceId ? "workspace_id=?" : ""].filter(Boolean).join(" AND ");
+  const nobody = where.userId ? await leaveTeams(where.userId, where.workspaceId, now) : [];
+  const cond = [where.userId ? "host_id=? AND team_id IS NULL" : "", where.workspaceId ? "workspace_id=?" : ""].filter(Boolean).join(" AND ");
   const params = [where.userId, where.workspaceId].filter((x): x is string => !!x);
-  for (const { id } of await all<{ id: string }>(`SELECT id FROM appt_bookings WHERE ${cond}`, ...params)) {
+  const own = await all<{ id: string }>(`SELECT id FROM appt_bookings WHERE ${cond}`, ...params);
+  for (const { id } of [...nobody, ...own]) {
     const b = await bookingById(id);
     if (!b) continue;
     const m = b.meeting_id ? await meetingRow(b.meeting_id) : undefined;
@@ -26,10 +31,11 @@ export async function endAppointments(where: { userId: string; workspaceId?: str
       await (await import("../scheduling/guests")).dropGuests(m.id);
       await (await import("../rooms/book")).leaveRoom(m.id);
       await run("DELETE FROM sched_meetings WHERE id=?", m.id);
+      if (b.team_id) await setHosts(b.id, []);
     } else await forgetVisitor(b, b.visitor.name);
   }
   await run(`DELETE FROM appt_bookings WHERE ${cond}`, ...params);
-  await run(`DELETE FROM appt_pages WHERE ${cond.replace("host_id", "user_id")}`, ...params);
+  await run(`DELETE FROM appt_pages WHERE ${cond.replace("host_id=? AND team_id IS NULL", "user_id=?")}`, ...params);
 }
 
 // Two accounts become one: the page moves; where the target has one in the
@@ -41,6 +47,21 @@ export async function mergeAppointments(from: string, to: string) {
     await run(`UPDATE appt_calendars SET target=0 WHERE ${own}`, from);
     await run(`DELETE FROM appt_calendars WHERE busy=0 AND target=0 AND ${own}`, from);
   }
+  // Teams (#1656): in one of them twice is once, with what either had.
+  for (const row of await all<{ page_id: string; hosts: number; manages: number; agreed_at: number | null }>("SELECT page_id,hosts,manages,agreed_at FROM appt_members WHERE user_id=?", from))
+    await run(
+      `INSERT INTO appt_members(page_id,user_id,hosts,manages,agreed_at,created_at) VALUES(?,?,?,?,?,?)
+       ON CONFLICT(page_id,user_id) DO UPDATE SET hosts=CASE WHEN excluded.hosts=1 THEN 1 ELSE appt_members.hosts END,manages=CASE WHEN excluded.manages=1 THEN 1 ELSE appt_members.manages END,agreed_at=COALESCE(appt_members.agreed_at,excluded.agreed_at)`,
+      row.page_id,
+      to,
+      row.hosts,
+      row.manages,
+      row.agreed_at,
+      Date.now(),
+    );
+  await run("DELETE FROM appt_members WHERE user_id=?", from);
+  // Both were hosts of the same booking.
+  await run("DELETE FROM appt_booking_hosts WHERE (user_id=? AND booking_id IN (SELECT id FROM appt_bookings WHERE host_id=?)) OR (user_id=? AND booking_id IN (SELECT id FROM appt_bookings WHERE host_id=?))", from, to, to, from);
   for (const page of await all<{ id: string; workspace_id: string }>("SELECT id,workspace_id FROM appt_pages WHERE user_id=?", from)) {
     const mine = await one<{ id: string }>("SELECT id FROM appt_pages WHERE user_id=? AND workspace_id=?", to, page.workspace_id);
     if (!mine) {

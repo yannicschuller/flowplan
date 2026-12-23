@@ -1,5 +1,6 @@
 // Bookings in the calendar a member chose (#1666), entered by Flowplan
-// itself: made, moved and deleted with the booking. What should be there is
+// itself: made, moved and deleted with the booking. Several members of a
+// team (#1656) each have their own entry, in their own calendar. What should be there is
 // written with the booking, in its transaction (bookingChanged); the calendar
 // is told after it, and again until it worked.
 //
@@ -20,7 +21,7 @@ import { changeEvent, enterEvent, eventTime, plannedId, removeEvent, type Booked
 import { connectionById, targetOf, tellPerson } from "./calendars";
 import type { BookingChange } from "./events";
 import type { CalendarQuestion } from "./shared";
-import { bookingById, meetingAddress, offerOfType, placeOf } from "./store";
+import { bookingById, hostsOf, meetingAddress, offerOfType, placeOf } from "./store";
 
 const MINUTE = 60_000,
   HOUR = 60 * MINUTE,
@@ -54,17 +55,37 @@ export type EventRow = {
 
 // Inside the booking's transaction: no network.
 export async function bookingChanged(change: BookingChange) {
-  if (change.kind === "made") {
-    const target = await targetOf(change.hostId);
-    const conn = target && (await connectionById(target.connection_id));
-    if (!target || !conn || !allows(conn, "enter") || (await moduleOff("calendar"))) return;
-    await run("INSERT INTO appt_events(id,booking_id,connection_id,calendar_id,created_at) VALUES(?,?,?,?,?) ON CONFLICT(booking_id) DO NOTHING", newId(), change.bookingId, target.connection_id, target.calendar_id, Date.now());
+  const mark = "version=version+1,ask=NULL,ask_start=NULL,ask_end=NULL,tries=0,next_at=0";
+  if (change.kind === "made" || change.kind === "handed") {
+    if (change.gone) await run(`UPDATE appt_events SET ${mark},gone=1 WHERE booking_id=? AND connection_id IN (SELECT id FROM calendar_connections WHERE user_id=?)`, change.bookingId, change.gone);
+    if (!(await moduleOff("calendar")))
+      for (const hostId of change.hosts) {
+        if (await entryOf(change.bookingId, hostId)) continue;
+        const target = await targetOf(hostId);
+        const conn = target && (await connectionById(target.connection_id));
+        if (!target || !conn || !allows(conn, "enter")) continue;
+        // Given away and back again: the entry may still be there.
+        await run(
+          `INSERT INTO appt_events(id,booking_id,connection_id,calendar_id,created_at) VALUES(?,?,?,?,?)
+           ON CONFLICT(booking_id,connection_id) DO UPDATE SET version=appt_events.version+1,gone=0,ask=NULL,ask_start=NULL,ask_end=NULL,tries=0,next_at=0`,
+          newId(),
+          change.bookingId,
+          target.connection_id,
+          target.calendar_id,
+          Date.now(),
+        );
+      }
   } else {
-    const changes = (await run("UPDATE appt_events SET version=version+1,gone=?,ask=NULL,ask_start=NULL,ask_end=NULL,tries=0,next_at=0 WHERE booking_id=?", change.kind === "cancelled" ? 1 : 0, change.bookingId)).changes;
+    const changes = (await run(`UPDATE appt_events SET ${mark}${change.kind === "cancelled" ? ",gone=1" : ""} WHERE booking_id=?`, change.bookingId)).changes;
     if (!changes) return;
   }
   afterTransaction(() => work());
 }
+
+// A person's entry of a booking, unless it is about to go.
+export const entryOf = async (bookingId: string, userId: string) =>
+  await one<EventRow>("SELECT e.* FROM appt_events e JOIN calendar_connections x ON x.id=e.connection_id WHERE e.booking_id=? AND x.user_id=? AND e.gone=0 ORDER BY e.ask IS NULL,e.created_at,e.id LIMIT 1", bookingId, userId);
+const personOf = async (row: EventRow) => (await connectionById(row.connection_id))?.user_id;
 
 // ---- Telling the calendar ----
 
@@ -139,8 +160,9 @@ async function again(row: EventRow) {
   // Over by now: nothing to enter any more.
   if (b.ends_at < now) return void (await run("UPDATE appt_events SET done=version WHERE id=?", row.id));
   const m = tries === 7 && b.meeting_id ? await meetingRow(b.meeting_id) : undefined;
-  if (m)
-    await tellPerson(b.host_id, {
+  const person = m && (await personOf(row));
+  if (m && person)
+    await tellPerson(person, {
       subtype: "booking_entry",
       body: `Nicht in deinem Kalender: ${m.title}`,
       link: `#meeting/${m.id}`,
@@ -184,8 +206,9 @@ async function compare(row: EventRow, found: Awaited<ReturnType<typeof eventTime
   if (known || !ask || !kept) return;
   const b = await bookingById(row.booking_id!);
   const m = b?.meeting_id ? await meetingRow(b.meeting_id) : undefined;
-  if (!b || !m) return;
-  await tellPerson(b.host_id, {
+  const person = await personOf(row);
+  if (!b || !m || !person) return;
+  await tellPerson(person, {
     subtype: "booking_ask",
     body: `${ask === "deleted" ? "Im Kalender gelöscht" : "Im Kalender verschoben"}: ${m.title}`,
     link: `#meeting/${m.id}`,
@@ -199,21 +222,24 @@ const movable = (r: Pick<EventRow, "ask" | "ask_start" | "ask_end">, now: number
   const minutes = (Number(r.ask_end) - Number(r.ask_start)) / MINUTE;
   return r.ask === "moved" && Number(r.ask_start) > now && minutes >= 5 && minutes <= MAX_DURATION_MIN;
 };
-export async function questionOf(bookingId: string, now = Date.now()): Promise<CalendarQuestion | null> {
-  const r = await one<EventRow>("SELECT * FROM appt_events WHERE booking_id=? AND ask IS NOT NULL AND gone=0 AND start_ms>?", bookingId, now);
-  return r?.ask ? { found: r.ask, start: Number(r.ask_start ?? 0), end: Number(r.ask_end ?? 0), canMove: movable(r, now) } : null;
+// Each member is only asked about their own calendar.
+export async function questionOf(bookingId: string, userId: string, now = Date.now()): Promise<CalendarQuestion | null> {
+  const r = await entryOf(bookingId, userId);
+  return r?.ask && Number(r.start_ms) > now ? { found: r.ask, start: Number(r.ask_start ?? 0), end: Number(r.ask_end ?? 0), canMove: movable(r, now) } : null;
 }
 
 const answerInput = z.object({ bookingId: z.uuid(), answer: z.enum(["cancel", "move", "keep"]), start: z.number().int().optional() });
 // cancel: the booking, with a mail to the visitor. move: the booking to the
 // time in the calendar. keep: the booking stays, the calendar gets it back.
+// With several members any of them may cancel or move it for all; keeping it
+// concerns only the own calendar.
 export async function answerCalendar(user: Identity, input: unknown, now = Date.now()) {
   const a = answerInput.parse(input);
   const b = await bookingById(a.bookingId);
-  if (!b || b.host_id !== user.id) throw new HttpError(404, "Diese Buchung gibt es nicht (mehr).");
-  const row = await one<EventRow>("SELECT * FROM appt_events WHERE booking_id=? AND ask IS NOT NULL AND gone=0", b.id);
+  if (!b || !(await hostsOf(b)).includes(user.id)) throw new HttpError(404, "Diese Buchung gibt es nicht (mehr).");
+  const row = await entryOf(b.id, user.id);
   // The answer belongs to the question that was shown.
-  if (!row || !b.meeting_id || (a.answer === "move" && (!movable(row, now) || a.start !== Number(row.ask_start)))) throw new HttpError(409, "Im Kalender hat sich inzwischen etwas geändert. Bitte sieh noch einmal nach.");
+  if (!row?.ask || !b.meeting_id || (a.answer === "move" && (!movable(row, now) || a.start !== Number(row.ask_start)))) throw new HttpError(409, "Im Kalender hat sich inzwischen etwas geändert. Bitte sieh noch einmal nach.");
   if (a.answer === "cancel") await cancelMeeting(user, { meetingId: b.meeting_id }, now);
   else if (a.answer === "move") {
     const start = Number(row.ask_start);

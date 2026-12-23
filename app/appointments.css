@@ -105,6 +105,37 @@
   font-size: var(--text-md);
 }
 
+/* A team's members, where its page shows them (#1656). */
+.booking-people {
+  display: grid;
+  gap: var(--space-2);
+}
+.booking-people ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.booking-people li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.booking-people :is(img, li > span) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--hover);
+  object-fit: cover;
+}
+
 /* The month left, the times of the day right; on a phone below it. */
 .booking-picker {
   display: grid;
@@ -413,6 +444,68 @@
 }
 .booking-upcoming .booking-actions {
   align-items: center;
+}
+/* Team pages (#1656): the way back, a type's hosts, handing over. */
+.booking-team-back {
+  align-self: flex-start;
+  justify-self: start;
+}
+/* On a phone the badge goes below the text. */
+.booking-own-type {
+  flex-wrap: wrap;
+}
+.booking-own-type > span:first-child {
+  flex: 1 1 180px;
+}
+.booking-own-types .booking-warning {
+  color: var(--warn-text);
+}
+.booking-hosts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.booking-hosts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+}
+.booking-hosts label {
+  display: flex;
+  flex: 1 1 160px;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-md);
+  margin: 0;
+}
+.booking-hosts input {
+  flex: none;
+  width: auto;
+}
+.booking-hosts label > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.booking-hosts small {
+  color: var(--muted);
+}
+.booking-handover {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  align-items: end;
+  gap: var(--space-3) var(--space-4);
+  width: 100%;
+  min-width: 0;
+}
+.booking-handover .booking-field {
+  min-width: 0;
 }
 /* The numbers: a line of counts per type. */
 .booking-numbers {

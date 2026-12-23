@@ -281,6 +281,10 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   // target's (lib/appointments/lifecycle.ts); the bookings move.
   "appt_pages.user_id": "custom",
   "appt_bookings.host_id": "move",
+  // Team pages (#1656): the membership with what either account had.
+  "appt_members.user_id": "custom",
+  "appt_hosts.user_id": "move",
+  "appt_booking_hosts.user_id": "move",
   // Meeting rooms (#1472, lib/rooms/): who booked one.
   "room_bookings.organizer_id": "move",
   "notifications.user_id": "move",

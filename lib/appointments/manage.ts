@@ -1,6 +1,7 @@
 // A member's own booking page and appointment types (#1655): what the
 // settings and the commands "appointments.…" read and change. Everyone
-// manages their own; the page is made with the first change.
+// manages their own; the page is made with the first change. A team's types
+// (#1656, ./team.ts) go through the same commands.
 import { z } from "zod";
 import { HttpError } from "../auth";
 import { all, audit, id as newId, one, run } from "../db";
@@ -8,16 +9,19 @@ import { mailConfig } from "../mail";
 import { assertMayPublish } from "../public-sharing";
 import { publicBase } from "../public-pages";
 import { listRooms } from "../rooms/book";
+import type { BookingTeam } from "../scheduling/meetings";
 import type { Identity } from "../types";
 import { bookingNumbers, setNoShow } from "./afterwards";
 import { answerCalendar, questionOf } from "./calendar-events";
 import { calendarSettings, setCalendars } from "./calendars";
 import { APPOINTMENT_LIMITS, configInput, defaultConfig, readConfig, slugOf, validPageSlug, validTypeSlug, type TypeConfig } from "./config";
 import { freeTypeSlug } from "./lifecycle";
+import { changeHost, teamOf } from "./hosts";
 import { createLink, deleteLink, ownLinks } from "./one-time";
-import { fail, ownType, requireOwn, uuid } from "./own";
+import { fail, ownType, requireOwn, teamPage, uuid } from "./own";
 import type { AppointmentCalendars, BookingNumbers, CalendarQuestion, OneTimeLink } from "./shared";
-import { answersOf, callsWork, type BookingRow, type PageRow, type TypeRow, type VisitorRow } from "./store";
+import { answerTeam, deleteTeam, exportTeams, hostsInput, setTeam, setTeamMember, setTypeHosts, teamTypeView, teamsOf, type TeamEntry } from "./team";
+import { HOSTED, TYPE_BY_LINK, TYPE_LISTED, TYPE_OFF, answersOf, bookingById, callsWork, type BookingRow, type PageRow, type TypeRow, type VisitorRow } from "./store";
 
 const TEXTS = {
   slug: "Die Adresse darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche enthalten und braucht mindestens drei Zeichen.",
@@ -27,10 +31,12 @@ const TEXTS = {
   many: "Mehr Terminarten passen nicht auf eine Seite.",
 };
 
-export type OwnType = { id: string; slug: string; name: string; enabled: boolean; config: TypeConfig };
-export type OwnBooking = { id: string; meetingId: string | null; type: string; name: string; email: string; start: number; end: number; state: "held" | "confirmed"; question: CalendarQuestion | null };
+// "link": only a one-time link opens it, the page does not list it (#1667).
+export type TypeOpen = boolean | "link";
+export type OwnType = { id: string; slug: string; name: string; enabled: TypeOpen; config: TypeConfig };
+export type OwnBooking = { id: string; meetingId: string | null; type: string; name: string; email: string; start: number; end: number; state: "held" | "confirmed"; question: CalendarQuestion | null; team?: BookingTeam };
 // Over and firm; `mailAt`: its "did not show up" e-mail goes out then.
-export type PastBooking = { id: string; type: string; name: string; start: number; end: number; noShow: boolean; mailAt: number | null };
+export type PastBooking = { id: string; type: string; name: string; start: number; end: number; noShow: boolean; mailAt: number | null; team?: string };
 export type OwnAppointments = {
   page: { slug: string; title: string; intro: string; enabled: boolean };
   base: string;
@@ -47,10 +53,14 @@ export type OwnAppointments = {
   links: OneTimeLink[];
   past: PastBooking[];
   numbers: BookingNumbers[];
+  // Team pages (#1656) one is in, was asked to join or manages; `owner`:
+  // may make new ones.
+  teams: TeamEntry[];
+  owner: boolean;
 };
 
 const pageOf = async (user: Identity, workspaceId: string) => await one<PageRow>("SELECT * FROM appt_pages WHERE workspace_id=? AND user_id=?", workspaceId, user.id);
-async function freePageSlug(name: string) {
+export async function freePageSlug(name: string) {
   const own = slugOf(name);
   const wanted = validPageSlug(own) ? own : validPageSlug(`${own}-page`) ? `${own}-page` : "my-page";
   let slug = wanted;
@@ -63,7 +73,7 @@ async function ensurePage(user: Identity, workspaceId: string, now: number) {
   await run("INSERT INTO appt_pages(id,workspace_id,user_id,slug,title,created_at,updated_at) VALUES(?,?,?,?,'',?,?) ON CONFLICT DO NOTHING", newId(), workspaceId, user.id, await freePageSlug(user.name), now, now);
   return (await pageOf(user, workspaceId)) ?? fail(409, TEXTS.taken);
 }
-const typeView = (t: TypeRow): OwnType => ({ id: t.id, slug: t.slug, name: t.name, enabled: !!t.enabled, config: readConfig(t.config) });
+export const typeView = (t: TypeRow): OwnType => ({ id: t.id, slug: t.slug, name: t.name, enabled: t.enabled === TYPE_BY_LINK ? "link" : !!t.enabled, config: readConfig(t.config) });
 const typesOf = async (pageId: string) => (await all<TypeRow>("SELECT * FROM appt_types WHERE page_id=? ORDER BY position,created_at,id", pageId)).map(typeView);
 
 export async function ownAppointments(user: Identity, workspaceId: unknown, now = Date.now()): Promise<OwnAppointments> {
@@ -71,32 +81,41 @@ export async function ownAppointments(user: Identity, workspaceId: unknown, now 
   await requireOwn(user, wid);
   const page = await pageOf(user, wid);
   const upcoming = await all<BookingRow & VisitorRow>(
-    "SELECT b.*,v.* FROM appt_bookings b JOIN appt_visitors v ON v.booking_id=b.id WHERE b.host_id=? AND b.workspace_id=? AND b.ends_at>? AND (b.state='confirmed' OR (b.state='held' AND b.hold_until>?)) ORDER BY b.starts_at LIMIT 100",
+    `SELECT b.*,v.* FROM appt_bookings b JOIN appt_visitors v ON v.booking_id=b.id WHERE ${HOSTED} AND b.workspace_id=? AND b.ends_at>? AND (b.state='confirmed' OR (b.state='held' AND b.hold_until>?)) ORDER BY b.starts_at LIMIT 100`,
+    user.id,
     user.id,
     wid,
     now,
     now,
   );
-  const past = await all<BookingRow & VisitorRow>(
-    "SELECT b.*,v.* FROM appt_bookings b JOIN appt_visitors v ON v.booking_id=b.id WHERE b.host_id=? AND b.workspace_id=? AND b.ends_at<=? AND b.state='confirmed' ORDER BY b.starts_at DESC,b.id LIMIT 200",
+  const past = await all<BookingRow & VisitorRow & { team: string | null }>(
+    `SELECT b.*,v.*,p.title team FROM appt_bookings b JOIN appt_visitors v ON v.booking_id=b.id LEFT JOIN appt_pages p ON p.id=b.team_id WHERE ${HOSTED} AND b.workspace_id=? AND b.ends_at<=? AND b.state='confirmed' ORDER BY b.starts_at DESC,b.id LIMIT 200`,
+    user.id,
     user.id,
     wid,
     now,
   );
   const questions = new Map<string, CalendarQuestion | null>();
-  for (const b of upcoming) if (b.state === "confirmed") questions.set(b.id, await questionOf(b.id, now));
+  const teams = new Map<string, BookingTeam>();
+  for (const b of upcoming) {
+    if (b.state === "confirmed") questions.set(b.id, await questionOf(b.id, user.id, now));
+    const full = b.team_id ? await bookingById(b.id) : null;
+    const team = full && (await teamOf(full, now));
+    if (team) teams.set(b.id, team);
+  }
   return {
     page: page ? { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled } : { slug: await freePageSlug(user.name), title: "", intro: "", enabled: false },
     base: `${publicBase()}/book/`,
     types: page ? await typesOf(page.id) : [],
-    upcoming: upcoming.map((b) => ({ question: questions.get(b.id) ?? null, id: b.id, meetingId: b.meeting_id, type: b.type_name, name: b.name, email: b.email, start: Number(b.starts_at), end: Number(b.ends_at), state: b.state as OwnBooking["state"] })),
+    upcoming: upcoming.map((b) => ({ question: questions.get(b.id) ?? null, ...(teams.has(b.id) ? { team: teams.get(b.id)! } : {}), id: b.id, meetingId: b.meeting_id, type: b.type_name, name: b.name, email: b.email, start: Number(b.starts_at), end: Number(b.ends_at), state: b.state as OwnBooking["state"] })),
     rooms: (await listRooms(user, wid)).rooms.map((r) => ({ id: r.id, name: r.name })),
     mail: !!mailConfig(),
     calls: await callsWork(wid),
     calendars: await calendarSettings(user, now),
-    links: await ownLinks(user.id, wid, now),
-    past: past.map((b) => ({ id: b.id, type: b.type_name, name: b.name, start: Number(b.starts_at), end: Number(b.ends_at), noShow: !!b.no_show_at, mailAt: b.no_show_mail_at && !b.no_show_mailed_at ? Number(b.no_show_mail_at) : null })),
-    numbers: await bookingNumbers(user.id, wid, now),
+    links: page ? await ownLinks(page.id, now) : [],
+    past: past.map((b) => ({ id: b.id, type: b.type_name, name: b.name, start: Number(b.starts_at), end: Number(b.ends_at), noShow: !!b.no_show_at, mailAt: b.no_show_mail_at && !b.no_show_mailed_at ? Number(b.no_show_mail_at) : null, ...(b.team ? { team: b.team } : {}) })),
+    numbers: await bookingNumbers({ userId: user.id }, wid, now),
+    ...(await teamsOf(user, wid)),
   };
 }
 
@@ -106,7 +125,11 @@ const pageInput = z.object({ workspaceId: uuid, slug: z.string().trim().max(60).
 export async function setPage(user: Identity, input: unknown, now = Date.now()) {
   const b = pageInput.parse(input);
   await requireOwn(user, b.workspaceId);
-  const page = await ensurePage(user, b.workspaceId, now);
+  await savePage(user, await ensurePage(user, b.workspaceId, now), b, now);
+  const { page: view, base } = await ownAppointments(user, b.workspaceId, now);
+  return { ...view, url: `${base}${view.slug}` };
+}
+export async function savePage(user: Identity, page: PageRow, b: { slug?: string; title?: string; intro?: string; enabled?: boolean }, now: number) {
   const slug = b.slug ?? page.slug;
   if (slug !== page.slug) {
     if (!validPageSlug(slug)) fail(400, TEXTS.slug);
@@ -115,26 +138,30 @@ export async function setPage(user: Identity, input: unknown, now = Date.now()) 
   if (b.enabled && !page.enabled) {
     if (!mailConfig()) fail(400, TEXTS.smtp);
     // The same rules as for everything else that becomes public.
-    await assertMayPublish(user, b.workspaceId, now);
+    await assertMayPublish(user, page.workspace_id, now);
   }
   await run("UPDATE appt_pages SET slug=?,title=?,intro=?,enabled=?,updated_at=? WHERE id=?", slug, b.title ?? page.title, b.intro ?? page.intro, (b.enabled ?? !!page.enabled) ? 1 : 0, now, page.id);
   await audit(user.id, "appointments.page", page.id, `${slug}${b.enabled === undefined ? "" : b.enabled ? " on" : " off"}`);
-  const { page: view, base } = await ownAppointments(user, b.workspaceId, now);
-  return { ...view, url: `${base}${view.slug}` };
 }
 
 // The type's settings lie next to its name, not in an object of their own.
-const typeFields = { name: z.string().trim().min(1).max(120), slug: z.string().trim().max(60), enabled: z.boolean(), position: z.number().int().min(0).max(1000) };
-export const createInput = z.object({ workspaceId: uuid, name: typeFields.name, slug: typeFields.slug.optional(), enabled: typeFields.enabled.optional(), ...configInput.shape });
-export const updateInput = z.object({ typeId: uuid, name: typeFields.name.optional(), slug: typeFields.slug.optional(), enabled: typeFields.enabled.optional(), position: typeFields.position.optional(), ...configInput.shape });
+const openOf = (open: TypeOpen) => (open === "link" ? TYPE_BY_LINK : open ? TYPE_LISTED : TYPE_OFF);
+const typeFields = { name: z.string().trim().min(1).max(120), slug: z.string().trim().max(60), enabled: z.union([z.boolean(), z.literal("link")]), position: z.number().int().min(0).max(1000) };
+// A team's type (#1656): whom it is booked with, together or in turn.
+const teamFields = { together: z.boolean().optional(), hosts: hostsInput.optional() };
+export const createInput = z.object({ workspaceId: uuid, teamId: uuid.optional(), ...teamFields, name: typeFields.name, slug: typeFields.slug.optional(), enabled: typeFields.enabled.optional(), ...configInput.shape });
+export const updateInput = z.object({ typeId: uuid, ...teamFields, name: typeFields.name.optional(), slug: typeFields.slug.optional(), enabled: typeFields.enabled.optional(), position: typeFields.position.optional(), ...configInput.shape });
 const configOf = (b: Record<string, unknown>) => configInput.parse(b);
 async function checkRoom(user: Identity, workspaceId: string, roomId: string | null | undefined) {
   if (roomId && !(await listRooms(user, workspaceId)).rooms.some((r) => r.id === roomId)) fail(400, "Diesen Raum gibt es nicht (mehr).");
 }
+const onlyTeams = (b: { together?: boolean; hosts?: unknown }) => (b.together !== undefined || b.hosts !== undefined) && fail(400, "Mitglieder wählst du nur bei Terminarten einer Team-Buchungsseite.");
 export async function createType(user: Identity, input: unknown, now = Date.now()): Promise<OwnType> {
   const b = createInput.parse(input);
   await requireOwn(user, b.workspaceId);
-  const page = await ensurePage(user, b.workspaceId, now);
+  const page = b.teamId ? await teamPage(user, b.teamId) : await ensurePage(user, b.workspaceId, now);
+  if (page.workspace_id !== b.workspaceId) fail(404, "Diese Team-Buchungsseite gibt es nicht (mehr).");
+  if (!b.teamId) onlyTeams(b);
   const have = await one<{ n: number; last: number | null }>("SELECT COUNT(*) n,MAX(position) last FROM appt_types WHERE page_id=?", page.id);
   if (Number(have?.n) >= APPOINTMENT_LIMITS.types) fail(400, TEXTS.many);
   if (b.slug && !validTypeSlug(b.slug)) fail(400, TEXTS.typeSlug);
@@ -147,19 +174,25 @@ export async function createType(user: Identity, input: unknown, now = Date.now(
     page.id,
     await freeTypeSlug(page.id, b.slug || slugOf(b.name)),
     b.name,
-    b.enabled === false ? 0 : 1,
+    openOf(b.enabled ?? true),
     Number(have?.last ?? -1) + 1,
     JSON.stringify(config),
     now,
     now,
   );
+  if (b.teamId) {
+    await run("UPDATE appt_types SET together=? WHERE id=?", b.together ? 1 : 0, id);
+    await setTypeHosts(page.id, id, b.hosts, true);
+  }
   await audit(user.id, "appointments.create", id, b.name);
+  if (b.teamId) return await teamTypeView(page.id, id);
   return typeView((await one<TypeRow>("SELECT * FROM appt_types WHERE id=?", id))!);
 }
 // Bookings made before keep the length, place and reminders they had.
 export async function updateType(user: Identity, input: unknown, now = Date.now()): Promise<OwnType> {
   const b = updateInput.parse(input);
   const type = await ownType(user, b.typeId);
+  if (!type.team) onlyTeams(b);
   if (b.slug !== undefined && b.slug !== type.slug) {
     if (!validTypeSlug(b.slug)) fail(400, TEXTS.typeSlug);
     if (await one("SELECT 1 FROM appt_types WHERE page_id=? AND slug=?", type.page_id, b.slug)) fail(409, TEXTS.taken);
@@ -169,13 +202,18 @@ export async function updateType(user: Identity, input: unknown, now = Date.now(
     "UPDATE appt_types SET slug=?,name=?,enabled=?,position=?,config=?,updated_at=? WHERE id=?",
     b.slug ?? type.slug,
     b.name ?? type.name,
-    (b.enabled ?? !!type.enabled) ? 1 : 0,
+    b.enabled === undefined ? type.enabled : openOf(b.enabled),
     b.position ?? type.position,
     JSON.stringify({ ...readConfig(type.config), ...configOf(b) }),
     now,
     type.id,
   );
+  if (type.team) {
+    if (b.together !== undefined) await run("UPDATE appt_types SET together=? WHERE id=?", b.together ? 1 : 0, type.id);
+    await setTypeHosts(type.page_id, type.id, b.hosts, false);
+  }
   await audit(user.id, "appointments.update", type.id, b.name ?? type.name);
+  if (type.team) return await teamTypeView(type.page_id, type.id);
   return typeView((await one<TypeRow>("SELECT * FROM appt_types WHERE id=?", type.id))!);
 }
 // What is booked stays booked.
@@ -188,8 +226,11 @@ export async function deleteType(user: Identity, input: unknown) {
   return { ok: true };
 }
 
-const COMMANDS = { "appointments.page": setPage, "appointments.create": createType, "appointments.update": updateType, "appointments.delete": deleteType, "appointments.calendars": setCalendars, "appointments.calendarAnswer": answerCalendar, "appointments.link": createLink, "appointments.linkDelete": deleteLink, "appointments.noShow": setNoShow } as const;
-export async function appointmentsCommand(user: Identity, action: string, input: Record<string, unknown>) {
+// Handing a team's booking to somebody else: lib/api.ts asks their calendars
+// before its transaction (askHandover).
+const COMMANDS = { "appointments.team": setTeam, "appointments.teamDelete": deleteTeam, "appointments.teamMember": setTeamMember, "appointments.teamAnswer": answerTeam, "appointments.page": setPage, "appointments.create": createType, "appointments.update": updateType, "appointments.delete": deleteType, "appointments.calendars": setCalendars, "appointments.calendarAnswer": answerCalendar, "appointments.link": createLink, "appointments.linkDelete": deleteLink, "appointments.noShow": setNoShow } as const;
+export async function appointmentsCommand(user: Identity, action: string, input: Record<string, unknown>, live?: string[]) {
+  if (action === "appointments.host") return await changeHost(user, input, Date.now(), live);
   if (!Object.hasOwn(COMMANDS, action)) throw new HttpError(400, "Unbekannte Aktion.");
   return await COMMANDS[action as keyof typeof COMMANDS](user, input);
 }
@@ -197,15 +238,18 @@ export async function appointmentsCommand(user: Identity, action: string, input:
 // The person's data export (GET /api/export).
 export async function exportAppointments(user: Identity, workspaceId: string) {
   const page = await pageOf(user, workspaceId);
-  const bookings = await all<BookingRow & Partial<VisitorRow>>("SELECT b.*,v.name,v.email,v.time_zone,v.answers,v.reason FROM appt_bookings b LEFT JOIN appt_visitors v ON v.booking_id=b.id WHERE b.host_id=? AND b.workspace_id=? ORDER BY b.starts_at LIMIT 10000", user.id, workspaceId);
-  if (!page && !bookings.length) return null;
+  const bookings = await all<BookingRow & Partial<VisitorRow>>(`SELECT b.*,v.name,v.email,v.time_zone,v.answers,v.reason FROM appt_bookings b LEFT JOIN appt_visitors v ON v.booking_id=b.id WHERE ${HOSTED} AND b.workspace_id=? ORDER BY b.starts_at LIMIT 10000`, user.id, user.id, workspaceId);
+  const teams = await exportTeams(user, workspaceId);
+  if (!page && !bookings.length && !teams.length) return null;
   const { accounts, calendars } = await calendarSettings(user);
   return {
     page: page ? { slug: page.slug, title: page.title, intro: page.intro, enabled: !!page.enabled } : null,
     types: page ? await typesOf(page.id) : [],
     calendars: calendars.map((c) => ({ account: accounts.find((a) => a.id === c.connection)?.account ?? "", name: c.name, busy: c.busy, bookingsEntered: c.target })),
-    oneTimeLinks: (await ownLinks(user.id, workspaceId, Date.now())).map((l) => ({ note: l.note, state: l.state, ends: new Date(l.expires).toISOString() })),
+    oneTimeLinks: (page ? await ownLinks(page.id, Date.now()) : []).map((l) => ({ note: l.note, state: l.state, ends: new Date(l.expires).toISOString() })),
+    ...(teams.length ? { teams } : {}),
     bookings: bookings.map((b) => ({
+      ...(b.team_id ? { team: true } : {}),
       type: b.type_name,
       state: b.state,
       didNotShowUp: !!b.no_show_at,

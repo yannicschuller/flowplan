@@ -107,6 +107,7 @@ import { sprintCommand } from "./sprints";
 import { saveStudySettings, studyCommand, studyOptimize } from "./study";
 import { chatCommand, isChatAction, UNAUDITED_CHAT_ACTIONS } from "./chat";
 import { MAILING_ACTIONS, isSchedulingAction, schedulingCommand } from "./scheduling/commands";
+import { askHandover } from "./appointments/hosts";
 import { appointmentsCommand } from "./appointments/manage";
 import { clearHtmlScripts, htmlScriptsHash, setHtmlScripts } from "./html-scripts-trust";
 import { gitSetup } from "./git-integration";
@@ -1327,6 +1328,9 @@ async function runCommand(
   // An imported text is converted before the transaction (#383): a long
   // one in a worker thread, and the database is not held meanwhile.
   const preImported = action === "page.import" && !withinTransaction ? await pageImportConversion(user, b) : undefined;
+  // Who could take over a team's booking (#1656): their calendars are asked
+  // before the transaction, never inside it.
+  const freeForBooking = action === "appointments.host" && !withinTransaction ? await askHandover(user, b) : undefined;
   const pid = () => uuid.parse(b.pageId);
   const wid = () => uuid.parse(b.workspaceId);
   const write = async () => {
@@ -6031,7 +6035,12 @@ async function runCommand(
       case "appointments.link":
       case "appointments.linkDelete":
       case "appointments.noShow":
-        result = await appointmentsCommand(user, action, b);
+      case "appointments.team":
+      case "appointments.teamDelete":
+      case "appointments.teamMember":
+      case "appointments.teamAnswer":
+      case "appointments.host":
+        result = await appointmentsCommand(user, action, b, freeForBooking);
         break;
       default:
         throw new HttpError(400, "Unbekannte Aktion.");

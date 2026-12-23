@@ -4,7 +4,7 @@ keywords: appointments, book an appointment, booking page, appointment type, off
 
 # Appointments
 
-Give others a page where they choose a free time with you themselves. They need no account, see only free times and never your appointments. Every booking becomes a [meeting](/scheduled-meetings).
+Give others a page where they choose a free time with you themselves. They need no account, see only free times and never your appointments. Every booking becomes a [meeting](/scheduled-meetings). For several members there are [team appointments](/team-appointments).
 
 ## Switching it on {since=0.17.0}
 
@@ -28,7 +28,7 @@ Clicking a type opens its settings. Everything applies to new bookings; what is 
 
 | Tab | What you set |
 | --- | --- |
-| **General** | Whether it can be booked, its name, description, duration, colour and the end of its address. |
+| **General** | Who can book it, its name, description, duration, colour and the end of its address. |
 | **Times** | As many times as you like per weekday, for example 9 to 12 and 14 to 17, in a time zone of their own. Under **Single days** a date has other times or none at all, during a holiday for example. |
 | **Place** | A call in Flowplan, your own link, phone or an address, and a [room](/rooms) if you like. |
 | **Questions** | Up to ten questions of your own: short text, long text, choice or phone number, optional or required. The page always asks for a name and an e-mail address. |
@@ -60,7 +60,9 @@ A one-time link is good for exactly one booking, for a job interview for example
 | **Used** | The appointment is firm. If it is cancelled, the link is open again until it ends. |
 | **Ended** | It no longer works and leaves the list 30 days later. |
 
-**Withdraw** ends a link at once; an appointment that is already firm stays. Whoever opens a used, ended or withdrawn link sees the same as at an address that never existed. Your booking page must be on and the type bookable.
+**Withdraw** ends a link at once; an appointment that is already firm stays. Whoever opens a used, ended or withdrawn link sees the same as at an address that never existed. Your booking page must be on, and the type must not be off.
+
+**Invited people only:** under **General → Who can book it** choose **One-time link only**. The type is not on your page then, and its own address answers like one that never existed. An appointment can be moved and cancelled through its link as usual. Only the button to book again is missing in the e-mails; pass on a new one-time link for that.
 
 ## Fill in through the link {since=0.17.0}
 
@@ -153,7 +155,7 @@ If a scope is missing on the consent screen, Google warns the person or refuses 
 - **Only times from your calendars.** Flowplan reads and stores only from when to when you are busy, never titles, places or attendees. Google hands out these times only; some CalDAV servers send whole events, of which Flowplan keeps only the times. **Disconnect** deletes them at once.
 - **Entered bookings.** Your calendar holds the meeting's title with the person's name, the place and a link to Flowplan. These entries are yours: the deletion after 30 days, disconnecting and deleting your account do not remove them there.
 - **Deleted after 30 days.** Name, e-mail address, answers and reason are deleted 30 days after the appointment, or 30 days after it was cancelled. Requests that were not confirmed disappear after a day. The time, the type and whether someone showed up stay for your numbers, with no link to the person.
-- **When you leave.** If you leave the workspace or delete your account, upcoming appointments are cancelled and your page is deleted with its bookings.
+- **When you leave.** If you leave the workspace or delete your account, upcoming appointments are cancelled and your page is deleted with its bookings. [Team appointments](/team-appointments#when-somebody-leaves) go to others.
 - **One-time links.** Only a fingerprint (SHA-256) of the link is stored, along with your note.
 - **Protection against spam.** An invisible calculation and limits per address and type slow down automated requests. IP addresses are only counted in memory, hashed.
 

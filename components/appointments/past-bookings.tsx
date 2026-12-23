@@ -31,7 +31,8 @@ export function PastBookings({ data, onChanged }: { data: OwnAppointments; onCha
             <span>
               <strong>{b.name}</strong>
               <small>
-                {b.type} · {formatWhen(b.start, Math.round((b.end - b.start) / 60_000), browserZone(), LOCALE_TAG)}
+                {b.type}
+                {b.team && ` (${b.team})`} · {formatWhen(b.start, Math.round((b.end - b.start) / 60_000), browserZone(), LOCALE_TAG)}
               </small>
               {b.mailAt && <small role="status">{t(`Die E-Mail geht um ${formatTime(b.mailAt, LOCALE_TAG)} raus.`, `The e-mail goes out at ${formatTime(b.mailAt, LOCALE_TAG)}.`)}</small>}
             </span>
@@ -56,7 +57,7 @@ export function PastBookings({ data, onChanged }: { data: OwnAppointments; onCha
 }
 
 const monthText = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString(LOCALE_TAG, { month: "long", year: "numeric", timeZone: "UTC" });
-export function BookingNumbers({ numbers }: { numbers: Numbers[] }) {
+export function BookingNumbers({ numbers, team = false }: { numbers: Numbers[]; team?: boolean }) {
   const t = useT();
   const id = useId();
   const [chosen, setChosen] = useState("");
@@ -70,7 +71,7 @@ export function BookingNumbers({ numbers }: { numbers: Numbers[] }) {
     rows.set(key, sum ? { ...sum, bookings: sum.bookings + n.bookings, cancellations: sum.cancellations + n.cancellations, moves: sum.moves + n.moves, noShows: sum.noShows + n.noShows } : n);
   }
   return (
-    <SettingGroup id="appointment-numbers" title={t("Deine Zahlen", "Your numbers")} description={t("Nach dem Monat des Termins. Aufrufe deiner Seite zählt Flowplan nicht.", "By the month of the appointment. Flowplan doesn't count visits to your page.")}>
+    <SettingGroup id="appointment-numbers" title={team ? t("Zahlen des Teams", "The team's numbers") : t("Deine Zahlen", "Your numbers")} description={team ? t("Zusammen für alle, nicht je Mitglied. Nach dem Monat des Termins.", "For everyone together, not per member. By the month of the appointment.") : t("Nach dem Monat des Termins. Aufrufe deiner Seite zählt Flowplan nicht.", "By the month of the appointment. Flowplan doesn't count visits to your page.")}>
       <div className="booking-numbers">
         <div className="booking-field">
           <label htmlFor={`${id}-month`}>{t("Zeitraum", "Period")}</label>

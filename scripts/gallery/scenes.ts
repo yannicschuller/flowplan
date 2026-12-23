@@ -7551,14 +7551,47 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
   const start = Date.UTC(2026, 9, 20, 8);
   const google = "00000000-0000-4000-8000-0000000000c1",
     dav = "00000000-0000-4000-8000-0000000000c2";
+  // A team booking page (#1656) one manages, and one that asks.
+  const crew = [
+    { id: "00000000-0000-4000-8000-0000000000d1", name: "Mara Plan", hosts: true, agreed: true, manages: true },
+    { id: "00000000-0000-4000-8000-0000000000d2", name: "Jonas Weber", hosts: true, agreed: true, manages: false },
+    { id: "00000000-0000-4000-8000-0000000000d3", name: "Alexandra Konstantinidis-Brandt", hosts: true, agreed: false, manages: false },
+  ];
+  const person = ({ id, name }: { id: string; name: string }) => ({ id, name });
+  const teamPage = {
+    id: "00000000-0000-4000-8000-0000000000e1",
+    page: { slug: "advice", title: "Advice team", intro: "One of us has time for you.", enabled: true, people: true },
+    base: "https://flowplan.example.com/book/",
+    owner: true,
+    types: [
+      { id: "00000000-0000-4000-8000-0000000000e2", slug: "advice", name: "First advice", enabled: true, together: false, open: true, hosts: [{ id: crew[0].id, priority: 2 }, { id: crew[1].id, priority: 1 }], config },
+      { id: "00000000-0000-4000-8000-0000000000e3", slug: "interview", name: "Job interview", enabled: "link", together: true, open: false, hosts: crew.map((m) => ({ id: m.id, priority: 1 })), config: { ...config, color: "purple", duration: 60 } },
+    ],
+    members: crew,
+    candidates: [{ id: "00000000-0000-4000-8000-0000000000d4", name: "Noor Haddad" }],
+    upcoming: [
+      { id: "t1", meetingId: "00000000-0000-4000-8000-0000000000f1", type: "First advice", name: "Eva Guest", start, end: start + 1_800_000, state: "confirmed", hosts: [person(crew[1])], others: [person(crew[0])] },
+      { id: "t2", meetingId: "00000000-0000-4000-8000-0000000000f2", type: "First advice", name: "Jo Visitor", start: start + 7_200_000, end: start + 9_000_000, state: "confirmed", hosts: [person(crew[0]), person(crew[1])], others: [person(crew[2])] },
+    ],
+    rooms: [],
+    mail: true,
+    calls: true,
+    links: [],
+    numbers: [{ typeId: "00000000-0000-4000-8000-0000000000e2", type: "First advice", month: "2026-10", bookings: 31, cancellations: 3, moves: 4, noShows: 2 }],
+  };
   await page.route("**/api/scheduling/appointments?*", (route) =>
     route.fulfill({
-      json: {
+      json: route.request().url().includes("team=") ? teamPage : {
+        teams: [
+          { id: "00000000-0000-4000-8000-0000000000e1", title: "Advice team", slug: "advice", enabled: true, people: true, manages: true, asked: false, agreed: true },
+          { id: "00000000-0000-4000-8000-0000000000e4", title: "Support", slug: "support", enabled: false, people: true, manages: false, asked: true, agreed: false },
+        ],
+        owner: true,
         page: { slug: "mara", title: "Mara Plan", intro: "Nice to have you here.", enabled: true },
         base: "https://flowplan.example.com/book/",
         types: [
           { id: "00000000-0000-4000-8000-0000000000a1", slug: "introduction", name: "Introduction", enabled: true, config },
-          { id: "00000000-0000-4000-8000-0000000000a2", slug: "visit", name: "Visit", enabled: false, config: { ...config, color: "orange", duration: 90, place: { kind: "address", value: "Main Street 1" } } },
+          { id: "00000000-0000-4000-8000-0000000000a2", slug: "visit", name: "Visit", enabled: "link", config: { ...config, color: "orange", duration: 90, place: { kind: "address", value: "Main Street 1" } } },
         ],
         upcoming: [
           { id: "b1", meetingId: "00000000-0000-4000-8000-0000000000b1", type: "Introduction", name: "Eva Guest", email: "eva@example.com", start, end: start + 1_800_000, state: "confirmed", question: { found: "moved", start: start + 3_600_000, end: start + 5_400_000, canMove: true } },
@@ -7608,14 +7641,43 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
   await page.getByText("Eva Guest").waitFor();
   await page.getByLabel("Team holidays").waitFor();
 }
-const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "components/appointments/one-time-links.tsx", "components/appointments/past-bookings.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
+const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "components/appointments/page-settings.tsx", "components/appointments/team-list.tsx", "components/appointments/one-time-links.tsx", "components/appointments/past-bookings.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
 async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
   await openAppointmentSettings(page, ctx);
   await button(page, /^Introduction/).click();
   await waitDialog(page, "Introduction");
   if (tab) await dialog(page, "Introduction").getByRole("tab", { name: tab }).click();
 }
+async function openTeamPage(page: Page, ctx: SceneContext) {
+  await openAppointmentSettings(page, ctx);
+  await button(page, "Manage: Advice team").click();
+  await page.getByText("Jonas Weber").first().waitFor();
+}
 const appointmentScenes: Scene[] = [
+  {
+    id: "settings-appointment-team",
+    group: "Settings",
+    title: "Appointments – a team's booking page, handing a booking over",
+    fullPage: true,
+    covers: ["components/appointments/team-page.tsx", "components/appointments/host-change.tsx", "components/appointments/page-settings.tsx", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openTeamPage(page, ctx);
+      await button(page, "Hand over: Jo Visitor").click();
+      await page.getByLabel("Who takes over").waitFor();
+    },
+  },
+  {
+    id: "settings-appointment-team-type",
+    group: "Settings",
+    title: "Appointments – a team's type: in turn or together, with whom",
+    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openTeamPage(page, ctx);
+      await button(page, /^First advice/).click();
+      await waitDialog(page, "First advice");
+      await dialog(page, "First advice").getByRole("tab", { name: "Team" }).click();
+    },
+  },
   { id: "settings-appointments-page", group: "Settings", title: "Appointments – your booking page", fullPage: true, covers: appointmentSettingsCovers, steps: (page, ctx) => openAppointmentSettings(page, ctx) },
   {
     id: "settings-appointment-calendars",

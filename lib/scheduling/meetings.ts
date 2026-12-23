@@ -111,6 +111,8 @@ export async function isModerator(user: Identity, m: MeetingRow) {
   if (m.organizer_id === user.id) return true;
   const role = await fullMember(user, m.workspace_id);
   if (!role) return false;
+  // Several members of a team have a booked appointment together (#1656).
+  if (await one("SELECT 1 FROM appt_booking_hosts h JOIN appt_bookings b ON b.id=h.booking_id WHERE b.meeting_id=? AND h.user_id=?", m.id, user.id)) return true;
   if (m.space_id) {
     const space = await one<Space>("SELECT * FROM spaces WHERE id=?", m.space_id);
     const r = space ? await spaceRole(user, space) : null;
@@ -271,8 +273,10 @@ export async function announceMeeting(m: MeetingRow, change: Change, only?: Atte
   const { guestUrl } = await import("./guests");
   const guest = change.kind === "cancel" || change.kind === "poll" ? null : await guestUrl(m);
   const room = await meetingRoomName(m.id);
-  const { bookingOfMeeting } = await import("../appointments/store");
-  const booking = attendees.some((a) => a.email) ? await bookingOfMeeting(m.id) : null;
+  const { bookingOfMeeting, hostsOf } = await import("../appointments/store");
+  const booking = attendees.length ? await bookingOfMeeting(m.id) : null;
+  const hosts = booking ? await hostsOf(booking) : [];
+  const visited = !!booking && !(change.kind === "update" && change.sameTime) && attendees.some((a) => a.email === booking.visitor.email);
   let mailed = 0;
   for (const a of attendees) {
     // Who booked it gets the booking's mails, in their language and zone;
@@ -283,9 +287,11 @@ export async function announceMeeting(m: MeetingRow, change: Change, only?: Atte
       const news = change.kind === "cancel" ? "cancelled" : change.kind === "update" ? "moved" : "confirmed";
       const by = { visitor: news === "confirmed" || !!change.visitor };
       if (await mailVisitor(booking, m, news, by)) mailed++;
-      await tellHost(booking, m, news, by);
+      // Everyone it is with, a team's further members too.
+      for (const id of hosts) await tellHost(booking, m, id, news, { ...by, actor: change.by });
       continue;
     }
+    if (visited && a.user_id && hosts.includes(a.user_id)) continue;
     if (a.user_id && a.user_id !== change.by?.id) await notifyMember(m, a.user_id, change, change.occurrence);
     if (await mailTo(m, a, change, organizer, guest, room)) mailed++;
   }
@@ -633,6 +639,8 @@ export async function updateMeeting(user: Identity, input: unknown, now = Date.n
   }
   if (removed.length) {
     await announceMeeting(next, { kind: "cancel", by: user }, removed);
+    // One of several members of a team taken off it (#1656).
+    if (booked) for (const a of removed) if (a.user_id) await events.bookingLeft(booked.id, a.user_id);
     if (booked && removed.some((a) => a.email === booked.visitor.email)) await events.bookingCancelled(m.id, now, "");
     for (const a of removed) await run("DELETE FROM sched_attendees WHERE id=?", a.id);
   }
@@ -782,7 +790,7 @@ export type MeetingView = {
   // Its meeting room (#1472, lib/rooms/).
   room: EventRoom | null;
   // Booked on a booking page (#1655): what the visitor told, for the member
-  // it was booked with only.
+  // or members it was booked with only.
   booking: BookingInfo | null;
 };
 export async function meetingView(user: Identity, m: MeetingRow, now = Date.now()): Promise<MeetingView> {
@@ -851,14 +859,16 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
     booking: await bookingInfo(user, m.id),
   };
 }
-export type BookingInfo = { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null };
+export type BookingInfo = { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null; team?: BookingTeam };
+// A team's booking (#1656): who has it, and whom it could be handed to.
+export type BookingTeam = { name: string; hosts: { id: string; name: string }[]; others: { id: string; name: string }[] };
 async function bookingInfo(user: Identity, meetingId: string): Promise<BookingInfo | null> {
-  const { answersOf, bookingOfMeeting } = await import("../appointments/store");
+  const { answersOf, bookingOfMeeting, hostsOf } = await import("../appointments/store");
   const b = await bookingOfMeeting(meetingId);
-  if (!b || b.host_id !== user.id) return null;
+  if (!b || !(await hostsOf(b)).includes(user.id)) return null;
   // Its event in the member's calendar was deleted or moved there (#1666).
   const { questionOf } = await import("../appointments/calendar-events");
-  return { type: b.type_name, name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason, id: b.id, question: await questionOf(b.id) };
+  return { type: b.type_name, name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason, id: b.id, question: await questionOf(b.id, user.id), ...(b.team_id ? { team: (await (await import("../appointments/hosts")).teamOf(b))! } : {}) };
 }
 
 // `people`: who takes part – the organiser and everyone invited who did

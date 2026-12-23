@@ -162,6 +162,9 @@ export const notificationSubtypes = [
   "booking_cancelled", // … or cancelled it
   "booking_ask", // a booking's event was deleted or moved in your calendar (#1666)
   "booking_entry", // … could not be entered there
+  "booking_team", // you were asked to join a team booking page (#1656)
+  "booking_handed", // a team's booking is yours now
+  "booking_passed", // … or somebody else's
   "booking_calendar", // a calendar of your booking page is not reached: nobody can book
   "room_released", // the room of your event was given back or is taken (#1472)
   "meeting_guest", // a guest waits in a meeting's waiting room

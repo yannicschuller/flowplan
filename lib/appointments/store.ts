@@ -12,12 +12,15 @@ import type { Identity } from "../types";
 import { moduleOffIn } from "../workspace-modules";
 import { readConfig, type Answer, type Place, type TypeConfig } from "./config";
 
-export type PageRow = { id: string; workspace_id: string; user_id: string | null; slug: string; title: string; intro: string; enabled: number; created_at: number; updated_at: number };
-export type TypeRow = { id: string; page_id: string; slug: string; name: string; enabled: number; position: number; config: string; created_at: number; updated_at: number };
+export type PageRow = { id: string; workspace_id: string; user_id: string | null; slug: string; title: string; intro: string; enabled: number; people: number; created_at: number; updated_at: number };
+export type TypeRow = { id: string; page_id: string; slug: string; name: string; enabled: number; position: number; config: string; together: number; created_at: number; updated_at: number };
 export type BookingRow = {
   id: string;
   workspace_id: string;
-  host_id: string;
+  // The meeting's organiser; null once a team's member has left (#1656).
+  host_id: string | null;
+  // The team page it was booked on.
+  team_id: string | null;
   type_id: string | null;
   type_name: string;
   meeting_id: string | null;
@@ -69,48 +72,102 @@ export const bookingOfMeeting = async (meetingId: string) => await withVisitor(a
 
 // ---- What visitors reach ----
 
-// An open type with the person whose time is booked. One place turns an
-// address into it; a second kind of link to a type joins here.
-export type Offer = { page: PageRow; type: TypeRow; config: TypeConfig; host: Identity };
+// appt_types.enabled: 0 off, 1 on the page, 2 only by a one-time link (#1667)
+// – then its public address is as unknown as one that never was.
+export const TYPE_OFF = 0,
+  TYPE_LISTED = 1,
+  TYPE_BY_LINK = 2;
+// Everyone a booking is with: the meeting's organiser first, then who else
+// takes part (a team's type "together", #1656).
+export async function hostsOf(b: Pick<BookingRow, "id" | "host_id">): Promise<string[]> {
+  const others = await all<{ user_id: string }>("SELECT h.user_id FROM appt_booking_hosts h JOIN users u ON u.id=h.user_id WHERE h.booking_id=? ORDER BY u.name,u.id", b.id);
+  return [...new Set([...(b.host_id ? [b.host_id] : []), ...others.map((o) => o.user_id)])];
+}
+// A person's bookings, as their organiser or one of several.
+export const HOSTED = "(b.host_id=? OR b.id IN (SELECT h.booking_id FROM appt_booking_hosts h WHERE h.user_id=?))";
 
-async function hostOf(userId: string | null, workspaceId: string): Promise<Identity | null> {
-  const row = userId
-    ? await one<{ id: string; name: string; email: string }>(
-        `SELECT u.id,u.name,u.email FROM users u JOIN members m ON m.user_id=u.id AND m.workspace_id=? WHERE u.id=? AND u.disabled=0
-           AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=m.workspace_id AND g.user_id=u.id)`,
-        workspaceId,
-        userId,
-      )
-    : null;
-  return row ? ({ ...row, groups: [], isAdmin: false } as unknown as Identity) : null;
+// An open type with whose time is booked: the page's member, or those of a
+// team's members it can be booked with (#1656). One place turns an address
+// into it; a second kind of link to a type joins here.
+export type Host = Identity & { priority: number };
+export type Offer = {
+  page: PageRow;
+  type: TypeRow;
+  config: TypeConfig;
+  hosts: Host[];
+  // A team's: everybody at once, or one of them in turn.
+  team: boolean;
+  together: boolean;
+  // What visitors read instead of a name: a team's page names nobody.
+  name: string;
+};
+
+async function hostOf(userId: string, workspaceId: string): Promise<Host | null> {
+  const row = await one<{ id: string; name: string; email: string }>(
+    `SELECT u.id,u.name,u.email FROM users u JOIN members m ON m.user_id=u.id AND m.workspace_id=? WHERE u.id=? AND u.disabled=0
+       AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=m.workspace_id AND g.user_id=u.id)`,
+    workspaceId,
+    userId,
+  );
+  return row ? asHost(row, 1) : null;
+}
+const asHost = (row: { id: string; name: string; email: string }, priority: number) => ({ id: row.id, name: row.name, email: row.email, groups: [], isAdmin: false, priority }) as unknown as Host;
+// Somebody a booking is with, whatever their page says by now.
+export async function identityOf(userId: string | null): Promise<Host | null> {
+  const row = userId ? await one<{ id: string; name: string; email: string }>("SELECT id,name,email FROM users WHERE id=?", userId) : undefined;
+  return row ? asHost(row, 1) : null;
+}
+// Whom a team's type can be booked with right now: chosen for it, still
+// full members of the workspace, and they said yes. Together it needs
+// everyone who was chosen; nobody is booked without having agreed.
+export async function teamHosts(type: Pick<TypeRow, "id" | "page_id" | "together">): Promise<Host[]> {
+  const rows = await all<{ id: string; name: string; email: string; priority: number; agreed_at: number | null }>(
+    `SELECT u.id,u.name,u.email,h.priority,am.agreed_at FROM appt_hosts h
+       JOIN appt_pages p ON p.id=? JOIN appt_members am ON am.page_id=p.id AND am.user_id=h.user_id AND am.hosts=1
+       JOIN users u ON u.id=h.user_id AND u.disabled=0 JOIN members m ON m.workspace_id=p.workspace_id AND m.user_id=u.id
+     WHERE h.type_id=? AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=p.workspace_id AND g.user_id=u.id) ORDER BY u.name,u.id`,
+    type.page_id,
+    type.id,
+  );
+  if (type.together && rows.some((r) => r.agreed_at === null)) return [];
+  return rows.filter((r) => r.agreed_at !== null).map((r) => asHost(r, Number(r.priority)));
 }
 export const callsWork = async (workspaceId: string) => !(await moduleOffIn("calls", workspaceId)) && !(await moduleOffIn("guestlinks", workspaceId));
 async function openPage(page: PageRow | undefined) {
   if (!page?.enabled || !mailConfig() || (await moduleOffIn("appointments", page.workspace_id))) return null;
+  if (!page.user_id) return { page, name: page.title, host: null };
   const host = await hostOf(page.user_id, page.workspace_id);
-  return host ? { page, host } : null;
+  return host ? { page, name: page.title || host.name, host } : null;
+}
+type Open = NonNullable<Awaited<ReturnType<typeof openPage>>>;
+async function offerIn(open: Open, type: TypeRow): Promise<Offer | null> {
+  const config = await offers(type, open.page.workspace_id);
+  const hosts = config ? (open.host ? [open.host] : await teamHosts(type)) : [];
+  return config && hosts.length ? { page: open.page, name: open.name, type, config, hosts, team: !open.host, together: !open.host && !!type.together } : null;
 }
 const offers = async (type: TypeRow, workspaceId: string) => {
   const config = readConfig(type.config);
   return type.enabled && (config.place.kind !== "call" || (await callsWork(workspaceId))) ? config : null;
 };
-export async function publicPageOf(slug: string): Promise<{ page: PageRow; host: Identity; types: { type: TypeRow; config: TypeConfig }[] } | null> {
+export async function publicPageOf(slug: string): Promise<{ page: PageRow; name: string; types: Offer[] } | null> {
   const open = await openPage(await one<PageRow>("SELECT * FROM appt_pages WHERE slug=?", slug));
   if (!open) return null;
-  const types: { type: TypeRow; config: TypeConfig }[] = [];
+  const types: Offer[] = [];
   for (const type of await all<TypeRow>("SELECT * FROM appt_types WHERE page_id=? ORDER BY position,created_at,id", open.page.id)) {
-    const config = await offers(type, open.page.workspace_id);
-    if (config) types.push({ type, config });
+    if (type.enabled !== TYPE_LISTED) continue;
+    const offer = await offerIn(open, type);
+    if (offer) types.push(offer);
   }
-  return { ...open, types };
+  return { page: open.page, name: open.name, types };
 }
 async function offerOf(type: TypeRow | undefined): Promise<Offer | null> {
   const open = type && (await openPage(await one<PageRow>("SELECT * FROM appt_pages WHERE id=?", type.page_id)));
-  const config = open && type ? await offers(type, open.page.workspace_id) : null;
-  return open && type && config ? { ...open, type, config } : null;
+  return open && type ? await offerIn(open, type) : null;
 }
+// By its public address …
 export const offerAt = async (pageSlug: string, typeSlug: string) =>
-  await offerOf(await one<TypeRow>("SELECT t.* FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE p.slug=? AND t.slug=?", pageSlug, typeSlug));
+  await offerOf(await one<TypeRow>("SELECT t.* FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE p.slug=? AND t.slug=? AND t.enabled=1", pageSlug, typeSlug));
+// … or for a one-time link and what is booked already.
 export const offerOfType = async (typeId: string | null) => (typeId ? await offerOf(await one<TypeRow>("SELECT * FROM appt_types WHERE id=?", typeId)) : null);
 
 // ---- Links ----

@@ -19,7 +19,7 @@ const lateness = (minutes: number) => Math.max(5, minutes / 2) * MINUTE;
 
 export async function appointmentsRound(now = Date.now()) {
   let sent = 0;
-  const rows = await all<BookingRow>("SELECT b.* FROM appt_bookings b JOIN users u ON u.id=b.host_id AND u.disabled=0 WHERE b.state='confirmed' AND b.starts_at>? AND b.starts_at<=? AND b.reminders<>'[]' ORDER BY b.starts_at LIMIT 5000", now, now + 30 * 86_400_000 + MINUTE);
+  const rows = await all<BookingRow>("SELECT b.* FROM appt_bookings b LEFT JOIN users u ON u.id=b.host_id WHERE COALESCE(u.disabled,0)=0 AND b.state='confirmed' AND b.starts_at>? AND b.starts_at<=? AND b.reminders<>'[]' ORDER BY b.starts_at LIMIT 5000", now, now + 30 * 86_400_000 + MINUTE);
   for (const row of rows) {
     const start = Number(row.starts_at);
     const due = remindersOf(row).filter((minutes) => {
@@ -60,7 +60,7 @@ export async function forgetVisitors(now = Date.now()) {
   );
   for (const b of rows) await transaction(async () => await forgetVisitor(b, b.name));
   // The inbox names visitors too.
-  if (rows.length) await run("DELETE FROM notifications WHERE subtype IN ('booking_new','booking_moved','booking_cancelled','booking_ask','booking_entry') AND created_at<?", new Date(before).toISOString().slice(0, 19).replace("T", " "));
+  if (rows.length) await run("DELETE FROM notifications WHERE subtype IN ('booking_new','booking_moved','booking_cancelled','booking_handed','booking_passed','booking_ask','booking_entry') AND created_at<?", new Date(before).toISOString().slice(0, 19).replace("T", " "));
   return rows.length;
 }
 // Also in the meeting made from the booking: its title, the invited address.

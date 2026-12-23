@@ -3980,13 +3980,16 @@ CommandAppointmentsPageResult = TypedDict("CommandAppointmentsPageResult", {
     "url": Required[str],
 }, total=False)
 
-# Add an appointment type. Since 0.17.0. One kind of appointment on your booking page. `duration` in minutes; `weekly`: free times per weekday (`1` Monday to `7` Sunday) as `[from, to]` in `timeZone` (IANA), `exceptions`: other times on single days (none: nothing is free); `bufferBefore`/`bufferAfter`, `notice` in minutes, `horizon` in days, `perDay` (0: no limit). `place.kind`: `call` (a Flowplan call with a guest link, needs calls and guest links), `link`, `phone` (without a number the visitor is asked for theirs) or `address`; `value` is only told once the appointment is firm. `roomId`: a meeting room booked with it. `questions`: up to ten. `confirm`: firm only after the click in the e-mail (default true), the time is held for 15 minutes. `reminders`: e-mails to the visitor, minutes before the start. What is left out has its default; `slug` is made from the name.
+# Add an appointment type. Since 0.17.0. One kind of appointment on your booking page. `duration` in minutes; `weekly`: free times per weekday (`1` Monday to `7` Sunday) as `[from, to]` in `timeZone` (IANA), `exceptions`: other times on single days (none: nothing is free); `bufferBefore`/`bufferAfter`, `notice` in minutes, `horizon` in days, `perDay` (0: no limit). `place.kind`: `call` (a Flowplan call with a guest link, needs calls and guest links), `link`, `phone` (without a number the visitor is asked for theirs) or `address`; `value` is only told once the appointment is firm. `roomId`: a meeting room booked with it. `questions`: up to ten. `confirm`: firm only after the click in the e-mail (default true), the time is held for 15 minutes. `reminders`: e-mails to the visitor, minutes before the start. `enabled`: true, on the page (default), `"link"`, only one-time links (`appointments.link`) open it and its public address does not exist, or false, off. `teamId`: a type of a team page you manage, `together`: booked with all of its `hosts` at once instead of the next free one in turn, `hosts`: members of the page with a `priority` (0 later, 1 normal, 2 first; everybody when left out). What is left out has its default; `slug` is made from the name.
 CommandAppointmentsCreate = TypedDict("CommandAppointmentsCreate", {
     "action": Required[Literal["appointments.create"]],
     "workspaceId": Required[str],
+    "teamId": str,
+    "together": bool,
+    "hosts": list[dict[str, Any]],
     "name": Required[str],
     "slug": str,
-    "enabled": bool,
+    "enabled": Union[bool, Literal["link"]],
     "description": str,
     "color": str,
     "duration": int,
@@ -4013,17 +4016,22 @@ CommandAppointmentsCreateResult = TypedDict("CommandAppointmentsCreateResult", {
     "id": Required[str],
     "slug": Required[str],
     "name": Required[str],
-    "enabled": Required[bool],
+    "enabled": Required[Union[bool, Literal["link"]]],
     "config": Required[dict[str, Any]],
+    "together": bool,
+    "hosts": list[dict[str, Any]],
+    "open": bool,
 }, total=False)
 
 # Change an appointment type. Since 0.17.0. The fields of `appointments.create`, each optional; a list or object replaces the whole one. `position` orders the page. What is already booked keeps its length and place.
 CommandAppointmentsUpdate = TypedDict("CommandAppointmentsUpdate", {
     "action": Required[Literal["appointments.update"]],
     "typeId": Required[str],
+    "together": bool,
+    "hosts": list[dict[str, Any]],
     "name": str,
     "slug": str,
-    "enabled": bool,
+    "enabled": Union[bool, Literal["link"]],
     "position": int,
     "description": str,
     "color": str,
@@ -4051,8 +4059,11 @@ CommandAppointmentsUpdateResult = TypedDict("CommandAppointmentsUpdateResult", {
     "id": Required[str],
     "slug": Required[str],
     "name": Required[str],
-    "enabled": Required[bool],
+    "enabled": Required[Union[bool, Literal["link"]]],
     "config": Required[dict[str, Any]],
+    "together": bool,
+    "hosts": list[dict[str, Any]],
+    "open": bool,
 }, total=False)
 
 # Delete an appointment type. Since 0.17.0. What is booked stays booked; times held but not confirmed are free again.
@@ -4125,6 +4136,75 @@ CommandAppointmentsNoShow = TypedDict("CommandAppointmentsNoShow", {
 CommandAppointmentsNoShowResult = TypedDict("CommandAppointmentsNoShowResult", {
     "ok": Required[bool],
     "mailAt": Required[Optional[int]],
+}, total=False)
+
+# Create or change a team booking page. Since 0.17.0. With `workspaceId` and `title` a new page, still off: owners of the workspace only. With `teamId` a page you manage. `slug`, `intro` and `enabled` as in `appointments.page`; `people`: visitors see the members' names and pictures (off by default: the page names nobody before a booking). Its types come with `appointments.create` and `teamId`, its settings from `GET /api/scheduling/appointments?team=`.
+CommandAppointmentsTeam = TypedDict("CommandAppointmentsTeam", {
+    "action": Required[Literal["appointments.team"]],
+    "workspaceId": str,
+    "teamId": str,
+    "title": str,
+    "slug": str,
+    "intro": str,
+    "enabled": bool,
+    "people": bool,
+}, total=False)
+
+CommandAppointmentsTeamResult = TypedDict("CommandAppointmentsTeamResult", {
+    "id": Required[str],
+    "slug": Required[str],
+    "title": Required[str],
+    "intro": Required[str],
+    "enabled": Required[bool],
+    "people": Required[bool],
+    "url": Required[str],
+}, total=False)
+
+# Delete a team booking page. Since 0.17.0. Owners of the workspace only. Its types and links go with it; what is booked stays with the members it is with.
+CommandAppointmentsTeamDelete = TypedDict("CommandAppointmentsTeamDelete", {
+    "action": Required[Literal["appointments.teamDelete"]],
+    "teamId": Required[str],
+}, total=False)
+
+CommandAppointmentsTeamDeleteResult = TypedDict("CommandAppointmentsTeamDeleteResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Ask a member to join a team booking page. Since 0.17.0. `hosts: true` asks a full member of the workspace; they can be booked once they agree themselves (`appointments.teamAnswer`; adding yourself is a yes). `hosts: false` takes them off the page and its types, upcoming bookings stay with them. `manages`: may change the page – owners only. Nobody sees through the page when somebody else is busy.
+CommandAppointmentsTeamMember = TypedDict("CommandAppointmentsTeamMember", {
+    "action": Required[Literal["appointments.teamMember"]],
+    "teamId": Required[str],
+    "userId": Required[str],
+    "hosts": bool,
+    "manages": bool,
+}, total=False)
+
+CommandAppointmentsTeamMemberResult = TypedDict("CommandAppointmentsTeamMemberResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Agree to be on a team booking page, or leave it. Since 0.17.0. Only for yourself. `agree: false` also leaves a page you had agreed to; your upcoming bookings stay with you until they are handed over.
+CommandAppointmentsTeamAnswer = TypedDict("CommandAppointmentsTeamAnswer", {
+    "action": Required[Literal["appointments.teamAnswer"]],
+    "teamId": Required[str],
+    "agree": Required[bool],
+}, total=False)
+
+CommandAppointmentsTeamAnswerResult = TypedDict("CommandAppointmentsTeamAnswerResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Hand a team's booking to another member. Since 0.17.0. For the members a booking is with and for who manages its page. `from`: whose place is taken (yourself, else its first host), `to`: who takes it, null for whoever is free and next in turn. Only to somebody who agreed to the page and is free at that time; 400 or 409 with the same sentence whatever the reason. The visitor's calendar event changes, there is no second one.
+CommandAppointmentsHost = TypedDict("CommandAppointmentsHost", {
+    "action": Required[Literal["appointments.host"]],
+    "bookingId": Required[str],
+    "from": str,
+    "to": Optional[str],
+}, total=False)
+
+CommandAppointmentsHostResult = TypedDict("CommandAppointmentsHostResult", {
+    "ok": Required[bool],
+    "host": Required[dict[str, Any]],
 }, total=False)
 
 # Set your chat status. An emoji and a short text (up to 100 characters) the full members of your workspaces see next to your name, with an optional end (`expiresAt`, epoch milliseconds, up to a year ahead). Both empty or null clears it.
@@ -4230,7 +4310,7 @@ CommandChatWebhookRevokeResult = TypedDict("CommandChatWebhookRevokeResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandAppointmentsPage", "CommandAppointmentsCreate", "CommandAppointmentsUpdate", "CommandAppointmentsDelete", "CommandAppointmentsCalendars", "CommandAppointmentsCalendarAnswer", "CommandAppointmentsLink", "CommandAppointmentsLinkDelete", "CommandAppointmentsNoShow", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandAppointmentsPage", "CommandAppointmentsCreate", "CommandAppointmentsUpdate", "CommandAppointmentsDelete", "CommandAppointmentsCalendars", "CommandAppointmentsCalendarAnswer", "CommandAppointmentsLink", "CommandAppointmentsLinkDelete", "CommandAppointmentsNoShow", "CommandAppointmentsTeam", "CommandAppointmentsTeamDelete", "CommandAppointmentsTeamMember", "CommandAppointmentsTeamAnswer", "CommandAppointmentsHost", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -4322,7 +4402,8 @@ SchedulingStatusQuery = TypedDict("SchedulingStatusQuery", {
 }, total=False)
 
 AppointmentsQuery = TypedDict("AppointmentsQuery", {
-    "workspace": Required[str],  # Workspace ID
+    "workspace": str,  # Workspace ID
+    "team": str,  # A team page's id (#1656), in place of `workspace`.
 }, total=False)
 
 ChatSearchQuery = TypedDict("ChatSearchQuery", {
@@ -5304,8 +5385,8 @@ class FlowplanClient:
         """Whether someone is in a meeting — `status: "meeting"` while a meeting runs that the member organises or accepted, with `until` – never which meeting. Only about people you share a workspace with as a full member. Answered with `Cache-Control: no-store`. (GET /api/scheduling/status)"""
         return self._json("GET", "/api/scheduling/status", query=dict(query) if query else None, headers=headers)
 
-    def appointments(self, query: "AppointmentsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Your booking page — Since 0.17.0. Your own booking page in this workspace: `page` (`slug`, `title`, `intro`, `enabled`), `base` (what its address starts with), your appointment `types` with their `config`, the `upcoming` bookings (with who booked), the bookable `rooms`, and whether the instance can send e-mail (`mail`) and offer calls with a guest link (`calls`); `calendars`: your connected accounts and the calendars chosen for booking, and per booking the `question` when its event was deleted or moved in your calendar; `links`: your links for a single booking and their state, without their address; `past`: bookings that are over, while who booked is kept; `numbers`: bookings, cancellations, moves and no-shows per type and month of the last twelve months. Full members only; 403 while the building block is off. Answered with `Cache-Control: no-store`. (GET /api/scheduling/appointments)"""
+    def appointments(self, query: Optional["AppointmentsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Your booking page — Since 0.17.0. Your own booking page in this workspace: `page` (`slug`, `title`, `intro`, `enabled`), `base` (what its address starts with), your appointment `types` with their `config`, the `upcoming` bookings (with who booked), the bookable `rooms`, and whether the instance can send e-mail (`mail`) and offer calls with a guest link (`calls`); `calendars`: your connected accounts and the calendars chosen for booking, and per booking the `question` when its event was deleted or moved in your calendar; `links`: your links for a single booking and their state, without their address; `past`: bookings that are over, while who booked is kept; `numbers`: bookings, cancellations, moves and no-shows per type and month of the last twelve months; `teams`: the team booking pages you are on, were asked to join or manage, and `owner`, whether you may make new ones. With `team` the settings of a team page you manage instead: its `types` with `hosts`, `members` (asked, agreed, managing – never when somebody is busy), `upcoming` bookings with their hosts, `links` and `numbers`. Full members only; 403 while the building block is off. Answered with `Cache-Control: no-store`. (GET /api/scheduling/appointments)"""
         return self._json("GET", "/api/scheduling/appointments", query=dict(query) if query else None, headers=headers)
 
     def chat_search(self, query: "ChatSearchQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

@@ -18,7 +18,7 @@ import { mailAfterwards } from "./mails";
 import { fail, requireOwn, uuid } from "./own";
 import { NO_SHOW_UNDO_MINUTES, type BookingNumbers } from "./shared";
 import { dayOf } from "./slots";
-import { bookingById, type BookingRow } from "./store";
+import { HOSTED, bookingById, hostsOf, type BookingRow } from "./store";
 
 const MINUTE = 60_000,
   DAY = 86_400_000;
@@ -30,10 +30,10 @@ const configOf = async (typeId: string | null): Promise<TypeConfig | null> => {
 export async function setNoShow(user: Identity, input: unknown, now = Date.now()) {
   const { bookingId, noShow } = z.object({ bookingId: uuid, noShow: z.boolean() }).parse(input);
   const own = await bookingById(bookingId);
-  if (!own || own.host_id !== user.id) return fail(404, "Diese Buchung gibt es nicht (mehr).");
+  if (!own || !(await hostsOf(own)).includes(user.id)) return fail(404, "Diese Buchung gibt es nicht (mehr).");
   await requireOwn(user, own.workspace_id);
   return await transaction(async () => {
-    await lockFor(`appointments:${own.host_id}`);
+    await lockFor(`appointment-booking:${own.id}`);
     const b = (await bookingById(bookingId)) ?? fail(404, "Diese Buchung gibt es nicht (mehr).");
     if (b.state !== "confirmed" || b.ends_at > now) return fail(409, "Das geht erst, wenn der Termin vorbei ist.");
     if (noShow === !!b.no_show_at) return { ok: true, mailAt: b.no_show_mail_at };
@@ -49,7 +49,7 @@ export async function setNoShow(user: Identity, input: unknown, now = Date.now()
 export async function mailsAfterwards(now = Date.now()) {
   let sent = 0;
   const due = async (kind: "thanks" | "noShow", where: string, mark: string) => {
-    const rows = await all<BookingRow>(`SELECT b.* FROM appt_bookings b JOIN users u ON u.id=b.host_id AND u.disabled=0 JOIN appt_visitors v ON v.booking_id=b.id WHERE ${where} LIMIT 500`, now, now - DAY);
+    const rows = await all<BookingRow>(`SELECT b.* FROM appt_bookings b LEFT JOIN users u ON u.id=b.host_id JOIN appt_visitors v ON v.booking_id=b.id WHERE COALESCE(u.disabled,0)=0 AND ${where} LIMIT 500`, now, now - DAY);
     for (const row of rows) {
       const config = await configOf(row.type_id);
       if (!config?.[kind === "thanks" ? "thanksMail" : "noShowMail"].on || (await moduleOffIn("appointments", row.workspace_id))) continue;
@@ -75,13 +75,15 @@ export async function mailsAfterwards(now = Date.now()) {
 // Per type and month of the appointment, in the type's time zone. Counted
 // from the bookings' rows, which stay without anything about the visitor:
 // nothing to keep in step, and an undone "did not show up" is gone at once.
-// A team page's numbers (#1656) are the same rows by type_id. Cancelled
+// A person's are those of every booking they were part of; a team page's
+// (#1656) those booked on it, without who had them, so they survive a
+// member who left. Cancelled
 // after it was over – the meeting was tidied away – is no cancellation.
-export async function bookingNumbers(userId: string, workspaceId: string, now: number): Promise<BookingNumbers[]> {
+export async function bookingNumbers(whose: { userId: string } | { teamId: string }, workspaceId: string, now: number): Promise<BookingNumbers[]> {
   const rows = await all<Pick<BookingRow, "type_id" | "type_name" | "state" | "starts_at" | "ends_at" | "since" | "moves" | "no_show_at"> & { name: string | null; config: string | null }>(
     `SELECT b.type_id,b.type_name,b.state,b.starts_at,b.ends_at,b.since,b.moves,b.no_show_at,t.name,t.config FROM appt_bookings b LEFT JOIN appt_types t ON t.id=b.type_id
-     WHERE b.host_id=? AND b.workspace_id=? AND b.state<>'held' AND b.starts_at>? ORDER BY b.starts_at DESC,b.id LIMIT 20000`,
-    userId,
+     WHERE ${"teamId" in whose ? "b.team_id=?" : HOSTED} AND b.workspace_id=? AND b.state<>'held' AND b.starts_at>? ORDER BY b.starts_at DESC,b.id LIMIT 20000`,
+    ...("teamId" in whose ? [whose.teamId] : [whose.userId, whose.userId]),
     workspaceId,
     now - 366 * DAY,
   );

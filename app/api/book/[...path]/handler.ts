@@ -7,6 +7,8 @@
 //   GET  /api/book/challenge?page=&type=         the spam check of a request
 //   POST /api/book/request { page, type, start, name, email, timeZone,
 //                            answers, proof }     → held | confirmed
+//   GET  /api/book/picture?page=&v=              a member's picture on a team page
+//                                                that shows its members (#1656)
 // With a one-time link (#1667, /book/link/<token>) link= instead of page= and
 // type=, in the body as well.
 // With the signed link of a booking (its e-mail, /book/m/<token>):
@@ -18,7 +20,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { allow } from "@/lib/action-limits";
-import { BOOKING_TEXTS, bookingChallenge, bookingSlots, cancelBooking, confirmBooking, moveBooking, moveSlots, publicBooking, requestBooking } from "@/lib/appointments/book";
+import { BOOKING_TEXTS, bookingChallenge, bookingSlots, cancelBooking, confirmBooking, moveBooking, moveSlots, personPicture, publicBooking, requestBooking } from "@/lib/appointments/book";
 import { checkOrigin, HttpError } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
 import { dispatchMail } from "@/lib/mail";
@@ -57,6 +59,11 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     switch (((await params).path ?? []).join("/")) {
       case "slots":
         return answer(await bookingSlots(where, range, address));
+      case "picture": {
+        const picture = await personPicture(q.get("page"), q.get("v"), address);
+        // Not for long: the page may stop showing it.
+        return new Response(new Uint8Array(picture.data), { headers: { "Content-Type": picture.mime, "Cache-Control": "private, max-age=600", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer" } });
+      }
       case "challenge":
         return answer(await bookingChallenge(where, address));
       case "booking":
