@@ -14,6 +14,7 @@ import { api } from "../ui";
 import type { Bootstrap, Page, PageKind } from "@/lib/types";
 import type { PageLocation } from "@/lib/page-location";
 import type { HomeState } from "@/lib/home-layout";
+import { ownSettingSave } from "@/lib/own-setting-saves";
 import { isServerKind, type HomeLayout } from "@/lib/home-layout-schema";
 import { HomeEnvContext, WidgetBody, WidgetFrame, widgetHidden, type HomeEnv, type WidgetResult } from "./widgets";
 import { localDay, localZone } from "./format";
@@ -123,7 +124,7 @@ export default function HomeScreen(props: HomeProps) {
   const { onHome } = props;
   const saveNote = useCallback(
     (widgetId: string, text: string) => {
-      api("/api/command", { action: "home.note", workspaceId, widgetId, text }).catch(notifyError);
+      ownSettingSave(api("/api/command", { action: "home.note", workspaceId, widgetId, text })).catch(notifyError);
       // Kept in the layout here too, so leaving and coming back shows it.
       if (boot.home)
         onHome({
@@ -136,7 +137,7 @@ export default function HomeScreen(props: HomeProps) {
 
   const saveConfig = useCallback(
     (widgetId: string, config: Record<string, unknown>) => {
-      api("/api/command", { action: "home.config", workspaceId, widgetId, config }).catch(notifyError);
+      ownSettingSave(api("/api/command", { action: "home.config", workspaceId, widgetId, config })).catch(notifyError);
       // In the layout right away: the widget's data follows its settings.
       if (boot.home)
         onHome({

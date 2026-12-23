@@ -86,6 +86,25 @@ test("a bootstrap asked for before a save and answered after it is asked for aga
   folds.setDiscoveryFoldsFromServer(null);
 });
 
+test("a bootstrap answered while a save is still on its way waits for it and is asked for again (#1651)", async () => {
+  const { afterOwnSaves, ownSettingSave } = await import("../lib/own-setting-saves");
+  let note = "old",
+    asked = 0,
+    finish = () => {};
+  const save = ownSettingSave(new Promise<void>((done) => (finish = () => ((note = "new"), done()))));
+  let answer: string | null = null;
+  const refresh = afterOwnSaves(async () => (asked++, note)).then((text) => (answer = text));
+  await new Promise((done) => setImmediate(done));
+  assert.equal(answer, null, "not the text from before the save");
+  finish();
+  await Promise.all([save, refresh]);
+  assert.equal(answer, "new");
+  assert.equal(asked, 2);
+  // A failed save is passed on and holds nothing up.
+  await assert.rejects(ownSettingSave(Promise.reject(new Error("offline"))), /offline/);
+  assert.equal(await afterOwnSaves(async () => "next"), "next");
+});
+
 test("the command is documented for the API and the SDKs", () => {
   assert.ok(commandActionNames.includes("profile.discoveryFold"));
 });

@@ -36,6 +36,7 @@ import { imageFileId } from "@/lib/page-appearance";
 import { reveal } from "@/lib/motion";
 import type { Page, Space, Workspace } from "@/lib/types";
 import type { HomeState } from "@/lib/home-layout";
+import { ownSettingSave } from "@/lib/own-setting-saves";
 import {
   headerGradients,
   homeWidgetKinds,
@@ -331,7 +332,7 @@ export default function HomeEditor({
   const save = async () => {
     setBusy(true);
     try {
-      onDone(await api<HomeState>("/api/command", { action: "home.save", workspaceId: workspace.id, scope: everywhere ? "personal" : "workspace", layout: draft }));
+      onDone(await ownSettingSave(api<HomeState>("/api/command", { action: "home.save", workspaceId: workspace.id, scope: everywhere ? "personal" : "workspace", layout: draft })));
     } catch (e) {
       onError(e);
     } finally {
