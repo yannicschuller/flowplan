@@ -4,6 +4,7 @@ import { serverMessage } from "../server-message";
 import { moduleShown } from "../feature-modules-client";
 import { AI_REASON_TEXT, type AiFeature, type AiReason, type AiStatus } from "./features";
 import type { DatabaseNote } from "./database-note";
+import type { PictureAnswer, PictureMode, PicturePlace } from "./picture-shared";
 import type { ResolvedTitle } from "./title-links";
 
 export { aiProviderLabel, AI_FEATURES, type AiFeature, type AiStatus } from "./features";
@@ -208,6 +209,13 @@ export function splitSources(text: string, sources: AskSource[]): { shown: AskSo
 // The plain text of handwriting in a PNG (base64) of a lasso selection.
 export async function recognizeHandwritingAi(body: { pageId: string; image: string }, signal?: AbortSignal) {
   return (await postJson<{ text: string }>("/api/ai/handwriting", body, signal)).text || "";
+}
+
+// ---- Pictures (#1536, POST /api/ai/picture, lib/ai/picture.ts) ----
+
+// The text in a picture (PNG or JPEG, base64), or the answer to a prompt about it.
+export async function askPictureAi(body: { pageId: string; rowId?: string; image: string; mode: PictureMode; prompt?: string; place: PicturePlace }, signal?: AbortSignal) {
+  return await postJson<PictureAnswer>("/api/ai/picture", body, signal);
 }
 
 // ---- AI actions (POST /api/ai/actions/{propose,run}, lib/ai/actions.ts) ----

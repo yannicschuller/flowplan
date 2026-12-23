@@ -33,6 +33,9 @@ import { useInkEditor, useInkShortcuts } from "./use-ink-editor";
 import { useEditorEditable } from "../editor-editable";
 import { surfaceUrl, useSurfaceSync } from "./use-surface-sync";
 import { convertSelection } from "./convert";
+import type { InkAiInsert } from "./ai-convert";
+import { diagramBlock, insertBelowNode, plainTextBlocks } from "@/lib/ai/picture-insert";
+import { beginUndoStep } from "@/lib/node-target";
 import { InkTouchShield } from "./touch-shield";
 import { scrollerOf, scrollPageBy } from "./page-scroll";
 import { PaperSvg } from "../notebook/paper";
@@ -479,6 +482,23 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
     if (result === "failed") setNotice(t("Die Handschrift konnte nicht erkannt werden.", "The handwriting could not be recognised."));
   };
 
+  // An answer of the AI about the selection (#1536): a diagram as a diagram
+  // block, text as paragraphs, below the drawing.
+  const aiInsert: InkAiInsert = {
+    label: t("Unter der Zeichnung einfügen", "Insert below the drawing"),
+    text: true,
+    run: (answer) => {
+      if (doc.isDestroyed || !doc.isEditable) return t("Das Dokument kann nicht bearbeitet werden.", "The document cannot be edited.");
+      const at = typeof getPos === "function" ? getPos() : undefined;
+      const blocks = answer.kind === "diagram" ? diagramBlock(doc.schema, answer.source) : plainTextBlocks(doc.schema, answer.text);
+      const tr = typeof at === "number" && doc.state.doc.nodeAt(at)?.type.name === "drawBlock" ? insertBelowNode(doc.state, at, blocks, false) : null;
+      if (!tr) return t("Das Ergebnis konnte hier nicht eingefügt werden. Kopiere es stattdessen.", "The result could not be inserted here. Copy it instead.");
+      beginUndoStep(doc.state);
+      doc.view.dispatch(tr);
+      beginUndoStep(doc.state);
+    },
+  };
+
   const layout = useMemo(() => blockPaperLayout(paper, size), [paper, size]);
   const paperName = (value: DrawBlockPaper) => ({ blank: t("Leer", "Blank"), lined: t("Liniert", "Lined"), grid: t("Kariert", "Grid||paper") })[value];
   const status =
@@ -602,6 +622,7 @@ export default function DrawBlockEditor({ node, editor: doc, extension, updateAt
             onPan={active ? (_dx, dy) => scrollPageBy(scrollerOf(root.current), dy) : undefined}
             onConvert={writable && canRecognize ? () => void convert() : undefined}
             aiPageId={writable ? pageId : undefined}
+            aiInsert={aiInsert}
             label={t("Handschrift", "Handwriting")}
           />
         )}
