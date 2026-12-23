@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Kalender im Hochformat (iPad): alle sieben Tage des Monats passen, Namen sind lesbar. Zum Verschieben den Eintrag kurz halten.",
+  "en": "Calendar in portrait (iPad): all seven days of the month fit and names are readable. Hold an entry briefly to move it.",
+  "issues": [
+    1569
+  ]
+}

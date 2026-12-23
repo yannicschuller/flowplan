@@ -4784,13 +4784,36 @@ tr:hover .row-open,
 }
 .calendar-scroll {
   overflow-x: auto;
+  container: calendar-month / inline-size;
 }
 .calendar-grid {
   display: grid;
-  grid-template-columns: repeat(var(--calendar-weekdays, 7), minmax(95px, 1fr));
+  grid-template-columns: repeat(var(--calendar-weekdays, 7), minmax(0, 1fr));
   border-left: 1px solid var(--border);
   border-top: 1px solid var(--border);
-  min-width: 670px;
+  min-width: 420px;
+}
+/* An entry is held and moved by touch, like the handle in the day's list. */
+.calendar-chip .calendar-event {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Narrow days (a tablet in portrait, a split view, #1569): the whole entry
+   is its name, on up to three lines; the date changes in the record. */
+@container calendar-month (max-width: 760px) {
+  .calendar-grid:not(.compact) .calendar-edit {
+    display: none;
+  }
+  .calendar-grid:not(.compact) .calendar-event {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    white-space: normal;
+    hyphens: auto;
+    overflow-wrap: anywhere;
+  }
 }
 .weekday {
   background: var(--surface);
