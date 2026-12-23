@@ -299,7 +299,7 @@ test("a one-time link fills in the form, books once and shows one's own text; a 
     const guest = await visitor.newPage();
     // Only by one-time link from now on: the public address is gone.
     await dialog.getByRole("tab", { name: "Allgemein" }).click();
-    await dialog.getByText("Nur mit Einmal-Link", { exact: true }).click();
+    await dialog.getByRole("radio", { name: /^Nur mit Einmal-Link/ }).check();
     await noOverflow(own);
     await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect.poll(async () => (await guest.goto(`${origin}/book/${slug}/kennenlernen`))?.status()).toBe(404);
