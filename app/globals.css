@@ -2248,10 +2248,21 @@ a.icon-button {
 /* Text size (#857, lib/text-size-pref.ts): the sizes of the text of
    documents (body, headings, code, captions, also on phones and in
    records) and of comments are multiplied by --text-scale – set on the
-   root by components/text-size-style.tsx for this person only, absent (1,
-   today's sizes exactly) by default and on shared and published pages.
+   root by components/text-size-style.tsx for this person only, 1 (today's
+   sizes exactly) by default and on shared and published pages.
    Line heights are relative and follow; em and % sizes inside follow too.
    Menus, the sidebar and toolbars keep their sizes. */
+/* In the iPhone, iPad and Android app the system's text size is the factor
+   (#1570, --app-text-scale up to 1.5 from lib/app-text-scale.ts); a person's
+   own size multiplies it (lib/text-size-pref.ts). Print keeps its size. */
+:root {
+  --text-scale: var(--app-text-scale, 1);
+}
+@media print {
+  :root {
+    --text-scale: 1;
+  }
+}
 .sk-paragraphs,
 .document-editor {
   font-size: calc(var(--doc-text-size) * var(--text-scale, 1));

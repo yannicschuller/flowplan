@@ -108,6 +108,7 @@ import { UUID_POLYFILL_SCRIPT } from "@/lib/uuid-polyfill";
 import { NativeAppZoomLock } from "@/components/native-app-zoom-lock";
 import { TouchFeedback } from "@/components/touch-feedback";
 import { APP_BARS_SCRIPT } from "@/lib/app-safe-areas";
+import { APP_TEXT_SCALE_SCRIPT } from "@/lib/app-text-scale";
 import { runningBuild } from "@/lib/offline-assets-server";
 import { BUILD_META, selfHealScript } from "@/lib/stale-copy";
 import { contentLabelsCss } from "@/lib/content-labels";
@@ -210,6 +211,8 @@ export default async function RootLayout({
         {/* The Android app's own bars instead of the page's safe areas
             (lib/app-safe-areas.ts, #61). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APP_BARS_SCRIPT }} />
+        {/* The system's text size in the apps (lib/app-text-scale.ts, #1570). */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APP_TEXT_SCALE_SCRIPT }} />
         {/* The catalogue of a language beyond German and English, before the
             app (lib/i18n-catalogs.ts) – only on such pages. */}
         {catalog && <script nonce={nonce} src={`/i18n/${locale}?v=${catalog.version}`} />}

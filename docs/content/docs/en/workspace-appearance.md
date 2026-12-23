@@ -26,6 +26,8 @@ Light or dark stays each person's own choice. Under **Settings → Appearance & 
 
 **Text size:** Under **Settings → Appearance & language → Text size** you choose how large you read the text of pages, records and comments: **Small**, **Normal** (the default), **Large** or **Extra large**. Headings, code and captions grow with it and the line spacing follows; menus, the sidebar and toolbars stay as they are. The choice applies only to you, on all devices and in the apps – pages you share or publish look unchanged to others, and printing uses the normal size. {since=0.13.2}
 
+{since=0.16.1} In the apps for iPhone, iPad and Android the same text also follows the **system's text size**, up to 150 %. Both together never exceed 150 %.
+
 **Corners:** under **Settings → Appearance & language → Corners** you set how round the corners are in all of Flowplan – buttons, fields, cards, menus, dialogs and the settings alike. Three tiles each show one corner: **Sharp** (square like the window frame), **Medium** (the default) and **Round**. The choice applies at once; pills and profile pictures stay round. It belongs to your account and applies on all devices. {since=0.16.0}
 
 Custom CSS is deliberately not possible: CSS could quietly send content elsewhere, and it would break with updates of the app.
