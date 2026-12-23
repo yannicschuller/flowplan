@@ -148,6 +148,7 @@ import { hasBuild, seedAccount, startProductionServer } from "./production-serve
 // 2026-12-21: main had grown to 1516.0 of 1516 KB on a document. The journal views (overview, day bar, PIN lock with its passkey code), the inbox screen, the shortcut overlay and the command palette left the workspace shell; each loads when it opens (components/workspace-app.tsx), the palette with its first opening, keeping a wish to open until its handle attaches. Measured: document 1460.3, database 1122.2, workflow 1172.4, home 907.1, settings 943.3, settings section 1035.7 KB (main: 1516.0, 1177.9, 1227.8, 963.8, 998.8, 1082.0 KB). The measured values stay, so the shell has room again.
 // 2026-12-23: a document at 1516.3 KB, 0.3 KB over its budget; main was at 1515.5. Since 0.16.0 (1503.6 at 4a123b4c5) the fixes of the test rounds (#1559-#1615, about 9 KB over two batches), the administrators' server warnings in the inbox (#1558: their words, lib/ops-warnings.ts, about 3 KB) and Back for file viewers (#1639), tidying only after own edits (#1633, 0.8 KB) - no library slipped in: measured document 1516.3 KB.
 // 2026-12-23: Next.js 16.5.3 (security fixes, from 16.4.6) with the same code of ours: sign-in +2.7 KB, the signed-in pages +10 to 15 KB, spread over all of them, LCP no slower: measured database 1190.4, workflow 1237.3 KB (main: 1178.1, 1226.7).
+// 2026-12-23: monitoring at 1028.1 KB, 1.1 KB over its budget; main was at 1024.7 since Next.js 16.5.3 (above). The booking pages for calendars, one-time links and teams (#1656, #1666, #1667) add 3.4 KB to every signed-in page: the English of their server messages and their notifications. Their screens load when they open - no library slipped in: measured settings 1008.4, instance 1007.8, monitoring 1028.1 KB.
 // 2026-12-05: the budgets became measured value + 2 % (JS_HEADROOM, see the
 // header) instead of a hand-set value 0-1 KB above the measurement, which
 // turned CI red with every feature: measured login/register 255.1, document
@@ -215,13 +216,13 @@ const PAGES = [
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
   { path: "/#home", name: "home", signedIn: true, measuredKb: 954.6, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 989.2, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1008.4, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1072.2, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).
-  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 988.6, ready: ".sv-glance-grid:not(.placeholder)" },
+  { path: "/#settings/instance", name: "settings: instance", signedIn: true, measuredKb: 1007.8, ready: ".sv-glance-grid:not(.placeholder)" },
   // The live dashboard with every chart (components/settings/admin/monitoring.tsx).
-  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1006.8, ready: ".mon-health" },
+  { path: "/#settings/instance/monitoring", name: "monitoring", signedIn: true, measuredKb: 1028.1, ready: ".mon-health" },
   // The push relay's state (components/settings/admin/push.tsx).
   { path: "/#settings/instance/push", name: "push status", signedIn: true, measuredKb: 997.7, ready: "#relay" },
 ];
