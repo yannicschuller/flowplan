@@ -143,6 +143,7 @@ How the tools change pages, databases, spaces, files, workflows and features is 
 - Sign-in: personal API tokens as `Authorization: Bearer fp_…`. **OAuth** sign-in (for clients that only support OAuth) is not available yet.
 - Pages can be updated, moved and moved to the trash, records moved to the trash. {since=0.9.8}
 - Flowplan's own blocks in Markdown and whiteboard contents: see [MCP: blocks and whiteboards](/mcp-blocks). {since=0.13.3}
+- Error messages are always in English, whatever language Flowplan has for you. {since=0.16.1}
 - Not included: deleting content permanently, administration.
 
 ## Examples

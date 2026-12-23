@@ -46,8 +46,7 @@ import { looseCellValue } from "./client-cells";
 import { validateCellPatch } from "./database-operations";
 import { readableDatabase, stripHiddenCells } from "./field-access";
 import { ensureRowDocument, requireRow, rowDocumentRevision } from "./row-documents";
-import { localizedMessage } from "./i18n-errors";
-import { contentLocale } from "./content-locale";
+import { englishMessage } from "./i18n-errors";
 import { buildInfo } from "./build-info";
 import { backendDiagnostics } from "./diagnostics";
 import type { Field, Identity, Page, Row, Space, View } from "./types";
@@ -1718,11 +1717,14 @@ async function createMeetingNote(
 
 type Message = { jsonrpc?: string; id?: string | number | null; method?: string; params?: Record<string, unknown> };
 const may = (user: Identity, tool: Tool) => (!tool.write || user.apiScope === "write") && (!tool.ai || (!!user.apiAi && user.apiScope !== "clipper"));
+// Always English, like the tools' names, descriptions and own refusals: a
+// client's calls say nothing about the person's language, and half of the
+// messages would come in the one, half in the other (#1597).
 const message = (e: unknown) =>
   e instanceof z.ZodError
     ? `Invalid arguments: ${e.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ")}`
     : e instanceof HttpError
-      ? localizedMessage(e.message, contentLocale())
+      ? englishMessage(e.message)
       : "The request could not be processed.";
 
 // The feature a tool belongs to (#386): switched off for the instance, the

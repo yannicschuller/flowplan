@@ -143,6 +143,7 @@ Wie die Werkzeuge Seiten, Datenbanken, Bereiche, Dateien, Workflows und Funktion
 - Anmeldung: persönliche API-Tokens als `Authorization: Bearer fp_…`. Eine Anmeldung per **OAuth** (für Clients, die nur OAuth können) gibt es noch nicht.
 - Seiten lassen sich ändern, verschieben und in den Papierkorb legen, Datensätze in den Papierkorb legen. {since=0.9.8}
 - Die eigenen Blöcke von Flowplan in Markdown und Whiteboard-Inhalte: siehe [MCP: Blöcke und Whiteboards](/mcp-blocks). {since=0.13.3}
+- Fehlermeldungen sind immer englisch, egal welche Sprache Flowplan für dich hat. {since=0.16.1}
 - Nicht enthalten: Inhalte endgültig löschen, Verwaltung.
 
 ## Beispiele

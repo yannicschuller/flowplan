@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "MCP: Alle Fehlermeldungen kommen einheitlich auf Englisch.",
+  "en": "MCP: all error messages now come in English.",
+  "issues": [
+    1597
+  ]
+}
