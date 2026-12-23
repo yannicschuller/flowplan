@@ -28,6 +28,8 @@ type Peer = {
   pc: RTCPeerConnection;
   polite: boolean;
   makingOffer: boolean;
+  // Counts this side's offers: which one a retry was meant for.
+  offers: number;
   ignoreOffer: boolean;
   pendingIce: RTCIceCandidateInit[];
   slots: Partial<Record<Slot, RTCRtpTransceiver>>;
@@ -49,7 +51,12 @@ export type MeshOptions = {
   stream?: () => MediaStream;
 };
 
-// How long an offer waits for its answer before it is made again.
+// An offer can get lost: the server tells the others about someone who
+// joins before that tab's event stream stands, and what they send until then
+// reaches nobody (the same while a stream reconnects). Without an answer the
+// same offer is sent again every OFFER_RESEND_MS (with the candidates found
+// meanwhile); after OFFER_RETRY_MS it is taken back and made anew.
+export const OFFER_RESEND_MS = 2000;
 export const OFFER_RETRY_MS = 8000;
 
 export function meshTransport(options: MeshOptions): CallTransport {
@@ -134,6 +141,25 @@ export function meshTransport(options: MeshOptions): CallTransport {
     }
   }
 
+  // Offer number `offer` until it is answered or replaced. Told apart by its
+  // number: the text of `localDescription` grows with every candidate.
+  function awaitAnswer(peer: Peer, offer: number, waited = 0) {
+    setTimer(() => {
+      const { pc } = peer;
+      if (closed || peers.get(peer.id) !== peer || peer.offers !== offer || pc.signalingState !== "have-local-offer") return;
+      const total = waited + OFFER_RESEND_MS;
+      if (total >= OFFER_RETRY_MS) {
+        void pc
+          .setLocalDescription({ type: "rollback" })
+          .then(() => pc.restartIce?.())
+          .catch(() => {});
+        return;
+      }
+      if (pc.localDescription) options.send({ kind: "offer", to: peer.id, sdp: pc.localDescription.sdp });
+      awaitAnswer(peer, offer, total);
+    }, OFFER_RESEND_MS);
+  }
+
   function create(id: string): Peer {
     const pc = connection({ iceServers: options.iceServers, bundlePolicy: "max-bundle" });
     const peer: Peer = {
@@ -141,6 +167,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
       pc,
       polite: options.selfId > id,
       makingOffer: false,
+      offers: 0,
       ignoreOffer: false,
       pendingIce: [],
       slots: {},
@@ -158,17 +185,7 @@ export function meshTransport(options: MeshOptions): CallTransport {
         await pc.setLocalDescription();
         const description = pc.localDescription;
         if (description) options.send({ kind: description.type === "answer" ? "answer" : "offer", to: id, sdp: description.sdp });
-        // An offer that got lost (the other tab was reconnecting): offer again.
-        if (description?.type === "offer") {
-          const sent = description.sdp;
-          setTimer(() => {
-            if (closed || peers.get(id) !== peer || pc.signalingState !== "have-local-offer" || pc.localDescription?.sdp !== sent) return;
-            void pc
-              .setLocalDescription({ type: "rollback" })
-              .then(() => pc.restartIce?.())
-              .catch(() => {});
-          }, OFFER_RETRY_MS);
-        }
+        if (description?.type === "offer") awaitAnswer(peer, ++peer.offers);
       } catch {
         // A newer negotiation took over; it sends its own.
       } finally {
@@ -209,6 +226,8 @@ export function meshTransport(options: MeshOptions): CallTransport {
   async function handle(peer: Peer, signal: { kind: string; sdp?: string; candidate?: RTCIceCandidateInit | null }) {
     const { pc } = peer;
     if ((signal.kind === "offer" || signal.kind === "answer") && signal.sdp) {
+      // A second answer (the offer was sent again, both arrived).
+      if (signal.kind === "answer" && pc.signalingState !== "have-local-offer") return;
       const collision = signal.kind === "offer" && (peer.makingOffer || pc.signalingState !== "stable");
       peer.ignoreOffer = !peer.polite && collision;
       if (peer.ignoreOffer) return;
