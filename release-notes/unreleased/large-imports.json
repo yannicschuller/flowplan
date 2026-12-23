@@ -1,0 +1,5 @@
+{
+  "section": "fixes",
+  "de": "Nach dem Import eines großen Arbeitsbereichs, etwa aus Notion, bleibt Flowplan bedienbar: Die Suche nimmt die neuen Seiten deutlich schneller auf. Auch das Umbenennen von Seiten und Datensätzen und das Filtern des Seitenbaums gehen mit Tausenden Seiten schneller.",
+  "en": "After importing a large workspace, for example from Notion, Flowplan stays usable: search takes in the new pages much faster. Renaming pages and records and filtering the page tree are faster with thousands of pages, too."
+}

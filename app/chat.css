@@ -533,6 +533,10 @@
   border-color: var(--focus-border);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
+.chat-composer[data-dropping] {
+  border-color: var(--blue);
+  background: var(--drop-tint);
+}
 /* The box shows the focus; the field inside it has no ring of its own. */
 .chat-composer textarea:focus {
   box-shadow: none;
@@ -575,6 +579,17 @@
   align-items: center;
   margin-left: auto;
 }
+/* "Tastatur ausblenden" (components/hide-keyboard-button.tsx) floats at the
+   right above the keyboard, right on the send button: the row ends before
+   it while it shows, and the tools scroll sideways where they do not fit. */
+html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-bar {
+  padding-right: calc(var(--control-touch) + var(--space-3));
+}
+html.keyboard-docked:has(.hide-keyboard-fab) .chat-composer:focus-within .chat-composer-tools {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 .chat-composer-files {
   list-style: none;
   display: flex;
@@ -584,6 +599,8 @@
   padding: 8px 8px 0;
 }
 .chat-composer-files .chip {
+  display: inline-flex;
+  align-items: center;
   gap: 4px;
 }
 /* "Auch in den Kanal senden" (threads): its own line below the tools and

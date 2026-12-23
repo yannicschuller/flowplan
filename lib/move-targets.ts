@@ -86,7 +86,9 @@ export function moveTargets({
           ? `row:${p.parent_id}:${p.parent_row_id}`
           : p.parent_id
         : `space:${p.space_id}`;
-    below.set(key, [...(below.get(key) || []), p]);
+    const list = below.get(key);
+    if (list) list.push(p);
+    else below.set(key, [p]);
   }
   for (const list of below.values()) list.sort((a, b) => a.position - b.position);
   const out: MoveTarget[] = [];

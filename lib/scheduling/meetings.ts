@@ -167,7 +167,15 @@ function ruleText(rule: Recurrence | null, tr: (de: string, en: string) => strin
 // ---- Invitations ----
 
 type Kind = "invite" | "update" | "cancel" | "poll";
-type Change = { kind: Kind; occurrence?: number; by: Identity | null };
+// `visitor`: the visitor of a booked appointment did it, with the member's
+// rights (#1655); `sameTime`: a change that leaves the time as it is.
+type Change = { kind: Kind; occurrence?: number; by: Identity | null; visitor?: boolean; sameTime?: boolean };
+// A booked appointment (#1655, lib/appointments/book.ts) as a meeting:
+// `attach` ties the booking to it before anyone is told; `call`: it takes
+// place in Flowplan and gets a guest link.
+export type BookingMeeting = { attach: (m: MeetingRow) => Promise<void>; call: boolean };
+// The visitor changes it through their link.
+export type ByVisitor = { reason: string };
 
 async function organizerName(m: MeetingRow) {
   return m.organizer_id ? ((await one<{ name: string }>("SELECT name FROM users WHERE id=?", m.organizer_id))?.name ?? "") : "";
@@ -262,8 +270,21 @@ export async function announceMeeting(m: MeetingRow, change: Change, only?: Atte
   const { guestUrl } = await import("./guests");
   const guest = change.kind === "cancel" || change.kind === "poll" ? null : await guestUrl(m);
   const room = await meetingRoomName(m.id);
+  const { bookingOfMeeting } = await import("../appointments/store");
+  const booking = attendees.some((a) => a.email) ? await bookingOfMeeting(m.id) : null;
   let mailed = 0;
   for (const a of attendees) {
+    // Who booked it gets the booking's mails, in their language and zone;
+    // what the member writes into the meeting stays theirs.
+    if (booking && a.email === booking.visitor.email) {
+      if (change.kind === "update" && change.sameTime) continue;
+      const { mailVisitor, tellHost } = await import("../appointments/mails");
+      const news = change.kind === "cancel" ? "cancelled" : change.kind === "update" ? "moved" : "confirmed";
+      const by = { visitor: news === "confirmed" || !!change.visitor };
+      if (await mailVisitor(booking, m, news, by)) mailed++;
+      await tellHost(booking, m, news, by);
+      continue;
+    }
     if (a.user_id && a.user_id !== change.by?.id) await notifyMember(m, a.user_id, change, change.occurrence);
     if (await mailTo(m, a, change, organizer, guest, room)) mailed++;
   }
@@ -449,7 +470,7 @@ async function insertAttendees(meetingId: string, people: { id: string; name: st
 }
 const startsAndEnds = (t: MeetingTime) => ({ starts_at: localToMs(t.start_local, t.time_zone), ends_at: seriesEndMs(t) });
 
-export async function createMeeting(user: Identity, input: unknown, now = Date.now()) {
+export async function createMeeting(user: Identity, input: unknown, now = Date.now(), booking?: BookingMeeting) {
   const b = createInput.parse(input);
   if (user.apiScope === "read") fail(403, "Dieses API-Token darf nur lesen.");
   if (!(await fullMember(user, b.workspaceId))) fail(403, "Keine Berechtigung für diesen Arbeitsbereich.");
@@ -460,7 +481,7 @@ export async function createMeeting(user: Identity, input: unknown, now = Date.n
   const people = (await checkMembers(b.workspaceId, b.members ?? [])).filter((p) => p.id !== user.id);
   const emails = [...new Map((b.emails ?? []).map((e) => [e.email, e])).values()];
   if (emails.length && !mailConfig()) fail(400, TEXTS.smtp);
-  if (people.length + emails.length) requireAllowed(`meeting-invites:${user.id}`, 200, 3_600_000);
+  if (people.length + emails.length && !booking) requireAllowed(`meeting-invites:${user.id}`, 200, 3_600_000);
   if (b.spaceId) {
     const space = await one<Space>("SELECT * FROM spaces WHERE id=? AND workspace_id=?", b.spaceId, b.workspaceId);
     const role = space ? await spaceRole(user, space) : null;
@@ -500,13 +521,18 @@ export async function createMeeting(user: Identity, input: unknown, now = Date.n
   if (b.room) await setMeetingRoom(user, m, b.room, now);
   if (b.spaceId) await createMinutes(user, m);
   if (b.calendar) await calendarRecord(user, m, b.calendar).catch(() => null);
-  if (b.guestLink || emails.length) {
+  if (booking) {
+    await booking.attach(m);
+    await run("UPDATE sched_attendees SET response='accepted',responded_at=? WHERE meeting_id=?", now, id);
+  }
+  if (booking ? booking.call : b.guestLink || emails.length) {
     const { enableGuestLink } = await import("./guests");
     if (!(await moduleOffIn("guestlinks", b.workspaceId)) && !(await moduleOffIn("calls", b.workspaceId))) await enableGuestLink(user, (await meetingRow(id))!, now);
   }
   m = (await meetingRow(id))!;
   await announceMeeting(m, { kind: b.poll ? "poll" : "invite", by: user });
-  await audit(user.id, "scheduling.create", id, b.title.slice(0, 120));
+  // A booking's title has the visitor's name: not for the log, which stays.
+  await audit(user.id, "scheduling.create", id, booking ? "" : b.title.slice(0, 120));
   return await meetingView(user, m, now);
 }
 
@@ -549,7 +575,7 @@ async function moveCalendarRecord(user: Identity, m: MeetingRow) {
   } catch {}
 }
 
-export async function updateMeeting(user: Identity, input: unknown, now = Date.now()) {
+export async function updateMeeting(user: Identity, input: unknown, now = Date.now(), visitor?: ByVisitor) {
   const b = updateInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
   await requireModuleIn("scheduling", m.workspace_id);
@@ -596,13 +622,22 @@ export async function updateMeeting(user: Identity, input: unknown, now = Date.n
   if (timeChanged) await run("UPDATE sched_attendees SET response='needs',responded_at=NULL WHERE meeting_id=?", m.id);
   const next = (await meetingRow(m.id))!;
   if (b.room !== undefined || timeChanged) await setMeetingRoom(user, next, b.room, now);
+  const { bookingOfMeeting } = await import("../appointments/store");
+  const booked = await bookingOfMeeting(m.id);
+  const events = await import("../appointments/events");
+  if (timeChanged) {
+    await events.bookingMoved(m.id, starts_at, starts_at + time.duration_min * 60_000, now, visitor?.reason ?? "");
+    // Who booked it is not asked again: they move or cancel it themselves.
+    if (booked) await run("UPDATE sched_attendees SET response='accepted' WHERE meeting_id=? AND email=?", m.id, booked.visitor.email);
+  }
   if (removed.length) {
     await announceMeeting(next, { kind: "cancel", by: user }, removed);
+    if (booked && removed.some((a) => a.email === booked.visitor.email)) await events.bookingCancelled(m.id, now, "");
     for (const a of removed) await run("DELETE FROM sched_attendees WHERE id=?", a.id);
   }
   if (next.status === "scheduled") {
     if (added.length) await announceMeeting(next, { kind: "invite", by: user }, added);
-    if (shown) await announceMeeting(next, { kind: "update", by: user }, (await attendeesOf(m.id)).filter((a) => !added.some((x) => x.id === a.id)));
+    if (shown) await announceMeeting(next, { kind: "update", by: user, visitor: !!visitor, sameTime: !timeChanged }, (await attendeesOf(m.id)).filter((a) => !added.some((x) => x.id === a.id)));
     if (timeChanged || b.title !== undefined) await moveCalendarRecord(user, next);
   } else if (added.length) await announceMeeting(next, { kind: "poll", by: user }, added);
   await audit(user.id, "scheduling.update", m.id, [timeChanged ? "time" : "", added.length ? `+${added.length}` : "", removed.length ? `-${removed.length}` : ""].filter(Boolean).join(" "));
@@ -613,7 +648,7 @@ export const cancelInput = z.object({ meetingId: uuid, occurrence: z.number().in
 // The whole meeting (CANCEL to everyone, then it is deleted with its
 // invited addresses), or one occurrence of a series (skipped in the rule,
 // CANCEL with its RECURRENCE-ID). Minutes pages stay.
-export async function cancelMeeting(user: Identity, input: unknown, now = Date.now()) {
+export async function cancelMeeting(user: Identity, input: unknown, now = Date.now(), visitor?: ByVisitor) {
   const b = cancelInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
   if (b.occurrence !== undefined) {
@@ -633,7 +668,8 @@ export async function cancelMeeting(user: Identity, input: unknown, now = Date.n
   }
   await run("UPDATE sched_meetings SET sequence=sequence+1 WHERE id=?", m.id);
   const last = (await meetingRow(m.id))!;
-  if (last.status === "scheduled") await announceMeeting(last, { kind: "cancel", by: user });
+  if (visitor) await run("UPDATE appt_visitors SET reason=? WHERE booking_id=(SELECT id FROM appt_bookings WHERE meeting_id=?)", visitor.reason, m.id);
+  if (last.status === "scheduled") await announceMeeting(last, { kind: "cancel", by: user, visitor: !!visitor });
   else for (const a of await attendeesOf(m.id)) if (a.user_id && a.user_id !== user.id) await notifyMember(last, a.user_id, { kind: "cancel", by: user });
   if (m.db_page_id && m.row_id) {
     const { command } = await import("../api");
@@ -645,6 +681,7 @@ export async function cancelMeeting(user: Identity, input: unknown, now = Date.n
   const { dropGuests } = await import("./guests");
   await dropGuests(m.id);
   await leaveRoom(m.id);
+  await (await import("../appointments/events")).bookingCancelled(m.id, now, visitor?.reason ?? "");
   await run("DELETE FROM sched_meetings WHERE id=?", m.id);
   await audit(user.id, "scheduling.cancel", m.id, "all");
   return { ok: true };
@@ -743,6 +780,9 @@ export type MeetingView = {
   waiting: { id: string; name: string; since: number; state: string }[];
   // Its meeting room (#1472, lib/rooms/).
   room: EventRoom | null;
+  // Booked on a booking page (#1655): what the visitor told, for the member
+  // it was booked with only.
+  booking: BookingInfo | null;
 };
 export async function meetingView(user: Identity, m: MeetingRow, now = Date.now()): Promise<MeetingView> {
   const access = (await meetingAccess(user, m)) ?? { organizer: false, moderator: false, attendee: undefined };
@@ -807,7 +847,15 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
     poll,
     waiting: access.moderator ? await waitingGuests(m.id) : [],
     room: await meetingRoom(user, m.id, now),
+    booking: await bookingInfo(user, m.id),
   };
+}
+export type BookingInfo = { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string };
+async function bookingInfo(user: Identity, meetingId: string): Promise<BookingInfo | null> {
+  const { answersOf, bookingOfMeeting } = await import("../appointments/store");
+  const b = await bookingOfMeeting(meetingId);
+  if (!b || b.host_id !== user.id) return null;
+  return { type: b.type_name, name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason };
 }
 
 // `people`: who takes part – the organiser and everyone invited who did

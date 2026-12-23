@@ -911,8 +911,8 @@ export default function AppearanceSection() {
                 anchor="text-size"
                 label={t("Textgröße", "Text size")}
                 description={t(
-                  "Wie groß du den Text von Seiten, Einträgen und Kommentaren liest, mit Überschriften und Code. Menüs, Seitenleiste und Symbolleisten bleiben, wie sie sind. Nur für dich: Seiten, die du teilst oder veröffentlichst, sehen andere unverändert. Gilt auf allen Geräten.",
-                  "How large you read the text of pages, records and comments, headings and code included. Menus, the sidebar and toolbars stay as they are. Only for you: pages you share or publish look unchanged to others. Applies on all devices.",
+                  "Wie groß du den Text von Seiten, Einträgen und Kommentaren liest, mit Überschriften und Code. Groß und Sehr groß gelten auch für Seitenleiste, Menüs und Symbolleisten. Nur für dich: Seiten, die du teilst oder veröffentlichst, sehen andere unverändert. Gilt auf allen Geräten.",
+                  "How large you read the text of pages, records and comments, headings and code included. Large and Extra large also apply to the sidebar, menus and toolbars. Only for you: pages you share or publish look unchanged to others. Applies on all devices.",
                 )}
               >
                 <SaveState status={textSizeStatus} />

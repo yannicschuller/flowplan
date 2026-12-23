@@ -125,6 +125,7 @@ Die Funktionen stehen als 25 Karten in fünf Gruppen ([Die Bausteine](/feature-a
 - **Anrufe** – **Anruf starten** auf Seiten, Whiteboards und in Unterhaltungen ([Anrufe](/calls)). {since=0.14.0}
 - **Meetings planen** – **Meetings** in der Seitenleiste und **Meeting planen** in Kalenderansichten ([Meetings planen](/scheduled-meetings)). {since=0.14.0}
 - **Gastlinks** – Links, über die Menschen ohne Konto an einem Meeting oder laufenden Anruf teilnehmen. Braucht **Meetings planen** und **Anrufe**. {since=0.14.0}
+- **Terminbuchung** – deine Buchungsseite unter **Einstellungen → Arbeitsbereich → Terminbuchung** ([Terminbuchung](/appointments)). Braucht **Meetings planen**. {since=0.17.0}
 
 Diese vier sind in jedem Arbeitsbereich aus, bis die Eigentümer sie einschalten ([Funktionen des Arbeitsbereichs](/workspace-appearance#funktionen-des-arbeitsbereichs)). {since=0.14.0}
 

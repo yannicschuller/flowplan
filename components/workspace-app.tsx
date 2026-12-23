@@ -155,7 +155,7 @@ import {
 import { dayTitle as journalDayTitle } from "@/lib/journal-title";
 import { TemplateDraftBar, type TemplateDraftInfo } from "./template-draft-bar";
 import { MarketplaceLink, MarketplaceReceiver } from "./marketplace";
-import { startTransition, useState, useEffect, useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { startTransition, useState, useEffect, useCallback, useDeferredValue, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { navDrawerShown, showNavDrawer, subscribeNavDrawer } from "@/lib/nav-drawer";
 import { afterDrawerSlide, longestDurationMs } from "@/lib/drawer-settle";
 import { Toaster, currentToast, dismissToast, showToast, showUndo, toastSerial, undoShownSince } from "./toast";
@@ -3766,6 +3766,8 @@ export default function WorkspaceApp({
   // Drafts of saved templates (#461) are opened from the templates only:
   // not in the tree, the pickers or the lists.
   const activePages = useMemo(() => titledPages.filter((p) => !p.deleted_at && !p.template_draft), [titledPages]),
+    // By id, once per page list: the tree looks parents up in every render.
+    activeById = useMemo(() => new Map(activePages.map((p) => [p.id, p])), [activePages]),
     // Database pickers group by space and name twins apart (#520).
     databaseLabels = useMemo(() => ({ spaces: boot.spaces.filter((sp) => !sp.deleted_at).map((sp) => ({ id: sp.id, name: sp.name })), pages: activePages }), [boot.spaces, activePages]),
     // The tree's levels in one pass: sub pages per parent, top-level pages
@@ -5345,11 +5347,14 @@ export default function WorkspaceApp({
     // sub-page made on the device (#370).
     add: (p) => (p.kind === "journal" && deviceOffline() ? void openJournalToday(p.id) : addPage("document", p.id, p.space_id)),
   });
-  // Pages whose title matches the filter, plus all their parent pages.
-  const filterMatches = (() => {
-    const query = treeFilter.trim().toLocaleLowerCase("de");
+  // Pages whose title matches the filter, plus all their parent pages. Behind
+  // the typing: one letter can match thousands of pages, and the next one
+  // need not wait until all their rows were drawn.
+  const treeQuery = useDeferredValue(treeFilter);
+  const filterMatches = useMemo(() => {
+    const query = treeQuery.trim().toLocaleLowerCase("de");
     if (!query) return null;
-    const byId = new Map(activePages.map((p) => [p.id, p]));
+    const byId = activeById;
     const shown = new Set<string>();
     for (const p of activePages)
       if ((p.title || t("Ohne Titel", "Untitled")).toLocaleLowerCase("de").includes(query))
@@ -5360,7 +5365,7 @@ export default function WorkspaceApp({
         )
           shown.add(at.id);
     return shown;
-  })();
+  }, [treeQuery, activePages, activeById, t]);
   // After a page is dropped elsewhere in the tree, the other pages move up
   // or down to make room smoothly instead of jumping (FLIP from the
   // positions measured at the drop).
@@ -5428,7 +5433,7 @@ export default function WorkspaceApp({
   // page, else the first page – as long as it is shown (parents unfolded).
   // With a focused branch (#318) only its pages, the root always unfolded.
   function treeStop(sid: string, root?: string): string | null {
-    const byId = new Map(activePages.map((p) => [p.id, p]));
+    const byId = activeById;
     const shownPage = (page: Page | undefined): boolean => {
       if (!page || page.space_id !== sid || (filterMatches && !filterMatches.has(page.id))) return false;
       if (root && !branchPath(activePages, page.id).includes(root)) return false;
@@ -5930,7 +5935,7 @@ export default function WorkspaceApp({
   function treeBranchView(root: Page): React.ReactNode {
     const untitled = t("Ohne Titel", "Untitled");
     const space = boot.spaces.find((sp) => sp.id === root.space_id);
-    const byId = new Map(activePages.map((p) => [p.id, p]));
+    const byId = activeById;
     const above = branchPath(activePages, root.id)
       .slice(0, -1)
       .flatMap((id) => byId.get(id) || []);
@@ -7011,8 +7016,8 @@ export default function WorkspaceApp({
       <DocumentTitle title={browserTabTitle} />
       {/* This person's typeface (#512), over the look's interface font. */}
       <PersonalFontStyle font={boot.uiFont} />
-      {/* This person's text size (#857) for pages, records and comments. */}
-      <TextSizeStyle size={textSize} />
+      {/* This person's text size (#857) for pages, records, comments and the interface. */}
+      <TextSizeStyle size={textSize} type={boot.uiTheme?.theme?.tokens.type} />
       {focusMode && screen === "page" && data && (
         <FocusBar
           pageId={data.page.id}

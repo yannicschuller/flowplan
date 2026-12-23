@@ -25,7 +25,7 @@
 // Inside a transaction of the caller (a test, or a caller that wants it
 // atomic) the run writes into that transaction: no batches, no record.
 import { randomUUID } from "node:crypto";
-import { all, one, run, transaction } from "../db";
+import { all, one, refreshPlannerStatistics, run, transaction } from "../db";
 import { database } from "../db-driver";
 import { currentTx, dbContext } from "../db-driver/context";
 import type { Identity, Page } from "../types";
@@ -164,6 +164,9 @@ export function importRun(user: Identity, workspaceId: string) {
         return value;
       });
       stop();
+      // The planner's statistics are from before the import, when the tables
+      // could be empty.
+      if (!outer && !currentTx()) await refreshPlannerStatistics();
       return value;
     },
     // A failed import: what it made goes again. A failure here leaves the

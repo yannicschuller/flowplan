@@ -277,6 +277,10 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "sched_meetings.organizer_id": "move",
   "sched_attendees.user_id": "move",
   "sched_actions.created_by": "move",
+  // Booking pages (#1655): one per workspace, so the types join the
+  // target's (lib/appointments/lifecycle.ts); the bookings move.
+  "appt_pages.user_id": "custom",
+  "appt_bookings.host_id": "move",
   // Meeting rooms (#1472, lib/rooms/): who booked one.
   "room_bookings.organizer_id": "move",
   "notifications.user_id": "move",
@@ -656,6 +660,7 @@ export async function mergeAccounts(admin: Identity, sourceId: string, targetId:
     to = targetId;
   await mergeMemberships(from, to);
   await mergeSingles(from, to);
+  await (await import("./appointments/lifecycle")).mergeAppointments(from, to);
   const publish = await mergeContent(from, to);
   // The source's waiting watch voice notes are files (#1471): they go with their rows.
   await (await import("./watch-audio")).removeWatchAudioOf(from);

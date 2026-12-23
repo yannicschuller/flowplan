@@ -1308,6 +1308,27 @@ const pages: Scene[] = [
     },
   },
   {
+    id: "chat-pasted-picture",
+    group: "Pages",
+    title: "Chat – a pasted picture in the message field",
+    covers: ["components/chat/chat-composer.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === ctx.ids.spaceId);
+      await ctx.open(`#chat/${general.id}`);
+      const field = page.locator(".chat-composer textarea").first();
+      await field.waitFor();
+      await field.evaluate((el) => {
+        const data = new DataTransfer();
+        const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+        data.items.add(new File([png], "screenshot.png", { type: "image/png" }));
+        el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      });
+      await page.locator(".chat-composer-files button").first().waitFor();
+    },
+  },
+  {
     id: "chat-new-channel",
     group: "Dialogs",
     title: "Chat – new channel",
@@ -7493,6 +7514,90 @@ const presentScenes: Scene[] = [
   },
 ];
 
+// Settings → Appointments (#1655): one's own booking page and its types,
+// the answers made up (the gallery's server sends no e-mail).
+async function openAppointmentSettings(page: Page, ctx: SceneContext) {
+  // On for this page only: other scenes run in the same workspace.
+  await page.route(/\/api\/bootstrap(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const boot = (await response.json()) as { modules?: { workspaceOff?: string[] } };
+    if (boot.modules?.workspaceOff) boot.modules.workspaceOff = boot.modules.workspaceOff.filter((m) => !["scheduling", "appointments"].includes(m));
+    await route.fulfill({ response, json: boot });
+  });
+  const workday = [["09:00", "12:00"], ["13:00", "17:00"]];
+  const config = {
+    description: "We talk about what you have in mind.",
+    color: "teal",
+    duration: 30,
+    timeZone: "Europe/Berlin",
+    weekly: { "1": workday, "2": workday, "3": workday, "4": workday, "5": [["09:00", "12:00"]] },
+    exceptions: [{ date: "2026-12-24", ranges: [] }],
+    bufferBefore: 0,
+    bufferAfter: 10,
+    notice: 1440,
+    horizon: 60,
+    perDay: 4,
+    place: { kind: "call", value: "" },
+    roomId: null,
+    questions: [{ id: "topic", label: "What is it about?", kind: "short", required: true, options: [] }],
+    confirm: true,
+    reminders: [1440, 60],
+  };
+  const start = Date.UTC(2026, 9, 20, 8);
+  await page.route("**/api/scheduling/appointments?*", (route) =>
+    route.fulfill({
+      json: {
+        page: { slug: "mara", title: "Mara Plan", intro: "Nice to have you here.", enabled: true },
+        base: "https://flowplan.example.com/book/",
+        types: [
+          { id: "00000000-0000-4000-8000-0000000000a1", slug: "introduction", name: "Introduction", enabled: true, config },
+          { id: "00000000-0000-4000-8000-0000000000a2", slug: "visit", name: "Visit", enabled: false, config: { ...config, color: "orange", duration: 90, place: { kind: "address", value: "Main Street 1" } } },
+        ],
+        upcoming: [
+          { id: "b1", meetingId: "00000000-0000-4000-8000-0000000000b1", type: "Introduction", name: "Eva Guest", email: "eva@example.com", start, end: start + 1_800_000, state: "confirmed" },
+          { id: "b2", meetingId: null, type: "Introduction", name: "Jo Visitor", email: "jo@example.com", start: start + 7_200_000, end: start + 9_000_000, state: "held" },
+        ],
+        rooms: [],
+        mail: true,
+        calls: true,
+      },
+    }),
+  );
+  await ctx.open("#settings/appointments");
+  await page.getByText("Eva Guest").waitFor();
+}
+const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
+async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
+  await openAppointmentSettings(page, ctx);
+  await button(page, /^Introduction/).click();
+  await waitDialog(page, "Introduction");
+  if (tab) await dialog(page, "Introduction").getByRole("tab", { name: tab }).click();
+}
+const appointmentScenes: Scene[] = [
+  { id: "settings-appointments-page", group: "Settings", title: "Appointments – your booking page", fullPage: true, covers: appointmentSettingsCovers, steps: openAppointmentSettings },
+  {
+    id: "settings-appointment-type",
+    group: "Settings",
+    title: "Appointments – an appointment type",
+    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx),
+  },
+  {
+    id: "settings-appointment-times",
+    group: "Settings",
+    title: "Appointments – times of a type",
+    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx, "Times"),
+  },
+  {
+    id: "settings-appointment-booking",
+    group: "Settings",
+    title: "Appointments – rules of booking",
+    covers: ["components/appointments/type-editor.tsx", "app/appointments.css"],
+    steps: (page, ctx) => openAppointmentType(page, ctx, "Booking"),
+  },
+];
+
 const authScenes: Scene[] = [
   { id: "sign-in", group: "Auth", title: "Sign-in", path: "/login", signedOut: true, covers: ["components/login.tsx"] },
   // The language menu of the sign-in page: a popover, a sheet on phones.
@@ -7540,7 +7645,46 @@ async function openGuestPage(page: Page, ctx: SceneContext) {
   await ctx.open(new URL(link.url).pathname);
   await page.locator(".meet-join").waitFor();
 }
+// A visitor's appointment (#1655) with made-up answers: the page itself is
+// real, the gallery's server sends no e-mail and so has no booking pages.
+const APPOINTMENT_START = Date.UTC(2026, 9, 20, 8);
+async function openAppointment(page: Page, ctx: SceneContext, state: "held" | "confirmed") {
+  const half = 30 * 60_000;
+  const lastDay = Date.UTC(2026, 11, 14);
+  const booking = { state, type: "Introduction", color: "teal", host: "Mara Plan", start: APPOINTMENT_START, end: APPOINTMENT_START + half, timeZone: "Europe/Berlin", place: "call", again: { page: "mara", type: "introduction" }, canMove: true, lastDay };
+  // Weekdays from 9:00 to 12:00 in Berlin (UTC+2 in October).
+  const starts: number[] = [];
+  for (let day = Date.UTC(2026, 9, 16); day < Date.UTC(2026, 9, 24); day += 86_400_000)
+    if (![0, 6].includes(new Date(day).getUTCDay())) for (let i = 0; i < 6; i++) starts.push(day + 7 * 3_600_000 + i * half);
+  await page.route("**/api/book/booking?*", (route) => route.fulfill({ json: booking }));
+  await page.route("**/api/book/move-slots?*", (route) => route.fulfill({ json: { starts } }));
+  await ctx.open("/book/m/gallery-example");
+  await page.locator(".booking-state").waitFor();
+}
+const appointmentCovers = ["components/appointments/booking-manage.tsx", "components/appointments/booking-head.tsx", "components/appointments/booking-frame.tsx", "app/book/m/[token]/page.tsx", "app/appointments.css"];
 const publicScenes: Scene[] = [
+  {
+    id: "appointment-confirm",
+    group: "Public",
+    title: "Appointment: confirm what is held",
+    signedOut: true,
+    covers: appointmentCovers,
+    steps: (page, ctx) => openAppointment(page, ctx, "held"),
+  },
+  {
+    id: "appointment-move",
+    group: "Public",
+    title: "Appointment: choose another time",
+    signedOut: true,
+    fullPage: true,
+    covers: [...appointmentCovers, "components/appointments/slot-picker.tsx"],
+    steps: async (page, ctx) => {
+      await openAppointment(page, ctx, "confirmed");
+      await button(page, "Move").click();
+      await page.locator(".booking-time").first().click();
+      await page.getByText(/^New time:/).waitFor();
+    },
+  },
   {
     // The HTML reference of the OpenAPI document (/api/docs) at an upload:
     // its Idempotency-Key parameter and error answers are shared
@@ -9272,6 +9416,7 @@ export const SCENES: Scene[] = [
   ...sectionScenes,
   ...appUnlockScenes,
   ...authScenes,
+  ...appointmentScenes,
   ...publicScenes,
   ...errorScenes,
   ...mobileScenes,

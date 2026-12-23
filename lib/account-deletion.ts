@@ -351,6 +351,9 @@ export async function deleteOwnAccount(user: Identity, input: unknown, passwordC
 // kept for deactivated accounts only passes to one of them.
 async function removeAccount(userId: string, removed: { id: string }[], successors: Record<string, string>) {
   for (const w of removed) await purgeWorkspace(w.id);
+  // Booking pages (#1655): upcoming appointments are cancelled, their
+  // visitors told.
+  await (await import("./appointments/lifecycle")).endAppointments({ userId });
   for (const w of await all<{ id: string }>("SELECT workspace_id id FROM members WHERE user_id=? AND role='owner' ORDER BY workspace_id", userId)) {
     // Not counted while another owner leaves or is demoted at the same time.
     await lockMembership(w.id);

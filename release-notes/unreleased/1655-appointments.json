@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Terminbuchung: Andere wählen auf deiner eigenen Buchungsseite eine freie Zeit, ohne Konto. Mit Terminarten, eigenen Fragen, Bestätigung per E-Mail und Link zum Verschieben und Absagen. Aus jeder Buchung wird ein Meeting; Eigentümer schalten den Baustein ein",
+  "en": "Appointments: others choose a free time on your own booking page, without an account. With appointment types, your own questions, confirmation by e-mail and a link to move or cancel. Every booking becomes a meeting; owners switch the building block on",
+  "fr": "Prise de rendez-vous : les autres choisissent un créneau libre sur votre page de réservation, sans compte. Avec types de rendez-vous, questions, confirmation par e-mail et lien pour déplacer ou annuler. Chaque réservation devient une réunion ; les propriétaires activent le module",
+  "zh": "预约：他人可在你的预约页面上选择空闲时间，无需账户。支持预约类型、自定义问题、邮件确认，以及改期或取消的链接。每个预约都会成为一场会议；由所有者开启该模块",
+  "issues": [1655]
+}

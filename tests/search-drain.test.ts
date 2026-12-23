@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { StatementSync } from "node:sqlite";
 import type { Identity } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-search-drain-"));
-const { all, one, run, id } = await import("../lib/db");
+const { all, one, run, id, db: sqlite, refreshPlannerStatistics } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap, database } = await import("../lib/api");
 const { searchWorkspace, refreshSearchIndex, drainSearchIndex } = await import("../lib/search-index");
@@ -82,4 +83,37 @@ test("drains running at the same time share one pass", async () => {
   await Promise.all([first, second]);
   assert.equal(await backlog(), 0);
   assert.equal(Number((await one<{ n: number }>("SELECT count(*) n FROM search_index WHERE title LIKE 'Nachschub %'"))?.n), 300);
+});
+
+// An import into a new instance (6,000 pages): each new entry cost a DELETE
+// on the index, and the planner knew FTS5's own table as empty and read all
+// of it each time – the server was busy for minutes.
+test("new entries are added without a DELETE on the index", { skip: sqliteOnly }, async () => {
+  await command(owner, { action: "rows.import", pageId: db, rows: Array.from({ length: 50 }, (_, i) => ({ title: `Neuzugang ${i}` })) });
+  // On the prototype: statements are kept prepared (lib/db.ts).
+  const statements: string[] = [];
+  const execute = StatementSync.prototype.run;
+  StatementSync.prototype.run = function (this: StatementSync, ...args: Parameters<typeof execute>) {
+    statements.push(this.sourceSQL);
+    return execute.apply(this, args);
+  } as typeof execute;
+  try {
+    await drainSearchIndex();
+  } finally {
+    StatementSync.prototype.run = execute;
+  }
+  assert.equal(await backlog(), 0);
+  assert.equal(Number((await one<{ n: number }>("SELECT count(*) n FROM search_index WHERE title LIKE 'Neuzugang %'"))?.n), 50);
+  assert.ok(statements.some((s) => s.startsWith("INSERT INTO search_index(")), "the statements are seen");
+  assert.deepEqual(statements.filter((s) => /^DELETE FROM search_index\b/.test(s)), []);
+});
+
+test("FTS5's own tables are read by key, whatever the statistics said", { skip: sqliteOnly }, async () => {
+  // As an instance opened for the first time has them.
+  sqlite().exec("UPDATE sqlite_stat1 SET stat='2' WHERE tbl IN ('search_index_data','cell_search_data'); ANALYZE sqlite_schema");
+  const plan = async (table: string) =>
+    (await all<{ detail: string }>(`EXPLAIN QUERY PLAN SELECT id FROM ${table} WHERE id>=? AND id<=?`, 1, 2)).map((p) => p.detail).join("; ");
+  assert.match(await plan("search_index_data"), /^SCAN/, "the case this guards against");
+  await refreshPlannerStatistics();
+  for (const table of ["search_index_data", "cell_search_data"]) assert.match(await plan(table), /^SEARCH .*INTEGER PRIMARY KEY/, table);
 });

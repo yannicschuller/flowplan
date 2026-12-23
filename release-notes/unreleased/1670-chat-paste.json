@@ -1,0 +1,6 @@
+{
+  "section": "features",
+  "de": "Chat: Bilder und Dateien lassen sich direkt in das Eingabefeld einfügen oder darauf ziehen.",
+  "en": "Chat: paste images and files straight into the message field, or drop them onto it.",
+  "issues": [1670]
+}
