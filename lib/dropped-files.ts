@@ -38,6 +38,18 @@ export function takeDropped(data: TransferLike | null | undefined): Dropped {
   });
 }
 
+// The files of a paste into a plain text field – none when the clipboard
+// has text as well: cells of a spreadsheet or a paragraph of Word come with
+// a picture of themselves, and there the text is meant. A file copied in
+// the file manager brings only its name along, that is no text.
+export function takePasted(data: (TransferLike & { getData?: (type: string) => string }) | null | undefined): Dropped {
+  const taken = takeDropped(data);
+  if (!taken.length) return [];
+  const names = new Set(taken.map((item) => ("file" in item ? item.file.name : item.folder.name)));
+  const lines = (data?.getData?.("text/plain") ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  return lines.every((line) => names.has(line) || names.has(line.split(/[\\/]/).pop()!)) ? taken : [];
+}
+
 export class FolderNotUploadable extends Error {
   constructor(readonly folder: string) {
     super(

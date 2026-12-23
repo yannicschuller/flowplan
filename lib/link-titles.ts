@@ -78,26 +78,47 @@ export function retitleLinks(doc: PMNode, target: Target, before: string, after:
   return tr.doc;
 }
 
+// The documents and records' texts that name the page or record, at most 200
+// each: those the links table has (lib/text-links.ts), and of the ones
+// changed since it was brought up to date those whose text contains the id –
+// not a search through every text of the workspace for each rename.
+async function linkSources(workspaceId: string, id: string, kind: "p" | "r") {
+  const dirty = await all<{ page_id: string; row_id: string }>("SELECT page_id,row_id FROM text_link_dirty");
+  const contains = `${sql.instr("d.html", "?")}>0`;
+  // `key`: the source's column in the links table.
+  const sources = async <T extends { page_id: string }>(select: string, key: "page_id" | "row_id", other: "page_id" | "row_id") => {
+    const linked = await all<T>(
+      `${select} WHERE d.${key} IN (SELECT ${key} FROM text_links WHERE target=? AND ${other}='') AND p.workspace_id=? AND p.deleted_at IS NULL LIMIT 200`,
+      `${kind}:${id}`,
+      workspaceId,
+    );
+    const changed = dirty.map((d) => d[key]).filter(Boolean);
+    if (!changed.length || linked.length >= 200) return linked;
+    const more = await all<T>(
+      `${select} WHERE d.${key} IN ${sql.jsonValues()} AND p.workspace_id=? AND p.deleted_at IS NULL AND ${contains} LIMIT 200`,
+      JSON.stringify(changed),
+      workspaceId,
+      id,
+    );
+    // A changed text can still be in the links table.
+    return [...new Map([...linked, ...more].map((s) => [JSON.stringify(s), s])).values()].slice(0, 200);
+  };
+  return [
+    ...await sources<{ page_id: string; row_id: null }>("SELECT d.page_id,NULL row_id FROM documents d JOIN pages p ON p.id=d.page_id", "page_id", "row_id"),
+    ...await sources<{ page_id: string; row_id: string }>(
+      "SELECT r.page_id,r.id row_id FROM row_documents d JOIN rows r ON r.id=d.row_id JOIN pages p ON p.id=r.page_id",
+      "row_id",
+      "page_id",
+    ),
+  ];
+}
+
 // Called when a page or record is renamed; returns the updates to send to
 // open editors once the transaction is stored.
 export async function followRename(user: Identity, workspaceId: string, target: Target, before: string, after: string) {
   const publish: (() => void)[] = [];
   if (!before.trim() || !after.trim() || before === after) return publish;
-  const id = target.rowId || target.pageId;
-  const sources = [
-    ...await all<{ page_id: string; row_id: null }>(
-      `SELECT d.page_id,NULL row_id FROM documents d JOIN pages p ON p.id=d.page_id
-       WHERE p.workspace_id=? AND p.deleted_at IS NULL AND ${sql.instr("d.html", "?")}>0 LIMIT 200`,
-      workspaceId,
-      id,
-    ),
-    ...await all<{ page_id: string; row_id: string }>(
-      `SELECT r.page_id,r.id row_id FROM row_documents d JOIN rows r ON r.id=d.row_id JOIN pages p ON p.id=r.page_id
-       WHERE p.workspace_id=? AND p.deleted_at IS NULL AND ${sql.instr("d.html", "?")}>0 LIMIT 200`,
-      workspaceId,
-      id,
-    ),
-  ];
+  const sources = await linkSources(workspaceId, target.rowId || target.pageId, target.rowId ? "r" : "p");
   const pages = new Map<string, Page | null>();
   for (const source of sources) {
     try {

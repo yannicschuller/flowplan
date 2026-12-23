@@ -1308,6 +1308,27 @@ const pages: Scene[] = [
     },
   },
   {
+    id: "chat-pasted-picture",
+    group: "Pages",
+    title: "Chat – a pasted picture in the message field",
+    covers: ["components/chat/chat-composer.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
+      const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
+      const general = list.channels.find((c: { general: boolean; spaceId: string }) => c.general && c.spaceId === ctx.ids.spaceId);
+      await ctx.open(`#chat/${general.id}`);
+      const field = page.locator(".chat-composer textarea").first();
+      await field.waitFor();
+      await field.evaluate((el) => {
+        const data = new DataTransfer();
+        const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+        data.items.add(new File([png], "screenshot.png", { type: "image/png" }));
+        el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+      });
+      await page.locator(".chat-composer-files button").first().waitFor();
+    },
+  },
+  {
     id: "chat-new-channel",
     group: "Dialogs",
     title: "Chat – new channel",

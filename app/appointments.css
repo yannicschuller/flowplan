@@ -307,11 +307,21 @@
   align-items: center;
   gap: var(--space-2);
 }
+.booking-ranges {
+  min-width: 0;
+  max-width: 100%;
+}
+/* From, to and the bin on one line, on a phone, too: the fields give way. */
 .booking-range {
   flex-wrap: nowrap;
+  gap: var(--space-1);
+  max-width: 100%;
 }
 .booking-range input {
+  flex: 0 1 auto;
   width: auto;
+  min-width: 0;
+  padding-inline: var(--space-2);
 }
 .booking-add {
   justify-self: start;
@@ -328,6 +338,10 @@
 }
 
 @media (max-width: 700px) {
+  /* The clock would cut off "AM"; a tap on the field opens the picker. */
+  .booking-range input::-webkit-calendar-picker-indicator {
+    display: none;
+  }
   .booking-picker {
     grid-template-columns: minmax(0, 1fr);
   }

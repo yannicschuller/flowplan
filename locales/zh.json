@@ -8484,7 +8484,7 @@
   "How draw.io looks while editing. On this device only.": "编辑时 draw.io 的外观。仅限此设备。",
   "How far ahead": "最远可提前",
   "How far the model's predictions are from your actual ratings – lower is better. Log loss scores every single prediction, RMSE the deviation in groups of similar reviews.": "模型预测与你实际评分之间的偏差——越低越好。对数损失（Log loss）评估每一次预测，RMSE 评估相似复习分组中的偏差。",
-  "How large you read the text of pages, records and comments, headings and code included. Menus, the sidebar and toolbars stay as they are. Only for you: pages you share or publish look unchanged to others. Applies on all devices.": "你阅读页面、记录和评论文本时的大小，包括标题和代码。菜单、侧边栏和工具栏保持不变。仅对你生效：你分享或发布的页面在他人眼中保持不变。适用于所有设备。",
+  "How large you read the text of pages, records and comments, headings and code included. Large and Extra large also apply to the sidebar, menus and toolbars. Only for you: pages you share or publish look unchanged to others. Applies on all devices.": "你阅读页面、记录和评论文本时的大小，包括标题和代码。“大”和“特大”也适用于侧边栏、菜单和工具栏。仅对你生效：你分享或发布的页面在他人眼中保持不变。适用于所有设备。",
   "How likely are you to recommend us?": "你有多大可能向他人推荐我们？",
   "How long an item without a time of its own stays.": "没有单独时长的内容停留多久。",
   "How long before it has to be booked.": "必须提前多久预约。",

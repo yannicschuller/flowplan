@@ -4717,6 +4717,15 @@ dbContext.hooks.open = async (backend) => {
 const SQLITE_TUNING =
   "PRAGMA synchronous=NORMAL; PRAGMA cache_size=-65536; PRAGMA mmap_size=268435456; PRAGMA temp_store=MEMORY; PRAGMA analysis_limit=400;";
 const OPTIMIZE_EVERY = 6 * 3600_000;
+// FTS5 reads and clears its segments by key ranges of its own table
+// (…_data). With statistics of an empty index ("2 rows", taken when an
+// instance opens for the first time) SQLite reads that whole table instead,
+// at every such step: indexing an import got slower with every entry and
+// held up the server for minutes. These tables are only ever read by key, so
+// the planner always gets a large number for them – a deleted row of the
+// statistics would not reach a connection that has loaded it.
+const FTS_DATA_ROWS = "1000000";
+export const FTS_STATISTICS = `UPDATE sqlite_stat1 SET stat='${FTS_DATA_ROWS}' WHERE tbl IN ('search_index_data','cell_search_data') AND stat<>'${FTS_DATA_ROWS}'; ANALYZE sqlite_schema;`;
 // `PRAGMA optimize` on the open connection every OPTIMIZE_EVERY ms, through
 // the asynchronous driver (it waits for a transaction that holds the
 // connection). Once per process; SQLite only.
@@ -4724,12 +4733,21 @@ function scheduleOptimize() {
   const runtime = globalThis as { flowplanOptimizeTimer?: NodeJS.Timeout };
   if (runtime.flowplanOptimizeTimer) return;
   runtime.flowplanOptimizeTimer = setInterval(() => {
-    if (!globalDb.flowplanDb || database().backend !== "sqlite") return;
-    void database()
-      .exec("PRAGMA optimize") // sqlite-only
-      .catch((error) => console.error("PRAGMA optimize failed", error));
+    if (!globalDb.flowplanDb) return;
+    void refreshPlannerStatistics();
   }, OPTIMIZE_EVERY);
   runtime.flowplanOptimizeTimer.unref();
+}
+// The planner's statistics for tables that grew a lot since they were taken;
+// also after an import (lib/importers/batches.ts). PostgreSQL's autovacuum
+// does this itself.
+export async function refreshPlannerStatistics() {
+  if (database().backend !== "sqlite") return;
+  try {
+    await database().exec(`PRAGMA optimize=0x10002; ${FTS_STATISTICS}`); // sqlite-only
+  } catch (error) {
+    console.error("PRAGMA optimize failed", error);
+  }
 }
 
 export function db() {
@@ -4786,6 +4804,8 @@ export function db() {
   // Statistics for the query planner (#383): the tables whose numbers are
   // missing or outdated, with a bounded analysis, then every few hours.
   d.exec("PRAGMA optimize=0x10002");
+  // The table is missing until something was analysed.
+  if (d.prepare("SELECT 1 FROM sqlite_master WHERE name='sqlite_stat1'").get()) d.exec(FTS_STATISTICS);
   scheduleOptimize();
   // After the open, through the asynchronous helpers (also on PostgreSQL,
   // dbContext.hooks.openPostgres below): uploads whose deletion was queued,

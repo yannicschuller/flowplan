@@ -175,7 +175,7 @@ function TimesTab({ config, set }: TabProps) {
     <SettingsSection title={t("Zeiten", "Times")} hint={t("Wann du grundsätzlich Zeit hast. Was in deinen Kalendern steht, fällt von selbst weg.", "When you generally have time. Whatever is in your calendars drops out by itself.")}>
       <SettingsGroup title={t("Jede Woche", "Every week")}>
         {WEEKDAYS.map((d, i) => (
-          <SettingsRow key={d} label={names[i]}>
+          <SettingsRow key={d} label={names[i]} wide>
             <Ranges label={names[i]} value={config.weekly[d] ?? []} onChange={(ranges) => day(d, ranges)} />
           </SettingsRow>
         ))}
