@@ -19354,10 +19354,16 @@ html[data-view-fade="page"] .split-primary > .main-scroll {
   border-radius: var(--radius-lg);
   color: var(--secondary);
 }
-/* Straight inside a card (no padded body around it): it keeps the card's
-   side padding instead of touching the card's edge. */
-.setting-group > .settings-empty {
-  margin: 0 22px 16px;
+/* In a card the card's own border is enough: no second, dashed box close to
+   it. Straight inside it (no padded body around it) the icon lines up with
+   the card's title. */
+.setting-group .settings-empty {
+  padding: 0;
+  border: 0;
+}
+.setting-group > .settings-empty,
+.setting-rows > .settings-empty {
+  margin: 4px 22px 20px;
 }
 .settings-empty-icon {
   display: grid;
