@@ -73,6 +73,54 @@ const linkToken = (url: string) => url.split("/book/link/")[1];
 const own = async (now = NOW) => await ownAppointments(anna, wid, now);
 const answer = async (link: string, now = NOW) => await book.bookingSlots({ link }, { from: now, to: now + DAY }, "", now).then(() => "ok", (e) => `${e.status} ${e.message}`);
 
+test("only by one-time link: no public address, moving and cancelling go on, no button to book again", async () => {
+  const typeId = await make("interview", { enabled: "link", confirm: false, noShowMail: { on: true, text: "" } });
+  const INTERVIEW = { page: "anna", type: "interview" };
+  assert.equal((await own()).types.find((x) => x.id === typeId)!.enabled, "link");
+  assert.ok(!(await book.bookingPage("anna"))!.types.some((x) => x.slug === "interview"));
+  assert.equal(await book.bookingOffer("anna", "interview", NOW), null);
+  // The same answer as for an address that never was.
+  const said = async (where: Record<string, unknown>) => await book.bookingSlots(where, { from: NOW, to: NOW + DAY }, "", NOW).then(() => "ok", (e) => `${e.status} ${e.message}`);
+  assert.equal(await said(INTERVIEW), await said({ page: "anna", type: "never" }));
+  await fails(() => book.bookingChallenge(INTERVIEW, "", NOW), 404);
+  await fails(() => request(typeId, INTERVIEW, at(29, 10)), 404);
+
+  const link = linkToken((await createLink(anna, { typeId }, NOW)).url);
+  assert.equal((await book.linkOffer(link, NOW))!.type.name, "interview");
+  await mails();
+  assert.equal((await request(typeId, { link }, at(29, 10))).state, "confirmed");
+  const token = await tokenOf();
+  await book.moveBooking(token, at(29, 11), "", "", NOW);
+  assert.equal((await book.publicBooking(token, "", NOW)).again, null);
+  await mails();
+  // Not shown up: the e-mail goes out, without an address to book at.
+  const b = await one<{ id: string }>("SELECT id FROM appt_bookings WHERE type_id=? AND state='confirmed'", typeId);
+  await setNoShow(anna, { bookingId: b!.id, noShow: true }, at(29, 12));
+  await appointmentsRound(at(29, 12) + 11 * MINUTE);
+  const missed = (await mails()).find((m) => m.subject.startsWith("Missed"))!;
+  assert.doesNotMatch(missed.text, /\/book\/|new time/);
+  await setNoShow(anna, { bookingId: b!.id, noShow: false }, at(29, 12) + 12 * MINUTE);
+  await book.cancelBooking(token, "", "", NOW);
+  const cancelled = (await mails()).find((m) => m.subject.startsWith("Cancelled") && m.to.startsWith("guest"))!;
+  assert.doesNotMatch(cancelled.text, /\/book\//);
+
+  // The page as a whole is off: one-time links are off, too.
+  await act(anna, { action: "appointments.page", workspaceId: wid, enabled: false });
+  assert.match(await answer(link), /^404/);
+  await act(anna, { action: "appointments.page", workspaceId: wid, enabled: true });
+  assert.equal(await answer(link), "ok");
+  // Off is off for links as well; on lists it.
+  await act(anna, { action: "appointments.update", typeId, enabled: false });
+  assert.match(await answer(link), /^404/);
+  await act(anna, { action: "appointments.update", typeId, enabled: true });
+  assert.equal(await said(INTERVIEW), "ok");
+  // Other changes leave it as it is.
+  await act(anna, { action: "appointments.update", typeId, enabled: "link" });
+  assert.equal((await act(anna, { action: "appointments.update", typeId, duration: 45 })).enabled, "link");
+  await fails(() => act(anna, { action: "appointments.update", typeId, enabled: "never" }), 400);
+  await act(anna, { action: "appointments.delete", typeId });
+});
+
 test("a one-time link: held, used, free again after a cancellation, over", async () => {
   const made = await createLink(anna, { typeId: visit, note: "For Eve" }, NOW);
   const link = linkToken(made.url);

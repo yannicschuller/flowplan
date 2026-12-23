@@ -5,7 +5,7 @@
 import { useId, useState } from "react";
 import { CalendarBlank, ChatCircleDots, HandHeart, MapPin, Plus, SlidersHorizontal, Timer, Trash } from "@phosphor-icons/react";
 import type { Question, TimeRange, TypeConfig } from "@/lib/appointments/config";
-import type { OwnAppointments, OwnType } from "@/lib/appointments/manage";
+import type { OwnAppointments, OwnType, TypeOpen } from "@/lib/appointments/manage";
 import { APPOINTMENT_LIMITS, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS, type PlaceKind, type QuestionKind, type Weekday } from "@/lib/appointments/shared";
 import { newIdempotencyKey } from "@/lib/idempotency-key";
 import { OPTION_COLORS, type OptionColor } from "@/lib/option-colors";
@@ -22,7 +22,7 @@ import { AfterTab } from "./after-settings";
 import { HolidaySettings } from "./holiday-settings";
 import { durationLabel } from "./labels";
 
-type Draft = { name: string; slug: string; enabled: boolean; config: TypeConfig };
+type Draft = { name: string; slug: string; enabled: TypeOpen; config: TypeConfig };
 type Tab = "general" | "times" | "place" | "questions" | "booking" | "after";
 type TabProps = { config: TypeConfig; set: (patch: Partial<TypeConfig>) => void };
 const DURATIONS = [15, 20, 30, 45, 60, 90, 120];
@@ -88,8 +88,22 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
     >
       {tab === "general" && (
         <SettingsSection title={t("Allgemein", "General")}>
+          <SettingsGroup title={t("Wer sie buchen kann", "Who can book it")}>
+            <SettingsBlock>
+              <ChoiceCards
+                name={`${id}-open`}
+                label={t("Wer sie buchen kann", "Who can book it")}
+                value={value.enabled === "link" ? "link" : value.enabled ? "on" : "off"}
+                options={[
+                  { value: "on", title: t("Alle mit der Adresse", "Everyone with the address"), hint: t("Die Terminart steht auf deiner Seite.", "The type is on your page.") },
+                  { value: "link", title: t("Nur mit Einmal-Link", "One-time link only"), hint: t("Sie steht nicht auf deiner Seite, und ihre Adresse gibt es für andere nicht.", "It is not on your page, and its address does not exist for others.") },
+                  { value: "off", title: t("Niemand", "Nobody"), hint: t("Auch Einmal-Links gehen dann nicht. Was gebucht ist, bleibt.", "One-time links don't work then either. What is booked stays.") },
+                ]}
+                onPick={(open) => change({ enabled: open === "link" ? "link" : open === "on" })}
+              />
+            </SettingsBlock>
+          </SettingsGroup>
           <SettingsGroup>
-            <SettingsToggle label={t("Buchbar", "Bookable")} hint={t("Aus: Die Terminart steht nicht auf deiner Seite.", "Off: the type is not on your page.")} checked={value.enabled} onChange={(enabled) => change({ enabled })} />
             <SettingsRow label={t("Name", "Name")} htmlFor={`${id}-name`}>
               <input id={`${id}-name`} maxLength={120} value={value.name} onChange={(e) => change({ name: e.target.value })} />
             </SettingsRow>
@@ -116,7 +130,7 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
                 ))}
               </Select>
             </SettingsRow>
-            <SettingsRow label={t("Ende der Adresse", "End of the address")} htmlFor={`${id}-slug`} hint={<span className="booking-url">{`${data.base}${data.page.slug}/${value.slug}`}</span>}>
+            <SettingsRow label={t("Ende der Adresse", "End of the address")} htmlFor={`${id}-slug`} hint={value.enabled === "link" ? t("Gilt, sobald die Terminart auf deiner Seite steht.", "Applies once the type is on your page.") : <span className="booking-url">{`${data.base}${data.page.slug}/${value.slug}`}</span>}>
               <input id={`${id}-slug`} maxLength={60} autoComplete="off" spellCheck={false} value={value.slug} onChange={(e) => change({ slug: e.target.value })} />
             </SettingsRow>
           </SettingsGroup>
@@ -131,7 +145,7 @@ export function TypeEditor({ type, data, onClose, onSaved }: { type: OwnType; da
       )}
       {tab === "times" && <TimesTab config={value.config} set={set} />}
       {tab === "place" && <PlaceTab config={value.config} set={set} data={data} />}
-      {tab === "questions" && <QuestionsTab config={value.config} set={set} address={`${data.base}${data.page.slug}/${type.slug}`} />}
+      {tab === "questions" && <QuestionsTab config={value.config} set={set} address={type.enabled === "link" ? `${data.base}link/…` : `${data.base}${data.page.slug}/${type.slug}`} />}
       {tab === "booking" && <BookingTab config={value.config} set={set} />}
       {tab === "after" && <AfterTab config={value.config} set={set} />}
     </SettingsDialog>

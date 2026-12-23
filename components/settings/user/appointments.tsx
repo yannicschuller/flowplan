@@ -96,7 +96,7 @@ function OwnPage() {
                     </small>
                     {type.config.place.kind === "call" && !data.calls && <small className="booking-warning">{t("Fehlt auf deiner Seite: Anrufe und Gastlinks sind in diesem Arbeitsbereich aus.", "Missing on your page: calls and guest links are off in this workspace.")}</small>}
                   </span>
-                  <StatusBadge tone={type.enabled ? "ok" : "off"}>{type.enabled ? t("Buchbar", "Bookable") : t("Aus", "Off")}</StatusBadge>
+                  <StatusBadge tone={type.enabled ? "ok" : "off"}>{type.enabled === "link" ? t("Nur mit Einmal-Link", "One-time link only") : type.enabled ? t("Buchbar", "Bookable") : t("Aus", "Off")}</StatusBadge>
                 </button>
               </li>
             ))}

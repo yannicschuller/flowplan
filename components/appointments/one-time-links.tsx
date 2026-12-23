@@ -77,7 +77,7 @@ export function OneTimeLinks({ data, onChanged }: { data: OwnAppointments; onCha
           <LinkSimple size={16} aria-hidden /> {t("Link erstellen", "Create link")}
         </button>
       </form>
-      {(!data.page.enabled || !type.enabled) && <p className="booking-link-note booking-warning">{t("Der Link geht erst, wenn deine Buchungsseite an und die Terminart buchbar ist.", "The link only works once your booking page is on and the type is bookable.")}</p>}
+      {(!data.page.enabled || !type.enabled) && <p className="booking-link-note booking-warning">{t("Der Link geht erst, wenn deine Buchungsseite an und die Terminart nicht aus ist.", "The link only works once your booking page is on and the type is not off.")}</p>}
       {made && (
         <div className="booking-link-made" role="status">
           <p>{t("Kopiere den Link jetzt, später zeigt Flowplan ihn nicht mehr an.", "Copy the link now, Flowplan won't show it again.")}</p>

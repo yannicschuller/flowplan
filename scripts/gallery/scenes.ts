@@ -7558,7 +7558,7 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
         base: "https://flowplan.example.com/book/",
         types: [
           { id: "00000000-0000-4000-8000-0000000000a1", slug: "introduction", name: "Introduction", enabled: true, config },
-          { id: "00000000-0000-4000-8000-0000000000a2", slug: "visit", name: "Visit", enabled: false, config: { ...config, color: "orange", duration: 90, place: { kind: "address", value: "Main Street 1" } } },
+          { id: "00000000-0000-4000-8000-0000000000a2", slug: "visit", name: "Visit", enabled: "link", config: { ...config, color: "orange", duration: 90, place: { kind: "address", value: "Main Street 1" } } },
         ],
         upcoming: [
           { id: "b1", meetingId: "00000000-0000-4000-8000-0000000000b1", type: "Introduction", name: "Eva Guest", email: "eva@example.com", start, end: start + 1_800_000, state: "confirmed", question: { found: "moved", start: start + 3_600_000, end: start + 5_400_000, canMove: true } },

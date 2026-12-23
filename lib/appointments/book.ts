@@ -34,7 +34,7 @@ import type { AfterBooking } from "./shared";
 import { TAKEN, inTurn, openTimes, type Asked } from "./free";
 import { hostName, mailHold } from "./mails";
 import { meetingTitle } from "./rounds";
-import { bookingById, callsWork, offerAt, offerOfType, placeOf, publicPageOf, type Booking, type Offer } from "./store";
+import { TYPE_LISTED, bookingById, callsWork, offerAt, offerOfType, placeOf, publicPageOf, type Booking, type Offer } from "./store";
 
 const MINUTE = 60_000,
   HOUR = 60 * MINUTE,
@@ -137,7 +137,8 @@ export async function requestBooking(input: unknown, address: string, now = Date
   const id = newId();
   return await inTurn(asked(offer), b.start, { now }, async (mustBeFree) => {
     const o = await offerOfType(offer.type.id);
-    if (!o || o.host.id !== offer.host.id) return fail(404, BOOKING_TEXTS.gone);
+    // Since a moment ago only by a one-time link?
+    if (!o || o.host.id !== offer.host.id || (!offer.linkId && o.type.enabled !== TYPE_LISTED)) return fail(404, BOOKING_TEXTS.gone);
     if (!(await run("INSERT INTO form_challenges(id,expires) VALUES(?,?) ON CONFLICT(id) DO NOTHING", challenge.i, challenge.t + CHALLENGE_TTL_MS)).changes) fail(400, POW_FAILED);
     // Asked again: someone else may have used the link meanwhile.
     if (offer.linkId && !(await linkFree(offer.linkId, now))) fail(404, BOOKING_TEXTS.used);
@@ -218,7 +219,7 @@ export type PublicBooking = {
   end: number;
   timeZone: string;
   place: PlaceKind;
-  // Where to book again, while that is possible.
+  // Where to book again, while that is possible without a new link.
   again: { page: string; type: string } | null;
   canMove: boolean;
   lastDay: number;
@@ -247,7 +248,7 @@ export async function publicBooking(token: unknown, address: string, now = Date.
     end: b.ends_at,
     timeZone: b.visitor.time_zone,
     place: placeOf(b).kind,
-    again: offer ? { page: offer.page.slug, type: offer.type.slug } : null,
+    again: offer?.type.enabled === TYPE_LISTED ? { page: offer.page.slug, type: offer.type.slug } : null,
     canMove: state === "confirmed" && !!offer && b.starts_at > now,
     lastDay: now + ((offer?.config.horizon ?? 0) + 1) * DAY,
   };

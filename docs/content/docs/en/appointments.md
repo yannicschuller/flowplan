@@ -28,7 +28,7 @@ Clicking a type opens its settings. Everything applies to new bookings; what is 
 
 | Tab | What you set |
 | --- | --- |
-| **General** | Whether it can be booked, its name, description, duration, colour and the end of its address. |
+| **General** | Who can book it, its name, description, duration, colour and the end of its address. |
 | **Times** | As many times as you like per weekday, for example 9 to 12 and 14 to 17, in a time zone of their own. Under **Single days** a date has other times or none at all, during a holiday for example. |
 | **Place** | A call in Flowplan, your own link, phone or an address, and a [room](/rooms) if you like. |
 | **Questions** | Up to ten questions of your own: short text, long text, choice or phone number, optional or required. The page always asks for a name and an e-mail address. |
@@ -60,7 +60,9 @@ A one-time link is good for exactly one booking, for a job interview for example
 | **Used** | The appointment is firm. If it is cancelled, the link is open again until it ends. |
 | **Ended** | It no longer works and leaves the list 30 days later. |
 
-**Withdraw** ends a link at once; an appointment that is already firm stays. Whoever opens a used, ended or withdrawn link sees the same as at an address that never existed. Your booking page must be on and the type bookable.
+**Withdraw** ends a link at once; an appointment that is already firm stays. Whoever opens a used, ended or withdrawn link sees the same as at an address that never existed. Your booking page must be on, and the type must not be off.
+
+**Invited people only:** under **General → Who can book it** choose **One-time link only**. The type is not on your page then, and its own address answers like one that never existed. An appointment can be moved and cancelled through its link as usual. Only the button to book again is missing in the e-mails; pass on a new one-time link for that.
 
 ## Fill in through the link {since=0.17.0}
 

@@ -6397,13 +6397,13 @@ export type CommandAppointmentsPageResult = {
   url: string;
 };
 
-/** Add an appointment type. Since 0.17.0. One kind of appointment on your booking page. `duration` in minutes; `weekly`: free times per weekday (`1` Monday to `7` Sunday) as `[from, to]` in `timeZone` (IANA), `exceptions`: other times on single days (none: nothing is free); `bufferBefore`/`bufferAfter`, `notice` in minutes, `horizon` in days, `perDay` (0: no limit). `place.kind`: `call` (a Flowplan call with a guest link, needs calls and guest links), `link`, `phone` (without a number the visitor is asked for theirs) or `address`; `value` is only told once the appointment is firm. `roomId`: a meeting room booked with it. `questions`: up to ten. `confirm`: firm only after the click in the e-mail (default true), the time is held for 15 minutes. `reminders`: e-mails to the visitor, minutes before the start. What is left out has its default; `slug` is made from the name. */
+/** Add an appointment type. Since 0.17.0. One kind of appointment on your booking page. `duration` in minutes; `weekly`: free times per weekday (`1` Monday to `7` Sunday) as `[from, to]` in `timeZone` (IANA), `exceptions`: other times on single days (none: nothing is free); `bufferBefore`/`bufferAfter`, `notice` in minutes, `horizon` in days, `perDay` (0: no limit). `place.kind`: `call` (a Flowplan call with a guest link, needs calls and guest links), `link`, `phone` (without a number the visitor is asked for theirs) or `address`; `value` is only told once the appointment is firm. `roomId`: a meeting room booked with it. `questions`: up to ten. `confirm`: firm only after the click in the e-mail (default true), the time is held for 15 minutes. `reminders`: e-mails to the visitor, minutes before the start. `enabled`: true, on the page (default), `"link"`, only one-time links (`appointments.link`) open it and its public address does not exist, or false, off. What is left out has its default; `slug` is made from the name. */
 export type CommandAppointmentsCreate = {
   action: "appointments.create";
   workspaceId: string;
   name: string;
   slug?: string;
-  enabled?: boolean;
+  enabled?: boolean | "link";
   description?: string;
   color?: string;
   duration?: number;
@@ -6457,7 +6457,7 @@ export type CommandAppointmentsCreateResult = {
   id: string;
   slug: string;
   name: string;
-  enabled: boolean;
+  enabled: boolean | "link";
   config: {
     [key: string]: unknown;
   };
@@ -6469,7 +6469,7 @@ export type CommandAppointmentsUpdate = {
   typeId: string;
   name?: string;
   slug?: string;
-  enabled?: boolean;
+  enabled?: boolean | "link";
   position?: number;
   description?: string;
   color?: string;
@@ -6524,7 +6524,7 @@ export type CommandAppointmentsUpdateResult = {
   id: string;
   slug: string;
   name: string;
-  enabled: boolean;
+  enabled: boolean | "link";
   config: {
     [key: string]: unknown;
   };

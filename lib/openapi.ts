@@ -242,7 +242,9 @@ const appointmentConfig = {
   noShowMail: z.object({ on: z.boolean(), text: z.string().max(APPOINTMENT_LIMITS.ownText).optional() }).optional(),
 };
 const calendarChoice = z.object({ connection: uuid, calendar: z.string().min(1).max(2000) });
-const appointmentType = z.object({ id: uuid, slug: z.string(), name: z.string(), enabled: z.boolean(), config: z.object({}).passthrough() });
+// On the page, only by a one-time link, or off.
+const typeOpen = z.union([z.boolean(), z.literal("link")]);
+const appointmentType = z.object({ id: uuid, slug: z.string(), name: z.string(), enabled: typeOpen, config: z.object({}).passthrough() });
 type ActionDoc = { action: string; summary: string; description?: string; input: z.ZodObject; result?: z.ZodType };
 const okResult = z.object({ ok: z.literal(true) });
 const idResult = z.object({ id: uuid });
@@ -3081,15 +3083,15 @@ export const commandActions: ActionDoc[] = [
     action: "appointments.create",
     summary: "Add an appointment type",
     description:
-      "Since 0.17.0. One kind of appointment on your booking page. `duration` in minutes; `weekly`: free times per weekday (`1` Monday to `7` Sunday) as `[from, to]` in `timeZone` (IANA), `exceptions`: other times on single days (none: nothing is free); `bufferBefore`/`bufferAfter`, `notice` in minutes, `horizon` in days, `perDay` (0: no limit). `place.kind`: `call` (a Flowplan call with a guest link, needs calls and guest links), `link`, `phone` (without a number the visitor is asked for theirs) or `address`; `value` is only told once the appointment is firm. `roomId`: a meeting room booked with it. `questions`: up to ten. `confirm`: firm only after the click in the e-mail (default true), the time is held for 15 minutes. `reminders`: e-mails to the visitor, minutes before the start. What is left out has its default; `slug` is made from the name.",
-    input: z.object({ action: z.literal("appointments.create"), workspaceId: uuid, name: z.string().min(1).max(120), slug: z.string().max(60).optional(), enabled: z.boolean().optional(), ...appointmentConfig }),
+      "Since 0.17.0. One kind of appointment on your booking page. `duration` in minutes; `weekly`: free times per weekday (`1` Monday to `7` Sunday) as `[from, to]` in `timeZone` (IANA), `exceptions`: other times on single days (none: nothing is free); `bufferBefore`/`bufferAfter`, `notice` in minutes, `horizon` in days, `perDay` (0: no limit). `place.kind`: `call` (a Flowplan call with a guest link, needs calls and guest links), `link`, `phone` (without a number the visitor is asked for theirs) or `address`; `value` is only told once the appointment is firm. `roomId`: a meeting room booked with it. `questions`: up to ten. `confirm`: firm only after the click in the e-mail (default true), the time is held for 15 minutes. `reminders`: e-mails to the visitor, minutes before the start. `enabled`: true, on the page (default), `\"link\"`, only one-time links (`appointments.link`) open it and its public address does not exist, or false, off. What is left out has its default; `slug` is made from the name.",
+    input: z.object({ action: z.literal("appointments.create"), workspaceId: uuid, name: z.string().min(1).max(120), slug: z.string().max(60).optional(), enabled: typeOpen.optional(), ...appointmentConfig }),
     result: appointmentType,
   },
   {
     action: "appointments.update",
     summary: "Change an appointment type",
     description: "Since 0.17.0. The fields of `appointments.create`, each optional; a list or object replaces the whole one. `position` orders the page. What is already booked keeps its length and place.",
-    input: z.object({ action: z.literal("appointments.update"), typeId: uuid, name: z.string().min(1).max(120).optional(), slug: z.string().max(60).optional(), enabled: z.boolean().optional(), position: z.number().int().min(0).max(1000).optional(), ...appointmentConfig }),
+    input: z.object({ action: z.literal("appointments.update"), typeId: uuid, name: z.string().min(1).max(120).optional(), slug: z.string().max(60).optional(), enabled: typeOpen.optional(), position: z.number().int().min(0).max(1000).optional(), ...appointmentConfig }),
     result: appointmentType,
   },
   {

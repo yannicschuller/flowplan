@@ -17,7 +17,7 @@ import { freeTypeSlug } from "./lifecycle";
 import { createLink, deleteLink, ownLinks } from "./one-time";
 import { fail, ownType, requireOwn, uuid } from "./own";
 import type { AppointmentCalendars, BookingNumbers, CalendarQuestion, OneTimeLink } from "./shared";
-import { answersOf, callsWork, type BookingRow, type PageRow, type TypeRow, type VisitorRow } from "./store";
+import { TYPE_BY_LINK, TYPE_LISTED, TYPE_OFF, answersOf, callsWork, type BookingRow, type PageRow, type TypeRow, type VisitorRow } from "./store";
 
 const TEXTS = {
   slug: "Die Adresse darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche enthalten und braucht mindestens drei Zeichen.",
@@ -27,7 +27,9 @@ const TEXTS = {
   many: "Mehr Terminarten passen nicht auf eine Seite.",
 };
 
-export type OwnType = { id: string; slug: string; name: string; enabled: boolean; config: TypeConfig };
+// "link": only a one-time link opens it, the page does not list it (#1667).
+export type TypeOpen = boolean | "link";
+export type OwnType = { id: string; slug: string; name: string; enabled: TypeOpen; config: TypeConfig };
 export type OwnBooking = { id: string; meetingId: string | null; type: string; name: string; email: string; start: number; end: number; state: "held" | "confirmed"; question: CalendarQuestion | null };
 // Over and firm; `mailAt`: its "did not show up" e-mail goes out then.
 export type PastBooking = { id: string; type: string; name: string; start: number; end: number; noShow: boolean; mailAt: number | null };
@@ -63,7 +65,7 @@ async function ensurePage(user: Identity, workspaceId: string, now: number) {
   await run("INSERT INTO appt_pages(id,workspace_id,user_id,slug,title,created_at,updated_at) VALUES(?,?,?,?,'',?,?) ON CONFLICT DO NOTHING", newId(), workspaceId, user.id, await freePageSlug(user.name), now, now);
   return (await pageOf(user, workspaceId)) ?? fail(409, TEXTS.taken);
 }
-const typeView = (t: TypeRow): OwnType => ({ id: t.id, slug: t.slug, name: t.name, enabled: !!t.enabled, config: readConfig(t.config) });
+const typeView = (t: TypeRow): OwnType => ({ id: t.id, slug: t.slug, name: t.name, enabled: t.enabled === TYPE_BY_LINK ? "link" : !!t.enabled, config: readConfig(t.config) });
 const typesOf = async (pageId: string) => (await all<TypeRow>("SELECT * FROM appt_types WHERE page_id=? ORDER BY position,created_at,id", pageId)).map(typeView);
 
 export async function ownAppointments(user: Identity, workspaceId: unknown, now = Date.now()): Promise<OwnAppointments> {
@@ -124,7 +126,8 @@ export async function setPage(user: Identity, input: unknown, now = Date.now()) 
 }
 
 // The type's settings lie next to its name, not in an object of their own.
-const typeFields = { name: z.string().trim().min(1).max(120), slug: z.string().trim().max(60), enabled: z.boolean(), position: z.number().int().min(0).max(1000) };
+const openOf = (open: TypeOpen) => (open === "link" ? TYPE_BY_LINK : open ? TYPE_LISTED : TYPE_OFF);
+const typeFields = { name: z.string().trim().min(1).max(120), slug: z.string().trim().max(60), enabled: z.union([z.boolean(), z.literal("link")]), position: z.number().int().min(0).max(1000) };
 export const createInput = z.object({ workspaceId: uuid, name: typeFields.name, slug: typeFields.slug.optional(), enabled: typeFields.enabled.optional(), ...configInput.shape });
 export const updateInput = z.object({ typeId: uuid, name: typeFields.name.optional(), slug: typeFields.slug.optional(), enabled: typeFields.enabled.optional(), position: typeFields.position.optional(), ...configInput.shape });
 const configOf = (b: Record<string, unknown>) => configInput.parse(b);
@@ -147,7 +150,7 @@ export async function createType(user: Identity, input: unknown, now = Date.now(
     page.id,
     await freeTypeSlug(page.id, b.slug || slugOf(b.name)),
     b.name,
-    b.enabled === false ? 0 : 1,
+    openOf(b.enabled ?? true),
     Number(have?.last ?? -1) + 1,
     JSON.stringify(config),
     now,
@@ -169,7 +172,7 @@ export async function updateType(user: Identity, input: unknown, now = Date.now(
     "UPDATE appt_types SET slug=?,name=?,enabled=?,position=?,config=?,updated_at=? WHERE id=?",
     b.slug ?? type.slug,
     b.name ?? type.name,
-    (b.enabled ?? !!type.enabled) ? 1 : 0,
+    b.enabled === undefined ? type.enabled : openOf(b.enabled),
     b.position ?? type.position,
     JSON.stringify({ ...readConfig(type.config), ...configOf(b) }),
     now,

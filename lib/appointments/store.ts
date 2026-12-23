@@ -69,6 +69,11 @@ export const bookingOfMeeting = async (meetingId: string) => await withVisitor(a
 
 // ---- What visitors reach ----
 
+// appt_types.enabled: 0 off, 1 on the page, 2 only by a one-time link (#1667)
+// – then its public address is as unknown as one that never was.
+export const TYPE_OFF = 0,
+  TYPE_LISTED = 1,
+  TYPE_BY_LINK = 2;
 // An open type with the person whose time is booked. One place turns an
 // address into it; a second kind of link to a type joins here.
 export type Offer = { page: PageRow; type: TypeRow; config: TypeConfig; host: Identity };
@@ -99,6 +104,7 @@ export async function publicPageOf(slug: string): Promise<{ page: PageRow; host:
   if (!open) return null;
   const types: { type: TypeRow; config: TypeConfig }[] = [];
   for (const type of await all<TypeRow>("SELECT * FROM appt_types WHERE page_id=? ORDER BY position,created_at,id", open.page.id)) {
+    if (type.enabled !== TYPE_LISTED) continue;
     const config = await offers(type, open.page.workspace_id);
     if (config) types.push({ type, config });
   }
@@ -109,8 +115,10 @@ async function offerOf(type: TypeRow | undefined): Promise<Offer | null> {
   const config = open && type ? await offers(type, open.page.workspace_id) : null;
   return open && type && config ? { ...open, type, config } : null;
 }
+// By its public address …
 export const offerAt = async (pageSlug: string, typeSlug: string) =>
-  await offerOf(await one<TypeRow>("SELECT t.* FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE p.slug=? AND t.slug=?", pageSlug, typeSlug));
+  await offerOf(await one<TypeRow>("SELECT t.* FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE p.slug=? AND t.slug=? AND t.enabled=1", pageSlug, typeSlug));
+// … or for a one-time link and what is booked already.
 export const offerOfType = async (typeId: string | null) => (typeId ? await offerOf(await one<TypeRow>("SELECT * FROM appt_types WHERE id=?", typeId)) : null);
 
 // ---- Links ----

@@ -1,8 +1,8 @@
 {
   "section": "features",
-  "de": "Terminbuchung: Einmal-Links für genau eine Buchung, Feiertage in 20 Ländern sperren, eigener Text oder eigene Seite nach der Buchung, Formular über den Link ausfüllen, nicht Erschienene markieren, auf Wunsch E-Mails nach dem Termin und Zahlen je Monat",
-  "en": "Appointments: one-time links for exactly one booking, blocking public holidays in 20 countries, your own text or page after booking, filling in the form through the link, marking no-shows, optional e-mails after the appointment and numbers per month",
-  "fr": "Prise de rendez-vous : liens à usage unique, jours fériés de 20 pays bloqués, votre texte ou votre page après la réservation, formulaire prérempli par le lien, absences signalées, e-mails facultatifs après le rendez-vous et chiffres par mois",
-  "zh": "预约：可创建仅限一次预约的一次性链接，自动屏蔽 20 个国家的公共假日，预约后显示自己的文字或跳转到自己的页面，通过链接预先填写表单，标记未到场的人，可选择在预约后发送邮件，并按月查看预约、取消、改期和未到场的数量",
+  "de": "Terminbuchung: Einmal-Links für genau eine Buchung, auch für Terminarten nur für Eingeladene, Feiertage in 20 Ländern sperren, eigener Text oder eigene Seite nach der Buchung, Formular über den Link ausfüllen, nicht Erschienene markieren, auf Wunsch E-Mails nach dem Termin und Zahlen je Monat",
+  "en": "Appointments: one-time links for exactly one booking, also for types open to invited people only, blocking public holidays in 20 countries, your own text or page after booking, filling in the form through the link, marking no-shows, optional e-mails after the appointment and numbers per month",
+  "fr": "Prise de rendez-vous : liens à usage unique, aussi pour des types réservés aux invités, jours fériés de 20 pays bloqués, votre texte ou votre page après la réservation, formulaire prérempli par le lien, absences signalées, e-mails facultatifs après le rendez-vous et chiffres par mois",
+  "zh": "预约：可创建仅限一次预约的一次性链接，也可设置仅限受邀者的预约类型，自动屏蔽 20 个国家的公共假日，预约后显示自己的文字或跳转到自己的页面，通过链接预先填写表单，标记未到场的人，可选择在预约后发送邮件，并按月查看预约、取消、改期和未到场的数量",
   "issues": [1667]
 }

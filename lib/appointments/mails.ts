@@ -22,14 +22,14 @@ import { userClockHours } from "../user-clock";
 import { userLocale } from "../user-locale";
 import { PHONE_QUESTION } from "./config";
 import { textParts } from "./links";
-import { answersOf, bookingPageUrl, offerOfType, manageUrl, meetingAddress, placeOf, type Booking } from "./store";
+import { TYPE_BY_LINK, answersOf, bookingPageUrl, offerOfType, manageUrl, meetingAddress, placeOf, type Booking } from "./store";
 
 type Tr = (de: string, en: string) => string;
 const minutesOf = (b: Pick<Booking, "starts_at" | "ends_at">) => Math.round((b.ends_at - b.starts_at) / 60_000);
 
 // The name the page goes by – its member's own, unless they chose another.
 async function pageOf(b: Booking) {
-  return await one<{ title: string; page: string; type: string }>("SELECT p.title,p.slug page,t.slug type FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE t.id=?", b.type_id ?? "");
+  return await one<{ title: string; page: string; type: string; enabled: number }>("SELECT p.title,p.slug page,t.slug type,t.enabled FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE t.id=?", b.type_id ?? "");
 }
 export async function hostName(b: Booking) {
   return (await pageOf(b))?.title || (await one<{ name: string }>("SELECT name FROM users WHERE id=?", b.host_id))?.name || "Flowplan";
@@ -135,7 +135,7 @@ export async function mailVisitor(b: Booking, m: MeetingRow, news: VisitorNews, 
     locale,
     subject,
     [lead, visitorWhen(b, locale), off ? "" : place.url ? { text: place.text, url: place.url } : place.text],
-    off ? (page ? { label: tr("Neuen Termin buchen", "Book another time"), url: bookingPageUrl(page.page, page.type) } : undefined) : { label: tr("Verschieben oder absagen", "Move or cancel"), url },
+    off ? (page && page.enabled !== TYPE_BY_LINK ? { label: tr("Neuen Termin buchen", "Book another time"), url: bookingPageUrl(page.page, page.type) } : undefined) : { label: tr("Verschieben oder absagen", "Move or cancel"), url },
     ics,
   );
 }
@@ -160,7 +160,10 @@ export async function mailAfterwards(b: Booking, kind: "thanks" | "noShow", text
   const locale = await visitorLocale(b);
   const tr = translate(locale);
   const host = await hostName(b);
-  const again = kind === "noShow" ? await offerOfType(b.type_id) : null;
+  // A type only by one-time link has no address to book at again.
+  const offer = kind === "noShow" ? await offerOfType(b.type_id) : null;
+  const again = offer?.type.enabled === TYPE_BY_LINK ? null : offer;
+  const alone = !!offer && !again;
   await toVisitor(
     b,
     locale,
@@ -168,7 +171,7 @@ export async function mailAfterwards(b: Booking, kind: "thanks" | "noShow", text
     [
       kind === "thanks" ? tr(`Das war dein Termin „${b.type_name}“ mit ${host}:`, `This was your appointment “${b.type_name}” with ${host}:`) : tr(`Wir haben dich bei „${b.type_name}“ mit ${host} vermisst:`, `We missed you at “${b.type_name}” with ${host}:`),
       visitorWhen(b, locale),
-      text ? { own: text } : kind === "thanks" ? tr("Danke für deine Zeit!", "Thank you for your time!") : tr("Wenn du magst, such dir eine neue Zeit aus.", "If you like, choose a new time."),
+      text ? { own: text } : kind === "thanks" ? tr("Danke für deine Zeit!", "Thank you for your time!") : alone ? "" : tr("Wenn du magst, such dir eine neue Zeit aus.", "If you like, choose a new time."),
     ],
     again ? { label: tr("Neuen Termin buchen", "Book another time"), url: bookingPageUrl(again.page.slug, again.type.slug) } : undefined,
   );

@@ -28,7 +28,7 @@ Ein Klick auf eine Terminart öffnet ihre Einstellungen. Alles gilt für neue Bu
 
 | Reiter | Was du einstellst |
 | --- | --- |
-| **Allgemein** | Ob sie buchbar ist, Name, Beschreibung, Dauer, Farbe und das Ende ihrer Adresse. |
+| **Allgemein** | Wer sie buchen kann, Name, Beschreibung, Dauer, Farbe und das Ende ihrer Adresse. |
 | **Zeiten** | Je Wochentag beliebig viele Zeiten, zum Beispiel 9 bis 12 und 14 bis 17 Uhr, in einer eigenen Zeitzone. Unter **Einzelne Tage** gelten für ein Datum andere Zeiten oder gar keine, zum Beispiel im Urlaub. |
 | **Ort** | Anruf in Flowplan, ein eigener Link, Telefon oder eine Adresse, dazu auf Wunsch ein [Raum](/rooms). |
 | **Fragen** | Bis zu zehn eigene Fragen: kurzer Text, langer Text, Auswahl oder Telefonnummer, freiwillig oder Pflicht. Nach Name und E-Mail-Adresse fragt die Seite immer. |
@@ -60,7 +60,9 @@ Ein Einmal-Link gilt für genau eine Buchung, zum Beispiel für ein Bewerbungsge
 | **Benutzt** | Der Termin ist fest. Wird er abgesagt, ist der Link bis zu seinem Ende wieder offen. |
 | **Abgelaufen** | Er gilt nicht mehr und verschwindet 30 Tage später aus der Liste. |
 
-Mit **Zurückziehen** gilt ein Link sofort nicht mehr; ein schon fester Termin bleibt. Wer einen benutzten, abgelaufenen oder zurückgezogenen Link öffnet, sieht dasselbe wie bei einer Adresse, die es nie gab. Deine Buchungsseite muss an und die Terminart buchbar sein.
+Mit **Zurückziehen** gilt ein Link sofort nicht mehr; ein schon fester Termin bleibt. Wer einen benutzten, abgelaufenen oder zurückgezogenen Link öffnet, sieht dasselbe wie bei einer Adresse, die es nie gab. Deine Buchungsseite muss an sein, und die Terminart darf nicht aus sein.
+
+**Nur für Eingeladene:** Unter **Allgemein → Wer sie buchen kann** wählst du **Nur mit Einmal-Link**. Die Terminart steht dann nicht auf deiner Seite, und ihre eigene Adresse antwortet wie eine, die es nie gab. Verschieben und absagen lässt sich ein Termin über seinen Link wie sonst. In den E-Mails fehlt nur der Knopf, um neu zu buchen; gib dafür einen neuen Einmal-Link weiter.
 
 ## Im Link schon ausfüllen {since=0.17.0}
 
