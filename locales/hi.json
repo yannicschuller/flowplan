@@ -18552,7 +18552,6 @@
   "The picture cannot be read.": "चित्र पढ़ा नहीं जा सकता।",
   "The picture could not be read. Upload pictures of other websites first.": "चित्र पढ़ा नहीं जा सका। दूसरी वेबसाइटों के चित्र पहले अपलोड करें।",
   "The picture could not be uploaded. Try again.": "चित्र अपलोड नहीं हो सका। दोबारा कोशिश करें।",
-  "The picture goes to the configured AI model; it must understand images. Nothing is saved until you insert it.": "चित्र कॉन्फ़िगर किए गए AI मॉडल को भेजा जाता है; उसे इमेज समझनी चाहिए। आपके डालने तक कुछ भी सहेजा नहीं जाता।",
   "The picture is on its way …": "तस्वीर बस आ रही है …",
   "The picture is too large for a sticker (at most 5 MB).": "चित्र स्टिकर के लिए बहुत बड़ा है (अधिकतम 5 MB)।",
   "The picture is too large for the AI.": "चित्र AI के लिए बहुत बड़ा है।",

@@ -7,9 +7,8 @@
 // into the dialog to edit: text, or a Mermaid diagram that is drawn and
 // checked first. Only a button of the place puts it into the content.
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ClipboardText, Sparkle, Stop, Warning } from "@phosphor-icons/react";
+import { ArrowLeft, CircleNotch, ClipboardText, Sparkle, Warning } from "@phosphor-icons/react";
 import { askPictureAi } from "@/modules/ui/ai-request";
-import { useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { errorMessage, errorText } from "@/modules/platform/error-message";
@@ -68,30 +67,37 @@ export function AiPictureDialog({
   const t = useT();
   const [mode, setMode] = useState<PictureMode>(modes[0]);
   const [prompt, setPrompt] = useState("");
-  const [shot, setShot] = useState<{ mode: PictureMode; blob: Blob; url: string } | null>(null);
+  const [shot, setShot] = useState<{ mode: PictureMode; blob: Blob } | null>(null);
   const [step, setStep] = useState<Step>("ready");
   const [answer, setAnswer] = useState<PictureAnswer | null>(null);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [placing, setPlacing] = useState(false);
   const abort = useRef<AbortController | null>(null);
-  useSubscription(() => () => abort.current?.abort(), []);
 
   // The picture as it was when the dialog opened (or the mode was chosen).
+  // Closing the dialog also ends a question about it.
   const makePicture = useLiveRef(picture);
-  const makeShot = useCallback(async () => {
-    const blob = await makePicture.current?.(mode);
-    if (!blob) throw new Error("No picture");
-    return { mode, blob };
-  }, [mode, makePicture]);
+  const makeShot = useCallback(
+    async (closed: AbortSignal) => {
+      closed.addEventListener("abort", () => abort.current?.abort(), { once: true });
+      const blob = await makePicture.current?.(mode);
+      if (!blob) throw new Error("No picture");
+      return { mode, blob };
+    },
+    [mode, makePicture],
+  );
   useAbortableTask(makeShot, {
-    onSuccess: (made) => setShot({ ...made, url: URL.createObjectURL(made.blob) }),
+    onSuccess: setShot,
     onError: () => setError(t("Das Bild konnte nicht gelesen werden. Bilder anderer Webseiten musst du zuerst hochladen.", "The picture could not be read. Upload pictures of other websites first.")),
   });
   // The one before stays until the next is there: nothing jumps.
-  useSubscription(
-    () => () => {
-      if (shot) URL.revokeObjectURL(shot.url);
+  const showShot = useCallback(
+    (image: HTMLImageElement | null) => {
+      if (!image || !shot) return;
+      const url = URL.createObjectURL(shot.blob);
+      image.src = url;
+      return () => URL.revokeObjectURL(url);
     },
     [shot],
   );
@@ -182,13 +188,15 @@ export function AiPictureDialog({
       <span>{error}</span>
     </p>
   );
-  const modeText: Record<PictureMode, string> = { text: t("Text erkennen", "Recognise text"), prompt: t("Eigene Anweisung", "Own instruction") };
+  const modeText = { text: t("Text erkennen", "Recognise text"), prompt: t("Eigene Anweisung", "Own instruction") } satisfies Record<PictureMode, string>;
   return (
     <Modal sheet open onClose={onClose} title={title} className="ai-picture" onCloseAutoFocus={onCloseAutoFocus}>
       {step === "done" && answer ? (
         <div className="ai-picture-body">
           {answer.kind === "diagram" && diagram?.url && !problem && (
-            <img className="ai-picture-preview is-diagram" src={diagram.url} alt={t("Vorschau des Diagramms", "Preview of the diagram")} />
+            <div className="ai-picture-stage is-diagram">
+              <img src={diagram.url} alt={t("Vorschau des Diagramms", "Preview of the diagram")} />
+            </div>
           )}
           {problem && (
             <div className="ai-picture-error" role="alert">
@@ -217,24 +225,28 @@ export function AiPictureDialog({
             />
           </label>
           {failure}
-          <div className="modal-actions ai-picture-actions">
-            <button type="button" className="button" disabled={placing} onClick={() => setStep("ready")}>
-              <ArrowLeft size={16} /> {t("Zurück", "Back")}
-            </button>
-            <button type="button" className="button" onClick={copy}>
-              <ClipboardText size={16} /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
-            </button>
-            {actions(answer, mode).map((action) => (
-              <button
-                key={action.key}
-                type="button"
-                className={`button${action.primary ? " primary" : ""}`}
-                disabled={placing || !contentOf(answer).trim() || !checked || !!problem}
-                onClick={() => { run(action).catch(reportError); }}
-              >
-                {action.icon} {action.label}
+          <div className="modal-actions">
+            <span className="ai-picture-tools">
+              <button type="button" className="button" disabled={placing} onClick={() => setStep("ready")}>
+                <ArrowLeft size={16} /> {t("Zurück", "Back")}
               </button>
-            ))}
+              <button type="button" className="button" onClick={copy}>
+                <ClipboardText size={16} /> {copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}
+              </button>
+            </span>
+            <span className="ai-picture-inserts">
+              {actions(answer, mode).map((action) => (
+                <button
+                  key={action.key}
+                  type="button"
+                  className={`button${action.primary ? " primary" : ""}`}
+                  disabled={placing || !contentOf(answer).trim() || !checked || !!problem}
+                  onClick={() => { run(action).catch(reportError); }}
+                >
+                  {action.icon} {action.label}
+                </button>
+              ))}
+            </span>
           </div>
           <AiProviderFooter />
         </div>
@@ -246,7 +258,6 @@ export function AiPictureDialog({
             ask().catch(reportError);
           }}
         >
-          {shot && <img className="ai-picture-preview" src={shot.url} alt={alt} />}
           {modes.length > 1 && (
             <div className="segmented" role="radiogroup" aria-label={t("Was soll die KI tun?", "What should the AI do?")}>
               {modes.map((value) => (
@@ -267,49 +278,50 @@ export function AiPictureDialog({
             </div>
           )}
           {mode === "prompt" && (
-            <label className="ai-picture-field">
-              {t("Was soll die KI mit dem Bild tun?", "What should the AI do with the picture?")}
-              <textarea
-                rows={3}
-                maxLength={PICTURE_LIMITS.prompt}
-                value={prompt}
-                disabled={step === "working"}
-                placeholder={t("z. B. Zeichne diese Skizze als Diagramm nach", "e.g. Recreate this sketch as a diagram")}
-                onChange={(e) => setPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-                    e.preventDefault();
-                    ask().catch(reportError);
-                  }
-                }}
-              />
-            </label>
+            <textarea
+              rows={2}
+              maxLength={PICTURE_LIMITS.prompt}
+              value={prompt}
+              disabled={step === "working"}
+              aria-label={t("Was soll die KI mit dem Bild tun?", "What should the AI do with the picture?")}
+              placeholder={t("z. B. Zeichne diese Skizze als Diagramm nach", "e.g. Recreate this sketch as a diagram")}
+              onChange={(e) => setPrompt(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                  e.preventDefault();
+                  ask().catch(reportError);
+                }
+              }}
+            />
           )}
-          <p className="muted small">
-            {t(
-              "Das Bild geht an das eingerichtete KI-Modell; es muss Bilder verstehen. Gespeichert wird erst, was du einfügst.",
-              "The picture goes to the configured AI model; it must understand images. Nothing is saved until you insert it.",
-            )}
-          </p>
+          {shot && (
+            <div className="ai-picture-stage">
+              <img ref={showShot} alt={alt} />
+            </div>
+          )}
           {failure}
-          {step === "working" ? (
-            <div className="wb-ai-progress" role="status" aria-live="polite">
-              <span className="wb-ai-spinner" aria-hidden />
-              <span>{t("Die KI sieht sich das Bild an …", "The AI is looking at the picture …")}</span>
-              <button type="button" className="button compact" onClick={stop}>
-                <Stop size={14} weight="fill" /> {t("Abbrechen", "Cancel")}
-              </button>
-            </div>
-          ) : (
-            <div className="modal-actions">
-              <button type="button" className="button" onClick={onClose}>
-                {t("Abbrechen", "Cancel")}
-              </button>
-              <button className="button primary" disabled={!ready}>
-                <Sparkle size={16} /> {mode === "text" ? t("Text erkennen", "Recognise text") : t("KI fragen", "Ask AI")}
-              </button>
-            </div>
-          )}
+          <div className="modal-actions">
+            {step === "working" ? (
+              <>
+                <span className="ai-picture-status" role="status" aria-live="polite">
+                  <CircleNotch size={16} aria-hidden />
+                  {t("Die KI sieht sich das Bild an …", "The AI is looking at the picture …")}
+                </span>
+                <button type="button" className="button" onClick={stop}>
+                  {t("Abbrechen", "Cancel")}
+                </button>
+              </>
+            ) : (
+              <>
+                <button type="button" className="button" onClick={onClose}>
+                  {t("Abbrechen", "Cancel")}
+                </button>
+                <button className="button primary" disabled={!ready}>
+                  <Sparkle size={16} /> {mode === "text" ? t("Text erkennen", "Recognise text") : t("KI fragen", "Ask AI")}
+                </button>
+              </>
+            )}
+          </div>
           <AiProviderFooter />
         </form>
       )}

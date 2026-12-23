@@ -18552,7 +18552,6 @@
   "The picture cannot be read.": "画像を読み取れません。",
   "The picture could not be read. Upload pictures of other websites first.": "画像を読み込めませんでした。他のウェブサイトの画像は、先にアップロードしてください。",
   "The picture could not be uploaded. Try again.": "画像をアップロードできませんでした。もう一度お試しください。",
-  "The picture goes to the configured AI model; it must understand images. Nothing is saved until you insert it.": "画像は設定済みのAIモデルに送信されます。画像を理解できるモデルが必要です。挿入するまで何も保存されません。",
   "The picture is on its way …": "画像を準備しています…",
   "The picture is too large for a sticker (at most 5 MB).": "画像がステッカーには大きすぎます（最大5 MB）。",
   "The picture is too large for the AI.": "画像が大きすぎてAIで処理できません。",

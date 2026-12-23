@@ -68,7 +68,6 @@
     "modules/ui/ui/viewer-parts.tsx",
     "modules/ui/ui/viewer-state.tsx",
     "modules/viewers/ui/viewer3d/dialog.tsx",
-    "modules/whiteboards/ui/ai-panel.tsx",
     "modules/whiteboards/ui/board-comment.tsx",
     "modules/whiteboards/ui/connect-handles.tsx",
     "modules/whiteboards/ui/crop-dialog.tsx",

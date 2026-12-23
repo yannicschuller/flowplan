@@ -22702,52 +22702,61 @@ h3 .block-reactions {
   border-color: var(--blue);
   outline: 1px solid var(--blue);
 }
-/* "Mit KI auswerten" (#1536, modules/editor-kit/ui/ai-picture.tsx): the picture, what
-   the AI should do with it, and its answer to edit before it is inserted. */
+/* "Mit KI auswerten" (#1536, modules/editor-kit/ui/ai-picture.tsx): what the AI
+   should do, the picture, and its answer to edit before it is inserted. */
 .ai-picture-body {
   display: grid;
   gap: var(--space-3);
 }
-.ai-picture-body p {
-  margin: 0;
-}
-.ai-picture-preview {
-  display: block;
-  max-width: 100%;
-  max-height: min(32dvh, 280px);
-  margin-inline: auto;
-  object-fit: contain;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.ai-picture-preview.is-diagram {
-  max-height: min(40dvh, 360px);
-  padding: var(--space-2);
+.ai-picture-body > textarea,
+.ai-picture-field textarea {
+  width: 100%;
+  min-height: 0;
+  resize: vertical;
 }
 .ai-picture-field {
   gap: var(--space-1);
   margin: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
 }
 .ai-picture-field textarea {
-  width: 100%;
-  resize: vertical;
+  color: var(--text);
+  font-size: var(--text-base);
 }
 .ai-picture-field textarea.is-source {
   font-family: var(--font-mono);
   font-size: var(--text-md);
 }
+/* The picture on a quiet surface, never larger than it is. */
+.ai-picture-stage {
+  display: grid;
+  place-items: center;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--hover);
+}
+.ai-picture-stage > img {
+  display: block;
+  max-width: 100%;
+  max-height: min(28dvh, 220px);
+  border-radius: var(--radius-xs);
+  object-fit: contain;
+}
+.ai-picture-stage.is-diagram > img {
+  max-height: min(40dvh, 320px);
+}
 .ai-picture-error {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--signal) 12%, var(--bg));
+  margin: 0;
   font-size: var(--text-md);
 }
 .ai-picture-error > svg {
   flex-shrink: 0;
+  margin-top: 3px;
   color: var(--signal);
 }
 .ai-picture-error > span {
@@ -22761,11 +22770,51 @@ h3 .block-reactions {
 }
 .ai-picture .modal-actions {
   flex-wrap: wrap;
+  align-items: center;
   margin-top: 0;
 }
-/* Phones: the buttons share the rows instead of one dangling. */
+.ai-picture-status {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--secondary);
+  font-size: var(--text-md);
+}
+.ai-picture-status > svg {
+  animation: spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-picture-status > svg {
+    animation-duration: 2.4s;
+  }
+}
+/* Back and copy: quiet, apart from what puts the answer into the content. */
+.ai-picture-tools {
+  display: flex;
+  margin-inline: calc(var(--space-2) * -1) auto;
+}
+.ai-picture-inserts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.ai-picture-tools > .button {
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--secondary);
+}
+@media (hover: hover) {
+  .ai-picture-tools > .button:hover {
+    background-color: var(--hover);
+  }
+}
+/* Phones: the ways to insert share the rows instead of one dangling. */
 @media (max-width: 600px) {
-  .ai-picture-actions > .button {
+  .ai-picture-inserts,
+  .ai-picture-inserts > .button {
     flex: 1 1 auto;
   }
 }

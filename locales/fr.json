@@ -18552,7 +18552,6 @@
   "The picture cannot be read.": "L’image ne peut pas être lue.",
   "The picture could not be read. Upload pictures of other websites first.": "L’image n’a pas pu être lue. Importez d’abord les images d’autres sites web.",
   "The picture could not be uploaded. Try again.": "L’image n’a pas pu être envoyée. Réessayez.",
-  "The picture goes to the configured AI model; it must understand images. Nothing is saved until you insert it.": "L’image est envoyée au modèle d’IA configuré ; il doit comprendre les images. Rien n’est enregistré tant que vous ne l’insérez pas.",
   "The picture is on its way …": "L’image arrive …",
   "The picture is too large for a sticker (at most 5 MB).": "L’image est trop grande pour un autocollant (5 Mo au maximum).",
   "The picture is too large for the AI.": "L’image est trop grande pour l’IA.",

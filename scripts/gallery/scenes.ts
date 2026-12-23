@@ -220,24 +220,22 @@ async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list
   await editor.locator(".flowlet-code").waitFor();
   return editor;
 }
-// "Use AI on this …" of an image (#1536) with an instruction written, as if
-// AI were on.
+// AI for pictures (#1536), as if AI were on: nothing is asked.
+const picturesOn = {
+  enabled: true,
+  features: { images: { ok: true }, handwriting: { ok: true } },
+  provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true },
+  userProviders: false,
+  scope: "all",
+  excludedPages: [],
+  device: null,
+};
+// "Use AI on this …" of an image with an instruction written.
 async function aiPicture(page: Page, ctx: SceneContext) {
-  const { diagramPng } = await import("../../tests/helpers/png");
   const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
   if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
-  const { url } = await upload.json();
-  await withBootstrap(page, ctx, await ctx.fixture({ title: "Workshop", html: `<p>Our sketch:</p><img src="${url}" alt="Sketch"><p>End</p>` }), {
-    ai: {
-      enabled: true,
-      features: { images: { ok: true } },
-      provider: { kind: "ollama", model: "local-model", host: "localhost", source: "instance", local: true },
-      userProviders: false,
-      scope: "all",
-      excludedPages: [],
-      device: null,
-    },
-  });
+  const { url } = z.object({ url: z.string() }).parse(await upload.json());
+  await withBootstrap(page, ctx, await ctx.fixture({ title: "Workshop", html: `<p>Our sketch:</p><img src="${url}" alt="Sketch"><p>End</p>` }), { ai: picturesOn });
   const image = editor(page).locator("img").first();
   await image.waitFor();
   await image.click();
@@ -248,6 +246,29 @@ async function aiPicture(page: Page, ctx: SceneContext) {
   await asked.getByText("Own instruction", { exact: true }).click();
   await asked.getByLabel("What should the AI do with the picture?").fill("Recreate this sketch as a diagram");
   return asked;
+}
+// Handwriting on a sheet, chosen with the lasso: its bar with the AI button.
+async function aiHandwriting(page: Page, ctx: SceneContext) {
+  const sheet = page.locator(".notebook-sheet").first();
+  await withBootstrap(page, ctx, await ctx.fixture({ kind: "notebook", title: "Lecture notes" }), { ai: picturesOn }, () => sheet.waitFor({ timeout: 20_000 }));
+  const tools = page.getByRole("toolbar", { name: "Writing tools" });
+  await loaded(page);
+  const box = await sheet.boundingBox();
+  if (!box) throw new Error("The sheet has no size");
+  const k = box.width / 595;
+  const drag = async (points: [number, number][]) => {
+    const [first, ...rest] = points.map(([x, y]) => [box.x + x * k, box.y + y * k] as const);
+    await page.mouse.move(...first);
+    await page.mouse.down();
+    for (const point of rest) await page.mouse.move(...point, { steps: 3 });
+    await page.mouse.up();
+  };
+  await drag(Array.from({ length: 24 }, (_, i): [number, number] => [150 + i * 8, 200 + Math.sin(i * 1.4) * 14]));
+  await tools.getByRole("radio", { name: "Lasso", exact: true }).click();
+  await drag([[130, 165], [360, 165], [360, 235], [130, 235], [130, 166]]);
+  const ask = page.getByRole("toolbar", { name: "Selection" }).getByRole("button", { name: "Use AI on this" });
+  await ask.waitFor();
+  return ask;
 }
 // Days of today's run: the same ones in every picture.
 async function fixedFlowletDates(page: Page) {
@@ -819,7 +840,7 @@ async function commentsAbove(page: Page, ctx: SceneContext, id: string) {
   // "Seitenkommentare: über dem Text" (#1282).
   await withBootstrap(page, ctx, id, { pageComments: "above" });
 }
-async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: { pageComments?: "above"; commentMargin?: boolean; ai?: JsonValue }) {
+async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: { pageComments?: "above"; commentMargin?: boolean; ai?: JsonValue }, ready = () => documentReady(page)) {
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
@@ -830,7 +851,7 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: {
     await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
   });
   await ctx.open(`#page=${id}`);
-  await documentReady(page);
+  await ready();
   await Promise.all([
     page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
     page.evaluate(() => {
@@ -840,7 +861,7 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: {
   await page.evaluate((hash) => {
     location.hash = hash;
   }, `page=${id}`);
-  await documentReady(page);
+  await ready();
 }
 
 // "/query" + Enter in an empty line of a page of its own: the dialog of a
@@ -3164,7 +3185,7 @@ const editorScenes: Scene[] = [
     id: "ai-picture-answer",
     group: "Documents & editor",
     title: "Use AI on a picture: the diagram to check",
-    covers: ["modules/editor-kit/ui/ai-picture.tsx", "modules/notebooks/ui/ink/ai-convert.tsx", "modules/whiteboards/ui/ai-picture.tsx"],
+    covers: ["modules/editor-kit/ui/ai-picture.tsx"],
     steps: async (page, ctx) => {
       const asked = await aiPicture(page, ctx);
       await page.route("**/api/ai/picture", (route) =>
@@ -3172,6 +3193,46 @@ const editorScenes: Scene[] = [
       );
       await button(asked, "Ask AI").click();
       await asked.getByRole("img", { name: "Preview of the diagram" }).waitFor();
+    },
+  },
+  {
+    id: "ai-picture-notebook",
+    group: "Documents & editor",
+    title: "Use AI on handwriting: the bar of the selection",
+    covers: ["modules/notebooks/ui/ink/ink-selection-bar.tsx"],
+    steps: async (page, ctx) => {
+      await aiHandwriting(page, ctx);
+    },
+  },
+  {
+    id: "ai-picture-notebook-answer",
+    group: "Documents & editor",
+    title: "Use AI on handwriting: the recognised text",
+    covers: ["modules/editor-kit/ui/ai-picture.tsx", "modules/notebooks/ui/ink/ai-convert.tsx"],
+    steps: async (page, ctx) => {
+      const open = await aiHandwriting(page, ctx);
+      await page.route("**/api/ai/handwriting", (route) => route.fulfill({ json: { text: "Photosynthesis:\nlight + water + CO₂" } }));
+      await open.click();
+      const asked = dialog(page, "Use AI on this selection");
+      await button(asked, "Recognise text").click();
+      await asked.getByLabel("Recognised text").waitFor();
+    },
+  },
+  {
+    id: "ai-picture-whiteboard",
+    group: "Whiteboard",
+    title: "Use AI on a selection",
+    covers: ["modules/whiteboards/ui/ai-panel.tsx", "modules/whiteboards/ui/ai-picture.tsx"],
+    steps: async (page, ctx) => {
+      const canvas = page.locator(".wb-canvas").first();
+      await withBootstrap(page, ctx, await ctx.fixture({ kind: "whiteboard", title: "Workshop board" }), { ai: picturesOn }, () => canvas.waitFor({ timeout: 20_000 }));
+      await button(page, "Sticky note").first().click();
+      const box = await canvas.boundingBox();
+      if (!box) throw new Error("The board has no size");
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.keyboard.type("Check the request");
+      await page.keyboard.press("Escape");
+      await button(page, "Use AI on this").scrollIntoViewIfNeeded();
     },
   },
   {

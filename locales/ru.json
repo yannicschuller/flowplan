@@ -18552,7 +18552,6 @@
   "The picture cannot be read.": "Не удаётся прочитать изображение.",
   "The picture could not be read. Upload pictures of other websites first.": "Не удалось прочитать изображение. Изображения с других сайтов сначала нужно загрузить.",
   "The picture could not be uploaded. Try again.": "Не удалось загрузить изображение. Попробуйте ещё раз.",
-  "The picture goes to the configured AI model; it must understand images. Nothing is saved until you insert it.": "Изображение отправляется настроенной модели ИИ; она должна понимать изображения. Сохраняется только то, что вы вставите.",
   "The picture is on its way …": "Изображение скоро появится …",
   "The picture is too large for a sticker (at most 5 MB).": "Изображение слишком большое для стикера (не более 5 МБ).",
   "The picture is too large for the AI.": "Изображение слишком большое для ИИ.",

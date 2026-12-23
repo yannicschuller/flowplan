@@ -18552,7 +18552,6 @@
   "The picture cannot be read.": "无法读取图片。",
   "The picture could not be read. Upload pictures of other websites first.": "无法读取图片。其他网站的图片需要先上传。",
   "The picture could not be uploaded. Try again.": "图片无法上传。请重试。",
-  "The picture goes to the configured AI model; it must understand images. Nothing is saved until you insert it.": "图片将发送给已配置的 AI 模型；该模型必须能够理解图像。在你插入之前不会保存任何内容。",
   "The picture is on its way …": "画面即将显示…",
   "The picture is too large for a sticker (at most 5 MB).": "图片太大，无法作为贴纸（最多 5 MB）。",
   "The picture is too large for the AI.": "图片对 AI 来说太大。",
