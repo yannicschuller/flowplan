@@ -92,7 +92,7 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
         />
 
         {!poll && (
-          <PlanLine icon={<CalendarBlank size={18} />} label={t("Wann", "When")}>
+          <PlanLine icon={<CalendarBlank size={18} />} label={t("Wann", "When||time")}>
             <TimeFields value={time} onChange={(patch) => setTime((x) => ({ ...x, ...patch }))} />
           </PlanLine>
         )}
@@ -136,7 +136,8 @@ export function MeetingDialog({ ctx, meeting, onClose, onSaved }: { ctx: Meeting
           </div>
         </details>
 
-        <div className="modal-actions position-sticky bottom-[calc(var(--modal-edge,0rem)-var(--meeting-pad))] z-2 mx-[calc(-1*var(--meeting-pad))] mt-2 mb-[calc(var(--modal-edge,0rem)-var(--meeting-pad))] border-t border-t-border [background:var(--modal-bg,var(--bg))] px-(--meeting-pad) pt-3 pb-[calc(var(--meeting-pad)-var(--modal-edge,0rem))] at-sheet:bottom-[calc(-1.25rem-var(--safe-bottom,0rem))] at-sheet:ms-[calc(-1.25rem-var(--safe-left,0rem))] at-sheet:me-[calc(-1.25rem-var(--safe-right,0rem))] at-sheet:mt-auto at-sheet:mb-[calc(-1.25rem-var(--safe-bottom,0rem))] at-sheet:ps-[calc(1.25rem+var(--safe-left,0rem))] at-sheet:pe-[calc(1.25rem+var(--safe-right,0rem))] at-sheet:pt-3 at-sheet:pb-[calc(0.875rem+var(--safe-bottom,0rem))]">
+        {/* Reaches down behind the button that hides the keyboard, so nothing scrolls past below it. */}
+        <div className="modal-actions position-sticky bottom-[calc(var(--modal-edge,0rem)-var(--meeting-pad)-var(--modal-fab,0rem))] z-2 mx-[calc(-1*var(--meeting-pad))] mt-2 mb-[calc(var(--modal-edge,0rem)-var(--meeting-pad)-var(--modal-fab,0rem))] border-t border-t-border [background:var(--modal-bg,var(--bg))] px-(--meeting-pad) pt-3 pb-[calc(var(--meeting-pad)-var(--modal-edge,0rem)+var(--modal-fab,0rem))] at-sheet:bottom-[calc(-1.25rem-var(--safe-bottom,0rem)-var(--modal-fab,0rem))] at-sheet:ms-[calc(-1.25rem-var(--safe-left,0rem))] at-sheet:me-[calc(-1.25rem-var(--safe-right,0rem))] at-sheet:mt-auto at-sheet:mb-[calc(-1.25rem-var(--safe-bottom,0rem)-var(--modal-fab,0rem))] at-sheet:ps-[calc(1.25rem+var(--safe-left,0rem))] at-sheet:pe-[calc(1.25rem+var(--safe-right,0rem))] at-sheet:pt-3 at-sheet:pb-[calc(0.875rem+var(--safe-bottom,0rem)+var(--modal-fab,0rem))]">
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>

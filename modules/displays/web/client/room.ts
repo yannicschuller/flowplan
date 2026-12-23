@@ -71,7 +71,7 @@ export function roomView(state: State, mode: RoomMode, now: number, press: Press
       ...next.slice(0, share ? (room.guestQr.length ? 2 : 3) : door ? 3 : 6).map((b) => h("div", "entry", h("div", "when", `${time(b.start)} – ${time(b.end)}`), h("div", "title", heading(b)), !b.private && b.organizer && h("div", "organizer", b.organizer))),
       share && h("div", "guest-codes", h("div", "code-card", qrCode(share.url)), h("div", "share-how", h("div", "title", say("shareTitle")), h("div", "text", say("shareHow", shareAddress(share))), h("div", "share-code", shareCode(share)))),
       // At the door nobody needs the guests' Wi-Fi yet.
-      !door && room.guestQr.length > 0 && h("div", "guest-codes", ...room.guestQr.slice(0, share ? 1 : 2).map((item) => qrCard(item))),
+      !door && room.guestQr.length > 0 && h("div", `guest-codes${share ? " beside" : ""}`, ...room.guestQr.slice(0, share ? 1 : 2).map((item) => qrCard(item))),
     ),
   );
   return written ? { el, layout: written.layout, page: written.page } : { el };

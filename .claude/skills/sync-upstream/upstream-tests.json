@@ -4706,7 +4706,7 @@
     },
     "tests/browser/room-calendars.spec.ts": {
       "upstream": "a53288b0ccb6db17d7a0d3a2daffddcb8f0f85d2",
-      "fork": "87d1bc08de7e4bef53d9a300e76a6e73e464d9db"
+      "fork": "698e7b9eba45153c5f2324de39633859743081a0"
     },
     "tests/browser/rooms.spec.ts": {
       "upstream": "dba646ce6e16a3396f4d321807fc0900b73f79f2",
@@ -6286,7 +6286,7 @@
     },
     "tests/display-render.test.ts": {
       "upstream": "63a4556983ad0f2b3f9a1e9b791d505dc7337809",
-      "fork": "05d6ccddf99a7ac57547a77d7745f11425364f66"
+      "fork": "f5b694110e9469cbc74077aff4d93adcd48b426a"
     },
     "tests/display-web.test.ts": {
       "upstream": "5586a505dccf48beec3c9c72c7b54aeb71c337b0",
@@ -6634,7 +6634,7 @@
     },
     "tests/flowlet-snapshots.test.ts": {
       "upstream": "548285b874ff31f61c89046fc5dfd8c68eeb5dd2",
-      "fork": "9cd4e8d00e11684bfc1f63af19df0f9c37caa88c"
+      "fork": "382a1d68bd6e0bafdf058c6fe915b6fb43e6e705"
     },
     "tests/flowlet-surfaces.test.ts": {
       "upstream": "b21ab03ec95d9d474330b4783f1afef68ef31e05",

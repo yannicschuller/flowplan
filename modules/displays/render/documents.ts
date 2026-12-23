@@ -337,7 +337,7 @@ class Converter {
       case "mermaidBlock":
         return this.unsupported(out, t("Diagramm", "Diagram"));
       case "functionPlot":
-        return this.unsupported(out, t("Funktionsgraph (nur in Flowplan)", "Function plot (only in Flowplan)"));
+        return this.unsupported(out, t("Funktionsgraph (nur in K-Note)", "Function plot (only in K-Note)"));
       case "metricBlock": {
         const spans = this.state.sources-- > 0 ? await metricText(this.reader, String(a.metric || "")) : null;
         if (spans) this.push(out, { type: "paragraph", spans });

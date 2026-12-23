@@ -437,7 +437,7 @@ function PhoneCode({ id, onClose }: { id: string; onClose: () => void }) {
   const side = modules.length + 2 * QR_QUIET_ZONE;
   return (
     <Modal open onClose={onClose} title={t("Mit dem Handy steuern", "Control with a phone")} className="present-remote-code">
-      <p>{t("Scanne den Code mit dem Handy, auf dem du in Flowplan angemeldet bist. Weiter, Zurück, Zeiger und Zoom gehen dann von dort.", "Scan the code with the phone you are signed in to Flowplan on. Next, back, pointer and zoom then work from there.")}</p>
+      <p>{t("Scanne den Code mit dem Handy, auf dem du in K-Note angemeldet bist. Weiter, Zurück, Zeiger und Zoom gehen dann von dort.", "Scan the code with the phone you are signed in to K-Note on. Next, back, pointer and zoom then work from there.")}</p>
       <svg role="img" aria-label={t("QR-Code der Fernbedienung", "QR code of the remote")} viewBox={`${-QR_QUIET_ZONE} ${-QR_QUIET_ZONE} ${side} ${side}`} shapeRendering="crispEdges">
         <rect x={-QR_QUIET_ZONE} y={-QR_QUIET_ZONE} width={side} height={side} fill="#fff" />
         <path d={qrPath(modules)} fill="#000" />

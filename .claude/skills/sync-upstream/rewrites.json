@@ -96663,7 +96663,7 @@
       "to": [
         "tests/display-render.test.ts"
       ],
-      "note": "Typed helpers for the fork's strict lint; the date chip expects the fork's format."
+      "note": "Typed helpers for the fork's strict lint; the date chip expects the fork's format. The function plot reads \"(only in K-Note)\"."
     },
     {
       "from": "tests/display-web.test.ts",
@@ -97639,7 +97639,7 @@
       "to": [
         "tests/flowlet-snapshots.test.ts"
       ],
-      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries. German texts are asked for by locale because the fork's default language is Japanese; the frame rule is called by its name (flowletPermissionError) with a schema-valid message."
+      "note": "Typed helpers (created-result, rejection, tcp-address, token-result) and zod schemas instead of casts, any and open dictionaries. German texts are asked for by locale because the fork's default language is Japanese; the frame rule is called by its name (flowletPermissionError) with a schema-valid message. The placeholder reads \"Only in K-Note\"."
     },
     {
       "from": "tests/flowlet-surfaces.test.ts",
@@ -98119,7 +98119,7 @@
       "to": [
         "tests/browser/room-calendars.spec.ts"
       ],
-      "note": "No raised test timeout (no-flake-masking); typed command bodies."
+      "note": "No raised test timeout (no-flake-masking); typed command bodies. The switch reads \"Buchungen aus K-Note dort eintragen\"."
     },
     {
       "from": "tests/browser/rooms.spec.ts",
@@ -98417,6 +98417,71 @@
         "tests/browser/display-web-server.spec.ts"
       ],
       "note": "Lint: rows and answers are read with zod instead of type assertions."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "openMeetings",
+        "onDisplay",
+        "pages",
+        "databaseScenes"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "Sync ee1381b1: the scenes meet K-Note's screens: the meetings page through its address, the call's people by data-person, the view menu's items, .gallery-group, and \"Show on a display\" through the page menu (PresentHost only takes its own event class)."
+    },
+    {
+      "from": "modules/displays/web/client/display.css",
+      "selectors": [
+        ".caption",
+        ".share-code"
+      ],
+      "to": [
+        "modules/displays/web/client/display.css"
+      ],
+      "note": "The call's caption is scoped to the call (.call-stage > .caption): upstream's bare .caption also laid a number tile's target as a dark bar over the dashboard. The share code is 3u instead of --text-xl, so its end is not cut off in macOS' system font. The guests' Wi-Fi under it has its text beside the picture (.beside, room.ts), so it is not cut off at the bottom."
+    },
+    {
+      "from": "modules/displays/web/client/room.ts",
+      "names": [
+        "roomView"
+      ],
+      "to": [
+        "modules/displays/web/client/room.ts"
+      ],
+      "note": "With a code to share a screen, the guests' codes get the class beside (display.css)."
+    },
+    {
+      "from": "modules/scheduling/ui/meeting-dialog.tsx",
+      "names": [
+        "MeetingDialog"
+      ],
+      "to": [
+        "modules/scheduling/ui/meeting-dialog.tsx"
+      ],
+      "note": "The sticky footer also covers the strip of the button that hides the keyboard (--modal-fab, app/globals.css); the label is \"When||time\" (Japanese 日時, not the condition 条件)."
+    },
+    {
+      "from": "app/globals.css",
+      "selectors": [
+        "html.hide-keyboard-fab-shown .modal"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "The strip for the button that hides the keyboard is the variable --modal-fab, read by the meeting dialog's footer."
+    },
+    {
+      "from": "app/flowlets.css",
+      "selectors": [
+        ".flowlet-caption",
+        ".flowlet-bind-button"
+      ],
+      "to": [
+        "app/flowlets.css"
+      ],
+      "note": "A Flowlet's caption wraps, its buttons stay on one line and sit at the end: five of them were squeezed on phones."
     }
   ]
 }

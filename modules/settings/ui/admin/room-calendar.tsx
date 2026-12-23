@@ -30,7 +30,7 @@ const errorText = (t: T, error: NonNullable<AdminRoomCalendar["error"]>) =>
     address: t("Die Adresse ist nicht mehr erlaubt, zum Beispiel weil sie in ein internes Netz führt.", "The address is no longer allowed, for example because it leads into an internal network."),
     gone: t("Den Kalender gibt es dort nicht mehr.", "The calendar no longer exists there."),
     forbidden: t("Der Server erlaubt den Zugriff nicht mehr.", "The server no longer allows access."),
-    write: t("Flowplan darf in diesen Kalender nicht schreiben. Neue Buchungen fehlen dort.", "Flowplan may not write to this calendar. New bookings are missing there."),
+    write: t("K-Note darf in diesen Kalender nicht schreiben. Neue Buchungen fehlen dort.", "K-Note may not write to this calendar. New bookings are missing there."),
   })[error];
 // "Externer Kalender: Räume (cloud.example.org), gelesen 22. Dez., 14:05"
 export function calendarLine(t: T, c: AdminRoomCalendar) {
@@ -90,7 +90,7 @@ const WritesToggle = ({ checked, onChange, disabled }: { checked: boolean; onCha
   const t = useT();
   return (
     <SettingsToggle
-      label={t("Buchungen aus Flowplan dort eintragen", "Enter Flowplan's bookings there")}
+      label={t("Buchungen aus K-Note dort eintragen", "Enter K-Note's bookings there")}
       hint={t("Mit Titel nur, wenn die Buchung ihn im Raum zeigen darf, sonst als „Belegt“.", "With their title only when the booking may show it in the room, otherwise as “Busy”.")}
       checked={checked}
       disabled={disabled}
@@ -133,7 +133,7 @@ function Connected({ room, calendar, onChange, onAgain, onClose }: { room: Admin
                 if (
                   await confirmDanger(
                     calendar.writes
-                      ? t("Die Zeiten von dort halten den Raum nicht mehr. Die Buchungen, die Flowplan dort eingetragen hat, werden dort gelöscht.", "Its times no longer hold the room. The bookings Flowplan entered there are deleted there.")
+                      ? t("Die Zeiten von dort halten den Raum nicht mehr. Die Buchungen, die K-Note dort eingetragen hat, werden dort gelöscht.", "Its times no longer hold the room. The bookings K-Note entered there are deleted there.")
                       : t("Die Zeiten von dort halten den Raum nicht mehr.", "Its times no longer hold the room."),
                     t("Kalender trennen", "Disconnect calendar"),
                   )
@@ -151,7 +151,7 @@ function Connected({ room, calendar, onChange, onAgain, onClose }: { room: Admin
       {calendar.conflicts.length > 0 && (
         <SettingsGroup title={t("Doppelt vergeben", "Given out twice")} labelled>
           <SettingsBlock>
-            <small>{t("Der externe Kalender hat Vorrang. Wer in Flowplan gebucht hat, wurde benachrichtigt.", "The external calendar comes first. Whoever booked in Flowplan has been told.")}</small>
+            <small>{t("Der externe Kalender hat Vorrang. Wer in K-Note gebucht hat, wurde benachrichtigt.", "The external calendar comes first. Whoever booked in K-Note has been told.")}</small>
             <ul className="room-conflicts">
               {calendar.conflicts.slice(0, 20).map((c) => (
                 <li key={`${c.start}-${c.organizer}`}>
@@ -212,8 +212,8 @@ function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => 
         <SettingsBlock>
           <small>
             {t(
-              "Der Raum gilt als belegt, wenn er dort vergeben ist. Bei Überschneidungen hat der externe Kalender Vorrang; wer in Flowplan gebucht hat, bekommt eine Nachricht.",
-              "The room counts as taken whenever it is given out there. Where both overlap, the external calendar comes first; whoever booked in Flowplan gets a notification.",
+              "Der Raum gilt als belegt, wenn er dort vergeben ist. Bei Überschneidungen hat der externe Kalender Vorrang; wer in K-Note gebucht hat, bekommt eine Nachricht.",
+              "The room counts as taken whenever it is given out there. Where both overlap, the external calendar comes first; whoever booked in K-Note gets a notification.",
             )}
           </small>
         </SettingsBlock>
@@ -234,7 +234,7 @@ function Connect({ room, onCancel, onDone }: { room: AdminRoom; onCancel: () => 
         </SettingsRow>
         <SettingsRow
           label={kind === "ics" ? t("iCal-Link", "iCal link") : t("Server-Adresse", "Server address")}
-          hint={kind === "ics" ? t("Nur lesen: Buchungen aus Flowplan sieht dort niemand.", "Read only: nobody there sees Flowplan's bookings.") : t("Zum Beispiel cloud.example.org bei Nextcloud.", "For example cloud.example.org for Nextcloud.")}
+          hint={kind === "ics" ? t("Nur lesen: Buchungen aus K-Note sieht dort niemand.", "Read only: nobody there sees K-Note's bookings.") : t("Zum Beispiel cloud.example.org bei Nextcloud.", "For example cloud.example.org for Nextcloud.")}
           htmlFor="room-calendar-url"
           wide
         >

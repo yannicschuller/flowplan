@@ -1083,18 +1083,15 @@ async function routeRooms(page: Page) {
   );
 }
 
-// The meetings page through the sidebar (or, on a phone, its address).
+// The meetings page through its address.
 async function openMeetings(page: Page, ctx: SceneContext) {
   await ctx.open("#home");
-  const link = page.locator("aside.sidebar").getByRole("button", { name: "Meetings", exact: true });
-  if (!ctx.phone) await link.click();
   // The address once the app has settled (set earlier, the start page may win).
-  else
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await page.evaluate(() => (location.hash = "#meetings"));
-      if (await page.locator(".meetings-screen").waitFor({ timeout: 4000 }).then(() => true, () => false)) break;
-      await page.evaluate(() => (location.hash = "#home"));
-    }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await page.evaluate(() => (location.hash = "#meetings"));
+    if (await page.locator(".meetings-screen").waitFor({ timeout: 4000 }).then(() => true, () => false)) break;
+    await page.evaluate(() => (location.hash = "#home"));
+  }
   await page.locator(".meetings-screen").waitFor();
   await ctx.settle();
 }
@@ -1654,7 +1651,7 @@ const pages: Scene[] = [
       await routeSend(page, sendList(), [there("bille", "Bille", "room"), there("living", "Anna Berg · Living room", "display")]);
       await openSentCall(page, ctx);
       await page.locator(".side-panel-call").getByRole("tab", { name: /^(People|Personen)/ }).click();
-      await page.locator(".call-roster").getByText("Living room").waitFor();
+      await page.locator(".side-panel-call [data-person]").getByText("Living room").waitFor();
     },
   },
   // An incoming call (modules/calls/ui/call-host.tsx): the card at the
@@ -3744,7 +3741,7 @@ const databaseScenes: Scene[] = [
         groupSettings: { hideEmpty: true, sort: "manual", collapsed: ['"Documents"'] },
       });
       await ctx.open(`#page=${db}`);
-      await page.locator(".database-gallery-group .record-card").first().waitFor({ timeout: 20_000 });
+      await page.locator(".gallery-group .record-card").first().waitFor({ timeout: 20_000 });
       await loaded(page);
       await ctx.settle();
     },
@@ -4239,7 +4236,7 @@ const databaseScenes: Scene[] = [
       // install it in this workspace too, in no fixed order.
       await exampleFlowlet(ctx);
       await button(page, "Add view").click();
-      await page.locator(".view-type-card").filter({ hasText: "Flowlet" }).waitFor();
+      await page.getByRole("menuitem", { name: "Flowlet" }).or(page.locator(".view-type-card").filter({ hasText: "Flowlet" })).first().waitFor();
     },
   },
   {
@@ -7335,7 +7332,13 @@ async function onDisplay(page: Page, ctx: SceneContext) {
   });
   const pageId = await ctx.fixture({ title: "Quarterly review", html: PRESENTED });
   await ctx.open(`#page=${pageId}`);
-  await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:show-on-display", { detail: { pageId: id } })), pageId);
+  // In the page menu's "More", which a phone's sheet shows unfolded.
+  await button(page, "Page actions").first().click();
+  const entry = page.getByRole("menuitem", { name: "Show on a display …" });
+  const more = page.getByRole("menuitem", { name: "More", exact: true });
+  await entry.or(more).first().waitFor();
+  if (!(await entry.isVisible())) await more.click();
+  await entry.click();
   await page.getByRole("dialog").getByText(display.name).first().waitFor();
   return display;
 }

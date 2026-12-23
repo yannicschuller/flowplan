@@ -84,7 +84,7 @@ export default function DisplaysSection() {
           <DisplayList view={view} onOpen={setOpen} />
         ) : (
           <EmptyState icon={<Monitor size={18} />} title={t("Noch kein Display", "No display yet")}>
-            {t("Öffne Flowplan auf dem Fernseher und gib den Code, den er zeigt, oben ein.", "Open Flowplan on the TV and enter the code it shows above.")}
+            {t("Öffne K-Note auf dem Fernseher und gib den Code, den er zeigt, oben ein.", "Open K-Note on the TV and enter the code it shows above.")}
           </EmptyState>
         )}
       </SettingGroup>

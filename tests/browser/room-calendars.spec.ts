@@ -68,7 +68,7 @@ test("connect a room to a CalDAV calendar, book it, see who comes first", async 
     await dialog.getByRole("button", { name: "Kalender suchen" }).click();
     const calendars = dialog.getByRole("combobox", { name: "Kalender des Raums" });
     await expect(calendars.locator("option")).toHaveText(["Arbeit", "Geteilt (nur lesen) (nur lesen)"]);
-    await expect(dialog.getByLabel("Buchungen aus Flowplan dort eintragen")).toBeChecked();
+    await expect(dialog.getByLabel("Buchungen aus K-Note dort eintragen")).toBeChecked();
     await shot("connect");
     await dialog.getByRole("button", { name: "Verbinden", exact: true }).click();
     await expect(dialog.getByRole("button", { name: "Trennen" })).toBeVisible({ timeout: 15_000 });

@@ -313,7 +313,7 @@ function Activity({ data }: { data: MySecurity }) {
         rowKey={(e) => String(e.id)}
         empty={<EmptyState icon={<Info size={20} />} title={t("Noch nichts aufgezeichnet.", "Nothing recorded yet.")} />}
         columns={[
-          { key: "at", header: t("Wann", "When"), render: (e) => <span title={dateTime(e.at)}>{ago(e.at, t)}</span> },
+          { key: "at", header: t("Wann", "When||time"), render: (e) => <span title={dateTime(e.at)}>{ago(e.at, t)}</span> },
           {
             key: "kind",
             header: t("Was", "What"),

@@ -326,8 +326,8 @@ const exact = {
   "Diesen Raum gibt es nicht (mehr).": "This room does not exist (any more).",
   // External calendars of rooms (modules/rooms/external.ts).
   "Dieser Raum hat keinen externen Kalender.": "This room has no external calendar.",
-  "In diesen Kalender darf Flowplan nicht schreiben. Wähle einen anderen oder schalte das Schreiben aus.": "Flowplan may not write to this calendar. Choose another one or switch writing off.",
-  "In diesen Kalender darf Flowplan nicht schreiben.": "Flowplan may not write to this calendar.",
+  "In diesen Kalender darf K-Note nicht schreiben. Wähle einen anderen oder schalte das Schreiben aus.": "K-Note may not write to this calendar. Choose another one or switch writing off.",
+  "In diesen Kalender darf K-Note nicht schreiben.": "K-Note may not write to this calendar.",
   "Dieses Konto hat keine Kalender.": "This account has no calendars.",
   "Mit einem Demokonto lassen sich keine Kalender verbinden.": "A demo account can't connect calendars.",
   "Der CalDAV-Server hat Benutzername oder App-Passwort abgelehnt.": "The CalDAV server refused the username or app password.",

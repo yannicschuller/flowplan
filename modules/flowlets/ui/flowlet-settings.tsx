@@ -262,7 +262,7 @@ export function FlowletSettings({ workspaceId, owner, marketplace, onError }: { 
             {flowlet.marketplace && (
               <SettingRow
                 label={t("Herkunft", "Source")}
-                description={t("Neue Versionen stehen auf der Seite im Marketplace; „In Flowplan öffnen“ holt sie hierher. Flowplan fragt dort nicht selbst nach.", "New versions are on its page in the Marketplace; “Open in Flowplan” brings them here. Flowplan never asks there by itself.")}
+                description={t("Neue Versionen stehen auf der Seite im Marketplace; „In Flowplan öffnen“ holt sie hierher. K-Note fragt dort nicht selbst nach.", "New versions are on its page in the Marketplace; “Open in Flowplan” brings them here. K-Note never asks there by itself.")}
               >
                 <span className="flowlet-source">
                   <span className="ws-value max-w-[44ch] text-secondary-text [font-size:var(--text-md)]">{flowlet.publisher ? t(`Marketplace, von ${flowlet.publisher}`, `Marketplace, by ${flowlet.publisher}`) : t("Die aktive Version wurde hier hochgeladen", "The active version was uploaded here")}</span>

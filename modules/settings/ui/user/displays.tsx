@@ -60,8 +60,8 @@ function Displays() {
         description={
           <>
             {t(
-              "Zeig Dashboards, Kalender und Dokumente auf deinem Fernseher, Apple TV oder Tablet. Öffne dort Flowplan und gib den Code ein, den es zeigt.",
-              "Show dashboards, calendars and documents on your TV, Apple TV or tablet. Open Flowplan there and enter the code it shows.",
+              "Zeig Dashboards, Kalender und Dokumente auf deinem Fernseher, Apple TV oder Tablet. Öffne dort K-Note und gib den Code ein, den es zeigt.",
+              "Show dashboards, calendars and documents on your TV, Apple TV or tablet. Open K-Note there and enter the code it shows.",
             )}
             {boot.user.isAdmin && (
               <>

@@ -28889,7 +28889,8 @@ tr:hover .row-open-mark,
 /* A dialog leaves a strip at its end for the button above (design review): otherwise it covered the dialog's main button at the bottom
    right ("Erfassen", "Speichern", …). */
 html.hide-keyboard-fab-shown .modal {
-  --modal-pad-bottom: calc(var(--modal-pad) - var(--modal-edge) + 56px);
+  --modal-fab: 56px;
+  --modal-pad-bottom: calc(var(--modal-pad) - var(--modal-edge) + var(--modal-fab));
 }
 .hide-keyboard-fab {
   display: none;

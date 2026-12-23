@@ -52,7 +52,7 @@ export const forgetSnapshots = (pageId: string, rowId?: string) => {
   cache.delete(keyOf(pageId, rowId));
 };
 
-export const snapshotWords = () => ({ only: tr("Nur in Flowplan", "Only in Flowplan"), taken: (day: string) => tr(`Standbild vom ${day}`, `Still picture from ${day}`) });
+export const snapshotWords = () => ({ only: tr("Nur in K-Note", "Only in K-Note"), taken: (day: string) => tr(`Standbild vom ${day}`, `Still picture from ${day}`) });
 export const figureOf = (name: string, snapshot: FlowletSnapshot | null, at = Date.now()) =>
   snapshotFigure({ name, snapshot, day: new Date(at).toISOString().slice(0, 10), words: snapshotWords() });
 

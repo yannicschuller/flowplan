@@ -168,7 +168,7 @@ export function MeetingWizard({
 
   const steps: StepDialogStep[] = [
     { id: "what", label: t("Was", "What"), canContinue: !!draft.title.trim(), content: <WhatStep draft={draft} change={change} field={titleField} missing={missing} busy={busy} /> },
-    { id: "when", label: t("Wann", "When"), content: <WhenStep ctx={ctx} draft={draft} change={change} missing={missing} /> },
+    { id: "when", label: t("Wann", "When||time"), content: <WhenStep ctx={ctx} draft={draft} change={change} missing={missing} /> },
     { id: "who", label: t("Wer", "Who"), skippable: true, content: <WhoStep ctx={ctx} draft={draft} change={change} /> },
     { id: "extras", label: t("Extras", "Extras"), skippable: true, content: <ExtrasStep ctx={ctx} draft={draft} change={change} /> },
     { id: "summary", label: t("Übersicht", "Summary"), content: <Summary ctx={ctx} draft={draft} calendar={!!calendar} full /> },
@@ -444,7 +444,7 @@ function Summary({ ctx, draft, calendar, full = false }: { ctx: MeetingDialogCon
   const invited = draft.members.length + (ctx.mail ? draft.emails.length : 0);
   const space = ctx.spaces.find((s) => s.id === draft.spaceId)?.name;
   const rows: { key: string; icon: ReactNode; label: string; value: string }[] = [
-    { key: "when", icon: poll ? <Hourglass size={15} /> : <CalendarBlank size={15} />, label: t("Wann", "When"), value: `${when}${poll ? "" : ` (${draft.zone})`}` },
+    { key: "when", icon: poll ? <Hourglass size={15} /> : <CalendarBlank size={15} />, label: t("Wann", "When||time"), value: `${when}${poll ? "" : ` (${draft.zone})`}` },
     ...(poll ? [] : [{ key: "repeat", icon: <ArrowsClockwise size={15} />, label: t("Wiederholen", "Repeat"), value: repeatText(t, meetingRule(draft)) }]),
     ...(draft.room && !poll ? [{ key: "room", icon: <MapPin size={15} />, label: t("Raum", "Room"), value: draft.room.name }] : []),
     { key: "who", icon: <UsersThree size={15} />, label: t("Eingeladen", "Invited"), value: invited ? t(`${invited} Personen und du`, `${invited} people and you`) : t("Nur du – einladen kannst du auch später", "Only you – you can invite people later too") },

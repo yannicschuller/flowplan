@@ -568,6 +568,25 @@ button:focus {
   margin-right: var(--space-3);
   font-size: var(--text-s);
 }
+/* Under the code to share a screen there is only room beside the picture. */
+html:not(.portrait) .beside .code-card {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: calc(var(--u) * 11);
+  margin-right: 0;
+  padding-left: calc(var(--u) * 11 + var(--space-3));
+  text-align: left;
+}
+html:not(.portrait) .beside .qr {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--u) * 11);
+}
+html:not(.portrait) .beside .title {
+  margin-top: 0;
+}
 /* Beside a door: read in passing, from a few steps away. */
 .door .now {
   flex: 2.4 1 0;
@@ -1566,8 +1585,9 @@ td {
   font-size: var(--text-s);
   overflow-wrap: break-word;
 }
+/* The code fits its column in wide system fonts too (macOS, Apple TV). */
 .share-code {
-  font-size: var(--text-xl);
+  font-size: calc(var(--u) * 3);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
@@ -1712,7 +1732,8 @@ td {
   background: var(--busy);
   content: "";
 }
-.caption {
+/* What is said in a call; a number tile has a caption of its own. */
+.call-stage > .caption {
   position: absolute;
   bottom: var(--space-2);
   left: 10%;

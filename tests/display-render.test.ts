@@ -403,7 +403,7 @@ test("every node type of the document schema has a form or a name", async () => 
   assert.deepEqual(images.map((b) => [b.width, b.height]).slice(0, 1), [[600, 800]], "cropped");
   assert.equal(images[0].alt, "Photo");
   assert.equal(images.length, 3, "photo, flow diagram, draw.io");
-  for (const name of ["Image: Remote", "Whiteboard: Plan", "Diagram", "Function plot (only in Flowplan)", "Query", "Sub-pages", "Recently changed", "Video", "Email", "Button: Go", "Extension: Poll", "Transcript"]) label(name);
+  for (const name of ["Image: Remote", "Whiteboard: Plan", "Diagram", "Function plot (only in K-Note)", "Query", "Sub-pages", "Recently changed", "Video", "Email", "Button: Go", "Extension: Poll", "Transcript"]) label(name);
   assert.ok(blocks.some((b) => b.type === "code" && b.text === "E = mc^2" && b.language === "latex"));
   assert.match(text, /Open deals: /);
   assert.match(text, /Be kind\./);

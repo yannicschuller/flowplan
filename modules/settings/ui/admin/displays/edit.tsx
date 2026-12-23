@@ -391,7 +391,7 @@ function TimesTab({ value, zone, onChange }: { value: Content; zone: string; onC
       <SettingsGroup title={t("Eingeschaltet", "Switched on")}>
         <SettingsToggle
           label={t("Immer an", "Always on")}
-          hint={t("Sonst wird der Bildschirm außerhalb der Zeiten schwarz. Den Fernseher selbst schaltet Flowplan nicht aus.", "Otherwise the screen goes black outside these times. Flowplan doesn't switch the TV itself off.")}
+          hint={t("Sonst wird der Bildschirm außerhalb der Zeiten schwarz. Den Fernseher selbst schaltet K-Note nicht aus.", "Otherwise the screen goes black outside these times. K-Note doesn't switch the TV itself off.")}
           checked={!power.length}
           onChange={(always) => setPower(always ? [] : [window])}
         />

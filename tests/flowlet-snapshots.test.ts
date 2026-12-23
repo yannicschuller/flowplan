@@ -142,7 +142,7 @@ test("the figure escapes every text", () => {
       { type: "image", src: PNG, alt: evil },
     ],
   });
-  const words = { only: "Only in Flowplan", taken: (d: string) => d };
+  const words = { only: "Only in K-Note", taken: (d: string) => d };
   for (const html of [
     tree.snapshotFigure({ name: evil, snapshot, day: "2026-01-01", words }),
     tree.snapshotFigure({ name: evil, snapshot: null, day: "", words }),
@@ -244,9 +244,9 @@ test("published: the still picture, never state, bindings or text; a placeholder
   await command(owner, { action: "page.publish", pageId: doc, enabled: true });
   const before = await published(doc);
   clean(before.html);
-  assert.match(before.html, /flowlet-snapshot is-empty.*Task list.*Nur in Flowplan/);
+  assert.match(before.html, /flowlet-snapshot is-empty.*Task list.*Nur in K-Note/);
   // In the reader's language.
-  assert.match((await published(doc, "en")).html, /Only in Flowplan/);
+  assert.match((await published(doc, "en")).html, /Only in K-Note/);
   await save(editor);
   const after = await published(doc);
   clean(after.html);
@@ -319,10 +319,10 @@ test("exports: Word, Markdown and its ZIP show the picture, escaped", async () =
   // In the ZIP the picture's image is a file next to the text.
   const zip = await readExportZip(z.instanceof(Buffer).parse((await exportMarkdown(editor, { pageId: doc, format: "zip", includeSubpages: false, queryResults: true })).bytes));
   assert.ok([...zip.keys()].some((name) => /assets\/flowlet-[0-9a-f]{8}\.png$/.test(name)), [...zip.keys()].join());
-  // Without one: the name, "only in Flowplan" and the member's own search text.
+  // Without one: the name, "only in K-Note" and the member's own search text.
   await save(editor, { snapshot: null });
   const bare = String((await withContentLocale("de", async () => await exportMarkdown(editor, { pageId: doc, format: "markdown", includeSubpages: false, queryResults: true }))).bytes);
-  assert.match(bare, /Task list \(Nur in Flowplan\)/);
+  assert.match(bare, /Task list \(Nur in K-Note\)/);
   assert.match(bare, /TEXT-SECRET/);
   await save(editor);
 });

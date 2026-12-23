@@ -11,7 +11,7 @@ export function displayTexts(locale: Locale) {
     tag: localeTag(locale),
     // Pairing
     pairTitle: t("Dieses Display verbinden", "Connect this display"),
-    pairHow: t("Scanne den QR-Code oder gib diesen Code in Flowplan ein: Einstellungen → Offline & Geräte. Displays für Räume koppelt die Verwaltung unter Instanz → Displays.", "Scan the QR code or enter this code in Flowplan: Settings → Offline & devices. Administrators pair displays for rooms under Instance → Displays."),
+    pairHow: t("Scanne den QR-Code oder gib diesen Code in K-Note ein: Einstellungen → Offline & Geräte. Displays für Räume koppelt die Verwaltung unter Instanz → Displays.", "Scan the QR code or enter this code in K-Note: Settings → Offline & devices. Administrators pair displays for rooms under Instance → Displays."),
     pairWaiting: t("Wartet auf die Verbindung …", "Waiting for the connection …"),
     pairOff: t("Displays sind auf dieser Instanz ausgeschaltet. Ein Administrator kann sie unter Einstellungen → Instanz → Displays einschalten.", "Displays are switched off on this instance. An administrator can switch them on under Settings → Instance → Displays."),
     pairDeclined: t("Die Verbindung wurde abgelehnt.", "The connection was declined."),

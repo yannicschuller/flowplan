@@ -265,7 +265,7 @@ function EntryForm({ pageId, rowId, kind, entry, t, onDone }: { pageId: string; 
       }}
     >
       <label className="history-form-when">
-        {t("Wann", "When")}
+        {t("Wann", "When||time")}
         <input type="datetime-local" value={when} required onChange={(e) => setWhen(e.target.value)} />
       </label>
       <label className="history-form-text">

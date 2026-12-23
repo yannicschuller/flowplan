@@ -223,7 +223,7 @@ async function wording(booking: BookingRow): Promise<{ title: string; note: stri
   }
   const t = translate(lang);
   const shown = await shownDetails(booking, lang);
-  return { title: shown ? [shown.title, shown.organizer].filter(Boolean).join(" · ") : t("Belegt", "Busy"), note: t("Gebucht in Flowplan. Änderungen bitte dort.", "Booked in Flowplan. Please change it there.") };
+  return { title: shown ? [shown.title, shown.organizer].filter(Boolean).join(" · ") : t("Belegt", "Busy"), note: t("Gebucht in K-Note. Änderungen bitte dort.", "Booked in K-Note. Please change it there.") };
 }
 // An event lasts a minute at least (a booking ended right after it began).
 const lastMinute = (start: number, end: number) => Math.max(end, start + MINUTE);
@@ -427,7 +427,7 @@ const TEXTS = {
   limit: "Zu viele Anfragen in kurzer Zeit. Bitte später erneut versuchen.",
   address: "Ungültige Adresse.",
   none: "Dieser Raum hat keinen externen Kalender.",
-  readOnly: "In diesen Kalender darf Flowplan nicht schreiben. Wähle einen anderen oder schalte das Schreiben aus.",
+  readOnly: "In diesen Kalender darf K-Note nicht schreiben. Wähle einen anderen oder schalte das Schreiben aus.",
   calendar: "Unbekannter Kalender.",
   empty: "Dieses Konto hat keine Kalender.",
   demo: "Mit einem Demokonto lassen sich keine Kalender verbinden.",
@@ -440,7 +440,7 @@ const ERRORS = {
   address: "Diese Adresse ist nicht erlaubt.",
   gone: "Unter dieser Adresse gibt es keinen Kalender.",
   forbidden: "Der Kalenderserver erlaubt den Zugriff nicht.",
-  write: "In diesen Kalender darf Flowplan nicht schreiben.",
+  write: "In diesen Kalender darf K-Note nicht schreiben.",
 } satisfies Record<CalendarError, string>;
 const fail = (status: number, message: string): never => {
   throw new HttpError(status, message);

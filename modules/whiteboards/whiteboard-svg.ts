@@ -225,7 +225,7 @@ function renderItem(item: WhiteboardItem, items: Map<string, WhiteboardItem>, ct
             html(
               item.w,
               item.h,
-              `<div class="wb-card-body" style="align-items:center;text-align:center;padding:12px;box-sizing:border-box"><strong>${text(boardFlowletLabel(item))}</strong><small>${text(ctx.label("Nur in Flowplan", "Only in Flowplan"))}</small></div>`,
+              `<div class="wb-card-body" style="align-items:center;text-align:center;padding:12px;box-sizing:border-box"><strong>${text(boardFlowletLabel(item))}</strong><small>${text(ctx.label("Nur in K-Note", "Only in K-Note"))}</small></div>`,
             ),
         );
       if (!embed) return "";

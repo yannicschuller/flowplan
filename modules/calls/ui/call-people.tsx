@@ -79,7 +79,7 @@ export function CallPeople({ view, session, room }: { view: SessionView; session
           return (
             <li key={p.id} className={cn("display-grid min-h-10 grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 rounded-md px-1.5 py-1.25 text-sm", hand ? "bg-call-warn-faint" : "hover-any:bg-hover")} data-person={p.id}>
               {p.kind ? (
-                <span className="display-grid size-6 place-items-center rounded-control bg-hover text-secondary" aria-hidden>
+                <span className="display-grid size-6 place-items-center rounded-control bg-hover text-secondary-text" aria-hidden>
                   {p.kind === "room" ? <Door size={16} /> : <Monitor size={16} />}
                 </span>
               ) : (

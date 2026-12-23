@@ -98,7 +98,7 @@ export async function saveFlowletSnapshot(user: Identity, input: Parameters<type
 
 // ---- Showing them ----
 
-const words = () => ({ only: ct("Nur in Flowplan", "Only in Flowplan"), taken: (day: string) => ct(`Standbild vom ${day}`, `Still picture from ${day}`) });
+const words = () => ({ only: ct("Nur in K-Note", "Only in K-Note"), taken: (day: string) => ct(`Standbild vom ${day}`, `Still picture from ${day}`) });
 type Host = { page: Pick<Page, "id" | "workspace_id" | "space_id">; rowId?: string | null };
 // The document's Flowlets with their names, and the still pictures that may
 // be shown: of this very block, its Flowlet of the page's workspace, switched
