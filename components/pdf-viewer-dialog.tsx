@@ -23,6 +23,7 @@ import { useInkShortcuts } from "./ink/use-ink-editor";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
 import { AnnotateBar, currentPageOf, PdfNotice, scrollToPage, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
 import { useViewerDialog } from "./use-viewer-dialog";
+import type { BeforeBack } from "./use-viewer-entry";
 import { PdfOutlineList, PdfPageLinks, scrollToPlace, usePdfOutline } from "./pdf-links";
 import type { PdfPlace } from "@/lib/pdf-links";
 import { stepZoom } from "@/lib/pinch-zoom";
@@ -46,7 +47,7 @@ const fileIdOf = (src: string) => /^\/api\/files\/([\w-]+)$/.exec(src)?.[1] || n
 // two fingers and trackpads zoom freely (as in notebooks).
 const ZOOMS = { min: 0.5, max: 3, step: 0.25 };
 
-export default function PdfViewerDialog({ src, title: given, page: startPage, onClose }: { src: string; title: string; page?: number; onClose: () => void }) {
+export default function PdfViewerDialog({ src, title: given, page: startPage, onClose, beforeBack }: { src: string; title: string; page?: number; onClose: () => void; beforeBack?: BeforeBack }) {
   const t = useT();
   // "Umbenennen" (#1138) for those who may edit the file's page.
   const renamable = useFileRename(src);
@@ -71,8 +72,17 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
     editor.setSelection(null);
     setAnnotating(false);
   }
+  const inkSaved = async () => !annotating || !editor.dirty || (await save());
+  // Back closes as the button does (#1639): with the ink saved.
+  useEffect(() => {
+    if (!beforeBack) return;
+    beforeBack.current = inkSaved;
+    return () => {
+      beforeBack.current = null;
+    };
+  });
   async function close() {
-    if (annotating && editor.dirty && !(await save())) return;
+    if (!(await inkSaved())) return;
     setAnnotating(false);
     onClose();
   }
@@ -80,7 +90,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
   async function createCards() {
     const fileId = fileIdOf(src);
     if (!fileId) return;
-    if (annotating && editor.dirty && !(await save())) return;
+    if (!(await inkSaved())) return;
     const pages = { from: current, to: current };
     onClose();
     window.dispatchEvent(new CustomEvent("flowplan:flashcards-ai", { detail: { file: { id: fileId, name: title || "PDF", pages } } }));

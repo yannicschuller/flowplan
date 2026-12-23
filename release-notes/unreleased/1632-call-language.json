@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Transkripte von Anrufen und Clips: Ohne festgelegte Sprache wird die gesprochene erkannt, statt immer Deutsch anzunehmen.",
+  "en": "Transcripts of calls and clips: without a set language, the spoken one is detected instead of always assuming German.",
+  "issues": [
+    1632
+  ]
+}

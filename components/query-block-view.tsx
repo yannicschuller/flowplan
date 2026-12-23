@@ -155,7 +155,7 @@ export default function QueryBlockView({
           {config.mode === "tasks" ? <CheckSquare size={16} /> : <FunnelSimple size={16} />}
         </span>
         <span className="query-block-title">{heading}</span>
-        {total !== null && <span className="query-block-count">{total === 1 ? t("1 Treffer", "1 match") : t(`${total} Treffer`, `${total} matches`)}</span>}
+        {total !== null && result?.configured && <span className="query-block-count">{total === 1 ? t("1 Treffer", "1 match") : t(`${total} Treffer`, `${total} matches`)}</span>}
         <button type="button" className="icon-button query-block-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={() => void load()}>
           <ArrowsClockwise size={15} />
         </button>
@@ -573,7 +573,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
       ) : (
         <div className="query-filter">
           {!asText && options ? (
-            <GroupEditor boot={options} group={tree} depth={0} onChange={editTree} t={t} />
+            <GroupEditor boot={options} group={tree} depth={0} onChange={editTree} empty={t("Noch keine Bedingung: Füge mindestens eine hinzu, dann zeigt der Block Treffer.", "No condition yet: add at least one and the block shows matches.")} t={t} />
           ) : (
             <label className="query-settings-row">
               <span className="query-settings-label">{t("Abfrage", "Query")}</span>

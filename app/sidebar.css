@@ -254,6 +254,9 @@
   flex: none;
   align-self: stretch;
   width: 12px;
+  /* The caret's hit area lies over the indent (.page-nav > .tree-toggle),
+     and a positioned guide lies above it: it lets the clicks through (#1630). */
+  pointer-events: none;
 }
 .tree-guide::before {
   content: "";

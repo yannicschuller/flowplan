@@ -209,3 +209,18 @@ export async function linkCandidate(email: string) {
   );
   return rows.length === 1 && !lockedOut(rows[0]) ? rows[0].id : null;
 }
+// Whether an account that signs in on its own (password, passkey or LDAP)
+// uses the address: an SSO sign-in whose provider did not verify it then
+// makes no second account (#1638).
+export async function addressInUse(email: string) {
+  const address = email.trim();
+  if (!address) return false;
+  return !!(await one(
+    `SELECT 1 FROM users u LEFT JOIN local_accounts a ON a.user_id=u.id
+       WHERE u.demo_until IS NULL AND u.subject NOT LIKE 'deleted:%' AND u.subject<>'local-development'
+         AND ((a.user_id IS NOT NULL AND lower(a.email)=lower(?))
+           OR (EXISTS(SELECT 1 FROM ldap_accounts l WHERE l.user_id=u.id) AND lower(u.email)=lower(?))) LIMIT 1`,
+    address,
+    address,
+  ));
+}

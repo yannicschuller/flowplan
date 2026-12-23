@@ -26,7 +26,7 @@ import { HttpError, acceptInvites, currentUser, acceptPendingInvites, adminGroup
 import { acceptInviteLink, inviteLinkOpensSignup, inviteLinkPreview } from "./invite-links";
 import { instanceSettings } from "./instance-settings";
 import { loopbackHost, plainHttpInstance } from "./instance-https";
-import { mailConfig, queueLinkMail } from "./mail";
+import { dispatchMail, mailConfig, queueLinkMail } from "./mail";
 import type { User } from "./types";
 import { allow } from "./action-limits";
 import { lockedOut } from "./dormant-accounts";
@@ -314,6 +314,8 @@ async function noteExistingAccount(email: string, locale: Locale) {
     label: t("Anmelden", "Sign in"),
     url: `${appUrl().replace(/\/$/, "")}/login`,
   });
+  // Sent like the confirmation, so nobody can tell the two apart by the time.
+  void dispatchMail();
 }
 
 // ---- Failed attempts ----
@@ -619,7 +621,7 @@ async function sendVerification(user: User, locale: Locale) {
   if (!mailConfig()) return false;
   const t = tr(locale);
   const url = `${appUrl().replace(/\/$/, "")}/api/auth/verify?token=${await issueToken(user.id, "verify")}`;
-  return await queueLinkMail({
+  const queued = await queueLinkMail({
     to: user.email,
     subject: t("E-Mail-Adresse bestätigen", "Confirm your e-mail address"),
     title: t("Bitte bestätige deine E-Mail-Adresse", "Please confirm your e-mail address"),
@@ -630,6 +632,9 @@ async function sendVerification(user: User, locale: Locale) {
     label: t("Adresse bestätigen", "Confirm address"),
     url,
   });
+  // The person waits for it: not only with the next round (#1648).
+  void dispatchMail();
+  return queued;
 }
 // Still waiting for the confirmation link (only while e-mail is set up – an
 // instance without e-mail never locks anyone out).
@@ -718,6 +723,7 @@ export async function requestPasswordReset(input: unknown, locale: Locale, addre
       label: t("Passwort festlegen", "Set password"),
       url,
     });
+    void dispatchMail();
   }
 }
 // A reset link an administrator hands over (instances without e-mail).

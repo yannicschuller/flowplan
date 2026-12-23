@@ -23,7 +23,8 @@ import Highlight from "@tiptap/extension-highlight";
 import { FlowCode } from "@/lib/text-marks";
 import Collaboration from "@tiptap/extension-collaboration";
 import { RemoteSelection } from "@/lib/remote-selection";
-import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { SharedTable } from "@/lib/table-repair";
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import * as Y from "yjs";
 import {
@@ -184,7 +185,7 @@ export default function EncryptedEditor({
         // The states of a task and Ctrl/Cmd+L (#201), as in other documents.
         FlowTaskItem.configure({ nested: true, translate: t, onStatusMenu: (pos, anchor) => setStatusMenu({ pos, anchor }) }),
         Highlight,
-        Table.configure({ resizable: false }),
+        SharedTable.configure({ resizable: false }),
         TableRow,
         TableHeader,
         TableCell,

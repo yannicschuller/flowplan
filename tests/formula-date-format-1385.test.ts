@@ -28,6 +28,7 @@ const {
   formulaFormats,
   formulaNumberFormat,
   unitFormat,
+  formatNumber,
 } = await import("../lib/field-format");
 const { clipboardCell } = await import("../lib/database-clipboard");
 const { scheduleFields, schedulePatch } = await import("../lib/database-timeline");
@@ -71,7 +72,7 @@ test("a timestamp result with date and time in the reader's 12/24-hour setting",
 test("numbers, text, errors and formulas without the format stay as computed", () => {
   for (const value of [42, "Hallo", "2027-13-40", "#ERROR", "", null, undefined, true, ["2027-01-06"]])
     assert.equal(formulaDateText(formula(DATE), value, "UTC"), null, String(value));
-  assert.equal(displayText(formula(DATE), 1234.5, "UTC"), "1234.5");
+  assert.equal(displayText(formula(DATE), 1234.5, "UTC"), formatNumber(1234.5, "plain"));
   assert.equal(displayText(formula(DATE), "#ERROR", "UTC"), "#ERROR");
   for (const format of [undefined, "", "eur", "link"])
     assert.equal(displayText(formula(format), "2027-01-06", "UTC"), "2027-01-06", String(format));

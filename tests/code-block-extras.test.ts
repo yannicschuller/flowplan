@@ -23,8 +23,8 @@ import {
   previewKind,
   splitInfo,
 } from "../lib/code-block-options";
-import { htmlState, stateHtml, markdownHtml } from "../lib/document-server";
-import { markdownToHtml } from "../lib/markdown-import";
+import { htmlState, stateHtml } from "../lib/document-server";
+import { markdownHtml, markdownToHtml } from "../lib/markdown-import";
 import { htmlToMarkdown, markdownSource } from "../lib/markdown";
 import { documentSchema } from "../lib/document-schema";
 import { codeLinesKey, codeLinesPlugin, lineStarts } from "../lib/code-lines-plugin";

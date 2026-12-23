@@ -13,8 +13,8 @@ import {
   htmlState,
   stateHtml,
   escaped,
-  markdownHtml,
 } from "../lib/document-server";
+import { markdownHtml } from "../lib/markdown-import";
 import { documentPreview } from "../lib/document-preview";
 import type { Identity } from "../lib/types";
 const source = DEFAULT_DIAGRAM + '\n  C --> D["Prüfen & abschließen"]';

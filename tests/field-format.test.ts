@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  formatFieldNumber,
   formatNumber,
   formatFieldDate,
   displayText,
@@ -148,4 +149,13 @@ test("star ratings store whole values within the configured maximum", async () =
     score: 3,
   });
   assert.ok(validateFormValues([rating], config, { score: 9 }).errors.score);
+});
+
+test("a formula's number without a format: the language's way, no noise, no grouping (#1643)", () => {
+  const f = { type: "formula" as const };
+  assert.equal(displayText(f, 0.1 + 0.2), formatNumber(0.3, "plain"));
+  assert.equal(displayText(f, 42.44), formatNumber(42.44, "plain"));
+  assert.equal(displayText(f, 2026), "2026");
+  assert.equal(displayText({ ...f, unit: "kg" }, 1234.5), formatFieldNumber(1234.5, { unit: "kg" }));
+  assert.equal(displayText(f, "Hallo"), "Hallo");
 });

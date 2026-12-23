@@ -333,6 +333,10 @@ test("schedules fire once per slot, also when the tick runs twice; dates once pe
   const soon = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
   await act({ action: "row.create", pageId: dbId, cells: { title: "Soon", due: soon } });
   await act({ action: "row.create", pageId: dbId, cells: { title: "Later", due: new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10) } });
+  // A day that does not exist, first in the table (stored by an older API
+  // call): skipped, the other records fire (#1635).
+  await run("INSERT INTO rows(id,page_id,cells,position) VALUES(?,?,?,-1)", id(), dbId, JSON.stringify({ title: "Broken", due: "2026-13-45" }));
+  await run("INSERT INTO rows(id,page_id,cells,position) VALUES(?,?,?,-2)", id(), dbId, JSON.stringify({ title: "Broken too", due: "2026-02-31T09:00" }));
   assert.equal(await processWorkflowSchedules(), 1);
   assert.equal(await processWorkflowSchedules(), 0);
   await drainWorkflows();
