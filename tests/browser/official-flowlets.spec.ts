@@ -99,9 +99,8 @@ test("Eisenhower matrix: a task of high priority without a near due date is to b
     ],
   );
   const app = await open("eisenhower", { tasks: { database: tasks, properties: { title: "title", priority: "priority", due: "due" } } });
-  await expect(app.getByText("Sofort erledigen", { exact: true })).toBeVisible(SLOW);
-  await expect(app.getByText("Angebot schreiben").first()).toBeVisible(SLOW);
-  await expect(app.getByText("Strategie planen").first()).toBeVisible();
+  await expect(app.locator("section.quadrant.do")).toContainText("Angebot schreiben", SLOW);
+  await expect(app.locator("section.quadrant.plan")).toContainText("Strategie planen");
 });
 
 test("Budget overview: planned, spent and left", async ({ page }) => {
@@ -156,16 +155,30 @@ test("Habit tracker: a new habit stays after loading the page again", async ({ p
   await expect(app.getByText("Noch keine Serie").first()).toBeVisible(SLOW);
 });
 
-test("Retro board: its columns", async ({ page }) => {
+test("Retro board: columns, a card and a vote", async ({ page }) => {
   const { open } = await setup(page);
   const app = await open("retro-board");
-  await expect(app.getByRole("textbox").or(app.getByRole("button")).first()).toBeVisible(SLOW);
-  await expect(app).toContainText("Noch keine Karten.");
+  await app.getByRole("button", { name: "Lief gut · Lief nicht gut · Maßnahmen" }).click(SLOW);
+  await expect(app.locator("section.column")).toHaveCount(3);
+  const first = app.locator("section.column").first();
+  await expect(first).toContainText("Noch keine Karten.");
+  await first.getByRole("textbox", { name: "Neue Karte" }).fill("Gutes Release");
+  await first.getByRole("textbox", { name: "Neue Karte" }).press("Enter");
+  await expect(first.locator("li.card")).toContainText("Gutes Release");
+  await first.locator("button.vote").click();
+  await expect(first.locator("button.vote")).toHaveAttribute("aria-pressed", "true");
+  await expect(app).toContainText("Noch 4 von 5 Stimmen");
 });
 
-test("Decision matrix: a result once options are rated", async ({ page }) => {
+test("Decision matrix: a winner once every option is rated", async ({ page }) => {
   const { open } = await setup(page);
   const app = await open("decision-matrix");
-  await expect(app.getByText("Ergebnis", { exact: true }).first()).toBeVisible(SLOW);
-  await expect(app.getByText("Bewertungen", { exact: true }).first()).toBeVisible();
+  await app.getByRole("button", { name: "Mit einem Gerüst starten" }).click(SLOW);
+  await expect(app).toContainText("8 Bewertungen fehlen noch.");
+  for (const criterion of ["Kosten", "Nutzen", "Aufwand", "Risiko"]) {
+    await app.getByLabel(`„Option A“ bei „${criterion}“`).selectOption("5");
+    await app.getByLabel(`„Option B“ bei „${criterion}“`).selectOption("2");
+  }
+  await expect(app.locator("li.winner")).toContainText("Option A");
+  await expect(app).toContainText("Option A gewinnt mit 60 Prozentpunkten Vorsprung vor Option B.");
 });
