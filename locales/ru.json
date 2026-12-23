@@ -8759,6 +8759,7 @@
   "inbox push email mentions comments weekly digest chat apps messenger telegram gotify ntfy matrix": "входящие push почта упоминания комментарии еженедельная сводка дайджест чат-приложения мессенджер inbox email digest chat telegram gotify ntfy matrix",
   "Inbox read": "Входящие прочитаны",
   "Inbox, {0} unread": "Входящие, непрочитанных: {0}",
+  "Inbox||tab bar": "Входящие",
   "Incident not available": "Инцидент недоступен",
   "Incident not found.": "Инцидент не найден.",
   "Incident postmortem": "Разбор инцидента (Postmortem)",

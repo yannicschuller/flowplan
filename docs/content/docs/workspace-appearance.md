@@ -26,6 +26,8 @@ Hell oder dunkel wählt weiterhin jede Person selbst. Unter **Einstellungen → 
 
 **Textgröße:** Unter **Einstellungen → Darstellung & Sprache → Textgröße** wählst du, wie groß du den Text von Seiten, Einträgen und Kommentaren liest: **Klein**, **Normal** (Standard), **Groß** oder **Sehr groß**. Überschriften, Code und Bildunterschriften wachsen mit, der Zeilenabstand passt sich an; Menüs, Seitenleiste und Symbolleisten bleiben, wie sie sind. Die Wahl gilt nur für dich, auf allen Geräten und in den Apps – Seiten, die du teilst oder veröffentlichst, sehen andere unverändert, und gedruckt wird in normaler Größe. {since=0.13.2}
 
+{since=0.16.1} In den Apps für iPhone, iPad und Android folgt derselbe Text zusätzlich der **Schriftgröße des Systems**, bis 150 %. Beides zusammen wird nie größer als 150 %.
+
 **Ecken:** Unter **Einstellungen → Darstellung & Sprache → Ecken** legst du fest, wie rund die Ecken in ganz Flowplan sind – Knöpfe, Felder, Karten, Menüs, Dialoge und die Einstellungen gleichermaßen. Drei Kacheln zeigen je eine Ecke: **Eckig** (kantig wie der Fensterrahmen), **Mittel** (Standard) und **Rund**. Die Wahl wirkt sofort; Pillen und Profilbilder bleiben rund. Sie gilt für dein Konto auf allen Geräten. {since=0.16.0}
 
 Eigenes CSS ist bewusst nicht möglich: Mit CSS ließen sich Inhalte unbemerkt nach außen schicken, und es würde bei Updates der App brechen.

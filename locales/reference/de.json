@@ -8759,6 +8759,7 @@
   "inbox push email mentions comments weekly digest chat apps messenger telegram gotify ntfy matrix": "posteingang push e-mail erwähnungen kommentare wöchentliche zusammenfassung digest chat-apps messenger telegram gotify ntfy matrix",
   "Inbox read": "Posteingang gelesen",
   "Inbox, {0} unread": "Posteingang, {0} ungelesen",
+  "Inbox||tab bar": "Posteingang",
   "Incident not available": "Vorfall nicht verfügbar",
   "Incident not found.": "Vorfall nicht gefunden.",
   "Incident postmortem": "Störungsbericht (Postmortem)",

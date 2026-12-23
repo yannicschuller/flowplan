@@ -44,9 +44,9 @@ test("the style: nothing for normal, the factor on the root otherwise, print at 
   assert.equal(size.textSizeCss("normal"), "");
   assert.equal(size.textSizeCss(undefined), "");
   assert.equal(size.textSizeCss("<script>"), "", "unknown values are the default");
-  assert.equal(size.textSizeCss("x-large"), "html:root:root:root{--text-scale:1.25}@media print{html:root:root:root{--text-scale:1}}");
-  assert.match(size.textSizeCss("small"), /--text-scale:0\.9\}/);
-  assert.match(size.textSizeCss("large"), /--text-scale:1\.125\}/);
+  assert.equal(size.textSizeCss("x-large"), "html:root:root:root{--text-scale:min(1.5,1.25 * var(--app-text-scale,1))}@media print{html:root:root:root{--text-scale:1}}");
+  assert.match(size.textSizeCss("small"), /--text-scale:min\(1\.5,0\.9 \* var\(--app-text-scale,1\)\)\}/);
+  assert.match(size.textSizeCss("large"), /--text-scale:min\(1\.5,1\.125 \* var\(--app-text-scale,1\)\)\}/);
 });
 
 test("the browser's copy: the bootstrap's until set, then the choice", () => {
