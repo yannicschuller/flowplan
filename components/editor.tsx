@@ -47,7 +47,7 @@ import {
   Suggestion,
   SuggestChanges,
 } from "@/lib/suggestions";
-import { syncedBlockNode, type SyncedContext } from "./synced-block";
+import { syncedBlockNode, type PagePlace, type SyncedContext } from "./synced-block";
 import { meetingNode, MeetingCiteView, MeetingTranscriptView, type MeetingContext } from "./meeting-block";
 import { MeetingAgenda, MeetingSegmentNode, MeetingSummary } from "@/lib/meeting-schema";
 import { VoiceRecorder } from "./voice-recorder";
@@ -393,7 +393,13 @@ function DocumentEditor({
   draft,
   captionNumbers = false,
   toolbarInPlace = false,
+  place,
 }: {
+  // The open page as it was loaded (of a record: its database; of a synced
+  // block: the page that shows it). `pages` may not have it yet – a page
+  // just created elsewhere (#1582) – and its workspace must not come out
+  // empty then.
+  place: PagePlace;
   // The page numbers the captions of images, tables and code blocks.
   captionNumbers?: boolean;
   // A record written inline in a feed, one of many: on a phone its toolbar
@@ -435,6 +441,10 @@ function DocumentEditor({
   onHtml: (v: string) => void;
 }) {
   const t = useT();
+  const home: PagePlace = pages.find((p) => p.id === pageId) ?? place;
+  const homeRef = useRef(home);
+  homeRef.current = home;
+  const workspaceId = home.workspace_id;
   // The swatches' names, translated (#1294).
   const colorNames = blockColorLabels(t);
   const keyHints = useKeyboardHints();
@@ -734,8 +744,7 @@ function DocumentEditor({
   const turnIntoPage = useRef(async (_positions: number[]) => {});
   turnIntoPage.current = async (positions: number[]) => {
     if (!editor || editor.isDestroyed) return;
-    const host = pages.find((p) => p.id === pageId);
-    if (!host) throw new Error(t("Die Seite wurde nicht gefunden.", "The page was not found."));
+    const host = homeRef.current;
     const range = blockRange(editor.state.doc, positions);
     const first = range.blocks[0].node;
     const single = range.blocks.length === 1;
@@ -940,14 +949,14 @@ function DocumentEditor({
   const captionsNumbered = useRef(numberCaptions);
   captionsNumbered.current = numberCaptions;
   const syncedContext = useRef<SyncedContext>(null!);
-  syncedContext.current = { userId, pages, members, editable, onError };
+  syncedContext.current = { userId, place: home, pages, members, editable, onError };
   // The meeting block (#199, components/meeting-block.tsx).
   const meetingContext = useRef<MeetingContext>(null!);
   meetingContext.current = {
     userId,
     pageId,
     rowId,
-    workspaceId: pages.find((p) => p.id === pageId)?.workspace_id || pages[0]?.workspace_id || "",
+    workspaceId,
     members,
     editable,
     onError,
@@ -984,11 +993,10 @@ function DocumentEditor({
   // allowed at all (createTags), the server checks the space.
   const createTags = useTagOptions().createTags;
   const allMentionTags = useMentionTags();
-  const mentionSpace = pages.find((p) => p.id === pageId)?.space_id;
+  const mentionSpace = home.space_id;
   const mentionTagChoices = useMemo(() => tagsForPage(allMentionTags, mentionSpace), [allMentionTags, mentionSpace]);
   const createMentionTag = async (name: string) => {
-    const host = pages.find((p) => p.id === pageId);
-    if (!host) return null;
+    const host = homeRef.current;
     try {
       // A new tag of the page's space, as one added in its properties bar;
       // the server checks the rights (tag.save).
@@ -1221,7 +1229,7 @@ function DocumentEditor({
         PageEmbedNodeView.configure({ pageId, pages: () => linkedContext.current?.pages ?? [] }),
         PluginBlockView.configure({ pageId, rowId, title: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.title || "" }),
         // The workflow button (#168): starts a workflow with a manual trigger.
-        WorkflowButtonView.configure({ pageId, workspaceId: () => linkedContext.current?.pages.find((p) => p.id === pageId)?.workspace_id || linkedContext.current?.pages[0]?.workspace_id || "" }),
+        WorkflowButtonView.configure({ pageId, workspaceId: () => homeRef.current.workspace_id }),
         Mention,
         // Page links as chips (#466): one piece of the text.
         PageLink,
@@ -2189,8 +2197,8 @@ function DocumentEditor({
       for (const file of files) void upload(file);
     });
   async function importDrawing(file: File) {
-    const host = pages.find((p) => p.id === pageId);
-    if (!host || needsConnection()) return;
+    const host = homeRef.current;
+    if (needsConnection()) return;
     try {
       onStatus("importing");
       const form = new FormData();
@@ -3032,10 +3040,9 @@ function DocumentEditor({
       description: t("Einen bestehenden synchronisierten Block zeigen", "Show an existing synced block"),
       icon: ArrowsClockwise,
       run: async () => {
-        const host = pages.find((p) => p.id === pageId);
         try {
           const list = await api<{ blocks: { id: string; preview: string; origin: string }[] }>(
-            `/api/synced?workspace=${host?.workspace_id || ""}`,
+            `/api/synced?workspace=${workspaceId}`,
           );
           setSyncedPicker(list.blocks);
         } catch (error) {
@@ -3420,7 +3427,7 @@ function DocumentEditor({
   // The mention dialog's day of the journal (components/mention-picker.tsx).
   async function insertDayLink(date: string) {
     try {
-      const link = await linkJournalDay(pages.find((p) => p.id === pageId)?.workspace_id || pages[0]?.workspace_id || "", pageId, date);
+      const link = await linkJournalDay(workspaceId, pageId, date);
       editor
         ?.chain()
         .focus()
@@ -3432,7 +3439,6 @@ function DocumentEditor({
       onError((e as Error).message);
     }
   }
-  const workspaceId = pages.find((p) => p.id === pageId)?.workspace_id || pages[0]?.workspace_id || "";
   // The id of the block at `pos`: its own, a new one (written into the
   // document, not undone with ⌘Z), or – reading only – one the server
   // gives the blocks of the stored document (only to people who may edit
@@ -4599,7 +4605,7 @@ function DocumentEditor({
       {citeOpen && (
         <CitationDialog
           open
-          workspaceId={pages.find((p) => p.id === pageId)?.workspace_id || ""}
+          workspaceId={workspaceId}
           onClose={() => setCiteOpen(false)}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -4638,8 +4644,7 @@ function DocumentEditor({
           <button
             className="button primary"
             onClick={async () => {
-              const host = pages.find((p) => p.id === pageId);
-              if (!host) return;
+              const host = homeRef.current;
               try {
                 const created = await api<{ id: string }>("/api/command", {
                   action: "page.create",
@@ -4889,7 +4894,7 @@ function DocumentEditor({
         }}
         pages={pages}
         members={members}
-        workspaceId={pages.find((p) => p.id === pageId)?.workspace_id}
+        workspaceId={workspaceId}
         excludePageId={pageId}
         excludeRowId={rowId}
         files

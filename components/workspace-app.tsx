@@ -8886,6 +8886,7 @@ export default function WorkspaceApp({
                       draft={editorDraft}
                       generation={data.generation}
                       pageId={data.page.id}
+                      place={data.page}
                       userId={boot.user.id}
                       pages={activePages}
                       members={boot.members}

@@ -7001,6 +7001,7 @@ function DatabaseViewBody({
                     <RowDocument
                       key={`${r.id}-${documentRevision}`}
                       pageId={page.id}
+                      place={page}
                       rowId={r.id}
                       userId={userId}
                       pages={pages}
@@ -9879,6 +9880,7 @@ function DatabaseViewBody({
                   key={`${selected.id}-${documentRevision}${selectedCreating ? "-creating" : ""}`}
                   creating={!!selectedCreating}
                   pageId={page.id}
+                  place={page}
                   rowId={selected.id}
                   userId={userId}
                   pages={pages}
