@@ -1,5 +1,5 @@
 ---
-keywords: Terminbuchung, Termin buchen, Buchungsseite, Terminart, Sprechstunde, Kennenlernen, Verfügbarkeit, freie Zeiten, Calendly, Cal.com, Termin verschieben, Termin absagen, Puffer, Vorlauf, Zeitzone, Erinnerung per E-Mail, Buchungslink
+keywords: Terminbuchung, Termin buchen, Buchungsseite, Terminart, Sprechstunde, Kennenlernen, Verfügbarkeit, freie Zeiten, Calendly, Cal.com, Termin verschieben, Termin absagen, Puffer, Vorlauf, Zeitzone, Erinnerung per E-Mail, Buchungslink, Google Kalender, Outlook, CalDAV, Kalender verbinden, belegte Zeiten
 ---
 
 # Terminbuchung
@@ -38,9 +38,35 @@ Ein Klick auf eine Terminart öffnet ihre Einstellungen. Alles gilt für neue Bu
 
 ### Welche Zeiten frei sind
 
-Eine Zeit wird angeboten, wenn sie in deinen Zeiten liegt, Vorlauf und Pausen passen und du nicht beschäftigt bist. Gezählt wird dasselbe wie bei [Eine Zeit finden](/scheduled-meetings#eine-zeit-finden): deine Meetings, deine verbundenen Kalender und Einträge in Kalenderansichten, die dich nennen, dazu schon gebuchte und gerade reservierte Termine. Der Schalter **In der Terminsuche zeigen, wann ich beschäftigt bin** ändert daran nichts. Bei einer Terminart mit Raum muss auch der Raum frei sein.
+Eine Zeit wird angeboten, wenn sie in deinen Zeiten liegt, Vorlauf und Pausen passen und du nicht beschäftigt bist. Gezählt wird dasselbe wie bei [Eine Zeit finden](/scheduled-meetings#eine-zeit-finden): deine Meetings, die mit Datenbankansichten synchronisierten Kalender und Einträge in Kalenderansichten, die dich nennen, dazu schon gebuchte und gerade reservierte Termine und die Kalender, die du unter [Deine Kalender](#deine-kalender) anhakst. Der Schalter **In der Terminsuche zeigen, wann ich beschäftigt bin** ändert daran nichts. Bei einer Terminart mit Raum muss auch der Raum frei sein.
 
 Termine beginnen jede halbe Stunde, kürzere direkt hintereinander. Deine Zeiten gelten in der Zeitzone der Terminart, auch über die Zeitumstellung hinweg.
+
+## Deine Kalender {since=0.17.0}
+
+Damit niemand eine Zeit bucht, die in deinem Google-, Outlook- oder CalDAV-Kalender schon belegt ist, verbindest du ihn in den Einstellungen unter **Deine Kalender**. Eine Datenbankansicht brauchst du dafür nicht. Ein schon verbundenes Konto steht dort ebenfalls. Die Auswahl gilt in allen Arbeitsbereichen.
+
+1. **Konto verbinden:** Bei Google und Microsoft meldest du dich beim Anbieter an, bei CalDAV (Nextcloud, iCloud, Fastmail …) mit Server-Adresse, Benutzername und App-Passwort. Fehlt ein Anbieter, hat ihn die Administration noch nicht [eingerichtet](/configuration-integrations#kalender-sync).
+2. **Kalender anhaken**, die als belegt zählen. Auch Kalender, die du nur lesen darfst, lassen sich wählen.
+3. Auf Wunsch unter **Buchungen eintragen in** einen Kalender wählen.
+
+**Was zählt:** Termine, die als beschäftigt eingetragen sind, auch ganztägige und Serien. Als frei markierte, abgesagte und von dir abgelehnte Termine zählen nicht. Die Pausen davor und danach bleiben ebenfalls frei. Ganze Tage gelten in der Zeitzone deiner ersten Terminart.
+
+**Wann gefragt wird:** Die Übersicht der freien Zeiten ist bis zu zwei Minuten alt. Wählt jemand eine Zeit und noch einmal beim Bestätigen, fragt Flowplan jeden angehakten Kalender live nach genau dieser Zeit.
+
+**Nicht erreichbar:** Antwortet ein Kalender nicht, gilt sein letzter bekannter Stand höchstens eine Stunde. Danach kann niemand mehr bei dir buchen, bis er wieder antwortet. Die Seite bittet freundlich um etwas Geduld und nennt keinen Grund; du bekommst eine Benachrichtigung. Verbinde das Konto dann neu oder nimm den Haken weg.
+
+### Buchungen eintragen
+
+Mit einem Kalender unter **Buchungen eintragen in** trägt Flowplan feste Termine direkt dort ein, verschiebt und löscht sie mit dem Meeting. Deine E-Mail zur Buchung hat dann keine Kalenderdatei, damit nichts doppelt im Kalender steht. Google und Microsoft fragen dafür einmal nach einer weiteren Erlaubnis. Die Auswahl gilt für neue Buchungen; frühere bleiben, wo sie sind. Klappt das Eintragen nicht, versucht Flowplan es weiter und sagt dir nach etwa einer Stunde Bescheid.
+
+**Löschst oder verschiebst du den Termin in deinem Kalender**, ändert sich an der Buchung nichts von selbst. Flowplan bemerkt es nach einigen Minuten, bei Terminen in mehr als einer Woche nach bis zu einer Stunde, und fragt dich im Meeting und unter **Kommende Buchungen**:
+
+| Antwort | Was geschieht |
+| --- | --- |
+| **Buchung verschieben** | Die Buchung bekommt die Zeit aus deinem Kalender, die andere Person eine E-Mail. |
+| **Zur alten Zeit lassen** oder **Wieder eintragen** | Die Buchung bleibt, dein Kalender wird angepasst. |
+| **Buchung absagen** | Der Termin wird abgesagt, die andere Person bekommt eine E-Mail. |
 
 ## So buchen andere {since=0.17.0}
 
@@ -62,16 +88,30 @@ Du selbst verschiebst und sagst ab wie bei jedem [Meeting](/scheduled-meetings#a
 
 Du bekommst eine Benachrichtigung, wenn jemand bucht, verschiebt oder absagt. Kommende Buchungen stehen in den Einstellungen unter **Kommende Buchungen** und als Meeting unter **Meetings**. Im Meeting zeigt **Buchung**, wer gebucht hat, die Antworten auf deine Fragen und den Grund einer Änderung. Die Antworten siehst nur du. Name und E-Mail-Adresse sehen wie bei jedem Meeting auch die Eigentümer und Bearbeiter des Arbeitsbereichs.
 
+## Berechtigungen bei Google und Microsoft {since=0.17.0}
+
+Für die Administration: Trag im Zustimmungsbildschirm (Google) oder in der App-Registrierung (Microsoft) ein, was ihr nutzt ([Kalender-Sync einrichten](/configuration-integrations#kalender-sync)). Flowplan fragt jede Person nur nach dem, was sie gerade verwendet, und nach mehr erst, wenn es gebraucht wird.
+
+| Wofür | Google (`https://www.googleapis.com/auth/…`) | Microsoft Graph (delegiert) |
+| --- | --- | --- |
+| Datenbankansichten synchronisieren | `calendar` | `Calendars.ReadWrite` |
+| Terminbuchung: belegte Zeiten lesen | `calendar.calendarlist.readonly`, `calendar.events.freebusy` | `Calendars.ReadBasic` |
+| Terminbuchung: Buchungen eintragen | zusätzlich `calendar.events.owned` | `Calendars.ReadWrite` |
+
+Fehlt ein Bereich im Zustimmungsbildschirm, warnt Google die Person oder lehnt die Anmeldung ab. In Microsoft-Mandanten, die Zustimmungen einschränken, muss eine Administration die Berechtigungen einmal für alle erteilen. Schon verbundene Konten gelten weiter und brauchen keine neue Anmeldung.
+
 ## Datenschutz {since=0.17.0}
 
 - **Keine Cookies, kein Tracking.** Die Seite lädt nichts von fremden Servern.
 - **Nur freie Zeiten.** Warum eine Zeit fehlt, verrät die Seite nicht. Eine ausgeschaltete Seite antwortet wie eine, die es nie gab.
+- **Aus deinen Kalendern nur Zeiten.** Flowplan liest und speichert nur, von wann bis wann du belegt bist, nie Titel, Orte oder Teilnehmende. Google gibt nur diese Zeiten heraus; manche CalDAV-Server schicken ganze Termine, davon behält Flowplan nur die Zeiten. **Trennen** löscht sie sofort.
+- **Eingetragene Buchungen.** In deinem Kalender steht der Titel des Meetings mit dem Namen der Person, der Ort und ein Link zu Flowplan. Diese Einträge gehören dir: Die Löschung nach 30 Tagen, das Trennen und das Löschen deines Kontos entfernen sie dort nicht.
 - **Gelöscht nach 30 Tagen.** Name, E-Mail-Adresse, Antworten und Grund werden 30 Tage nach dem Termin gelöscht, bei einer Absage 30 Tage nach der Absage. Nicht bestätigte Anfragen verschwinden nach einem Tag.
 - **Beim Verlassen.** Verlässt du den Arbeitsbereich oder löschst du dein Konto, werden kommende Termine abgesagt und deine Seite samt Buchungen gelöscht.
 - **Schutz vor Spam.** Eine unsichtbare Rechenaufgabe und Grenzen je Adresse und Terminart bremsen automatische Anfragen. IP-Adressen werden dafür nur gehasht im Arbeitsspeicher gezählt.
 
-Deine Buchungsseite, die Terminarten und Buchungen sind Teil deines Datenexports.
+Deine Buchungsseite, die Terminarten, gewählten Kalender und Buchungen sind Teil deines Datenexports.
 
 ## Über die API {since=0.17.0}
 
-Mit den Befehlen `appointments.page`, `appointments.create`, `appointments.update` und `appointments.delete` richtest du deine eigene Seite über die [API](/api-and-webhooks) ein; `GET /api/scheduling/appointments?workspace=…` liest sie mit den kommenden Buchungen. Buchen können nur Menschen auf der Seite selbst.
+Mit den Befehlen `appointments.page`, `appointments.create`, `appointments.update` und `appointments.delete` richtest du deine eigene Seite über die [API](/api-and-webhooks) ein, mit `appointments.calendars` und `appointments.calendarAnswer` wählst du Kalender und beantwortest Änderungen darin; Konten verbindest du nur im Browser. `GET /api/scheduling/appointments?workspace=…` liest alles mit den kommenden Buchungen. Buchen können nur Menschen auf der Seite selbst.

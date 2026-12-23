@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Terminbuchung: Verbinde Google-, Outlook- oder CalDAV-Kalender in den Einstellungen. Was dort belegt ist, kann niemand buchen; Flowplan fragt live nach. Auf Wunsch trägt es Buchungen in deinen Kalender ein und fragt dich, wenn du sie dort löschst oder verschiebst",
+  "en": "Appointments: connect Google, Outlook or CalDAV calendars in the settings. Nobody can book what is busy there; Flowplan asks them live. If you like, it enters bookings in your calendar and asks you what to do when you delete or move them there",
+  "fr": "Prise de rendez-vous : connectez vos calendriers Google, Outlook ou CalDAV dans les réglages. Personne ne peut réserver ce qui y est occupé ; Flowplan vérifie en direct. Au choix, il y inscrit les réservations et vous consulte si vous les supprimez ou déplacez",
+  "zh": "预约：可直接在设置中连接 Google、Outlook 或 CalDAV 日历。其中的忙碌时间无法被预约；选择和确认时间时，Flowplan 会实时查询。也可以将预约直接写入你的日历。如果你在日历中删除或移动了它们，Flowplan 会询问如何处理该预约",
+  "issues": [1666]
+}
