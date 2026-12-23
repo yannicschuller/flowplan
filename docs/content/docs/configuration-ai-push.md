@@ -15,7 +15,7 @@ Sprachnotizen im Editor werden immer als Audio gespeichert. Mit einem Whisper-Di
 | `WHISPER_URL` | *leer* | Adresse eines OpenAI-kompatiblen Whisper-Servers (`POST /v1/audio/transcriptions`), z. B. `http://whisper:8000`. Schaltet die Transkription ein. |
 | `WHISPER_PROVIDER` | *leer* | `mistral`: die API von Mistral (automatisch, wenn `WHISPER_URL` `https://api.mistral.ai` ist). Sonst OpenAI-kompatibel. {since=0.13.0} |
 | `WHISPER_MODEL` | `Systran/faster-whisper-small` | Modellname, wie ihn der Dienst erwartet. |
-| `WHISPER_LANGUAGE` | *leer* | Sprache der Aufnahmen. Gesetzt hat sie Vorrang; leer gilt bei Besprechungen eines Arbeitsbereichs mit genau einer Besprechungssprache diese, sonst `de`. {since=0.12.4} Aufzeichnungen und Untertitel von Anrufen und Videoclips {since=0.16.1}: ebenso, ohne genau eine Besprechungssprache erkennt der Dienst die Sprache selbst. |
+| `WHISPER_LANGUAGE` | *leer* | Sprache der Aufnahmen. Gesetzt gilt sie immer; leer die einzige Besprechungssprache des Arbeitsbereichs, sonst `de`. {since=0.12.4} Ohne sie erkennt der Dienst sie bei Anrufen und Clips selbst {since=0.16.1}. |
 | `WHISPER_API_KEY` | *leer* | Nur falls der Dienst einen Schlüssel verlangt. |
 | `WHISPER_MAX_MB` | `200` | Größte Aufnahme in MB. |
 | `WHISPER_UPLOAD_MAX_MB` | *leer* | Größte Datei, die der Dienst annimmt (OpenAI: `25`). Größere Aufnahmen werden in Teile geteilt und nacheinander transkribiert. {since=0.13.0} |
