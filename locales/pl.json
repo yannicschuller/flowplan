@@ -15021,7 +15021,6 @@
   "Round": "Okrągłe",
   "round supports zero to ten decimal places.": "round obsługuje od zera do dziesięciu miejsc po przecinku.",
   "round(number, places?)": "okrągły (liczba, miejsca?)",
-  "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)": "round(prop(\"Wysiłek (h)\") * prop(\"Stawka godzinowa zespołu\"), 0)",
   "Rounded": "Zaokrąglone",
   "Rounded rectangle": "Zaokrąglony prostokąt",
   "Rounds down to the next whole number.": "Zaokrągla w dół do następnej liczby całkowitej.",
