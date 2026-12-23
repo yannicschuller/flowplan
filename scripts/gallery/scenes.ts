@@ -758,38 +758,121 @@ async function openDrawer(page: Page) {
   await page.locator(".nav-open .sidebar").waitFor();
 }
 
-// Templates, media, trash, settings …: a row of symbols, on phones
-// behind "More" in the drawer (tests/browser/sidebar-tools.ts). The keyboard
-// shortcuts are not in the phone's sheet (#620): there the quick search
-// opens them.
+// Templates, media, trash …: behind "More" at the foot of the sidebar, on
+// phones a sheet from the drawer (tests/browser/sidebar-tools.ts). The keyboard
+// shortcuts are in the "?" menu; the phone's sheet does not have them (#620):
+// there the quick search opens them.
 async function sidebarTool(page: Page, ctx: SceneContext, name: string) {
   if (ctx.phone && name === "Keyboard shortcuts") {
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByLabel("Search or command").fill(name);
     await dialog(page, "Quick search").getByRole("option", { name }).first().click();
+  } else if (name === "Keyboard shortcuts") {
+    await button(page.locator("aside.sidebar"), "Help & feedback").click();
+    await page.getByRole("menuitem", { name, exact: true }).click();
   } else if (ctx.phone) {
     await openDrawer(page);
     await page.locator("aside.sidebar .sidebar-more").click();
     await dialog(page, "More").getByRole("button", { name, exact: true }).click();
-  } else await page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name, exact: true }).click();
+  } else await (await sidebarTools(page)).getByRole("button", { name, exact: true }).click();
+}
+// The symbols beside Settings and Help, behind "More" in the sidebar's footer.
+async function sidebarTools(page: Page) {
+  await page.locator("aside.sidebar .sidebar-tools-toggle").click();
+  const popup = page.locator(".sidebar-tools-popup");
+  await popup.waitFor();
+  return popup;
 }
 
-// An entry of the page's ⋯ menu.
-// The appearance entries sit in a submenu of the dropdown (a section of
-// the phone sheet).
-const APPEARANCE = ["Change icon", "Change cover", "Full width", "Number captions", "Change font"];
-async function pageAction(page: Page, item: string) {
+// An entry of the page's ⋯ menu. The dropdown keeps many of them in its
+// submenus ("Appearance & layout", "More"): its search field lists them flat,
+// the phone's sheet shows them all (tests/browser/page-top-bar.ts).
+async function openPageAction(page: Page, item: string, role: "menuitem" | "menuitemcheckbox" = "menuitem") {
   await button(page, "Page actions").click();
-  const sub = menu(page).getByRole("menuitem", { name: "Appearance", exact: true });
-  const entry = () => menu(page).getByRole("menuitem", { name: item, exact: true });
-  if (APPEARANCE.includes(item) && (await sub.count())) {
-    await sub.click();
-    // Over to the submenu the way a hand moves (a jump past its edge
-    // closes it, as in every Radix menu).
-    const box = (await entry().boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 12 });
+  const entry = menu(page).getByRole(role, { name: item, exact: true });
+  const search = page.getByRole("searchbox", { name: "Search actions", exact: true });
+  await entry.or(search).first().waitFor();
+  if (await search.isVisible()) await search.fill(item);
+  await entry.click();
+}
+const pageAction = (page: Page, item: string) => openPageAction(page, item);
+// Reading mode: a switch in that menu, which keeps the menu open; on
+// larger screens "Edit" in the top bar shows it is on.
+async function readingMode(page: Page, ctx: SceneContext) {
+  await openPageAction(page, "Reading mode", "menuitemcheckbox");
+  await page.keyboard.press("Escape");
+  await page.getByRole("menu").waitFor({ state: "detached" });
+  await button(page, "Page actions").blur();
+  if (!ctx.phone) await button(page, "Edit").first().waitFor();
+}
+
+// A tab of the sidebar. K-Note starts with Home and Meetings; Chat and Mail
+// are added with the "+" beside them. The layout belongs to the account every
+// scene shares, so the added tab stays in this browser: its saving is answered
+// here and the bootstrap carries it.
+const presentPeople = z.object({ people: z.record(z.string(), z.record(z.string(), z.json())) });
+const layoutSave = z.object({ action: z.literal("profile.sidebarLayout"), sidebarLayout: z.json() });
+async function sidebarTab(page: Page, name: "Home" | "Meetings" | "Chat" | "Mail") {
+  const sidebar = page.locator("aside.sidebar");
+  const tab = sidebar.getByRole("tab", { name: new RegExp(`^${name}`) });
+  await sidebar.getByRole("tab", { name: /^Home/ }).waitFor();
+  if (!(await tab.count())) {
+    let layout: JsonValue | undefined;
+    await page.route("**/api/bootstrap?*", async (route) => {
+      if (layout === undefined) return route.fallback();
+      const headers = { ...route.request().headers() };
+      delete headers["if-none-match"];
+      const response = await route.fetch({ headers });
+      if (!response.ok()) return route.fulfill({ response });
+      await route.fulfill({ response, json: { ...(await response.json()), sidebarLayout: layout } });
+    });
+    await page.route("**/api/command", (route) => {
+      const saved = layoutSave.safeParse(route.request().postDataJSON());
+      if (!saved.success) return route.fallback();
+      layout = saved.data.sidebarLayout;
+      return route.fulfill({ json: { ok: true, sidebarLayout: layout } });
+    });
+    await button(sidebar, "Add tab").click();
+    await dialog(page, "Add tab").getByRole("option", { name, exact: true }).click();
   }
-  await entry().click();
+  await tab.click();
+}
+
+// The view settings: a panel docked at the right, on phones the dialog
+// "Configure view". `row`: the panel's page to open, whose controls sit in
+// the dialog's first tab.
+async function viewSettings(page: Page, ctx: SceneContext, row?: string) {
+  if (ctx.phone) {
+    await page.getByRole("button", { name: /^View (and properties|settings)$/ }).first().click();
+    await waitDialog(page, "Configure view");
+    return dialog(page, "Configure view");
+  }
+  await button(page, "View settings").first().click();
+  const panel = page.getByRole("complementary", { name: "View settings", exact: true });
+  await panel.waitFor();
+  if (row) await panel.getByRole("button", { name: new RegExp(`^${row}`) }).click();
+  return panel;
+}
+// An entry of a space's "⋯" menu in the sidebar.
+async function spaceAction(page: Page, item: string) {
+  await button(page, "Manage space Teamspace").click();
+  await page.getByRole("menuitem", { name: item, exact: true }).click();
+}
+// "Export" of a database: a submenu of its "⋯" menu, on phones a button.
+async function exportMenu(page: Page) {
+  const direct = button(page, "Export");
+  const tools = button(page, "More tools");
+  await direct.or(tools).first().waitFor();
+  if (await direct.count()) return direct.first().click();
+  await tools.first().click();
+  await page.getByRole("menuitem", { name: "Export", exact: true }).click();
+  await page.getByRole("menuitem", { name: "PDF (current view)", exact: true }).waitFor();
+}
+// "Edit property" of a column: its header opens the column's menu.
+async function editProperty(page: Page, name: string) {
+  await page.locator(".data-table th").getByRole("button", { name }).click();
+  await page.getByRole("menuitem", { name: "Edit property", exact: true }).click();
+  await waitDialog(page, "Edit property");
 }
 
 // "Share": in the top bar, inside ⋯ on phones (tests/browser/page-top-bar.ts).
@@ -892,7 +975,9 @@ async function boardTable(page: Page, ctx: SceneContext) {
   await ctx.open(`#page=${id}`);
   await loaded(page);
   const canvas = page.locator(".wb-canvas");
-  await button(page, "Table").first().click();
+  // Phones keep the table tool in the sheet of the "⋯" tools.
+  if (ctx.phone) await button(page, "More tools").click();
+  await page.getByLabel("Whiteboard", { exact: true }).getByRole("button", { name: "Table", exact: true }).click();
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const table = page.locator("[data-item] .wb-table-grid").first();
@@ -1409,36 +1494,25 @@ const pages: Scene[] = [
       await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
     },
   },
-  // The status from calendars in a channel's member list: a record of a
-  // Flowplan calendar naming the account runs now – "In a meeting until …"
-  // (modules/scheduling/calendar-status.ts, at most a minute late).
+  // The status from calendars in a channel's member list: "In a meeting
+  // until …". The server works it out at most once a minute
+  // (modules/scheduling/calendar-status.ts), longer than a scene may take:
+  // the answer here says it.
   {
     id: "chat-members-status",
     group: "Dialogs",
     title: "Chat – channel members with the status from calendars",
     covers: ["modules/chat/ui/channel-settings.tsx", "modules/chat/ui/presence.tsx"],
-    realTime: true,
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       const me = z.object({ user: z.object({ id: z.string() }).nullish() }).parse(await (await ctx.api.get("/api/bootstrap")).json()).user?.id ?? "";
-      const pageId = await ctx.fixture({ title: "Busy times", kind: "database" });
-      const { database } = await (await ctx.api.get(`/api/pages/${pageId}`)).json();
-      await ctx.command({
-        action: "database.update",
-        pageId,
-        version: database.version,
-        fields: [
-          { id: "title", name: "Title", type: "text" },
-          { id: "start", name: "Start", type: "date" },
-          { id: "end", name: "End", type: "date" },
-          { id: "people", name: "People", type: "person" },
-        ],
-        views: [{ id: "cal", name: "Calendar", type: "calendar", dateField: "start", endDateField: "end", calendar: { mode: "week", timeZone: "UTC" }, filters: [], sorts: [] }],
+      await page.route("**/api/chat/presence?*", async (route) => {
+        if (route.request().method() !== "GET") return route.fallback();
+        const response = await route.fetch();
+        const { people } = presentPeople.parse(await response.json());
+        // 11:00 in Berlin on the gallery's day.
+        await route.fulfill({ response, json: { people: { ...people, [me]: { ...people[me], state: "online", meeting: true, until: Date.UTC(2026, 9, 15, 9) } } } });
       });
-      const minute = (ms: number) => `${new Date(ms).toISOString().slice(0, 16)}Z`;
-      const hour = 3_600_000;
-      const start = Math.floor(Date.now() / hour) * hour;
-      await ctx.command({ action: "row.create", pageId, cells: { title: "Workshop", start: minute(start), end: minute(start + 3 * hour), people: [me] } });
       const list = await (await ctx.api.get(`/api/chat/channels?workspace=${ctx.ids.workspaceId}`)).json();
       const known = z.object({ id: z.string() }).optional().parse(list.channels.find((c: { name: string | null }) => c.name === "projekt-alpha"));
       const channel = known ?? z.object({ id: z.string() }).parse(await ctx.command({ action: "chat.channel.create", spaceId: ctx.ids.spaceId, name: "projekt-alpha", topic: "Alles rund um das Projekt" }));
@@ -1446,13 +1520,7 @@ const pages: Scene[] = [
       await page.getByRole("button", { name: /Einstellungen der Unterhaltung|Conversation settings/ }).click();
       const dialog = page.getByRole("dialog");
       await dialog.getByRole("tab", { name: /Mitglieder|Members/ }).click();
-      // The status is read with the presence, once a minute.
-      for (let attempt = 0; attempt < 4 && !(await dialog.locator(".cs-person-status").count()); attempt++) {
-        await dialog.getByRole("tab", { name: /Rechte|Permissions/ }).click();
-        await page.waitForTimeout(25_000);
-        await dialog.getByRole("tab", { name: /Mitglieder|Members/ }).click();
-        await page.waitForTimeout(1500);
-      }
+      await dialog.getByText("In a meeting until 11:00").waitFor();
     },
   },
   // Incoming webhooks (#1234, modules/chat/chat-webhooks.ts): the channel settings'
@@ -2003,17 +2071,17 @@ const pages: Scene[] = [
       await page.getByRole("menu").waitFor();
     },
   },
-  // A symbol of the sidebar's bottom row, right-clicked (#589): hide it or
-  // customize the row.
+  // An entry of the sidebar's "More", right-clicked (#589): hide it or
+  // customize them.
   {
     id: "sidebar-tool-menu",
     group: "Pages",
-    title: "Sidebar – menu of a bottom symbol",
+    title: "Sidebar – menu of an entry in “More”",
     covers: ["modules/app-shell/ui/sidebar-tools.tsx"],
     path: "#home",
     devices: ["desktop"],
     steps: async (page) => {
-      await page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name: "Trash", exact: true }).click({ button: "right" });
+      await (await sidebarTools(page)).getByRole("button", { name: "Trash", exact: true }).click({ button: "right" });
       await page.getByRole("menu", { name: "Actions for Trash" }).waitFor();
     },
   },
@@ -2039,25 +2107,30 @@ const pages: Scene[] = [
   {
     id: "sidebar-tab-pages",
     group: "Pages",
-    title: "Sidebar – Pages tab",
+    title: "Sidebar – Home tab beside Meetings and Chat",
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Pages" }).click();
+      await sidebarTab(page, "Chat");
+      await sidebarTab(page, "Home");
     },
   },
   {
     id: "sidebar-tab-chat",
     group: "Pages",
-    title: "Sidebar – Chat tab with filter and “Unread first”",
+    title: "Sidebar – Chat tab",
     covers: ["modules/chat/ui/chat-nav.tsx", "modules/chat/ui/chat.css"],
     steps: async (page, ctx) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["chat"] });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Chat" }).click();
-      await page.locator("aside.sidebar [data-chat-nav]").waitFor();
+      await sidebarTab(page, "Chat");
+      const chat = page.locator("#sidebar-panel-chat [data-chat-nav]");
+      await chat.waitFor();
+      // Phones start with the section folded.
+      const toggle = button(chat, "Chat");
+      if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
     },
   },
   // "Agenda first" (modules/scheduling/ui/sidebar-calendar.tsx): the week strip and
@@ -2068,14 +2141,14 @@ const pages: Scene[] = [
   ...([false, true] as const).map((month) => ({
     id: month ? "sidebar-tab-calendar-month" : "sidebar-tab-calendar",
     group: "Pages" as const,
-    title: month ? "Sidebar – Calendar tab with the month open" : "Sidebar – Calendar tab: week strip and agenda",
+    title: month ? "Sidebar – Meetings tab with the month open" : "Sidebar – Meetings tab: week strip and agenda",
     covers: ["modules/scheduling/ui/sidebar-calendar.tsx", "modules/scheduling/ui/sidebar-calendar-data.ts", "modules/shared/sidebar-month.ts"],
     steps: async (page: Page, ctx: SceneContext) => {
       await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
       await routeSidebarAgenda(page);
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await sidebarTab(page, "Meetings");
       await page.locator("aside.sidebar").getByRole("group", { name: "Week" }).waitFor();
       await page.locator("aside.sidebar").getByRole("button", { name: "Join now" }).waitFor();
       if (month) {
@@ -2105,9 +2178,9 @@ const pages: Scene[] = [
       });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await sidebarTab(page, "Meetings");
       await page.locator("aside.sidebar").getByRole("group", { name: "Week" }).waitFor();
-      await page.locator("aside.sidebar #sidebar-panel-calendar .skeleton").first().waitFor();
+      await page.locator("aside.sidebar #sidebar-panel-meetings .skeleton").first().waitFor();
     },
   },
   // The K-Note sidebar with three nested levels, shown in the drawer on phones.
@@ -2544,7 +2617,7 @@ const pages: Scene[] = [
       await page.reload();
       await openShare(page, ctx);
       const share = dialog(page, "Share page");
-      await share.getByRole("tab", { name: /Web/ }).click();
+      await share.getByRole("tab", { name: /Publish/ }).click();
       await share.locator(".sh-opt-block").filter({ hasText: "Custom domain" }).locator("button.sh-value").click();
       await button(share, "Set up a custom domain …").click();
       await waitDialog(page, "Set up a custom domain");
@@ -2559,10 +2632,9 @@ const pages: Scene[] = [
     title: "Settings start page: instance at a glance",
     path: "#settings/instance",
     covers: ["modules/settings/ui/nav.tsx", "app/settings-screen.css"],
-    steps: async (page) => {
-      const top = page.locator(".sv-side-top");
-      await top.waitFor();
-      await top.evaluate((e) => e.scrollIntoView({ block: "start" }));
+    steps: async (page, ctx) => {
+      await page.getByRole("heading", { name: "Instance at a glance" }).waitFor();
+      if (ctx.phone) await page.locator(".sv-side-top").evaluate((e) => e.scrollIntoView({ block: "start" }));
     },
   },
   // The key figures of Überwachung with the numbers of a busy instance
@@ -2614,7 +2686,7 @@ const pages: Scene[] = [
         await route.fulfill({ response, json: d });
       });
       await ctx.open("#settings/instance/monitoring/operations");
-      await page.locator("#system .mon-value").first().waitFor();
+      await page.locator("#system").getByText("fsn1.your-objectstorage.com").first().waitFor();
       await page.locator("#system").scrollIntoViewIfNeeded();
     },
   },
@@ -2685,11 +2757,7 @@ const pages: Scene[] = [
     path: docPath,
     steps: async (page, ctx) => {
       await documentReady(page);
-      if (ctx.phone) await pageAction(page, "Reading mode");
-      else {
-        await button(page, "Reading mode").click();
-        await button(page, "Edit").first().waitFor();
-      }
+      await readingMode(page, ctx);
     },
   },
   { id: "database-table", group: "Pages", title: "Database (table)", path: dbPath },
@@ -2717,7 +2785,7 @@ const pages: Scene[] = [
   { id: "welcome-page", group: "Pages", title: "Example page (Welcome)", steps: async (page, ctx) => {
     await ctx.open("#home");
     if (ctx.phone) await openDrawer(page);
-    await page.getByRole("tree").getByRole("button", { name: "Welcome to Flowplan", exact: true }).click();
+    await page.getByRole("tree").getByRole("button", { name: "Welcome to K-Note", exact: true }).click();
     await editor(page).waitFor();
   } },
 ];
@@ -2769,7 +2837,7 @@ const editorScenes: Scene[] = [
       ["synced-block", "insert synced", "Synced block", "Insert synced block", ""],
       ["voice-note", "voice note", "Voice note", "Voice note", "modules/transcription/ui/voice-recorder.tsx"],
       ["clip", "clip", "Clip", "Record a clip", "modules/files/ui/clip-recorder.tsx"],
-      ["embed", "embed", "Embed", "Embed content", ""],
+      ["embed", "youtube", "Embed", "Embed content", ""],
       ["drawio", "draw.io", "draw.io diagram", "draw.io diagram", "modules/drawio/ui/drawio-editor.tsx"],
       ["mermaid", "mermaid", "Mermaid diagram", "", "modules/editor-kit/ui/mermaid-editor.tsx"],
       ["math", "formula", "Equation", "", "modules/math/ui/math-editor.tsx"],
@@ -2934,7 +3002,7 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
-      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "Link", exact: true }).click();
+      await page.getByRole("menu", { name: "Text menu" }).getByRole("button", { name: "Link", exact: true }).click();
       await waitDialog(page, "Insert link");
     },
   },
@@ -3164,7 +3232,11 @@ const editorScenes: Scene[] = [
       const image = editor(page).locator("img").first();
       await image.waitFor();
       await image.click();
-      await button(page, "Crop").first().click();
+      // A narrow picture keeps "Crop" behind "⋯".
+      if (ctx.phone) {
+        await button(page, "More image actions").click();
+        await page.getByRole("menuitem", { name: "Crop", exact: true }).click();
+      } else await button(page, "Crop").first().click();
       const crop = dialog(page, "Crop image");
       await crop.locator(".image-crop-box").waitFor();
       await crop.getByRole("button", { name: "16:9", exact: true }).click();
@@ -3297,8 +3369,9 @@ const editorScenes: Scene[] = [
     title: "Comments panel",
     path: docPath,
     steps: async (page, ctx) => {
-      if (ctx.phone) await pageAction(page, "Comments");
-      else await button(page, "Comments").click();
+      await documentReady(page);
+      await pageAction(page, "Comments");
+      if (!ctx.phone) await page.locator(".comments-panel").waitFor();
     },
   },
   // "Seitenkommentare: über dem Text" (#1282): the page's comments below its
@@ -3325,7 +3398,7 @@ const editorScenes: Scene[] = [
       await button(form, "Send comment").click();
       await page.locator(".inline-comment-mark").first().waitFor();
       await page.keyboard.press("Escape");
-      await page.locator(".page-comments-inline .page-comment-field").waitFor();
+      await page.locator(".page-comments-inline [data-new-comment]").waitFor();
       // Wide windows: the margin, nothing below the document. Phones have
       // no margin: "Text comments (1)" stays there.
       if (ctx.phone) await button(page, /^Text comments \(/).waitFor();
@@ -3402,18 +3475,18 @@ const editorScenes: Scene[] = [
       await ctx.settle();
     },
   },
-  // A page without comments (#1332): "Add a comment" beside "Add cover",
+  // A page without comments (#1332): "Add comment" beside "Add cover",
   // shown on hovering the header (always on phones).
   {
     id: "page-comments-add",
     group: "Documents & editor",
-    title: "Page comments above the text: “Add a comment” in the header",
+    title: "Page comments above the text: “Add comment” in the header",
     covers: ["modules/documents/ui/page-chrome.tsx", "modules/documents/ui/title-save.ts", "app/page-icon-inline.css", "modules/comments/ui/page-comments-inline.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ title: "Delivery", html: "<p>The delivery arrives on Tuesday.</p>" });
       await commentsAbove(page, ctx, id);
       if (!ctx.phone) await page.locator(".document-header").hover();
-      await page.locator(".document-header .add-comment").waitFor();
+      await button(page.locator(".document-header"), "Add comment").waitFor();
       await ctx.settle();
     },
   },
@@ -3643,17 +3716,17 @@ const editorScenes: Scene[] = [
     },
   },
   {
-    // The submenu "Appearance" of the page menu (design review).
+    // The submenu "Appearance & layout" of the page menu (design review).
     id: "page-menu-appearance",
     group: "Documents & editor",
-    title: "Page actions menu: Appearance",
+    title: "Page actions menu: Appearance & layout",
     path: docPath,
     devices: ["desktop"],
     covers: ["modules/documents/ui/page-menu.tsx"],
     steps: async (page) => {
       await button(page, "Page actions").click();
-      await menu(page).getByRole("menuitem", { name: "Appearance", exact: true }).click();
-      await menu(page).getByRole("menuitem", { name: "Change icon", exact: true }).waitFor();
+      await menu(page).getByRole("menuitem", { name: "Appearance & layout", exact: true }).click();
+      await menu(page).getByRole("menuitemcheckbox", { name: "Reading mode", exact: true }).waitFor();
     },
   },
   {
@@ -3707,11 +3780,7 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       await ctx.open(`#page=${await packingDocument(ctx)}`);
       await linkedReady(page);
-      if (ctx.phone) await pageAction(page, "Reading mode");
-      else {
-        await button(page, "Reading mode").click();
-        await button(page, "Edit").first().waitFor();
-      }
+      await readingMode(page, ctx);
       await page.locator(".linked-database[data-reading]").waitFor();
       await ctx.settle();
     },
@@ -3739,19 +3808,15 @@ const databaseScenes: Scene[] = [
       });
       await ctx.open(`#page=${doc}`);
       await linkedReady(page);
-      if (ctx.phone) await pageAction(page, "Reading mode");
-      else {
-        await button(page, "Reading mode").click();
-        await button(page, "Edit").first().waitFor();
-      }
+      await readingMode(page, ctx);
       await page.locator(".linked-database[data-reading]").waitFor();
       await page.locator(".linked-database .quiet-tool.active").click();
       await page.locator(".linked-database .personal-filter-bar").waitFor();
       await ctx.settle();
     },
   },
-  // Edit mode: Sort | Filters | Group, Properties and the view's settings,
-  // apart by thin lines; the search at the end of the tabs' row (#1347).
+  // Edit mode: filter, sort, automations, search and the view's settings as
+  // icons at the end of the tabs' row (#1347).
   {
     id: "database-toolbar-groups",
     group: "Databases",
@@ -3763,7 +3828,7 @@ const databaseScenes: Scene[] = [
       const { db } = await packingList(ctx);
       await ctx.open(`#page=${db}`);
       await page.locator(".data-table tbody tr[data-row-id]").first().waitFor({ timeout: 20_000 });
-      await page.locator(".database-toolbar .toolbar-divider").first().waitFor();
+      await page.locator(".database-toolbar .toolbar-chip").first().waitFor();
       await loaded(page);
       await ctx.settle();
     },
@@ -3886,7 +3951,7 @@ const databaseScenes: Scene[] = [
       await ctx.settle();
     },
   },
-  // The choice in "Configure view": Classic and Minimal as cards, each with
+  // The choice in the view settings ("More settings"): Classic and Minimal as cards, each with
   // a small sketch of the table.
   {
     id: "database-table-style-picker",
@@ -3897,9 +3962,8 @@ const databaseScenes: Scene[] = [
       const { db } = await packingList(ctx, { tableStyle: "minimal" });
       await ctx.open(`#page=${db}`);
       await loaded(page);
-      await page.getByTitle("View and properties", { exact: true }).first().click();
-      await waitDialog(page, "Configure view");
-      const styles = dialog(page, "Configure view").getByRole("radiogroup", { name: "Table style", exact: true });
+      const settings = await viewSettings(page, ctx, "More settings");
+      const styles = settings.getByRole("radiogroup", { name: "Table style", exact: true });
       await styles.scrollIntoViewIfNeeded();
       await ctx.settle();
     },
@@ -3954,7 +4018,7 @@ const databaseScenes: Scene[] = [
       await openView(page, "Form");
       await button(page, "Design form").click();
       await waitDialog(page, "Design form");
-      await dialog(page, "Design form").locator(".form-rich-design").first().scrollIntoViewIfNeeded();
+      await dialog(page, "Design form").getByRole("combobox", { name: /^Save the answer of / }).first().scrollIntoViewIfNeeded();
     },
   },
   // QR codes of pages and records, the label sheet of a database (#448).
@@ -3976,7 +4040,7 @@ const databaseScenes: Scene[] = [
     covers: ["modules/databases/ui/qr-labels.tsx"],
     path: dbPath,
     steps: async (page) => {
-      await button(page, "Export").click();
+      await exportMenu(page);
       await menu(page).getByRole("menuitem", { name: "Print QR labels …", exact: true }).click();
       await waitDialog(page, "Print QR labels");
     },
@@ -3989,7 +4053,7 @@ const databaseScenes: Scene[] = [
     covers: ["modules/import-export/ui/pdf-template-editor.tsx"],
     path: dbPath,
     steps: async (page) => {
-      await button(page, "Export").click();
+      await exportMenu(page);
       await menu(page).getByRole("menuitem", { name: "PDF templates …", exact: true }).click();
       await waitDialog(page, "PDF templates");
       // The preview of the starter template with sample data.
@@ -4003,7 +4067,7 @@ const databaseScenes: Scene[] = [
     title: "Download PDF (view)",
     path: dbPath,
     steps: async (page) => {
-      await button(page, "Export").click();
+      await exportMenu(page);
       await menu(page).getByRole("menuitem", { name: "PDF (current view)", exact: true }).click();
       await waitDialog(page, "Download PDF");
     },
@@ -4143,9 +4207,8 @@ const databaseScenes: Scene[] = [
     title: "View settings",
     covers: ["modules/screens/ui/database-view.tsx"],
     path: dbPath,
-    steps: async (page) => {
-      await page.getByTitle("View and properties", { exact: true }).click();
-      await waitDialog(page, "Configure view");
+    steps: async (page, ctx) => {
+      await viewSettings(page, ctx);
     },
   },
   {
@@ -4163,9 +4226,9 @@ const databaseScenes: Scene[] = [
     title: "Advanced filter",
     path: dbPath,
     covers: ["modules/databases/ui/database-filter-editor.tsx"],
-    steps: async (page) => {
+    steps: async (page, ctx) => {
       await page.locator("main").getByRole("button", { name: /^Filter/ }).first().click();
-      await button(page, "Advanced …").first().click();
+      await button(page, ctx.phone ? "Advanced filter with groups …" : "Advanced …").first().click();
       await waitDialog(page, "Edit filters");
     },
   },
@@ -4183,8 +4246,10 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Group menu",
     path: dbPath,
-    steps: async (page) => {
-      await page.getByRole("button", { name: /^Group/ }).first().click();
+    steps: async (page, ctx) => {
+      // The phone's tool row has it; larger screens the view settings.
+      if (ctx.phone) await page.getByRole("button", { name: /^Group/ }).first().click();
+      else await viewSettings(page, ctx, "Group");
     },
   },
   {
@@ -4193,9 +4258,8 @@ const databaseScenes: Scene[] = [
     title: "Visible properties menu",
     path: dbPath,
     steps: async (page, ctx) => {
-      // Phones show the table's records as cards (#992); the chip is the table's.
-      if (ctx.phone) await button(page, "Show as a table").click();
-      await page.getByRole("button", { name: /^Properties/ }).first().click();
+      const settings = await viewSettings(page, ctx, "Property visibility");
+      if (ctx.phone) await settings.locator(".sd-nav, nav, [role=tablist]").first().getByText("Columns", { exact: true }).click();
     },
   },
   {
@@ -4205,8 +4269,7 @@ const databaseScenes: Scene[] = [
     path: dbPath,
     devices: ["desktop"],
     steps: async (page) => {
-      await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
-      await waitDialog(page, "Edit property");
+      await editProperty(page, "Status");
     },
   },
   // A formula with the format "Date" (#1385): the table shows its result
@@ -4233,8 +4296,7 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const db = await formulaDateExample(ctx);
       await ctx.open(`#page=${db}`);
-      await page.locator(".data-table th").getByRole("button", { name: "Next birthday" }).click();
-      await waitDialog(page, "Edit property");
+      await editProperty(page, "Next birthday");
     },
   },
   // A text property becoming a select (#1410): the dialog shows the
@@ -4261,9 +4323,7 @@ const databaseScenes: Scene[] = [
       for (const [title, status] of [["Paper", "Ordered"], ["Toner", "Delivered"], ["Chairs", "requested"], ["Desk", "Requested"], ["Lamp", "Cancelled"]])
         await ctx.command({ action: "row.create", pageId: db, cells: { title, status } });
       await ctx.open(`#page=${db}`);
-      await page.locator(".data-table th").getByRole("button", { name: "Status" }).click();
-      await page.getByRole("menuitem", { name: "Edit property", exact: true }).click();
-      await waitDialog(page, "Edit property");
+      await editProperty(page, "Status");
       await page.getByRole("combobox", { name: "Property type" }).selectOption("select");
       await page.getByText("The records' current values become options").waitFor();
     },
@@ -4417,7 +4477,7 @@ const databaseScenes: Scene[] = [
     title: "Export menu",
     path: dbPath,
     steps: async (page) => {
-      await button(page, "Export").first().click();
+      await exportMenu(page);
     },
   },
   {
@@ -5552,9 +5612,12 @@ const databaseScenes: Scene[] = [
     title: "Share a record",
     path: recordPath,
     covers: ["modules/publishing/ui/record-share-dialog.tsx", "modules/publishing/ui/share-links.tsx"],
-    steps: async (page) => {
+    steps: async (page, ctx) => {
       const record = dialog(page, "Record");
-      await record.getByRole("button", { name: "Share" }).first().click();
+      if (ctx.phone) {
+        await record.locator(".phone-record-more").click();
+        await dialog(page, "Simplify onboarding").getByRole("button", { name: "Share", exact: true }).click();
+      } else await record.getByRole("button", { name: "Share" }).first().click();
       await waitDialog(page, "Share record");
     },
   },
@@ -5577,9 +5640,11 @@ const databaseScenes: Scene[] = [
     title: "Date cell editor",
     path: dbPath,
     covers: ["modules/databases/ui/cell-popover.tsx"],
-    steps: async (page) => {
-      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
-      await page.locator(".cell-popover input[type=date]").waitFor();
+    // The shared month grid (#1137) is open below the field from the start.
+    steps: async (page, ctx) => {
+      if (ctx.phone) await button(page, "Show as a table").click();
+      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "2026-10-12" }).click();
+      await page.locator(".cell-popover .dp-day.selected").waitFor();
     },
   },
   {
@@ -5587,23 +5652,11 @@ const databaseScenes: Scene[] = [
     group: "Databases",
     title: "Date cell editor with a time",
     path: dbPath,
-    steps: async (page) => {
-      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
+    steps: async (page, ctx) => {
+      if (ctx.phone) await button(page, "Show as a table").click();
+      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "2026-10-12" }).click();
       await page.locator(".cell-popover").getByRole("button", { name: /^Time|^Add time/ }).click();
       await page.locator(".cell-popover input[type=time]").waitFor();
-    },
-  },
-  // The shared month grid (#1137) below a date property's field, behind
-  // "Calendar".
-  {
-    id: "record-date-cell-calendar",
-    group: "Databases",
-    title: "Date cell editor with the calendar",
-    path: dbPath,
-    steps: async (page) => {
-      await page.locator(".data-table tbody tr").first().getByRole("gridcell", { name: "Oct 12, 2026" }).click();
-      await page.locator(".cell-popover .date-calendar-toggle").click();
-      await page.locator(".cell-popover .dp-day.selected").waitFor();
     },
   },
   // "Wrap cells" (#638): long notes and several tags on more than one line,
@@ -5630,6 +5683,7 @@ const databaseScenes: Scene[] = [
       ])
         await ctx.command({ action: "row.create", pageId: db, cells });
       await ctx.open(`#page=${db}`);
+      if (ctx.phone) await button(page, "Show as a table").click();
       await page.locator(".data-table.wrap-cells tbody tr").nth(2).waitFor();
     },
   },
@@ -5888,6 +5942,8 @@ const whiteboardScenes: Scene[] = [
     title: "Video from a table cell",
     covers: ["modules/whiteboards/ui/player-dialog.tsx"],
     steps: async (page, ctx) => {
+      // The provider's page never comes from the network.
+      await page.route("https://www.youtube-nocookie.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Video</title><style>html{background:#000}</style>" }));
       const table = await boardTable(page, ctx);
       await table.locator("[data-cell='1:0']").dblclick();
       await page.keyboard.type("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
@@ -6281,9 +6337,9 @@ const dialogScenes: Scene[] = [
       await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
       const wizard = page.getByRole("dialog").last();
-      await wizard.getByLabel("Name").fill("Design team");
+      await wizard.getByRole("textbox", { name: "Name" }).fill("Design team");
       await wizard.getByRole("button", { name: "Continue setting up" }).click();
-      await wizard.getByRole("radio", { name: /^Team/ }).check();
+      await wizard.locator('label[data-purpose="team"]').click();
     },
   },
   {
@@ -6296,9 +6352,9 @@ const dialogScenes: Scene[] = [
       await accountMenu(page, ctx);
       await menu(page).getByRole("menuitem", { name: "Create workspace" }).click();
       const wizard = page.getByRole("dialog").last();
-      await wizard.getByLabel("Name").fill("Design team");
+      await wizard.getByRole("textbox", { name: "Name" }).fill("Design team");
       await wizard.getByRole("button", { name: "Continue setting up" }).click();
-      await wizard.getByRole("radio", { name: /^Team/ }).check();
+      await wizard.locator('label[data-purpose="team"]').click();
       await wizard.getByRole("button", { name: "Next" }).click();
       await wizard.getByRole("button", { name: "Next" }).click();
       await wizard.getByRole("heading", { name: /Spaces & members/ }).waitFor();
@@ -6369,7 +6425,7 @@ const dialogScenes: Scene[] = [
       await ctx.open(`#page=${id}`);
       await openShare(page, ctx);
       await waitDialog(page, "Share page");
-      await page.getByRole("tab", { name: /Web/ }).click();
+      await page.getByRole("tab", { name: /Publish/ }).click();
       await page.getByRole("switch", { name: "Side bar with all published pages" }).waitFor();
     },
   },
@@ -6651,7 +6707,7 @@ const dialogScenes: Scene[] = [
     covers: ["modules/import-export/ui/space-export.tsx"],
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);
-      await button(page, "Export Teamspace as Markdown").click();
+      await spaceAction(page, "Export as Markdown …");
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -6662,8 +6718,7 @@ const dialogScenes: Scene[] = [
     path: "#home",
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);
-      // Library spaces of other scenes have the button too: the first space's.
-      await button(page, "Select pages").first().click();
+      await spaceAction(page, "Select pages");
     },
   },
   {
@@ -6868,8 +6923,8 @@ const dialogScenes: Scene[] = [
       await page.getByRole("complementary", { name: "Document list" }).waitFor();
     },
   },
-  // The page tree's filter, opened by its button beside the search (#1374;
-  // on phones the magnifier beside the tabs).
+  // The page tree's filter, opened from a space's "…" menu; the phone's
+  // drawer always has it.
   {
     id: "sidebar-filter",
     group: "Pages",
@@ -6878,9 +6933,8 @@ const dialogScenes: Scene[] = [
     covers: ["modules/app-shell/ui/sidebar/shell-sidebar.tsx"],
     steps: async (page, ctx) => {
       if (ctx.phone) await openDrawer(page);
-      const toggle = page.locator(".sidebar").getByRole("button", { name: "Filter pages" });
-      if (await toggle.count()) await toggle.first().click();
-      await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("road");
+      else await spaceAction(page, "Filter pages");
+      await page.locator(".sidebar").getByRole("searchbox", { name: "Filter pages" }).first().fill("pro");
     },
   },
   // A sub-space's menu in the sidebar (#909): right click on its row.
@@ -8095,8 +8149,9 @@ const mobileScenes: Scene[] = [
     devices: ["phone"],
     covers: ["modules/ui/ui/pull-to-refresh.tsx"],
     steps: async (page) => {
-      await page.locator(".inbox-header").waitFor();
-      const box = (await page.locator(".inbox-header").boundingBox())!;
+      const header = page.locator(".inbox > header");
+      await header.waitFor();
+      const box = (await header.boundingBox())!;
       const from = { x: box.x + box.width / 2, y: box.y + 10 };
       const cdp = await page.context().newCDPSession(page);
       await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [from] });
@@ -8104,7 +8159,8 @@ const mobileScenes: Scene[] = [
         await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: from.x, y: from.y + (240 * i) / 12 }] });
         await page.waitForTimeout(16);
       }
-      await page.locator(".pull-refresh[data-armed]").waitFor();
+      // Its box has no height, only the ring inside shows.
+      await page.locator(".pull-refresh[data-armed]").waitFor({ state: "attached" });
     },
   },
 ];
@@ -8580,7 +8636,7 @@ const mailScenes: Scene[] = [
     covers: ["modules/mail/ui/account-dialog.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.getByRole("tab", { name: "Mail" }).click();
+      await sidebarTab(page, "Mail");
       await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
       await page.getByRole("menuitem", { name: "Edit account" }).click();
       await waitDialog(page, "Edit account");
@@ -8639,7 +8695,7 @@ const mailScenes: Scene[] = [
     covers: ["modules/mail/ui/mail-sidebar.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.getByRole("tab", { name: "Mail" }).click();
+      await sidebarTab(page, "Mail");
       await page.locator(".mail-sidebar .ui-list-row", { hasText: "Inbox" }).first().waitFor();
     },
   },
@@ -8655,7 +8711,7 @@ const mailScenes: Scene[] = [
     covers: ["modules/mail/ui/account-dialog.tsx", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.getByRole("tab", { name: "Mail" }).click();
+      await sidebarTab(page, "Mail");
       await page.getByText("Add account").last().click();
       await waitDialog(page, "Add account");
       await dialog(page, "Add account").getByLabel("E-mail address").fill("ada@example.org");
@@ -8904,7 +8960,7 @@ const mailScenes: Scene[] = [
     covers: ["modules/mail/ui/share-dialog.tsx", "modules/mail/mail-shares.ts", ...MAIL_FILES],
     steps: async (page, ctx) => {
       await openGalleryMail(page, ctx);
-      await page.getByRole("tab", { name: "Mail" }).click();
+      await sidebarTab(page, "Mail");
       await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
       await page.getByRole("menuitem", { name: "Share …" }).click();
       const share = page.getByRole("dialog");
@@ -8927,7 +8983,7 @@ const mailScenes: Scene[] = [
     steps: async (page, ctx) => {
       await routeGallerySharedMailbox(page, ctx);
       await openGalleryMail(page, ctx);
-      await page.getByRole("tab", { name: "Mail" }).click();
+      await sidebarTab(page, "Mail");
       await page.getByRole("heading", { name: "Shared mailboxes" }).waitFor({ timeout: 20_000 });
       await page.getByText("Shared by Grace Hopper").waitFor();
     },
@@ -8970,7 +9026,7 @@ const mailScenes: Scene[] = [
     steps: async (page, ctx) => {
       await routeGallerySharedMailbox(page, ctx, { team: galleryTeamInbox });
       await openGalleryMail(page, ctx);
-      await page.getByRole("tab", { name: "Mail" }).click();
+      await sidebarTab(page, "Mail");
       await page.getByRole("button", { name: "1 conversation assigned to you" }).waitFor({ timeout: 20_000 });
     },
   },
@@ -9222,8 +9278,9 @@ export const SCENES: Scene[] = [
     title: "Settings dialog",
     covers: ["modules/settings-kit/ui/settings-frame.tsx"],
     path: "#settings",
-    steps: async (page: Page) => {
-      await page.getByRole("heading", { name: "Appearance & language", level: 1 }).first().waitFor();
+    // Phones start with the overview of all settings.
+    steps: async (page: Page, ctx: SceneContext) => {
+      await page.getByRole("heading", { name: ctx.phone ? "Settings" : "Appearance & language", level: 1 }).first().waitFor();
     },
   },
   ...appUnlockScenes,

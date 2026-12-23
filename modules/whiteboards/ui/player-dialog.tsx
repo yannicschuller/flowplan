@@ -6,7 +6,7 @@
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { EMBED_ALLOW, EMBED_SANDBOX, embedForUrl } from "@/modules/whiteboards/whiteboard-embeds";
-import { PLAYER_FRAME } from "./player-styles";
+import { VIDEO_FRAME } from "./player-styles";
 
 export function PlayerDialog({ url, onClose }: { url: string | null; onClose: () => void }) {
   const t = useT();
@@ -14,7 +14,7 @@ export function PlayerDialog({ url, onClose }: { url: string | null; onClose: ()
   if (!url || embed?.kind !== "player") return null;
   return (
     <Modal sheet={false} open onClose={onClose} title={embed.provider} wide>
-      <div className={PLAYER_FRAME}>
+      <div className={VIDEO_FRAME}>
         <iframe
           className="h-full w-full [border:0]"
           src={embed.src}

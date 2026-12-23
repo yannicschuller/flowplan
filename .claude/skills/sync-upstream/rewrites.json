@@ -18496,45 +18496,6 @@
       "note": "Tailwind: the storage card owns the container-responsive grid and meter column. The AI usage card owns its feature list and row typography."
     },
     {
-      "from": "app/whiteboard-diagrams.css",
-      "names": [
-        ".wb-link-badge-arrow",
-        ".wb-player",
-        ".wb-player-bar",
-        ".wb-player-bar strong",
-        ".wb-player-bar button",
-        ".wb-player-bar button:hover:not(:disabled), .wb-player-bar button.active",
-        ".wb-player-bar button:disabled",
-        ".wb-player-bar button:focus-visible",
-        ".wb-player-stage",
-        "@media (prefers-reduced-motion: reduce) › .wb-player-stage",
-        ".wb-hotspot",
-        ".wb-hotspot:hover, .wb-hotspot:focus-visible, .wb-player-stage.hint .wb-hotspot",
-        ".wb-hotspot.broken:hover, .wb-player-stage.hint .wb-hotspot.broken",
-        ".wb-player-empty, .wb-player-help",
-        ".wb-player-empty"
-      ],
-      "to": [
-        "modules/whiteboards/ui/prototype-player.tsx",
-        "modules/whiteboards/ui/player-dialog.tsx",
-        "modules/whiteboards/ui/player-styles.ts"
-      ],
-      "note": "Tailwind: The prototype player carries the toolbar, stage, hints, captions and SVG arrow utilities. The shared frame includes its fullscreen layout."
-    },
-    {
-      "from": "app/whiteboard-board.css",
-      "names": [
-        ".wb-player",
-        ".wb-player iframe"
-      ],
-      "to": [
-        "modules/whiteboards/ui/prototype-player.tsx",
-        "modules/whiteboards/ui/player-dialog.tsx",
-        "modules/whiteboards/ui/player-styles.ts"
-      ],
-      "note": "Tailwind: Both players share the black 16:9 frame and clipping. The table-cell dialog carries the iframe sizing and border."
-    },
-    {
       "from": "modules/transcription/transcribe.ts",
       "names": [
         "TRANSCRIBE_MAX_SECONDS"
@@ -98634,6 +98595,66 @@
         "modules/notifications/push-test.ts"
       ],
       "note": "Names the app through shownDevice."
+    },
+    {
+      "from": "app/whiteboard-diagrams.css",
+      "names": [
+        ".wb-link-badge-arrow",
+        ".wb-player",
+        ".wb-player-bar",
+        ".wb-player-bar strong",
+        ".wb-player-bar button",
+        ".wb-player-bar button:hover:not(:disabled), .wb-player-bar button.active",
+        ".wb-player-bar button:disabled",
+        ".wb-player-bar button:focus-visible",
+        ".wb-player-stage",
+        "@media (prefers-reduced-motion: reduce) › .wb-player-stage",
+        ".wb-hotspot",
+        ".wb-hotspot:hover, .wb-hotspot:focus-visible, .wb-player-stage.hint .wb-hotspot",
+        ".wb-hotspot.broken:hover, .wb-player-stage.hint .wb-hotspot.broken",
+        ".wb-player-empty, .wb-player-help",
+        ".wb-player-empty"
+      ],
+      "to": [
+        "modules/whiteboards/ui/prototype-player.tsx",
+        "modules/whiteboards/ui/player-dialog.tsx",
+        "modules/whiteboards/ui/player-styles.ts"
+      ],
+      "note": "Tailwind: The prototype player carries the toolbar, stage, hints, captions and SVG arrow utilities. Upstream gives .wb-player to the prototype player (this fullscreen frame) and to the video of a table cell (16:9, app/whiteboard-board.css), so each inherits the other's rules: the video covers its dialog's title and close button. The fork keeps two frames, PLAYER_FRAME (fullscreen) and VIDEO_FRAME."
+    },
+    {
+      "from": "app/whiteboard-board.css",
+      "names": [
+        ".wb-player",
+        ".wb-player iframe"
+      ],
+      "to": [
+        "modules/whiteboards/ui/prototype-player.tsx",
+        "modules/whiteboards/ui/player-dialog.tsx",
+        "modules/whiteboards/ui/player-styles.ts"
+      ],
+      "note": "Tailwind: The video dialog of a table cell carries the 16:9 frame (VIDEO_FRAME) and the iframe's sizing and border; the prototype player does not take them (see app/whiteboard-diagrams.css .wb-player)."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "sidebarTool",
+        "APPEARANCE",
+        "pageAction",
+        "boardTable",
+        "pages",
+        "editorScenes",
+        "databaseScenes",
+        "whiteboardScenes",
+        "dialogScenes",
+        "mailScenes",
+        "mobileScenes",
+        "SCENES"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "The scenes reach their surfaces through K-Note's menus. Helpers: pageAction searches the page menu (\"Search actions\") instead of opening upstream's submenus; sidebarTab adds Chat or Mail with \"+\" (the default tabs are Home and Meetings); sidebarTool uses \"More\" and \"Help & feedback\"; viewSettings opens the docked view settings panel, exportMenu the Export submenu, editProperty the column menu; spaceAction a space's \"…\" menu; readingMode the page menu's switch. A new upstream scene that uses upstream's own path takes these helpers. record-date-cell-calendar is dropped: a date cell opens with its calendar, record-date-cell shows it."
     }
   ]
 }
