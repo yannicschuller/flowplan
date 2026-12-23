@@ -3,7 +3,7 @@
 // of its own with the same address.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { onRelatedEntry, pushRelatedEntry, relationClick, RELATED_STATE } from "../modules/databases/related-record";
+import { onRelatedEntry, pushRelatedEntry, relationClick, RELATED_STATE } from "../modules/ui/related-record";
 
 const plain = { button: 0, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false };
 

@@ -161,7 +161,7 @@
   --avatar-text: #5d6478;
   /* Colour chips (#700): one pair per colour name, shared by the tags of
      tables (.tag-*) and of pages (.page-tag-*). The options of select
-     fields (app/option-colors.css) are stronger on purpose. */
+     fields (modules/ui/ui/option-colors.css) are stronger on purpose. */
   --chip-gray-bg: #eff0f3;
   --chip-gray-fg: #636873;
   --chip-blue-bg: #e9f0fc;
@@ -17892,7 +17892,7 @@ html.pointer-dragging .board-swimlanes .ungrouped-empty {
 }
 /* ---------- Calmer cards and tinted columns (#1014) ----------
    Tinted columns: each column (and swimlane cell) of an option takes a
-   light tint of its option's colour (app/option-colors.css --opt-bg), so it
+   light tint of its option's colour (modules/ui/ui/option-colors.css --opt-bg), so it
    is clear at a glance which column a card belongs to ("Spalten
    einfärben", on unless the view turns it off). Cards keep their own
    background, so their text keeps its contrast; the column's own texts
@@ -20890,7 +20890,7 @@ h3 .block-reactions {
   color: var(--blue);
 }
 /* Its own check (ItemIndicator) instead of the general one of radio items
-   (app/option-colors.css); unchecked rows keep its room. */
+   (modules/ui/ui/option-colors.css); unchecked rows keep its room. */
 .toolbar-format-menu .dropdown-item.toolbar-format-item[role="menuitemcheckbox"][aria-checked="true"]::after,
 .toolbar-format-menu .dropdown-item.toolbar-format-item[role="menuitemradio"][aria-checked="true"]::after {
   content: none;
@@ -29538,7 +29538,7 @@ body:not(.print-view) .presentation-print {
   outline: 2px solid var(--blue);
   outline-offset: -2px;
 }
-/* Tab groups (#444): a chip in the group's colour (app/option-colors.css)
+/* Tab groups (#444): a chip in the group's colour (modules/ui/ui/option-colors.css)
    before its tabs, which are underlined in it. */
 .frame-tab-group {
   display: flex;

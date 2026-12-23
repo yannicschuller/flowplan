@@ -40,7 +40,7 @@ export function mentionColorOf(field: Pick<Field, "options" | "optionColors">, i
   return legacy === "gray" ? undefined : legacy;
 }
 
-// The class names a coloured mention carries (app/option-colors.css):
+// The class names a coloured mention carries (modules/ui/ui/option-colors.css):
 // `mention-colored` and the option palette's `opt-<colour>`.
 export const MENTION_COLOR_CLASSES = ["mention-colored", ...OPTION_COLORS.map((c) => `opt-${c}`)];
 // Puts a mention's colour on an element (editor chips, read-only links):

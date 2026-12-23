@@ -83,6 +83,7 @@ export const FOLDERS = {
   "lib/scheduling": ["scheduling", false],
   "lib/rooms": ["rooms", false],
   "lib/displays": ["displays", false],
+  "lib/appointments": ["appointments", false],
   "components/ui-kit": ["ui", true],
   "components/study": ["study", false],
   "components/whiteboard": ["whiteboards", false],
@@ -99,6 +100,7 @@ export const FOLDERS = {
   "components/rooms": ["rooms", false],
   "components/displays": ["displays", false],
   "components/mail": ["mail", false],
+  "components/appointments": ["appointments", false],
 };
 // Never rewritten (contents), though files in them may still move.
 const EXCLUDE = [/^CHANGELOG\.md$/, /^release-notes\//, /^locales\//, /^lib\/ai\/help-docs\.json$/, /^modules\/ai\/help-docs\.json$/, /^tests\/fixtures\//, /(^|\/)node_modules\//, /^\.next/, /^pnpm-lock\.yaml$/, /^public\//];
@@ -977,7 +979,9 @@ function main() {
   const stage = [...moving.keys(), ...moving.values(), ...writes.keys()];
   execFileSync("git", ["add", "-A", "--pathspec-from-file=-", "--pathspec-file-nul"], { input: stage.join("\0") });
   const after = tracked();
-  const bad = selfCheck(after, "after the move");
+  // A test that walks a whole root (new URL("../components/", import.meta.url)): the root is left as is
+  // (reference.md, "Known limits in upstream's tests"); the fork's copy of the test names its own roots.
+  const bad = selfCheck(after, "after the move").filter((b) => !/: (?:\.\.?\/)+(?:lib|components)\/$/.test(b));
   if (bad.length > baseline.length) die("the move left unresolved specifiers");
   console.log("done");
 }

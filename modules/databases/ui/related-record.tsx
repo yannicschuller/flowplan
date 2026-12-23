@@ -5,7 +5,7 @@
 // permissions, changes through /api/command), so closing it returns to the
 // view it was opened from. "In Datenbank öffnen" (or a Ctrl/⌘-click on the
 // relation) goes to the record in its database instead. The overlay is an
-// entry of the tab's history with the same address (modules/databases/related-record.ts):
+// entry of the tab's history with the same address (modules/ui/related-record.ts):
 // Back closes it, closing it goes back to the entry before.
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
@@ -21,7 +21,7 @@ import { loadHost, type Hosts } from "@/modules/ui/host-slots";
 import type { DatabaseData } from "@/modules/database-model/database-data";
 import { leaveTo } from "@/modules/settings-kit/history-nav";
 import { pageLocationHash } from "@/modules/ui/page-location";
-import { onRelatedEntry, plainClick, pushRelatedEntry } from "@/modules/databases/related-record";
+import { onRelatedEntry, plainClick, pushRelatedEntry } from "@/modules/ui/related-record";
 import type { AiStatus } from "@/modules/shared/features";
 import type { Page, Role, MemberProfile } from "@/modules/shared/types";
 

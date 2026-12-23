@@ -12,7 +12,7 @@
 // moves a focused row.
 // "+ Add shortcut" and "+ Add section" end the lists, also when empty.
 // The chosen Sort and Show entries carry the menus' check at the right
-// (app/option-colors.css).
+// (modules/ui/ui/option-colors.css).
 // Every change is a named operation of the layout's queue
 // (use-sidebar-tabs.ts `editLayout`).
 import { useRef, useState, type ReactNode } from "react";

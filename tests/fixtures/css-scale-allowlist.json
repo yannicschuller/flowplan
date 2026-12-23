@@ -70,7 +70,7 @@
   "app/onboarding-migrate.css": {
     "hex": 6
   },
-  "app/option-colors.css": {
+  "modules/ui/ui/option-colors.css": {
     "fontSize": 1
   },
   "app/page-loading.css": {

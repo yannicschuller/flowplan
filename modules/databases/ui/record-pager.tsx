@@ -13,7 +13,7 @@ import { useDescribeStep } from "@/modules/settings-kit/ui/history-buttons";
 import { goToStep, type Step } from "@/modules/settings-kit/history-nav";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
-import { plainClick } from "@/modules/databases/related-record";
+import { plainClick } from "@/modules/ui/related-record";
 import { recordStepOf } from "@/modules/databases/record-step";
 
 // Typing there: the keys stay with the text, the menu or the list.

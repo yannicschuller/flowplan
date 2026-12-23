@@ -15886,7 +15886,7 @@
         "modules/tasks/ui/my-task-assign-dialog.tsx",
         "modules/tasks/ui/tasks-to-database.tsx"
       ],
-      "note": "Tailwind (U4+): My tasks (my-tasks.tsx: the add field and its target chip, search, filters, modes, workspaces, bulk bar, groups, others; task-classes.ts: TASK_ROW, TASK_ROW_STATUS, RECORD_ROW, ROW_*, TASK_PAGE, WORKSPACE_IN, DRAFT_CHIP, GROUP_HEADING, DONE_LABEL), records (my-records.tsx), the board (my-tasks-board.tsx), the task menu, bell, reminders, title edit, date suggestion, repeat and assignment dialogs and tasks → database are utilities; variants tasks-narrow, records-narrow, tasks-touch, tasks-field-touch, transfer-narrow, pointer-fine-hover and the utilities shadow-field-glow/-similar/-card-soft/-date-suggest/-avatar-ring, animate-my-task-flash, font-task-card-title, font-task-title-edit, max-h-tasks-target-panel, max-h-tasks-filters-panel in modules/ui/ui/tailwind.css. globals.css keeps the grouped rules other modules share (:root.done-tasks-plain …, the [data-ticked] tick animation, the reduced-motion and print lists), .my-tasks-group li .my-task-text and li.checked .my-task-text (done-tasks-plain and the tick transition read them) and @keyframes my-task-flash; facade.css keeps .dropdown.task-status-menu:not(.my-task-menu). Hooks kept as class names (style-snapshot states, tests, specs, the kept rules): my-tasks*, my-task-*, my-record*, my-reminders, record-filters, record-search, record-view-name, record-view-tabs, chip-button, chip-remove, task-date-suggest, tasks-to-database(-map), task-due-add, selected, dragging, flash, checked, closed, on. Declarations that lost to a later shared rule were dropped, not converted: .my-tasks-target-panel min-width and max-width, .my-tasks-filters-panel width (.chip-popover: min-width 300px, width max-content), .my-tasks-filter label padding and font size (.segmented label), .my-tasks-active-filter max-width and gap (.toolbar-chip), .my-task-menu .dropdown-item.danger (.dropdown .dropdown-item.danger). Rules for classes no code renders were deleted: .chip-group, .my-task-new, .my-task-clear, .record-filters-label, .my-task-workspace-icon, .my-record-where, .my-tasks-reset. A shared rule that still wins over a class keeps doing so through a variant: [.modal_&]:text-md on the properties note (.modal p.muted in the phone sheet), [&_.tag:not(.tag-choice)]:text-xs (.card-properties .tag.tag-choice of app/option-colors.css). 999px → rounded-full; fixed sizes → the app's scale (14.5px → text-base, 16px → text-lg, 12/13/10.5/11.5px → text-sm/text-md/text-2xs/text-xs-plus, which grow on phones). Untangle tasks: my-tasks.tsx was cut into my-tasks-data/-prefs/-actions/-add/-search/-filters/-bulk/-row; each class moved with its markup (the add field, target chip and similar list → my-tasks-add.tsx; the filter row, panel and chips → my-tasks-filters.tsx; the search → my-tasks-search.tsx; the bulk bar → my-tasks-bulk.tsx; a task's row, the handle and \"Verschieben nach …\" → my-tasks-row.tsx)."
+      "note": "Tailwind (U4+): My tasks (my-tasks.tsx: the add field and its target chip, search, filters, modes, workspaces, bulk bar, groups, others; task-classes.ts: TASK_ROW, TASK_ROW_STATUS, RECORD_ROW, ROW_*, TASK_PAGE, WORKSPACE_IN, DRAFT_CHIP, GROUP_HEADING, DONE_LABEL), records (my-records.tsx), the board (my-tasks-board.tsx), the task menu, bell, reminders, title edit, date suggestion, repeat and assignment dialogs and tasks → database are utilities; variants tasks-narrow, records-narrow, tasks-touch, tasks-field-touch, transfer-narrow, pointer-fine-hover and the utilities shadow-field-glow/-similar/-card-soft/-date-suggest/-avatar-ring, animate-my-task-flash, font-task-card-title, font-task-title-edit, max-h-tasks-target-panel, max-h-tasks-filters-panel in modules/ui/ui/tailwind.css. globals.css keeps the grouped rules other modules share (:root.done-tasks-plain …, the [data-ticked] tick animation, the reduced-motion and print lists), .my-tasks-group li .my-task-text and li.checked .my-task-text (done-tasks-plain and the tick transition read them) and @keyframes my-task-flash; facade.css keeps .dropdown.task-status-menu:not(.my-task-menu). Hooks kept as class names (style-snapshot states, tests, specs, the kept rules): my-tasks*, my-task-*, my-record*, my-reminders, record-filters, record-search, record-view-name, record-view-tabs, chip-button, chip-remove, task-date-suggest, tasks-to-database(-map), task-due-add, selected, dragging, flash, checked, closed, on. Declarations that lost to a later shared rule were dropped, not converted: .my-tasks-target-panel min-width and max-width, .my-tasks-filters-panel width (.chip-popover: min-width 300px, width max-content), .my-tasks-filter label padding and font size (.segmented label), .my-tasks-active-filter max-width and gap (.toolbar-chip), .my-task-menu .dropdown-item.danger (.dropdown .dropdown-item.danger). Rules for classes no code renders were deleted: .chip-group, .my-task-new, .my-task-clear, .record-filters-label, .my-task-workspace-icon, .my-record-where, .my-tasks-reset. A shared rule that still wins over a class keeps doing so through a variant: [.modal_&]:text-md on the properties note (.modal p.muted in the phone sheet), [&_.tag:not(.tag-choice)]:text-xs (.card-properties .tag.tag-choice of modules/ui/ui/option-colors.css). 999px → rounded-full; fixed sizes → the app's scale (14.5px → text-base, 16px → text-lg, 12/13/10.5/11.5px → text-sm/text-md/text-2xs/text-xs-plus, which grow on phones). Untangle tasks: my-tasks.tsx was cut into my-tasks-data/-prefs/-actions/-add/-search/-filters/-bulk/-row; each class moved with its markup (the add field, target chip and similar list → my-tasks-add.tsx; the filter row, panel and chips → my-tasks-filters.tsx; the search → my-tasks-search.tsx; the bulk bar → my-tasks-bulk.tsx; a task's row, the handle and \"Verschieben nach …\" → my-tasks-row.tsx)."
     },
     {
       "from": "app/mobile-ux.css",
@@ -31044,7 +31044,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "app/option-colors.css",
+      "from": "modules/ui/ui/option-colors.css",
       "names": [
         ".option-colors-actions"
       ],
@@ -31055,7 +31055,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "app/option-colors.css",
+      "from": "modules/ui/ui/option-colors.css",
       "names": [
         ".option-colors-head"
       ],
@@ -31066,7 +31066,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "app/option-colors.css",
+      "from": "modules/ui/ui/option-colors.css",
       "names": [
         ".option-colors-list"
       ],
@@ -31077,7 +31077,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "app/option-colors.css",
+      "from": "modules/ui/ui/option-colors.css",
       "names": [
         ".option-input-chip"
       ],
@@ -31088,7 +31088,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "app/option-colors.css",
+      "from": "modules/ui/ui/option-colors.css",
       "names": [
         ".person-chip-avatar"
       ],
@@ -31099,7 +31099,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "app/option-colors.css",
+      "from": "modules/ui/ui/option-colors.css",
       "names": [
         ".person-chip-name"
       ],
@@ -31110,7 +31110,7 @@
       "inlineUtilities": true
     },
     {
-      "from": "app/option-colors.css",
+      "from": "modules/ui/ui/option-colors.css",
       "names": [
         ".option-picker-new"
       ],
@@ -39754,12 +39754,12 @@
       "note": "Name TanStack Start in the runtime overhead category. Check area labels and accept string keys from the CPU entries."
     },
     {
-      "from": "app/option-colors.css",
+      "from": "modules/ui/ui/option-colors.css",
       "names": [
         ".dropdown-item:not(.block-menu-item, .task-status-item)[role=\"menuitemradio\"][aria-checked=\"true\"]::after"
       ],
       "to": [
-        "app/option-colors.css"
+        "modules/ui/ui/option-colors.css"
       ],
       "note": "The language menu draws its own check mark. Keep the .language-menu exclusion on the renamed selector."
     },
@@ -59999,12 +59999,12 @@
       "note": "Derive the unparsed relation input from the existing schema. Preserve optional omission, both permission checks, inverse initialization and transaction boundaries."
     },
     {
-      "from": "modules/databases/related-record.ts",
+      "from": "modules/ui/related-record.ts",
       "names": [
         "onRelatedEntry"
       ],
       "to": [
-        "modules/databases/related-record.ts"
+        "modules/ui/related-record.ts"
       ],
       "note": "Read the optional history token directly while retaining null and empty-token behavior."
     },

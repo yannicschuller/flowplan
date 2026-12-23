@@ -189,7 +189,7 @@ export function legacyOptionColor(value: string): "green" | "blue" | "red" | "ye
   return "gray";
 }
 
-// The classes of a value's chip (app/option-colors.css): its own colour,
+// The classes of a value's chip (modules/ui/ui/option-colors.css): its own colour,
 // a tag's colour for tag-backed properties, otherwise the earlier look.
 export function choiceChipClass(
   f: Pick<Field, "type" | "tagOptions" | "optionColors"> | undefined,

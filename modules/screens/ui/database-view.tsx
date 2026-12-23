@@ -115,7 +115,7 @@ import { useMedia } from "@/modules/ui/ui/use-media";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { parsePageLocation, pageLocationHash } from "@/modules/ui/page-location";
-import { plainClick, relationClick } from "@/modules/databases/related-record";
+import { plainClick, relationClick } from "@/modules/ui/related-record";
 import { RelatedRecord, useRelatedRecord } from "@/modules/databases/ui/related-record";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { leaveTo, replaceHash } from "@/modules/settings-kit/history-nav";

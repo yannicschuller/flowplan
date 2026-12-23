@@ -183,7 +183,7 @@ export function follow(layout: Layout, frame: number, place: string, change: Cha
   if (placeOf(tab) === place) return layout;
   let next: Tab;
   // A browser entry with the tab's place on top of the entry of that place
-  // – the related record's overlay (modules/databases/related-record.ts), a step without
+  // – the related record's overlay (modules/ui/related-record.ts), a step without
   // an address of its own – replaced by a new place ("In Datenbank
   // öffnen"): for the tab a new step, so that Back returns to the place
   // below, as the browser does.

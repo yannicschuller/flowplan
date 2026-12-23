@@ -11,7 +11,7 @@ export const blockOnly = (name: string) =>
       : ct("Zuletzt geändert (nur in K-Note)", "Recently updated (only in K-Note)");
 
 // The text colour of a status badge in Word, PDF and Jira exports (the
-// chips' text colours, app/option-colors.css).
+// chips' text colours, modules/ui/ui/option-colors.css).
 export const STATUS_HEX = {
   gray: "474c57",
   blue: "24508f",

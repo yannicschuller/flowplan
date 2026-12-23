@@ -1,7 +1,7 @@
 /* Knowledge-base blocks (#807, modules/document-model/page-blocks.ts, modules/documents/ui/page-blocks-view.tsx):
    the table of contents, the sub-page list and "recently updated" – a
    light frame with a small title and the list – and the inline status
-   badge (an option chip, app/option-colors.css) with its popover. Published
+   badge (an option chip, modules/ui/ui/option-colors.css) with its popover. Published
    pages draw only the table of contents; the empty frames of the lists
    stay out of sight there. */
 .page-list-block {

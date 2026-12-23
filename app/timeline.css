@@ -255,7 +255,7 @@
 }
 /* The parent's own stored dates, when they differ. */
 
-/* ---- "Farbe nach": the option's colour (app/option-colors.css) ---- */
+/* ---- "Farbe nach": the option's colour (modules/ui/ui/option-colors.css) ---- */
 .timeline-range.colored {
   background: var(--opt-bg);
   border-color: color-mix(in srgb, var(--opt-fg) 30%, transparent);
