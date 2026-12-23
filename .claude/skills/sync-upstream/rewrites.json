@@ -18583,7 +18583,7 @@
         "modules/whiteboards/ui/player-dialog.tsx",
         "modules/whiteboards/ui/player-styles.ts"
       ],
-      "note": "Tailwind: The prototype player carries the toolbar, stage, hints, captions and SVG arrow utilities. The shared frame includes its fullscreen layout."
+      "note": "Tailwind: The prototype player carries the toolbar, stage, hints, captions and SVG arrow utilities. Upstream gives .wb-player to the prototype player (this fullscreen frame) and to the video of a table cell (16:9, app/whiteboard-board.css), so each inherits the other's rules: the video covers its dialog's title and close button. The fork keeps two frames, PLAYER_FRAME (fullscreen) and VIDEO_FRAME."
     },
     {
       "from": "app/whiteboard-board.css",
@@ -18596,7 +18596,7 @@
         "modules/whiteboards/ui/player-dialog.tsx",
         "modules/whiteboards/ui/player-styles.ts"
       ],
-      "note": "Tailwind: Both players share the black 16:9 frame and clipping. The table-cell dialog carries the iframe sizing and border."
+      "note": "Tailwind: The video dialog of a table cell carries the 16:9 frame (VIDEO_FRAME) and the iframe's sizing and border; the prototype player does not take them (see app/whiteboard-diagrams.css .wb-player)."
     },
     {
       "from": "modules/transcription/transcribe.ts",
