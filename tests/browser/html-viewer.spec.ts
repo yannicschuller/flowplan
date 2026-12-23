@@ -85,11 +85,14 @@ test("an HTML file opens in a sandboxed preview: content shown, script not run",
     });
     await page.goto(`/#page=${p.id}`);
   }
-  const appTitle = await page.title();
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   const card = editor.getByRole("button", { name: "Vorschau von „bericht.html“ öffnen" });
   await expect(card).toBeVisible({ timeout: 20_000 });
   await expect(card).toContainText("HTML · Vorschau öffnen");
+  // The app's own title, once it names the open page (not the document's
+  // "Flowplan" from before the app took over).
+  await expect(page).toHaveTitle(/^HTML (desktop|mobile) \d+ · /);
+  const appTitle = await page.title();
 
   const loaded = page.waitForResponse((r) => /\/api\/files\/[\w-]+\/html$/.test(r.url()) && r.request().method() === "GET");
   await card.click();
