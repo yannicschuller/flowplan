@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Dateien sammeln: Leute ohne Konto schicken über einen Link Dateien in einen Ordner, ohne ihn zu sehen. Mit Titel und Text, Passwort, Enddatum, Grenzen, erlaubten Dateiarten, Name oder E-Mail-Adresse und auf Wunsch einem Unterordner pro Person",
+  "en": "Collect files: people without an account send files into a folder through a link, without seeing it. With title and text, password, end date, limits, allowed kinds of files, name or e-mail address and, if you like, a subfolder per person",
+  "fr": "Collecter des fichiers : des personnes sans compte envoient des fichiers dans un dossier par un lien, sans voir le dossier. Avec titre et texte, mot de passe, date de fin, limites, types de fichiers autorisés, nom ou adresse e-mail et, au choix, un sous-dossier par personne",
+  "zh": "收集文件：没有账户的人可通过链接将文件发送到文件夹，而看不到文件夹内容。支持标题和说明、密码、截止日期、数量和大小限制、允许的文件类型、姓名或电子邮件地址，还可为每个人单独创建子文件夹",
+  "issues": [
+    1661
+  ]
+}

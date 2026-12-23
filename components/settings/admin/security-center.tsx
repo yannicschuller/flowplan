@@ -1017,7 +1017,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
 
 function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   const t = useT();
-  const roles: Record<string, string> = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view") };
+  const roles: Record<string, string> = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view"), collect: t("Dateien schicken", "send files") };
   return (
     <SettingGroup
       id="access"

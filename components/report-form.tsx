@@ -8,7 +8,7 @@ import { useT } from "./i18n";
 import { serverMessage } from "@/lib/server-message";
 import { anonymousReason, isReportReason, REPORT_LIMITS, REPORT_REASON_TEXTS, REPORT_REASONS } from "@/lib/content-report-reasons";
 
-type Target = { share?: string; page?: string; row?: string; form?: string };
+type Target = { share?: string; page?: string; row?: string; form?: string; collect?: string };
 
 export function ReportForm({ target, url, error: initialError = "" }: { target: Target; url: string; error?: string }) {
   const t = useT();

@@ -1,0 +1,243 @@
+/* Links to collect files in a folder (#1661): the page people without an
+   account send them from (components/collect-client.tsx) and the owner's
+   dialog (components/collect-dialog.tsx, in the frame of the share dialog). */
+.collect-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: var(--space-6) var(--space-4);
+  background: var(--surface);
+  color: var(--text);
+}
+.collect-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: min(600px, 100%);
+  min-width: 0;
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+.collect-card h1 {
+  margin: 0;
+  font-size: var(--display-md);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.collect-card h1:focus {
+  outline: none;
+}
+.collect-card p {
+  margin: 0;
+}
+.collect-head {
+  display: grid;
+  gap: var(--space-2);
+}
+.collect-intro {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+.collect-who {
+  display: grid;
+  gap: var(--space-4);
+}
+.collect-who label {
+  margin: 0;
+}
+.collect-who .button,
+.collect-finish {
+  justify-content: center;
+  min-height: var(--control-lg);
+}
+.collect-drop {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  padding: var(--space-6) var(--space-4);
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-md);
+  color: var(--secondary);
+  text-align: center;
+}
+.collect-drop.is-over {
+  border-color: var(--blue);
+  background: var(--hover);
+}
+.collect-drop p {
+  font-size: var(--text-md);
+}
+.collect-card .collect-pick {
+  position: relative;
+  flex-direction: row;
+  justify-content: center;
+  min-height: var(--control-lg);
+  margin: 0;
+  cursor: pointer;
+}
+.collect-pick:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+/* Only where something can be dragged. */
+@media (hover: none) and (pointer: coarse) {
+  .collect-drag {
+    display: none;
+  }
+}
+.collect-files {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.collect-files li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  min-height: var(--control-lg);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.collect-file {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.collect-file-name {
+  overflow-wrap: anywhere;
+}
+.collect-file progress {
+  width: 100%;
+  height: var(--space-1);
+  accent-color: var(--blue);
+}
+.collect-file-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--muted);
+}
+.collect-files [data-state="sent"] .collect-file-icon,
+.collect-done > svg {
+  color: var(--chip-green-fg);
+}
+.collect-files :is([data-state="failed"], [data-state="refused"]) :is(.collect-file-icon, small) {
+  color: var(--danger);
+}
+.collect-files .icon-button {
+  flex: none;
+}
+.collect-done {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: center;
+  padding: var(--space-4) 0;
+  text-align: center;
+}
+.collect-note {
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  .collect-page {
+    padding: 0;
+    background: var(--bg);
+  }
+  .collect-card {
+    flex: 1;
+    padding: var(--space-5) var(--space-4);
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
+
+/* The owner's dialog. */
+.collect-root {
+  display: grid;
+  gap: var(--space-3);
+}
+.collect-lead,
+.collect-root .collect-note {
+  margin: 0;
+  font-size: var(--text-md);
+}
+.collect-links {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+.collect-link + .collect-link {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.collect-root .collect-url {
+  margin: var(--space-1) 0 0;
+}
+.collect-form {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+.collect-root .collect-form label {
+  margin-bottom: 0;
+}
+.collect-form h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.collect-form h3:focus {
+  outline: none;
+}
+.collect-opt-label {
+  display: grid;
+}
+.collect-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.collect-types legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+  color: var(--secondary);
+  font-size: var(--text-sm);
+}
+.collect-types small {
+  flex-basis: 100%;
+}
+/* A box and its words in one line (labels stack by default). */
+.collect-root .collect-form .collect-check {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--control-sm);
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-md);
+}
+.collect-root .collect-form .collect-check input {
+  width: auto;
+  padding: 0;
+}
+.collect-limits > summary {
+  min-height: var(--control-sm);
+  cursor: pointer;
+}
+.collect-limits > .sh-grid-2 {
+  margin-top: var(--space-2);
+}
