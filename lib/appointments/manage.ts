@@ -16,6 +16,7 @@ import { answerCalendar, questionOf } from "./calendar-events";
 import { calendarSettings, setCalendars } from "./calendars";
 import { APPOINTMENT_LIMITS, configInput, defaultConfig, readConfig, slugOf, validPageSlug, validTypeSlug, type TypeConfig } from "./config";
 import { readWebsites } from "./embed";
+import { checkEntryTarget, entryTargets } from "./entries";
 import { freeTypeSlug } from "./lifecycle";
 import { changeHost, teamOf } from "./hosts";
 import { createLink, deleteLink, ownLinks } from "./one-time";
@@ -45,6 +46,8 @@ export type OwnAppointments = {
   types: OwnType[];
   upcoming: OwnBooking[];
   rooms: { id: string; name: string }[];
+  // Databases a type's visitors can be entered in (#1657, ./entries.ts).
+  targets: { id: string; title: string }[];
   // Whether visitors can be mailed, and Flowplan calls with a guest link.
   mail: boolean;
   calls: boolean;
@@ -111,6 +114,7 @@ export async function ownAppointments(user: Identity, workspaceId: unknown, now 
     types: page ? await typesOf(page.id) : [],
     upcoming: upcoming.map((b) => ({ question: questions.get(b.id) ?? null, ...(teams.has(b.id) ? { team: teams.get(b.id)! } : {}), id: b.id, meetingId: b.meeting_id, type: b.type_name, name: b.name, email: b.email, start: Number(b.starts_at), end: Number(b.ends_at), state: b.state as OwnBooking["state"] })),
     rooms: (await listRooms(user, wid)).rooms.map((r) => ({ id: r.id, name: r.name })),
+    targets: await entryTargets(user, wid),
     mail: !!mailConfig(),
     calls: await callsWork(wid),
     calendars: await calendarSettings(user, now),
@@ -169,6 +173,7 @@ export async function createType(user: Identity, input: unknown, now = Date.now(
   if (Number(have?.n) >= APPOINTMENT_LIMITS.types) fail(400, TEXTS.many);
   if (b.slug && !validTypeSlug(b.slug)) fail(400, TEXTS.typeSlug);
   await checkRoom(user, b.workspaceId, b.roomId);
+  await checkEntryTarget(user, b.workspaceId, b.contact?.pageId);
   const id = newId();
   const config = { ...defaultConfig(), ...configOf(b) };
   await run(
@@ -201,6 +206,7 @@ export async function updateType(user: Identity, input: unknown, now = Date.now(
     if (await one("SELECT 1 FROM appt_types WHERE page_id=? AND slug=?", type.page_id, b.slug)) fail(409, TEXTS.taken);
   }
   await checkRoom(user, type.workspace_id, b.roomId);
+  await checkEntryTarget(user, type.workspace_id, b.contact?.pageId, readConfig(type.config).contact?.pageId);
   await run(
     "UPDATE appt_types SET slug=?,name=?,enabled=?,position=?,config=?,updated_at=? WHERE id=?",
     b.slug ?? type.slug,

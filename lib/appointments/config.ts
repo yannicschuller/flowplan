@@ -104,6 +104,8 @@ const shape = {
   // the end, well before the visitor's details are forgotten.
   thanksMail: z.object({ ...ownMail, minutes: z.number().int().min(0).max(14 * 24 * 60).default(24 * 60) }),
   noShowMail: z.object(ownMail),
+  // The database the visitor is entered in (#1657, ./entries.ts); null: none.
+  contact: z.object({ pageId: z.uuid() }).nullable(),
 };
 const workday: TimeRange[] = [["09:00", "17:00"]];
 const DEFAULTS = {
@@ -127,6 +129,7 @@ const DEFAULTS = {
   after: { kind: "none", text: "", url: "" },
   thanksMail: { on: false, text: "", minutes: 24 * 60 },
   noShowMail: { on: false, text: "" },
+  contact: null,
 } as const;
 export const configInput = z.object(shape).partial();
 export type TypeConfig = { [K in keyof typeof shape]: z.output<(typeof shape)[K]> };

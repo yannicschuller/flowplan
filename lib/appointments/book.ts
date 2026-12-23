@@ -29,6 +29,7 @@ import { localToMs, msToLocal } from "../scheduling/time";
 import { readToken } from "../scheduling/tokens";
 import { RoomError } from "../rooms/store";
 import { HOLD_MS, asksPhone, readAnswers, type PlaceKind, type Question, type TypeConfig } from "./config";
+import { noteEntry } from "./entries";
 import { bookingMade } from "./events";
 import { onwardUrl } from "./links";
 import { linkFree, offerOfLink } from "./one-time";
@@ -74,7 +75,9 @@ export type PublicType = { slug: string; name: string; description: string; colo
 // their picture (GET /api/book/picture), nothing else about them.
 export type PublicPerson = { name: string; picture: string | null };
 export type PublicBookingPage = { slug: string; name: string; intro: string; types: PublicType[]; people?: PublicPerson[] };
-export type PublicOffer = { page: { slug: string; name: string }; type: PublicType; questions: Question[]; asksPhone: boolean; confirm: boolean; timeZone: string; lastDay: number; people?: PublicPerson[]; together?: boolean };
+// `kept`: name, address and number go into a database of the host's (#1657);
+// by the type's settings alone, never by who the visitor is.
+export type PublicOffer = { page: { slug: string; name: string }; type: PublicType; questions: Question[]; asksPhone: boolean; confirm: boolean; kept: boolean; timeZone: string; lastDay: number; people?: PublicPerson[]; together?: boolean };
 const typeView = (type: Offer["type"], c: TypeConfig): PublicType => ({ slug: type.slug, name: type.name, description: c.description, color: c.color, duration: c.duration, place: c.place.kind });
 
 export async function bookingPage(slug: string): Promise<PublicBookingPage | null> {
@@ -105,7 +108,7 @@ export const linkOffer = async (token: string, now = Date.now()): Promise<Public
 async function offerView(o: Offer | null, now: number): Promise<PublicOffer | null> {
   if (!o) return null;
   const c = o.config;
-  return { page: { slug: o.page.slug, name: o.name }, type: typeView(o.type, c), questions: c.questions, asksPhone: asksPhone(c), confirm: c.confirm, timeZone: c.timeZone, lastDay: now + (c.horizon + 1) * DAY, ...(o.team ? { ...(await shownPeople(o.page, [o])), together: o.together } : {}) };
+  return { page: { slug: o.page.slug, name: o.name }, type: typeView(o.type, c), questions: c.questions, asksPhone: asksPhone(c), confirm: c.confirm, kept: !!c.contact, timeZone: c.timeZone, lastDay: now + (c.horizon + 1) * DAY, ...(o.team ? { ...(await shownPeople(o.page, [o])), together: o.together } : {}) };
 }
 
 const span = z.object({ from: z.coerce.number().int().nonnegative(), to: z.coerce.number().int() }).refine((s) => s.to > s.from && s.to - s.from <= 45 * DAY, "Ungültiger Zeitraum.");
@@ -197,14 +200,15 @@ export async function requestBooking(input: unknown, address: string, now = Date
     await run("INSERT INTO appt_visitors(booking_id,name,email,time_zone,locale,answers) VALUES(?,?,?,?,?,?)", id, b.name, b.email, b.timeZone, contentLocale(), JSON.stringify(read.answers));
     const booking = (await bookingById(id))!;
     if (c.confirm) await mailHold(booking);
-    else await makeFirm(hosts, booking, now);
+    else await makeFirm(hosts, booking, now, false);
     return c.confirm ? { state: "held" as const } : { state: "confirmed" as const, after: afterOf(c) };
   });
 }
 
 // The scheduled meeting of a booking; inside inTurn, once the time is free.
-// The first host is its organiser, the others take part.
-async function makeFirm(hosts: string[], b: Booking, now: number) {
+// The first host is its organiser, the others take part. `verified`: the
+// visitor opened the link in the e-mail, so the address is theirs.
+async function makeFirm(hosts: string[], b: Booking, now: number, verified: boolean) {
   const host = (await identityOf(hosts[0]))!;
   const place = placeOf(b);
   // In the zone the type's times are in. The hour a clock change repeats
@@ -227,7 +231,13 @@ async function makeFirm(hosts: string[], b: Booking, now: number) {
         ...(b.room_id ? { room: { id: b.room_id } } : {}),
       },
       now,
-      { attach: async (m) => await bookingMade(b.id, m.id, now), call: place.kind === "call" },
+      {
+        attach: async (m) => {
+          await noteEntry(b, verified, now);
+          await bookingMade(b.id, m.id, now);
+        },
+        call: place.kind === "call",
+      },
     );
   } catch (e) {
     if (e instanceof RoomError) fail(409, TAKEN);
@@ -317,7 +327,7 @@ export async function confirmBooking(token: unknown, address: string, now = Date
       const free = await mustBeFree(askedFor(o, b, wanted, every), { now, except: b, asked: b.created_at });
       const chosen = await chosenHosts(o, free, now, b.id);
       if (o.team) await setHosts(b.id, chosen);
-      await makeFirm(chosen, b, now);
+      await makeFirm(chosen, b, now, true);
     });
     const current = offer.hosts.map((h) => h.id);
     if (!offer.team || offer.together) await firm(current, true);

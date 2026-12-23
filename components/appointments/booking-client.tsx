@@ -166,7 +166,14 @@ export function BookingClient({ offer, link, embed }: { offer: PublicOffer; link
             <QuestionField key={q.id} id={`${id}-q-${q.id}`} question={q} value={answers[q.id] ?? ""} onChange={set(q.id)} />
           ))}
           <FormHoneypot inputRef={honeypot} />
-          <p className="booking-note">{t("Deine Antworten sieht nur, wer den Termin mit dir hat. Deinen Namen und deine E-Mail-Adresse sieht auch das Team dahinter. 30 Tage nach dem Termin wird alles gelöscht.", "Only the person you meet sees your answers. Their team may also see your name and e-mail address. Everything is deleted 30 days after the appointment.")}</p>
+          <p className="booking-note">
+            {offer.together === undefined
+              ? t("Deine Antworten sieht nur, wer den Termin mit dir hat. Deinen Namen und deine E-Mail-Adresse sieht auch das Team dahinter.", "Only the person you meet sees your answers. Their team may also see your name and e-mail address.")
+              : t("Deine Antworten sieht, wer den Termin mit dir hat oder diese Buchungsseite verwaltet. Deinen Namen und deine E-Mail-Adresse sieht auch das Team dahinter.", "Those you meet and those who manage this booking page see your answers. Their team may also see your name and e-mail address.")}{" "}
+            {offer.kept
+              ? t("30 Tage nach dem Termin werden deine Antworten gelöscht. Name, E-Mail-Adresse und Telefonnummer werden als Kontakt gespeichert und bleiben.", "Your answers are deleted 30 days after the appointment. Your name, e-mail address and phone number are saved as a contact and stay.")
+              : t("30 Tage nach dem Termin wird alles gelöscht.", "Everything is deleted 30 days after the appointment.")}
+          </p>
           <button type="submit" className="button primary booking-submit" disabled={busy}>
             {busy ? t("Wird gesendet …", "Sending …") : offer.confirm ? t("Termin anfragen", "Request appointment") : t("Termin buchen", "Book appointment")}
           </button>

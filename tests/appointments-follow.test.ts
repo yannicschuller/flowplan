@@ -158,4 +158,101 @@ test("workflows: a team page's bookings only for those who manage it, asked agai
   assert.deepEqual((await offered(cem, cems.pageId)).map((p) => p.id), []);
   assert.deepEqual((await offered(anna, cems.pageId))[0].types[0].questions, ["What is it about?"]);
 });
+
+// ---- Visitors as contacts ----
+
+const { enterVisitors } = await import("../lib/appointments/entries");
+const { ownAppointments } = await import("../lib/appointments/manage");
+const cellsOf = async (pageId: string) => (await all<{ cells: string }>("SELECT cells FROM rows WHERE page_id=? ORDER BY created_at,id", pageId)).map((r) => JSON.parse(r.cells) as Record<string, any>);
+const contacts = async (who: Identity, title: string) => {
+  const pageId = (await act(who, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", databaseKind: "contacts", title })).id as string;
+  for (const r of await all<{ id: string }>("SELECT id FROM rows WHERE page_id=?", pageId)) await act(who, { action: "row.delete", pageId, rowId: r.id });
+  return pageId;
+};
+const confirmed = async (typeId: string, slug: string, start: number, over: Record<string, unknown> = {}) => {
+  await mails();
+  const b = await booked({ page: "anna-page", type: slug }, typeId, start, over);
+  const answer = await book.confirmBooking(tokenIn(await mails(), String(over.email ?? `guest${n}@example.org`).toLowerCase()), "", Date.now());
+  return { ...b, answer };
+};
+
+test("contacts: off by default; once per address, only what is empty is filled, the visitor sees no difference", async () => {
+  const people = await contacts(anna, "People");
+  const plainType = await type(anna, "plain", { confirm: true });
+  assert.equal(plainType.config.contact, null);
+  assert.equal((await book.bookingOffer("anna-page", "plain", NOW))!.kept, false);
+  await confirmed(plainType.id, "plain", at(20, 9));
+  await enterVisitors();
+  assert.deepEqual(await cellsOf(people), []);
+
+  const keep = await type(anna, "keep", { confirm: true, contact: { pageId: people } });
+  assert.equal((await book.bookingOffer("anna-page", "keep", NOW))!.kept, true);
+  // Only held: nobody is entered yet.
+  await booked({ page: "anna-page", type: "keep" }, keep.id, at(20, 11));
+  await enterVisitors();
+  assert.deepEqual(await cellsOf(people), []);
+  const first = await confirmed(keep.id, "keep", at(20, 13), { name: "Eva Maria Stone", email: "Eva@Example.org" });
+  // Not within the visitor's request.
+  assert.deepEqual(await cellsOf(people), []);
+  await enterVisitors();
+  const [eva] = await cellsOf(people);
+  assert.deepEqual([eva.title, eva.firstName, eva.lastName, eva.email, eva.phone], ["Eva Maria Stone", "Eva Maria", "Stone", "eva@example.org", "+49 30 123456"]);
+  assert.ok(!JSON.stringify(eva).includes("Secret"));
+
+  // Somebody with a name but no number, the address written another way.
+  await act(anna, { action: "row.create", pageId: people, cells: { title: "Dr. Known", firstName: "Dr.", lastName: "Known", email: "Known@Example.org" } });
+  const second = await confirmed(keep.id, "keep", at(20, 15), { name: "Mallory", email: "known@example.org" });
+  await enterVisitors();
+  const known = (await cellsOf(people)).filter((c) => /known/i.test(c.email));
+  assert.deepEqual(known.map((c) => [c.title, c.lastName, c.phone]), [["Dr. Known", "Known", "+49 30 123456"]]);
+  // Again with another number: nothing is overwritten.
+  await confirmed(keep.id, "keep", at(21, 9), { name: "Mallory", email: "known@example.org", answers: { "visitor-phone": "+1 555 0000" } });
+  await enterVisitors();
+  assert.equal((await cellsOf(people)).filter((c) => /known/i.test(c.email))[0].phone, "+49 30 123456");
+  assert.equal((await cellsOf(people)).length, 2);
+  const shape = (a: object) => JSON.stringify(a, (k, v) => (typeof v === "number" ? 0 : v));
+  assert.equal(shape(first.answer), shape(second.answer));
+  // Done once.
+  assert.equal(await enterVisitors(), 0);
+});
+
+test("contacts: an address nobody confirmed adds people, but changes none", async () => {
+  const people = await contacts(anna, "Unchecked");
+  await act(anna, { action: "row.create", pageId: people, cells: { title: "", email: "known@example.org" } });
+  const quick = await type(anna, "quick", { contact: { pageId: people } });
+  await booked({ page: "anna-page", type: "quick" }, quick.id, at(22, 9), { name: "Mallory", email: "known@example.org" });
+  await booked({ page: "anna-page", type: "quick" }, quick.id, at(22, 11), { name: "New One", email: "new@example.org" });
+  await enterVisitors();
+  const rows = await cellsOf(people);
+  assert.equal(rows.length, 2);
+  assert.ok(!rows.some((r) => /Mallory/.test(JSON.stringify(r))));
+  assert.ok(rows.some((r) => r.email === "new@example.org"));
+});
+
+test("contacts: the rights of the moment count, and only fitting databases are offered", async () => {
+  const people = await contacts(anna, "Private"),
+    tasks = (await act(anna, { action: "page.create", workspaceId: wid, spaceId: space, kind: "database", title: "Tasks" })).id as string;
+  const targets = (await ownAppointments(anna, wid)).targets.map((x) => x.id);
+  assert.ok(targets.includes(people) && !targets.includes(tasks));
+  await fails(() => type(anna, "bad", { contact: { pageId: tasks } }), 400, /E-Mail-Eigenschaft/);
+  await fails(() => type(anna, "bad", { contact: { pageId: id() } }), 400);
+  const strict = await type(anna, "strict", { confirm: true, contact: { pageId: people } });
+  // Locked meanwhile: nothing is entered, the booking works all the same.
+  await act(anna, { action: "page.update", pageId: people, patch: { locked: true } });
+  assert.ok(!(await ownAppointments(anna, wid)).targets.some((x) => x.id === people));
+  const b = await confirmed(strict.id, "strict", at(23, 9));
+  assert.equal(b.answer.state, "confirmed");
+  await enterVisitors();
+  assert.deepEqual(await cellsOf(people), []);
+  assert.equal((await one<{ entry: string | null }>("SELECT entry FROM appt_bookings WHERE id=?", b.id))!.entry, null);
+  // Saving the type with the same target still works, a new one is checked.
+  await act(anna, { action: "appointments.update", typeId: strict.id, name: "Strict", contact: { pageId: people } });
+  await fails(() => act(anna, { action: "appointments.update", typeId: strict.id, contact: { pageId: tasks } }), 400);
+  assert.equal((await act(anna, { action: "appointments.update", typeId: strict.id, contact: null })).config.contact, null);
+  // As a viewer only.
+  await act(anna, { action: "page.update", pageId: people, patch: { locked: false } });
+  await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, anna.id);
+  assert.deepEqual((await ownAppointments(anna, wid)).targets, []);
+  await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, anna.id);
+});
 void [forgetVisitors, errors, HOUR];

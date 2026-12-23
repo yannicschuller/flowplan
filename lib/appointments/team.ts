@@ -22,6 +22,7 @@ import { bookingNumbers } from "./afterwards";
 import { tellPerson } from "./calendars";
 import { APPOINTMENT_LIMITS, slugOf } from "./config";
 import { readWebsites } from "./embed";
+import { entryTargets } from "./entries";
 import { teamOf } from "./hosts";
 import { freePageSlug, savePage, typeView, type OwnType } from "./manage";
 import { ownLinks } from "./one-time";
@@ -46,6 +47,7 @@ export type TeamAppointments = {
   candidates: TeamPerson[];
   upcoming: TeamBooking[];
   rooms: { id: string; name: string }[];
+  targets: { id: string; title: string }[];
   mail: boolean;
   calls: boolean;
   links: OneTimeLink[];
@@ -98,6 +100,7 @@ export async function teamAppointments(user: Identity, teamId: unknown, now = Da
     candidates: people.filter((p) => !row.has(p.id)),
     upcoming,
     rooms: (await listRooms(user, wid)).rooms.map((r) => ({ id: r.id, name: r.name })),
+    targets: await entryTargets(user, wid),
     mail: !!mailConfig(),
     calls: await callsWork(wid),
     links: await ownLinks(page.id, now),
