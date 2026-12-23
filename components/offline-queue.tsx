@@ -694,6 +694,12 @@ export function OfflineConflicts({
     <Modal
       open
       onClose={() => undefined}
+      // It opens by itself, maybe while someone types: the dialog takes the
+      // focus, not ✕ and neither choice, so no key press decides (#1611).
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+        (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+      }}
       title={t("Konflikt mit Offline-Änderungen", "Conflict with offline changes")}
     >
       <p>

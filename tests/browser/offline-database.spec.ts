@@ -96,11 +96,15 @@ test("database records are edited offline and conflicts are resolved on reconnec
     },
     other.request,
   );
+  // Someone at the keyboard: dialogs then focus their first control.
+  await page.keyboard.press("Escape");
   await context.setOffline(false);
   const dialog = page.getByRole("dialog", {
     name: "Konflikt mit Offline-Änderungen",
   });
   await expect(dialog).toBeVisible({ timeout: 15000 });
+  // This one opens by itself: it takes the focus, not its ✕ (#1611).
+  await expect(dialog).toBeFocused();
   await expect(dialog).toContainText("Offline-Notiz");
   await expect(dialog).toContainText("Fremd");
   await dialog
