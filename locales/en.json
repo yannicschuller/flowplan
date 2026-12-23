@@ -15021,7 +15021,6 @@
   "Round": "Round",
   "round supports zero to ten decimal places.": "round supports zero to ten decimal places.",
   "round(number, places?)": "round(number, places?)",
-  "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)": "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)",
   "Rounded": "Rounded",
   "Rounded rectangle": "Rounded rectangle",
   "Rounds down to the next whole number.": "Rounds down to the next whole number.",

@@ -15021,7 +15021,6 @@
   "Round": "Круглые",
   "round supports zero to ten decimal places.": "round поддерживает от нуля до десяти знаков после запятой.",
   "round(number, places?)": "round(число, знаки?)",
-  "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)": "round(prop(\"Трудозатраты (ч)\") * prop(\"Почасовая ставка команды\"), 0)",
   "Rounded": "Скруглённый",
   "Rounded rectangle": "Скруглённый прямоугольник",
   "Rounds down to the next whole number.": "Округляет вниз до ближайшего целого числа.",

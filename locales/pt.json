@@ -15021,7 +15021,6 @@
   "Round": "Redondos",
   "round supports zero to ten decimal places.": "round suporta de zero a dez casas decimais.",
   "round(number, places?)": "round(número, casas?)",
-  "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)": "round(prop(\"Esforço (h)\") * prop(\"Tarifa horária da equipa\"), 0)",
   "Rounded": "Arredondado",
   "Rounded rectangle": "Retângulo arredondado",
   "Rounds down to the next whole number.": "Arredonda para baixo para o número inteiro seguinte.",
