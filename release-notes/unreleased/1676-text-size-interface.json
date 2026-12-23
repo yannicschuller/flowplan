@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Die Textgrößen „Groß“ und „Sehr groß“ vergrößern jetzt auch Seitenleiste, Menüs, Symbolleisten, Tabellen und Dialoge.",
+  "en": "The text sizes “Large” and “Extra large” now also enlarge the sidebar, menus, toolbars, tables and dialogs.",
+  "issues": [
+    1676
+  ]
+}

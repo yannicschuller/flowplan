@@ -1881,7 +1881,7 @@ a.icon-button {
 }
 .recent-card > small {
   padding: 0 13px;
-  font-size: var(--badge-text);
+  font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
 }
 .quick-section {
   margin: 35px 0;
@@ -2251,7 +2251,10 @@ a.icon-button {
    root by components/text-size-style.tsx for this person only, 1 (today's
    sizes exactly) by default and on shared and published pages.
    Line heights are relative and follow; em and % sizes inside follow too.
-   Menus, the sidebar and toolbars keep their sizes. */
+   Menus, the sidebar and toolbars grow with the larger sizes through the
+   type scale itself (lib/text-size-pref.ts sets --text-xs … again, by
+   --ui-text-scale); a text here that takes its size from the type scale
+   divides by it, so it doesn't grow twice. */
 /* In the iPhone, iPad and Android app the system's text size is the factor
    (#1570, --app-text-scale up to 1.5 from lib/app-text-scale.ts); a person's
    own size multiplies it (lib/text-size-pref.ts). Print keeps its size. */
@@ -3477,7 +3480,7 @@ aside[data-callout][data-callout-color="red"] { --callout: #e03131; }
   margin-top: 1px;
 }
 .comment p {
-  font-size: calc(var(--text-md) * var(--text-scale, 1));
+  font-size: calc(var(--text-md) / var(--ui-text-scale, 1) * var(--text-scale, 1));
   margin: 6px 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -9584,7 +9587,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     gap: 5px;
   }
   .recent-card > small {
-    font-size: var(--badge-text);
+    font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
     padding-left: 10px;
   }
 }
@@ -9843,7 +9846,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-right: 9px;
   }
   .recent-card > small {
-    font-size: var(--badge-text);
+    font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
     padding-left: 11px;
   }
   .recent-illustration {
@@ -10168,7 +10171,7 @@ input:is([type="date"], [type="datetime-local"], [type="time"])::-webkit-date-an
     padding-right: 9px;
   }
   .recent-card > small {
-    font-size: var(--badge-text);
+    font-size: calc(var(--badge-text) * var(--ui-text-scale, 1));
     padding-left: 11px;
   }
   .recent-illustration {
@@ -15918,10 +15921,10 @@ img.inline-comment-mark {
    the size of where it is shown (a card, the margin, a phone's sheet);
    bold words keep the 12 px .comment strong gives them, scaled. */
 .comment-rich-body {
-  font-size: calc(1em * var(--text-scale, 1));
+  font-size: calc(1em / var(--ui-text-scale, 1) * var(--text-scale, 1));
 }
 .comment .comment-rich-body strong {
-  font-size: calc(var(--text-sm) * var(--text-scale, 1));
+  font-size: calc(var(--text-sm) / var(--ui-text-scale, 1) * var(--text-scale, 1));
 }
 .comment-input code,
 .comment-rich-body code {
@@ -16248,7 +16251,7 @@ img.inline-comment-mark {
   padding: 2px 8px;
   border-left: 3px solid var(--blue);
   color: var(--muted);
-  font-size: calc(var(--text-sm) * var(--text-scale, 1));
+  font-size: calc(var(--text-sm) / var(--ui-text-scale, 1) * var(--text-scale, 1));
   overflow-wrap: anywhere;
   white-space: pre-line;
 }

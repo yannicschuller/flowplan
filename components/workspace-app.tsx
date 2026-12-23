@@ -7011,8 +7011,8 @@ export default function WorkspaceApp({
       <DocumentTitle title={browserTabTitle} />
       {/* This person's typeface (#512), over the look's interface font. */}
       <PersonalFontStyle font={boot.uiFont} />
-      {/* This person's text size (#857) for pages, records and comments. */}
-      <TextSizeStyle size={textSize} />
+      {/* This person's text size (#857) for pages, records, comments and the interface. */}
+      <TextSizeStyle size={textSize} type={boot.uiTheme?.theme?.tokens.type} />
       {focusMode && screen === "page" && data && (
         <FocusBar
           pageId={data.page.id}

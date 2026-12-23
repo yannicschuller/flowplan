@@ -24,7 +24,9 @@ Light or dark stays each person's own choice. Under **Settings → Appearance & 
 
 **Your own font:** Under **Settings → Appearance & language → Font** you choose a different typeface for menus, text and pages, just for you – the system font or one of the bundled typefaces, sans serif or serif. Large headings, code and pages set in serif or mono keep theirs. **Default** is the workspace's typeface or Flowplan's own. The choice applies only to you, on all devices and in the apps; others, published pages and forms still see the workspace's typeface. {since=0.11.5}
 
-**Text size:** Under **Settings → Appearance & language → Text size** you choose how large you read the text of pages, records and comments: **Small**, **Normal** (the default), **Large** or **Extra large**. Headings, code and captions grow with it and the line spacing follows; menus, the sidebar and toolbars stay as they are. The choice applies only to you, on all devices and in the apps – pages you share or publish look unchanged to others, and printing uses the normal size. {since=0.13.2}
+**Text size:** Under **Settings → Appearance & language → Text size** you choose how large you read the text of pages, records and comments: **Small**, **Normal** (the default), **Large** or **Extra large**. Headings, code and captions grow with it and the line spacing follows. The choice applies only to you, on all devices and in the apps – pages you share or publish look unchanged to others, and printing uses the normal size. {since=0.13.2}
+
+{since=0.17.0} **Large** and **Extra large** also enlarge the sidebar, menus, toolbars, tables and dialogs. On a phone they grow by one step at most; what lies on a whiteboard or in a notebook keeps its size, so it looks the same to everybody.
 
 {since=0.16.1} In the apps for iPhone, iPad and Android the same text also follows the **system's text size**, up to 150 %. Both together never exceed 150 %.
 
