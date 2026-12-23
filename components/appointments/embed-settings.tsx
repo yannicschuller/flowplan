@@ -98,27 +98,29 @@ function EmbedDialog({ data, onClose }: { data: Data; onClose: () => void }) {
   const code = embedCode(`${data.base}${data.page.slug}`, one?.name ?? (data.page.title || t("Termin buchen", "Book appointment")), { type: one?.slug ?? null, theme, clear, height });
   return (
     <Modal open title={t("Auf deiner Website einbetten", "Embed on your website")} onClose={onClose}>
-      <SettingRow id={`${id}-what`} label={t("Was", "What")}>
-        <Select id={`${id}-what`} value={type} onChange={(e) => setType(e.target.value)}>
-          <option value="">{t("Die ganze Buchungsseite", "The whole booking page")}</option>
-          {types.map((x) => (
-            <option key={x.id} value={x.slug}>
-              {x.name}
-            </option>
-          ))}
-        </Select>
-      </SettingRow>
-      <SettingRow id={`${id}-theme`} label={t("Farben", "Colours")}>
-        <Select id={`${id}-theme`} value={theme} onChange={(e) => setTheme(e.target.value as EmbedLook["theme"])}>
-          <option value="auto">{t("Wie das Gerät", "As the device")}</option>
-          <option value="light">{t("Hell", "Light")}</option>
-          <option value="dark">{t("Dunkel", "Dark")}</option>
-        </Select>
-      </SettingRow>
-      <SwitchRow label={t("Ohne eigenen Hintergrund", "Without its own background")} description={t("Der Hintergrund deiner Website scheint durch. Wähle dazu helle oder dunkle Farben passend zu ihr.", "Your website’s background shows through. Choose light or dark colours to match it.")} checked={clear} onChange={setClear} />
-      <SettingRow id={`${id}-height`} label={t("Höhe", "Height")} description={t("Was nicht hineinpasst, lässt sich im Rahmen scrollen.", "What does not fit can be scrolled inside the frame.")}>
-        <NumberField id={`${id}-height`} label={t("Höhe", "Height")} unit="px" min={EMBED_HEIGHT.min} max={EMBED_HEIGHT.max} required value={height} onChange={(n) => n !== null && setHeight(n)} />
-      </SettingRow>
+      <div className="booking-embed-options">
+        <SettingRow id={`${id}-what`} label={t("Was", "What")}>
+          <Select id={`${id}-what`} value={type} onChange={(e) => setType(e.target.value)}>
+            <option value="">{t("Die ganze Buchungsseite", "The whole booking page")}</option>
+            {types.map((x) => (
+              <option key={x.id} value={x.slug}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </SettingRow>
+        <SettingRow id={`${id}-theme`} label={t("Farben", "Colours")}>
+          <Select id={`${id}-theme`} value={theme} onChange={(e) => setTheme(e.target.value as EmbedLook["theme"])}>
+            <option value="auto">{t("Wie das Gerät", "As the device")}</option>
+            <option value="light">{t("Hell", "Light")}</option>
+            <option value="dark">{t("Dunkel", "Dark")}</option>
+          </Select>
+        </SettingRow>
+        <SwitchRow label={t("Ohne eigenen Hintergrund", "Without its own background")} description={t("Der Hintergrund deiner Website scheint durch. Wähle dazu helle oder dunkle Farben passend zu ihr.", "Your website’s background shows through. Choose light or dark colours to match it.")} checked={clear} onChange={setClear} />
+        <SettingRow id={`${id}-height`} label={t("Höhe", "Height")} description={t("Was nicht hineinpasst, lässt sich im Rahmen scrollen.", "What does not fit can be scrolled inside the frame.")}>
+          <NumberField id={`${id}-height`} label={t("Höhe", "Height")} unit="px" min={EMBED_HEIGHT.min} max={EMBED_HEIGHT.max} required value={height} onChange={(n) => n !== null && setHeight(n)} />
+        </SettingRow>
+      </div>
       <div className="booking-embed-code">
         <label htmlFor={`${id}-code`}>{t("Füge das in den HTML-Code deiner Website ein", "Put this into the HTML code of your website")}</label>
         <textarea id={`${id}-code`} readOnly rows={5} spellCheck={false} value={code} onFocus={(e) => e.target.select()} />
