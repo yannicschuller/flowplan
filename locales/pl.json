@@ -11992,7 +11992,7 @@
   "Not a whiteboard.": "To nie jest tablica.",
   "Not a workflow file.": "Nie jest to plik przepływu pracy.",
   "Not added": "Nie dodano",
-  "Not all files fit into this export. The others are linked in Flowplan.": "Nie wszystkie pliki mieszczą się w tym eksporcie. Pozostałe są podlinkowane we Flowplanie.",
+  "Not all files fit into this export. The others are linked in Flowplan.": "Nie wszystkie pliki mieszczą się w tym eksporcie. Do pozostałych prowadzą linki do Flowplan.",
   "Not allowed": "Niedozwolone",
   "not allowed by the administrators": "niedozwolone przez administratorów",
   "Not allowed with an API token.": "Niedozwolone w przypadku tokena API.",
