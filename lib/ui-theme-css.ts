@@ -5,13 +5,12 @@ import { DEFAULT_FONTS, FONT_SLOTS, SYSTEM_FONT, bundledFont, bundledFontFaces, 
 import { TOUCH_PHONE_MEDIA } from "./phone-media";
 import { derivePalette, hexToOklch, logoColors, oklchToHex, parseHex, readableOn, toHex, type Mode, type Surfaces } from "./workspace-theme";
 import type { ModeColors, ThemeFile, ThemeTokens } from "./ui-theme";
+import { typeScale } from "./type-scale";
+
+export { typeScale };
 
 // ---- To CSS ----
 
-// The type scale around the base size (Flowplan's own: 11 12 13 14 16 20).
-export function typeScale(base: number) {
-  return { xs: base - 3, sm: base - 2, md: base - 1, base, lg: base + 2, xl: base + 6 };
-}
 const px = (n: number) => `${Math.round(n)}px`;
 
 // The variables of one mode's colours, with the accent's palette derived

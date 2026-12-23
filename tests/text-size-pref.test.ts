@@ -44,9 +44,23 @@ test("the style: nothing for normal, the factor on the root otherwise, print at 
   assert.equal(size.textSizeCss("normal"), "");
   assert.equal(size.textSizeCss(undefined), "");
   assert.equal(size.textSizeCss("<script>"), "", "unknown values are the default");
-  assert.equal(size.textSizeCss("x-large"), "html:root:root:root{--text-scale:min(1.5,1.25 * var(--app-text-scale,1))}@media print{html:root:root:root{--text-scale:1}}");
+  assert.ok(size.textSizeCss("x-large").startsWith("html:root:root:root{--text-scale:min(1.5,1.25 * var(--app-text-scale,1))}@media print{html:root:root:root{--text-scale:1}}"));
   assert.match(size.textSizeCss("small"), /--text-scale:min\(1\.5,0\.9 \* var\(--app-text-scale,1\)\)\}/);
   assert.match(size.textSizeCss("large"), /--text-scale:min\(1\.5,1\.125 \* var\(--app-text-scale,1\)\)\}/);
+});
+
+test("the interface: Large and Extra large enlarge its type scale, on phones by one step at most, Small leaves it", () => {
+  assert.doesNotMatch(size.textSizeCss("small"), /--text-sm|--ui-text-scale/);
+  const css = size.textSizeCss("x-large");
+  assert.match(css, /@media screen\{html:root:root:root\{--ui-text-scale:1\.25;--text-xs:13\.8px;--text-sm:15px;--text-md:16\.3px;--text-base:17\.5px;--text-lg:20px;--text-xl:25px;/);
+  assert.match(css, /\(pointer: coarse\)[^{]*\{html:root:root:root\{--ui-text-scale:1\.125;--text-xs:15\.8px;--text-sm:15\.8px;--text-md:16\.9px;/);
+  // The contents of boards and notebooks keep their sizes.
+  assert.match(css, /foreignObject\{--text-xs:11px;--text-sm:12px;--text-md:13px;--text-base:14px;--text-lg:16px;--text-xl:20px\}/);
+  // From the sizes of the theme in use.
+  const clear = size.textSizeCss("large", { base: 16, sidebar: 14 });
+  assert.match(clear, /--text-base:18px;/);
+  assert.match(clear, /--sidebar-text-size:15\.8px/);
+  assert.match(clear, /foreignObject\{--text-xs:13px;/);
 });
 
 test("the browser's copy: the bootstrap's until set, then the choice", () => {
@@ -105,8 +119,8 @@ test("the stylesheet: document and comment text use the factor, falling back to 
   for (const [heading, px] of [["h1", 30], ["h2", 24], ["h3", 19], ["h4", 16]] as const)
     assert.match(rule(`.document-editor ${heading}`), new RegExp(`font-size: calc\\(${px}px \\* var\\(--text-scale, 1\\)\\);`), heading);
   assert.match(rule(".document-editor pre"), /font-size: calc\(13px \* var\(--text-scale, 1\)\);/);
-  assert.match(rule(".comment p"), /font-size: calc\(var\(--text-md\) \* var\(--text-scale, 1\)\);/);
-  assert.match(rule(".comment-rich-body"), /font-size: calc\(1em \* var\(--text-scale, 1\)\);/);
+  assert.match(rule(".comment p"), /font-size: calc\(var\(--text-md\) \/ var\(--ui-text-scale, 1\) \* var\(--text-scale, 1\)\);/);
+  assert.match(rule(".comment-rich-body"), /font-size: calc\(1em \/ var\(--ui-text-scale, 1\) \* var\(--text-scale, 1\)\);/);
   // Every use falls back to 1, so without a choice nothing changes.
   const uses = css.match(/var\(--text-scale[^)]*\)/g) || [];
   assert.ok(uses.length >= 15);

@@ -24,7 +24,9 @@ Hell oder dunkel wählt weiterhin jede Person selbst. Unter **Einstellungen → 
 
 **Eigene Schrift:** Unter **Einstellungen → Darstellung & Sprache → Schriftart** wählst du für dich eine andere Schrift für Menüs, Texte und Seiten – die Systemschrift oder eine der mitgelieferten Schriften, serifenlos oder mit Serifen. Große Überschriften, Code und Seiten in Serif oder Mono behalten ihre Schrift. **Standard** ist die Schrift des Arbeitsbereichs oder Flowplans eigene. Die Wahl gilt nur für dich, auf allen Geräten und in den Apps; andere, veröffentlichte Seiten und Formulare sehen weiter die Schrift des Arbeitsbereichs. {since=0.11.5}
 
-**Textgröße:** Unter **Einstellungen → Darstellung & Sprache → Textgröße** wählst du, wie groß du den Text von Seiten, Einträgen und Kommentaren liest: **Klein**, **Normal** (Standard), **Groß** oder **Sehr groß**. Überschriften, Code und Bildunterschriften wachsen mit, der Zeilenabstand passt sich an; Menüs, Seitenleiste und Symbolleisten bleiben, wie sie sind. Die Wahl gilt nur für dich, auf allen Geräten und in den Apps – Seiten, die du teilst oder veröffentlichst, sehen andere unverändert, und gedruckt wird in normaler Größe. {since=0.13.2}
+**Textgröße:** Unter **Einstellungen → Darstellung & Sprache → Textgröße** wählst du, wie groß du den Text von Seiten, Einträgen und Kommentaren liest: **Klein**, **Normal** (Standard), **Groß** oder **Sehr groß**. Überschriften, Code und Bildunterschriften wachsen mit, der Zeilenabstand passt sich an. Die Wahl gilt nur für dich, auf allen Geräten und in den Apps – Seiten, die du teilst oder veröffentlichst, sehen andere unverändert, und gedruckt wird in normaler Größe. {since=0.13.2}
+
+{since=0.17.0} **Groß** und **Sehr groß** vergrößern auch Seitenleiste, Menüs, Symbolleisten, Tabellen und Dialoge. Auf dem Telefon wachsen sie höchstens um eine Stufe; was auf einem Whiteboard oder in einem Notizbuch liegt, behält seine Größe, damit es für alle gleich aussieht.
 
 {since=0.16.1} In den Apps für iPhone, iPad und Android folgt derselbe Text zusätzlich der **Schriftgröße des Systems**, bis 150 %. Beides zusammen wird nie größer als 150 %.
 

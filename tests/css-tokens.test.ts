@@ -36,6 +36,7 @@ const RUNTIME: [string, string[], string][] = [
   ["components/workspace-app.tsx", ["--overlay-width", "--side-dock-width", "--doclist-width"], "the workspace's panes"],
   ["components/frame-tabs.tsx", ["--frame-left", "--frame-top", "--frame-right", "--frame-bottom", "--frame-share"], "a frame's box in the split tree (#993)"],
   ["lib/app-text-scale.ts", ["--app-text-scale"], "the system's text size in the apps (#1570), only while it is above normal; its use falls back to 1"],
+  ["lib/text-size-pref.ts", ["--ui-text-scale"], "how much that text size enlarges the interface, only for Large and Extra large; every use falls back to 1"],
   ["lib/text-size-pref.ts", ["--text-scale"], "a person's text size (#857), written into :root only when it isn't Normal; every use falls back to 1"],
   ["components/side-panel.tsx", ["--side-panel-inline-width", "--side-panel-width"], "the side panel's width"],
   ["components/board-card-drag.ts", ["--drop-gap"], "the gap a dragged board card opens"],
