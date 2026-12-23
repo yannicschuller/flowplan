@@ -15008,7 +15008,6 @@
   "Round": "Rund",
   "round supports zero to ten decimal places.": "round unterstützt null bis zehn Nachkommastellen.",
   "round(number, places?)": "",
-  "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)": "round(prop(\"Aufwand (h)\") * prop(\"Stundensatz Team\"), 0)",
   "Rounded": "Abgerundet",
   "Rounded rectangle": "Abgerundetes Rechteck",
   "Rounds down to the next whole number.": "floor(number)",

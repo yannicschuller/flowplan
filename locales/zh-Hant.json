@@ -15008,7 +15008,6 @@
   "Round": "圓潤",
   "round supports zero to ten decimal places.": "四捨五入支援零到十位小數。",
   "round(number, places?)": "round(數字, 位數?)",
-  "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)": "round(prop(\"Effort (h)\") * prop(\"Team hourly rate\"), 0)",
   "Rounded": "圓角",
   "Rounded rectangle": "圓角矩形",
   "Rounds down to the next whole number.": "向下取整。",
