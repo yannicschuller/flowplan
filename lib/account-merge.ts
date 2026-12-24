@@ -372,6 +372,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "record_shares.created_by": "move",
   // Links to collect files (#1661): the target's right and storage from now on.
   "collect_links.created_by": "move",
+  // Open office editors (#1664): opened again as the account that stays.
+  "office_tokens.user_id": "drop",
   "publications.published_by": "move",
   "webhooks.created_by": "move",
   "calendar_connections.user_id": "move",

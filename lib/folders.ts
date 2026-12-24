@@ -35,9 +35,10 @@ import { linkFile, linkTarget, type LinkedFile } from "./file-links";
 import { addFormerName } from "./file-live-names";
 import { freeFileName } from "./folder-names";
 import { fileUses, pageUsesFile } from "./file-usage";
-import { journalLocked, lockedPageIds, requireUnlocked, SHIELDED_FILE, shieldsCover } from "./journal-extras";
+import { journalLocked, lockedPageIds, pageShielded, requireUnlocked, SHIELDED_FILE, shieldsCover } from "./journal-extras";
 import { kindOf, kindSql, type MediaItem } from "./media-library";
 import { recordPageEdit } from "./page-activity";
+import { officeOffer } from "./office-server";
 import { storeFolderCopy } from "./page-upload";
 import { assertSharingRight, isGuest, pageRole, requirePage, workspaceRoles } from "./permissions";
 import { removeEntry } from "./search-store";
@@ -84,6 +85,8 @@ export type FolderListing = {
   sent?: boolean;
   canEdit: boolean;
   blocked?: "locked" | "read-only" | "off";
+  // The office server opens files from here (#1664).
+  office?: true;
 };
 
 export const NOT_A_FOLDER = "Diese Seite ist kein Ordner.";
@@ -172,7 +175,9 @@ export async function listFolder(user: Identity, pageId: string, query: FolderQu
   const sent = !!(await one(`SELECT 1 FROM files f JOIN collect_files c ON c.file_id=f.id AND f.version=1 WHERE ${IN_FOLDER} LIMIT 1`, page.id));
   // A filter for files leaves the pages out; a search finds them by title.
   const pages = options.offset || options.kind !== "all" || options.person ? [] : await subPages(user, page, options);
-  return { pageId: page.id, pages, files, total, bytes, offset: options.offset, people, ...(sent ? { sent } : {}), canEdit: !blocked, ...(blocked ? { blocked } : {}) };
+  // The office server opens files from here (#1664, lib/office-sessions.ts).
+  const office = !user.apiScope && !!(await officeOffer(300)) && !(await pageShielded(page.id));
+  return { pageId: page.id, pages, files, total, bytes, offset: options.offset, people, ...(sent ? { sent } : {}), canEdit: !blocked, ...(blocked ? { blocked } : {}), ...(office ? { office: true } : {}) };
 }
 
 type SubPageRow = Page & { created_at?: string };

@@ -74,6 +74,9 @@ export const securityKinds = {
   "request.origin": { severity: "warn", de: "Anfrage von fremder Herkunft", en: "Request from a foreign origin" },
   "request.probing": { severity: "warn", de: "Viele abgewiesene Anfragen", en: "Many refused requests" },
   "blocked.ssrf": { severity: "warn", de: "Interne Adresse abgewiesen (SSRF)", en: "Internal address refused (SSRF)" },
+  // The office server (#1664, lib/wopi.ts): a request with a valid token
+  // that its keys did not sign.
+  "office.proof": { severity: "warn", de: "Office-Anfrage ohne gültige Signatur abgewiesen", en: "Office request without a valid signature refused" },
   "blocked.content": { severity: "warn", de: "Gefährlicher Inhalt abgewiesen", en: "Dangerous content refused" },
   "security.block": { severity: "warn", de: "Adresse gesperrt", en: "Address blocked" },
   "security.unblock": { severity: "info", de: "Sperre aufgehoben", en: "Block lifted" },

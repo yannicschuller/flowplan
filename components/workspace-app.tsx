@@ -429,6 +429,7 @@ import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/lib/discover
 import { afterOwnSaves } from "@/lib/own-setting-saves";
 import { setQuoteShortcutLocal } from "@/lib/quote-shortcut-pref-client";
 import { setEmbedConsent } from "@/lib/embed-consent";
+import { setOfficeOffer } from "@/lib/office-client";
 import { setNextcloudConsent } from "@/lib/nextcloud-consent";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/lib/toolbar-layout-client";
@@ -1126,6 +1127,13 @@ export default function WorkspaceApp({
     () => setNextcloudConsent({ servers: nextcloudServers ? nextcloudServers.split("\n") : [], always: !!boot.nextcloudEmbedsAuto, account: true }),
     [nextcloudServers, boot.nextcloudEmbedsAuto],
   );
+  // Editing office files (#1664, lib/office-client.ts): what the instance's
+  // office server opens; nothing once the app is left.
+  const officeOffer = JSON.stringify(boot.instance?.office ?? null);
+  useEffect(() => {
+    setOfficeOffer(JSON.parse(officeOffer));
+    return () => setOfficeOffer(null);
+  }, [officeOffer]);
   // "Formatierungsleiste" (#235): the editors read it.
   useEffect(() => setFormattingToolbarLocal(boot.formattingToolbar), [boot.formattingToolbar]);
   useEffect(() => setToolbarLayoutFromServer(boot.toolbarLayout, boot.toolbarLayoutDefault, boot.toolbarLayoutCustom), [boot.toolbarLayout, boot.toolbarLayoutDefault, boot.toolbarLayoutCustom]);

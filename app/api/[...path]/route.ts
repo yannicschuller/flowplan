@@ -49,6 +49,8 @@ import * as chatPath from "../chat/[...path]/handler";
 import * as chatWebhooksToken from "../chat/webhooks/[token]/handler";
 import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
+import * as officeAction from "../office/[action]/handler";
+import * as wopiFilesPath from "../wopi/files/[id]/[[...path]]/handler";
 import * as contacts from "../contacts/handler";
 import * as deviceCalendarsPath from "../device-calendars/[[...path]]/handler";
 import * as displayPath from "../display/[...path]/handler";
@@ -230,6 +232,8 @@ const routes = apiRoutes([
   ["me/[action]", meAction],
   ["book/[...path]", bookPath],
   ["collect/[token]/[[...path]]", collectTokenPath],
+  ["office/[action]", officeAction],
+  ["wopi/files/[id]/[[...path]]", wopiFilesPath],
   ["meet/[...path]", meetPath],
   ["meetings/[[...path]]", meetingsPath],
   ["messengers", messengers],

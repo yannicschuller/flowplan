@@ -57,6 +57,7 @@ import { pendingRestore } from "@/lib/instance-backup";
 import { linkedDatabaseData } from "@/lib/linked-databases";
 import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publishEditorPresence } from "@/lib/editor-presence";
 import { marketplaceOrigin, requireMarketplace } from "@/lib/marketplace-config";
+import { officeServerFromEnv } from "@/lib/office-server";
 import { buildPackage, importPackage, packageDraft, packagePreviewFor, readPackage, MARKETPLACE_KINDS } from "@/lib/marketplace-package";
 import { checkPackage, requireMarketplaceCheck } from "@/lib/marketplace-check";
 import { inlineThreads, inlineMentionCandidates } from "@/lib/inline-comments";
@@ -2943,6 +2944,11 @@ function adminParts(user: Identity): Record<AdminView, AdminPart> {
       feedback: async () => await feedbackStatus(),
       // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
       marketplaceOrigin: async () => marketplaceOrigin(),
+      // OFFICE_SERVER_URL (#1664): the setting cannot change it then ("" – "off").
+      officeServerFixed: async () => {
+        const fixed = officeServerFromEnv();
+        return fixed === undefined ? null : (fixed?.url ?? "");
+      },
       // The image library (#831, #1128): provider and where its keys come from, never a key.
       imageLibrary: async () => await imageLibraryAdminView(),
       // How long sessions last, and what the environment would give (#133).
