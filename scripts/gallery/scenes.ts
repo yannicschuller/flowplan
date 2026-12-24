@@ -7958,6 +7958,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx", "components/settings/user/displays.tsx"],
   "settings-connections": ["components/settings/user/connections.tsx"],
+  "settings-drive": ["components/settings/user/drive.tsx", "app/network-drive.css"],
 };
 
 // A page's call of its own, joined.
@@ -8025,10 +8026,64 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   title: s.title.en,
   path: settingsHash({ area: s.area, section: s.id }),
   ...(SECTION_COVERS[`${s.area}-${s.id}`] ? { covers: SECTION_COVERS[`${s.area}-${s.id}`] } : {}),
+  // Only there while the administration has it on (#1663).
+  ...(s.id === "drive" ? { instanceSettings: { webdav: true } } : {}),
   steps: async (page: Page) => {
     await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
   },
 }));
+
+// Folders as a network drive (#1663): app passwords with days that never
+// change; nothing is stored.
+const drivePasswords = {
+  on: true,
+  address: "https://flowplan.example.org/api/webdav/",
+  username: "anna@example.org",
+  spaces: [
+    { id: "00000000-0000-4000-8000-0000000000b1", name: "Projects", workspace: "Example GmbH" },
+    { id: "00000000-0000-4000-8000-0000000000b2", name: "Accounting", workspace: "Example GmbH" },
+    { id: "00000000-0000-4000-8000-0000000000b3", name: "Family", workspace: "Home" },
+  ],
+  passwords: [
+    { id: "p1", name: "MacBook", scope: "write", spaces: null, createdAt: Date.UTC(2026, 9, 1), expiresAt: null, lastUsedAt: Date.UTC(2026, 10, 20, 9) },
+    { id: "p2", name: "Scanner in the hall with a rather long name", scope: "write", spaces: ["Accounting"], createdAt: Date.UTC(2026, 9, 3), expiresAt: Date.UTC(2099, 9, 3, 12), lastUsedAt: null },
+    { id: "p3", name: "Backup", scope: "read", spaces: ["Projects", "Family"], createdAt: Date.UTC(2025, 9, 3), expiresAt: Date.UTC(2026, 0, 3, 12), lastUsedAt: Date.UTC(2026, 0, 2, 12) },
+  ],
+};
+const driveScenes: Scene[] = [
+  {
+    id: "settings-drive-passwords",
+    group: "Settings",
+    title: "Network drive: a new app password, for chosen spaces",
+    instanceSettings: { webdav: true },
+    fullPage: true,
+    covers: ["components/settings/user/drive.tsx", "app/network-drive.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/webdav-passwords", (route) => route.fulfill({ json: drivePasswords }));
+      await page.route("**/api/command", async (route) =>
+        route.request().postDataJSON()?.action === "webdav.create" ? await route.fulfill({ json: { id: "p4", password: "only-an-example-0123456789abcdef", username: drivePasswords.username, address: drivePasswords.address } }) : await route.continue(),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "drive" }));
+      const group = page.locator("#drive-passwords");
+      await group.getByRole("textbox", { name: "Name", exact: true }).fill("MacBook");
+      await button(group, "Create app password").click();
+      await group.getByText("visible only now").waitFor();
+      await group.getByRole("combobox", { name: "App password spaces" }).selectOption("some");
+      await group.getByRole("checkbox", { name: /^Accounting/ }).check();
+    },
+  },
+  {
+    id: "admin-webdav",
+    group: "Admin",
+    title: "Extensions & domains: folders as a network drive",
+    covers: ["components/settings/admin/extensions.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(settingsHash({ area: "admin", section: "extensions", anchor: "webdav" }));
+      await page.locator("#webdav").getByRole("switch").waitFor();
+      await page.locator("#webdav").scrollIntoViewIfNeeded();
+    },
+  },
+];
 
 // Settings → Account & security with an app that unlocks with Face ID
 // (components/app-unlocks.tsx).
@@ -10485,6 +10540,7 @@ export const SCENES: Scene[] = [
   ...journalScenes,
   ...dialogScenes,
   ...sectionScenes,
+  ...driveScenes,
   ...appUnlockScenes,
   ...authScenes,
   ...appointmentScenes,

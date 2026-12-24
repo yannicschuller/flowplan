@@ -6,7 +6,8 @@
 // library for covers (#831, #1128, lib/image-library.ts), and whether Google Drive,
 // Docs and Maps may be embedded (#1095, #1220, lib/embed-providers.ts), and
 // the Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts),
-// and the office server that edits office files (#1664, lib/office-server.ts).
+// and the office server that edits office files (#1664, lib/office-server.ts),
+// and folders as a network drive (#1663, lib/webdav.ts).
 import { useT } from "../../i18n";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
@@ -54,6 +55,9 @@ export default function ExtensionsSection() {
           (data.officeServerFixed ?? s.officeServerUrl)
             ? { tone: "ok", label: t("Office-Server eingerichtet", "Office server set up") }
             : { tone: "off", label: t("Ohne Office-Server", "No office server") },
+          s.webdav
+            ? { tone: "ok", label: t("Netzlaufwerk an", "Network drive on") }
+            : { tone: "off", label: t("Netzlaufwerk aus", "Network drive off") },
           s.imageLibrary && data.imageLibrary && usedProvider(data.imageLibrary, s.imageLibraryProvider)
             ? { tone: "ok", label: t("Bildbibliothek an", "Image library on") }
             : { tone: "off", label: t("Bildbibliothek aus", "Image library off") },
@@ -164,6 +168,23 @@ export default function ExtensionsSection() {
         </SettingRow>
       </SettingGroup>
       <OfficeServerSettings />
+      <SettingGroup
+        id="webdav"
+        title={t("Netzlaufwerk (WebDAV)", "Network drive (WebDAV)")}
+        description={t(
+          "Alle können ihre Ordner in Finder, Windows-Explorer, unter Linux oder mit rclone öffnen: mit eigenen App-Passwörtern und genau den Rechten, die sie in Flowplan haben. Verschlüsselte Bereiche bleiben außen vor.",
+          "Everyone can open their folders in Finder, Windows Explorer, on Linux or with rclone: with app passwords of their own and exactly the permissions they have in Flowplan. Encrypted spaces are left out.",
+        )}
+      >
+        <InstanceSwitch
+          field="webdav"
+          label={t("Ordner als Netzlaufwerk erlauben", "Allow folders as a network drive")}
+          description={t("Ausgeschaltet antwortet die Adresse nicht. App-Passwörter bleiben erhalten und gelten nach dem Einschalten wieder.", "When off, the address does not answer. App passwords are kept and work again once it is on.")}
+        />
+        <SettingRow label={t("Einrichten", "Set up")} description={t("Der Reverse Proxy muss die WebDAV-Methoden durchlassen; Windows braucht HTTPS.", "The reverse proxy has to let the WebDAV methods through; Windows needs HTTPS.")}>
+          <FixLink href={docs("network-drive")}>{t("Anleitung", "Guide")}</FixLink>
+        </SettingRow>
+      </SettingGroup>
       {data.imageLibrary && <ImageLibrarySettings view={data.imageLibrary} />}
     </>
   );

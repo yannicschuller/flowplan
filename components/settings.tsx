@@ -9,7 +9,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/lib/admin-summary";
-import { parseSettingsHash, settingsHash, settingsWithoutDisplays, type GroupMeta, type Text } from "@/lib/settings-sections";
+import { parseSettingsHash, settingsHash, settingsWithoutDisplays, settingsWithoutDrive, type GroupMeta, type Text } from "@/lib/settings-sections";
 import { sectionVisible } from "@/lib/settings-level";
 import { settingsWithoutAi } from "@/lib/settings-ai";
 import { useModuleShown } from "@/lib/feature-modules-client";
@@ -151,10 +151,13 @@ function SettingsScreen(props: UserSettingsProps) {
   // The AI switched off in Funktionen (#1374, lib/settings-ai.ts): no AI section or part.
   // Displays of one's own (#1516) only where the person can have some.
   const ownDisplays = !!boot.instance?.ownDisplays;
+  // Network drives (#1663) only where the administration allows them.
+  const webdav = !!boot.instance?.webdav;
   const user = useMemo(() => {
-    const own = ownDisplays ? USER : settingsWithoutDisplays(USER);
+    const drive = webdav ? USER : settingsWithoutDrive(USER);
+    const own = ownDisplays ? drive : settingsWithoutDisplays(drive);
     return aiShown ? own : settingsWithoutAi(own);
-  }, [aiShown, ownDisplays]);
+  }, [aiShown, ownDisplays, webdav]);
   const found: SectionDef | null = route.section ? (route.area === "admin" ? (admin ? ADMIN : []) : user).find((s) => s.id === route.section) || null : null;
   const onHome = !found;
   const { summary, load: loadSummary } = useAdminSummary(admin, boot.user.id, onHome, props.onError);

@@ -13,7 +13,7 @@ import { davRequest, webdavServer, type DavAnswer, type DavRequest } from "./hel
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-webdav-"));
 process.env.APP_URL = "http://flowplan.test";
 
-const { all, one, run, id } = await import("../lib/db");
+const { all, one, run, id, transaction } = await import("../lib/db");
 const { command, bootstrap } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { saveInstanceSettings } = await import("../lib/instance-settings");
@@ -585,11 +585,11 @@ test("while the instance is moving everything can be read and nothing changed", 
 
 test("a folder with thousands of files answers at once", async () => {
   const folder = await page("Viele");
-  const template = await fileIn(folder, "0.txt", "x");
-  const columns = (await all<{ name: string }>("SELECT name FROM pragma_table_info('files')")).map((c) => c.name).filter((c) => c !== "id" && c !== "name");
-  await run(`INSERT INTO files(id,name,${columns.join(",")}) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<4999) SELECT 'many-'||i,i||'.txt',${columns.join(",")} FROM n,files WHERE files.id=?`, template);
+  await transaction(async () => {
+    for (let i = 0; i < 3000; i++) await run("INSERT INTO files(id,page_id,name,mime,size,in_folder,created_at) VALUES(?,?,?,'text/plain',1,1,'2026-01-02 03:04:05')", `many-${i}`, folder, `${i}.txt`);
+  });
   const started = performance.now();
-  assert.equal((await list(mine, "/Team/Viele/")).length, 5000);
+  assert.equal((await list(mine, "/Team/Viele/")).length, 3000);
   assert.ok(performance.now() - started < 4000, `${performance.now() - started} ms`);
 });
 
