@@ -242,6 +242,18 @@
   }
 }
 
+/* ---------- defaultPageIcon off (#1699) ---------- */
+/* No icon above the title: "Symbol hinzufügen", "Cover hinzufügen" and
+   "Kommentar hinzufügen" stand in a row of their own above it. */
+.document-header.no-icon:not(.icon-inline) .page-header-actions {
+  position: relative;
+  inset: auto;
+  margin: 0 0 var(--space-1);
+}
+[data-ui-default-icon="hidden"] .sk-head .sk-icon-box {
+  display: none;
+}
+
 /* ---------- emptyPageStarters ---------- */
 /* Only while the editor is empty (Tiptap's placeholder marks it). */
 .page-starters {
@@ -260,6 +272,25 @@ article:has(.page-starters) .document-editor:has(.is-editor-empty) {
    the empty page has no text to keep clear, the starters come first. */
 article:has(.page-starters) .editor-wrapper:has(.document-editor .is-editor-empty) {
   padding-bottom: 0;
+}
+/* pageStartersPlace "bottom" (#1699): the empty page is a column as high as
+   the window, the editor takes what is left, the whole area is for writing
+   (a click anywhere in it sets the caret), the starters stand at its end. */
+[data-ui-starters="bottom"] article:has(> .page-starters):has(.document-editor .is-editor-empty) {
+  display: flex;
+  flex-direction: column;
+}
+[data-ui-starters="bottom"]
+  article:has(> .page-starters)
+  .editor-wrapper:not(.embedded)
+  :is(.document-writing-surface, .editor-content-holder, .block-editor-surface, :has(> .document-editor)):has(.document-editor .is-editor-empty),
+[data-ui-starters="bottom"] article:has(> .page-starters) .editor-wrapper:not(.embedded):has(.document-editor .is-editor-empty) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+[data-ui-starters="bottom"] article:has(> .page-starters) .document-editor:has(.is-editor-empty) {
+  flex: 1;
 }
 .page-starters-title {
   margin: 0 0 var(--space-2);

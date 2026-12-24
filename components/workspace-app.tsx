@@ -7062,7 +7062,7 @@ export default function WorkspaceApp({
             pages={activePages}
             recordParents={boot.recordParents}
             onOpen={(id) => void openPage(id)}
-            onAdd={editable ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
+            onAdd={editable && ui.subpageButton ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
           />
         )}
       </>
@@ -7928,8 +7928,9 @@ export default function WorkspaceApp({
               <SidebarSimple size={21} />
             </button>
             {/* The document list (#1010): on or off; on phones, where it is a
-                screen of its own, the way back to it. */}
-            <button
+                screen of its own, the way back to it. A theme may leave the
+                button out while the list is closed (documentListButton). */}
+            {(ui.documentListButton || docList) && <button
               type="button"
               className={`icon-button doclist-toggle${docList ? " active" : ""}`}
               aria-pressed={phone ? undefined : docList}
@@ -7942,7 +7943,7 @@ export default function WorkspaceApp({
               onClick={() => (phone && docList ? setDocListScreen(true) : toggleDocList())}
             >
               <ListDashes size={20} />
-            </button>
+            </button>}
             <HistoryButtons
               backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
               forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
@@ -7952,6 +7953,7 @@ export default function WorkspaceApp({
             <span className="breadcrumb-divider">/</span>
             {screen === "page" && data ? (
               <PageBreadcrumb
+                hideDefaultIcon={!ui.defaultPageIcon}
                 segments={[
                   // A page in a sub-space (#818): its spaces first.
                   ...spaceCrumbs(data.page.space_id),
@@ -8801,6 +8803,7 @@ export default function WorkspaceApp({
                       tabs' row (headTitle below); icon, cover and properties
                       stay hidden. */}
                   {!compactHead && <PageHeader
+                    hideDefaultIcon={!ui.defaultPageIcon}
                     page={data.page}
                     readOnly={!editable || !!data.draft}
                     kindOff={kindOff}

@@ -9,10 +9,12 @@ import { MenuContent } from "./menu-sheet";
 import { useT } from "./i18n";
 import { PageIcon } from "./ui";
 import { safeCollisionPadding } from "./safe-area";
-import { shownPageIcon } from "@/lib/page-link-icons";
+import { hasChosenIcon, shownPageIcon } from "@/lib/page-link-icons";
 import { collapsePath, isMore, type PathSegment } from "@/lib/page-path";
 
-export function PageBreadcrumb({ segments, room }: { segments: PathSegment[]; room: number }) {
+// hideDefaultIcon: the theme shows no symbol for a page without an icon of
+// its own (defaultPageIcon, docs/specs/themes.md); the menu keeps them.
+export function PageBreadcrumb({ segments, room, hideDefaultIcon }: { segments: PathSegment[]; room: number; hideDefaultIcon?: boolean }) {
   const t = useT();
   const { shown } = collapsePath(segments, room);
   const icon = (s: PathSegment, size = 16) => <PageIcon name={shownPageIcon(s.icon, s.kind === "record" ? "document" : s.kind)} size={size} />;
@@ -50,7 +52,7 @@ export function PageBreadcrumb({ segments, room }: { segments: PathSegment[]; ro
               </Dropdown.Root>
             ) : (
               <a className="breadcrumb-link" href={item.hash} aria-current={item.current ? "page" : undefined}>
-                {icon(item)}
+                {!(hideDefaultIcon && !hasChosenIcon(item.icon, item.kind)) && icon(item)}
                 <span>{item.title || t("Ohne Titel", "Untitled")}</span>
               </a>
             )}

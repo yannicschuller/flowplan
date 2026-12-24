@@ -30,11 +30,15 @@ const variable = (prefix: string, weight: string, italic = true): Face[] => [
 ];
 
 export const SYSTEM_FONT = "system";
+// The platform's interface face in every slot, headings too ("system" is a
+// serif there; the theme Clear, #1699).
+export const SYSTEM_SANS_FONT = "system-sans";
 export const BUNDLED_FONTS: BundledFont[] = [
   { id: "instrument-sans", name: "Instrument Sans", category: "sans", faces: [], builtin: true },
   { id: "instrument-serif", name: "Instrument Serif", category: "serif", faces: [], builtin: true },
   { id: "jetbrains-mono", name: "JetBrains Mono", category: "mono", faces: [], builtin: true },
   { id: SYSTEM_FONT, name: "System", category: "sans", faces: [], builtin: true },
+  { id: SYSTEM_SANS_FONT, name: "System Sans", category: "sans", faces: [], builtin: true },
   // Sans serif
   { id: "inter", name: "Inter", category: "sans", faces: variable("inter", "100 900") },
   { id: "atkinson-hyperlegible-next", name: "Atkinson Hyperlegible Next", category: "sans", faces: variable("atkinson-hyperlegible-next", "200 800") },
@@ -95,6 +99,7 @@ export function fontStack(slot: FontSlot, ref: string, custom?: { category?: Fon
   const id = customFontId(ref);
   if (id) return `"${customFamily(id)}", ${FALLBACK[custom?.category ?? SLOT_CATEGORY[slot]]}`;
   if (ref === SYSTEM_FONT) return SYSTEM_STACK[slot];
+  if (ref === SYSTEM_SANS_FONT) return SYSTEM_STACK.ui;
   const font = bundledFont(ref);
   if (!font) return null;
   return `"${font.name}", ${FALLBACK[font.category]}`;

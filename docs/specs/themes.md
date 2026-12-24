@@ -169,6 +169,10 @@ Flowplan's own layout.
 | `viewTools` | `row`, `icons` | A database view's tools for those who may change the view: the row of filter, sort and group chips under the tabs, or a funnel and the view's tools as icons next to the tabs – the chips' row opens from the funnel and stays while the view filters, sorts or groups. `components/database-view.tsx`. |
 | `topbar` | `classic`, `quiet` | The top bar without its line and without the workspace's name in the path; "Bearbeitet vor 6 Min." before the actions, "Teilen" as text without a frame and a button that copies the page's link. Every other action stays. `components/topbar-edited.tsx`, `components/workspace-app.tsx`. |
 | `emptyPageStarters` | `false`, `true` | Below an empty document: "Loslegen mit" and pills for a database below the page, the templates, the import and "…" (the "Neue Seite" dialog with every kind). Gone with the first letter. `components/page-starters.tsx`. |
+| `pageStartersPlace` | `text`, `bottom` | Where "Loslegen mit" stands: below the first line, or at the bottom of the empty page, which is then a column as high as the window with the editor taking the rest. `app/ui-theme.css`. |
+| `documentListButton` | `true`, `false` | The top bar's button for the document list. Off, it shows only while the list is open (on phones the way back to it); the shortcut and the quick search open the list. `components/workspace-app.tsx`. |
+| `defaultPageIcon` | `true`, `false` | The symbol of a page's kind for a page without an icon of its own, in the path and above the title. Off, "Symbol hinzufügen" stands with "Cover hinzufügen". The sidebar, menus and a whiteboard's title card keep it. `components/page-chrome.tsx`, `components/page-breadcrumb.tsx`. |
+| `subpageButton` | `true`, `false` | "Unterseite hinzufügen" below a page; the "+" of the sidebar's rows stays. `components/workspace-app.tsx`. |
 
 Nothing is removed by a switch: what it moves stays reachable (the inbox in
 the bell, the workspace menu in the foot, the tools in "Mehr" and the quick
@@ -182,7 +186,7 @@ icons (#452; the navigation has two to four rows there).
 | id | Name (de / en) | Inspired by | Switches |
 | --- | --- | --- | --- |
 | `flowplan` | Flowplan | – (app/globals.css) | – |
-| `clear` | Klar / Clear | Notion | all eight |
+| `clear` | Klar / Clear | Notion | all twelve |
 | `lagoon` | Lagune / Lagoon | AppFlowy | `formattingToolbar`, `propertyRow`, `viewTools`, `topbar` |
 | `atelier` | Atelier | AFFiNE | `quietActiveRow`, `formattingToolbar`, `propertyRow`, `viewTools`, `topbar` |
 
@@ -194,8 +198,8 @@ Only values and ideas were taken – no assets, icons or code:
   [knote](https://github.com/anhdd-kuro/knote) (`DESIGN.md`: neutral palette,
   one blue `#0069c4` / `#62aef0`, UI base 16 px, sidebar 14 px, section
   titles 18 px, page title 40 px / 700 / −0.025em, radius 10, controls 7,
-  sidebar rows 30 px, active row grey and bold); the system typeface for the
-  interface and Inter as the display face, so the greeting is a bold sans.
+  sidebar rows 30 px, active row grey and bold); the system typeface
+  everywhere, also as the display face (#1699), so the greeting is a bold sans.
 - **Lagune**: AppFlowy (AGPL-3.0),
   `frontend/appflowy_flutter/packages/flowy_infra/lib/colorscheme/default_colorscheme.dart`
   (light `#ffffff` / `#f7f8fc` / border `#ededee` / text `#333333` /
