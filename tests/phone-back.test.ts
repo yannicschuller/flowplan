@@ -68,7 +68,7 @@ Object.assign(globalThis, {
 });
 const { installPhoneBack } = await import("../lib/phone-back");
 const { addBackCloser } = await import("../lib/app-back");
-const { leaveTo, replaceHash, installHistory } = await import("../lib/history-nav");
+const { leaveTo, openPlace, replaceHash, installHistory } = await import("../lib/history-nav");
 
 const wait = (ms = 60) => new Promise((done) => setTimeout(done, ms));
 // A finger lifted (the browser marks its own events trusted).
@@ -269,4 +269,40 @@ test("closing a record after a menu goes back to where it was opened", async () 
   replaceHash("#page=3");
   await wait();
   assert.deepEqual([here().hash, tab.index], ["#page=3", 1]);
+});
+
+test("a record tapped while the last one still closes stays open", async () => {
+  place.hash = "#page=2";
+  await openSheet();
+  await closeSheet();
+  leaveTo("#page=1");
+  openPlace("#page=3");
+  await wait();
+  assert.deepEqual([here().hash, tab.index], ["#page=3", 2]);
+  await back();
+  assert.equal(here().hash, "#page=1");
+});
+
+test("the same address called up again is no step back", async () => {
+  Object.defineProperty(win, "navigation", {
+    configurable: true,
+    value: Object.assign(new EventTarget(), {
+      get currentEntry() {
+        return { key: `e${tab.index}`, url: `https://flowplan.test/${here().hash}`, index: tab.index };
+      },
+      entries: () => tab.entries.map((entry, index) => ({ key: `e${index}`, url: `https://flowplan.test/${entry.hash}`, index })),
+      traverseTo: () => ({ committed: Promise.resolve(), finished: Promise.resolve() }),
+    }),
+  });
+  try {
+    place.hash = "#page=2";
+    await openSheet();
+    await closeSheet();
+    push({ hash: "#page=2", state: null });
+    heard("popstate");
+    await wait();
+    assert.equal(tab.index, 4);
+  } finally {
+    delete (win as unknown as { navigation?: unknown }).navigation;
+  }
 });

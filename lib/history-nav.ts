@@ -375,6 +375,7 @@ export function leaveTo(hash: string, otherwise: "push" | "replace" = "push") {
     if (pathOf(url) === location.pathname) previous = `#${hashOf(url)}`;
   }
   if (previous === target) {
+    awaitArrival();
     if (depth) return browserGo(-1 - depth);
     if (trail) trail = { ...trail, expect: trail.index - 1 };
     history.back();
@@ -385,6 +386,27 @@ export function leaveTo(hash: string, otherwise: "push" | "replace" = "push") {
     return;
   }
   replacePlace(target);
+}
+
+// Going back through the history takes a moment. A record tapped in that
+// moment waits for it: opened at once, the late step would close it again.
+let arriving: { next: string | null } | null = null;
+function awaitArrival() {
+  if (arriving) return;
+  const own = (arriving = { next: null as string | null });
+  const arrived = () => {
+    window.removeEventListener("popstate", arrived);
+    clearTimeout(timer);
+    arriving = null;
+    if (own.next) location.hash = own.next;
+  };
+  const timer = setTimeout(arrived, 500);
+  window.addEventListener("popstate", arrived);
+}
+// Opens `hash` (with "#") as a new step, after a leaveTo() still under way.
+export function openPlace(hash: string) {
+  if (arriving) arriving.next = hash;
+  else location.hash = hash;
 }
 
 // The steps closed sheets left on the current place (not those of a file

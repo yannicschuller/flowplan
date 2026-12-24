@@ -104,7 +104,7 @@ import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
 import { plainClick, relationClick } from "@/lib/related-record";
 import { RelatedRecord, useRelatedRecord } from "./related-record";
 import { shownPageIcon } from "@/lib/page-link-icons";
-import { goToStep, leaveTo, replaceHash } from "@/lib/history-nav";
+import { goToStep, leaveTo, openPlace, replaceHash } from "@/lib/history-nav";
 import { cameFrom, recordPosition, type LastPlace } from "@/lib/record-step";
 import { RecordCameFrom, RecordPager } from "./record-pager";
 import { useHistorySteps } from "./history-buttons";
@@ -903,7 +903,7 @@ function DatabaseViewBody({
       // its own in the history; opened by a link from elsewhere, the
       // database is a new step (lib/history-nav.ts).
       if (id && replace) replaceHash(hash);
-      else if (id) location.hash = hash;
+      else if (id) openPlace(hash);
       else leaveTo(hash);
     }
   }

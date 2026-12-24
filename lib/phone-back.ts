@@ -103,6 +103,8 @@ export function installPhoneBack(): () => void {
       at = here();
       return;
     }
+    // Not back but a new step: this very address, called up once more.
+    if (at.index !== null && before.index !== null && at.index > before.index && at.depth < before.depth) return;
     const open = openLayerCount();
     // A viewer or a related record closes itself when its step is left.
     if (before.related && at.depth < before.depth && (open > 0 || !passed)) return;

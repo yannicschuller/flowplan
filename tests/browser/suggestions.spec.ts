@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { wholeBar } from "./phone-bar";
+import { startWriting, wholeBar } from "./phone-bar";
 
 // (The short bar of a phone lacks some of the buttons used here.)
 test.afterEach(({ page }) => wholeBar(page, false));
@@ -25,6 +25,7 @@ test("suggest changes, then accept and reject them", async ({ page }, info) => {
   await page.goto(`/#page=${pageId}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toContainText("Das Treffen ist am Montag.");
+  await startWriting(page);
   await page.getByRole("button", { name: "Vorschlagen" }).click();
   await expect(page.getByRole("button", { name: "Vorschlagen" })).toHaveAttribute("aria-pressed", "true");
   // Replace "Montag" by "Dienstag": delete with Backspace, then type.
