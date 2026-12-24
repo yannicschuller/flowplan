@@ -637,15 +637,16 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
                 {t("Neuer Unterordner", "New subfolder")}
               </button>
             )}
+            {/* Not last: alone in a second row it looks lost. */}
+            {listing && !empty && (
+              <button type="button" className="icon-button" aria-label={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} title={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} onClick={() => void downloadZip(folderZipUrl(folderId), t)}>
+                <FileZip size={17} />
+              </button>
+            )}
             {canEdit && publishing && (
               <button type="button" className="button compact" onClick={() => setCollecting(true)}>
                 <TrayArrowDown size={15} aria-hidden="true" />
                 {t("Dateien sammeln …", "Collect files …")}
-              </button>
-            )}
-            {listing && !empty && (
-              <button type="button" className="icon-button" aria-label={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} title={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} onClick={() => void downloadZip(folderZipUrl(folderId), t)}>
-                <FileZip size={17} />
               </button>
             )}
           </div>
