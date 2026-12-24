@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Schnellsuche: Das Fenster bleibt oben stehen, am Handy füllt es den Bildschirm. Ohne Treffer legt sie die gesuchte Seite an oder zeigt, was nur ein Filter verbirgt. Die Suche in den Einstellungen versteht Alltagswörter wie „Dunkelmodus“",
+  "en": "Quick search: the window stays put at the top and fills the screen on a phone. When nothing is found, it creates the page you searched for or shows what only a filter hides. The settings search understands everyday words such as “dark mode”",
+  "fr": "Recherche rapide : la fenêtre reste en haut et remplit l'écran du téléphone. Sans résultat, elle crée la page cherchée ou montre ce que seul un filtre cache. La recherche des réglages comprend les mots courants comme « mode sombre »",
+  "zh": "快速搜索：窗口固定在顶部，在手机上占满屏幕。没有结果时，可直接创建所搜索的页面，或显示仅被筛选隐藏的结果。设置搜索能理解“深色模式”等日常用语",
+  "issues": []
+}

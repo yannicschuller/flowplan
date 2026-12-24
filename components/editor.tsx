@@ -130,6 +130,7 @@ import { readTable, tableTitle } from "@/lib/table-read";
 import { TABLE_DATABASE_LIMITS } from "@/lib/table-database";
 import { flushOpenDocuments, registerDocumentFlush } from "@/lib/document-flush";
 import { subPageCreator } from "./sub-page-create";
+import { insertNewDatabase, type NewDatabaseView } from "./new-database-block";
 import { HeadingFolds } from "@/lib/heading-folds-plugin";
 import { togglesAround, withTitleFocus } from "@/lib/toggle-view";
 import { toggleDocumentKey } from "@/lib/toggle-memory";
@@ -140,8 +141,10 @@ import { ShortcutBlockquote } from "@/lib/quote-shortcut";
 import { quoteShortcut } from "@/lib/quote-shortcut-pref-client";
 import { useFormattingToolbar } from "@/lib/toolbar-pref-client";
 import { showsFormattingToolbar } from "@/lib/toolbar-pref";
+import { textLoaded } from "@/lib/typed-ahead";
+import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { useToolbarLayout } from "@/lib/toolbar-layout-client";
-import { moduleShownIn, SLASH_MODULE } from "@/lib/feature-modules";
+import { moduleShownIn, SLASH_MODULE, VIEW_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
 import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, phoneToolbarLayout, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/lib/toolbar-layout";
 import { toolbarGroupLabel } from "@/lib/toolbar-layout-labels";
@@ -190,7 +193,7 @@ import { TagMentionView, useMentionTags } from "./tag-mention-view";
 import { tagsForPage } from "@/lib/tag-mention";
 import { useTagOptions } from "./tag-options-context";
 import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
-import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
+import { slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
 import type { SaveStatus } from "@/lib/save-status";
 import { Fragment, memo, type ReactNode, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
@@ -268,6 +271,7 @@ import {
   Columns as ColumnsIcon,
   Kanban,
   VideoCamera,
+  Database as DatabaseIcon,
 } from "@phosphor-icons/react";
 import { Cloze } from "@/lib/cloze-mark";
 import { canShiftText, pressTab } from "@/lib/block-indent";
@@ -390,6 +394,7 @@ function DocumentEditor({
   source = false,
   sourceNotice,
   readOnlyHint,
+  templateDraft,
   onSourceClose,
   draft,
   captionNumbers = false,
@@ -414,6 +419,8 @@ function DocumentEditor({
   // offline queue created it. `journal`: a journal day (files need the
   // server there).
   draft?: { ensure: () => Promise<boolean>; journal?: boolean };
+  // The draft of a template: it cannot hold a database of its own.
+  templateDraft?: boolean;
   // "Als Markdown bearbeiten": the page as Markdown instead of the editor.
   source?: boolean;
   // Why the source can only be read (locked page …), if so.
@@ -586,8 +593,6 @@ function DocumentEditor({
       sub?: string | null;
     } | null>(null),
     [slashActive, setSlashActive] = useState(0),
-    // Recently used blocks of this browser, shown first in the menu.
-    [slashRecents, setSlashRecents] = useState<string[]>([]),
     [link, setLink] = useState(false),
     [linkUrl, setLinkUrl] = useState(""),
     // The link's text, edited together with its address (#530).
@@ -710,6 +715,8 @@ function DocumentEditor({
   const [syncedPicker, setSyncedPicker] = useState<
     { id: string; preview: string; origin: string }[] | null
   >(null);
+  // A database being made in the page: the title gets the focus afterwards.
+  const addingDatabase = useRef(false);
   const [linkedPicker, setLinkedPicker] = useState(false),
     [linking, setLinking] = useState(false),
     [linkedSearch, setLinkedSearch] = useState(""),
@@ -1408,7 +1415,6 @@ function DocumentEditor({
           if (menu === "slash") {
             setSlash({ from, mode: "inline", query: "" });
             setSlashActive(0);
-            setSlashRecents(readSlashRecents());
           } else if (menu === "mention") {
             referenceByAt.current = true;
             setReferenceTask(!!taskLineAt(view.state));
@@ -1529,7 +1535,6 @@ function DocumentEditor({
           if (event.key === "/" && editable && _view.state.selection.empty) {
             setSlash({ from: _view.state.selection.from, mode: "inline", query: "" });
             setSlashActive(0);
-            setSlashRecents(readSlashRecents());
           }
           return false;
         },
@@ -2106,6 +2111,7 @@ function DocumentEditor({
       htmlStale.current = false;
       onHtml(lastHtml.current);
       ready.current = true;
+      textLoaded(editor.view.dom);
       // Only what this device has beyond the server's state needs a save
       // right away (changes kept in IndexedDB, content set from the HTML):
       // opening an unchanged document asks nothing.
@@ -2500,6 +2506,41 @@ function DocumentEditor({
   // by choosing the entry or found directly when typing. Entries of a
   // switched-off feature (#378, lib/feature-modules.ts) are left out – and
   // with them their toolbar buttons; blocks already in the page stay.
+  // The kinds of a new database in the page; "Weitere Ansichten" switched
+  // off leaves the table.
+  const newDatabases = (
+    [
+      ["table", t("Datenbank als Tabelle", "Database as a table"), t("Tabelle", "Table"), ["table", "tabelle", "datenbank", "database"], TableIcon],
+      ["board", t("Datenbank als Board", "Database as a board"), t("Board", "Board"), ["kanban", "board", "datenbank", "database"], Kanban],
+      ["calendar", t("Datenbank als Kalender", "Database as a calendar"), t("Kalender", "Calendar"), ["calendar", "kalender", "datenbank", "database"], CalendarBlank],
+    ] as const
+  )
+    .map(([type, name, short, keywords, icon]) => ({ type, name, short, keywords: [...keywords], icon }))
+    .filter(({ type }) => moduleShownIn(hiddenModules, VIEW_MODULE[type]));
+  // Made on the server, as a sub-page: where that cannot be, the entry says so.
+  const databaseBlocked = templateDraft
+    ? t("Eine Vorlage kann keine eigene Datenbank enthalten.", "A template cannot hold a database of its own.")
+    : deviceOffline() || isPendingPage(pageId) ? t("Eine neue Datenbank braucht eine Verbindung.", "A new database needs a connection.") : "";
+  const canAddDatabase = editable && canCreatePages && !embedded && !draft?.journal && !!subPageCreator();
+  async function addDatabase(type: NewDatabaseView) {
+    if (!editor || addingDatabase.current) return;
+    addingDatabase.current = true;
+    try {
+      await insertNewDatabase({
+        editor,
+        pageId,
+        rowId: rowId ?? null,
+        type,
+        save: flushOpenDocuments,
+        onNoRoom: () =>
+          onError(t("Hier passt keine Datenbank hinein. Sie liegt als Unterseite bereit.", "A database does not fit here. It is ready as a sub-page.")),
+      });
+    } catch (error) {
+      onError((error as Error).message);
+    } finally {
+      addingDatabase.current = false;
+    }
+  }
   const allCommands: SlashItem[] = [
     ...(aiWrite !== "hidden" && !embedded
       ? [
@@ -2802,7 +2843,7 @@ function DocumentEditor({
       group: "math",
       name: t("Inline-Formel", "Inline formula"),
       keywords: ["inlinemath"],
-      description: t("Mathematik direkt im Satz", "Math right inside a sentence"),
+      description: t("Mathematik direkt im Satz", "Maths right inside a sentence"),
       icon: FunctionIcon,
       run: () => openInlineMath(),
     },
@@ -2916,6 +2957,29 @@ function DocumentEditor({
               : t("Neue Unterseite erstellen und hier verlinken", "Create a sub-page and link it here"),
             icon: FilePlus,
             run: () => void addSubPage.current(),
+          } satisfies SlashItem,
+          // A database right in the page, with the view that is asked for
+          // (components/new-database-block.tsx); "/kanban", "/calendar" …
+          // find the kinds directly.
+          {
+            id: "database",
+            group: "database" as const,
+            name: t("Datenbank", "Database"),
+            keywords: ["datenbank", "database"],
+            description: databaseBlocked || t("Neu in dieser Seite, als Tabelle, Board oder Kalender", "New in this page, as a table, board or calendar"),
+            icon: DatabaseIcon,
+            disabled: !!databaseBlocked,
+            run: () => {},
+            children: newDatabases.map(({ type, name, keywords, icon }) => ({
+              id: `database-${type}`,
+              group: "database" as const,
+              name,
+              keywords,
+              description: databaseBlocked || t("Neue Datenbank in dieser Seite", "New database in this page"),
+              icon,
+              disabled: !!databaseBlocked,
+              run: () => void addDatabase(type),
+            })),
           } satisfies SlashItem,
         ]
       : []),
@@ -3216,14 +3280,14 @@ function DocumentEditor({
       : []),
   ];
   const commands = allCommands.filter((command) => moduleShownIn(hiddenModules, SLASH_MODULE[command.id]));
-  // The sections shown: a second level alone, or recents and groups
+  // The sections shown: a second level alone, or the common blocks and groups
   // (filtered by the typed query). Arrow keys move over the flat list.
   const slashParent = slash?.sub ? commands.find((command) => command.id === slash.sub) || null : null;
   const slashSectionList: SlashSection<SlashItem>[] = !slash
     ? []
     : slashParent
       ? [{ group: slashParent.group || "blocks", items: slashParent.children || [] }]
-      : slashSections(commands, slash.query, slashRecents);
+      : slashSections(commands, slash.query);
   const slashMatches = slashSectionList.flatMap((section) => section.items);
   slashItems.current = slashMatches;
   // Runs a block command; typed "/…" text is removed first. An entry with a
@@ -3239,7 +3303,6 @@ function DocumentEditor({
       return;
     }
     setSlash(null);
-    setSlashRecents(rememberSlashCommand(item.id));
     if (menu.mode === "inline" && editor) {
       // The command is an undo step of its own (#464): less than half a
       // second after typing or another change, Yjs merged it with that, and
@@ -3256,7 +3319,7 @@ function DocumentEditor({
   slashBack.current = () => {
     const menu = slashState.current;
     if (!menu?.sub) return;
-    const parentIndex = slashSections(commands, menu.query, slashRecents)
+    const parentIndex = slashSections(commands, menu.query)
       .flatMap((section) => section.items)
       .findIndex((item) => item.id === menu.sub);
     setSlash({ ...menu, sub: null });
@@ -3267,6 +3330,14 @@ function DocumentEditor({
     if (slash?.mode === "inline" && slash.query && !slashMatches.length)
       setSlash(null);
   }, [slash, slashMatches.length]);
+  // One floating menu at a time (lib/floating-menu.ts).
+  const slashOpen = !!slash;
+  useEffect(() => {
+    if (!slashOpen || !editor || editor.isDestroyed) return;
+    const { dom } = editor.view;
+    floatingMenuOpened(dom, "slash");
+    return onOtherFloatingMenu(dom, "slash", () => setSlash(null));
+  }, [slashOpen, editor]);
   // While the page scrolls the menu follows the "/" on its own
   // (components/slash-menu.tsx, #1189) – the editor does not render again.
   let slashAnchor: { left: number; top: number; bottom: number } | null =
@@ -3788,7 +3859,6 @@ function DocumentEditor({
                 if (!editor || !command || command.disabled) return;
                 if (!BLOCKS_AT_CARET.has(block) && !BLOCKS_IN_PLACE.has(block)) placeNewBlock();
                 if (command.children) return openSlash(event, command.id);
-                setSlashRecents(rememberSlashCommand(command.id));
                 editor.commands.focus();
                 command.run();
               };
@@ -4721,12 +4791,34 @@ function DocumentEditor({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          editor?.commands.focus();
+          if (!addingDatabase.current) editor?.commands.focus();
         }}
       >
         <p>
           {t("Einträge bleiben in der Quelldatenbank. Filter und Darstellung gelten nur für diese Einbettung.", "Records stay in the source database. Filters and layout only apply to this embed.")}
         </p>
+        {canAddDatabase && (
+          <div className="linked-create" role="group" aria-label={t("Neu erstellen", "Create new")}>
+            <span>{t("Neu erstellen", "Create new")}</span>
+            {newDatabases.map(({ type, short, icon: Icon }) => (
+              <button
+                key={type}
+                type="button"
+                className="button compact"
+                disabled={linking || !!databaseBlocked}
+                title={databaseBlocked || undefined}
+                onClick={() => {
+                  setLinkedPicker(false);
+                  void addDatabase(type);
+                }}
+              >
+                <Icon size={15} aria-hidden />
+                {short}
+              </button>
+            ))}
+            {databaseBlocked && <small>{databaseBlocked}</small>}
+          </div>
+        )}
         <input
           aria-label={t("Datenquelle suchen", "Search data source")}
           autoFocus

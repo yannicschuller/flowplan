@@ -145,11 +145,6 @@ export function CollectionsNav({
         {!folded ? (
           <div id="collections-list">
             {own.map((c) => item(c, own))}
-            {!collections.length && (
-              <button type="button" className="sidebar-empty collection-nav-empty" onClick={onNew}>
-                {t("Suchen und Filter als Sammlung speichern", "Save searches and filters as a collection")}
-              </button>
-            )}
             {others.length > 0 && (
               <>
                 <div className="collection-nav-heading">{t("Geteilt", "Shared")}</div>

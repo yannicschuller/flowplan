@@ -1,9 +1,10 @@
 // What the introduction proposes to start with, by what the person uses
-// Flowplan for (components/onboarding.tsx, step "Womit möchtest du
-// starten?"). A starter is either a plain page kind (with the database
+// Flowplan for (components/onboarding.tsx, step "Wofür nutzt du
+// Flowplan vor allem?"). A starter is either a plain page kind (with the database
 // kind of an empty database) or a template of the catalog
 // (lib/template-catalog.ts) – page.create with `starterTemplate`.
 // Client-safe: plain data only (the names are worded in the component).
+import type { FeatureModule } from "./feature-modules";
 import type { OnboardingGoal } from "./getting-started-items";
 
 export type StarterId =
@@ -70,3 +71,14 @@ export function starterCommand(id: StarterId, spaceId: string, title: string) {
     ...(spec.template ? { starterTemplate: spec.template } : { title }),
   };
 }
+
+// The building blocks the purpose adds to the calm start of a new account
+// (CALM_START_HIDDEN in lib/feature-modules.ts, all of them from there): few,
+// and only what most people with that answer use in the first weeks.
+export const GOAL_MODULES: Record<OnboardingGoal, FeatureModule[]> = {
+  personal: [],
+  team: ["meetings", "forms"],
+  projects: ["dashboards", "forms", "timetracking"],
+  study: ["notebooks", "pdf", "flashcards"],
+  other: [],
+};

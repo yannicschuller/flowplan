@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "„Verwandte Seiten“ zeigt nur noch, was wirklich passt: Häufige Wörter wie „mit“ oder „ganz“ verbinden keine Titel mehr, und eine Datenbank führt nicht mehr ihre eigenen Einträge auf",
+  "en": "“Related pages” shows only what really fits: common words such as “with” or “whole” no longer connect titles, and a database no longer lists its own records",
+  "fr": "« Pages associées » ne montre que ce qui correspond vraiment : les mots courants ne relient plus les titres, et une base de données n'affiche plus ses propres entrées",
+  "zh": "“相关页面”只显示真正相关的内容：常见词不再把标题关联在一起，数据库也不再列出自己的条目",
+  "issues": []
+}

@@ -23,7 +23,7 @@ test("react to a comment and to a paragraph", async ({ page }, info) => {
   await page.keyboard.type("Wir starten im Oktober");
   // No smiley at the end of the line any more.
   await expect(editor.locator(".block-reaction-add")).toHaveCount(0);
-  // Selecting text opens the text menu with reactions and formatting.
+  // Selecting text opens the text menu with formatting and reactions.
   const select = async () => {
     const text = editor.getByText("Wir starten im Oktober");
     // On the first word: the paragraph spans the line, and its middle – where
@@ -38,7 +38,9 @@ test("react to a comment and to a paragraph", async ({ page }, info) => {
   await select();
   const menu = page.getByRole("menu", { name: "Textmenü" });
   await expect(menu).toBeVisible();
-  await menu.getByRole("menuitemcheckbox", { name: "Mit 🎉 reagieren" }).click();
+  // Behind one icon at the end of the formats.
+  await menu.getByRole("button", { name: "Auf den Absatz reagieren" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Mit 🎉 reagieren" }).click();
   await expect(menu).toHaveCount(0);
   const pill = editor.locator(".block-reaction", { hasText: "🎉 1" });
   await expect(pill).toBeVisible();

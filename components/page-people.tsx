@@ -3,17 +3,22 @@
 // someone by e-mail – an existing account right away (as a guest of the
 // workspace if they are not a member), anyone else with an invitation.
 import { useEffect, useState } from "react";
+import { LinkSimple } from "@phosphor-icons/react";
 import type { Role } from "@/lib/types";
+import { copyToClipboard } from "./clipboard-fallback";
 import { useT } from "./i18n";
 import { Select } from "./select";
 import { Hint } from "./share-hint";
 import { ShareRequestForm, ShareRequests, type MyShareRequest, type ShareRequestEntry } from "./share-request";
+import { showToast } from "./toast";
 import { Avatar, api } from "./ui";
 
 export type Shares = {
   manage: boolean;
   people: { id: string; name: string; email: string; role: "editor" | "viewer"; guest: boolean }[];
-  pending: { email: string; role: "editor" | "viewer" }[];
+  // With the invitation's own link where the instance sends no e-mail and
+  // the person looking owns the workspace.
+  pending: { email: string; role: "editor" | "viewer"; inviteToken?: string }[];
   // Requests for someone (#528): all open ones for those who manage, the
   // own ones for someone who may ask.
   requests?: ShareRequestEntry[];
@@ -70,7 +75,7 @@ export function PagePeople({
   const command = async (body: Record<string, unknown>) => {
     setBusy(true);
     try {
-      const result = await api<Shares & { status?: "added" | "invited"; name?: string }>("/api/command", { workspaceId, pageId, ...body });
+      const result = await api<Shares & { status?: "added" | "invited"; name?: string; mailed?: boolean }>("/api/command", { workspaceId, pageId, ...body });
       setShares(result);
       onChanged();
       return result;
@@ -80,6 +85,11 @@ export function PagePeople({
     } finally {
       setBusy(false);
     }
+  };
+  const copyInvite = async (token: string) => {
+    const link = `${location.origin}/?invite=${token}`;
+    if (await copyToClipboard(link)) showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
+    else onError(link);
   };
   const roleLabel = (value: Role) =>
     value === "owner" ? t("Eigentümer", "Owner") : value === "editor" ? t("Bearbeiten", "Edit") : t("Ansehen", "View||role");
@@ -115,7 +125,11 @@ export function PagePeople({
             if (!result) return;
             setEmail("");
             setNote(
-              result.status === "invited"
+              result.status === "invited" && !result.mailed
+                ? result.pending.some((p) => p.inviteToken && p.email === value.toLowerCase())
+                  ? t(`${value} ist eingeladen. Diese Instanz verschickt keine E-Mails: Kopiere unten den Einladungslink und gib ihn der Person.`, `${value} is invited. This instance sends no e-mail: copy the invitation link below and give it to them.`)
+                  : t(`${value} ist eingeladen, bekommt aber keine E-Mail. Den Einladungslink findet ein Eigentümer des Arbeitsbereichs unter Einstellungen → Mitglieder.`, `${value} is invited but gets no e-mail. An owner of the workspace finds the invitation link under Settings → Members.`)
+                : result.status === "invited"
                 ? t(`${value} hat noch kein Konto und bekommt eine Einladung. Die Seite ist da, sobald sich die Person mit dieser Adresse anmeldet.`, `${value} has no account yet and gets an invitation. The page is there as soon as they sign in with this address.`)
                 : t(`${result.name} hat jetzt Zugriff.`, `${result.name} has access now.`),
             );
@@ -190,6 +204,17 @@ export function PagePeople({
               <strong>{p.email}</strong>
               <small>{t("Eingeladen, noch kein Konto", "Invited, no account yet")}</small>
             </span>
+            {p.inviteToken && (
+              <button
+                type="button"
+                className="button compact"
+                title={t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.")}
+                aria-label={t(`Einladungslink für ${p.email} kopieren`, `Copy the invitation link for ${p.email}`)}
+                onClick={() => void copyInvite(p.inviteToken!)}
+              >
+                <LinkSimple size={14} aria-hidden /> {t("Einladungslink kopieren", "Copy invitation link")}
+              </button>
+            )}
             {roleSelect(p.role, t(`Seitenrechte für ${p.email}`, `Page permissions for ${p.email}`), (value) => void command({ action: "page.shareUpdate", email: p.email, role: value }))}
           </li>
         ))}

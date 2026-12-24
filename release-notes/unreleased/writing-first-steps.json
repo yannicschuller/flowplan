@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Schreiben mit weniger Ablenkung: Das „/“-Menü beginnt mit den häufigsten Blöcken, das Menü über markiertem Text mit den Formatierungen. Neue Konten starten ohne die feste Formatierungsleiste; wer Flowplan schon nutzt, behält sie",
+  "en": "Writing with fewer distractions: the “/” menu starts with the common blocks, the menu over selected text with formatting. New accounts start without the fixed formatting toolbar; everyone already using Flowplan keeps it",
+  "fr": "Écrire avec moins de distractions : le menu « / » commence par les blocs courants, le menu sur le texte sélectionné par la mise en forme. Les nouveaux comptes démarrent sans la barre de mise en forme fixe ; les comptes existants la gardent",
+  "zh": "更专注地书写：“/”菜单以常用块开头，选中文本的菜单以格式开头。新账户默认不显示固定格式工具栏；现有账户保持不变",
+  "issues": []
+}

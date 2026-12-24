@@ -105,7 +105,7 @@ export function UiKitGallery() {
           <Line key={size} caption={`size="${size}"`}>
             <IconButton size={size} label={t("Einstellungen", "Settings")} icon={<Gear />} />
             <IconButton size={size} label={t("Mehr", "More")} icon={<DotsThree weight="bold" />} />
-            <IconButton size={size} label={t("Favoriten", "Favorites")} icon={<Star weight={starred ? "fill" : "regular"} />} pressed={starred} onClick={() => setStarred(!starred)} />
+            <IconButton size={size} label={t("Favoriten", "Favourites")} icon={<Star weight={starred ? "fill" : "regular"} />} pressed={starred} onClick={() => setStarred(!starred)} />
             <IconButton size={size} label={t("Bearbeiten", "Edit")} icon={<PencilSimple />} active />
             <IconButton size={size} label={t("Löschen", "Delete")} icon={<Trash />} disabled />
           </Line>
@@ -161,7 +161,7 @@ export function UiKitGallery() {
             <ListRow icon={<Tray />} title={t("Posteingang", "Inbox")} count={<CountBadge count={4} emphasis />} onClick={none} />
             <ListRow icon={<CheckSquare />} title={t("Aufgaben", "Tasks")} count={12} onClick={none} />
             <SectionHeader
-              label={t("Favoriten", "Favorites")}
+              label={t("Favoriten", "Favourites")}
               collapsed={favouritesFolded}
               onToggle={() => setFavouritesFolded(!favouritesFolded)}
               actions={<IconButton size="sm" label={t("Mehr", "More")} icon={<DotsThree weight="bold" />} />}

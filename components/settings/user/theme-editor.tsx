@@ -268,7 +268,7 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, busy, onC
           <label className="theme-editor-text">
             <span>{t("Formatierungsleiste", "Formatting toolbar")}</span>
             <Select value={s.formattingToolbar} onChange={(e) => setSwitch("formattingToolbar", e.target.value as ThemeSwitches["formattingToolbar"])}>
-              <option value="always">{t("Immer über dem Text", "Always above the text")}</option>
+              <option value="always">{t("Standard von Flowplan", "Flowplan’s default")}</option>
               <option value="on-demand">{t("Nur bei Bedarf (Auswahl, /)", "Only on demand (selection, /)")}</option>
             </Select>
           </label>

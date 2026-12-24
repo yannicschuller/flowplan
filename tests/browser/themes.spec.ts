@@ -126,8 +126,8 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
     await page.locator(".document-header").hover();
     await expect.poll(() => props.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
 
-    // The formatting toolbar: on demand (the theme's default for someone who never chose).
-    await expect(page.locator(".editor-toolbar")).toHaveCount(0);
+    // (Its toolbar on demand is for people who never chose; the demo account
+    // did, tests/browser/global-setup.ts. tests/toolbar-pref.test.ts has it.)
   }
 
   // The type scale: page title 40 px / 700 on wide windows.
@@ -186,6 +186,8 @@ test("the quiet page tree: a row's arrow in place of its icon only while pointed
   await command(page, { action: "theme.choose", workspaceId: boot.workspace.id, themeId: "clear" });
   const spaceId = (await command(page, { action: "space.create", workspaceId: boot.workspace.id, name: `Ruhig ${randomUUID().slice(0, 8)}` })).id as string;
   const create = async (title: string, parentId: string | null) => (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId, parentId, title, kind: "document" })).id as string;
+  // A section title to compare with (the section shows with a collection).
+  await command(page, { action: "collection.create", workspaceId: boot.workspace.id, name: `Ruhig ${randomUUID().slice(0, 8)}`, query: "ruhig" });
   const parent = await create("Oben", null);
   await create("Unten", parent);
   await page.goto("/#home");

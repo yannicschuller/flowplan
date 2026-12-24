@@ -13,7 +13,8 @@ import type { Identity } from "../lib/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-settings-level-"));
 process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.OIDC_ISSUER;
-const { SETTINGS_SECTIONS, findSection, searchSettings } = await import("../lib/settings-sections");
+const { SETTINGS_SECTIONS, findSection } = await import("../lib/settings-sections");
+const { searchSettings } = await import("../lib/settings-search");
 const {
   SETTINGS_LEVELS,
   anchorLevel,

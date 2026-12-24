@@ -232,7 +232,7 @@ test("a person's choice over the workspace's default over Flowplan's; owners, ad
   let boot = await bootstrap(editor, wid);
   assert.equal(boot.uiTheme?.id, "flowplan");
   assert.equal(boot.uiTheme?.source, "default");
-  assert.equal(boot.formattingToolbar, "show");
+  assert.equal(boot.formattingToolbar, "hide", "a new account's default");
 
   // The workspace's default (owners only).
   await status(() => command(editor, { action: "workspace.uiTheme", workspaceId: wid, themeId: "clear" }), 403);

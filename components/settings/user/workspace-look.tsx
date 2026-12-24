@@ -371,7 +371,7 @@ function FontUploads({ workspaceId, owner, fonts, theme, onLook }: { workspaceId
       title={t("Eigene Schriften", "Own fonts")}
       description={t(
         "Eine Hausschrift als WOFF2, WOFF, TTF oder OTF (bis 5 MB). Sie zählt zum Speicher des Arbeitsbereichs. Bitte nur Schriften hochladen, deren Lizenz die Nutzung im Web erlaubt.",
-        "A house font as WOFF2, WOFF, TTF or OTF (up to 5 MB). It counts toward the workspace's storage. Please only upload fonts whose licence allows use on the web.",
+        "A house font as WOFF2, WOFF, TTF or OTF (up to 5 MB). It counts towards the workspace's storage. Please only upload fonts whose licence allows use on the web.",
       )}
       actions={
         owner && (

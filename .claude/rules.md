@@ -66,6 +66,29 @@ The misses that came back in review and CI again and again:
   without a local build: `browser-spec.yml` (workflow_dispatch, CONTRIBUTING.md).
 - After a feature PR: look at its screenshot comment before it merges.
 
+## Interface rules
+
+Yannic's decision of 2026-12-24, after a walk through Flowplan with a new account. New interface
+follows them; existing interface is changed only where he picked it.
+
+- One word per thing in every place (record, page, property, view). Whatever goes to the trash says
+  "Move to trash".
+- The same object has the same menu in the same order everywhere, and opens the same way.
+- Only one floating menu is open at a time. After creating something, the caret is where one
+  writes next.
+- A first menu level or a toolbar holds at most about 8 entries; the rest is under "More". No
+  important action sits only at the end of a bar that scrolls sideways.
+- Delete is the last entry, red, and visible without scrolling. Red only for real loss, never for
+  hiding.
+- What was created is shown or confirmed; what was deleted offers undo. A menu entry names the
+  action, not a state. Placeholders are never saved as text.
+- One way back, at the top left; it closes the topmost sheet first, in the browser as well.
+- On phones, menus, pickers and choices are sheets from the bottom with a real title, and touch
+  targets are at least 44 px.
+- Never promise what the instance cannot do (e-mail, push).
+- English texts are British in the code; `npm run i18n` writes the American ones
+  (`lib/american-english.mjs`).
+
 ## CSS
 
 - New CSS uses the scale tokens (`--radius-*`, `--text-*`, colour tokens, `--control-*`,

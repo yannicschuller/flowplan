@@ -164,6 +164,10 @@ test("the install hint in the sidebar", async ({ page }, info) => {
   const hint = (step: string) => page.request.post("/api/command", { headers: { origin }, data: { action: "profile.installHint", installHint: step } });
   try {
     expect((await hint("show")).ok()).toBe(true);
+    // Not beside "Erste Schritte", which has an entry for the app.
+    const boot = await (await page.request.get("/api/bootstrap")).json();
+    if (boot.gettingStarted && !boot.gettingStarted.hidden)
+      await page.request.post("/api/command", { headers: { origin }, data: { action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: true } });
     await page.goto("/#home");
     const card = sidebar(page).getByRole("complementary", { name: "App installieren" });
     await expect(card).toBeVisible();

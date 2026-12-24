@@ -1,5 +1,5 @@
-// "Beispielbereich" (components/onboarding.tsx, step "Womit möchtest du
-// starten?"): a private space with a few example pages to try things on,
+// "Beispielbereich" (components/onboarding.tsx, step "Wofür nutzt du
+// Flowplan vor allem?"): a private space with a few example pages to try things on,
 // created with one click and removed with one click. sample_spaces keeps
 // which space it is and which pages it made, so removing it takes exactly
 // those: pages the person added to the space themself stay (with the
@@ -9,6 +9,7 @@ import { all, id, lockMembership, one, run } from "./db";
 import { HttpError } from "./auth";
 import { requireMember } from "./permissions";
 import { createPage } from "./seed";
+import { americanEnglish } from "./american-english.mjs";
 import { contentLocale, ct } from "./content-locale";
 import { applyStarterTemplate } from "./starter-templates";
 import { callout, table, task, tasks, toggle } from "./template-catalog";
@@ -39,8 +40,10 @@ export async function sampleSpaceOf(user: Pick<Identity, "id">, workspaceId: str
 }
 
 // The welcome page in the content language: German, or English for every
-// other language (as the template catalog, lib/template-catalogs.ts).
-const welcomeHtml = () =>
+// other language (as the template catalog, lib/template-catalogs.ts), in
+// American spelling for "English (US)".
+const welcomeHtml = () => (contentLocale() === "en-US" ? americanEnglish(welcomeText()) : welcomeText());
+const welcomeText = () =>
   contentLocale() === "de"
     ? `<h2>Hier darfst du alles ausprobieren</h2><p>Dieser Bereich ist nur für dich und gehört nicht zu deinen eigentlichen Inhalten. Ändere, verschiebe und lösche, was du willst – mit „Beispielbereich entfernen“ in der Checkliste „Erste Schritte“ oder in der Einführung verschwindet er wieder, samt allem, was hier angelegt wurde.</p>${callout("<p>Tippe <code>/</code> in eine leere Zeile, um einen Block einzufügen, und <code>@</code>, um eine Seite, ein Datum oder eine Person zu erwähnen.</p>")}<h2>Zum Üben</h2>${tasks(task("Diese Aufgabe abhaken"), task("Unter dieser Liste mit / eine Überschrift einfügen"), task("Die Seite „Projektplanung“ öffnen und eine Karte im Board verschieben"), task("Auf dem Whiteboard einen Notizzettel anlegen"))}${toggle("Was ist ein aufklappbarer Block?", "<p>Ein Block, dessen Inhalt erst beim Klick auf den Pfeil erscheint – praktisch für Details, FAQs und lange Notizen.</p>")}<h2>Was hier liegt</h2>${table([["Seite", "Was du daran ausprobieren kannst"], ["Projektplanung", "Datenbank mit Tabelle, Board und Zeitleiste, Eigenschaften und Filtern"], ["Team-Wiki", "Unterseiten, Inhaltsverzeichnis und Verlinkungen"], ["Ideen-Whiteboard", "Formen, Notizzettel, Verbindungen und Freihand"]])}`
     : `<h2>Try anything here</h2><p>This space is just for you and is not part of your real content. Change, move and delete whatever you like – “Remove sample space” in the “Getting started” checklist or in the introduction makes it go away again, with everything that was created here.</p>${callout("<p>Type <code>/</code> on an empty line to insert a block, and <code>@</code> to mention a page, a date or a person.</p>")}<h2>To practise</h2>${tasks(task("Tick off this task"), task("Insert a heading below this list with /"), task("Open the page “Project planning” and move a card on the board"), task("Add a sticky note on the whiteboard"))}${toggle("What is a toggle?", "<p>A block whose content only shows when you click the arrow – handy for details, FAQs and long notes.</p>")}<h2>What is in here</h2>${table([["Page", "What you can try on it"], ["Project planning", "A database with table, board and timeline, properties and filters"], ["Team wiki", "Sub-pages, table of contents and links"], ["Ideas whiteboard", "Shapes, sticky notes, connectors and freehand"]])}`;

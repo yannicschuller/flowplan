@@ -23,6 +23,7 @@ after(async () => {
 const { run, id, one } = await import("../lib/db");
 const { createWorkspace } = await import("../lib/seed");
 const { command, bootstrap } = await import("../lib/api");
+const { runDataSteps, TOOLBAR_DEFAULT_STEP } = await import("../lib/data-steps");
 const pref = { ...(await import("../lib/toolbar-pref")), ...(await import("../lib/toolbar-pref-client")) };
 const { currentTextBlock, sameKind, CLEARED_MARKS } = await import("../lib/text-menu-turn");
 const { documentSchema } = await import("../lib/document-schema");
@@ -36,7 +37,37 @@ async function account(name: string) {
 const rejects = async (fn: () => Promise<unknown>) =>
   await assert.rejects(fn, (e: unknown) => (e as { status?: number }).status === 400 || (e as Error).name === "ZodError");
 
-test("the toolbar shows by default; hidden only by the setting, and never on a touch phone's keyboard", () => {
+test("never chosen: the theme decides, else hidden for new accounts and shown for those from before", () => {
+  for (const own of ["show", "hide"] as const) for (const theme of [undefined, "always", "on-demand"] as const) assert.equal(pref.storedFormattingToolbar(own, theme), own);
+  for (const value of [null, undefined, "bogus"]) assert.equal(pref.storedFormattingToolbar(value), "hide", String(value));
+  assert.equal(pref.storedFormattingToolbar(pref.TOOLBAR_OF_BEFORE), "show");
+  for (const value of [null, pref.TOOLBAR_OF_BEFORE]) {
+    assert.equal(pref.storedFormattingToolbar(value, "always"), "show");
+    assert.equal(pref.storedFormattingToolbar(value, "on-demand"), "hide");
+  }
+});
+
+test("accounts from before the toolbar was hidden by default keep it", async () => {
+  const old = await account("toolbar-old"),
+    chose = await account("toolbar-chose");
+  const wid = await createWorkspace(old.id, "Vorher");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, chose.id, "editor");
+  await command(chose, { action: "profile.formattingToolbar", formattingToolbar: "hide" });
+  await run("DELETE FROM data_migrations WHERE name=?", TOOLBAR_DEFAULT_STEP);
+  await runDataSteps([TOOLBAR_DEFAULT_STEP]);
+  assert.equal((await bootstrap(old, wid)).formattingToolbar, "show");
+  assert.equal((await bootstrap(chose, wid)).formattingToolbar, "hide", "a choice stays");
+  // A theme that hid the toolbar for them still does.
+  await command(old, { action: "theme.choose", workspaceId: wid, themeId: "clear" });
+  assert.equal((await bootstrap(old, wid)).formattingToolbar, "hide");
+  // Accounts created afterwards; the step runs once.
+  const fresh = await account("toolbar-fresh");
+  await run("INSERT INTO members VALUES(?,?,?)", wid, fresh.id, "editor");
+  await runDataSteps([TOOLBAR_DEFAULT_STEP]);
+  assert.equal((await bootstrap(fresh, wid)).formattingToolbar, "hide");
+});
+
+test("without a value from the server the toolbar shows; hidden it still stays on a touch phone's keyboard", () => {
   assert.equal(pref.DEFAULT_FORMATTING_TOOLBAR, "show");
   assert.equal(pref.showsFormattingToolbar("show", false), true);
   assert.equal(pref.showsFormattingToolbar("hide", false), false);
@@ -63,18 +94,18 @@ test("each person saves the choice; it comes with the bootstrap and is validated
     ben = await account("toolbar-ben");
   const wid = await createWorkspace(anna.id, "Leiste");
   await run("INSERT INTO members VALUES(?,?,?)", wid, ben.id, "editor");
-  assert.equal((await bootstrap(anna, wid)).formattingToolbar, "show", "never chosen: the default");
+  assert.equal((await bootstrap(anna, wid)).formattingToolbar, "hide", "never chosen: hidden for a new account");
   assert.equal((await one<{ formatting_toolbar: string | null }>("SELECT formatting_toolbar FROM users WHERE id=?", anna.id))?.formatting_toolbar, null);
-  assert.deepEqual(await command(anna, { action: "profile.formattingToolbar", formattingToolbar: "hide" }), { formattingToolbar: "hide" });
-  assert.equal((await bootstrap(anna, wid)).formattingToolbar, "hide");
-  assert.equal((await bootstrap(ben, wid)).formattingToolbar, "show", "only for that person");
+  assert.deepEqual(await command(anna, { action: "profile.formattingToolbar", formattingToolbar: "show" }), { formattingToolbar: "show" });
+  assert.equal((await bootstrap(anna, wid)).formattingToolbar, "show");
+  assert.equal((await bootstrap(ben, wid)).formattingToolbar, "hide", "only for that person");
   for (const bad of ["hidden", "", null, true, 0, undefined, { value: "hide" }])
     await rejects(() => command(anna, { action: "profile.formattingToolbar", formattingToolbar: bad }));
-  assert.equal((await bootstrap(anna, wid)).formattingToolbar, "hide", "a rejected value changes nothing");
-  await command(anna, { action: "profile.formattingToolbar", formattingToolbar: "show" });
-  assert.equal((await bootstrap(anna, wid)).formattingToolbar, "show");
+  assert.equal((await bootstrap(anna, wid)).formattingToolbar, "show", "a rejected value changes nothing");
+  await command(anna, { action: "profile.formattingToolbar", formattingToolbar: "hide" });
+  assert.equal((await bootstrap(anna, wid)).formattingToolbar, "hide");
   await run("UPDATE users SET formatting_toolbar=? WHERE id=?", "bogus", ben.id);
-  assert.equal((await bootstrap(ben, wid)).formattingToolbar, "show", "a value written elsewhere reads as the default");
+  assert.equal((await bootstrap(ben, wid)).formattingToolbar, "hide", "a value written elsewhere reads as the default");
 });
 
 test("“Turn into” names the block the selection starts in", () => {

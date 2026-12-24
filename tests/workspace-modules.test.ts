@@ -114,7 +114,7 @@ test("workspace.modules: owners only, strict, with what needs a block, audited, 
   assert.deepEqual(boot.workspaceOff, ["flashcards", "views", "calendar"]);
   assert.equal(boot.workspaceOffBy, "Anna");
   // The person's own list stays theirs.
-  assert.deepEqual(boot.hidden, []);
+  assert.deepEqual(boot.hidden, boot.standard);
   // Another workspace: nothing off.
   assert.equal((await bootstrap(anna, other)).modules!.workspaceOff, undefined);
   const entries = await all<{ detail: string }>("SELECT detail FROM audit WHERE action='workspace.modulesOff' AND actor_id=?", anna.id);

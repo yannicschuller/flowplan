@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Datenbank in der Seite: „/“ legt eine Tabelle, ein Board oder einen Kalender direkt an der Schreibstelle an, mit dem Titel zuerst. Die Datenbank liegt als Unterseite dieser Seite",
+  "en": "Database in the page: “/” creates a table, board or calendar right where you write, title first. The database is a sub-page of this page",
+  "fr": "Base de données dans la page : « / » crée un tableau, un kanban ou un calendrier là où vous écrivez, en commençant par le titre. La base est une sous-page de cette page",
+  "zh": "页面中的数据库：输入“/”即可在书写位置直接创建表格、看板或日历，先填标题。数据库是此页面的子页面",
+  "issues": []
+}

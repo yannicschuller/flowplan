@@ -2,7 +2,7 @@
 import { useT } from "./i18n";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
-import { CaretLeft, CaretRight, ClockCounterClockwise } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import type { SlashCommand, SlashGroup, SlashSection } from "@/lib/slash-commands";
 import { placeAtCaret, visibleArea, type Area, type Placement } from "@/lib/caret-popover";
 import { followShift, sameSnapshot, scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
@@ -21,13 +21,13 @@ export type SlashItem = SlashCommand & {
 
 type T = (de: string, en: string) => string;
 export const slashGroupLabels = (t: T): Record<SlashGroup, string> => ({
-  recent: t("Zuletzt verwendet", "Recently used"),
+  common: t("Grundlagen", "Basics"),
   ai: t("KI", "AI"),
   text: t("Text", "Text"),
   lists: t("Listen", "Lists"),
   blocks: t("Blöcke", "Blocks"),
   media: t("Medien", "Media"),
-  math: t("Mathematik", "Math"),
+  math: t("Mathematik", "Maths"),
   database: t("Datenbank & Einbettungen", "Database & embeds"),
   extensions: t("Erweiterungen", "Extensions"),
   advanced: t("Weitere", "More"),
@@ -299,7 +299,6 @@ export function SlashMenu({
               <div key={section.group} role="group" aria-labelledby={parent ? undefined : headingId} className="slash-menu-group">
                 {!parent && (
                   <div id={headingId} className="slash-menu-heading" role="presentation">
-                    {section.group === "recent" && <ClockCounterClockwise size={12} aria-hidden />}
                     {groupLabel[section.group]}
                   </div>
                 )}

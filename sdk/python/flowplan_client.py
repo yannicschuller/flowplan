@@ -1565,7 +1565,7 @@ CommandProfileNextcloudEmbedsAutoResult = TypedDict("CommandProfileNextcloudEmbe
     "nextcloudEmbedsAuto": Required[bool],
 }, total=False)
 
-# Show or hide the fixed formatting toolbar of pages and records. For the caller, on all devices: show (the default) or hide. Hidden, the text menu over a selection offers the whole formatting set; on a phone the formatting row on the keyboard stays.
+# Show or hide the fixed formatting toolbar of pages and records. For the caller, on all devices: show or hide (the default for accounts created since 0.17.0; accounts from before keep it shown). Hidden, the text menu over a selection offers the whole formatting set; on a phone the formatting row on the keyboard stays.
 CommandProfileFormattingToolbar = TypedDict("CommandProfileFormattingToolbar", {
     "action": Required[Literal["profile.formattingToolbar"]],
     "formattingToolbar": Required[Literal["show", "hide"]],
@@ -5933,7 +5933,7 @@ class FlowplanClient:
         return self._json("GET", "/api/pages/" + _p(page_id) + "/preview", query=dict(query) if query else None, headers=headers)
 
     def page_shares(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Who has access to exactly this page — `requests`: open requests for someone (`share.request`), grouped by address – for those who may add people; `mayRequest` and `mine`: whether you may ask, and your own open requests. (GET /api/pages/{pageId}/shares)"""
+        """Who has access to exactly this page — `requests`: open requests for someone (`share.request`), grouped by address – for those who may add people; `mayRequest` and `mine`: whether you may ask, and your own open requests. `pending`: invited addresses without an account; with `inviteToken` (the invitation link is `/?invite=<token>`) for owners of the workspace while the instance sends no e-mail. (GET /api/pages/{pageId}/shares)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/shares", headers=headers)
 
     def unlinked_mentions(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

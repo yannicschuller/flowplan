@@ -37,7 +37,8 @@ theme brings its own colours and typefaces instead. A person's typeface
 (#512), text size (#857) and corners (#1374, "Ecken" other than medium) stay
 on top of every theme. A theme's `formattingToolbar` switch is the default
 for people who never chose the toolbar themselves (`users.formatting_toolbar`
-NULL); their own choice wins.
+NULL or `theme`); their own choice wins. Without the switch, accounts from before
+0.17.0 (`theme`) see the toolbar and newer ones (NULL) do not.
 
 | Table / column | Content |
 | --- | --- |

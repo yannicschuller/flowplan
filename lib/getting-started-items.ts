@@ -3,8 +3,8 @@
 // person sees and in which order. Client-safe: plain data and one pure
 // function, so the server and the tests agree on the list.
 
-// What the person said they use Flowplan for (step "Womit möchtest du
-// starten?", lib/onboarding-goals.ts) and where they come from (step
+// What the person said they use Flowplan for (step "Wofür nutzt
+// du Flowplan vor allem?", lib/onboarding-goals.ts) and where they come from (step
 // "Woher kommst du?", lib/migration-sources.ts).
 export const ONBOARDING_GOALS = ["personal", "team", "projects", "study", "other"] as const;
 export type OnboardingGoal = (typeof ONBOARDING_GOALS)[number];

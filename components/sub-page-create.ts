@@ -6,8 +6,11 @@
 // shell (published pages …) there is none and the entry is not offered.
 export type SubPageCreator = {
   // The new page below `hostId` (and its record `rowId`), or null when it
-  // could not be made (the shell told why).
-  create: (hostId: string, rowId: string | null) => Promise<{ id: string; title: string } | null>;
+  // could not be made (the shell told why). A database starts like one from
+  // "Neue Seite" and needs the connection.
+  create: (hostId: string, rowId: string | null, kind?: "document" | "database") => Promise<{ id: string; title: string } | null>;
+  // Names a page made here (encrypted titles too).
+  rename: (id: string, title: string) => Promise<void>;
   // Opens it where `origin` (the editor) is, its title ready for typing.
   open: (id: string, origin: Element | null) => void;
 };
