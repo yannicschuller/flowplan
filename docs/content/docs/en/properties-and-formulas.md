@@ -150,7 +150,7 @@ When [AI](/ai) is switched on, a property can take its value from an instruction
 
 ## Formulas
 
-Choose the type **Formula** in the property dialog. The editor offers 58 functions with search, categories, signatures and examples, suggestions while you type and a live preview on a record.
+Choose the type **Formula** in the property dialog. The editor offers 58 functions with search and examples, suggestions while you type and a live preview on a record.
 
 ```
 round(prop("Effort") * prop("Hourly rate"), 2)
@@ -164,13 +164,14 @@ if(prop("Done"), "✓", concat(format(dateBetween(prop("Due"), today(), "days"))
 - Syntax errors show their position and prevent saving.
 - Numeric results are available in filters, sorting, charts and column calculations.
 - Date functions calculate in UTC unless a zone is given; `now()` and `today()` update every minute.
-- If a date is empty, date functions return an empty result instead of `#ERROR`. In comparisons an empty value counts as 0 – so `dateBetween(prop("Due"), today()) < 3` also matches records without a date; guard it with `!empty(prop("Due")) && dateBetween(prop("Due"), today()) < 3`.
-- Formulas read **Created at** and **Edited at** as an instant in UTC (such as `2026-11-05T17:39:02Z`), so every date function works with them, e.g. `formatDate(prop("Created at"), "MM/DD", "America/New_York")`.
-- Formulas do not run JavaScript; length, nesting and result size are limited.
+- If a date is empty, date functions return an empty result instead of `#ERROR`. In comparisons of numbers it counts as 0: `dateBetween(prop("Due"), today()) < 3` also matches records without a date unless `!empty(prop("Due")) &&` stands before it.
+- Dates compare directly, and `and`, `or`, `not` also work as words: `prop("Due") < today() and not prop("Done")`. Days start at midnight UTC; an empty date never matches. {since=0.17.0}
+- Formulas read **Created at** and **Edited at** as an instant in UTC (such as `2026-11-05T17:39:02Z`), e.g. `formatDate(prop("Created at"), "MM/DD", "America/New_York")`.
+- Formulas do not run JavaScript; length and result are limited.
 
-For a formula returning an address, choose the **Format** **Link**: like a URL property, it opens in a new tab, on cards and in Markdown exports too – e.g. `concat("https://shop.example/invoices/", prop("First name"), ".pdf")`. {since=0.14.1}
+For a formula returning an address, such as `concat("https://shop.example/", prop("First name"), ".pdf")`, choose the **Format** **Link**: a click opens it in a new tab, on cards too. {since=0.14.1}
 
-**As icon** (property dialog) shows URL properties and Link formulas as a small icon by file extension – PDF, image, Office, archive, audio, video or link – the address in its tooltip; exports and the API keep it. {since=0.14.2}
+**As icon** (property dialog) shows URL properties and Link formulas as a small icon by file extension, the address in its tooltip; exports and the API keep it. {since=0.14.2}
 
 ### Function groups
 

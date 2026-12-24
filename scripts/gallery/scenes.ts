@@ -739,6 +739,13 @@ async function openView(page: Page, name: string) {
 }
 
 // The phone drawer (the sidebar).
+// The menu of a space made for the scene. It stands last in the tree: in the
+// middle of the screen its menu opens beside the pointer, not under it.
+async function openSpaceMenu(page: Page, name: string) {
+  const manage = button(page, `Manage space ${name}`).first();
+  await manage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await manage.click();
+}
 async function openDrawer(page: Page) {
   await page.locator(".mobile-tab-bar, .topbar").getByRole("button", { name: "Open navigation", exact: true }).first().click();
   await page.locator(".nav-open .sidebar").waitFor();
@@ -3231,6 +3238,34 @@ const pages: Scene[] = [
     },
   },
   { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["components/tag-view.tsx"] },
+  {
+    // Everyday words find a setting that calls itself something else.
+    id: "settings-search",
+    group: "Pages",
+    title: "Settings search: “dark mode”",
+    path: "#settings",
+    covers: ["components/settings/start.tsx", "lib/settings-sections.ts"],
+    steps: async (page) => {
+      await page.getByLabel("Search settings").first().fill("dark mode");
+      await page.getByRole("region", { name: "Search results" }).waitFor();
+    },
+  },
+  {
+    // Below a page: what shares a telling word, nothing for "the" and "with".
+    id: "related-pages",
+    group: "Pages",
+    title: "Related pages by title",
+    covers: ["components/related-pages.tsx", "lib/related-pages.ts", "lib/title-words.ts"],
+    steps: async (page, ctx) => {
+      await ctx.fixture({ title: "Lisbon: hotels and restaurants" });
+      await ctx.fixture({ title: "Clean the whole house with the kids" });
+      const trip = await ctx.fixture({ title: "Trip to Lisbon with the whole family", html: "<p>Eight days in May, by train and with the children.</p>" });
+      await ctx.open(`#page=${trip}`);
+      const list = page.locator(".related-pages");
+      await list.getByText("Lisbon: hotels and restaurants").first().waitFor();
+      await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    },
+  },
   { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/user/tiles.ts", "components/settings.tsx", "components/settings/registry.tsx", "components/settings/user-context.tsx", "components/settings/admin-context.tsx"] },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
@@ -7060,10 +7095,41 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // Only a filter hides the hit: one click drops it; and a page of the name.
+    id: "search-nothing-found",
+    group: "Dialogs",
+    title: "Quick search: nothing found with a filter, create a page",
+    covers: ["components/command-palette.tsx", "app/command-palette.css"],
+    path: "#home",
+    steps: async (page) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      const search = dialog(page, "Quick search");
+      await search.getByRole("radio", { name: "Whiteboards" }).click();
+      await page.getByLabel("Search or command").fill("Project brief");
+      await search.getByText("without the filter").waitFor();
+      await search.getByText("Create page “Project brief”").waitFor();
+    },
+  },
+  {
+    // Phones: space, order, tag and "Save as collection" behind one icon.
+    id: "search-options",
+    group: "Dialogs",
+    title: "Quick search: search options (phone)",
+    covers: ["components/command-palette.tsx", "app/command-palette.css"],
+    devices: ["phone"],
+    path: "#home",
+    steps: async (page) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill("Pro");
+      await page.getByRole("button", { name: "Search options" }).click();
+      await waitDialog(page, "Search options");
+    },
+  },
+  {
     id: "command-palette",
     group: "Dialogs",
     title: "Command palette (>)",
-    covers: ["components/command-palette.tsx"],
+    covers: ["components/command-palette.tsx", "app/command-palette.css"],
     path: "#home",
     steps: async (page) => {
       await page.keyboard.press("ControlOrMeta+k");
@@ -7649,7 +7715,7 @@ const dialogScenes: Scene[] = [
       await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await button(page, `Manage space ${name}`).click();
+      await openSpaceMenu(page, name);
       await page.getByRole("menuitem", { name: "Edit space …" }).click();
       await waitDialog(page, "Manage space");
       await page.getByText("Git export", { exact: true }).click();
@@ -7726,7 +7792,7 @@ const dialogScenes: Scene[] = [
       await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name: "Safety", parentId: spaceId });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await button(page, `Manage space ${name}`).click();
+      await openSpaceMenu(page, name);
       await page.getByRole("menuitem", { name: "Export as Markdown …" }).click();
       await page.getByRole("dialog").last().waitFor();
     },

@@ -34,12 +34,17 @@ export type Text = { de: string; en: string };
 // result scrolls to (#settings/account/passkeys); without it the section
 // opens at the top.
 //
+// `keywords` name what the setting is about; `words` are the everyday words
+// people type for it ("dark mode", "hotkeys", "API key") where title and
+// keywords do not have them. A new setting gets them when its title is not
+// what one would look for (tests/settings-search.test.ts).
+//
 // Inside the desktop app only (flowplan#1191, lib/desktop-settings.ts):
 // `desktopOnly` entries are found only there (their anchor exists only
 // there), and `desktop` entries are settings of the app itself – the
 // result opens the app's own settings window at that section instead of a
 // section here.
-export type SettingsEntry = { title: Text; keywords?: Text; anchor?: string; level?: SettingsLevel; desktopOnly?: boolean; desktop?: DesktopSettingsSection };
+export type SettingsEntry = { title: Text; keywords?: Text; words?: Text; anchor?: string; level?: SettingsLevel; desktopOnly?: boolean; desktop?: DesktopSettingsSection };
 
 export type SectionMeta = {
   id: string;
@@ -50,6 +55,7 @@ export type SectionMeta = {
   title: Text;
   description: Text;
   keywords: Text;
+  words?: Text;
   entries?: SettingsEntry[];
   // The level of the section and, by default, of its entries (#294).
   level?: SettingsLevel;
@@ -112,13 +118,13 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Profil, Anmeldung, angemeldete Geräte und Verschlüsselung.", en: "Profile, sign-in, signed-in devices and encryption." },
     keywords: { de: "profil name anzeigename passwort passkey zwei-faktor 2fa authenticator sitzungen geräte abmelden verschlüsselung e2ee konto löschen", en: "profile name display name password passkey two-factor 2fa authenticator sessions devices sign out encryption e2ee delete account" },
     entries: [
-      { title: { de: "Anzeigename", en: "Display name" }, keywords: { de: "profil name", en: "profile name" }, anchor: "profile" },
-      { title: { de: "E-Mail-Adresse ändern", en: "Change e-mail address" }, keywords: { de: "email mail adresse ändern", en: "email mail address change" }, anchor: "email" },
+      { title: { de: "Anzeigename", en: "Display name" }, words: { de: "profilbild avatar foto benutzername namen ändern", en: "profile picture avatar photo username change name" }, keywords: { de: "profil name", en: "profile name" }, anchor: "profile" },
+      { title: { de: "E-Mail-Adresse ändern", en: "Change e-mail address" }, words: { de: "mailadresse e-mail wechseln", en: "new email switch email" }, keywords: { de: "email mail adresse ändern", en: "email mail address change" }, anchor: "email" },
       { title: { de: "Anmeldemethoden", en: "Sign-in methods" }, keywords: { de: "sso oidc verbinden trennen single sign-on passwort entfernen", en: "sso oidc connect disconnect link single sign-on remove password" }, anchor: "sign-in-methods", level: "normal" },
-      { title: { de: "Passwort ändern", en: "Change password" }, anchor: "password" },
-      { title: { de: "Passkeys", en: "Passkeys" }, anchor: "passkeys" },
-      { title: { de: "Zwei-Faktor-Anmeldung", en: "Two-factor sign-in" }, keywords: { de: "2fa authenticator code wiederherstellungscodes", en: "2fa authenticator code recovery codes" }, anchor: "two-factor" },
-      { title: { de: "Angemeldete Geräte", en: "Signed-in devices" }, keywords: { de: "sitzungen abmelden", en: "sessions sign out" }, anchor: "sessions" },
+      { title: { de: "Passwort ändern", en: "Change password" }, words: { de: "kennwort neues passwort passwort vergessen zurücksetzen login", en: "new password reset password forgot password login" }, anchor: "password" },
+      { title: { de: "Passkeys", en: "Passkeys" }, words: { de: "fingerabdruck face id touch id ohne passwort anmelden sicherheitsschlüssel", en: "fingerprint face id touch id sign in without a password security key" }, anchor: "passkeys" },
+      { title: { de: "Zwei-Faktor-Anmeldung", en: "Two-factor sign-in" }, words: { de: "zwei faktor authentifizierung 2 faktor mfa zweiter faktor einmalcode google authenticator", en: "two-factor authentication 2 factor mfa two-step verification second factor one-time code google authenticator" }, keywords: { de: "2fa authenticator code wiederherstellungscodes", en: "2fa authenticator code recovery codes" }, anchor: "two-factor" },
+      { title: { de: "Angemeldete Geräte", en: "Signed-in devices" }, words: { de: "überall abmelden andere geräte logins", en: "log out everywhere other devices logins" }, keywords: { de: "sitzungen abmelden", en: "sessions sign out" }, anchor: "sessions" },
       { title: { de: "Abmelden", en: "Sign out" }, keywords: { de: "abmelden ausloggen logout dieses gerät", en: "sign out log out logout this device" }, anchor: "sign-out" },
       { title: { de: "Ende-zu-Ende-Verschlüsselung", en: "End-to-end encryption" }, keywords: { de: "e2ee schlüssel passphrase wiederherstellungsschlüssel", en: "e2ee key passphrase recovery key" }, anchor: "encryption", level: "expert" },
       {
@@ -136,7 +142,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         anchor: "deadman",
         level: "normal",
       },
-      { title: { de: "Konto löschen", en: "Delete account" }, anchor: "delete-account" },
+      { title: { de: "Konto löschen", en: "Delete account" }, words: { de: "account löschen konto schließen kündigen profil löschen", en: "close account remove account cancel delete profile" }, anchor: "delete-account" },
     ],
   },
   {
@@ -157,7 +163,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     entries: [
       { title: { de: "Was du geteilt hast", en: "What you shared" }, keywords: { de: "geteilte seiten datenbanken übersicht", en: "shared pages databases overview" }, anchor: "shares" },
       { title: { de: "Veröffentlichte Seiten", en: "Published pages" }, keywords: { de: "öffentlich web domain veröffentlichung beenden", en: "public web domain stop publishing" }, anchor: "shares" },
-      { title: { de: "Freigabelinks", en: "Share links" }, keywords: { de: "link recht passwort ablauf löschen", en: "link right password expiry delete" }, anchor: "shares" },
+      { title: { de: "Freigabelinks", en: "Share links" }, words: { de: "link teilen link zurückziehen", en: "share a link stop sharing" }, keywords: { de: "link recht passwort ablauf löschen", en: "link right password expiry delete" }, anchor: "shares" },
       { title: { de: "Personen, Gruppen und Einladungen", en: "People, groups and invitations" }, keywords: { de: "gäste zugriff entziehen einladung zurückziehen", en: "guests remove access withdraw invitation" }, anchor: "shares" },
       { title: { de: "Öffentliche Formulare", en: "Public forms" }, keywords: { de: "formular schließen", en: "form close" }, anchor: "shares" },
     ],
@@ -192,13 +198,14 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Sprache, Hell oder Dunkel, Zeilennummern im Code, Tastenkürzel und die Einführung.", en: "Language, light or dark, line numbers in code, keyboard shortcuts and the introduction." },
     keywords: { de: "sprache deutsch englisch französisch design hell dunkel theme editor griffe blockgriffe code zeilennummern tastenkürzel shortcuts einführung tour", en: "language german english french theme light dark appearance editor handles block handles code line numbers keyboard shortcuts introduction tour" },
     entries: [
-      { title: { de: "Sprache", en: "Language" }, anchor: "ui-language" },
+      { title: { de: "Sprache", en: "Language" }, words: { de: "sprache ändern umstellen übersetzung deutsch englisch", en: "change language translation english german" }, anchor: "ui-language" },
       {
         title: { de: "Uhrzeit", en: "Time format" },
+        words: { de: "24h 12h zeitanzeige", en: "24h 12h clock format" },
         keywords: { de: "uhrzeit 24 stunden 12 stunden am pm zeitformat uhr", en: "time clock 24-hour 12-hour am pm time format hours" },
         anchor: "clock",
       },
-      { title: { de: "Design", en: "Theme" }, keywords: { de: "hell dunkel erscheinungsbild wie das gerät automatisch", en: "light dark appearance follow device automatic" }, anchor: "color-theme" },
+      { title: { de: "Design", en: "Theme" }, words: { de: "dunkelmodus dark mode darkmode nachtmodus dunkles design hellmodus light mode helles design schwarz weiß", en: "dark mode night mode dark theme light mode light theme black white" }, keywords: { de: "hell dunkel erscheinungsbild wie das gerät automatisch", en: "light dark appearance follow device automatic" }, anchor: "color-theme" },
       {
         title: { de: "Whiteboard-Fläche", en: "Whiteboard canvas" },
         keywords: { de: "whiteboard board fläche hintergrund dunkel hell dunkelmodus farbschema wie das gerät immer hell immer dunkel", en: "whiteboard board canvas background dark light dark mode colour scheme color follow device always light always dark" },
@@ -207,6 +214,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       },
       {
         title: { de: "Themes", en: "Themes" },
+        words: { de: "farbe farbschema hintergrundfarbe", en: "colour scheme color scheme background colour" },
         keywords: {
           de: "theme themes design aussehen farben schriften seitenleiste anpassen eigenes theme marketplace importieren exportieren klar lagune atelier notion",
           en: "theme themes design look colours colors typefaces sidebar customise customize own theme marketplace import export clear lagoon atelier notion",
@@ -226,6 +234,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       },
       {
         title: { de: "Beim Öffnen auf dem Handy", en: "When opening on a phone" },
+        words: { de: "startseite ändern homepage hauptseite", en: "start page home page main page" },
         keywords: { de: "start startbildschirm startseite schnellerfassung erfassen handy telefon öffnen app", en: "start start screen home quick capture capture phone open app" },
         anchor: "start-screen",
         level: "normal",
@@ -246,12 +255,14 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Schriftart", en: "Font" }, keywords: { de: "schrift schriftart typografie lesbarkeit systemschrift serifen", en: "font typeface typography readability system font serif" }, anchor: "font", level: "normal" },
       {
         title: { de: "Textgröße", en: "Text size" },
+        words: { de: "schrift größer schrift vergrößern text größer kleine schrift", en: "bigger text larger text bigger font small text" },
         keywords: { de: "textgröße schriftgröße größer kleiner lesbarkeit lesen sehen zoom groß klein", en: "text size font size larger smaller bigger readability reading zoom large small" },
         anchor: "text-size",
         level: "beginner",
       },
       {
         title: { de: "Symbole unten in der Seitenleiste", en: "Symbols at the bottom of the sidebar" },
+        words: { de: "seitenleiste anpassen navigation menü", en: "customise sidebar customize sidebar navigation menu" },
         keywords: {
           de: "seitenleiste leiste symbole icons werkzeuge ausblenden einblenden vorlagen medien lernen tags graph papierkorb einstellungen tastenkürzel aufgeräumt",
           en: "sidebar toolbar symbols icons tools hide show templates media study tags graph trash settings keyboard shortcuts tidy",
@@ -370,8 +381,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Zeilennummern standardmäßig anzeigen", en: "Show line numbers by default" }, keywords: { de: "code codeblock editor", en: "code block editor" }, anchor: "line-numbers", level: "normal" },
       { title: { de: "draw.io-Design", en: "draw.io theme" }, keywords: { de: "drawio diagramm hell dunkel", en: "drawio diagram light dark" }, anchor: "drawio-theme", level: "normal" },
       { title: { de: "draw.io-Oberfläche", en: "draw.io interface" }, keywords: { de: "drawio diagramm kennedy minimal sketch skizze", en: "drawio diagram kennedy minimal sketch" }, anchor: "drawio-ui", level: "expert" },
-      { title: { de: "Tastenkürzel", en: "Keyboard shortcuts" }, anchor: "keyboard-shortcuts", level: "normal" },
-      { title: { de: "Einführung ansehen", en: "Show introduction" }, anchor: "introduction" },
+      { title: { de: "Tastenkürzel", en: "Keyboard shortcuts" }, words: { de: "shortcuts hotkeys tastenkombination tastaturkürzel tasten belegen", en: "shortcuts hotkeys key combination key bindings keys" }, anchor: "keyboard-shortcuts", level: "normal" },
+      { title: { de: "Einführung ansehen", en: "Show introduction" }, words: { de: "anleitung hilfe tutorial erste schritte tour", en: "guide help tutorial getting started tour" }, anchor: "introduction" },
       {
         title: { de: "Neuigkeiten nach Updates", en: "What’s new after updates" },
         keywords: { de: "neu update version änderungen versionshinweise breaking changes stumm aus", en: "new update version changes release notes changelog breaking changes mute off" },
@@ -389,12 +400,13 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "BellSimple",
     title: { de: "Benachrichtigungen", en: "Notifications" },
     description: { de: "Was dich im Posteingang, per Push, per E-Mail und in Chat-Apps erreicht.", en: "What reaches you in the inbox, as push, by e-mail and in chat apps." },
+    words: { de: "mitteilungen meldungen erinnerungen", en: "alerts messages reminders" },
     keywords: {
       de: "posteingang push e-mail erwähnungen kommentare wöchentliche zusammenfassung digest chat-apps messenger telegram gotify ntfy matrix",
       en: "inbox push email mentions comments weekly digest chat apps messenger telegram gotify ntfy matrix",
     },
     entries: [
-      { title: { de: "Benachrichtigungsarten", en: "Notification kinds" }, keywords: { de: "posteingang push e-mail erwähnungen kommentare", en: "inbox push email mentions comments" }, anchor: "kinds" },
+      { title: { de: "Benachrichtigungsarten", en: "Notification kinds" }, words: { de: "mitteilungen ausschalten stummschalten e-mails abbestellen", en: "turn off notifications mute unsubscribe from e-mails" }, keywords: { de: "posteingang push e-mail erwähnungen kommentare", en: "inbox push email mentions comments" }, anchor: "kinds" },
       {
         title: { de: "Ton bei neuen Benachrichtigungen", en: "Sound for new notifications" },
         keywords: { de: "ton klang sound signalton geräusch hinweiston audio lautlos stumm sanft klar glocke anhören", en: "sound tone chime audio beep silent mute soft clear bell preview listen" },
@@ -411,8 +423,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         anchor: "messengers",
         level: "normal",
       },
-      { title: { de: "Wöchentliche Zusammenfassung", en: "Weekly digest" }, anchor: "weekly-digest" },
-      { title: { de: "Push-Benachrichtigungen", en: "Push notifications" }, keywords: { de: "desktop-app mitteilungen", en: "desktop app notifications" }, anchor: "push" },
+      { title: { de: "Wöchentliche Zusammenfassung", en: "Weekly digest" }, words: { de: "wochenbericht newsletter überblick", en: "weekly summary newsletter overview" }, anchor: "weekly-digest" },
+      { title: { de: "Push-Benachrichtigungen", en: "Push notifications" }, words: { de: "handy mitteilungen auf dem handy", en: "phone alerts mobile notifications" }, keywords: { de: "desktop-app mitteilungen", en: "desktop app notifications" }, anchor: "push" },
       { title: { de: "Testbenachrichtigung", en: "Test notification" }, keywords: { de: "test push relay app gerät zustellung", en: "test push relay app device delivery" }, anchor: "push-test", level: "normal" },
     ],
   },
@@ -424,6 +436,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "Sparkle",
     title: { de: "KI", en: "AI" },
     description: { de: "Deine KI-Funktionen, ein eigener Anbieter und worauf die KI zugreifen darf.", en: "Your AI features, an own provider and what the AI may access." },
+    words: { de: "chatbot assistent chatgpt claude gemini", en: "chatbot assistant chatgpt claude gemini" },
     keywords: { de: "ki künstliche intelligenz anbieter ollama openai schlüssel zugriff", en: "ai artificial intelligence provider ollama openai key access" },
     entries: [
       {
@@ -443,8 +456,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Inhalte auf diesem Gerät für die Nutzung ohne Verbindung, Apps und deine Displays.", en: "Content on this device for use without a connection, apps and your displays." },
     keywords: { de: "offline synchronisierung gerät kopie cache", en: "offline sync device copy cache" },
     entries: [
-      { title: { de: "Offline-Nutzung", en: "Offline use" }, anchor: "offline", level: "normal" },
-      { title: { de: "Apps für Computer, Android, iPhone und iPad", en: "Apps for computers, Android, iPhone and iPad" }, keywords: { de: "app herunterladen app store apk android iphone ipad desktop windows macos linux", en: "app download app store apk android iphone ipad desktop windows macos linux" }, anchor: "apps" },
+      { title: { de: "Offline-Nutzung", en: "Offline use" }, words: { de: "ohne internet flugmodus unterwegs synchronisieren", en: "without internet aeroplane mode airplane mode on the go sync" }, anchor: "offline", level: "normal" },
+      { title: { de: "Apps für Computer, Android, iPhone und iPad", en: "Apps for computers, Android, iPhone and iPad" }, words: { de: "app installieren app laden handy-app play store", en: "install the app get the app mobile app play store" }, keywords: { de: "app herunterladen app store apk android iphone ipad desktop windows macos linux", en: "app download app store apk android iphone ipad desktop windows macos linux" }, anchor: "apps" },
       { title: { de: "Hinweis „App installieren“", en: "“Install the app” hint" }, keywords: { de: "app installieren hinweis seitenleiste ausblenden nicht mehr zeigen", en: "install app hint sidebar hide do not show again" }, anchor: "install-hint" },
       // Displays of one's own (#1516, components/settings/user/displays.tsx);
       // left out by settingsWithoutDisplays when there are none to have.
@@ -516,8 +529,8 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Persönliche API-Tokens und KI-Assistenten über MCP.", en: "Personal API tokens and AI assistants over MCP." },
     keywords: { de: "api token schlüssel mcp claude chatgpt cursor n8n home assistant browser-erweiterung", en: "api token key mcp claude chatgpt cursor n8n home assistant browser extension" },
     entries: [
-      { title: { de: "Persönliche API-Tokens", en: "Personal API tokens" }, anchor: "tokens" },
-      { title: { de: "KI-Assistenten (MCP)", en: "AI assistants (MCP)" }, anchor: "mcp" },
+      { title: { de: "Persönliche API-Tokens", en: "Personal API tokens" }, words: { de: "api key api-schlüssel apikey zugriffsschlüssel entwickler", en: "api key apikey access key developer" }, anchor: "tokens" },
+      { title: { de: "KI-Assistenten (MCP)", en: "AI assistants (MCP)" }, words: { de: "chatgpt verbinden claude verbinden assistent", en: "connect chatgpt connect claude assistant" }, anchor: "mcp" },
     ],
   },
   {
@@ -529,7 +542,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     title: { de: "Webhooks", en: "Webhooks" },
     description: { de: "Ereignisse des Arbeitsbereichs an n8n, Slack, Matrix, Teams oder Discord.", en: "The workspace's events to n8n, Slack, Matrix, Teams or Discord." },
     keywords: { de: "webhook n8n home assistant slack matrix teams discord automationen ereignisse chat", en: "webhook n8n home assistant slack matrix teams discord automations events chat" },
-    entries: [{ title: { de: "Webhook erstellen", en: "Create webhook" }, anchor: "new" }],
+    entries: [{ title: { de: "Webhook erstellen", en: "Create webhook" }, words: { de: "automatisieren integration", en: "automate integration" }, anchor: "new" }],
   },
   {
     id: "connections",
@@ -541,7 +554,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Google- und Microsoft-Kalender, Apple Kalender, Issues aus GitHub, GitLab und Forgejo/Gitea.", en: "Google and Microsoft calendars, Apple Calendar, GitHub, GitLab and Forgejo/Gitea issues." },
     keywords: { de: "kalender google outlook microsoft github gitlab forgejo gitea codeberg issues synchronisierung", en: "calendar google outlook microsoft github gitlab forgejo gitea codeberg issues sync" },
     entries: [
-      { title: { de: "Kalender verbinden", en: "Connect calendar" }, anchor: "calendar" },
+      { title: { de: "Kalender verbinden", en: "Connect calendar" }, words: { de: "google kalender apple kalender outlook ical termine abgleichen abonnieren", en: "google calendar apple calendar outlook ical sync events subscribe" }, anchor: "calendar" },
       { title: { de: "Kalender auf iPhone, iPad und Mac", en: "Calendars on iPhone, iPad and Mac" }, keywords: { de: "caldav apple kalender profil konfigurationsprofil mobileconfig", en: "caldav apple calendar profile configuration profile mobileconfig" }, anchor: "caldav-profile" },
       { title: { de: "Gerätekalender", en: "Device calendars" }, keywords: { de: "iphone ipad android mac gerät kalender app übernehmen", en: "iphone ipad android mac device calendar app import" }, anchor: "device-calendars" },
       { title: { de: "GitHub, GitLab oder Forgejo verbinden", en: "Connect GitHub, GitLab or Forgejo" }, keywords: { de: "forgejo gitea codeberg", en: "forgejo gitea codeberg" }, anchor: "issues" },
@@ -593,7 +606,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       en: "features modules building blocks hide show clean tidy flashcards whiteboards notebooks pdf annotation journal dashboards workflows draw.io ai views board calendar sync time tracking publishing public links marketplace plugins forms meetings comments",
     },
     entries: [
-      { title: { de: "Funktionen", en: "Features" }, anchor: "modules" },
+      { title: { de: "Funktionen", en: "Features" }, words: { de: "funktionen einschalten ausschalten mehr funktionen aktivieren deaktivieren", en: "turn features on turn features off more features enable disable" }, anchor: "modules" },
       // The feature assistant again (#838, components/feature-assistant.tsx).
       {
         title: { de: "Funktionsassistent", en: "Feature assistant" },
@@ -616,7 +629,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       en: "workspace name icon emoji image library handbook inbound email webhook imap leave delete danger zone",
     },
     entries: [
-      { title: { de: "Name & Symbol des Arbeitsbereichs", en: "Workspace name & icon" }, anchor: "identity" },
+      { title: { de: "Name & Symbol des Arbeitsbereichs", en: "Workspace name & icon" }, words: { de: "arbeitsbereich umbenennen bild ändern", en: "rename workspace change picture" }, anchor: "identity" },
       {
         title: { de: "Arbeitsbereich als Bibliothek", en: "Workspace as library" },
         keywords: {
@@ -659,7 +672,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       en: "appearance design look colour color accent background font typeface own font upload branding corporate design",
     },
     entries: [
-      { title: { de: "Akzentfarbe", en: "Accent colour" }, keywords: { de: "farbe", en: "colour color" }, anchor: "look-colours" },
+      { title: { de: "Akzentfarbe", en: "Accent colour" }, words: { de: "farben ändern markenfarbe", en: "change colours colors brand colour" }, keywords: { de: "farbe", en: "colour color" }, anchor: "look-colours" },
       { title: { de: "Logo und Symbol", en: "Logo and icon" }, keywords: { de: "logo favicon symbol branding geteilte links veröffentlichungen", en: "logo favicon icon branding shared links publications" }, anchor: "look-branding" },
       { title: { de: "Schriften", en: "Typefaces" }, keywords: { de: "schriftart font", en: "font" }, anchor: "look-fonts" },
       { title: { de: "Eigene Schriften", en: "Own fonts" }, keywords: { de: "hochladen woff2 ttf otf", en: "upload woff2 ttf otf" }, anchor: "look-uploads" },
@@ -721,9 +734,10 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "UsersThree",
     title: { de: "Mitglieder", en: "Members" },
     description: { de: "Wer zum Arbeitsbereich gehört, mit welcher Rolle, und wer eingeladen ist.", en: "Who belongs to the workspace, in which role, and who is invited." },
+    words: { de: "team personen nutzer", en: "team people users" },
     keywords: { de: "mitglieder einladen einladung rolle gast eigentümer entfernen", en: "members invite invitation role guest owner remove" },
     entries: [
-      { title: { de: "Mitglied einladen", en: "Invite member" }, anchor: "members" },
+      { title: { de: "Mitglied einladen", en: "Invite member" }, words: { de: "einladen personen hinzufügen freunde familie kollegen team", en: "invite people add people friends family colleagues team" }, anchor: "members" },
       { title: { de: "Ausstehende Einladungen", en: "Pending invitations" }, keywords: { de: "einladungslink", en: "invitation link" }, anchor: "invitations" },
     ],
   },
@@ -738,7 +752,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     keywords: { de: "gruppen rechte berechtigungen sso zugriff sichtbarkeit", en: "groups permissions sso access visibility" },
     entries: [
       { title: { de: "SSO-Gruppen zuordnen", en: "Map SSO groups" }, anchor: "sso", level: "expert" },
-      { title: { de: "Zugriff auf Bereiche", en: "Access to spaces" }, keywords: { de: "privat sichtbarkeit", en: "private visibility" }, anchor: "access" },
+      { title: { de: "Zugriff auf Bereiche", en: "Access to spaces" }, words: { de: "zugriffsrechte wer darf was sehen", en: "access rights who can see what" }, keywords: { de: "privat sichtbarkeit", en: "private visibility" }, anchor: "access" },
     ],
   },
   {
@@ -786,16 +800,16 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Importieren, exportieren, Archive wiederherstellen und der Papierkorb.", en: "Import, export, restore archives and the trash." },
     keywords: { de: "export import zip json markdown pdf epub notion appflowy jira trello affine confluence evernote google docs goodnotes notizbuch obsidian backup sicherung wiederherstellen papierkorb aufbewahrung versionen", en: "export import zip json markdown pdf epub notion appflowy jira trello affine confluence evernote google docs goodnotes notebook obsidian backup restore trash retention versions" },
     entries: [
-      { title: { de: "Aus Notion, AppFlowy, Confluence, Evernote oder Obsidian importieren", en: "Import from Notion, AppFlowy, Confluence, Evernote or Obsidian" }, keywords: { de: "google docs markdown zip", en: "google docs markdown zip" }, anchor: "import" },
+      { title: { de: "Aus Notion, AppFlowy, Confluence, Evernote oder Obsidian importieren", en: "Import from Notion, AppFlowy, Confluence, Evernote or Obsidian" }, words: { de: "umziehen daten übernehmen wechseln", en: "migrate move my data switch" }, keywords: { de: "google docs markdown zip", en: "google docs markdown zip" }, anchor: "import" },
       { title: { de: "Direkt aus Notion importieren (Integrations-Token)", en: "Import straight from Notion (integration token)" }, keywords: { de: "notion api token integration verbindung importbericht", en: "notion api token integration connection import report" }, anchor: "import-tools" },
       { title: { de: "Aus GoodNotes importieren", en: "Import from GoodNotes" }, keywords: { de: "pdf notizbuch handschrift ipad", en: "pdf notebook handwriting ipad" }, anchor: "import" },
       { title: { de: "Aus Jira oder Trello importieren", en: "Import from Jira or Trello" }, anchor: "import" },
       { title: { de: "Slack-Export importieren", en: "Import a Slack export" }, keywords: { de: "chat kanäle nachrichten zip", en: "chat channels messages zip" }, anchor: "slack", level: "normal" },
       { title: { de: "Vorlage aus Datei importieren", en: "Import template from file" }, keywords: { de: "marketplace flowplan-template", en: "marketplace flowplan-template" }, anchor: "marketplace-file", level: "normal" },
-      { title: { de: "Arbeitsbereich exportieren", en: "Export workspace" }, anchor: "export" },
+      { title: { de: "Arbeitsbereich exportieren", en: "Export workspace" }, words: { de: "daten herunterladen alles sichern backup sicherung", en: "download my data back up everything backup" }, anchor: "export" },
       { title: { de: "Bereich als Markdown exportieren", en: "Export space as Markdown" }, keywords: { de: "pdf epub e-book", en: "pdf epub e-book" }, anchor: "export" },
-      { title: { de: "Flowplan-Archiv wiederherstellen", en: "Restore a Flowplan archive" }, keywords: { de: "backup importieren sicherung", en: "import backup" }, anchor: "backups", level: "normal" },
-      { title: { de: "Papierkorb & Aufbewahrung", en: "Trash & retention" }, anchor: "trash" },
+      { title: { de: "Flowplan-Archiv wiederherstellen", en: "Restore a Flowplan archive" }, words: { de: "backup einspielen sicherungskopie", en: "restore a backup backup copy" }, keywords: { de: "backup importieren sicherung", en: "import backup" }, anchor: "backups", level: "normal" },
+      { title: { de: "Papierkorb & Aufbewahrung", en: "Trash & retention" }, words: { de: "gelöschte seiten wiederherstellen papierkorb leeren", en: "deleted pages recover undelete recycle bin empty trash" }, anchor: "trash" },
     ],
   },
   {
@@ -848,6 +862,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "Timer",
     title: { de: "Zeiten", en: "Time" },
     description: { de: "Erfasste Zeiten aller Datenbanken auswerten, abrechnen und exportieren.", en: "Report, bill and export the time tracked in all databases." },
+    words: { de: "arbeitszeit stundenzettel stoppuhr", en: "working hours timesheet stopwatch" },
     keywords: { de: "zeiterfassung stunden abrechnung bericht", en: "time tracking hours billing report" },
   },
   {
@@ -880,11 +895,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       en: "about info version build commit beta release licence license agpl source code github website documentation help discord community report bug support sponsor donate",
     },
     entries: [
-      { title: { de: "Version", en: "Version" }, keywords: { de: "build commit beta release update", en: "build commit beta release update" }, anchor: "version" },
+      { title: { de: "Version", en: "Version" }, words: { de: "welche version aktualisieren neueste version", en: "which version upgrade latest version" }, keywords: { de: "build commit beta release update", en: "build commit beta release update" }, anchor: "version" },
       { title: { de: "Lizenz & Quellcode", en: "Licence & source code" }, keywords: { de: "lizenz agpl quellcode source github", en: "licence license agpl source code github" }, anchor: "licence" },
       { title: { de: "Für Bug-Report kopieren", en: "Copy for bug report" }, keywords: { de: "bug report fehlerbericht installation details diagnose kopieren zwischenablage gerät browser", en: "bug report installation details diagnostics copy clipboard device browser" }, anchor: "bug-report" },
       { title: { de: "Begriffe für Umsteiger", en: "Terms for switchers" }, keywords: { de: "begriffe glossar umzug umsteigen notion affine obsidian anytype evernote confluence bookstack wie heißt", en: "terms glossary moving switching notion affine obsidian anytype evernote confluence bookstack what is it called" }, anchor: "glossary" },
-      { title: { de: "Fehler melden", en: "Report a bug" }, keywords: { de: "bug issue github", en: "bug issue github" }, anchor: "bug" },
+      { title: { de: "Fehler melden", en: "Report a bug" }, words: { de: "support kontakt problem funktioniert nicht feedback", en: "support contact problem not working feedback" }, keywords: { de: "bug issue github", en: "bug issue github" }, anchor: "bug" },
       { title: { de: "Flowplan unterstützen", en: "Support Flowplan" }, keywords: { de: "unterstützen sponsor spenden github sponsors", en: "support sponsor donate github sponsors" }, anchor: "support" },
     ],
   },
@@ -896,6 +911,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "Users",
     title: { de: "Benutzer", en: "Users" },
     description: { de: "Konten der Instanz: Status, Grenzen, Sitzungen, Sperren und Löschen.", en: "Accounts of the instance: state, limits, sessions, blocking and deleting." },
+    words: { de: "nutzer mitarbeiter accounts verwalten", en: "staff manage accounts" },
     keywords: { de: "benutzer konten personen sperren deaktivieren aktivieren inaktiv sitzungen admin grenzen speicher passwort zurücksetzen löschen", en: "users accounts people block disable enable inactive sessions admin limits storage reset password delete" },
     entries: [
       { title: { de: "Konto deaktivieren", en: "Disable account" }, keywords: { de: "sperren", en: "block lock" } },
@@ -915,7 +931,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     description: { de: "Registrierung, Zwei-Faktor-Pflicht, Sitzungsdauer, SSO mit Gruppen, SCIM und LDAP.", en: "Sign-up, required two-factor, session lifetime, SSO with groups, SCIM and LDAP." },
     keywords: { de: "registrierung anmeldung zwei-faktor 2fa sso oidc keycloak scim ldap verzeichnis gruppen zuordnen inaktive konten arbeitsbereiche erstellen", en: "sign-up registration sign-in two-factor 2fa sso oidc keycloak scim ldap directory groups mapping inactive accounts create workspaces" },
     entries: [
-      { title: { de: "Registrierung mit E-Mail und Passwort", en: "Sign-up with e-mail and password" }, anchor: "registration" },
+      { title: { de: "Registrierung mit E-Mail und Passwort", en: "Sign-up with e-mail and password" }, words: { de: "registrieren neue nutzer konto erstellen", en: "register signup new users create an account" }, anchor: "registration" },
       { title: { de: "Inaktive Konten sperren", en: "Block inactive accounts" }, anchor: "registration" },
       { title: { de: "Unbestätigte Konten automatisch vormerken", en: "Automatically mark unconfirmed accounts" }, keywords: { de: "e-mail unbestätigt spam löschen", en: "e-mail unconfirmed spam delete" }, anchor: "registration" },
       { title: { de: "Zwei-Faktor-Anmeldung verlangen", en: "Require two-factor sign-in" }, keywords: { de: "2fa", en: "2fa" }, anchor: "two-factor" },
@@ -994,6 +1010,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     icon: "EnvelopeSimple",
     title: { de: "E-Mail", en: "E-mail" },
     description: { de: "Versand über SMTP, die Warteschlange und eine Test-E-Mail.", en: "Sending over SMTP, the queue and a test e-mail." },
+    words: { de: "mailserver absender postausgang", en: "mail server sender outgoing mail" },
     keywords: { de: "e-mail smtp versand test warteschlange aufgegeben", en: "email smtp sending test queue given up" },
     entries: [
       { title: { de: "Test-E-Mail senden", en: "Send test email" }, anchor: "test" },
@@ -1462,34 +1479,71 @@ export function redirectedSettingsHash(hash: string): string | null {
   return parsed?.redirected ? settingsHash(parsed) : null;
 }
 
+// Lower case, without accents and hyphens: "email" finds "E-Mail", "two
+// factor" finds "two-factor".
+const foldQuery = (s: string) =>
+  s
+    .toLocaleLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[-\u2010\u2011]/g, "")
+    .replace(/ß/g, "ss");
+
 // Matches a query against texts in every language at once: a French reader
 // who types "password" finds the section too. All words must occur.
 export function matchesQuery(haystack: string[], query: string) {
-  const fold = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  const text = fold(haystack.join(" "));
-  const words = fold(query).split(/\s+/).filter(Boolean);
+  const text = foldQuery(haystack.join(" "));
+  const words = foldQuery(query).split(/\s+/).filter(Boolean);
   return words.length > 0 && words.every((w) => text.includes(w));
+}
+
+// How well a match fits, the higher the better: the title as typed, a title
+// with it as a word of its own; then the keywords and everyday words, as a
+// word before the start of one; last anything that only contains it ("ton"
+// in "button"). A hyphen counts as nothing or as a space ("two factor").
+function matchRank(titles: string[], keywords: string[], query: string) {
+  const rank = (fold: (s: string) => string) => {
+    const q = fold(query).trim().replace(/\s+/g, " ");
+    const start = `(?<![\\p{L}\\p{N}])${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
+    const starts = new RegExp(start, "u"),
+      whole = new RegExp(`${start}(?![\\p{L}\\p{N}])`, "u");
+    const heads = titles.map(fold),
+      words = keywords.map(fold);
+    if (heads.includes(q)) return 6;
+    if (heads.some((h) => whole.test(h))) return 5;
+    if (words.some((w) => whole.test(w))) return 4;
+    if (heads.some((h) => h.includes(q))) return 3;
+    if (words.some((w) => starts.test(w))) return 2;
+    return words.some((w) => w.includes(q)) ? 1 : 0;
+  };
+  return Math.max(rank(foldQuery), rank((s) => foldQuery(s.replace(/[-\u2010\u2011]/g, " "))));
 }
 
 // The search of the landing page: sections and their entries whose texts
 // (in the reader's language via `pick`, and German and English) match –
 // at every level (#294): `level` is the result's, for its mark when above
-// the person's (personal settings only).
+// the person's (personal settings only). The best match first; of equal ones
+// a setting before a section that only has the word among its keywords, else
+// in the order of the list.
 export type SettingsSearchResult<S extends SectionMeta = SectionMeta> = { section: S; entry?: SettingsEntry; anchor?: string; level?: SettingsLevel };
 // `desktop`: the page runs in the desktop app with its settings
 // (lib/desktop-settings.ts) – only then are its entries found.
 export function searchSettings<S extends SectionMeta>(sections: S[], query: string, pick: (text: Text) => string, options: { desktop?: boolean } = {}): SettingsSearchResult<S>[] {
-  const out: SettingsSearchResult<S>[] = [];
-  if (!query.trim()) return out;
+  if (!query.trim()) return [];
+  const out: { rank: number; result: SettingsSearchResult<S> }[] = [];
+  const all = (text?: Text) => (text ? [pick(text), text.de, text.en] : []);
   for (const s of sections) {
     const levelled = s.area === "settings";
-    const own = [pick(s.title), s.title.de, s.title.en, pick(s.description), s.keywords.de, s.keywords.en, pick(s.keywords)];
-    if (matchesQuery(own, query)) out.push({ section: s, level: levelled ? sectionMinLevel(s) : undefined });
+    const keywords = [...all(s.keywords), ...all(s.words)];
+    if (matchesQuery([...all(s.title), pick(s.description), ...keywords], query))
+      out.push({ rank: matchRank(all(s.title), keywords, query), result: { section: s, level: levelled ? sectionMinLevel(s) : undefined } });
     for (const e of s.entries || []) {
       if ((e.desktop || e.desktopOnly) && !options.desktop) continue;
-      const texts = [pick(e.title), e.title.de, e.title.en, ...(e.keywords ? [e.keywords.de, e.keywords.en, pick(e.keywords)] : [])];
-      if (matchesQuery(texts, query)) out.push({ section: s, entry: e, anchor: e.anchor, level: levelled ? entryLevel(s, e) : undefined });
+      const words = [...all(e.keywords), ...all(e.words)];
+      if (matchesQuery([...all(e.title), ...words], query))
+        out.push({ rank: matchRank(all(e.title), words, query), result: { section: s, entry: e, anchor: e.anchor, level: levelled ? entryLevel(s, e) : undefined } });
     }
   }
-  return out;
+  const order = (r: (typeof out)[number]) => r.rank + (r.result.entry && r.rank < 5 ? 0.5 : 0);
+  return out.sort((a, b) => order(b) - order(a)).map((r) => r.result);
 }

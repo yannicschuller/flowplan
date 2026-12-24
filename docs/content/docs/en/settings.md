@@ -41,7 +41,7 @@ At the very top is **Overview**, the start page. Below it come the sections in t
 
 ### The start page {since=0.11.6}
 
-- **Search** (“Search settings …”): finds single settings in every section, also those above your level (see below); hits from the instance are labelled “Instance”.
+- **Search** (“Search settings …”): finds single settings in every section, also those above your level (see below) and by everyday words such as “dark mode” or “forgot password” {since=0.17.0}; hits from the instance are labelled “Instance”.
 - **For you**: **Account & security** with the address you are signed in with, the kind of account (e-mail, LDAP or SSO) and the way to sign-in & devices and – from level Normal – the **Security check** {since=0.13.0}; **Your setup** with **Theme** {since=0.16.0} (with a small preview that shows your choice right away), **Notifications** and **This device** (offline use here); your storage and your AI quota as rings ([Storage & AI](/account-limits#storage-ai-in-the-settings)).
 - **Workspace at a glance**: your role, members and guests, spaces and pages, each a tile leading into **General**, **Members**, **Spaces** and **Import & export** – up to your level. {since=0.13.0}
 - **Instance** (admins only): one card with the instance's state – problems and notices, version, uptime – and **To the instance overview**, which opens [Instance at a glance](/administration#instance-at-a-glance). {since=0.13.0}

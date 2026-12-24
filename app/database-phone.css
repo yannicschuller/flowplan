@@ -987,6 +987,9 @@
 }
 .record-dialog-phone .related-pages-toggle {
   width: 100%;
+  /* As wide as the fields above: not 6 px out to the left, as the quiet
+     toggle on wide screens (app/globals.css). */
+  margin-left: 0;
   min-height: 48px;
   padding: 0 14px;
   border: 1px solid var(--border);

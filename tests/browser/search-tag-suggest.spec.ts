@@ -44,7 +44,13 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   await page.goto("/#home");
   const input = await openPalette(page);
   const dialog = page.getByRole("dialog", { name: "Schnellsuche" });
-  const filter = dialog.getByRole("combobox", { name: "Nach Tag filtern" });
+  const filter = page.getByRole("combobox", { name: "Nach Tag filtern" });
+  // On phones in the search options, which a chosen tag closes.
+  const phone = info.project.name === "mobile";
+  const openFilter = async () => {
+    if (phone) await dialog.getByRole("button", { name: "Suchoptionen" }).click();
+  };
+  await openFilter();
   await expect(filter).toHaveAttribute("aria-expanded", "false");
   await filter.click();
   await filter.pressSequentially(`${s.toUpperCase()}PRO`);
@@ -62,8 +68,9 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   await filter.press("Enter");
   await expect(input).toHaveValue(`#"Alt ${s}prozess" `);
   await expect(dialog.locator(".search-token", { hasText: `Alt ${s}prozess` })).toBeVisible();
-  await expect(filter).toHaveValue("");
   await expect(list).toHaveCount(0);
+  await openFilter();
+  await expect(filter).toHaveValue("");
 
   // Nothing matches: says so.
   await filter.fill(`${s}nichts`);
@@ -71,7 +78,7 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   // Escape closes the list, not the search.
   await filter.press("Escape");
   await expect(page.getByRole("listbox", { name: "Tags", exact: true })).toHaveCount(0);
-  await expect(dialog).toBeVisible();
+  await expect(filter).toBeVisible();
 
   // A tap or click picks as well.
   await filter.fill(`${s}arch`);

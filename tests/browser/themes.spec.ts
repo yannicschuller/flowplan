@@ -197,8 +197,12 @@ test("the quiet page tree: a row's arrow in place of its icon only while pointed
   const head = page.locator(`aside.sidebar [data-space-id="${spaceId}"] .space-toggle`);
   await expect(head.locator(".space-name")).toBeVisible({ timeout: 30_000 });
   await expect(head.locator(".space-icon")).toHaveCount(0);
-  const [name, label] = [(await head.locator(".space-name").boundingBox())!, (await page.locator("aside.sidebar .ui-section-header-text").first().boundingBox())!];
-  expect(Math.abs(name.x - label.x)).toBeLessThan(2);
+  // Both in one go: a phone's drawer may still be sliding in.
+  const apart = await head.locator(".space-name").evaluate((name) => {
+    const label = document.querySelector("aside.sidebar .ui-section-header-text")!;
+    return Math.abs(name.getBoundingClientRect().x - label.getBoundingClientRect().x);
+  });
+  expect(apart).toBeLessThan(2);
   const toggle = row.locator("button.tree-toggle");
   const icon = row.locator(".page-nav-title > :first-child");
   await expect(row).toBeVisible({ timeout: 30_000 });

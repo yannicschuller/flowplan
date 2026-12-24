@@ -26,6 +26,10 @@ Durchsucht werden:
 
 Treffer lassen sich nach Typ und Bereich filtern. [Journaltage](/journal#tage-in-listen-suche-graph-und-export) stehen hinter allen anderen Treffern; **Ohne Journaltage** lässt sie ganz weg und bleibt für die nächste Suche eingeschaltet. Dateitexte werden im Hintergrund erfasst und sind nach wenigen Sekunden auffindbar. Die Suche zeigt nur, was du lesen darfst. <kbd>Enter</kbd> öffnet den ersten Treffer.
 
+**Nichts gefunden?** Verbirgt nur ein Filter die Treffer, sagt die Schnellsuche, wie viele es ohne ihn gibt; ein Klick darauf hebt Typ, Bereich und **Ohne Journaltage** auf. **Seite „…“ erstellen** legt eine Seite mit dem gesuchten Namen an und öffnet sie: im Bereich der geöffneten Seite, sonst im ersten Teambereich, in dem du schreiben darfst. {since=0.17.0}
+
+**Auf dem Handy** füllt die Suche den Bildschirm, mit den zuletzt geöffneten Seiten, bevor du tippst. Bereich, Sortierung, Tag, **Ohne Journaltage**, **KI fragen** und **Als Sammlung speichern** stehen hinter dem Symbol **Suchoptionen** neben dem Suchfeld. {since=0.17.0}
+
 Aliasse von Seiten und Einträgen zählen so viel wie der Titel. Passt die Suche nur zu einem Alias, zeigt der Treffer den echten Titel mit dem Alias in Grau, etwa „Chauffage · PAC“. Dasselbe gilt im Dialog der @-Erwähnung.
 
 ### Reihenfolge, Pfad und zuletzt angesehen

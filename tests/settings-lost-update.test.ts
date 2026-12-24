@@ -122,6 +122,7 @@ test("personal look: a pending colour is sent when the dialog closes, changes pu
 test("features: hiding one in a stale tab keeps one hidden in another tab", async () => {
   // Tab B's copy: nothing hidden. Tab A hides whiteboards (only that).
   modulesClient.setFeatureModulesFromServer({ hidden: [], own: true, standard: [] });
+  await command(anna, { action: "profile.modules", hidden: [] });
   await command(anna, { action: "profile.modules", hide: ["whiteboards"] });
   // Tab B hides flashcards through the store, which sends only the change.
   const sent: Record<string, unknown>[] = [];
@@ -138,7 +139,9 @@ test("features: hiding one in a stale tab keeps one hidden in another tab", asyn
   // Without an own choice the delta starts from the instance's default.
   await command(anna, { action: "profile.modules", hidden: null });
   await command(anna, { action: "profile.modules", hide: ["journal"] });
-  assert.deepEqual((await boot()).modules, { hidden: ["journal"], own: true, standard: [] });
+  const { hidden, own, standard } = (await boot()).modules;
+  assert.ok(standard.length > 0, "new accounts start calm");
+  assert.deepEqual([[...hidden].sort(), own], [[...new Set([...standard, "journal"])].sort(), true]);
   assert.equal(await status(() => command(anna, { action: "profile.modules", hide: ["nope"] })), 400);
   // The whole list (older clients).
   await command(anna, { action: "profile.modules", hidden: ["ai"] });
