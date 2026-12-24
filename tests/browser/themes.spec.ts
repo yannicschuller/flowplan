@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 
 // Themes (docs/specs/themes.md): a person applies the built-in "Klar"
@@ -57,7 +58,10 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   await command(page, { action: "theme.choose", workspaceId: boot.workspace.id, themeId: "clear" });
-  const doc = (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Leer", kind: "document" })) as { id: string };
+  // A title like no other spec's: "Verwandte Seiten" with similar ones would
+  // take the room below the text.
+  const title = randomUUID().slice(0, 8);
+  const doc = (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" })) as { id: string };
   await page.goto(`/#page=${doc.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.waitFor({ timeout: 30_000 });
@@ -66,11 +70,28 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
   const starters = page.getByRole("group", { name: "Loslegen mit" });
   await expect(starters).toBeVisible();
   await expect(starters.getByRole("button", { name: "Datenbank" })).toBeVisible();
-  // Right under the placeholder's line, not after the editor's minimum height.
-  const line = await editor.locator("p").first().boundingBox();
-  const startersBox = await starters.boundingBox();
-  expect(startersBox!.y - (line!.y + line!.height)).toBeLessThan(48);
-  await editor.click();
+  // At the page's bottom, the writing area reaches down to them (#1699).
+  const area = (await editor.boundingBox())!;
+  const startersBox = (await starters.boundingBox())!;
+  expect(startersBox.y - (area.y + area.height)).toBeLessThan(48);
+  expect(area.height).toBeGreaterThan(phone ? 200 : 300);
+  // On phones clear of the formatting bar docked at the bottom edge.
+  if (phone) {
+    const bar = await page.locator(".editor-toolbar").boundingBox();
+    if (bar) expect(startersBox.y + startersBox.height).toBeLessThanOrEqual(bar.y);
+  }
+  const scroller = page.locator(".main-scroll");
+  expect(await scroller.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(phone ? 60 : 4);
+
+  // No document list button, no "Unterseite hinzufügen", no default icon –
+  // "Symbol hinzufügen" in its place, and a chosen icon shows (#1699).
+  await expect(page.locator(".doclist-toggle")).toHaveCount(0);
+  await expect(page.locator(".subpages").getByRole("button", { name: "Unterseite hinzufügen" })).toHaveCount(0);
+  await expect(page.locator(".large-page-icon")).toHaveCount(0);
+  await expect(page.locator(".breadcrumb-current svg")).toHaveCount(0);
+  await expect(page.locator(".document-header").getByRole("button", { name: "Symbol hinzufügen" })).toBeAttached();
+  // A click far below the first line writes.
+  await page.mouse.click(area.x + area.width / 2, area.y + area.height - 12);
   await page.keyboard.type("Hallo");
   await expect(starters).toBeHidden();
 
@@ -116,13 +137,13 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
     await expect.poll(() => title.evaluate((el) => getComputedStyle(el).fontSize)).toBe("40px");
   }
 
-  // The start page's greeting in the theme's sans display face, bold.
+  // The start page's greeting in the system typeface, bold (#1699).
   await page.evaluate(() => {
     location.hash = "home";
   });
   const greeting = page.locator(".home-greeting h1");
   await greeting.waitFor({ timeout: 30_000 });
-  expect(await greeting.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/^"?Inter"?,/);
+  expect(await greeting.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/system-ui/);
   expect(await greeting.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("700");
 
   // The selected tab "Startseite" in the quiet grey too, not in the accent.
