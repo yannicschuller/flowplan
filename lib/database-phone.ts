@@ -16,6 +16,7 @@
 // - Quick add: the title and the two or three most important properties.
 // - The full-screen record: "3 von 24" and the record before or after in
 //   the view's order.
+import { conditionReady } from "./database-filters";
 import { isEmptyValue } from "./empty-value";
 import { isTagField } from "./page-properties";
 import { isMultiPerson } from "./person-values";
@@ -196,16 +197,6 @@ export function swipeRightChange(
   return { field: status, value: options[(at + 1) % options.length], kind: "status" };
 }
 
-// ---- The full-screen record ----
-
-/** Where a record stands in the view's order: "3 von 24" and its neighbours. */
-export function pagerPosition(ids: readonly string[], current: string) {
-  const order = [...new Set(ids)];
-  const index = order.indexOf(current);
-  if (index < 0) return null;
-  return { index, total: order.length, previous: order[index - 1] ?? null, next: order[index + 1] ?? null };
-}
-
 // ---- "Tabelle" per view on this device ----
 
 export const PHONE_TABLE_KEY = "flowplan-phone-table";
@@ -252,17 +243,11 @@ export function groupFoldKey(key: string): string {
 
 export type FilterChip = { index: number; field: string; condition: Extract<FilterNode, { kind: "condition" }> };
 
-/** The top-level conditions of a view's filters, each a removable chip
+/** A condition still being filled in ("Name enthält …" without a value)
+ *  gets no chip. The top-level conditions of a view's filters, each a removable chip
  *  (nested groups stay in the filter sheet). */
 export function filterChips(group: FilterGroup): FilterChip[] {
-  return group.rules.flatMap((rule, index) => (rule.kind === "condition" && !unfinished(rule) ? [{ index, field: rule.field, condition: rule }] : []));
-}
-
-// A condition still being filled in ("Name enthält …" without a value)
-// filters nothing yet, so it gets no chip.
-function unfinished(rule: Extract<FilterNode, { kind: "condition" }>): boolean {
-  if (valueless(rule.op, (de) => de) !== null) return false;
-  return !String(rule.value ?? "").trim() && !(rule.values ?? []).length;
+  return group.rules.flatMap((rule, index) => (rule.kind === "condition" && conditionReady(rule) ? [{ index, field: rule.field, condition: rule }] : []));
 }
 
 /** The filters without the chip's condition. */

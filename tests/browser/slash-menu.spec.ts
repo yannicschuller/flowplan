@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 
 test("typing / opens a small menu at the caret; /h2 and Enter make a heading", async ({
   page,
@@ -89,6 +90,7 @@ test("typing / opens a small menu at the caret; /h2 and Enter make a heading", a
   await page.keyboard.type("Tipp-Text");
 
   // The toolbar button opens the same menu with a search field.
+  await startWriting(page);
   await page.getByRole("button", { name: "Block hinzufügen", exact: true }).click();
   await expect(menu.getByLabel("Block suchen")).toBeFocused();
   await menu.getByLabel("Block suchen").fill("trenn");

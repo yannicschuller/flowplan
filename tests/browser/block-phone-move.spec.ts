@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // Moving blocks on a phone (#1315): Up/Down in the block menu keep the sheet
 // open (several steps in a row), "Verschieben nach …" lists every place of
@@ -75,6 +76,7 @@ test("phone: “Arrange blocks” moves blocks with ↑/↓ and by dragging a gr
   const { f, editor, order } = await open(page, "Anordnen");
   // From the page's ⋯ menu.
   await page.getByRole("button", { name: "Seitenaktionen", exact: true }).tap();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Blöcke anordnen", exact: true }).tap();
   const sheet = page.getByRole("dialog", { name: "Blöcke anordnen", exact: true });
   await expect(sheet).toBeVisible();

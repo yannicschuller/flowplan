@@ -181,6 +181,8 @@ test("iOS keyboard: the / menu lies in the visible area at the caret and scrolls
 // list puts the keyboard away, as lists in iOS apps do.
 test("toolbar \"+\": the block menu with its search field scrolls by touch while iOS moves the visible area", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch.");
+  // An iPad: on a phone "+" opens a sheet (phone-writing.spec.ts).
+  await page.setViewportSize({ width: 820, height: 1180 });
   test.setTimeout(180_000);
   await fakeIosKeyboard(page);
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";

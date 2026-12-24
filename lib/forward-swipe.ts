@@ -1,5 +1,5 @@
 // The swipe from the right edge goes forward (#647): in the app for iPhone,
-// iPad and Android, once the person has set "Wischen vom linken Rand" to
+// iPad and Android, while "Wischen vom linken Rand" is on
 // "Zurück" (lib/edge-swipe-pref.ts) – the left edge then goes back, the
 // right one forward again, as the forward arrow at the top left does
 // (lib/history-nav.ts goForward). Only while there is a step forward;

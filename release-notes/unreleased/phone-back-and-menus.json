@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Am Handy: Zurück schließt zuerst, was offen ist, und führt sonst zur vorigen Seite; in der iPhone-App geht der Wisch vom linken Rand ab Werk zurück. Seitenmenüs sind kurz, mit „Umbenennen“, und überall gleich geordnet",
+  "en": "On phones: back closes what is open first and otherwise leads to the previous page; in the iPhone app a swipe from the left edge goes back by default. Page menus are short, offer “Rename” and have the same order everywhere",
+  "fr": "Sur téléphone : Retour ferme d'abord ce qui est ouvert, puis mène à la page précédente ; dans l'app iPhone, balayer depuis le bord gauche revient en arrière par défaut. Les menus de page sont courts, proposent « Renommer » et suivent partout le même ordre",
+  "zh": "手机上：返回会先关闭已打开的内容，否则回到上一页；在 iPhone 应用中，从左边缘滑动默认为返回。页面菜单更简短，提供“重命名”，且各处顺序一致",
+  "issues": []
+}

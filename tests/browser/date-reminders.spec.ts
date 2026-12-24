@@ -51,7 +51,18 @@ test("date reminders are chosen per entry, persist and reach the inbox", async (
   await page.goto(`/#page=${p.id}&row=${row.id}`);
   const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(dialog).toBeVisible();
-  const timed = dialog.getByLabel("Erinnerung für Fällig", { exact: true });
+  // On a phone the reminder is a row of the date's own sheet.
+  const mobile = testInfo.project.name === "mobile";
+  const dateSheet = async (name: string) => {
+    if (!mobile) return;
+    if (await page.getByRole("button", { name: "Fertig" }).count()) {
+      await page.getByRole("button", { name: "Fertig" }).click();
+      await expect(page.getByRole("button", { name: "Fertig" })).toHaveCount(0);
+    }
+    await dialog.getByRole("button", { name: new RegExp(`^${name}: .*, ändern$`) }).click();
+  };
+  await dateSheet("Fällig");
+  const timed = page.getByLabel("Erinnerung für Fällig", { exact: true });
   await expect(timed).toHaveValue("");
   // Empty date properties offer no reminder.
   await expect(
@@ -63,7 +74,7 @@ test("date reminders are chosen per entry, persist and reach the inbox", async (
     .toEqual([
       expect.objectContaining({ rowId: row.id, fieldId: "due", offset: 30 }),
     ]);
-  await expect(dialog.getByText(/^Erinnerung am /)).toBeVisible();
+  await expect(page.getByText(/^Erinnerung am /)).toBeVisible();
   await page.screenshot({
     path: `test-results/date-reminders-verification/${testInfo.project.name}-dialog.png`,
   });
@@ -79,7 +90,8 @@ test("date reminders are chosen per entry, persist and reach the inbox", async (
     cells: { title: "Planung", due: soon, day: "2031-05-20" },
   });
   await page.reload();
-  const day = dialog.getByLabel("Erinnerung für Tag", { exact: true });
+  await dateSheet("Tag");
+  const day = page.getByLabel("Erinnerung für Tag", { exact: true });
   await expect(day.locator("option")).toHaveText([
     "Keine Erinnerung",
     "Am Tag des Termins (09:00)",
@@ -90,7 +102,9 @@ test("date reminders are chosen per entry, persist and reach the inbox", async (
   await day.selectOption({ label: "1 Tag vorher (09:00)" });
   await expect.poll(async () => (await read()).reminders.length).toBe(2);
   await page.reload();
+  await dateSheet("Fällig");
   await expect(timed).toHaveValue("30");
+  await dateSheet("Tag");
   await expect(day).toHaveValue("1440");
   await day.selectOption({ label: "Keine Erinnerung" });
   await expect.poll(async () => (await read()).reminders.length).toBe(1);

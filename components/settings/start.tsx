@@ -17,13 +17,13 @@
 // backup, monitoring, failed sign-ins, features and the version. Every
 // tile is a link into its section; numbers are live (/api/admin/summary,
 // the panels' /api/admin/monitoring?view=live), a trend only where a
-// history exists. Phones stack it and the list of all sections follows
-// (components/settings/nav.tsx).
+// history exists. Phones start with the search and the list of all sections
+// (components/settings/nav.tsx); the cards are its "Übersicht", a page of
+// its own (#settings/overview).
 import { clockOptions } from "@/lib/clock";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import dynamic from "next/dynamic";
 import {
-  ArrowDown,
   ArrowsClockwise,
   Bell,
   CaretRight,
@@ -58,13 +58,15 @@ import { sectionVisible, withinLevel, type SettingsLevel } from "@/lib/settings-
 import type { ThemeChoice } from "@/lib/theme";
 import type { Bootstrap } from "@/lib/types";
 import { useT } from "../i18n";
+import { useMedia } from "../use-media";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 import { LevelSwitch, useLevelName } from "../settings-level";
 import { StatusBadge, type Tone } from "../settings-ui";
 import { Sparkline } from "../sparkline";
 import { instanceState, InstanceLive, type StripItem } from "./admin/live-panels";
 import { num, uptime } from "./admin/monitoring-format";
 import { PagePreview, Ring, ringText, sizeText, StorageStack } from "./previews";
-import { markOpenedFromHome, Tile, type TileSummary } from "./shell";
+import { BackBar, Tile, type TileSummary } from "./shell";
 import type { SectionDef } from "./registry";
 import { useAdmin } from "./admin-context";
 
@@ -83,6 +85,10 @@ type StartProps = {
   admin: { summary: AdminSummary | null; tiles: Record<string, TileSummary>; sections: SectionDef[] } | null;
   // #settings/instance: the instance's overview instead of the start page.
   atInstance: boolean;
+  // #settings/overview: the cards as a page of their own on phones, where
+  // #settings is the search and the list of sections. Wide: the same page.
+  overview: boolean;
+  describePlace: (hash: string) => { title: string };
   tx: (text: Text) => string;
 };
 
@@ -91,17 +97,20 @@ const time = (at: number) => {
   return Date.now() - at < 86_400_000 ? d.toLocaleTimeString(LOCALE_TAG, clockOptions({ hour: "2-digit", minute: "2-digit" })) : d.toLocaleDateString(LOCALE_TAG, { day: "numeric", month: "short" });
 };
 
-export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level, admin, atInstance, tx }: StartProps) {
+export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level, admin, atInstance, overview, describePlace, tx }: StartProps) {
   const t = useT();
   const [query, setQuery] = useState("");
   const levelName = useLevelName();
   const desktop = useDesktopSettings();
+  // The longer hint is cut off on a phone.
+  const phone = useMedia(PHONE_MEDIA);
   const results = useMemo(() => (query.trim() ? searchSettings(searchable, query, tx, { desktop }) : null), [query, searchable, tx, desktop]);
   // #settings/instance (the old #admin): the instance's overview, a page of
   // its own (the sidebar's "Übersicht" under "Instanz", #832).
   if (atInstance && admin)
     return (
       <div className="settings-home sv-start">
+        <BackBar describePlace={describePlace} />
         <header className="settings-home-head">
           <span className="settings-head-icon" aria-hidden>
             <ShieldCheck size={26} />
@@ -114,7 +123,6 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
         <section className="sv-start-block sv-start-instance" id="instance-overview" aria-labelledby="settings-start-instance">
           <InstanceOverview {...admin} />
         </section>
-        <AllSections />
       </div>
     );
   // A personal section, if the settings level shows it.
@@ -134,12 +142,13 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
   };
   return (
     <div className="settings-home sv-start">
+      {overview && <BackBar describePlace={describePlace} />}
       <header className="settings-home-head">
         <span className="settings-head-icon" aria-hidden>
           <GearSix size={26} />
         </span>
         <div>
-          <h1>{t("Einstellungen", "Settings")}</h1>
+          <h1>{overview ? t("Übersicht", "Overview") : t("Einstellungen", "Settings")}</h1>
           <p>{t(`${boot.user.name} · Arbeitsbereich „${boot.workspace.name}“`, `${boot.user.name} · workspace “${boot.workspace.name}”`)}</p>
         </div>
       </header>
@@ -149,12 +158,11 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={admin ? t("Einstellung suchen – auch in der Instanz …", "Search settings – the instance too …") : t("Einstellung suchen …", "Search settings …")}
+          placeholder={admin && !phone ? t("Einstellung suchen – auch in der Instanz …", "Search settings – the instance too …") : t("Einstellung suchen …", "Search settings …")}
           aria-label={t("Einstellung suchen", "Search settings")}
           onKeyDown={(e) => {
             if (e.key === "Enter" && results?.[0]) {
               if (results[0].entry?.desktop && openDesktopSettings(results[0].entry.desktop)) return;
-              markOpenedFromHome();
               location.hash = settingsHash({ area: results[0].section.area, section: results[0].section.id, anchor: results[0].anchor });
             }
           }}
@@ -193,7 +201,6 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
           </section>
           <WorkspaceGlance boot={boot} shown={shown} summaryOf={summaryOf} />
           {admin && <InstanceCard {...admin} />}
-          <AllSections />
         </>
       )}
     </div>
@@ -215,7 +222,7 @@ function UsageCard({ boot, quota }: { boot: Bootstrap; quota: QuotaStatus | null
       <h3>{showAi ? t("Speicher & KI", "Storage & AI") : t("Speicher", "Storage")}</h3>
       <div className="sv-start-rings">
         {storage && (
-          <a className="sv-start-ring" href={settingsHash({ area: "settings", section: "usage", anchor: "storage" })} onClick={markOpenedFromHome}>
+          <a className="sv-start-ring" href={settingsHash({ area: "settings", section: "usage", anchor: "storage" })}>
             <Ring share={storage.share} center={ringText(storage.share)} label={t("Speicher", "Storage")} size={84} />
             <span>
               <strong>{t("Speicher", "Storage")}</strong>
@@ -224,7 +231,7 @@ function UsageCard({ boot, quota }: { boot: Bootstrap; quota: QuotaStatus | null
           </a>
         )}
         {showAi && ai && (
-          <a className="sv-start-ring" href={settingsHash({ area: "settings", section: "usage", anchor: "ai" })} onClick={markOpenedFromHome}>
+          <a className="sv-start-ring" href={settingsHash({ area: "settings", section: "usage", anchor: "ai" })}>
             <Ring share={ai.share} tone={2} center={ringText(ai.share, ai.state === "off")} label={t("KI-Kontingent", "AI quota")} size={84} />
             <span>
               <strong>{t("KI-Kontingent", "AI quota")}</strong>
@@ -245,7 +252,7 @@ function StartTiles({ area, list }: { area: "settings" | "admin"; list: StartTil
     <ul className="sv-start-tiles">
       {list.map((tile) => (
         <li key={tile.id}>
-          <a className={`sv-start-tile${tile.tone === "error" ? " alert" : ""}`} href={settingsHash({ area, section: tile.section, anchor: tile.anchor })} data-tile={tile.id} onClick={markOpenedFromHome}>
+          <a className={`sv-start-tile${tile.tone === "error" ? " alert" : ""}`} href={settingsHash({ area, section: tile.section, anchor: tile.anchor })} data-tile={tile.id}>
             <span className="sv-start-tile-head">
               <span className="sv-start-icon" aria-hidden>
                 <tile.Icon size={18} />
@@ -280,7 +287,7 @@ function StartRows({ className, title, rows }: { className: string; title: strin
       <ul>
         {rows.map((r) => (
           <li key={`${r.id}-${r.anchor ?? ""}`}>
-            <a href={settingsHash({ area: "settings", section: r.id, anchor: r.anchor })} onClick={markOpenedFromHome}>
+            <a href={settingsHash({ area: "settings", section: r.id, anchor: r.anchor })}>
               {r.visual ? <span className="sv-start-thumb">{r.visual}</span> : (
                 <span className="sv-start-icon" aria-hidden>
                   <r.Icon size={18} />
@@ -344,25 +351,6 @@ function SetupCard({ boot, theme, summaryOf, searchable }: { boot: Bootstrap; th
     },
   ];
   return <StartRows className="sv-start-own" title={t("Dein Setup", "Your setup")} rows={rows} />;
-}
-
-// "Alle Bereiche" (phones): down to the list of every section.
-function AllSections() {
-  const t = useT();
-  return (
-    <button
-      type="button"
-      className="button sv-start-all"
-      onClick={() => {
-        const nav = document.querySelector<HTMLElement>(".sv-side");
-        nav?.scrollIntoView({ block: "start" });
-        nav?.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
-      }}
-    >
-      <ArrowDown size={16} aria-hidden />
-      {t("Alle Bereiche", "All sections")}
-    </button>
-  );
 }
 
 type Shown = (id: string) => SectionDef | undefined;
@@ -443,7 +431,7 @@ function InstanceCard({ summary, tiles, sections }: { summary: AdminSummary | nu
             {first && (
               <ul className="live-strip-items">
                 <li>
-                  <a href={settingsHash({ area: "admin", section: first.id })} onClick={markOpenedFromHome}>
+                  <a href={settingsHash({ area: "admin", section: first.id })}>
                     {first.badge ? `${first.title}: ${first.badge}` : first.title}
                   </a>
                 </li>
@@ -456,7 +444,7 @@ function InstanceCard({ summary, tiles, sections }: { summary: AdminSummary | nu
             </small>
           </div>
         </div>
-        <a className="button sv-start-state-link" href={settingsHash({ area: "admin" })} onClick={markOpenedFromHome}>
+        <a className="button sv-start-state-link" href={settingsHash({ area: "admin" })}>
           {t("Zur Instanz-Übersicht", "To the instance overview")}
           <CaretRight size={14} aria-hidden />
         </a>

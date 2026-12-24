@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 
 // The draw.io Flowplan ships (#454): the real draw.io from /drawio/<version>/
 // edits a diagram without asking any other host and without breaking its
@@ -50,6 +51,7 @@ test("the shipped draw.io edits a diagram on Flowplan's origin, also offline", a
   });
 
   await page.goto(`/#page=${f.host.id}`);
+  await startWriting(page);
   await page.getByRole("button", { name: "Block hinzufügen", exact: true }).click();
   await page.locator(".slash-menu").getByRole("option", { name: /^draw\.io-Diagramm/ }).first().click();
   const dialog = page.getByRole("dialog", { name: "draw.io-Diagramm", exact: true });

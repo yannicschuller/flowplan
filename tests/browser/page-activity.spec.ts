@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { openPageMenu, phoneTopBar } from "./page-top-bar";
+import { menuLevel, openPageMenu, phoneTopBar } from "./page-top-bar";
 
 test("follow a page, see changes since the last visit and recently viewed pages", async ({ page }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
@@ -35,7 +35,8 @@ test("follow a page, see changes since the last visit and recently viewed pages"
   await page.goto(`/#page=${pageId}`);
   // The creator follows the page (on phones: in the ⋯ menu).
   if (phoneTopBar(page)) {
-    const follow = (await openPageMenu(page)).getByRole("menuitemcheckbox", { name: "Folgen", exact: true });
+    const follow = (await openPageMenu(page)).getByRole("menuitemcheckbox", { name: /^Folgen/ });
+    await menuLevel(page);
     await expect(follow).toHaveAttribute("aria-checked", "true");
     await follow.click();
     await expect(follow).toHaveAttribute("aria-checked", "false");

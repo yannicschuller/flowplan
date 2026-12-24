@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { recordAction } from "./phone-record";
 
 // Issue #231 (wave 1): a record as a page of its own in the main area –
 // by "Als Seite öffnen" and by the setting "Ganze Seite" – with its own
@@ -25,11 +26,47 @@ async function setup(page: Page) {
 }
 const crumbs = (page: Page) => page.locator(".topbar .breadcrumb-path");
 
+// A phone has one way of showing a record: across the screen, whichever way
+// it is reached, without a step between a dialog and a page.
+test("on a phone every link to a record opens it across the screen", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only; the page of its own is covered below.");
+  const { command, create } = await setup(page);
+  const tag = `${Date.now()}`;
+  const db = await create(`Anforderungen ${tag}`, null, "database");
+  const row = await command({ action: "row.create", pageId: db.id, cells: { title: `U3a ${tag}` } });
+  const dialog = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const current = await (await page.request.get(`/api/pages/${db.id}`)).json();
+  for (const open of ["center", "side", "full"])
+    for (const full of ["", "&full=1"]) {
+      await command({ action: "database.recordLayout", pageId: db.id, layout: { ...current.database.recordLayout, open } });
+      await page.goto("about:blank");
+      await page.goto(`/#page=${db.id}&row=${row.id}${full}`);
+      await expect(dialog).toHaveClass(/record-dialog-phone/);
+      await expect(page.locator(".record-page, .side-panel")).toHaveCount(0);
+      await expect(dialog.locator(".row-title-input")).toHaveValue(`U3a ${tag}`);
+      const box = (await dialog.boundingBox())!;
+      expect([Math.round(box.x), Math.round(box.width)]).toEqual([0, 390]);
+    }
+  // The favourite in the navigation leads to the same.
+  await recordAction(page, dialog, "Zu Favoriten");
+  await expect.poll(async () => JSON.stringify((await (await page.request.get("/api/bootstrap")).json()).favoriteRows ?? [])).toContain(row.id);
+  await dialog.getByRole("button", { name: "Schließen", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`#page=${db.id}$`));
+  await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
+  const favourites = page.locator(".sidebar .favorites-section").getByRole("button", { name: "Favoriten", exact: true });
+  await expect(favourites).toBeVisible();
+  if ((await favourites.getAttribute("aria-expanded")) === "false") await favourites.click();
+  await page.locator(".sidebar").getByRole("link", { name: `Eintrag U3a ${tag}` }).click();
+  await expect(dialog).toHaveClass(/record-dialog-phone/);
+  await command({ action: "database.recordLayout", pageId: db.id, layout: { ...current.database.recordLayout, open: "center" } });
+});
+
 test("a record opens as a page of its own, with its address, history and favourite", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Phones: above.");
   test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const mobile = info.project.name === "mobile";
   const { command, create } = await setup(page);
   const tag = `${info.project.name}${Date.now()}`;
   const client = await create(`Kunde ${tag}`, null);
@@ -64,17 +101,9 @@ test("a record opens as a page of its own, with its address, history and favouri
 
   // The path: workspace → pages → database → record, each a link.
   const path = crumbs(page);
-  if (!mobile) {
-    await expect(path.getByRole("link")).toHaveText([`Kunde ${tag}`, `Übersicht ${tag}`, `Anforderungen ${tag}`, `U3a ${tag}`]);
-    await expect(path.getByRole("link", { name: `Kunde ${tag}` })).toHaveAttribute("href", `#page=${client.id}`);
-    await expect(path.getByRole("link", { name: `U3a ${tag}` })).toHaveAttribute("aria-current", "page");
-  } else {
-    // Phones: "…" with the levels above, and the record.
-    await expect(path.getByRole("link")).toHaveText([`U3a ${tag}`]);
-    await path.getByRole("button", { name: "3 weitere Ebenen" }).click();
-    await expect(page.getByRole("menuitem")).toHaveText([`Kunde ${tag}`, `Übersicht ${tag}`, `Anforderungen ${tag}`]);
-    await page.keyboard.press("Escape");
-  }
+  await expect(path.getByRole("link")).toHaveText([`Kunde ${tag}`, `Übersicht ${tag}`, `Anforderungen ${tag}`, `U3a ${tag}`]);
+  await expect(path.getByRole("link", { name: `Kunde ${tag}` })).toHaveAttribute("href", `#page=${client.id}`);
+  await expect(path.getByRole("link", { name: `U3a ${tag}` })).toHaveAttribute("aria-current", "page");
   await page.screenshot({ path: `test-results/record-full-page-${info.project.name}.png` });
 
   // Back: the dialog again; forward: the page again.
@@ -88,32 +117,16 @@ test("a record opens as a page of its own, with its address, history and favouri
   // Favourite: the sidebar lists it with a link to the page.
   await page.locator(".record-page").getByRole("button", { name: "Zu Favoriten" }).click();
   await expect(page.locator(".record-page").getByRole("button", { name: "Aus Favoriten entfernen" })).toBeVisible();
-  if (mobile) {
-    await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
-    // On phones Favoriten starts folded until opened by hand (#616); the
-    // shared demo account may carry another spec's choice.
-    const favourites = page.locator(".sidebar .favorites-section").getByRole("button", { name: "Favoriten", exact: true });
-    await expect(favourites).toBeVisible();
-    if ((await favourites.getAttribute("aria-expanded")) === "false") await favourites.click();
-    await expect(favourites).toHaveAttribute("aria-expanded", "true");
-  }
   const favourite = page.locator(".sidebar").getByRole("link", { name: `Eintrag U3a ${tag}` });
   await expect(favourite).toHaveAttribute("href", `#page=${db.id}&row=${row.id}&full=1`);
-  if (mobile) await page.keyboard.press("Escape");
 
   // The database segment leads back to the database.
-  if (!mobile) {
-    await path.getByRole("link", { name: `Anforderungen ${tag}` }).click();
-  } else {
-    await path.getByRole("button", { name: "3 weitere Ebenen" }).click();
-    await page.getByRole("menuitem", { name: `Anforderungen ${tag}` }).click();
-  }
+  await path.getByRole("link", { name: `Anforderungen ${tag}` }).click();
   await expect(page).toHaveURL(new RegExp(`#page=${db.id}$`));
   await expect(page.getByRole("group", { name: "Ansichten" })).toBeVisible();
   await expect(page.locator(".record-page")).toHaveCount(0);
 
   // The favourite opens the page (a new tab would load the same address).
-  if (mobile) await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
   await favourite.click();
   await expect(page.locator(".record-page")).toBeVisible();
   const tab = await page.context().newPage();
@@ -135,14 +148,12 @@ test("a record opens as a page of its own, with its address, history and favouri
   await expect(page.locator(".record-page")).toBeVisible();
   await expect(dialog).toHaveCount(0);
   // The setting in the view's settings names the three ways.
-  if (!mobile) {
-    await page.goto(`/#page=${db.id}`);
-    await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
-    const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
-    const select = settings.getByLabel("Einträge öffnen als", { exact: true });
-    await expect(select.locator("option")).toHaveText(["Wie die Datenbank (Ganze Seite)", "Seitenleiste", "Mittig", "Ganze Seite"]);
-    await settings.getByRole("button", { name: "Schließen", exact: true }).click();
-  }
+  await page.goto(`/#page=${db.id}`);
+  await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();
+  const settings = page.getByRole("dialog", { name: "Ansicht konfigurieren", exact: true });
+  const select = settings.getByLabel("Einträge öffnen als", { exact: true });
+  await expect(select.locator("option")).toHaveText(["Wie die Datenbank (Ganze Seite)", "Seitenleiste", "Mittig", "Ganze Seite"]);
+  await settings.getByRole("button", { name: "Schließen", exact: true }).click();
   await command({ action: "database.recordLayout", pageId: db.id, layout: { ...current.database.recordLayout, open: "center" } });
   expect(errors).toEqual([]);
 });

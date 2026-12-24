@@ -7,18 +7,49 @@
 // items in the dropdown and as buttons in the sheet – there still a menu of
 // menu items (roles, checked state, arrow keys), so it reads and is found
 // alike. Sections carry a label and a line above (design review: some 25
-// entries in one list); a Sub is a submenu in the dropdown and a section of
-// its own in the sheet.
+// entries in one list).
+//
+// A sheet has levels: First holds the handful of entries people look for,
+// Sub ("Darstellung …") and More ("Mehr …") open a level of their own in
+// the same sheet, with a way back at its top; the browser's and the app's
+// back take the same step (lib/app-back.ts). In the dropdown Sub is a
+// submenu and More's entries follow in the list. The page tree's own menu
+// (Content) is built from the same parts, so both read alike.
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent, MenuSubContent } from "./menu-sheet";
-import { Children, createContext, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { CaretRight } from "@phosphor-icons/react";
+import { Children, createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentPropsWithoutRef, type KeyboardEvent, type ReactNode } from "react";
+import { CaretLeft, CaretRight, DotsThreeOutline } from "@phosphor-icons/react";
+import { useT } from "./i18n";
 import { safeCollisionPadding } from "./safe-area";
 import { Modal } from "./ui";
+import { addBackCloser } from "@/lib/app-back";
 import { nextMenuIndex } from "@/lib/menu-keys";
 
 // Set inside the sheet: closes it after an entry was chosen.
 const SheetMenu = createContext<(() => void) | null>(null);
+
+// The level a sheet shows: null the first one, else the label of the Sub or
+// More that is open. Not set in the dropdown.
+const Levels = createContext<{ level: string | null; open: (level: string | null) => void } | null>(null);
+
+function useLevels(sheet: boolean) {
+  const [level, open] = useState<string | null>(null);
+  // Back leaves the level first, then closes the sheet.
+  useEffect(() => (level === null ? undefined : addBackCloser(() => open(null))), [level]);
+  const value = useMemo(() => (sheet ? { level, open } : null), [sheet, level]);
+  return { level: sheet ? level : null, open, value };
+}
+
+// The content of a menu opened by a right click or a long press (the page
+// tree): Radix's, with the levels while it is a sheet.
+export function Content({ sheet, children, ...props }: { sheet: boolean } & Omit<ComponentPropsWithoutRef<typeof MenuContent>, "sheetTitle">) {
+  const levels = useLevels(sheet);
+  return (
+    <MenuContent {...props} sheetTitle={levels.level ?? undefined}>
+      <Levels.Provider value={levels.value}>{children}</Levels.Provider>
+    </MenuContent>
+  );
+}
 
 export function Root({
   label,
@@ -34,6 +65,11 @@ export function Root({
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
+  const levels = useLevels(sheet);
+  const close = () => {
+    setOpen(false);
+    levels.open(null);
+  };
   if (!sheet)
     return (
       <Dropdown.Root>
@@ -63,9 +99,9 @@ export function Root({
       <Modal
         open={open}
         sheet
-        title={label}
+        title={levels.level ?? label}
         className="page-menu-sheet"
-        onClose={() => setOpen(false)}
+        onClose={close}
         onCloseAutoFocus={(event) => {
           // A chosen entry may open a dialog of its own, which keeps the
           // focus; otherwise it returns to "⋯" (also after a tap, which on
@@ -77,10 +113,12 @@ export function Root({
           });
         }}
       >
-        <SheetMenu.Provider value={() => setOpen(false)}>
-          <div className="page-menu-sheet-list" role="menu" aria-label={label} onKeyDown={moveFocus}>
-            {children}
-          </div>
+        <SheetMenu.Provider value={close}>
+          <Levels.Provider value={levels.value}>
+            <div className="page-menu-sheet-list" role="menu" aria-label={label} onKeyDown={moveFocus}>
+              {children}
+            </div>
+          </Levels.Provider>
         </SheetMenu.Provider>
       </Modal>
     </>
@@ -208,13 +246,62 @@ export function Section({ label, children }: { label: string; children: ReactNod
   );
 }
 
+// What the first level shows; gone while another level is open.
+export function First({ children }: { children: ReactNode }) {
+  return useContext(Levels)?.level ? null : <>{children}</>;
+}
+
+// A level of its own in the sheet: an entry on the first one ("Mehr …") and,
+// once chosen, its entries below the way back.
+function Level({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
+  const t = useT();
+  const levels = useContext(Levels)!;
+  const shown = levels.level === label;
+  // The chosen entry is gone: the focus goes to the way back, and after it
+  // to the entry again.
+  const was = useRef(shown);
+  const mark = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (was.current === shown) return;
+    was.current = shown;
+    mark.current?.closest<HTMLElement>("[role='menuitem']")?.focus();
+  }, [shown]);
+  if (levels.level !== null && !shown) return null;
+  const step = (to: string | null) => (event: Event) => {
+    event.preventDefault();
+    levels.open(to);
+  };
+  if (!shown)
+    return (
+      <Item className="dropdown-item page-menu-level" onSelect={step(label)}>
+        {icon}
+        <span ref={mark}>{label} …</span>
+        <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+      </Item>
+    );
+  return (
+    <>
+      <Item className="dropdown-item page-menu-back" onSelect={step(null)}>
+        <CaretLeft />
+        <span ref={mark}>{t("Zurück", "Back")}</span>
+      </Item>
+      <Separator className="dropdown-separator" />
+      {children}
+    </>
+  );
+}
+
 // A submenu ("Darstellung"): opens beside the dropdown (hover, click or
-// the right arrow); in the sheet a section of its own, so a phone needs no
-// second level.
+// the right arrow); a level of its own in the sheet.
 export function Sub({ label, icon, children }: { label: string; icon: ReactNode; children: ReactNode }) {
-  const close = useContext(SheetMenu);
-  if (close) return <Section label={label}>{children}</Section>;
+  const levels = useContext(Levels);
   if (!Children.toArray(children).length) return null;
+  if (levels)
+    return (
+      <Level label={label} icon={icon}>
+        {children}
+      </Level>
+    );
   return (
     <Dropdown.Sub>
       <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
@@ -228,5 +315,16 @@ export function Sub({ label, icon, children }: { label: string; icon: ReactNode;
         </MenuSubContent>
       </Dropdown.Portal>
     </Dropdown.Sub>
+  );
+}
+
+// The rarer entries: "Mehr …" in the sheet, part of the list elsewhere.
+export function More({ children }: { children: ReactNode }) {
+  const t = useT();
+  if (!useContext(Levels)) return <>{children}</>;
+  return (
+    <Level label={t("Mehr", "More")} icon={<DotsThreeOutline />}>
+      {children}
+    </Level>
   );
 }

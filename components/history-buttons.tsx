@@ -17,6 +17,9 @@ import { safeCollisionPadding } from "./safe-area";
 import { goToRecent, goToStep, historySteps, NO_STEPS, recentList, recentPlaces, rememberTitle, subscribeHistory, type RecentPlace, type Step } from "@/lib/history-nav";
 
 export type StepLook = { title: string; detail?: string; icon: ReactNode; remember?: { title: string; icon?: string } };
+// Back to a place of the screen's own choosing, named beside the arrow (the
+// settings on phones, components/settings-back.tsx).
+export type HistoryBack = { title: string; go: () => void };
 const LONG_PRESS_MS = 450;
 // How a place reads (components/workspace-app.tsx describeStep), for parts
 // of the page that name one – "Zurück zu …" in a record (#1200).
@@ -38,6 +41,7 @@ function HistoryButton({
   places,
   hint,
   describe,
+  named,
 }: {
   direction: "back" | "forward";
   steps: Step[];
@@ -45,6 +49,7 @@ function HistoryButton({
   places?: RecentPlace[];
   hint: string;
   describe: (hash: string) => StepLook;
+  named?: HistoryBack;
 }) {
   const t = useT();
   const sheet = useMedia(SHEET_MEDIA);
@@ -54,15 +59,16 @@ function HistoryButton({
   // Nothing to go to by a click; the list may still have places (visited
   // before a reload, or dropped from the history by a new step): then the
   // arrow only looks disabled and still opens its list.
-  const noStep = steps.length === 0;
+  const noStep = !named && steps.length === 0;
   const listed = places ? places.some((p) => !p.current) : !noStep;
   const disabled = noStep && !listed;
-  const label = direction === "back" ? t("Zurück", "Back") : t("Vorwärts", "Forward");
+  const label = named ? t(`Zurück zu „${named.title}“`, `Back to “${named.title}”`) : direction === "back" ? t("Zurück", "Back") : t("Vorwärts", "Forward");
   useEffect(() => {
     if (disabled) setOpen(false);
   }, [disabled]);
   const go = () => {
-    if (steps[0]) goToStep(steps[0]);
+    if (named) named.go();
+    else if (steps[0]) goToStep(steps[0]);
   };
   const endPress = () => {
     if (press.current) window.clearTimeout(press.current.timer);
@@ -73,7 +79,7 @@ function HistoryButton({
         <button
           ref={button}
           type="button"
-          className="icon-button history-button"
+          className={`icon-button history-button${named ? " named" : ""}`}
           data-direction={direction}
           aria-label={label}
           title={`${label}${hint ? ` (${hint})` : ""}`}
@@ -124,7 +130,8 @@ function HistoryButton({
             if (e.key === " ") e.preventDefault();
           }}
         >
-          {direction === "back" ? <ArrowLeft size={17} /> : <ArrowRight size={17} />}
+          {direction === "back" ? <ArrowLeft size={17} aria-hidden="true" /> : <ArrowRight size={17} aria-hidden="true" />}
+          {named && <span>{named.title}</span>}
         </button>
       </Dropdown.Trigger>
       <Dropdown.Portal>
@@ -187,10 +194,12 @@ export function HistoryButtons({
   backHint,
   forwardHint,
   describe,
+  named,
 }: {
   backHint: string;
   forwardHint: string;
   describe: (hash: string) => StepLook;
+  named?: HistoryBack;
 }) {
   const t = useT();
   const steps = useHistorySteps();
@@ -212,7 +221,7 @@ export function HistoryButtons({
   }, [steps.current]);
   return (
     <span className="history-nav" role="group" aria-label={t("Verlauf", "History")}>
-      <HistoryButton direction="back" steps={steps.back} places={places} hint={backHint} describe={describe} />
+      <HistoryButton direction="back" steps={steps.back} places={places} hint={backHint} describe={describe} named={named} />
       <HistoryButton direction="forward" steps={steps.forward} hint={forwardHint} describe={describe} />
     </span>
   );

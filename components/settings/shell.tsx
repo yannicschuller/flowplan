@@ -15,8 +15,8 @@ import { useT } from "../i18n";
 import { StatusBadge, type Tone } from "../settings-ui";
 import { Sparkline } from "../sparkline";
 import type { SectionDef } from "./registry";
-import { useHistorySteps } from "../history-buttons";
-import { goToStep } from "@/lib/history-nav";
+import { useSettingsBack } from "../settings-back";
+import { isSettingsOverview } from "@/lib/settings-back";
 
 // What a tile says about its section besides the title. Optional and only
 // on wide tiles: a figure with its label (`value` + `valueLabel`), a trend
@@ -40,13 +40,6 @@ export type TileSummary = {
 };
 export type TileBar = { label: string; text: string; share: number | null };
 
-// Set when a tile (or a search result) opened the section: "back" can then
-// go back in the history instead of adding an entry.
-let openedFromHome = false;
-export const markOpenedFromHome = () => {
-  openedFromHome = true;
-};
-
 // The route in the address: of one area, or (no area) of the settings
 // screen – personal or instance. Old addresses (#admin/…, old tab ids,
 // unknown sections) are corrected in place, without a history step; so is
@@ -61,7 +54,7 @@ export function useSettingsRoute(area?: SettingsArea, admin = true): SettingsRou
     const sync = () => {
       const parsed = settingsRouteFor(parseSettingsHash(location.hash), admin);
       if (!parsed || (area && parsed.area !== area)) return;
-      if (parsed.redirected) history.replaceState(history.state, "", `${location.pathname}${location.search}${settingsHash(parsed)}`);
+      if (parsed.redirected && !isSettingsOverview(location.hash)) history.replaceState(history.state, "", `${location.pathname}${location.search}${settingsHash(parsed)}`);
       setRoute((r) => (r.area === parsed.area && r.section === parsed.section && r.anchor === parsed.anchor ? r : { area: parsed.area, section: parsed.section, anchor: parsed.anchor }));
     };
     sync();
@@ -69,6 +62,19 @@ export function useSettingsRoute(area?: SettingsArea, admin = true): SettingsRou
     return () => window.removeEventListener("hashchange", sync);
   }, [area, admin]);
   return route;
+}
+
+// #settings/overview (lib/settings-back.ts): no section, a start page of its own on phones.
+export function useSettingsOverview() {
+  const read = () => typeof location !== "undefined" && isSettingsOverview(location.hash);
+  const [overview, setOverview] = useState(read);
+  useEffect(() => {
+    const sync = () => setOverview(read());
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  return overview;
 }
 
 // A section loads: its outline (heading, groups of settings).
@@ -82,7 +88,7 @@ export function AdminLoading() {
 
 type DetailProps = {
   area: SettingsArea;
-  // The screen's name ("Einstellungen"): back button and breadcrumb.
+  // The screen's name ("Einstellungen") in the breadcrumb.
   title: string;
   // The section's group in the breadcrumb ("Instanz › Personen").
   groupName: string;
@@ -93,9 +99,8 @@ type DetailProps = {
   // Wraps the section content (providers that only sections need).
   Wrap?: ComponentType<{ children: ReactNode }>;
   // How a place of the history reads (components/workspace-app.tsx
-  // describeStep): a section opened from another place (the inbox, a page,
-  // #775) names that place on its back button and goes back to it.
-  describePlace?: (hash: string) => { title: string };
+  // describeStep), for the back button.
+  describePlace: (hash: string) => { title: string };
   // Settings levels (#294, lib/settings-level.ts), only for the personal
   // settings: the person's level and how to change it. A section opened
   // above it says so.
@@ -128,10 +133,7 @@ export function Tile({
   const tx = useText();
   const { Icon } = section;
   const tone = summary?.tone;
-  const open = (e: MouseEvent<HTMLAnchorElement>) => {
-    onOpen?.(e);
-    if (!e.defaultPrevented) openedFromHome = true;
-  };
+  const open = onOpen;
   const visual =
     summary?.spark && summary.spark.filter((v) => typeof v === "number").length >= 2 ? (
       <Sparkline values={summary.spark} label={summary.sparkLabel || ""} tone={summary.sparkTone} />
@@ -225,6 +227,20 @@ export function Tile({
   );
 }
 
+// The way back above a page of the settings where they are narrow but the
+// top bar is not a phone's, which has it itself (components/settings-back.tsx).
+export function BackBar({ describePlace }: { describePlace: (hash: string) => { title: string } }) {
+  const { title, go } = useSettingsBack(describePlace);
+  return (
+    <div className="settings-detail-bar">
+      <button type="button" className="settings-back" onClick={go}>
+        <ArrowLeft size={18} aria-hidden />
+        <span>{title}</span>
+      </button>
+    </div>
+  );
+}
+
 export function SettingsDetail({ title, groupName, detailActions, section, anchor, Wrap, level, describePlace }: DetailProps) {
   const t = useT();
   const tx = useText();
@@ -257,21 +273,6 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
     let timer = setTimeout(find, 0);
     return () => clearTimeout(timer);
   }, [section.id, anchor, viewLevel]);
-  // The step before, when it is no place of the settings (#775): the place
-  // this section was opened from – the browser's back and the app's swipe
-  // (lib/app-back.ts) go there too.
-  const before = useHistorySteps().back[0];
-  const from = describePlace && before && !parseSettingsHash(before.hash) ? before : null;
-  const backTitle = from ? describePlace!(from.hash).title : title;
-  const back = () => {
-    if (from) {
-      openedFromHome = false;
-      goToStep(from);
-    } else if (openedFromHome && history.length > 1) {
-      openedFromHome = false;
-      history.back();
-    } else location.hash = settingsHash({ area: "settings" });
-  };
   const body = viewLevel ? (
     <LevelViewProvider level={viewLevel} section={section}>
       {showBody && <Component />}
@@ -282,12 +283,7 @@ export function SettingsDetail({ title, groupName, detailActions, section, ancho
   );
   return (
     <div className="settings-detail" data-detail={section.id}>
-      <div className="settings-detail-bar">
-        <button type="button" className="settings-back" onClick={back}>
-          <ArrowLeft size={18} aria-hidden />
-          <span>{backTitle}</span>
-        </button>
-      </div>
+      <BackBar describePlace={describePlace} />
       <nav className="settings-breadcrumb" aria-label={t("Pfad", "Path")}>
         <a href={settingsHash({ area: "settings" })}>{title}</a>
         <CaretRight size={12} aria-hidden />

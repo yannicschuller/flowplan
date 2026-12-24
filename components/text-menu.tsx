@@ -85,6 +85,7 @@ import {
 } from "@phosphor-icons/react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
+import { NodeSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import { blockToMath, blockToToggle } from "@/lib/block-turn";
 import { highlightColors, textColors } from "@/lib/text-marks";
@@ -265,6 +266,9 @@ export function TextMenu({
       if (empty || !editor.view.hasFocus()) return;
       // Selected table cells have their own menu (#240, components/table-controls.tsx).
       if (editor.state.selection instanceof CellSelection) return;
+      // A whole block (as after moving it) is no selected text. A click into
+      // another line has it still for a moment, and the menu would lie there.
+      if (editor.state.selection instanceof NodeSelection) return;
       if (!editor.state.doc.textBetween(from, to, " ").trim()) return;
       setPlace({ ...selectionBox(), mode: "selection", ...(touch ? { touch } : {}) });
     };

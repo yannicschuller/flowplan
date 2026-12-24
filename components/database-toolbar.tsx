@@ -30,6 +30,7 @@ import {
   filterGroupSchema,
   hasRelativeFilters,
   MAX_FILTER_NODES,
+  withoutUnfinished,
 } from "@/lib/database-filters";
 import { canGroupField } from "@/lib/database-groups";
 import { filterSentence } from "@/lib/database-phone";
@@ -260,8 +261,26 @@ export function FilterChipBody({
     dirty.current = false;
     void saveRef.current(next);
   };
-  // Closing the panel saves what is still pending.
-  useEffect(() => flush, []);
+  // Closing the panel saves what is still pending, without the conditions
+  // that never got a value.
+  const opened = useRef(draft),
+    mayChange = useRef(editable);
+  mayChange.current = editable;
+  const closed = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (closed.current) clearTimeout(closed.current);
+    return () => {
+      // A tick later: React's strict mode unmounts and mounts once at first.
+      closed.current = setTimeout(() => {
+        const kept = withoutUnfinished(latest.current, opened.current);
+        if (mayChange.current && JSON.stringify(kept) !== JSON.stringify(latest.current)) {
+          latest.current = kept;
+          dirty.current = true;
+        }
+        flush();
+      });
+    };
+  }, []);
   const change = (next: FilterGroup) => {
     latest.current = next;
     dirty.current = true;
