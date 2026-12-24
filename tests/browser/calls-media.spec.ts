@@ -276,6 +276,20 @@ test("the settings dialog leaves the call running: shortcuts, focus, camera, han
   await closeSettings(page);
   await expect(arrow).toBeFocused();
 
+  // Full screen shows the call alone: the settings leave it, and F does not bring it back over them.
+  const fullscreen = () => page.evaluate(() => !!document.fullscreenElement);
+  await panel.getByRole("button", { name: "Groß anzeigen" }).click();
+  await page.keyboard.press("f");
+  await expect.poll(fullscreen).toBe(true);
+  await arrow.click();
+  await expect(dialogs).toBeVisible();
+  await expect.poll(fullscreen).toBe(false);
+  await dialogs.getByRole("tab", { name: "Audio" }).focus();
+  await page.keyboard.press("f");
+  await page.waitForTimeout(300);
+  expect(await fullscreen()).toBe(false);
+  await closeSettings(page);
+
   // The call ends while the dialog is open: it closes with it.
   await arrow.press("Enter");
   await expect(dialogs).toBeVisible();

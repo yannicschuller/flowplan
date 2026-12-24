@@ -45,7 +45,7 @@ export function CallSettings({ view, session, section, onSection, onClose, onClo
           <SettingsGroup>
             <DeviceRow view={view} session={session} kind="audioinput" label={t("Mikrofon", "Microphone")} />
             {outputSelectable() && <DeviceRow view={view} session={session} kind="audiooutput" label={t("Lautsprecher", "Speaker")} />}
-            {!view.devices.length && <NoDevices />}
+            {!view.devices.some((d) => d.kind !== "videoinput") && <NoDevices />}
           </SettingsGroup>
           {sends && <CallSoundSettings view={view} session={session} />}
         </SettingsSection>
@@ -57,7 +57,7 @@ export function CallSettings({ view, session, section, onSection, onClose, onClo
             {sends && <Preview view={view} session={session} />}
             <SettingsGroup>
               <DeviceRow view={view} session={session} kind="videoinput" label={t("Kamera", "Camera")} />
-              {!view.devices.length && <NoDevices />}
+              {!view.devices.some((d) => d.kind === "videoinput") && <NoDevices />}
             </SettingsGroup>
           </div>
           {sends && <CallBackgroundSettings view={view} session={session} />}
