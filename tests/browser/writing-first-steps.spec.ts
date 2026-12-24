@@ -76,7 +76,8 @@ test("text menu and block menu are never open together", async ({ page }, info) 
   const textMenu = page.locator(".text-menu");
   const blockMenu = page.getByRole("searchbox", { name: "Aktionen und Blocktypen suchen" });
   // The text menu first, then the handle.
-  await line.dblclick();
+  // On the first word: the middle of the paragraph is past its text.
+  await line.dblclick({ position: { x: 12, y: 10 } });
   await expect(textMenu).toBeVisible();
   await page.getByRole("button", { name: /^Blockaktionen: [^·]+ · Alpha Bravo Charlie$/ }).click();
   await expect(blockMenu).toBeVisible();
@@ -89,7 +90,7 @@ test("text menu and block menu are never open together", async ({ page }, info) 
   // (Escape leaves the block chosen; a click elsewhere drops that.)
   await page.keyboard.press("Escape");
   await content(page).getByText("Ende", { exact: true }).click();
-  await line.click({ button: "right" });
+  await line.click({ button: "right", position: { x: 12, y: 10 } });
   await expect(textMenu).toBeVisible();
   await expect(blockMenu).toHaveCount(0);
   // "/" by keyboard: the selection is gone and with it the text menu.
