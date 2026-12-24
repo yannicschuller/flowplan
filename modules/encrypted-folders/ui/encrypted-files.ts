@@ -11,6 +11,7 @@ import { api, ApiError } from "@/modules/ui/ui/ui";
 import { encryptTitle, openSpace, spaceKey, stayUnlocked } from "@/modules/auth/ui/e2ee-store";
 import * as e2ee from "@/modules/auth/e2ee";
 import type { EncryptedFolderListing } from "@/modules/encrypted-folders/e2ee-folders";
+import { resumable } from "@/modules/encrypted-folders/resumable";
 import { drawable, secretKind, secretMime, SECRET_FILE_MAX, SECRET_ZIP_MAX, type SecretFile } from "@/modules/encrypted-folders/encrypted-folder";
 import { sanitizeFileName } from "@/modules/shared/file-name";
 import { folderChanged, SECRET_TRANSFER_EVENT, type Transfer } from "@/modules/folders/folder-client";
@@ -456,44 +457,43 @@ export function transferFiles({ mode, files, from, to, title, purge }: Transfer)
       const free = to.encrypted ? await namesIn(to.folderId, to.spaceId) : null;
       return files.map((file): Item => {
         const known = sources?.get(file.id);
-        // A copy that arrived is not made twice when only the rest failed.
-        let arrived = false;
+        const copy = async (signal: AbortSignal, onShare: Report) => {
+          let bytes: Bytes, mime: string;
+          if (from.encrypted) {
+            if (!known || known.broken) throw new Error(t("Die Datei lässt sich mit deinen Schlüsseln nicht öffnen.", "The file can't be opened with your keys."));
+            bytes = await readSecretFile(from.spaceId, file.id, { signal });
+            mime = known.mime;
+          } else {
+            const answer = await fetch(`/api/files/${file.id}`, { cache: "no-store", signal });
+            if (!answer.ok) throw new Error(t("Die Datei konnte nicht geladen werden.", "The file could not be loaded."));
+            if (Number(answer.headers.get("Content-Length")) > SECRET_FILE_MAX) {
+              answer.body?.cancel().catch(console.error);
+              throw new Error(tooLargeText());
+            }
+            bytes = new Uint8Array(await answer.arrayBuffer());
+            mime = answer.headers.get("Content-Type") || "";
+          }
+          const name = known?.name ?? file.name;
+          if (free) await putSecretFile(to.spaceId, to.folderId, { name: await free(name), mime, bytes }, signal, onShare);
+          else {
+            const form = new FormData();
+            form.set("pageId", to.folderId);
+            form.set("file", new File([bytes], name, { type: mime || "application/octet-stream" }), name);
+            await send(form, bytes.length, signal, onShare);
+          }
+          folderChanged(to.folderId);
+        };
+        const trash = async () => {
+          await api("/api/command", { action: "file.delete", fileIds: [file.id] });
+          if (from.folderId) folderChanged(from.folderId);
+        };
+        const purgeOriginal = async () => {
+          await api("/api/command", { action: "file.purge", fileId: file.id });
+        };
         return {
           name: file.name,
           size: known?.size ?? 0,
-          run: async (signal, onShare) => {
-            if (!arrived) {
-              let bytes: Bytes, mime: string;
-              if (from.encrypted) {
-                if (!known || known.broken) throw new Error(t("Die Datei lässt sich mit deinen Schlüsseln nicht öffnen.", "The file can't be opened with your keys."));
-                bytes = await readSecretFile(from.spaceId, file.id, { signal });
-                mime = known.mime;
-              } else {
-                const answer = await fetch(`/api/files/${file.id}`, { cache: "no-store", signal });
-                if (!answer.ok) throw new Error(t("Die Datei konnte nicht geladen werden.", "The file could not be loaded."));
-                if (Number(answer.headers.get("Content-Length")) > SECRET_FILE_MAX) {
-                  answer.body?.cancel().catch(console.error);
-                  throw new Error(tooLargeText());
-                }
-                bytes = new Uint8Array(await answer.arrayBuffer());
-                mime = answer.headers.get("Content-Type") || "";
-              }
-              const name = known?.name ?? file.name;
-              if (free) await putSecretFile(to.spaceId, to.folderId, { name: await free(name), mime, bytes }, signal, onShare);
-              else {
-                const form = new FormData();
-                form.set("pageId", to.folderId);
-                form.set("file", new File([bytes], name, { type: mime || "application/octet-stream" }), name);
-                await send(form, bytes.length, signal, onShare);
-              }
-              arrived = true;
-              folderChanged(to.folderId);
-            }
-            if (mode === "copy") return;
-            await api("/api/command", { action: "file.delete", fileIds: [file.id] });
-            if (from.folderId) folderChanged(from.folderId);
-            if (purge) await api("/api/command", { action: "file.purge", fileId: file.id });
-          },
+          run: resumable(mode === "copy" ? [copy] : purge ? [copy, trash, purgeOriginal] : [copy, trash]),
         };
       });
     },
