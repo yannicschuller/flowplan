@@ -739,6 +739,13 @@ async function openView(page: Page, name: string) {
 }
 
 // The phone drawer (the sidebar).
+// The menu of a space made for the scene. It stands last in the tree: in the
+// middle of the screen its menu opens beside the pointer, not under it.
+async function openSpaceMenu(page: Page, name: string) {
+  const manage = button(page, `Manage space ${name}`).first();
+  await manage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await manage.click();
+}
 async function openDrawer(page: Page) {
   await page.locator(".mobile-tab-bar, .topbar").getByRole("button", { name: "Open navigation", exact: true }).first().click();
   await page.locator(".nav-open .sidebar").waitFor();
@@ -7649,7 +7656,7 @@ const dialogScenes: Scene[] = [
       await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await button(page, `Manage space ${name}`).click();
+      await openSpaceMenu(page, name);
       await page.getByRole("menuitem", { name: "Edit space …" }).click();
       await waitDialog(page, "Manage space");
       await page.getByText("Git export", { exact: true }).click();
@@ -7726,7 +7733,7 @@ const dialogScenes: Scene[] = [
       await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name: "Safety", parentId: spaceId });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await button(page, `Manage space ${name}`).click();
+      await openSpaceMenu(page, name);
       await page.getByRole("menuitem", { name: "Export as Markdown …" }).click();
       await page.getByRole("dialog").last().waitFor();
     },
