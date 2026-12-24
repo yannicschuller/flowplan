@@ -68,7 +68,11 @@ export function TagSuggestList({
     window.addEventListener("resize", reposition);
     window.visualViewport?.addEventListener("resize", reposition);
     window.addEventListener("scroll", onScroll, true);
+    // Typed while the sheet around the field still slides in: measured on
+    // the way, the list would stay below the screen's edge.
+    window.addEventListener("animationend", reposition, true);
     return () => {
+      window.removeEventListener("animationend", reposition, true);
       window.removeEventListener("resize", reposition);
       window.visualViewport?.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", onScroll, true);
