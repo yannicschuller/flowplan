@@ -155,6 +155,10 @@ test("block handles drag with mouse or touch, bulk actions preserve content and 
   ).toHaveText(["Bravo", "Charlie", "Alpha"]);
   await bar.getByRole("button", { name: "Fertig", exact: true }).click();
   await expect(page.locator(".document-block-pick")).toHaveCount(0);
+  // On a phone the bar with Undo shows only while one writes, and leaves a
+  // moment after "Fertig": the caret into the text first. Where it was
+  // before the selection mode, the editor must follow it too.
+  await caretIn(editor.locator(":scope > p", { hasText: "Bravo" }), mobile);
   await page.getByTitle("Rückgängig", { exact: true }).click();
   await expect(
     editor.locator(":scope > p").filter({ hasText: /\S/ }),

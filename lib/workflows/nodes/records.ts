@@ -9,10 +9,11 @@ import { withRowActivity } from "../../row-activity-context";
 import { requirePage } from "../../permissions";
 import { flushRelationChanges } from "../../relation-sync";
 import { assertRowAccess, visibleRows } from "../../row-access";
-import { assertFieldsWritable, unwritableFieldIds } from "../../field-access";
+import { assertFieldsWritable, hiddenFieldsFor, stripCells, unwritableFieldIds } from "../../field-access";
 import { isEncryptedPage } from "../../e2ee-server";
 import { behindJournalPin } from "../runner";
 import { computedCells } from "../../database";
+import { relatedForRows } from "../../related-data";
 import { matches } from "../../database-filters";
 import { isFormattedText } from "../../inline-markdown";
 import { cellText } from "../../cell-text";
@@ -362,9 +363,12 @@ export const recordFind: NodeImpl = async (ctx) => {
     if (!results.length) return true;
     return g.join === "or" ? results.some(Boolean) : results.every(Boolean);
   };
+  const { related, relatedSchemas } = await relatedForRows(ctx.runner!, page, fields, visible as unknown as Row[]);
+  // A computed property hidden from the runner reads as empty as well (#894).
+  const hidden = await hiddenFieldsFor(ctx.runner!, page, fields);
   const computed = visible.map((r) => {
     const row = r as unknown as Row;
-    return { row, cells: computedCells(row, fields) };
+    return { row, cells: stripCells(computedCells(row, fields, related, relatedSchemas), hidden) };
   });
   let found = computed.filter((r) => test(r.cells, c.filter || { kind: "group", join: "and", rules: [] }));
   if (c.sort) {
