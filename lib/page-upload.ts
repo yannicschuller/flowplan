@@ -51,8 +51,9 @@ export async function storeUploadFile(
   page: UploadOwner,
   // sha256: the content hash when the caller has it already. folder: an
   // entry of the folder page (#1658, lib/folders.ts). sourceSha256: the hash
-  // as it was sent, when the server changed it (#1660).
-  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null; sourceSha256?: string | null; folder?: boolean; collected?: Collected },
+  // as it was sent, when the server changed it (#1660). cipher: an entry of an
+  // encrypted folder (#1662, lib/e2ee-folders.ts), its name in there.
+  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null; sourceSha256?: string | null; folder?: boolean; cipher?: string; collected?: Collected },
 ) {
   const sha256 = file.sha256 ?? (await sha256File(file.path));
   const path = uploadPath(file.id);
@@ -84,7 +85,7 @@ export async function storeFolderCopy(
 async function store(
   user: Identity,
   page: UploadOwner,
-  file: { id: string; name: string; mime: string; size: number; sha256?: string | null; sourceSha256?: string | null; folder?: boolean; collected?: Collected },
+  file: { id: string; name: string; mime: string; size: number; sha256?: string | null; sourceSha256?: string | null; folder?: boolean; cipher?: string; collected?: Collected },
   // Writes the file inside the transaction (null: it is in place already).
   write: ((path: string) => void) | null,
 ) {
@@ -112,9 +113,9 @@ async function store(
     }
     // Names in a folder are unique: a taken one gets a number. Loaded when
     // needed (lib/folders.ts stores its copies through this module).
-    const name = file.folder ? await (await import("./folders")).nameInFolder(pageId, file.name) : file.name;
+    const name = file.folder && !file.cipher ? await (await import("./folders")).nameInFolder(pageId, file.name) : file.name;
     await run(
-      "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256,source_sha256,in_folder) VALUES(?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256,source_sha256,in_folder,cipher) VALUES(?,?,?,?,?,?,?,?,?,?)",
       file.id,
       pageId,
       name,
@@ -124,6 +125,7 @@ async function store(
       file.sha256 ?? null,
       file.sourceSha256 ?? null,
       file.folder ? 1 : 0,
+      file.cipher ?? null,
     );
     if (file.collected) {
       await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), pageId);

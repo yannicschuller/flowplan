@@ -371,9 +371,10 @@ import { WhiteboardTitleCard } from "./whiteboard/title-card";
 import { htmlHasContent } from "@/lib/title-hint";
 import { NewPageDialog } from "./new-page-dialog";
 import { FileVersionsHost } from "./file-versions";
-import { canPickFolders, draggedFiles, folderZipUrl, FOLDER_FILES_TYPE, FOLDER_UPLOAD_EVENT, folderChanged, type DraggedFiles, type FolderUpload } from "@/lib/folder-client";
+import { canPickFolders, draggedFiles, folderZipUrl, FOLDER_FILES_TYPE, FOLDER_UPLOAD_EVENT, folderChanged, type DraggedFiles, type FolderUpload, type TreeSource } from "@/lib/folder-client";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
 import { useFolderTreeUploads } from "./folder-tree-uploads";
+import { EncryptedTransfersHost } from "./encrypted-transfers-host";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
 import { hasFolders, resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
@@ -4388,6 +4389,12 @@ export default function WorkspaceApp({
   // Whole folders (#1660): into a folder, below another page or at the top
   // of a space. The tree hears of the new folders once per step.
   const folderTrees = useFolderTreeUploads({
+    // The folder picker's files for an encrypted space (#1662).
+    onPicked: (place, picked) => {
+      if (!isSecretSpace(place.spaceId)) return false;
+      uploadSecret(place.spaceId, place.parentId, { picked });
+      return true;
+    },
     onFolders: ({ spaceId, parentId }) => {
       if (parentId) foldPage(parentId, false);
       else foldSpace(spaceId, false);
@@ -4399,6 +4406,26 @@ export default function WorkspaceApp({
     parentId,
     name: (parentId ? activePages.find((p) => p.id === parentId)?.title : boot.spaces.find((s) => s.id === spaceId)?.name) || t("Ohne Titel", "Untitled"),
   });
+  const isSecretSpace = (sid: string) => !!(boot.spaces.find((s) => s.id === sid) as { encrypted?: number } | undefined)?.encrypted;
+  // Into an encrypted space (#1662): read, encrypted and sent by this device.
+  const uploadSecret = (sid: string, folderId: string | null, source: TreeSource | { files: File[] }) => {
+    if (folderId) foldPage(folderId, false);
+    else foldSpace(sid, false);
+    void import("./encrypted-files").then(({ asTreeFiles, uploadSecretFiles }) =>
+      uploadSecretFiles({
+        workspaceId: boot.workspace.id,
+        spaceId: sid,
+        folderId,
+        encryptTitles: !!(boot.spaces.find((s) => s.id === sid) as { encrypt_titles?: number } | undefined)?.encrypt_titles,
+        pages: activePages,
+        read: async (signal) => {
+          if ("files" in source) return { folders: [], files: asTreeFiles(source.files) };
+          const { pickedTree, readTree } = await import("@/lib/tree-files");
+          return await readTree("dropped" in source ? source.dropped : pickedTree(source.picked), { signal });
+        },
+      }),
+    );
+  };
   const pickFolderTree = (sid: string) => {
     if (filePagesAllowed(sid, null, true)) folderTrees.pick(treePlace(sid, null));
   };
@@ -4406,7 +4433,8 @@ export default function WorkspaceApp({
   // split view), or dropped on it in the tree – as entries, not as pages.
   const uploadIntoFolder = ({ folderId, spaceId, files, tree }: FolderUpload) => {
     if ((!files.length && !tree) || needsConnection()) return;
-    if (tree) folderTrees.add(tree, treePlace(spaceId, folderId));
+    if (isSecretSpace(spaceId)) uploadSecret(spaceId, folderId, tree ?? { files });
+    else if (tree) folderTrees.add(tree, treePlace(spaceId, folderId));
     else filePages.upload(files, { spaceId, parentId: null, folder: folderId });
   };
   const folderUpload = useRef(uploadIntoFolder);
@@ -4462,9 +4490,14 @@ export default function WorkspaceApp({
     const space = boot.spaces.find((s) => s.id === sid) as { encrypted?: number; encrypt_titles?: number } | undefined;
     if (!space) return false;
     if (space.encrypted || space.encrypt_titles) {
-      if (folders) showNotice(t("In verschlüsselten Bereichen gibt es noch keine Ordner.", "There are no folders in encrypted spaces yet."));
-      else
-        showNotice(
+      // Folders, and files into a folder, are encrypted here (#1662).
+      if (space.encrypted && (folders || activePages.some((p) => p.id === parentId && p.kind === "folder"))) {
+        if (needsConnection()) return false;
+        if (e2eeState.unlocked) return true;
+        setE2eeDialog(e2eeState.identity ? "unlock" : "setup");
+        return false;
+      }
+      showNotice(
           t(
             "In verschlüsselten Bereichen kannst du Dateien nur in eine Seite ziehen, nicht als eigene Seiten hochladen.",
             "In encrypted spaces you can only drop files into a page, not upload them as pages of their own.",
@@ -4490,19 +4523,26 @@ export default function WorkspaceApp({
     let dropped = everything;
     if (folders) {
       const trees = intoFolder ? everything : everything.filter((item) => hasFolders([item]));
-      folderTrees.add({ dropped: trees }, treePlace(sid, parentId));
+      if (isSecretSpace(sid)) uploadSecret(sid, parentId, { dropped: trees });
+      else folderTrees.add({ dropped: trees }, treePlace(sid, parentId));
       dropped = everything.filter((item) => !trees.includes(item));
       if (!dropped.length) return;
     }
     void resolveDropped(dropped).then(({ files, errors }) => {
       for (const error of errors) reportError(error);
       if (intoFolder) uploadIntoFolder({ folderId: parentId!, spaceId: sid, files });
+      else if (files.length && isSecretSpace(sid)) filePagesAllowed(sid, null);
       else if (files.length) filePages.upload(files, { spaceId: sid, parentId });
     });
   };
   // A folder with its subfolders as a ZIP (#1660).
   const downloadFolder = async (id: string) => {
-    if (!needsConnection()) await (await import("./folder-zip")).downloadZip(folderZipUrl(id), t);
+    if (needsConnection()) return;
+    const page = activePages.find((p) => p.id === id);
+    if (!page || !isSecretSpace(page.space_id)) return await (await import("./folder-zip")).downloadZip(folderZipUrl(id), t);
+    // Decrypted and packed here (#1662).
+    if (!e2eeState.unlocked) return setE2eeDialog(e2eeState.identity ? "unlock" : "setup");
+    (await import("./encrypted-files")).zipSecretFolder({ folderId: id, spaceId: page.space_id, title: page.title, pages: activePages });
   };
   // The file picker, from a click.
   // `databases`: a .csv, .xlsx or .numbers becomes a database ("Neue Seite", #779).
@@ -7582,7 +7622,7 @@ export default function WorkspaceApp({
                                 {t("Datei hochladen …", "Upload file …")}
                               </Dropdown.Item>
                               {/* With its subfolders, as folders (#1660). */}
-                              {canPickFolders() && featureShown("folders") && !(space as { encrypted?: number }).encrypted && !(space as { encrypt_titles?: number }).encrypt_titles && (
+                              {canPickFolders() && featureShown("folders") && (
                                 <Dropdown.Item className="dropdown-item" onSelect={() => pickFolderTree(space.id)}>
                                   <FolderSimplePlus />
                                   {t("Ordner hochladen …", "Upload folder …")}
@@ -9009,6 +9049,24 @@ export default function WorkspaceApp({
                     <NotebookView key={data.page.id} pageId={data.page.id} userId={boot.user.id} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={(message) => notifyError(message)} />
                   ) : data.page.kind === "dashboard" && data.dashboard ? (
                     <DashboardView key={data.page.id} pageId={data.page.id} dashboard={data.dashboard} editable={editable} userId={boot.user.id} members={boot.members} pages={activePages} onRefresh={refresh} onError={notifyError} />
+                  ) : data.page.kind === "folder" && data.folder && data.encrypted ? (
+                    <EncryptedPage
+                      key={data.page.id}
+                      userId={boot.user.id}
+                      page={data.page}
+                      spaceId={data.encrypted.spaceId}
+                      title={titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title}
+                      editable={editable}
+                      folder={{
+                        revision: data.folder.revision,
+                        spaces: boot.spaces,
+                        pages: activePages,
+                        onOpenPage: (id) => void openPage(id),
+                        onAddFolder: canCreate ? () => addPage("folder", data.page.id, data.page.space_id) : undefined,
+                      }}
+                      onStatus={setStatus}
+                      onError={(message) => notifyError(new Error(message))}
+                    />
                   ) : data.page.kind === "folder" && data.folder ? (
                     <FolderView
                       key={data.page.id}
@@ -10373,8 +10431,8 @@ export default function WorkspaceApp({
               </label>
               <p className="muted">
                 {t(
-                  "Ende-zu-Ende-verschlüsselt: Inhalte, Dateien und auf Wunsch Titel werden im Browser verschlüsselt; der Server und Sicherungen enthalten nur Chiffretext. Sichtbar bleiben Seitenstruktur, Größen, Zeitpunkte und Mitglieder. Nur Dokumente – keine Datenbanken, Kommentare, Suche, KI, Freigabelinks oder Veröffentlichung.",
-                  "End-to-end encrypted: content, files and optionally titles are encrypted in the browser; the server and backups hold only ciphertext. Page structure, sizes, times and members stay visible. Documents only – no databases, comments, search, AI, share links or publishing.",
+                  "Ende-zu-Ende-verschlüsselt: Inhalte, Dateien und auf Wunsch Titel werden im Browser verschlüsselt; der Server und Sicherungen enthalten nur Chiffretext. Sichtbar bleiben Seitenstruktur, Größen, Zeitpunkte und Mitglieder. Nur Dokumente und Ordner – keine Datenbanken, Kommentare, Suche, KI, Freigabelinks oder Veröffentlichung.",
+                  "End-to-end encrypted: content, files and optionally titles are encrypted in the browser; the server and backups hold only ciphertext. Page structure, sizes, times and members stay visible. Documents and folders only – no databases, comments, search, AI, share links or publishing.",
                 )}
               </p>
               <p className="e2ee-warning">
@@ -10948,6 +11006,7 @@ export default function WorkspaceApp({
       <Toaster />
       <div className="upload-panels">
         {folderTrees.panel}
+        <EncryptedTransfersHost />
         {filePages.panel}
       </div>
       <FileVersionsHost />

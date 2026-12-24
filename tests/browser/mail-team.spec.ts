@@ -117,7 +117,9 @@ test("team inbox: assign, status and an internal note in a shared mailbox, views
     await panel.getByRole("button", { name: "Interne Notiz" }).click();
     await panel.getByRole("textbox", { name: "Interne Notiz" }).fill(NOTE);
     await panel.getByRole("button", { name: "Notiz speichern" }).click();
-    await expect(panel.getByText(NOTE)).toBeVisible({ timeout: 20_000 });
+    // In the list: the field still holds the text for a moment.
+    await expect(panel.getByRole("list", { name: "Interne Notizen" }).getByText(NOTE)).toBeVisible({ timeout: 20_000 });
+    await expect(panel.getByRole("textbox", { name: "Interne Notiz" })).toHaveValue("");
 
     // Views: waiting has it, open not; "Meine" has it.
     await views.getByRole("button", { name: /Wartet/ }).click();

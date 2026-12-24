@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 223;
+export const SCHEMA_VERSION = 224;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2257,6 +2257,11 @@ function migrate(d: DatabaseSync) {
   // locks and what is only there for a moment. An older version would keep a
   // deleted or merged account's app passwords, hence the number.
   migrateWebdav(d);
+  // Schema 224 – folders in end-to-end encrypted spaces (#1662,
+  // lib/e2ee-folders.ts): files.cipher, file_versions.cipher and
+  // e2ee_file_thumbs. An older version would refuse such folders and restore
+  // a version without its encrypted name, hence the number.
+  migrateEncryptedFolders(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4603,6 +4608,25 @@ export function migrateWebdav(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS webdav_scratch_updated ON webdav_scratch(updated_at);
     CREATE TABLE IF NOT EXISTS webdav_aside(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,version INTEGER,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS webdav_aside_user ON webdav_aside(user_id);`);
+}
+// Schema 224 – folders in end-to-end encrypted spaces (#1662).
+// files.cipher: a file's name, type, size and pixels, encrypted in the
+//   browser (lib/e2ee.ts encryptFileMeta); files.name stays "encrypted.bin".
+//   Set for the files of folders there, NULL for every other file.
+// file_versions.cipher: the same of an earlier version.
+// e2ee_file_thumbs: the small picture the device drew of a file, encrypted.
+export function migrateEncryptedFolders(d: DatabaseSync) {
+  for (const table of ["files", "file_versions"])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "cipher")) d.exec(`ALTER TABLE ${table} ADD COLUMN cipher TEXT`);
+  d.exec("CREATE TABLE IF NOT EXISTS e2ee_file_thumbs(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,data BLOB NOT NULL)");
+  const kind = d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='e2ee_page_kind'").get() as { sql: string } | undefined;
+  if (!kind?.sql.includes("'folder'"))
+    d.exec(`DROP TRIGGER IF EXISTS e2ee_page_kind;
+      CREATE TRIGGER e2ee_page_kind BEFORE INSERT ON pages WHEN NEW.kind NOT IN ('document','folder') AND EXISTS(SELECT 1 FROM spaces s WHERE s.id=NEW.space_id AND s.encrypted=1) BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;`);
+  // An entry of a folder there has its encrypted facts and no name.
+  const bare = "NEW.in_folder=1 AND (NEW.cipher IS NULL OR NEW.name!='encrypted.bin') AND EXISTS(SELECT 1 FROM pages p JOIN spaces s ON s.id=p.space_id WHERE p.id=NEW.page_id AND s.encrypted=1)";
+  d.exec(`CREATE TRIGGER IF NOT EXISTS e2ee_files_insert BEFORE INSERT ON files WHEN ${bare} BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;
+    CREATE TRIGGER IF NOT EXISTS e2ee_files_update BEFORE UPDATE OF page_id,name,in_folder,cipher ON files WHEN ${bare} BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;`);
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

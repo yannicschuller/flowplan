@@ -5,7 +5,10 @@
 // the drop of dragged files, which asks only when there is something to say.
 import "@/app/folder.css";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Info } from "@phosphor-icons/react";
+import { Info, LockKey, LockKeyOpen } from "@phosphor-icons/react";
+import { E2eeSetupDialog, E2eeUnlockDialog } from "./e2ee";
+import { useE2ee } from "./e2ee-store";
+import { transferFiles, type Place } from "./encrypted-files";
 import { useT } from "./i18n";
 import { api, Modal, reportError } from "./ui";
 import { showUndo } from "./toast";
@@ -26,15 +29,30 @@ const movedText = (files: readonly Named[], title: string, t: T) =>
     ? t(`„${files[0].name}“ nach „${title}“ verschoben.`, `“${files[0].name}” moved to “${title}”.`)
     : t(`${files.length} Dateien nach „${title}“ verschoben.`, `${files.length} files moved to “${title}”.`);
 
+// Where files of the folder `fromId` go: with an encrypted space (#1662) on
+// either side only this device can carry them, and a copy within one as well.
+function routeOf({ spaces, pages }: { spaces: Spaces; pages: Pages }, mode: "move" | "copy", fromId: string | null, targetId: string) {
+  const place = (id: string | null): Place => {
+    const spaceId = pages.find((p) => p.id === id)?.space_id ?? "";
+    return { folderId: id, spaceId, encrypted: !!(spaces.find((s) => s.id === spaceId) as { encrypted?: number } | undefined)?.encrypted };
+  };
+  const from = place(fromId),
+    to = { ...place(targetId), folderId: targetId };
+  const within = from.encrypted && to.encrypted && from.spaceId === to.spaceId;
+  return { from, to, within: within && mode === "move", device: (from.encrypted || to.encrypted) && !(within && mode === "move") };
+}
+
 // Moves and offers to take it back (into the folder they came from).
-async function moveNow(files: readonly Named[], fromId: string | null, targetId: string, title: string, t: T) {
-  await api("/api/command", { action: "file.move", fileIds: files.map((f) => f.id), targetId });
+// `within`: inside one encrypted space, where nothing is encrypted anew.
+async function moveNow(files: readonly Named[], fromId: string | null, targetId: string, title: string, t: T, within = false) {
+  const move = (to: string) => api("/api/command", within ? { action: "e2ee.file.move", fileIds: files.map((f) => f.id), pageId: to } : { action: "file.move", fileIds: files.map((f) => f.id), targetId: to });
+  await move(targetId);
   folderChanged(targetId, ...(fromId ? [fromId] : []));
   const text = movedText(files, title, t);
   if (fromId)
     showUndo(text, async () => {
       try {
-        await api("/api/command", { action: "file.move", fileIds: files.map((f) => f.id), targetId: fromId });
+        await move(fromId);
         folderChanged(targetId, fromId);
       } catch (error) {
         reportError(error);
@@ -82,6 +100,36 @@ function MoveEffects({ check }: { check: MoveCheck }) {
   );
 }
 
+// Before files change between readable and encrypted: what that means.
+function DeviceEffects({ mode, from, to, purge, onPurge }: { mode: "move" | "copy"; from: Place; to: Place; purge: boolean; onPurge: (purge: boolean) => void }) {
+  const t = useT();
+  const lines: string[] = [];
+  if (from.encrypted && !to.encrypted)
+    lines.push(
+      t("Die Dateien werden auf diesem Gerät entschlüsselt und danach lesbar gespeichert.", "The files are decrypted on this device and then stored readable."),
+      t("Der Server und alle mit Zugriff auf den Zielordner können sie dann lesen.", "The server and everyone with access to the target folder can read them then."),
+    );
+  else if (to.encrypted) lines.push(from.spaceId === to.spaceId ? t("Die Kopien werden auf diesem Gerät neu verschlüsselt.", "The copies are encrypted anew on this device.") : t("Die Dateien werden auf diesem Gerät für den Zielbereich verschlüsselt. Nur seine Mitglieder können sie öffnen.", "The files are encrypted for the target space on this device. Only its members can open them."));
+  if (from.spaceId !== to.spaceId) lines.push(t("Nur die aktuelle Version kommt mit. Links zu den bisherigen Dateien führen nicht zu den neuen.", "Only the current version comes along. Links to the files so far do not lead to the new ones."));
+  if (mode === "move" && !from.encrypted) lines.push(t("Das lesbare Original liegt danach im Papierkorb, bis es dort endgültig gelöscht wird. In Sicherungen des Servers kann es länger bleiben.", "The readable original is in the trash afterwards until it is deleted there for good. In backups of the server it can stay longer."));
+  lines.push(t("Höchstens 50 MB pro Datei.", "At most 50 MB per file."));
+  return (
+    <>
+      <ul className="folder-effects">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {mode === "move" && !from.encrypted && (
+        <label className="folder-purge">
+          <input type="checkbox" checked={purge} onChange={(e) => onPurge(e.target.checked)} />
+          {t("Original sofort endgültig löschen", "Delete the original for good right away")}
+        </label>
+      )}
+    </>
+  );
+}
+
 export function FolderTargetDialog({
   mode,
   files,
@@ -116,10 +164,15 @@ export function FolderTargetDialog({
   const targetId = target?.kind === "page" ? target.id : "";
   const title = pages.find((p) => p.id === targetId)?.title || untitled;
   const ids = files.map((f) => f.id).join();
+  const route = targetId ? routeOf({ spaces, pages }, mode, fromId, targetId) : null;
+  const byServer = !!route && !route.device && !route.within;
+  const e2ee = useE2ee();
+  const [purge, setPurge] = useState(false);
+  const [keys, setKeys] = useState<"setup" | "unlock" | null>(null);
   useEffect(() => {
     setCheck(null);
     setError("");
-    if (mode !== "move" || !targetId) return;
+    if (mode !== "move" || !targetId || !byServer) return;
     let live = true;
     api<MoveCheck>("/api/command", { action: "file.moveCheck", fileIds: ids.split(","), targetId })
       .then((found) => live && setCheck(found))
@@ -127,15 +180,21 @@ export function FolderTargetDialog({
     return () => {
       live = false;
     };
-  }, [mode, targetId, ids]);
-  const ready = !!targetId && (mode === "copy" || !!check);
+  }, [mode, targetId, ids, byServer]);
+  const ready = !!targetId && (mode === "copy" || !byServer || !!check);
   async function submit() {
     if (!ready || busy) return;
     setBusy(true);
     setError("");
     try {
+      if (route?.device && !e2ee.unlocked) return setKeys(e2ee.identity === null ? "setup" : "unlock");
       rememberMoveTarget(workspaceId, value);
-      if (mode === "move") return onDone(await moveNow(files, fromId, targetId, title, t), targetId);
+      if (route?.device) {
+        // Goes on in the panel at the bottom, also with this dialog closed.
+        transferFiles({ mode, files, from: route.from, to: route.to, title, purge });
+        return onClose();
+      }
+      if (mode === "move") return onDone(await moveNow(files, fromId, targetId, title, t, route?.within), targetId);
       await api("/api/command", { action: "file.copy", fileIds: ids.split(","), targetId });
       folderChanged(targetId);
       onDone(
@@ -174,6 +233,14 @@ export function FolderTargetDialog({
         {!given && (
           <MoveTargetPicker options={options} value={value} onChange={setValue} onConfirm={(chosen) => setValue(chosen)} workspaceId={workspaceId} label={t("Ordner suchen", "Search folder")} disabled={busy} />
         )}
+        {route?.device && (
+          <div role="status" className="folder-effects-box">
+            {route.to.encrypted ? <LockKey size={16} aria-hidden="true" /> : <LockKeyOpen size={16} aria-hidden="true" />}
+            <div>
+              <DeviceEffects mode={mode} from={route.from} to={route.to} purge={purge} onPurge={setPurge} />
+            </div>
+          </div>
+        )}
         <div role="status" className="folder-effects-box" data-empty={!check || undefined}>
           {check && (
             <>
@@ -188,6 +255,8 @@ export function FolderTargetDialog({
           </p>
         )}
       </div>
+      <E2eeSetupDialog open={keys === "setup"} onClose={() => setKeys(null)} />
+      <E2eeUnlockDialog open={keys === "unlock"} onClose={() => setKeys(null)} />
     </Modal>
   );
 }
@@ -206,9 +275,16 @@ export function FolderDrop({ drop, targetId, onDone, ...rest }: { drop: DraggedF
     started.current = true;
     void (async () => {
       try {
+        const route = routeOf(rest, "move", drop.fromId, targetId);
+        if (route.device) return setAsk(true);
+        const title = rest.pages.find((p) => p.id === targetId)?.title || t("Ohne Titel", "Untitled");
+        if (route.within) {
+          await moveNow(drop.files, drop.fromId, targetId, title, t, true);
+          return done.current();
+        }
         const check = await api<MoveCheck>("/api/command", { action: "file.moveCheck", fileIds: drop.files.map((f) => f.id), targetId });
         if (moveNeedsAsking(check)) return setAsk(true);
-        await moveNow(drop.files, drop.fromId, targetId, rest.pages.find((p) => p.id === targetId)?.title || t("Ohne Titel", "Untitled"), t);
+        await moveNow(drop.files, drop.fromId, targetId, title, t);
       } catch (error) {
         reportError(error);
       }

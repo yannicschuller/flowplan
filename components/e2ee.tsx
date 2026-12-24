@@ -10,6 +10,7 @@ import { Modal, download } from "./ui";
 import { useT } from "./i18n";
 import { CONTROL, SettingGroup, SettingRow, StatusBadge } from "./settings-ui";
 import { Select } from "./select";
+import type { EncryptedFolderProps } from "./encrypted-folder";
 import type { SaveStatus } from "@/lib/save-status";
 import type { Page, Space } from "@/lib/types";
 import { PageTitleField } from "./page-title-field";
@@ -40,6 +41,7 @@ import { PasswordInput } from "./password-input";
 import { post, StepUpDialog, type Pending } from "./sign-in-methods";
 import type { StepUpMethods } from "@/lib/step-up";
 
+const EncryptedFolder = dynamic(() => loadView(() => import("./encrypted-folder")), { ssr: false });
 const EncryptedEditor = dynamic(() => loadView(() => import("./encrypted-editor")), { ssr: false });
 export const MIN_PASSPHRASE = 10;
 
@@ -315,6 +317,7 @@ export function EncryptedPage({
   spaceId,
   title,
   editable,
+  folder,
   onStatus,
   onError,
 }: {
@@ -323,6 +326,8 @@ export function EncryptedPage({
   spaceId: string;
   title: string;
   editable: boolean;
+  // A folder (#1662) instead of a document.
+  folder?: Omit<EncryptedFolderProps, "page" | "editable">;
   onStatus: (status: SaveStatus) => void;
   onError: (message: string) => void;
 }) {
@@ -378,6 +383,7 @@ export function EncryptedPage({
         "You do not have the key of this space. A member who has it must add you under “Members and keys”.",
       ),
     );
+  else if (folder) content = <EncryptedFolder key={page.id} page={{ ...page, title }} editable={editable} {...folder} />;
   else
     content = (
       <EncryptedEditor key={page.id} pageId={page.id} spaceId={spaceId} title={title} editable={editable} onStatus={onStatus} onError={onError} />
@@ -568,8 +574,8 @@ export function EncryptedSpaceMembers({ spaceId, userId, open, onClose, onChange
           {error && <p className="form-error" role="alert">{error}</p>}
           <p className="muted">
             {t(
-              "Verschlüsselte Bereiche enthalten nur Dokumente. Datenbanken, Kommentare, Suche, KI, Freigabelinks und Veröffentlichung sind hier nicht verfügbar.",
-              "Encrypted spaces hold documents only. Databases, comments, search, AI, share links and publishing are not available here.",
+              "Verschlüsselte Bereiche enthalten nur Dokumente und Ordner. Datenbanken, Kommentare, Suche, KI, Freigabelinks und Veröffentlichung sind hier nicht verfügbar.",
+              "Encrypted spaces hold documents and folders only. Databases, comments, search, AI, share links and publishing are not available here.",
             )}
           </p>
           <a className="button" href={`/api/e2ee/spaces/${spaceId}/archive`} download>

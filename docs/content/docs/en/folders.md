@@ -118,7 +118,7 @@ The [Markdown export](/export) as a ZIP includes the files until it is about 60 
 
 ## Limits {since=0.17.0}
 
-- There are no folders in [encrypted spaces](/encrypted-spaces) yet.
+- In [encrypted spaces](/encrypted-spaces#folders) there is no collecting, no network drive and no office editing, and a file may have at most 50 MB.
 - A folder can't be saved as a template. **Duplicate** takes its content along.
 - Offline, a folder doesn't show its files.
 

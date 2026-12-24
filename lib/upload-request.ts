@@ -212,6 +212,13 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     const room = await versionRoom(fileId, file.size);
     await enforceQuota(page.workspace_id, room);
     await enforceUserStorage(user, room);
+    if (await isEncryptedPage(page)) {
+      // Encrypted on the device (#1662): nothing to look into.
+      if (file.head.subarray(0, 4).toString("latin1") !== "FPX2") throw new HttpError(400, "Ungültige Eingabe.");
+      const { ENCRYPTED_FILE, fileCipher } = await import("./e2ee-folders");
+      const cipher = await fileCipher(user, page, fields.get("cipher"));
+      return await (await import("./file-versions")).replaceFileContent(user, fileId, { path: file.path, name: ENCRYPTED_FILE, mime: "application/octet-stream", size: file.size }, { expected, cipher });
+    }
     // The same checks as for any upload: the type from the content, no
     // location in photos, a clean name.
     const mime = uploadMime(file.type, file.name, file.head);
@@ -266,17 +273,22 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   const fid = claimed?.id ?? id();
   // The type must match the content (its first bytes); photos lose
   // their location (rewritten on disk only when they have one).
-  if (encrypted && file.head.subarray(0, 4).toString("latin1") !== "FPX1") throw new HttpError(400, "Ungültige Eingabe.");
+  const sealedFolder = encrypted && p.kind === "folder";
+  if (encrypted && file.head.subarray(0, 4).toString("latin1") !== (sealedFolder ? "FPX2" : "FPX1")) throw new HttpError(400, "Ungültige Eingabe.");
   const mime = encrypted ? "application/octet-stream" : uploadMime(file.type, file.name, file.head);
   // Into a folder (#1658, lib/folders.ts): a file of its own there, whatever
   // else the workspace has. A cover or a comment's attachment is not an
   // entry of the folder.
   const folder = p.kind === "folder" && !encrypted && !purpose;
+  // Into an encrypted folder (#1662, lib/e2ee-folders.ts): under the id its
+  // content is bound to, with its encrypted name.
+  if (sealedFolder && !claimed) throw new HttpError(400, "Ungültige Eingabe.");
+  const cipher = sealedFolder ? await (await import("./e2ee-folders")).fileCipher(user, p, fields.get("cipher")) : undefined;
   const sent = folder ? await sentHash(file.path, mime) : null;
   const changed = !encrypted && (await stripped(file, mime, options));
   const name = encrypted ? "encrypted.bin" : cleanName(file.name, options);
   const sha256 = await sha256File(file.path);
-  if (folder) await requireModuleIn("folders", p.workspace_id);
+  if (folder || sealedFolder) await requireModuleIn("folders", p.workspace_id);
   // The same file already in the workspace, readable by the uploader
   // (#947, lib/file-hashes.ts): used here instead of a second copy. Not for
   // a comment's attachment (its own upload, lib/comment-extras.ts), a file
@@ -289,10 +301,11 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     }
   }
   // Checked again with the insert (parallel uploads, lib/page-upload.ts).
-  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path, sha256, sourceSha256: changed ? sent : null, folder });
+  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path, sha256, sourceSha256: changed ? sent : null, folder: folder || sealedFolder, cipher });
   // The size and blurred picture shown while the image loads; encrypted
   // files are never looked into.
   let placeholder = null;
+  if (sealedFolder) pagesChanged([pageId]);
   if (encrypted) await storePlaceholder(fid, null);
   else placeholder = await placeholderForUpload(fid, mime, pageId, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
   if (folder) {
