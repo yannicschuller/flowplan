@@ -58,6 +58,89 @@ export async function relatedData(user: Identity, root: Page, options: { rootRow
   }
   return { related, relatedSchemas };
 }
+// Readable databases of the root's workspace by id: the page and its
+// visible properties (null: not readable – the view shows #ACCESS).
+type ReadableSchema = { page: Page; fields: Field[] } | null;
+function schemaReader(user: Identity, root: Page) {
+  const schemas = new Map<string, ReadableSchema>();
+  return async (pageId: string): Promise<ReadableSchema> => {
+    if (!schemas.has(pageId)) {
+      let entry: ReadableSchema = null;
+      try {
+        const page = await requirePage(user, pageId);
+        if (page.workspace_id === root.workspace_id && page.kind === "database" && !(await journalLocked(user, page))) {
+          const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
+          if (raw) entry = { page, fields: await visibleFields(user, page, JSON.parse(raw.fields) as Field[]) };
+        }
+      } catch {}
+      schemas.set(pageId, entry);
+    }
+    return schemas.get(pageId)!;
+  };
+}
+// What the computed properties of a few records need (#1726, workflows):
+// only the records they link to, followed through the rollups and formulas
+// read there, as the person may see them. A database without rollups or
+// progress costs no query. Not readable: no entry, the value is #ACCESS.
+export async function relatedForRows(user: Identity, root: Page, fields: Field[], rows: readonly Pick<Row, "id" | "cells">[]): Promise<{ related: Record<string, Row[]>; relatedSchemas: Record<string, Field[]> }> {
+  type Some = Pick<Row, "id" | "cells">;
+  const relatedSchemas: Record<string, Field[]> = {};
+  const loaded = new Map<string, { rows: Map<string, Row>; asked: Set<string>; whole: boolean }>();
+  const work: { databaseId: string; fields: Field[]; field: Field; rows: readonly Some[] }[] = [];
+  const schemaOf = schemaReader(user, root);
+  // The records of a database (null: all of them) that are not here yet.
+  async function load(databaseId: string, ids: readonly string[] | null) {
+    const schema = await schemaOf(databaseId);
+    if (!schema) return null;
+    relatedSchemas[databaseId] = schema.fields;
+    let store = loaded.get(databaseId);
+    if (!store) loaded.set(databaseId, (store = { rows: new Map(), asked: new Set(), whole: false }));
+    if (!store.whole) {
+      const missing = ids && [...new Set(ids)].filter((id) => !store.asked.has(id));
+      const raw: (Row & { cells: string })[] = [];
+      if (!missing) {
+        store.whole = true;
+        raw.push(...(await all<Row & { cells: string }>("SELECT * FROM rows WHERE page_id=?", databaseId)));
+      } else
+        for (let i = 0; i < missing.length; i += 500) {
+          const part = missing.slice(i, i + 500);
+          for (const id of part) store.asked.add(id);
+          raw.push(...(await all<Row & { cells: string }>(`SELECT * FROM rows WHERE page_id=? AND id IN (${part.map(() => "?").join(",")})`, databaseId, ...part)));
+        }
+      const parsed = raw.map((r) => ({ ...r, cells: JSON.parse(r.cells) as Row["cells"] }));
+      if (parsed.length) for (const r of await visibleRows(user, schema.page, parsed)) store.rows.set(r.id, r as Row);
+    }
+    return { fields: schema.fields, rows: ids ? ids.flatMap((id) => store.rows.get(id) ?? []) : [...store.rows.values()] };
+  }
+  for (const field of fields) if (field.type === "rollup" || field.type === "progress") work.push({ databaseId: root.id, fields, field, rows });
+  // Each property of a record once: rollups may lead back in a circle.
+  const done = new Set<string>();
+  while (work.length) {
+    const { databaseId, fields: own, field, rows: wanted } = work.shift()!;
+    const open = wanted.filter((r) => !done.has(`${r.id}:${field.id}`));
+    if (!open.length) continue;
+    for (const r of open) done.add(`${r.id}:${field.id}`);
+    if (field.type === "progress") await load(databaseId, null);
+    else if (field.type === "formula") {
+      const refs = formulaReferences(field.formula || "");
+      if (!refs) continue;
+      for (const prop of refs.dynamic ? own : own.filter((p) => refs.names.includes(p.name) || refs.names.includes(p.id)))
+        if (["formula", "rollup", "progress"].includes(prop.type)) work.push({ databaseId, fields: own, field: prop, rows: open });
+    } else if (field.type === "rollup") {
+      const relation = own.find((f) => f.id === field.relationField && f.type === "relation");
+      if (!relation?.relationPage) continue;
+      const linked = await load(
+        relation.relationPage,
+        open.flatMap((r) => (Array.isArray(r.cells[relation.id]) ? (r.cells[relation.id] as string[]) : [])),
+      );
+      const target = linked?.fields.find((f) => f.id === field.rollupField);
+      if (linked && target) work.push({ databaseId: relation.relationPage, fields: linked.fields, field: target, rows: linked.rows });
+    }
+  }
+  const related: Record<string, Row[]> = {};
+  for (const [databaseId, store] of loaded) related[databaseId] = [...store.rows.values()].sort((a, b) => a.position - b.position);
+  return { related, relatedSchemas };
+}
 // What the database view needs of the databases its relations point to
 // (#383): opening a database sent every record of every database reachable
 // through relations, all their cells and their legacy text. The view needs
@@ -78,23 +161,7 @@ export async function relatedForView(user: Identity, root: Page): Promise<{ rela
   const related: Record<string, Row[]> = {},
     relatedSchemas: Record<string, Field[]> = {};
   let ownRows = false;
-  // Readable databases of the root's workspace by id: the page and its
-  // visible properties (null: not readable – the view shows #ACCESS).
-  const schemas = new Map<string, { page: Page; fields: Field[] } | null>();
-  async function schemaOf(pageId: string) {
-    if (!schemas.has(pageId)) {
-      let entry: { page: Page; fields: Field[] } | null = null;
-      try {
-        const page = await requirePage(user, pageId);
-        if (page.workspace_id === root.workspace_id && page.kind === "database" && !(await journalLocked(user, page))) {
-          const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId);
-          if (raw) entry = { page, fields: await visibleFields(user, page, JSON.parse(raw.fields) as Field[]) };
-        }
-      } catch {}
-      schemas.set(pageId, entry);
-    }
-    return schemas.get(pageId)!;
-  }
+  const schemaOf = schemaReader(user, root);
   related[root.id] = [];
   const own = await schemaOf(root.id);
   if (!own) return { related, relatedSchemas, ownRows };
