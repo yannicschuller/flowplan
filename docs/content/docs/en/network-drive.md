@@ -1,5 +1,5 @@
 ---
-keywords: network drive, WebDAV, Finder, Windows Explorer, map network drive, drive, davfs2, Nautilus, Dolphin, rclone, app password, mount folders, sync files
+keywords: network drive, WebDAV, Finder, Windows Explorer, map network drive, drive, Nautilus, Dolphin, rclone, app password, mount folders, sync files
 ---
 
 # Folders as a network drive
@@ -51,12 +51,6 @@ If Windows doesn't find the address, start the service **WebClient** (`services.
 ### Linux
 
 In **Files** (GNOME), enter the address under **Other Locations** or **Network**, with `davs://` instead of `https://`. In **Dolphin** (KDE) it starts with `webdavs://`.
-
-With davfs2 in a terminal:
-
-```bash
-sudo mount -t davfs https://flowplan.example.com/api/webdav/ /mnt/flowplan
-```
 
 ### rclone
 

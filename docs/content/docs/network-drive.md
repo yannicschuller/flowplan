@@ -1,5 +1,5 @@
 ---
-keywords: Netzlaufwerk, WebDAV, Finder, Windows-Explorer, Netzlaufwerk verbinden, Laufwerk, davfs2, Nautilus, Dolphin, rclone, App-Passwort, Ordner einbinden, Dateien synchronisieren
+keywords: Netzlaufwerk, WebDAV, Finder, Windows-Explorer, Netzlaufwerk verbinden, Laufwerk, Nautilus, Dolphin, rclone, App-Passwort, Ordner einbinden, Dateien synchronisieren
 ---
 
 # Ordner als Netzlaufwerk
@@ -51,12 +51,6 @@ Findet Windows die Adresse nicht, starte den Dienst **WebClient** (`services.msc
 ### Linux
 
 In **Dateien** (GNOME) trägst du die Adresse unter **Andere Orte** oder **Netzwerk** ein, mit `davs://` statt `https://`. In **Dolphin** (KDE) beginnt sie mit `webdavs://`.
-
-Mit davfs2 im Terminal:
-
-```bash
-sudo mount -t davfs https://flowplan.example.com/api/webdav/ /mnt/flowplan
-```
 
 ### rclone
 

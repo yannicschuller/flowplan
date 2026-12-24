@@ -384,6 +384,18 @@ test("MOVE and COPY of folders", async () => {
   assert.equal((await mine("MOVE", "/Archiv/Zweig/", to("/Archiv/Leer/"))).status, 204);
   assert.deepEqual(await list(mine, "/Archiv/Leer/"), ["/Archiv/Leer/2.txt"]);
   assert.equal((await mine("MOVE", "/Archiv/", to("/Anders/"))).status, 403);
+  // Onto the folder it lies in: refused, nothing in it is touched.
+  const outer = await page("Hülle"),
+    inner = await page("Kern", { parentId: outer });
+  await fileIn(outer, "bleibt.txt", "b");
+  await fileIn(inner, "innen.txt", "i");
+  for (const method of ["MOVE", "COPY"]) {
+    assert.equal((await mine(method, "/Team/H%C3%BClle/Kern/", to("/Team/H%C3%BClle/"))).status, 403);
+    assert.equal((await mine(method, "/Team/H%C3%BClle/Kern/innen.txt", to("/Team/H%C3%BClle"))).status, 403);
+  }
+  assert.deepEqual(await list(mine, "/Team/H%C3%BClle/"), ["/Team/Hülle/Kern/", "/Team/Hülle/bleibt.txt"]);
+  // A name Flowplan cannot keep: refused before anything is made.
+  assert.equal((await mine("COPY", "/Team/H%C3%BClle/Kern/", to("/Archiv/%20Kern/"))).status, 403);
 });
 
 test("locks: only with the token", async () => {
@@ -570,6 +582,9 @@ test("another workspace: copied, not moved", async () => {
   assert.equal((await mine("COPY", "/Team/Hier/a.txt", to(`${away}a.txt`))).status, 201);
   assert.equal((await mine("COPY", "/Team/Hier/", to(`${away}Hier/`))).status, 201);
   assert.equal((await mine("GET", `${away}Hier/a.txt`)).text, "a");
+  // The target is there already: what is refused leaves it alone.
+  assert.equal((await mine("MOVE", "/Team/Hier/", to(`${away}Hier/`))).status, 403);
+  assert.deepEqual(await list(mine, `${away}Hier/`), ["/Team (Verein)/Ablage/Hier/a.txt"]);
   assert.equal((await one<{ workspace_id: string }>("SELECT p.workspace_id FROM files f JOIN pages p ON p.id=f.page_id WHERE p.title='Ablage'"))?.workspace_id, second);
 });
 

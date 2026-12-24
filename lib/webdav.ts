@@ -648,6 +648,8 @@ async function transfer(ctx: Context) {
   const same = names.length === own.length && names.every((n, i) => n === own[i]);
   // Onto itself (only the case may change) or into itself.
   if (same ? !move || target.at(-1) === ctx.segments.at(-1) : own.every((n, i) => n === names[i])) return refuse(403);
+  // Onto a folder it lies in: that would go to the trash with all in it.
+  if (names.length < own.length && names.every((n, i) => n === own[i])) return refuse(403);
   if (move) await requireFree(ctx, from, { parent: true, below: true });
   const to = await locate(ctx, target);
   if (to.kind === "none") return refuse(409);
@@ -658,6 +660,8 @@ async function transfer(ctx: Context) {
   if (from.kind === "folder") {
     if (to.kind === "scratch") return refuse(403);
     if (exists) {
+      // What would be refused is refused before the target is gone.
+      if (to.kind === "folder" || to.kind === "file") requireFolderFits(ctx, from, to, target.at(-1)!, move);
       await removeSpot(ctx, to);
       forget(ctx);
     }
@@ -666,6 +670,13 @@ async function transfer(ctx: Context) {
   return plain(exists ? 204 : 201);
 }
 
+function requireFolderFits(ctx: Context, from: FolderSpot, to: FolderSpot | Extract<Spot, { kind: "file" }>, name: string, move: boolean) {
+  folderTitle(name);
+  if (move && !from.folder.writable) refuse(403, WEBDAV_TEXTS.folderReadOnly);
+  if (move && to.space.workspaceId !== from.space.workspaceId) refuse(403, WEBDAV_TEXTS.otherWorkspace);
+  const around = to.kind === "file" ? to.folder : to.folder.parent ? to.folders.byId.get(to.folder.parent) : null;
+  if (around && !around.writable) refuse(403, WEBDAV_TEXTS.folderReadOnly);
+}
 async function transferFile(ctx: Context, from: Spot, to: Spot, target: string[], { move, same }: { move: boolean; same: boolean }) {
   const name = target.at(-1)!;
   const spent = async () => {
@@ -693,6 +704,9 @@ async function transferFile(ctx: Context, from: Spot, to: Spot, target: string[]
     }
   }
   if (to.kind === "folder") {
+    // As above: first whether the file can stand there at all.
+    fileTitle(name);
+    inFolder({ space: to.space, folders: to.folders, folder: to.folder.parent ? (to.folders.byId.get(to.folder.parent) ?? null) : null });
     await removeSpot(ctx, to);
     forget(ctx);
   } else if (to.kind === "former") await endAside([to.file.id]);

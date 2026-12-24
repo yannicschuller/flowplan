@@ -16,7 +16,7 @@ export const isAsideName = (name: string) => /\.tmp$|[^~]~$/i.test(name);
 // version null: nothing new has come under the old name yet.
 export type Aside = { file_id: string; name: string; version: number | null };
 export const asidesIn = async (userId: string, pageId: string, now = Date.now()): Promise<Aside[]> =>
-  (await all<Aside>("SELECT a.file_id,a.name,a.version FROM webdav_aside a JOIN files f ON f.id=a.file_id WHERE a.user_id=? AND a.at>? AND f.page_id=? AND f.deleted_at IS NULL", userId, now - ASIDE_MS, pageId)).map((a) => ({
+  (await all<Aside>("SELECT a.file_id,a.name,a.version FROM webdav_aside a JOIN files f ON f.id=a.file_id WHERE a.user_id=? AND a.at>? AND f.page_id=? AND f.in_folder=1 AND f.deleted_at IS NULL", userId, now - ASIDE_MS, pageId)).map((a) => ({
     ...a,
     version: a.version === null ? null : Number(a.version),
   }));
