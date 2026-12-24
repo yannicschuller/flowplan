@@ -168,6 +168,65 @@
   line-height: 1;
 }
 
+/* Flowlets on the start page and dashboards are part of the host's card:
+   no second frame, and the technical caption floats in only while pointing
+   at or tabbing through the block (or while arranging the page/tile). */
+.home-flowlet.plugin-block .plugin-block-body,
+.flowlet-host.is-dashboard .plugin-block-body {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+.home-flowlet .flowlet-caption,
+.flowlet-host.is-dashboard .flowlet-caption {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 4;
+  max-width: calc(100% - 4px);
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  box-shadow: 0 2px 8px var(--shade-4);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast) var(--ease-out);
+}
+.home-flowlet .flowlet-caption > span,
+.flowlet-host.is-dashboard .flowlet-caption > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-widget:hover .flowlet-caption,
+.home-widget:focus-within .flowlet-caption,
+.home-widget.editing .flowlet-caption,
+.dashboard-tile:hover .flowlet-caption,
+.dashboard-tile:focus-within .flowlet-caption,
+.dashboard-grid.editing .flowlet-caption {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .home-flowlet .flowlet-caption,
+  .flowlet-host.is-dashboard .flowlet-caption {
+    position: static;
+    max-width: none;
+    margin-top: 8px;
+    padding: 6px 0 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 /* A Flowlet on a dashboard, in a database view and on a whiteboard
    (components/flowlet-host.tsx): the frame fills the place it stands in,
    and a note stands there while there is none. */

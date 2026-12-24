@@ -210,7 +210,9 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
 
   const caption = () => {
     const row = el("div", "plugin-block-caption flowlet-caption");
-    row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${block.label} · ${plugin.name}`));
+    const label = block.label.trim();
+    const flowletName = plugin.name.trim();
+    row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${label}${flowletName && flowletName.toLowerCase() !== label.toLowerCase() ? ` · ${flowletName}` : ""}`));
     if (options.editable && sources.length && consent.approved) {
       const gear = el("button", "flowlet-bind-button", tr("Datenquellen", "Data sources"));
       gear.type = "button";
