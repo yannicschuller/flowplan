@@ -63,7 +63,9 @@ const foldQuery = (s: string) =>
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .replace(/[-\u2010\u2011]/g, "")
-    .replace(/ß/g, "ss");
+    .replace(/ß/g, "ss")
+    // French texts have the typographic apostrophe, keyboards the straight one.
+    .replace(/’/g, "'");
 
 // Matches a query against texts in every language at once: a French reader
 // who types "password" finds the section too. All words must occur.

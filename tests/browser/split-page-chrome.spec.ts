@@ -21,7 +21,9 @@ async function setup(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const stamp = `${Date.now()}`;
+  // A word of letters: pages are related by the words of their titles, and a
+  // number alone does not make them so (lib/title-words.ts).
+  const stamp = [...`${Date.now()}`].map((digit) => "abcdefghij"[Number(digit)]).join("");
   const spaceId = boot.spaces[0].id as string;
   const tag = await command({ action: "tag.save", name: `Geteilt-${stamp}`, spaceId });
   const create = async (title: string, kind: string, extra: Record<string, unknown> = {}) =>
@@ -51,7 +53,7 @@ async function sameChrome(page: Page, title: string, tag: string, sub: string, r
     // Tags and properties: the tag and "+ Eigenschaft".
     await expect(frame.locator(".page-properties .page-tag-name", { hasText: tag })).toBeVisible({ timeout: 30_000 });
     await expect(frame.getByRole("region", { name: "Tags und Eigenschaften" })).toBeVisible();
-    // Related pages (the same tag) and the sub-pages.
+    // Related pages (a word of the title) and the sub-pages.
     await expect(frame.locator(".related-pages")).toContainText(related, { timeout: 30_000 });
     await expect(frame.locator(".subpages")).toContainText(sub);
     await expect(frame.locator(".subpages").getByRole("button", { name: "Unterseite hinzufügen" })).toBeVisible();
