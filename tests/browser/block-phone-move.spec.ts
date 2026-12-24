@@ -120,3 +120,54 @@ test("phone: “Arrange blocks” moves blocks with ↑/↓ and by dragging a gr
   await page.goto("/#home");
   await f.command({ action: "page.delete", pageId: f.host.id });
 });
+
+// A finger held on a block's handle, then moved to the height of another
+// block's lower edge, `drift` px to the right on the way.
+async function dragHandle(page: Page, from: string, to: string, drift: number) {
+  const box = async (name: string) => (await page.getByRole("button", { name: `Blockaktionen: ${name}`, exact: true }).boundingBox())!;
+  // The page's column has stopped moving.
+  await page.waitForTimeout(400);
+  const start = await box(from),
+    end = await box(to);
+  const x = start.x + start.width / 2,
+    y0 = start.y + start.height / 2,
+    y1 = end.y + end.height / 2 + 8;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y0, id: 1 }] });
+  await page.waitForTimeout(500);
+  for (let i = 1; i <= 12; i++) {
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x + (drift * i) / 12, y: y0 + ((y1 - y0) * i) / 12, id: 1 }] });
+    await page.waitForTimeout(16);
+  }
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+}
+
+test("phone: a handle held and dragged straight down, or drifting a little, moves its block below", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { f, editor, order } = await open(page, "Am Griff ziehen");
+  await dragHandle(page, "Absatz · Alpha", "Absatz · Charlie", 0);
+  await expect(order()).toHaveText(["Ziele", "Bravo", "Charlie", "Alpha", "Delta"]);
+  // Not beside the block next to the handle: no columns.
+  await dragHandle(page, "Absatz · Bravo", "Absatz · Alpha", 20);
+  await expect(order()).toHaveText(["Ziele", "Charlie", "Alpha", "Bravo", "Delta"]);
+  await expect(editor).not.toBeFocused();
+  await page.goto("/#home");
+  await f.command({ action: "page.delete", pageId: f.host.id });
+});
+
+test("phone: tasks move by their handle, and a long link in one stays inside the page", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const url = "https://www.example.com/r/a-long-address/s/abcdefghijklmnopqrstuvwxyz0123456789";
+  const task = (text: string) => `<li data-type="taskItem" data-checked="false"><label><input type="checkbox"></label><div><p>${text}</p></div></li>`;
+  const f = await fixture(page, `Aufgaben ${Date.now()}`, `<ul data-type="taskList">${["Eins", "Zwei", "Drei", `<a href="${url}">${url}</a>`].map(task).join("")}</ul>`);
+  await page.goto(`/#page=${f.host.id}`);
+  const items = page.getByLabel("Dokumentinhalt", { exact: true }).locator('ul[data-type="taskList"] > li p');
+  await expect(items).toHaveText(["Eins", "Zwei", "Drei", url], { timeout: 20_000 });
+  const link = (await items.last().locator("a").boundingBox())!;
+  expect(link.x + link.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  await dragHandle(page, "Aufgabe · Eins", "Aufgabe · Drei", 0);
+  await expect(items).toHaveText(["Zwei", "Drei", "Eins", url]);
+  await page.goto("/#home");
+  await f.command({ action: "page.delete", pageId: f.host.id });
+});
