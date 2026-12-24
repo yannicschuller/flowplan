@@ -91,7 +91,26 @@ test("phones: back closes the topmost thing first, the page stays; then it goes 
   await expect(search).toHaveCount(0);
   await expect(title(page)).toHaveValue("Zurück B");
 
-  // The apps' back and the swipe from the left edge ask the same.
+  // Closed by its own button: the step left behind is passed over.
+  await openPageMenu(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await page.goBack();
+  await expect(title(page)).toHaveValue("Zurück A", { timeout: LOAD });
+  expect(errors).toEqual([]);
+});
+
+// In the apps the same layers close through their own back (lib/app-back.ts).
+test("the app's back closes the search's options, then the search", async ({ page }) => {
+  test.skip(!onPhone(page), "Phones only.");
+  await page.addInitScript(() => {
+    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = { platform: "android", version: "1.0.0", refresh: () => {}, haptic: () => {}, backState: () => {} };
+  });
+  const { create } = await setup(page);
+  await page.goto(`/#page=${await create("Zurück App")}`);
+  await expect(title(page)).toHaveValue("Zurück App", { timeout: LOAD });
+  const search = page.getByRole("dialog", { name: "Schnellsuche", exact: true });
+  const options = page.getByRole("dialog", { name: "Suchoptionen" });
   await page.locator(".mobile-tab-bar").getByRole("button", { name: "Suchen", exact: true }).tap();
   await search.getByRole("button", { name: "Suchoptionen" }).tap();
   await expect(options).toBeVisible();
@@ -101,14 +120,7 @@ test("phones: back closes the topmost thing first, the page stays; then it goes 
   await expect(search).toBeVisible();
   expect(await appBack()).toBe(true);
   await expect(search).toHaveCount(0);
-
-  // Closed by its own button: the step left behind is passed over.
-  await openPageMenu(page);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  await page.goBack();
-  await expect(title(page)).toHaveValue("Zurück A", { timeout: LOAD });
-  expect(errors).toEqual([]);
+  await expect(title(page)).toHaveValue("Zurück App");
 });
 
 test("desktop: a dialog stays as it was, back changes the page", async ({ page }) => {

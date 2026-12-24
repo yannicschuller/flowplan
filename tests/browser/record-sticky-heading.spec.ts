@@ -79,7 +79,8 @@ test("the record's heading stays at the top while the content scrolls", async ({
     );
     expect(hit, `${mode}: close button on top`).toBe(true);
     const actions = dialog.locator(".modal-heading-actions");
-    await expect(actions).toBeInViewport();
+    // (On a phone they are cells of the bar's own grid, without a box around.)
+    await expect(info.project.name === "mobile" ? actions.getByRole("button").last() : actions).toBeInViewport();
 
     // Back at the top the line goes again.
     await dialog.evaluate((el) => (el.scrollTop = 0));
