@@ -65,3 +65,6 @@ export function moreSheetOf<T extends { id: string }>(tools: readonly T[], hidde
 // Whether the workspace menu at the top needs its own "Einstellungen"
 // entry (wider windows): only while the row does not show it.
 export const settingsInMenu = (hidden: readonly string[]) => hidden.includes(SETTINGS_TOOL);
+// The same for the entries of the help menu that must stay in reach, the
+// legal pages and "Über Flowplan" (#1704): only while the "?" is hidden.
+export const helpInMenu = (hidden: readonly string[]) => hidden.includes("shortcuts");

@@ -43,6 +43,10 @@ export const SWITCH_DEFAULTS = {
   defaultPageIcon: true,
   // "Unterseite hinzufügen" below a page; the sidebar's "+" stays (#1699).
   subpageButton: true,
+  // The spaces' titles as the other sections' (text, the arrow after it; only
+  // a symbol someone chose shows), and a row's arrow in place of its icon
+  // while pointed at or focused; touch screens keep the arrows (#1704).
+  quietTree: false,
 };
 export type ThemeSwitches = typeof SWITCH_DEFAULTS;
 export const SWITCH_IDS = Object.keys(SWITCH_DEFAULTS) as (keyof ThemeSwitches)[];
@@ -61,6 +65,7 @@ export function switchAttributes(raw?: Partial<ThemeSwitches> | null): Record<st
   if (s.topbar !== "classic") out["data-ui-topbar"] = s.topbar;
   if (s.pageStartersPlace !== "text") out["data-ui-starters"] = s.pageStartersPlace;
   if (!s.defaultPageIcon) out["data-ui-default-icon"] = "hidden";
+  if (s.quietTree) out["data-ui-tree"] = "quiet";
   return out;
 }
-export const SWITCH_ATTRIBUTES = ["data-ui-sidebar", "data-ui-sidebar-footer", "data-ui-active-row", "data-ui-property-row", "data-ui-view-tools", "data-ui-topbar", "data-ui-starters", "data-ui-default-icon"] as const;
+export const SWITCH_ATTRIBUTES = ["data-ui-sidebar", "data-ui-sidebar-footer", "data-ui-active-row", "data-ui-property-row", "data-ui-view-tools", "data-ui-topbar", "data-ui-starters", "data-ui-default-icon", "data-ui-tree"] as const;

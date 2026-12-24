@@ -89,6 +89,8 @@ Das **?** unten in der Seitenleiste öffnet das Hilfe-Menü mit **Tastenkürzel*
 - **Idee vorschlagen** öffnet das Formular für Funktionswünsche mit der Version.
 - **Im Discord fragen** führt zum Flowplan-Discord.
 
+Darunter stehen **Impressum** und **Datenschutzerklärung**, falls die Instanz sie hat, und **Über Flowplan**. {since=0.17.0}
+
 Auf dem Telefon stehen die drei unter **Mehr**, in der Schnellsuche (++⌘/Strg K++) als Befehle. Admins können Feedback auf ein [Formular der eigenen Instanz](#feedback-geht-an) umleiten – dann öffnen **Fehler melden** und **Idee vorschlagen** dieses Formular, vorausgefüllt, und der Discord-Eintrag entfällt – oder die Einträge ausschalten. Die Links unter **Über Flowplan** bleiben immer.
 
 Nutzt du flowplan.org und etwas geht gerade nicht? Ob eine Störung oder Wartung läuft, zeigt die [Statusseite](https://status.flowplan.org). {since=0.9.8}

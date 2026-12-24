@@ -182,6 +182,44 @@
   text-transform: none;
 }
 
+/* ---------- quietTree: calm titles and rows ----------
+   A space's title as Favoriten and Sammlungen: its name, then the arrow, on
+   the same axis (components/workspace-app.tsx leaves out the folder). */
+[data-ui-tree="quiet"] .sidebar .nav-section-title > .space-toggle {
+  /* The title row starts 3 px further in than the section headers. */
+  margin-left: -3px;
+  gap: var(--space-1);
+}
+[data-ui-tree="quiet"] .sidebar .space-toggle .space-name {
+  flex: 0 1 auto;
+}
+[data-ui-tree="quiet"] .sidebar .space-toggle .space-caret {
+  order: 1;
+  margin-left: 0;
+  opacity: 1;
+}
+/* With a mouse a row's arrow lies over its icon and shows in its place while
+   the row is pointed at or has the focus. Not while pages are being selected
+   (the checkbox is there); touch screens keep the arrow beside the icon. */
+@media (hover: hover) and (not (any-pointer: coarse)) {
+  [data-ui-tree="quiet"] .sidebar .page-nav:not(:has(> .page-select)) > button.tree-toggle {
+    position: relative;
+    z-index: 1;
+    width: 22px;
+    margin-left: -17px;
+    padding: 0;
+    justify-content: center;
+    transform: translateX(20px);
+    opacity: 0;
+  }
+  [data-ui-tree="quiet"] .sidebar .page-nav:not(:has(> .page-select)):is(:hover, :focus-visible) > button.tree-toggle {
+    opacity: 1;
+  }
+  [data-ui-tree="quiet"] .sidebar .page-nav:not(:has(> .page-select)):is(:hover, :focus-visible) > button.tree-toggle ~ .page-nav-title > :first-child {
+    visibility: hidden;
+  }
+}
+
 /* ---------- propertyRow "hover": "+ Tag / + Eigenschaft" on demand ----------
    A page without properties shows its line on hovering the page's head or
    the line, or while one of its buttons has the focus; always on touch

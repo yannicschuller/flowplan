@@ -10,7 +10,7 @@ Unterbereiche sind Ordner in einem Bereich: mit eigenen Seiten, eigenen Unterber
 
 ## Unterbereich anlegen {since=0.13.0}
 
-Am Ende jedes Bereichs in der Seitenleiste steht **Unterbereich hinzufügen** – auch am Ende jedes Unterbereichs und auf seiner Übersichtsseite. Gib einen Namen ein und wähle, wer Zugriff hat:
+**Unterbereich hinzufügen** steht im **⋯**-Menü jedes Bereichs in der Seitenleiste, im Menü jedes Unterbereichs (Rechtsklick oder **⋯**) und auf seiner Übersichtsseite. Gib einen Namen ein und wähle, wer Zugriff hat:
 
 - **Wie „Bereich“** (Standard): alle, die den übergeordneten Bereich sehen, mit denselben Rechten. Änderungen dort gelten auch hier.
 - **Eigene Rechte**: nur du und wen du in den Einstellungen des Unterbereichs hinzufügst.

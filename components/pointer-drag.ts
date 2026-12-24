@@ -536,9 +536,16 @@ export function startPointerDrag(
     // position before the drop is committed.
     moves.flush();
     hit();
+    // The caller may look up what lies under the pointer once more: notices
+    // over it stay out of the way until it has (html.pointer-dragging).
+    dragCursor(true);
     stop();
     swallowClick();
-    options.onDrop(point);
+    try {
+      options.onDrop(point);
+    } finally {
+      dragCursor(false);
+    }
   };
   const cancel = () => {
     if (state !== "active") return stop();

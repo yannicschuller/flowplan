@@ -120,6 +120,7 @@ export const switchesSchema = z
     documentListButton: z.boolean().optional(),
     defaultPageIcon: z.boolean().optional(),
     subpageButton: z.boolean().optional(),
+    quietTree: z.boolean().optional(),
   })
   .strict();
 
@@ -303,6 +304,7 @@ export const CLEAR_THEME = file(
     documentListButton: false,
     defaultPageIcon: false,
     subpageButton: false,
+    quietTree: true,
   },
 );
 

@@ -89,6 +89,8 @@ The **?** at the bottom of the sidebar opens the help menu with **Keyboard short
 - **Suggest an idea** opens the feature request form with the version.
 - **Ask in Discord** leads to the Flowplan Discord.
 
+Below them are **Legal notice** and **Privacy policy**, if the instance has them, and **About Flowplan**. {since=0.17.0}
+
 On phones the three are under **More**, in the quick search (++⌘/Ctrl K++) they are commands. Admins can send feedback to a [form of their own instance](#feedback-goes-to) – **Report a bug** and **Suggest an idea** then open that form, prefilled, and the Discord entry is gone – or turn the entries off. The links under **About Flowplan** always stay.
 
 Using flowplan.org and something isn't working right now? The [status page](https://status.flowplan.org) shows whether there is a disruption or maintenance. {since=0.9.8}

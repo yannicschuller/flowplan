@@ -21448,6 +21448,11 @@ html.pointer-dragging * {
   user-select: none !important;
   -webkit-user-select: none !important;
 }
+/* A notice ("Verschoben · Rückgängig") must not catch the drag: the row or
+   card below it stays a target (#1704). */
+html.pointer-dragging :is(.toast, .toast *) {
+  pointer-events: none;
+}
 /* The light, slightly lifted copy that follows the pointer. */
 .pointer-drag-preview {
   position: fixed;
