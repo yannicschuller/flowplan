@@ -31,6 +31,7 @@ import { tagCredits, tagIdsWithin, tagTree, type TagTreeNode } from "@/modules/s
 import type { Bootstrap, Page } from "@/modules/shared/types";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 
 const TagLookDialog = dynamic(() => loadView(() => import("./tag-look-dialog")), { ssr: false });
 
@@ -260,7 +261,7 @@ export function TagView({
             {tagged.map((p) => (
               <li key={p.id}>
                 <button type="button" className="utility-row flex items-center tag-view-page" onClick={() => onOpen(p.id)}>
-                  <PageIcon name={p.icon} />
+                  <PageIcon name={shownPageIcon(p.icon, p.kind)} />
                   <strong>
                     {p.title || t("Ohne Titel", "Untitled")}
                     <small>{spaceName(p.space_id)}</small>

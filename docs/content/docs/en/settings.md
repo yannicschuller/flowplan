@@ -127,6 +127,7 @@ With **AI** off – by you, for the workspace or for the instance – everything
 - **Calls** – **Start a call** on pages, whiteboards and in conversations ([Calls](/calls)). {since=0.14.0}
 - **Scheduled meetings** – **Meetings** in the sidebar and **Plan a meeting** in calendar views ([Scheduled meetings](/scheduled-meetings)). {since=0.14.0}
 - **Guest links** – links through which people without an account join a meeting or a running call. Needs **Scheduled meetings** and **Calls**. {since=0.14.0}
+- **Appointments** – your booking page under **Settings → Workspace → Appointments** ([Appointments](/appointments)). Needs **Scheduled meetings**. {since=0.17.0}
 
 These four are off in every workspace until its owners switch them on ([Workspace features](/workspace-appearance#workspace-features)). {since=0.14.0}
 

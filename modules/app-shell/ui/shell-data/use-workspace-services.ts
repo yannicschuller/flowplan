@@ -8,7 +8,7 @@ import { appCache, bootKey, DOCUMENT_PERSIST_BYTES, pageCachePolicy, pageKey, ty
 import { workspaceCookie } from "@/modules/workspaces/last-workspace";
 import { configurePrefetch, installPrefetch } from "../prefetch";
 import { endedSession, heldBySession, setErrorToaster, deviceOffline } from "@/modules/ui/ui/ui";
-import { loadEditor, loadDatabaseView, loadWhiteboard } from "../lazy-views";
+import { loadEditor, loadDatabaseView, loadFolderView, loadWhiteboard } from "../lazy-views";
 import { backgroundFailure, preloadFailed } from "../background-tasks";
 import type { PageDataState } from "./use-page-data";
 import type { ShellEnvironment } from "../use-shell-environment";
@@ -120,7 +120,9 @@ export function useWorkspaceServices({ core, env, props }: { core: PageDataState
                   ? loadEditor
                   : kind === "database"
                     ? loadDatabaseView
-                    : null;
+                    : kind === "folder"
+                      ? loadFolderView
+                      : null;
         load?.().catch(preloadFailed);
       },
     });

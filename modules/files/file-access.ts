@@ -13,7 +13,7 @@ import { fileContainers, hiddenFileIds } from "./file-containers";
 import { readableThroughLink, type LinkedFile } from "./file-link-access";
 import type { Identity } from "@/modules/shared/types";
 
-export type StoredFile = { id: string; page_id: string | null; name: string; mime: string };
+export type StoredFile = { id: string; page_id: string | null; name: string; mime: string; content_key?: string | null };
 
 
 export async function readableFile(user: Identity, fileId: string): Promise<LinkedFile> {

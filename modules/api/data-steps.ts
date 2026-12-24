@@ -97,6 +97,7 @@ export const FORM_FINGERPRINT_STEP = "form-fingerprints-848";
 export const OPTION_COLORS_STEP = "option-colors-163";
 export const TAG_COLORS_STEP = "tag-colors-166";
 export const CALL_GUEST_LINKS_STEP = "call-guest-links-184";
+export const APPOINTMENT_TEAMS_STEP = "appointment-teams-216";
 export const TASK_DUE_KIND_STEP = "task-due-kind-197";
 // #1072 (modules/whiteboards/whiteboard-backlinks.ts): every existing board is marked, so
 // the first lookup of "Auf Whiteboards" reads its cards into the index.
@@ -198,6 +199,7 @@ export const dataSteps = (): DataStep[] => [
   { name: AI_DETAIL_STEP, run: aiDetailFromTotals },
   { name: WORKFLOW_DYNAMIC_MAIL_STEP, run: keepDynamicMailForExistingWorkflows },
   { name: CARD_STATES_NEW_STEP, run: cardStatesNewCheck },
+  { name: APPOINTMENT_TEAMS_STEP, run: appointmentTeams },
   { name: FEATURE_MODULES_STEP, run: modulesForExistingAccounts },
   { name: TEXT_LINKS_STEP, run: textLinksOfAllSources },
   { name: INCIDENT_NOTICE_STEP, run: incidentNoticeWording },
@@ -695,6 +697,18 @@ async function issueProvidersCheck() {
 async function guestsWithoutMeeting() {
   if (database().backend !== "postgres") return;
   await run("ALTER TABLE sched_guests ALTER COLUMN meeting_id DROP NOT NULL");
+}
+
+// Schema 216 – team booking pages (#1656): a team's booking outlives its
+// host (host_id without NOT NULL), and is entered in several calendars
+// (appt_events without the UNIQUE on booking_id; the index over booking and
+// account comes with the translated schema). SQLite copies the tables in
+// migrate() (migrateAppointmentTeams).
+async function appointmentTeams() {
+  if (database().backend !== "postgres") return;
+  await run("ALTER TABLE appt_bookings ALTER COLUMN host_id DROP NOT NULL");
+  for (const c of await all<{ name: string }>("SELECT conname AS name FROM pg_constraint WHERE conrelid=to_regclass('appt_events') AND contype='u'"))
+    await run(`ALTER TABLE appt_events DROP CONSTRAINT "${c.name.replace(/"/g, '""')}"`);
 }
 
 // Schema 197 – "Heute fällig" as its own notification kind "task_due"

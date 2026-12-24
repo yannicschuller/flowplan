@@ -111,3 +111,46 @@ test("the desktop app's overlay title bar: drag area, room for the window button
   expect(rule).toContain("--desktop-titlebar-controls");
   expect(rule).toContain("--desktop-titlebar-inset-right");
 });
+
+// macOS (#1543): the app sets its frame on <html> before the page's scripts
+// run. A page React has to build anew (the server's page and the first render
+// differ, here a changed element) loses every attribute React did not set, and
+// the traffic lights lay over the logo.
+test("the traffic lights' room stays when React builds the page anew (#1543)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The app's window frame is a wide-screen layout.");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => {
+    const apply = () => {
+      const root = document.documentElement;
+      if (!root) return false;
+      root.setAttribute("data-desktop-titlebar", "inset");
+      root.style.setProperty("--desktop-titlebar-inset-left", "88px");
+      return true;
+    };
+    if (apply()) return;
+    const early = new MutationObserver(() => apply() && early.disconnect());
+    early.observe(document, { childList: true });
+  });
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const head = page.locator("aside.sidebar .sidebar-top");
+  const room = () => head.evaluate((el) => getComputedStyle(el).paddingLeft);
+
+  await page.goto("/#home");
+  await expect(page.locator(".topbar button:visible").first()).toBeVisible({ timeout: 60_000 });
+  expect(await room()).toBe("88px");
+
+  await page.route(
+    (url) => url.pathname === "/",
+    async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text()).replace(/(<body[^>]*>[\s\S]*?)<(?:main|div) (class="[^"]*")/, "$1<article $2");
+      await route.fulfill({ response, body });
+    },
+  );
+  const rebuilt = page.waitForEvent("pageerror", (error) => /#418|[Hh]ydrat/.test(error.message));
+  await page.reload();
+  await rebuilt;
+  await expect(page.locator(".topbar button:visible").first()).toBeVisible({ timeout: 60_000 });
+  expect(await room()).toBe("88px");
+  expect(await page.evaluate(() => document.documentElement.getAttribute("data-desktop-titlebar"))).toBe("inset");
+});

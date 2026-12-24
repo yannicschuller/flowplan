@@ -88,10 +88,12 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
     .map((s) => ({ space: s, channels: (list?.channels ?? []).filter((c) => c.spaceId === s.id) }))
     .filter((g) => g.channels.length);
   return (
-    <div className="utility-content w-full chat-narrow:px-4 chat-narrow:pt-6 chat-narrow:pb-20">
+    // At the top: the pane is a column, where the frame's automatic margins
+    // put a short list in the middle of the height (#1595).
+    <div className="utility-content my-0 w-full chat-narrow:px-4 chat-narrow:pt-6 chat-narrow:pb-20">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="m-0 text-lg">{t("Chat", "Chat")}</h1>
-        <span className="no-select flex flex-wrap gap-2">
+        <div className="no-select flex flex-wrap gap-2">
           {mayCreate && (
             <button type="button" className="button" onClick={() => setDialog("channel")}>
               <Plus size={15} aria-hidden="true" /> {t("Neuer Kanal", "New channel")}
@@ -103,7 +105,7 @@ export function ChatOverview({ ctx }: { ctx: ChatContext }) {
           <button type="button" className="button" onClick={() => setDialog("status")}>
             <Smiley size={15} aria-hidden="true" /> {t("Status", "Status")}
           </button>
-        </span>
+        </div>
       </header>
       {error && <p className="muted">{error}</p>}
       {list && !list.enabled && <p className="muted">{t("Der Chat ist in diesem Arbeitsbereich ausgeschaltet.", "Chat is switched off in this workspace.")}</p>}

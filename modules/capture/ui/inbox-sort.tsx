@@ -53,7 +53,7 @@ type UndoState = Parameters<UndoFor>[1];
 type Command = ReturnType<NonNullable<ReturnType<UndoFor>>["commands"]>[number];
 type Undo = { label: string; commands: Command[] };
 
-const ICONS = { space: FolderSimple, page: FileText, database: Table, record: Rows, journal: CalendarCheck } as const;
+const ICONS = { space: FolderSimple, page: FileText, database: Table, record: Rows, journal: CalendarCheck, folder: FolderSimple } as const;
 const newRuleId = () => Math.random().toString(36).slice(2, 10);
 // Typing in a field is never a shortcut.
 const typing = (target: EventTarget | null) =>

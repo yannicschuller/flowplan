@@ -167,7 +167,7 @@ class Handles {
 }
 
 const quote = (text: string) => `„${text.replace(/[\n\r„“"]/g, " ").slice(0, 200)}“`;
-const KIND = { document: "document", database: "database", whiteboard: "whiteboard", journal: "journal", dashboard: "dashboard", notebook: "notebook", workflow: "workflow" } satisfies Record<string, string>;
+const KIND = { document: "document", database: "database", whiteboard: "whiteboard", journal: "journal", dashboard: "dashboard", notebook: "notebook", workflow: "workflow", folder: "folder" } satisfies Record<string, string>;
 
 // ---- The read tools ----
 

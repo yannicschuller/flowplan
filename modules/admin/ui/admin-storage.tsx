@@ -165,6 +165,15 @@ export function StorageUsage({ storage }: { storage: Awaited<ReturnType<typeof u
       </SettingRow>
       <SettingRow wide label={t("Hochgeladene Dateien", "Uploaded files")} description={`${bytes(data.local.uploads.bytes)} · ${number(data.local.uploads.files)} ${t("Dateien", "Files")}`}>
         <Breakdown parts={data.local.uploads.byType} label={t("Dateien nach Art", "Files by kind")} />
+        <p className="muted">
+          {data.local.uploads.versions.files
+            ? t(
+                `Davon frühere Versionen: ${bytes(data.local.uploads.versions.bytes)} in ${number(data.local.uploads.versions.files)} Dateien.`,
+                `Of these, earlier versions: ${bytes(data.local.uploads.versions.bytes)} in ${number(data.local.uploads.versions.files)} files.`,
+              )
+            : t("Davon frühere Versionen: keine.", "Of these, earlier versions: none.")}{" "}
+          <a href="#settings/instance/limits">{t("Grenzen ändern", "Change the limits")}</a>
+        </p>
       </SettingRow>
       {s3.enabled && s3.cache && (
         <SettingRow

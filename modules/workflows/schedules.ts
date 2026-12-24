@@ -140,7 +140,14 @@ export async function processWorkflowSchedules(now = Date.now()) {
       const cells: Row["cells"] = JSON.parse(row.cells);
       const value = cells[c.field];
       if (!isWorkflowText(value) || !/^\d{4}-\d{2}-\d{2}/.test(value)) continue;
-      const due = cellDay(value, zone);
+      let due: string;
+      try {
+        // A day that does not exist ("2026-13-45", stored by an older API
+        // call) is no date: this record waits, the others go on (#1635).
+        due = Temporal.PlainDate.from(cellDay(value, zone), { overflow: "reject" }).toString();
+      } catch {
+        continue;
+      }
       const keyOf = (day: string) => (c.mode === "overdue" ? day : `${day}${c.offsetDays ? `${c.offsetDays > 0 ? "+" : ""}${c.offsetDays}` : ""}`);
       let key: string | null = null;
       if (c.mode === "overdue") {
@@ -185,16 +192,25 @@ export function startWorkflowSchedules() {
   const tick = () => leaderDuty("workflow-schedules", async () => {
     // Cluster mode: the leader only (modules/platform/cluster/leader.ts).
     if (await workflowSchedulesPaused()) return;
+    // Each step on its own: an error in one leaves the others running (#1635).
     try {
       await processWorkflowSchedules();
+    } catch (error) {
+      console.error("Workflow schedules failed", error);
+    }
+    try {
       await flushNotices();
+    } catch (error) {
+      console.error("Workflow notices failed", error);
+    }
+    try {
       const day = new Date().toISOString().slice(0, 10);
       if (holder.flowplanWorkflowRetentionDay !== day) {
         holder.flowplanWorkflowRetentionDay = day;
         await workflowRetention();
       }
     } catch (error) {
-      console.error("Workflow schedules failed", error);
+      console.error("Workflow retention failed", error);
     }
   });
   holder.flowplanWorkflowSchedule = setInterval(tick, 60_000);

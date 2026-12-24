@@ -6,7 +6,9 @@
 //   and puts the caret at the end of the previous one (the first and the
 //   last item keep the usual behaviour: lifting out is how a list ends).
 // - Two task or bullet lists that end up side by side become one list,
-//   whatever caused it (a deleted paragraph, a paste, an older document).
+//   once this person changed something (a deleted paragraph, a paste, also
+//   in an older document) – never on loading or after changes of others
+//   (#1633, modules/document-model/own-edits.ts).
 //   Ordered lists are left alone: joined they would renumber.
 // - Enter in an empty item moves that item one level up, like Shift+Tab
 //   (#254): its siblings keep their level and the list stays one list; an
@@ -20,6 +22,7 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, TextSelection, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { canJoin } from "@tiptap/pm/transform";
 import type { Node } from "@tiptap/pm/model";
+import { hasOwnEdit } from "./own-edits";
 
 const ITEMS = ["taskItem", "listItem"];
 const JOINED_LISTS = ["taskList", "bulletList"];
@@ -132,7 +135,8 @@ export function listTidyPlugin() {
   return new Plugin({
     key: new PluginKey("listTidy"),
     appendTransaction(transactions, _old, state) {
-      if (!transactions.some((tr) => tr.docChanged)) return null;
+      // Joined in every open editor at once, the items would double (#1633).
+      if (!hasOwnEdit(transactions)) return null;
       const tr = state.tr;
       return joinAdjacentLists(tr) ? tr : null;
     },

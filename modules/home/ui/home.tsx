@@ -18,6 +18,7 @@ import { api, reportError } from "@/modules/ui/ui/ui";
 import type { Bootstrap, Page, PageKind } from "@/modules/shared/types";
 import type { PageLocation } from "@/modules/ui/page-location";
 import type { HomeState } from "@/modules/home/home-layout";
+import { ownSettingSave } from "@/modules/ui/own-setting-saves";
 import { isServerKind, type HomeLayout } from "@/modules/shared/home-layout-schema";
 import { HomeEnvContext, WidgetBody, WidgetFrame, widgetHidden, type HomeEnv, type WidgetResult } from "./widgets";
 import { localDay, localZone } from "@/modules/ui/ui/format";
@@ -119,7 +120,7 @@ function WorkspaceHome(props: HomeProps) {
   };
   const { onHome } = props;
   const saveNote = (widgetId: string, text: string) => {
-    api("/api/command", { action: "home.note", workspaceId, widgetId, text }).catch(notifyError);
+    ownSettingSave(api("/api/command", { action: "home.note", workspaceId, widgetId, text })).catch(notifyError);
     // Kept in the layout here too, so leaving and coming back shows it.
     if (boot.home)
       onHome({
@@ -129,7 +130,7 @@ function WorkspaceHome(props: HomeProps) {
   };
 
   const saveConfig: HomeEnv["saveConfig"] = (widgetId, config) => {
-    api("/api/command", { action: "home.config", workspaceId, widgetId, config }).catch(notifyError);
+    ownSettingSave(api("/api/command", { action: "home.config", workspaceId, widgetId, config })).catch(notifyError);
     const apply = (layout: HomeLayout): HomeLayout => ({
       ...layout,
       widgets: layout.widgets.map((w) => {

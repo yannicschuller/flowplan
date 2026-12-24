@@ -15,6 +15,7 @@ import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
 import { pageInkHistory, pageInkVersion, pageInkVersions, readPageInk, savePageInk, savePageRecognized } from "@/modules/notebooks/page-ink-store";
+import { ACCOUNT_CHANGED, otherAccount } from "@/modules/shared/account-header";
 import { INK_LIMITS } from "@/modules/shared/ink/model";
 import { storedObject } from "@/modules/shared/stored-object";
 
@@ -55,6 +56,9 @@ async function save(req: Request, { params }: Context) {
     await checkOrigin(req);
     if (Number(req.headers.get("content-length") || 0) > INK_LIMITS.bytes * 2) throw new HttpError(413, "Anfrage zu groß.");
     const user = await requireUser();
+    // Kept on a device by another account (#1561).
+    if (otherAccount(req.headers, user.id))
+      return Response.json({ error: "Du bist inzwischen mit einem anderen Konto angemeldet.", code: ACCOUNT_CHANGED }, { status: 409, ...noStore });
     if (user.apiScope === "read") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
     const pageId = z.uuid().parse((await params).id);
     const url = new URL(req.url);

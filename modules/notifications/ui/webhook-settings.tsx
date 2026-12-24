@@ -609,6 +609,7 @@ function WebhookEditor({
                 <span className="setting-label">{eventLabel(id, locale)}</span>
                 <small>
                   <code>{id}</code>
+                  {id === "booking.created" && <> {t("Bei Buchungen: nur deine eigenen und die der Team-Buchungsseiten, die du verwaltest.", "For bookings: only your own and those of the team booking pages you manage.")}</>}
                   {id === "digest.due" && draft.events.includes(id) && (
                     <span className="inline-flex items-center gap-1.5 ml-2">
                       {" "}

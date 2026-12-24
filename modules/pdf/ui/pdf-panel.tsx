@@ -26,12 +26,14 @@ import {
   PencilSimpleLine,
   Plus,
   X,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
+import { openFileVersions } from "@/modules/files/ui/file-version-requests";
 import { renameFileAsk, useFileRename } from "@/modules/files/ui/file-rename";
 import { SidePanel } from "@/modules/settings-kit/ui/side-panel";
 import { useInkShortcuts, setPanelInkFocus } from "@/modules/notebooks/ui/ink/use-ink-editor";
@@ -247,6 +249,7 @@ function PdfPanelDocument({ src, title, page, request }: { src: string; title: s
 
   const load = useCallback(() => loadPdf(src), [src]);
   useAbortableTask(load, {
+    revision: ann.content,
     onStart: () => { if (!places.has(src)) places.set(src, { page: current, zoom }); },
     onSuccess: setDoc,
     onError: () => setError(true),
@@ -456,6 +459,17 @@ export default function PdfPanel({ src, title: given, page, request, onClose }: 
               }}
             >
               <PencilSimple size={17} />
+            </button>
+          )}
+          {renamable?.canVersion && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Versionen", "Versions")}
+              title={t("Versionen", "Versions")}
+              onClick={() => openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime })}
+            >
+              <ClockCounterClockwise size={17} />
             </button>
           )}
         </>

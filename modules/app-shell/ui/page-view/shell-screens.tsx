@@ -1,19 +1,21 @@
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { shortcutHint } from "@/modules/ui/keymap";
 import { CollectionView } from "@/modules/search/ui/collection-view";
-import { X } from "@phosphor-icons/react";
+import { EnvelopeSimple, X } from "@phosphor-icons/react";
 import { useCallback, useSyncExternalStore } from "react";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { RoutePendingPlaceholder } from "../route-pending";
 import HomeScreen from "@/modules/home/ui/home";
 import { PageGraph } from "@/modules/documents/ui/page-graph";
-import { Inbox, TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MailView, MeetingScreen, MyTasks } from "../lazy-views";
+import { FolderTargetDialog, Inbox, TagView, TrashView, BrowseScreen, MediaLibrary, MediaTargetDialog, LibraryView, LibraryHome, SubspaceOverview, StudyScreen, StudyAiCards, StudyFocus, Settings, ChatView, MailView, MeetingScreen, MyTasks } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { openQuickCapture } from "../open-quick-capture";
 import { useDescribeStep } from "@/modules/settings-kit/ui/history-buttons";
 import type { ThemeChoice } from "@/modules/appearance/theme";
+import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { SettingsFrame } from "@/modules/settings-kit/ui/settings-frame";
+import { Button, EmptyState } from "@/modules/ui/ui/ui-kit";
 import { PageScreen } from "./page-screen";
 import type { ShellModel } from "../shell-model";
 // The start page's search hint, hidden for good with its × (#1374): per
@@ -121,6 +123,7 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
           locale={locale}
           onOpenRecord={(pageId, rowId) => runWorkspaceAction(openPage(pageId, { pageId, rowId }))}
           onPurgeSpace={(space) => setSpaceManager({ space, purge: true })}
+          onReload={() => refresh({ page: false })}
         />
       )}
       {screen === "browse" && <BrowseScreen workspaceId={boot.workspace.id} spaces={boot.spaces} members={boot.members} clock={clock} />}
@@ -137,6 +140,7 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
           onOpenTrash={() => go("trash")}
           onUpload={canCreate ? () => setFileUploadDialog(true) : undefined}
           renderTarget={(props) => <MediaTargetDialog {...props} spaces={boot.spaces} pages={activePages} />}
+          renderFolderTarget={activePages.some((p) => p.kind === "folder") ? (props) => <FolderTargetDialog {...props} spaces={boot.spaces} pages={activePages} /> : undefined}
         />
       )}
       {screen === "subspace" &&
@@ -244,7 +248,22 @@ export function ShellScreens({ shell, settingsDialog }: { shell: ShellModel; set
       {screen === "chat" && chatPlace && (chatShown || chatPlace.channelId) && <ChatView ctx={chatCtx} place={chatPlace} />}
       {screen === "mail" && mailPlace && mailCtx && <MailView ctx={mailCtx} place={mailPlace} />}
       {screen === "mail" && !mailCtx && (
-        <div className="loading-content p-fixed-50 text-muted-foreground [font-size:var(--text-md)]">{t("Der Mail-Client ist auf dieser Instanz ausgeschaltet.", "The mail client is switched off on this instance.")}</div>
+        <EmptyState
+          icon={<EnvelopeSimple />}
+          title={t("Der Mail-Client ist ausgeschaltet", "The mail client is switched off")}
+          text={
+            boot.user.isAdmin
+              ? t("Schalte ihn für diese Instanz ein, dann verbindet jede Person ihre eigenen Mailkonten.", "Switch it on for this instance, then everyone connects their own mail accounts.")
+              : t("Auf dieser Instanz gibt es ihn nicht. Einschalten kann ihn deine Administration.", "This instance does not have it. Your administrators can switch it on.")
+          }
+          action={
+            boot.user.isAdmin && (
+              <Button variant="primary" onClick={() => (location.hash = settingsHash({ area: "admin", section: "general", anchor: "mail-client" }))}>
+                {t("Mail-Client einschalten …", "Switch on the mail client …")}
+              </Button>
+            )
+          }
+        />
       )}
       {screen === "meetings" && (meetingsShown || meetingId) && (
         <MeetingScreen

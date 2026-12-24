@@ -72,7 +72,7 @@ export async function mailFailureAction(admin: Identity, input: Parameters<typeo
       break;
     case "mail.retry":
       // Fresh attempts, due now; the last error stays until the next try.
-      changed = (await run(`UPDATE mail_queue SET attempts=0,next_at=?,acked_at=NULL,acked_by=NULL WHERE ${which.sql}`, now, ...which.args)).changes;
+      changed = (await run(`UPDATE mail_queue SET attempts=0,next_at=?,queued_at=?,acked_at=NULL,acked_by=NULL WHERE ${which.sql}`, now, now, ...which.args)).changes;
       break;
     case "mail.discard":
       changed = (await run(`DELETE FROM mail_queue WHERE ${which.sql}`, ...which.args)).changes;

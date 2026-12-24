@@ -72,7 +72,7 @@ const status = async <T>(fn: () => Promise<T>) => {
 };
 const accountLink = z.object({ mailed: z.boolean(), url: z.string().optional() });
 const createdAccount = accountLink.extend({ userId: z.string(), email: z.string(), workspaceId: z.string().optional() });
-const createAccount = async (by: Identity, body: { name: string; email: string; role?: string; workspace?: string | null }) => {
+const createAccount = async (by: Identity, body: { name: string; email: string; role?: string; workspace?: string | null; confirmed?: unknown }) => {
   const result = await command(by, { action: "admin.createAccount", ...body });
   checkResult(result, createdAccount);
   return result;
@@ -236,4 +236,54 @@ test("a blocked account's link no longer works", async () => {
   await run("UPDATE users SET disabled=1 WHERE id=?", created.userId);
   assert.equal(await create.welcomeAccount(tokenOf(created.url!)), null);
   await assert.rejects(create.acceptWelcome({ token: tokenOf(created.url!), password: "a-long-password" }, "en"), /expired or was used/);
+});
+
+// #1600: the administrator vouches for the address, at creation or later.
+const verified = async (uid: string) => {
+  const row = (await one<{ local: number; users: number }>("SELECT a.email_verified local,u.email_verified users FROM users u JOIN local_accounts a ON a.user_id=u.id WHERE u.id=?", uid))!;
+  return [Number(row.local), Number(row.users)];
+};
+async function invited(email: string) {
+  const team = id();
+  await run("INSERT INTO workspaces(id,name,created_by) VALUES(?,?,?)", team, "Team", admin.id);
+  await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", team, admin.id, "owner");
+  await run("INSERT INTO invites(id,workspace_id,email,role,created_by,guest,created_at,token) VALUES(?,?,?,?,?,0,?,?)", id(), team, email, "editor", admin.id, Date.now(), randomBytes(16).toString("hex"));
+  return async (uid: string) => !!(await one("SELECT 1 FROM members WHERE workspace_id=? AND user_id=?", team, uid));
+}
+const confirmations = async (uid: string) => await all<{ actor_id: string; detail: string }>("SELECT actor_id,detail FROM audit WHERE action='admin.confirmEmail' AND resource_id=?", uid);
+
+test("created with a confirmed address: both columns, the waiting invitation and the activity log", async () => {
+  withoutMail();
+  const joined = await invited("vera@example.test");
+  const created = await createAccount(admin, { name: "Vera", email: "Vera@example.test", confirmed: true });
+  assert.deepEqual(await verified(created.userId), [1, 1]);
+  assert.equal(await joined(created.userId), true);
+  assert.deepEqual(await confirmations(created.userId), [{ actor_id: admin.id, detail: "vera@example.test" }]);
+  // Only a boolean counts; not sent or false: unconfirmed.
+  assert.equal(await status(() => createAccount(admin, { name: "X", email: "text@example.test", confirmed: "yes" })), 400);
+  const not = await createAccount(admin, { name: "Nora", email: "nora@example.test", confirmed: false });
+  assert.deepEqual(await verified(not.userId), [0, 0]);
+  assert.deepEqual(await confirmations(not.userId), []);
+});
+
+test("marked as confirmed later: administrators only, invitations follow, logged once with the address", async () => {
+  withoutMail();
+  const joined = await invited("omar@example.test");
+  const { userId } = await createAccount(admin, { name: "Omar", email: "omar@example.test" });
+  assert.equal(await status(() => command(member, { action: "admin.confirmEmail", userId })), 403);
+  assert.equal(await status(() => command({ ...admin, apiScope: "write" } as Identity, { action: "admin.confirmEmail", userId })), 403);
+  assert.deepEqual(await verified(userId), [0, 0]);
+  assert.equal(await joined(userId), false);
+  await command(admin, { action: "admin.confirmEmail", userId });
+  assert.deepEqual(await verified(userId), [1, 1]);
+  assert.equal(await joined(userId), true);
+  await command(admin, { action: "admin.confirmEmail", userId });
+  assert.deepEqual(await confirmations(userId), [{ actor_id: admin.id, detail: "omar@example.test" }]);
+});
+
+test("the address of an SSO account is the provider's to confirm", async () => {
+  const sso = id();
+  await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", sso, `https://idp|${sso}`, "Sso", "sso.only@example.test");
+  assert.equal(await status(() => command(admin, { action: "admin.confirmEmail", userId: sso })), 400);
+  assert.equal((await one<{ email_verified: number }>("SELECT email_verified FROM users WHERE id=?", sso))!.email_verified, 0);
 });

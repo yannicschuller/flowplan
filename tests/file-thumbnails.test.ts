@@ -98,7 +98,7 @@ test("rendered: square, lazy thumbnails sized by a custom property, chips after 
 });
 
 test("a click on a thumbnail opens the viewer at that image, with all of the cell's images", async (context) => {
-  installDom(context);
+  installDom(context, ["Event"]);
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);

@@ -1,6 +1,6 @@
 {
   "name": "flowplan",
-  "version": "0.16.0",
+  "version": "0.16.1",
   "private": true,
   "description": "Documents, databases, whiteboards and a daily journal for teams – self-hosted.",
   "license": "AGPL-3.0-only",
@@ -52,6 +52,7 @@
     "regen:docs": "node scripts/docs-reference.mjs && node scripts/help-docs.mjs",
     "move": "node scripts/move.mjs",
     "marketplace-official": "node --import tsx scripts/marketplace-official.mjs",
+    "official-flowlets": "node --import tsx scripts/official-flowlets.mjs",
     "shortcut-cards": "node --import tsx scripts/shortcut-cards.mjs",
     "test:contracts": "node scripts/check-route-contracts.mjs"
   },
@@ -99,6 +100,7 @@
     "@tiptap/starter-kit": "^3.35.2",
     "@tiptap/y-tiptap": "^3.3.2",
     "@typst-wasm/fonts": "^1.0.0",
+    "@vercel/og": "1.0.3",
     "@xyflow/react": "^12.12.1",
     "aria-hidden": "1.2.6",
     "aws4fetch": "^1.0.20",

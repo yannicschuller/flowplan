@@ -5,7 +5,7 @@
 // mounted once in the root layout and loads the viewer (pdf-viewer-dialog.tsx)
 // when a PDF is opened. PdfThumbnail draws the first page; PdfInline is a
 // PDF block at full width (#1000): one page at a time with paging.
-import { Suspense, lazy, useEffectEvent, useState } from "react";
+import { Suspense, lazy, useEffectEvent, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { createRoot, type Root } from "react-dom/client";
 import { loadView } from "@/modules/ui/ui/view-fallback";
@@ -14,6 +14,7 @@ import { ArrowsOut, SidebarSimple } from "@phosphor-icons/react";
 import { ContextMenu } from "@/modules/ui/ui/context-menu";
 import { LocaleProvider, useLocale, useT } from "@/modules/i18n/ui/i18n";
 import type { Locale } from "@/modules/i18n/i18n";
+import { useViewerEntry } from "@/modules/ui/ui/use-viewer-entry";
 import { EVENT, PANEL_EVENT, PdfInline, loadPdf, openPdf, openPdfPanel, pdfPanelAvailable, renderPage } from "@/modules/ui/ui/pdf-loader";
 import { fileLink, isPdfName } from "@/modules/shared/file-url";
 
@@ -185,7 +186,9 @@ export function PdfViewerHost() {
       observer.disconnect();
     };
   }, []);
-  const [open, setOpen] = useState<{ src: string; title: string; page?: number; n: number } | null>(null);
+  // Unsaved ink is saved before Back closes the viewer (#1639).
+  const beforeBack = useRef<(() => Promise<boolean>) | null>(null);
+  const [open, setOpen] = useViewerEntry<{ src: string; title: string; page?: number; n: number }>(beforeBack);
   // The side panel: kept while it is open, with the PDF it shows (another
   // one replaces it, the same one goes to the page asked for).
   const [panel, setPanel] = useState<{ src: string; title: string; page?: number; n: number } | null>(null);
@@ -212,7 +215,7 @@ export function PdfViewerHost() {
       window.removeEventListener(EVENT, show);
       window.removeEventListener(PANEL_EVENT, side);
     };
-  }, []);
+  }, [setOpen]);
   return (
     <>
       {menu && (
@@ -236,7 +239,7 @@ export function PdfViewerHost() {
       )}
       {open && (
         <Suspense fallback={<ViewerLoading title={open.title} onClose={() => setOpen(null)} />}>
-          <PdfViewerDialog key={open.n} src={open.src} title={open.title} page={open.page} onClose={() => setOpen(null)} />
+          <PdfViewerDialog key={open.n} src={open.src} title={open.title} page={open.page} onClose={() => setOpen(null)} beforeBack={beforeBack} />
         </Suspense>
       )}
     </>

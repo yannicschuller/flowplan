@@ -91,3 +91,10 @@ test("each person saves their choice; it comes with the bootstrap on every devic
   await run("UPDATE users SET text_menu=? WHERE id=?", "bogus", ben.id);
   assert.equal((await bootstrap(ben, wid)).textMenu, "computer");
 });
+
+test("a second right click counts only on the same spot (#1689)", () => {
+  assert.equal(pref.sameSpot({ x: 100, y: 50 }, { x: 104, y: 47 }), true);
+  assert.equal(pref.sameSpot({ x: 100, y: 50 }, { x: 109, y: 50 }), false);
+  assert.equal(pref.sameSpot({ x: 100, y: 50 }, { x: 100, y: 70 }), false);
+  assert.equal(pref.sameSpot(null, { x: 100, y: 50 }), false);
+});

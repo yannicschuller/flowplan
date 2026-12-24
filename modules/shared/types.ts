@@ -2,7 +2,7 @@ import type { Role, Field } from "@/modules/shared/record-types";
 export type { Role, FieldType, Field, Row } from "@/modules/shared/record-types";
 import type { CommentNode } from "@/modules/shared/comment-content-types";
 import type { Locale } from "@/modules/i18n/i18n";
-export type PageKind = "document" | "database" | "whiteboard" | "journal" | "dashboard" | "notebook" | "workflow";
+export type PageKind = "document" | "database" | "whiteboard" | "journal" | "dashboard" | "notebook" | "workflow" | "folder";
 export type User = {
   id: string;
   name: string;

@@ -21,6 +21,7 @@ import { rewriteDocument } from "@/modules/document-model/document-rewrite";
 import { assertRowAccess, rowRoleResolver } from "@/modules/record-access/row-access";
 import { requireRow } from "@/modules/record-access/require-row";
 import { cellText } from "@/modules/shared/cell-text";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { HttpError } from "@/modules/platform/http-error";
 import { aliasIndex, MIN_ALIAS_MENTION, pageAliases, recordAliases } from "@/modules/shared/aliases";
 import { contentLocale } from "@/modules/platform/content-locale";
@@ -251,7 +252,7 @@ export async function unlinkedMentions(user: Identity, page: Page, rowId?: strin
       found.push({
         id: doc.id,
         title: host ? `${host.title} (synchronisierter Block)` : doc.title,
-        icon: host?.icon || doc.icon,
+        icon: shownPageIcon(host?.icon || doc.icon, (host || doc).kind),
         snippet,
         ...alias,
       });
@@ -279,7 +280,7 @@ export async function unlinkedMentions(user: Identity, page: Page, rowId?: strin
       if (!snippet) continue;
       seen.add(row.id);
       const source = (await one<Page>("SELECT * FROM pages WHERE id=?", row.page_id))!;
-      found.push({ id: row.page_id, rowId: row.id, pageTitle: row.db_title, title: await recordTitle(source, row.id) || "Ohne Titel", icon: row.db_icon, snippet, ...alias });
+      found.push({ id: row.page_id, rowId: row.id, pageTitle: row.db_title, title: await recordTitle(source, row.id) || "Ohne Titel", icon: shownPageIcon(row.db_icon, "database"), snippet, ...alias });
       if (found.length >= 20) return found;
     }
   }

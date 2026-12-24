@@ -109,7 +109,7 @@ test("renaming keeps the extension, id, address and content; documents are not c
   const listed = (await mediaLibrary(owner, wid, {})).items.find((item) => item.id === fid)!;
   assert.equal(listed.name, "Booking confirmation.pdf");
   assert.equal(listed.canRename, true);
-  assert.deepEqual(await fileNameState(owner, fid), { id: fid, name: "Booking confirmation.pdf", canRename: true });
+  assert.deepEqual(await fileNameState(owner, fid), { id: fid, name: "Booking confirmation.pdf", mime: "application/pdf", canRename: true, canVersion: true, version: 1, annotated: false });
   // The same name again changes nothing.
   assert.equal((await rename(owner, fid, "Booking confirmation.pdf")).name, "Booking confirmation.pdf");
 });
@@ -139,7 +139,7 @@ test("validation and rights: refused without edit rights, on locked pages and in
   await assert.rejects(rename(owner, fid, "x".repeat(300)), (e: { status: number }) => e.status === 400);
   // A viewer may read but not rename; a stranger does not see the file.
   await assert.rejects(rename(viewer, fid, "Neu"), (e: { status: number }) => e.status === 403);
-  assert.deepEqual(await fileNameState(viewer, fid), { id: fid, name: "Plan.pdf", canRename: false, blocked: "read-only" });
+  assert.deepEqual(await fileNameState(viewer, fid), { id: fid, name: "Plan.pdf", mime: "application/pdf", canRename: false, blocked: "read-only", canVersion: false });
   await assert.rejects(rename(stranger, fid, "Neu"), (e: { status: number }) => e.status === 404 || e.status === 403);
   // A read-only token neither.
   await assert.rejects(rename({ ...owner, apiScope: "read" }, fid, "Neu"), (e: { status: number }) => e.status === 403);

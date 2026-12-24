@@ -48,11 +48,12 @@ const PROBLEMS = {
 export const RENAME_ENCRYPTED = "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.";
 export const RENAME_CHAT = "Dateien aus dem Chat lassen sich nicht umbenennen.";
 
-type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null };
+type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null; in_folder: number };
 
 // Why this person may not rename the file, or null; the file and its page.
-async function renameBlocked(user: Identity, fileId: string) {
-  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id,former_names FROM files WHERE id=?", fileId);
+// The same for its content (#1659, modules/file-versions/file-versions.ts).
+export async function fileChange(user: Identity, fileId: string) {
+  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id,former_names,in_folder FROM files WHERE id=?", fileId);
   if (!file || file.deleted_at) throw new HttpError(404, "Datei fehlt.");
   if (!file.page_id) {
     if (file.chat_channel_id) return { file, page: null, blocked: "chat" as const };
@@ -80,12 +81,49 @@ const REFUSALS = {
 export async function fileNameState(user: Identity, fileId: string) {
   const readable = await readableFile(user, fileId);
   try {
-    const { blocked } = await renameBlocked(user, fileId);
-    return { id: readable.id, name: readable.name, canRename: !blocked, ...(!!blocked && { blocked }) };
+    const { blocked } = await fileChange(user, fileId);
+    // New versions (#1659) need the same right; some files have none.
+    const { versionChange } = await import("@/modules/file-versions/file-versions");
+    const version = await one<{ version: number; inked: number }>("SELECT f.version,(SELECT COUNT(*) FROM file_ink i WHERE i.file_id=f.id) inked FROM files f WHERE f.id=?", fileId);
+    const canVersion = !blocked && !(await versionChange(user, fileId)).blocked;
+    return {
+      id: readable.id,
+      name: readable.name,
+      mime: readable.mime,
+      canRename: !blocked,
+      ...(!!blocked && { blocked }),
+      canVersion,
+      ...(canVersion && { version: Number(version?.version || 1), annotated: Number(version?.inked) > 0 }),
+    };
   } catch (error) {
-    if (error instanceof HttpError && error.status === 404) return { id: readable.id, name: readable.name, canRename: false, blocked: "read-only" as const };
+    if (error instanceof HttpError && error.status === 404) return { id: readable.id, name: readable.name, mime: readable.mime, canRename: false, blocked: "read-only" as const, canVersion: false };
     throw error;
   }
+}
+
+// Inside the transaction that changes what is seen of a file (its name, its
+// content): the search entries of the file and of the documents that show
+// it, wherever in the workspace, are renewed (modules/document-model/file-live-names-server.ts).
+// The pages whose open views are to be told after the commit.
+export async function markFileShown(fileId: string, page: Pick<Page, "id" | "workspace_id">): Promise<Set<string>> {
+  const changed = new Set<string>([page.id]);
+  const dirty = async (pageId: string, rowId: string) => await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", pageId, rowId);
+  // The search entry of the file (modules/search/search-index.ts "f:<id>").
+  await dirty(page.id, `f:${fileId}`);
+  const pattern = `%${fileId}%`;
+  const documents = [
+    "SELECT d.page_id,'' row_id FROM documents d JOIN pages p ON p.id=d.page_id WHERE p.workspace_id=? AND d.html LIKE ?",
+    "SELECT r.page_id,d.row_id FROM row_documents d JOIN rows r ON r.id=d.row_id JOIN pages p ON p.id=r.page_id WHERE p.workspace_id=? AND d.html LIKE ?",
+  ];
+  for (const query of documents)
+    for (const d of await all<{ page_id: string; row_id: string }>(query, page.workspace_id, pattern)) {
+      changed.add(d.page_id);
+      await dirty(d.page_id, d.row_id);
+    }
+  // Pages that show the file without a block of their own (a Files
+  // property, a cover, a link from the media library).
+  for (const link of await all<{ page_id: string }>("SELECT page_id FROM file_links WHERE file_id=?", fileId)) changed.add(link.page_id);
+  return changed;
 }
 
 // `after`: the command's work for after its commit (modules/api/api.ts) – open
@@ -93,7 +131,7 @@ export async function fileNameState(user: Identity, fileId: string) {
 export async function renameFile(user: Identity, input: Parameters<CommandRunner>[1], after?: (() => void)[]) {
   const fileId = z.string().uuid().parse(input.fileId);
   const typed = z.string().max(1000).parse(input.name);
-  const { file, page, blocked } = await renameBlocked(user, fileId);
+  const { file, page, blocked } = await fileChange(user, fileId);
   if (blocked || !page) {
     const [status, message] = REFUSALS[blocked ?? "read-only"];
     throw new HttpError(status, message);
@@ -105,33 +143,15 @@ export async function renameFile(user: Identity, input: Parameters<CommandRunner
   const url = `/api/files/${file.id}`;
   const changed = new Set<string>([page.id]);
   await transaction(async () => {
+    // Names in a folder are unique (#1658, modules/folders/folders.ts).
+    if (file.in_folder) {
+      const { folderEdited, nameInFolder, NAME_TAKEN } = await import("@/modules/folders/folders");
+      if ((await nameInFolder(page.id, name, file.id)) !== name) throw new HttpError(409, NAME_TAKEN);
+      await folderEdited(user, page.id);
+    }
     await run("UPDATE files SET name=?,former_names=? WHERE id=?", name, addFormerName(file.former_names, file.name || "", name), file.id);
-    // The search entry of the file (modules/search/search-index.ts "f:<id>").
-    await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", page.id, `f:${file.id}`);
     await audit(user.id, "file.renamed", file.id, `${file.name} → ${name}`);
-    // Documents that show it, wherever in the workspace: their search
-    // entries take the new name (modules/document-model/file-live-names-server.ts) and open
-    // views are told.
-    const pattern = `%${file.id}%`;
-    for (const d of await all<{ page_id: string; row_id: string }>(
-      "SELECT d.page_id,'' row_id FROM documents d JOIN pages p ON p.id=d.page_id WHERE p.workspace_id=? AND d.html LIKE ?",
-      page.workspace_id,
-      pattern,
-    )) {
-      changed.add(d.page_id);
-      await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", d.page_id, d.row_id);
-    }
-    for (const d of await all<{ page_id: string; row_id: string }>(
-      "SELECT r.page_id,d.row_id FROM row_documents d JOIN rows r ON r.id=d.row_id JOIN pages p ON p.id=r.page_id WHERE p.workspace_id=? AND d.html LIKE ?",
-      page.workspace_id,
-      pattern,
-    )) {
-      changed.add(d.page_id);
-      await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", d.page_id, d.row_id);
-    }
-    // Pages that show the file without a block of their own (a Files
-    // property, a cover, a link from the media library).
-    for (const link of await all<{ page_id: string }>("SELECT page_id FROM file_links WHERE file_id=?", file.id)) changed.add(link.page_id);
+    for (const pageId of await markFileShown(file.id, page)) changed.add(pageId);
   }, user);
   const tell = () => pagesChanged(changed);
   if (after) after.push(tell);

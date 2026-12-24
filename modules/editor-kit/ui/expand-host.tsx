@@ -8,16 +8,16 @@
 // Files images (modules/databases/ui/file-image-viewer.tsx); the viewer itself is
 // loaded on first use.
 import { elementOf } from "@/modules/ui/dom-target";
-import { useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { EXPAND_EVENT, expandableImage, isDocumentImage, resolveExpand, type ExpandOpen, type ExpandRequest } from "@/modules/ui/expand-items";
 import dynamic from "@/modules/ui/ui/lazy-view";
+import { useViewerEntry } from "@/modules/ui/ui/use-viewer-entry";
 // The viewer loads with the first image that opens: every page carries this
 // host (app/layout.tsx), the sign-in page included.
 const ExpandViewer = dynamic(() => import("./image-viewer").then((m) => ({ default: m.ExpandViewer })), { ssr: false });
 
 export function ExpandHost() {
-  const [open, setOpen] = useState<(ExpandOpen & { key: number }) | null>(null);
+  const [open, setOpen] = useViewerEntry<ExpandOpen & { key: number }>();
   useSubscription(() => {
     let count = 0;
     const show = (request: ExpandRequest) => {
@@ -43,7 +43,7 @@ export function ExpandHost() {
       window.removeEventListener(EXPAND_EVENT, onRequest);
       document.removeEventListener("dblclick", onDoubleClick);
     };
-  }, []);
+  }, [setOpen]);
   const close = () => setOpen(null);
   return open ? <ExpandViewer key={open.key} items={open.items} index={open.index} from={open.from} onClose={close} /> : null;
 }

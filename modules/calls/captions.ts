@@ -122,7 +122,7 @@ export async function captionChunk(row: CallRow, speaker: { id: string; name: st
   const { transcribe } = await import("@/modules/transcription/transcribe");
   const mime = b.mime.split(";")[0];
   const audio = new Blob([new Uint8Array(bytes)], { type: mime });
-  const language = await captionLanguage(row.workspace_id);
+  const language = await callLanguage(row.workspace_id);
   // In the captions' lane: a chunk too old by its turn is dropped (and costs no minutes).
   const outcome = await inCaptionLane(`${row.id}:${speaker.id}`, captionRecordedAt(b.age, now), async () => {
     const models = captionModels(whisper);
@@ -132,6 +132,7 @@ export async function captionChunk(row: CallRow, speaker: { id: string; name: st
           endpoint: { url: whisper.url, model },
           lane: "caption",
           ...(!!language && { language }),
+          detect: true,
           ...(!!quota && { user: { id: quota.id, isAdmin: !!quota.isAdmin }, checkLength: false }),
         });
       } catch (error) {
@@ -148,8 +149,9 @@ export async function captionChunk(row: CallRow, speaker: { id: string; name: st
   return { ok: true, text };
 }
 // The workspace's only meeting language, when it has exactly one (the
-// instance's WHISPER_LANGUAGE still goes first, modules/transcription/transcribe.ts).
-async function captionLanguage(workspaceId: string) {
+// instance's WHISPER_LANGUAGE still goes first, modules/transcription/transcribe.ts). Without
+// one the service detects the language – also for recordings and clips (#1632).
+export async function callLanguage(workspaceId: string) {
   try {
     const { meetingSettings } = await import("@/modules/meetings/meetings");
     const { languages } = await meetingSettings(workspaceId);

@@ -36,7 +36,9 @@ Unter **Einstellungen → Konto & Sicherheit → Ende-zu-Ende-Verschlüsselung**
 
 ## Entsperren und automatisches Sperren
 
-Verschlüsselte Seiten zeigen zuerst **Entsperren**. Mit der Passphrase (oder dem Wiederherstellungsschlüssel und einer neuen Passphrase) entschlüsselst du deine Schlüssel – nur in diesem Browser-Tab und nur im Arbeitsspeicher. Neu laden, **Jetzt sperren** oder eine Zeit ohne Aktivität (Standard 15 Minuten, einstellbar auf 5, 15, 30 oder 60) sperren wieder. Auf dem Gerät bleibt keine lesbare Kopie zurück; offline bearbeiten lassen sich verschlüsselte Seiten deshalb nicht.
+Verschlüsselte Seiten zeigen zuerst **Entsperren**. Mit der Passphrase (oder dem Wiederherstellungsschlüssel und einer neuen Passphrase) entschlüsselst du deine Schlüssel – nur in diesem Browser-Tab und nur im Arbeitsspeicher. Neu laden, **Jetzt sperren** oder eine Zeit ohne Aktivität (Standard 15 Minuten, einstellbar auf 5, 15, 30 oder 60) sperren wieder. Auf dem Gerät bleibt keine lesbare Kopie zurück; offline öffnen lassen sich verschlüsselte Seiten deshalb nicht.
+
+{since=0.16.1} Bricht die Verbindung ab, während du schreibst, behält das Gerät die Änderungen – nur verschlüsselt – und sendet sie, sobald die Instanz wieder antwortet ([Nicht gesendete Änderungen](/what-works-offline#nicht-gesendete-aenderungen)). Wurde der Schlüssel des Bereichs inzwischen erneuert, warten sie, bis du entsperrst.
 
 Während eines Anrufs in einem verschlüsselten Bereich sperrt sich nichts von selbst, damit die Untertitel weiterlaufen; danach zählt die Zeit neu. {since=0.16.0}
 
@@ -63,6 +65,7 @@ Alles, wofür der Server den Inhalt lesen müsste, ist hier abgeschaltet und wir
 - Freigabelinks, Teilen einzelner Seiten und Veröffentlichung
 - Versionsverlauf, Vorlagen, Duplizieren, Verschieben in andere Bereiche (hinein wie heraus)
 - [Tags und Seiteneigenschaften](/page-tags#tags-und-eigenschaften)
+- [Ordner](/folders) für Dateien {since=0.17.0}
 - Export als PDF, DOCX, EPUB, Markdown vom Server, Git-Export
 - Webhooks erhalten nur die Seiten-ID, MCP-Clients nur Metadaten
 - Untertitel über den Server: In Anrufen kommen sie hier nur von Geräten, die [Sprache selbst erkennen](/call-features#untertitel-vom-eigenen-geraet) {since=0.16.0}

@@ -6,7 +6,7 @@ keywords: API, REST, Token, Webhook, Idempotenz, n8n, Integration, eingehender C
 
 Mit persönlichen API-Tokens greifen Skripte, n8n oder Home Assistant auf Flowplan zu; Webhooks melden neue Einträge, Formularantworten und Seiten an andere Dienste.
 
-**Mehr zum Thema:** [OpenAPI und SDKs](/openapi) · [E-Mail-Eingang](/inbound-email) · [Chat-Benachrichtigungen](/chat-notifications)
+**Mehr zum Thema:** [OpenAPI und SDKs](/openapi) · [E-Mail-Eingang](/inbound-email) · [Chat-Benachrichtigungen](/chat-notifications) · [Ordner](/folders)
 
 ## API-Tokens
 
@@ -129,6 +129,7 @@ Ein Webhook handelt mit den Rechten der Person, die ihn angelegt hat: Er meldet 
 | `page.created` | Neue Seite |
 | `comment.created` | Neuer Kommentar an einer Seite oder einem Eintrag (`text`) |
 | `mention` | Jemand wurde in einer Seite oder einem Eintrag erwähnt (`userId`, `text` = Name) |
+| `booking.created`, `booking.moved`, `booking.cancelled` | Ein [Termin](/appointment-integrations#webhooks) wurde gebucht, verschoben oder abgesagt – nur eigene Buchungen und die von Teamseiten, die du verwaltest {since=0.17.0} |
 | `digest.due` | Einmal am Tag zur eingestellten Uhrzeit: offene Einträge, die heute fällig oder überfällig sind (`items`) |
 
 Flowplan sendet ein JSON per `POST`:

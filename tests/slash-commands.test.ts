@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { rankCommands, slashSections, rememberSlashCommand, readSlashRecents, SUB_PAGE_KEYWORDS, type SlashCommand } from "../modules/editor-kit/slash-commands";
 
 const commands = [
@@ -72,8 +73,8 @@ test("the blocks of a group follow Notion's order, not the order they were regis
 test("a query gives one flat list of the matches, the best first; matches of the name hide those of keywords and descriptions", () => {
   assert.deepEqual(commandIdsByGroup(slashSections(grouped, "warn")), [["filtered", ["callout-warning"]]]);
   assert.deepEqual(commandIdsByGroup(slashSections(grouped, "h2", ["todo"])), [["filtered", ["h2"]]]);
-  // "callout" (keyword) before "Hinweis" (name).
-  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "hinweis")), [["filtered", ["callout", "callout-note"]]]);
+  // The entry of that name comes before the one with the word as an alias.
+  assert.deepEqual(commandIdsByGroup(slashSections(grouped, "hinweis")), [["filtered", ["callout-note", "callout"]]]);
   // Only the description knows "schreiben": then it counts.
   assert.deepEqual(commandIdsByGroup(slashSections(grouped, "schreiben")), [["filtered", ["ai", "text"]]]);
   // "/head" finds headings, not the block whose description says "headings".
@@ -107,4 +108,26 @@ test("/page, /newpage, /subpage, /seite, /unterseite and /neue seite find the ne
   // Page breaks are still found by their own words.
   assert.equal(rankCommands(menu(true), "seitenumbruch")[0].id, "page-break");
   assert.equal(rankCommands(menu(false), "pagebreak")[0].id, "page-break");
+});
+
+test("an exact name comes before an alias, an alias before a beginning (#1587)", () => {
+  const menu: SlashCommand[] = [
+    { id: "citation", group: "advanced", name: "Literaturzitat", description: "", keywords: ["zitat", "cite", "citation"] },
+    { id: "quote", group: "basic", name: "Zitat", description: "", keywords: ["quote", ">"] },
+    { id: "embed-page", group: "advanced", name: "Seite einbetten", description: "", keywords: ["einbetten", "embed"] },
+    { id: "embed", group: "media", name: "Einbetten", description: "", keywords: ["iframe"] },
+    { id: "embedded-thing", group: "media", name: "Embedded", description: "", keywords: [] },
+  ];
+  const first = (query: string) => slashSections(menu, query)[0].items[0].id;
+  assert.equal(first("Zitat"), "quote");
+  assert.equal(first("einbetten"), "embed");
+  assert.equal(first("citation"), "citation");
+  assert.equal(first("embed"), "embed-page");
+  assert.deepEqual(rankCommands(menu, "zit").map((c) => c.id), ["quote", "citation"]);
+});
+
+test("the editor lists the quote before the citation: languages with one word for both insert the quote (#1587)", () => {
+  const source = readFileSync("modules/screens/ui/editor.tsx", "utf8");
+  assert.ok(source.indexOf('id: "quote",') > 0);
+  assert.ok(source.indexOf('id: "quote",') < source.indexOf('id: "citation",'));
 });

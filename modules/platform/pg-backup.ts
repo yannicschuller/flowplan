@@ -250,7 +250,7 @@ function parseToc(list: string): TocEntry[] {
 // made by Flowplan.
 const EXTENSIONS = new Set(["pg_trgm", "vector"]);
 const STORAGE_FUNCTIONS = ["storage_queue_file()"];
-const STORAGE_TRIGGERS = ["storage_file_insert", "storage_file_delete"];
+const STORAGE_TRIGGERS = ["storage_file_insert", "storage_file_content", "storage_file_delete", "storage_version_insert", "storage_version_delete"];
 const PLAIN_NAME = /^[a-z_][a-z0-9_$]*$/;
 function ownObjects() {
   const schema = SCHEMA();
@@ -361,12 +361,18 @@ export type DumpSummary = { schema: string; version: number; users: number; work
 export async function dumpSummary(path: string, options: { strict?: boolean } = {}): Promise<DumpSummary> {
   const schema = dumpSchema(await toc(path), options.strict !== false);
   const summary: DumpSummary = { schema, version: 0, users: 0, workspaces: 0, pages: 0, fileIds: [] };
-  await copyRows(path, schema, ["flowplan_meta", "users", "workspaces", "pages", "files"], (table, columns, fields) => {
+  await copyRows(path, schema, ["flowplan_meta", "users", "workspaces", "pages", "files", "file_versions"], (table, columns, fields) => {
     if (table === "flowplan_meta") {
       if (/^sqlite_schema$/.test(fields[columns.indexOf("key")] ?? "")) summary.version = Number(fields[columns.indexOf("value")]) || 0;
     } else if (table === "files") {
-      const id = fields[columns.indexOf("id")];
+      // A replaced file's content has a key of its own (#1659).
+      const own = columns.indexOf("content_key"),
+        key = own >= 0 ? fields[own] : null,
+        id = key || fields[columns.indexOf("id")];
       if (id) summary.fileIds.push(id);
+    } else if (table === "file_versions") {
+      const key = fields[columns.indexOf("content_key")];
+      if (key) summary.fileIds.push(key);
     } else if (table === "users" || table === "workspaces" || table === "pages") summary[table]++;
   });
   return summary;

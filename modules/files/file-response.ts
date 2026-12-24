@@ -1,4 +1,4 @@
-import { localUpload, uploadPath } from "@/modules/platform/storage";
+import { contentSource } from "@/modules/platform/storage";
 import { open, readFile, stat } from "node:fs/promises";
 import { isPlainView, viewFromParams } from "@/modules/shared/image-view";
 import { drawImageView, MAX_REQUEST_VIEW_PIXELS, viewableMime } from "./image-view-render";
@@ -9,11 +9,12 @@ import { createHash } from "node:crypto";
 // Files may be kept by the browser, but are asked for again every time
 // ("no-cache"): the read permission is checked on every request (the caller
 // does that before), and unchanged files answer 304 without their bytes. The
-// tag covers what makes the answer: the file (id, name, type, size and time
+// tag covers what makes the answer: the file (its content's key – a new one
+// with each version, #1659 –, name, type, size and time
 // of the stored bytes) and the view it is drawn in (#804).
 export const FILE_CACHE_CONTROL = "private, no-cache";
-export function fileTag(file: { id: string; name: string; mime: string }, stored: { size: number; mtimeMs: number }, view: string) {
-  const digest = createHash("sha256").update([file.id, file.name, file.mime, stored.size, Math.floor(stored.mtimeMs), view].join("\n")).digest("base64url").slice(0, 27);
+export function fileTag(file: { id: string; name: string; mime: string; content_key?: string | null }, stored: { size: number; mtimeMs: number }, view: string) {
+  const digest = createHash("sha256").update([file.content_key || file.id, file.name, file.mime, stored.size, Math.floor(stored.mtimeMs), view].join("\n")).digest("base64url").slice(0, 27);
   return `"f-${digest}"`;
 }
 function tagNamed(header: string | null, tag: string) {
@@ -58,7 +59,7 @@ export async function withViewSlot<T>(work: () => Promise<T>): Promise<T> {
 
 export async function fileResponse(
   req: Request,
-  file: { id: string; name: string; mime: string },
+  file: { id: string; name: string; mime: string; content_key?: string | null },
 ) {
   // A picture cropped or turned (#804, "?crop=…&rotate=90&flip=h"): drawn
   // as shown, for the exports and print views; nothing of it is stored.
@@ -67,7 +68,7 @@ export async function fileResponse(
   const view = viewFromParams(new URL(req.url, "http://localhost").searchParams);
   const ifNoneMatch = req.headers.get("if-none-match");
   if (!isPlainView(view) && viewableMime(file.mime)) {
-    const path = (await localUpload(file.id)) ?? uploadPath(file.id);
+    const path = await contentSource(file);
     let tag: string;
     try {
       tag = fileTag(file, await stat(path), JSON.stringify(view));
@@ -104,7 +105,7 @@ export async function fileResponse(
   // A new container (or another instance) may not have the file yet; the
   // bucket has it.
   try {
-    handle = await open((await localUpload(file.id)) ?? uploadPath(file.id), "r");
+    handle = await open(await contentSource(file), "r");
   } catch {
     throw new HttpError(404, "Datei fehlt.");
   }

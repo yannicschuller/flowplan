@@ -49,6 +49,7 @@ import { z } from "zod";
 import { and, asc, count, eq, isNotNull, isNull, notLike, sql } from "drizzle-orm";
 import { audit, lockFor } from "@/modules/platform/db";
 import { changes, orm, prepared } from "@/modules/platform/orm";
+import { fileVersionsTable } from "@/modules/platform/db-schema/file-versions";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { groupLimitsTable } from "@/modules/platform/db-schema/group-limits";
 import { groupsTable } from "@/modules/platform/db-schema/groups";
@@ -245,6 +246,8 @@ const userFigures = prepared(() => {
   const userId = sql.placeholder("userId");
   return [
     orm.select({ n: sql<number | null>`sum(${filesTable.size})` }).from(filesTable).where(eq(filesTable.created_by, userId)),
+    // Earlier versions of files (#1659) belong to who uploaded each.
+    orm.select({ n: sql<number | null>`sum(${fileVersionsTable.size})` }).from(fileVersionsTable).where(eq(fileVersionsTable.created_by, userId)),
     // Own stickers and paper templates of notebooks (modules/notebooks/notebook-library.ts).
     orm.select({ n: sql<number | null>`sum(coalesce(length(${notebookStickersTable.data}),0))` }).from(notebookStickersTable).where(eq(notebookStickersTable.user_id, userId)),
     orm.select({ n: sql<number | null>`sum(length(${notebookTemplatesTable.data}))` }).from(notebookTemplatesTable).where(eq(notebookTemplatesTable.created_by, userId)),
@@ -307,6 +310,7 @@ export async function assertMayCreateWorkspace(user: Pick<Identity, "id" | "isAd
 // For the administration: usage and limits of every account.
 export async function usersUsage() {
   const f = filesTable,
+    fv = fileVersionsTable,
     m = membersTable,
     u = usersTable,
     tu = transcriptionUsageTable;
@@ -316,6 +320,13 @@ export async function usersUsage() {
     .where(isNotNull(f.created_by))
     .groupBy(f.created_by);
   const bytes = new Map(fileBytes.map((r) => [r.id, Number(r.n)]));
+  // Earlier versions of files (#1659) belong to who uploaded each.
+  const versionBytes = await orm
+    .select({ id: fv.created_by, n: sql<number | null>`sum(${fv.size})` })
+    .from(fv)
+    .where(isNotNull(fv.created_by))
+    .groupBy(fv.created_by);
+  for (const r of versionBytes) bytes.set(r.id, (bytes.get(r.id) ?? 0) + Number(r.n));
   const owned = new Map((await orm.select({ id: m.user_id, n: count() }).from(m).where(eq(m.role, "owner")).groupBy(m.user_id)).map((r) => [r.id, Number(r.n)]));
   // Every workspace the person belongs to, in any role (the list shows the
   // count, the account's panel the names).

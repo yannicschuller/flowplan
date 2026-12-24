@@ -131,7 +131,7 @@ test("a theme becomes variables on the root, corners only without the person's o
   assert.match(css, /--page-title-tracking:-0.025em/);
   assert.match(css, /--sidebar-row:30px/);
   assert.match(css, /html:root:not\(\[data-corners\]\)\{--radius-xs:4px;--radius-sm:6px;--radius-control:7px;--radius-md:8px;--radius:10px;--radius-lg:12px\}/);
-  assert.match(css, /@media \(pointer: coarse\) and \(max-width: 767.98px\)\{html:root\{--text-xs:14px;--text-xs-plus:14px;--text-sm:14px;--text-sm-plus:14px;--text-md:16px;--text-md-plus:16px;--text-base:16px;--text-lg:18px\}\}/, "phones keep their minimum sizes");
+  assert.match(css, /@media \(pointer: coarse\) and \(max-width: 767.98px\)\{html:root\{--text-2xs:12px;--text-xs:14px;--text-xs-plus:14px;--text-sm:14px;--text-sm-plus:14px;--text-md:16px;--text-md-plus:16px;--text-base:16px;--text-lg:18px;--text-xl:20px\}\}/, "phones keep their minimum sizes");
   // A copy of K-Note's own look is K-Note's look: every size its style
   // sheet writes is the one app/globals.css has.
   const own = T.uiThemeCss(T.editableCopy(T.BUILTIN_THEMES[0]));

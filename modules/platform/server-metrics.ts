@@ -43,6 +43,7 @@ import { metricsServerTable } from "./db-schema/metrics-server";
 import { activeRecently, diskUsage } from "@/modules/platform/metrics";
 import { liveHubCounts, workspaceLiveCount } from "./live-counts";
 import { instanceId } from "./cluster/config";
+import { hostMemory } from "./restarts/tracker";
 import { hasPeers, multiProcess, processIndex, processTable, type ProcessRow } from "./cluster/processes";
 
 const MINUTE = 60_000,
@@ -244,6 +245,8 @@ export type ServerSample = {
   cgroupMem: number | null;
   cgroupAnon: number | null;
   cgroupFile: number | null;
+  // What the whole host has left (/proc/meminfo MemAvailable).
+  hostAvailable: number | null;
   heapUsed: number;
   heapTotal: number;
   external: number;
@@ -292,6 +295,7 @@ export function sampleNow(now = Date.now(), take = true): ServerSample {
     cgroupMem: container.used,
     cgroupAnon: container.anon,
     cgroupFile: container.file,
+    hostAvailable: hostMemory().available,
     heapUsed: mem.heapUsed,
     heapTotal: mem.heapTotal,
     external: mem.external,
@@ -394,11 +398,12 @@ export async function recordServerSample(now = Date.now()) {
       worker_heap_total: x.workerHeapTotal,
       cgroup_anon: x.cgroupAnon,
       cgroup_file: x.cgroupFile,
+      host_available: x.hostAvailable,
     })
     .onConflictDoUpdate({
       target: [m.at, m.instance],
       set: Object.fromEntries(
-        ["wall_ms", "cpu_us", "rss", "heap_used", "heap_total", "areas", "cgroup_mem", "cgroup_anon", "cgroup_file", "uptime_s", "worker_heap_used", "worker_heap_total"].map((c) => [c, sql.raw(`excluded.${c}`)]),
+        ["wall_ms", "cpu_us", "rss", "heap_used", "heap_total", "areas", "cgroup_mem", "cgroup_anon", "cgroup_file", "host_available", "uptime_s", "worker_heap_used", "worker_heap_total"].map((c) => [c, sql.raw(`excluded.${c}`)]),
       ),
     });
   if (now % HOUR < MINUTE) await orm.delete(m).where(lt(m.at, now - SERVER_KEEP_MS));
@@ -503,7 +508,7 @@ type HostMinute = { rss: number; container: number | null; file: number | null; 
 // The key a row's host is counted under: its `host` ('' for a single
 // process) – or, rows from before 0.12.3 (no process number), its instance:
 // there only process 1's row had the container's figures and the others 0.
-const hostOf = (r: Pick<Row, "host" | "instance" | "process_index">) => (r.host || Number(r.process_index) > 0 ? r.host : r.instance);
+export const hostOf = (r: Pick<Row, "host" | "instance" | "process_index">) => (r.host || Number(r.process_index) > 0 ? r.host : r.instance);
 
 // One value per minute across instances: CPU added up (against the added
 // limits); memory once per host – the container's (the same figure in each

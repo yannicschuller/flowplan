@@ -1,7 +1,8 @@
 // The stored name of an uploaded file and whether this person may rename
 // it (#1138, modules/databases/file-rename-server.ts) – the viewers ask before they offer
 // "Umbenennen". Renaming itself is the command file.rename.
-//   GET  {id, name, canRename, blocked?}
+//   GET  {id, name, mime, canRename, blocked?, canVersion, version?, annotated?}
+// canVersion: whether a new version may be uploaded (#1659, modules/file-versions/file-versions.ts).
 import { serverError } from "@/modules/platform/request-context";
 import { z } from "zod";
 import { requireUser } from "@/modules/auth/auth";

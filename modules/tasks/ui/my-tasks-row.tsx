@@ -17,7 +17,7 @@ import { TaskTitleEdit } from "./task-title-edit";
 import type { TaskMenuRow } from "./my-task-menu";
 import type { TitleEditing } from "./my-records";
 import { DUE_CHIP_HIT, ROW_CHECK, TASK_PAGE, TASK_PAGE_NAME, TASK_RECORD, TASK_REPEAT, TASK_ROW, TASK_ROW_COMPACT, TASK_ROW_STATUS, TASK_SOURCE, TASK_WHERE, TASK_WHERE_SEP } from "./task-classes";
-import type { Mover, Task } from "./my-tasks-data";
+import { taskSourceIcon, type Mover, type Task } from "./my-tasks-data";
 
 // The drag handle left of a row (mouse and pen), shown while hovered or dragged.
 const HANDLE =
@@ -155,7 +155,7 @@ export function TaskRow({
           : undefined
       }
     >
-      <PageIcon name={task.icon} size={14} />
+      <PageIcon name={taskSourceIcon(task)} size={14} />
       <span className={TASK_PAGE_NAME}>{task.title || t("Ohne Titel", "Untitled")}</span>
     </button>
   );

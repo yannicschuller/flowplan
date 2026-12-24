@@ -9,6 +9,7 @@ import { useCallback, useRef, useState } from "react";
 import { api, reportError } from "@/modules/ui/ui/ui";
 import type { TaskStatus } from "@/modules/document-model/task-status";
 import { localToday } from "@/modules/document-model/task-due";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { myTasksUrl, recordsFilter, type MyTasksFilters } from "@/modules/tasks/my-tasks-filter";
 import { prefetchedOr } from "@/modules/ui/tab-prefetch";
 import type { TaskTarget } from "@/modules/tasks/my-task-target";
@@ -45,6 +46,9 @@ export type Task = {
   // hidden from the person; older servers send none.
   record?: { title: string; icon: string } | null;
 };
+// The icon of the page a task is in (#1577): a task of a record names its
+// database, which shows the database symbol without an icon of its own.
+export const taskSourceIcon = (task: Task) => (task.rowId ? shownPageIcon(task.icon, "database") : task.icon);
 export type Others = { workspaceId: string; name: string; tasks: Task[] }[];
 export type Personal = { pageId: string | null; canAdd: boolean; target?: TaskTarget };
 // One line of the list: a task in a document or a record of a database.

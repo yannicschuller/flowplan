@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { useSyncExternalStore } from "react";
+import { ownSettingSaved } from "@/modules/ui/own-setting-saves";
 import { defaultToolbarLayout, sameToolbarLayout, toolbarLayoutOf, type ToolbarLayout } from "@/modules/shared/toolbar-layout";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { JsonValue } from "@/modules/shared/json-value";
@@ -105,6 +106,7 @@ export function saveToolbarLayout<Answer>(next: ToolbarLayout, { save, reload, r
     })
     .finally(() => {
       pending--;
+      ownSettingSaved();
     });
 }
 function subscribe(listener: () => void) {

@@ -1,8 +1,10 @@
 // The steps of creating, copying and emptying pages that read features
 // above workspaces: what a new notebook or workflow page starts with, the
-// copy of a page tree (starter content for new accounts) and mapping the
-// tags and properties of pages that move to another space. workspaces
-// (./page-create.ts, ./starter-content.ts, ./subspace-empty.ts) does not
+// copy of a page tree (starter content for new accounts), mapping the tags
+// and properties of pages that move to another space, and ending the booking
+// pages of a workspace or of a member who leaves it. workspaces
+// (./page-create.ts, ./starter-content.ts, ./subspace-empty.ts,
+// ./workspace-lifecycle.ts) does not
 // import them: modules/api/space-content-steps.ts registers them here when
 // it loads, and the data steps and the job worker load that file, so every
 // entry point has them before a page is made (docs/architecture/modules.md,
@@ -26,6 +28,10 @@ export type SpaceContentSteps = {
   // target's by name, or copied there (modules/documents/meta-scope-server.ts
   // moveForeignMeta, then applyMovePlan with the plan "auto").
   mapForeignMeta: (user: Identity, pageIds: string[], target: { workspaceId: string; spaceId: string }) => Promise<void>;
+  // Booking pages (#1655, modules/appointments/lifecycle.ts): the upcoming
+  // appointments of a workspace that is deleted, or of a member who leaves
+  // it, are cancelled and their visitors told.
+  endAppointments: (where: { workspaceId: string; userId?: string }) => Promise<void>;
 };
 
 declare global {
@@ -42,7 +48,7 @@ export const SPACE_CONTENT_STEPS_NOT_REGISTERED = "SPACE_CONTENT_STEPS_NOT_REGIS
 export class SpaceContentStepsNotRegisteredError extends Error {
   readonly code = SPACE_CONTENT_STEPS_NOT_REGISTERED;
   constructor() {
-    super('Space content steps are not registered: import "@/modules/api/space-content-steps" before a notebook or workflow page is made, a page tree is copied or a sub-space is emptied (the data steps and the job worker load it; modules/workspaces/space-content-registry.ts).');
+    super('Space content steps are not registered: import "@/modules/api/space-content-steps" before a notebook or workflow page is made, a page tree is copied, a sub-space is emptied, a workspace is deleted or a member leaves it (the data steps and the job worker load it; modules/workspaces/space-content-registry.ts).');
     this.name = "SpaceContentStepsNotRegisteredError";
   }
 }

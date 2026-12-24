@@ -78,9 +78,9 @@ The misses that came back in review and CI again and again:
 - Docs content lives in `docs/` of the server repo and changes in the same commit as the code;
   the website (flowplan-docs) only renders it. Mark new or changed sections with the version
   marker of the next server release. Desktop- and app-only docs carry no server marker.
-- The next server release is **0.16.0** (a minor release, Yannic's decision of 2026-12-21): new
-  sections carry `{since=0.16.0}`, the release runs `release.yml` with `bump: minor`. Branches that
-  still say `{since=0.15.1}` switch to 0.16.0 when main is merged into them.
+- The next server release is **0.17.0** (a minor release, Yannic's decision of 2026-12-23; 0.16.1 is
+  released): new sections carry `{since=0.17.0}`, the release runs `release.yml` with `bump: minor`.
+  `scripts/bring-main.mjs` reads this sentence.
 - The same release train (Yannic's decision of 2026-12-22): server **0.16.0**, desktop app **1.6.0**
   (`release.yml` with `bump: minor`; the 1.5.2 betas lead to it, there is no 1.5.2 release) and
   iPhone/Android app **1.6.0** (1.4.1 and 1.5 are skipped; `package.json` on main says 1.6.0 and is

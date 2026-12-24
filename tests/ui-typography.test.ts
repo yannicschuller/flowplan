@@ -71,7 +71,8 @@ test("touch scaling leaves controls with their own breakpoints alone", () => {
     });
   });
   styles[0].walkRules(":root", (rule) => {
-    rule.walkDecls(/^--text-/, ({ prop, value }) => {
+    // --text-scale is the person's text size (#857), a factor.
+    rule.walkDecls(/^--text-(?!scale$)/, ({ prop, value }) => {
       const size = themed.get(/^var\((--[\w-]+)\)$/.exec(value)?.[1] ?? "") ?? value;
       values.set(prop, [...(values.get(prop) ?? []), size]);
     });

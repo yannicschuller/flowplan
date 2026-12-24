@@ -17,6 +17,8 @@ import { z } from "zod";
 const TRANSLATORS = new Set(["t", "tr", "ct", "pick", "say", "bad"]);
 const CURRIED = new Set(["translate", "tr", "serverT"]);
 const TABLE_FILES = new Set(["modules/i18n/i18n-errors.ts", "modules/i18n/i18n-labels.ts", "modules/i18n/ui/i18n.tsx"]);
+// Texts of marketplace packages (German and English only), never shown by the app.
+const PACKAGE_TEXTS = new Set(["modules/marketplace/marketplace-official-extra/flowlets.ts"]);
 export const SOURCE_DIRS = ["modules", "app", "src"];
 
 function files(dir) {
@@ -73,6 +75,7 @@ export function scanSources(root) {
   const modules = new Map();
   for (const file of SOURCE_DIRS.flatMap((d) => files(join(root, d)))) {
     const rel = relPath(root, file);
+    if (PACKAGE_TEXTS.has(rel)) continue;
     const own = new Set();
     const data = new Set();
     // data: a text in a table or a { de, en } object rather than a call –

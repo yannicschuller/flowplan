@@ -993,7 +993,7 @@ export function FocusSession({
           <div className="flex-none w-[min(45rem,100%)] flex flex-col justify-end min-h-14.5 above-sheet:mb-auto study-phone:min-h-16 study-touch:min-h-22.5">
             {!shown.revealed ? (
               <button className={`button primary study-reveal w-full py-3.25 px-3.5 text-lg [&_kbd]:opacity-75 ${KBD}`} onClick={reveal}>
-                {shown.card.typed ? t("Prüfen", "Check") : t("Antwort zeigen", "Show answer")} <kbd>{shown.card.typed ? "↵" : t("Leertaste", "Space")}</kbd>
+                {shown.card.typed ? t("Prüfen", "Check") : t("Antwort zeigen", "Show answer")} <kbd>{shown.card.typed ? "↵" : t("Leertaste", "Space||key")}</kbd>
               </button>
             ) : (
               <>

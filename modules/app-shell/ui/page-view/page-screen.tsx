@@ -34,7 +34,7 @@ import { JournalCompleted } from "@/modules/journal/ui/journal-completed";
 import { EncryptedPage, EncryptedTitleInput } from "@/modules/screens/ui/encrypted-page";
 import { showsFullWidth } from "@/modules/document-model/page-width-pref";
 import { DocumentPreviewContext, type DocumentPreviewInfo } from "@/modules/documents/ui/document-preview";
-import { DocumentEditor, DatabaseView, DashboardView, NotebookView, WorkflowView, Whiteboard, AiSummaryPanel, JournalDayBar, JournalLockScreen, JournalView, ProtectedLockScreen } from "../lazy-views";
+import { DocumentEditor, DatabaseView, DashboardView, FolderView, MediaTargetDialog, NotebookView, WorkflowView, Whiteboard, AiSummaryPanel, JournalDayBar, JournalLockScreen, JournalView, ProtectedLockScreen } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { isOpenDatabase } from "../page-data";
 import type { ShellModel } from "../shell-model";
@@ -151,13 +151,16 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
             onError={notifyError}
           />
         )}
-        <SubPages
-          page={data.page}
-          pages={activePages}
-          recordParents={boot.recordParents}
-          onOpen={(id) => runWorkspaceAction(openPage(id))}
-          onAdd={editable ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
-        />
+        {/* A folder lists the pages below it itself (#1658). */}
+        {data.page.kind !== "folder" && (
+          <SubPages
+            page={data.page}
+            pages={activePages}
+            recordParents={boot.recordParents}
+            onOpen={(id) => runWorkspaceAction(openPage(id))}
+            onAdd={editable ? () => addPage("document", data.page.id, data.page.space_id) : undefined}
+          />
+        )}
       </>
     ) : null;
   return (
@@ -441,6 +444,18 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                 <NotebookView key={data.page.id} pageId={data.page.id} userId={boot.user.id} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={(message) => notifyError(message)} />
               ) : data.page.kind === "dashboard" && data.dashboard ? (
                 <DashboardView key={data.page.id} pageId={data.page.id} dashboard={data.dashboard} editable={editable} userId={boot.user.id} members={boot.members} pages={activePages} onRefresh={refresh} onError={notifyError} />
+              ) : data.page.kind === "folder" && data.folder ? (
+                <FolderView
+                  key={data.page.id}
+                  page={data.page}
+                  editable={editable}
+                  revision={data.folder.revision}
+                  spaces={boot.spaces}
+                  pages={activePages}
+                  onOpenPage={(id) => runWorkspaceAction(openPage(id))}
+                  onAddFolder={canCreate ? () => addPage("folder", data.page.id, data.page.space_id) : undefined}
+                  renderTarget={(props) => <MediaTargetDialog {...props} spaces={boot.spaces} pages={activePages} />}
+                />
               ) : data.page.kind === "workflow" && data.workflow ? (
                 <WorkflowView
                   key={`${data.page.id}-${data.workflow.draft?.generation || ""}`}
@@ -512,6 +527,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                   draft={editorDraft}
                   generation={data.generation}
                   pageId={data.page.id}
+                  place={data.page}
                   userId={boot.user.id}
                   pages={activePages}
                   members={boot.members}

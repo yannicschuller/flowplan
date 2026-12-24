@@ -55,7 +55,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (modules/admin/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 213;
+export const SCHEMA_VERSION = 220;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2161,6 +2161,56 @@ function migrate(d: DatabaseSync) {
   // mails attached to it on purpose (what a mail card shows). An older
   // version ignores the table, so no new number.
   migrateRecordEntries(d);
+  // Proactive warnings to administrators (#1558, modules/admin-console/ops-warnings-server.ts):
+  // ops_warnings – the warnings that hold now, one row per trigger and
+  // subject (host, queue, service), claimed before a message goes out – and
+  // mail_queue.queued_at (since when a mail waits; NULL for older rows). An
+  // older version ignores them, so no new number.
+  migrateOpsWarnings(d);
+  // Appointments (#1655, modules/appointments/): public booking pages with their
+  // appointment types, the bookings and what visitors told about
+  // themselves. An older version ignores the tables (and offers no booking
+  // pages; the booked meetings stay), so no new number.
+  migrateAppointments(d);
+  // Schema 214 – calendars of the booking pages (#1666,
+  // modules/appointments/calendars.ts): calendar_connections.scope (what the
+  // provider allows Flowplan; NULL: made for syncing, everything),
+  // calendar_oauth_flows.intent, appt_calendars and appt_events. An older
+  // version would refresh a connection with rights it does not have and
+  // give away times the calendars take, hence the number.
+  migrateAppointmentCalendars(d);
+  // Schema 215 – additions to the booking pages (#1667): appt_links (links
+  // for a single booking, modules/appointments/one-time.ts) and on
+  // appt_bookings the link a booking came through and what happened
+  // afterwards (modules/appointments/afterwards.ts). An older version would let
+  // a link be used twice and drop the new settings of a type on saving,
+  // hence the number.
+  migrateAppointmentExtras(d);
+  // Schema 216 – team booking pages (#1656, modules/appointments/team.ts): who
+  // is in a team, the hosts of a type and further hosts of a booking; a
+  // team's bookings stay when their host goes. An older version would take
+  // a booking's first host for its only one, hence the number.
+  migrateAppointmentTeams(d);
+  // Schema 217 – booking pages elsewhere (#1657): the websites that may show
+  // a page (modules/appointments/embed.ts) and a booking whose visitor is still
+  // to be entered in a database (modules/appointments/entries.ts). An older
+  // version would drop a type's setting for that on saving, hence the number.
+  migrateAppointmentSites(d);
+  // Schema 218 – folders (#1658, modules/folders/folders.ts): pages of the kind
+  // "folder" and files.in_folder. An older version knows no such page and
+  // would take the files of a folder, which no text names, for unused,
+  // hence the number.
+  migrateFolders(d);
+  // Schema 219 – file versions (#1659, modules/file-versions/file-versions.ts): the content of
+  // a file under a key of its own (files.content_key) and the earlier ones
+  // in file_versions. An older version would serve and copy the first
+  // content of a replaced file, hence the number.
+  migrateFileVersions(d);
+  // Schema 220 – whole folders (#1660, modules/folders/folder-tree.ts): the hash a photo
+  // had before its location was removed (files.source_sha256). An older
+  // version would leave it standing when it replaces the content, hence the
+  // number.
+  migrateSourceHash(d);
   // A database from a newer version keeps its number.
   if (Number(d.prepare("PRAGMA user_version").get()!.user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2671,6 +2721,176 @@ export function migrateRecordEntries(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS record_entries(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,row_id TEXT NOT NULL,kind TEXT NOT NULL,at INTEGER NOT NULL,text TEXT NOT NULL DEFAULT '',mail TEXT,user_id TEXT REFERENCES users(id) ON DELETE SET NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS record_entries_row ON record_entries(row_id,at);
     CREATE INDEX IF NOT EXISTS record_entries_page ON record_entries(page_id);`);
+}
+export function migrateOpsWarnings(d: DatabaseSync) {
+  d.exec(
+    "CREATE TABLE IF NOT EXISTS ops_warnings(kind TEXT NOT NULL,subject TEXT NOT NULL DEFAULT '',level TEXT NOT NULL,since INTEGER NOT NULL,notified_at INTEGER NOT NULL,seen_at INTEGER NOT NULL,facts TEXT NOT NULL DEFAULT '{}',PRIMARY KEY(kind,subject));",
+  );
+  if (!pragmaColumnNames(d, "PRAGMA table_info(mail_queue)").includes("queued_at")) d.exec("ALTER TABLE mail_queue ADD COLUMN queued_at INTEGER");
+}
+// appt_pages: the address /book/<slug>. user_id: whose page it is, one per
+//   workspace; NULL is left for pages that belong to a team (#1656).
+// appt_types: the appointments offered there. `config` is the JSON of
+//   modules/appointments/config.ts (length, availability, buffers, place,
+//   questions, reminders …): a new setting needs no new column.
+// appt_bookings: state 'held' (waiting for the click in the e-mail until
+//   hold_until), 'confirmed' (then meeting_id is the scheduled meeting) or
+//   'cancelled'. What a booking needs of its type is copied here, so
+//   changing or deleting the type changes no booking. host_id: whose time it
+//   takes (not read from the page: a team's booking has one of several).
+//   since: when its time was last set (reminders due before are skipped).
+//   Nothing personal of the visitor is in this table.
+// appt_visitors: that is here – name, address, answers, reason – and goes
+//   after a while (modules/appointments/rounds.ts) without the booking, whose
+//   state and time can still be counted.
+// appt_reminders: reminders sent, per time of the booking.
+export function migrateAppointments(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS appt_pages(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,user_id TEXT REFERENCES users(id) ON DELETE CASCADE,slug TEXT NOT NULL UNIQUE,title TEXT NOT NULL,intro TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,UNIQUE(workspace_id,user_id));
+    CREATE INDEX IF NOT EXISTS appt_pages_user ON appt_pages(user_id);
+    CREATE TABLE IF NOT EXISTS appt_types(id TEXT PRIMARY KEY,page_id TEXT NOT NULL REFERENCES appt_pages(id) ON DELETE CASCADE,slug TEXT NOT NULL,name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,position INTEGER NOT NULL DEFAULT 0,config TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,UNIQUE(page_id,slug));
+    CREATE TABLE IF NOT EXISTS appt_bookings(id TEXT PRIMARY KEY,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,host_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,type_id TEXT REFERENCES appt_types(id) ON DELETE SET NULL,type_name TEXT NOT NULL,meeting_id TEXT UNIQUE REFERENCES sched_meetings(id) ON DELETE SET NULL,state TEXT NOT NULL,starts_at INTEGER NOT NULL,ends_at INTEGER NOT NULL,buffer_before INTEGER NOT NULL DEFAULT 0,buffer_after INTEGER NOT NULL DEFAULT 0,room_id TEXT REFERENCES rooms(id) ON DELETE SET NULL,place TEXT NOT NULL,reminders TEXT NOT NULL DEFAULT '[]',nonce TEXT NOT NULL,hold_until INTEGER,moves INTEGER NOT NULL DEFAULT 0,since INTEGER NOT NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS appt_bookings_host ON appt_bookings(host_id,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_type ON appt_bookings(type_id,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_room ON appt_bookings(room_id,starts_at) WHERE room_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS appt_bookings_state ON appt_bookings(state,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_workspace ON appt_bookings(workspace_id);
+    CREATE TABLE IF NOT EXISTS appt_visitors(booking_id TEXT PRIMARY KEY REFERENCES appt_bookings(id) ON DELETE CASCADE,name TEXT NOT NULL,email TEXT NOT NULL,time_zone TEXT NOT NULL,locale TEXT NOT NULL,answers TEXT NOT NULL DEFAULT '[]',reason TEXT NOT NULL DEFAULT '');
+    CREATE INDEX IF NOT EXISTS appt_visitors_email ON appt_visitors(email);
+    CREATE TABLE IF NOT EXISTS appt_reminders(booking_id TEXT NOT NULL REFERENCES appt_bookings(id) ON DELETE CASCADE,start_ms INTEGER NOT NULL,minutes INTEGER NOT NULL,PRIMARY KEY(booking_id,start_ms,minutes));`);
+}
+// appt_calendars: a person's calendars that count as busy (busy=1) and the
+//   one their bookings are entered in (target=1). Whose they are is the
+//   connection's person; without the connection they are gone. blocks: the
+//   last known busy times in [from_ms, to_ms) as [[start, end], …], nothing
+//   else of an event. fresh_at: when they were read, tried_at: when it was
+//   last tried, failed_since: the first failure after that, notified_at:
+//   when the person was last told.
+// appt_events: a booking entered in a calendar. version counts what it should
+//   be, done what it is; gone=1: to be deleted (it outlives the booking for
+//   that). event_id may be set before the event is there (made=0), attempt
+//   makes a new one after it was deleted. lease_until: a worker has it.
+//   start_ms/end_ms: the time as written. ask: found 'deleted', 'moved' or
+//   turned into a whole 'day' in the calendar, with the time there; the
+//   person decides what happens to the booking.
+export function migrateAppointmentCalendars(d: DatabaseSync) {
+  const has = (table: string, column: string) => pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes(column);
+  if (!has("calendar_connections", "scope")) d.exec("ALTER TABLE calendar_connections ADD COLUMN scope TEXT");
+  if (!has("calendar_oauth_flows", "intent")) d.exec("ALTER TABLE calendar_oauth_flows ADD COLUMN intent TEXT");
+  d.exec(`CREATE TABLE IF NOT EXISTS appt_calendars(id TEXT PRIMARY KEY,connection_id TEXT NOT NULL REFERENCES calendar_connections(id) ON DELETE CASCADE,calendar_id TEXT NOT NULL,name TEXT NOT NULL DEFAULT '',busy INTEGER NOT NULL DEFAULT 0,target INTEGER NOT NULL DEFAULT 0,blocks TEXT NOT NULL DEFAULT '[]',from_ms INTEGER NOT NULL DEFAULT 0,to_ms INTEGER NOT NULL DEFAULT 0,fresh_at INTEGER,tried_at INTEGER,failed_since INTEGER,notified_at INTEGER,created_at INTEGER NOT NULL,UNIQUE(connection_id,calendar_id));
+    CREATE TABLE IF NOT EXISTS appt_events(id TEXT PRIMARY KEY,booking_id TEXT UNIQUE REFERENCES appt_bookings(id) ON DELETE SET NULL,connection_id TEXT NOT NULL REFERENCES calendar_connections(id) ON DELETE CASCADE,calendar_id TEXT NOT NULL,event_id TEXT,made INTEGER NOT NULL DEFAULT 0,attempt INTEGER NOT NULL DEFAULT 0,gone INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 1,done INTEGER NOT NULL DEFAULT 0,start_ms INTEGER NOT NULL DEFAULT 0,end_ms INTEGER NOT NULL DEFAULT 0,tries INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL DEFAULT 0,lease_until INTEGER NOT NULL DEFAULT 0,check_at INTEGER NOT NULL DEFAULT 0,ask TEXT,ask_start INTEGER,ask_end INTEGER,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS appt_events_connection ON appt_events(connection_id,event_id);
+    CREATE INDEX IF NOT EXISTS appt_events_due ON appt_events(next_at);`);
+}
+// appt_links: token_hash is the SHA-256 of the link's token, which is stored
+//   nowhere. Withdrawn: the row is gone. Used: it has a firm booking.
+// appt_bookings.no_show_at: marked as "did not show up"; no_show_mail_at: its
+//   e-mail is planned for then (NULL: none), no_show_mailed_at and thanked_at:
+//   it went out. thanks_minutes: a thank-you so long after the end, as the
+//   type wanted it when booking.
+export function migrateAppointmentExtras(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS appt_links(id TEXT PRIMARY KEY,type_id TEXT NOT NULL REFERENCES appt_types(id) ON DELETE CASCADE,token_hash TEXT NOT NULL UNIQUE,note TEXT NOT NULL DEFAULT '',expires_at INTEGER NOT NULL,created_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS appt_links_type ON appt_links(type_id);`);
+  const have = new Set(pragmaColumnNames(d, "PRAGMA table_info(appt_bookings)"));
+  for (const [name, type] of [
+    ["link_id", "TEXT REFERENCES appt_links(id) ON DELETE SET NULL"],
+    ["no_show_at", "INTEGER"],
+    ["no_show_mail_at", "INTEGER"],
+    ["no_show_mailed_at", "INTEGER"],
+    ["thanks_minutes", "INTEGER"],
+    ["thanked_at", "INTEGER"],
+  ])
+    if (!have.has(name)) d.exec(`ALTER TABLE appt_bookings ADD COLUMN ${name} ${type}`);
+  d.exec("CREATE INDEX IF NOT EXISTS appt_bookings_link ON appt_bookings(link_id) WHERE link_id IS NOT NULL");
+}
+// A team page is an appt_pages row without a user_id; people: it shows its
+// members' names and pictures. appt_types.together: only times at which
+// all hosts are free (0: the hosts take turns).
+// appt_members: who belongs to a team page. manages: may change it (owners
+//   always may); hosts: was asked to be booked through it; agreed_at: said
+//   yes, and counts from then on.
+// appt_hosts: whom a type is booked with; priority 0 to 2, higher first.
+// appt_bookings.team_id: booked on this team page. host_id is the meeting's
+//   organiser and, for a team's booking, NULL once that person has left;
+//   appt_booking_hosts: the others who take part.
+// appt_events: one entry per booking and calendar account, no longer one
+//   per booking.
+// SQLite drops NOT NULL and UNIQUE only by copying the tables: what hangs
+// on the bookings is kept aside meanwhile, since dropping the old table
+// would delete it. PostgreSQL: a data step (modules/api/data-steps.ts).
+export function migrateAppointmentTeams(d: DatabaseSync) {
+  const columns = (table: string) => pragmaColumnNames(d, `PRAGMA table_info(${table})`);
+  if (!columns("appt_pages").includes("people")) d.exec("ALTER TABLE appt_pages ADD COLUMN people INTEGER NOT NULL DEFAULT 0");
+  if (!columns("appt_types").includes("together")) d.exec("ALTER TABLE appt_types ADD COLUMN together INTEGER NOT NULL DEFAULT 0");
+  if (!columns("appt_bookings").includes("team_id")) d.exec("ALTER TABLE appt_bookings ADD COLUMN team_id TEXT REFERENCES appt_pages(id) ON DELETE SET NULL");
+  const sqlOf = (name: string) => z.string().parse(d.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name=?").get(name)?.sql);
+  const kept = ["appt_visitors", "appt_reminders"];
+  if (d.prepare("PRAGMA table_info(appt_bookings)").all().some((c) => c.name === "host_id" && c.notnull)) {
+    const list = columns("appt_bookings").join(",");
+    d.exec("SAVEPOINT appt_bookings_216");
+    try {
+      const create = sqlOf("appt_bookings")
+        .replace(/CREATE TABLE\s+"?appt_bookings"?/i, "CREATE TABLE appt_bookings_216")
+        .replace("host_id TEXT NOT NULL", "host_id TEXT");
+      d.exec(`${create};
+        INSERT INTO appt_bookings_216(${list}) SELECT ${list} FROM appt_bookings;
+        ${kept.map((t) => `CREATE TEMP TABLE ${t}_216 AS SELECT * FROM ${t};`).join("\n")}
+        CREATE TEMP TABLE appt_events_216 AS SELECT id,booking_id FROM appt_events WHERE booking_id IS NOT NULL;
+        DROP TABLE appt_bookings;
+        ALTER TABLE appt_bookings_216 RENAME TO appt_bookings;
+        ${kept.map((t) => `INSERT OR IGNORE INTO ${t} SELECT * FROM temp.${t}_216; DROP TABLE temp.${t}_216;`).join("\n")}
+        UPDATE appt_events SET booking_id=(SELECT k.booking_id FROM temp.appt_events_216 k WHERE k.id=appt_events.id) WHERE id IN (SELECT id FROM temp.appt_events_216);
+        DROP TABLE temp.appt_events_216;`);
+    } catch (error) {
+      d.exec("ROLLBACK TO appt_bookings_216; RELEASE appt_bookings_216");
+      throw error;
+    }
+    d.exec("RELEASE appt_bookings_216");
+  }
+  if (sqlOf("appt_events").includes("booking_id TEXT UNIQUE")) {
+    const list = columns("appt_events").join(",");
+    d.exec("SAVEPOINT appt_events_216");
+    try {
+      const create = sqlOf("appt_events")
+        .replace(/CREATE TABLE\s+"?appt_events"?/i, "CREATE TABLE appt_events_216")
+        .replace("booking_id TEXT UNIQUE", "booking_id TEXT");
+      d.exec(`${create};
+        INSERT INTO appt_events_216(${list}) SELECT ${list} FROM appt_events;
+        DROP TABLE appt_events;
+        ALTER TABLE appt_events_216 RENAME TO appt_events;`);
+    } catch (error) {
+      d.exec("ROLLBACK TO appt_events_216; RELEASE appt_events_216");
+      throw error;
+    }
+    d.exec("RELEASE appt_events_216");
+  }
+  // The copies come without the indexes of the tables before.
+  d.exec(`CREATE INDEX IF NOT EXISTS appt_bookings_host ON appt_bookings(host_id,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_type ON appt_bookings(type_id,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_room ON appt_bookings(room_id,starts_at) WHERE room_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS appt_bookings_state ON appt_bookings(state,starts_at);
+    CREATE INDEX IF NOT EXISTS appt_bookings_workspace ON appt_bookings(workspace_id);
+    CREATE INDEX IF NOT EXISTS appt_bookings_link ON appt_bookings(link_id) WHERE link_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS appt_bookings_team ON appt_bookings(team_id,starts_at) WHERE team_id IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS appt_events_booking ON appt_events(booking_id,connection_id);
+    CREATE INDEX IF NOT EXISTS appt_events_connection ON appt_events(connection_id,event_id);
+    CREATE INDEX IF NOT EXISTS appt_events_due ON appt_events(next_at);
+    CREATE TABLE IF NOT EXISTS appt_members(page_id TEXT NOT NULL REFERENCES appt_pages(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,hosts INTEGER NOT NULL DEFAULT 0,manages INTEGER NOT NULL DEFAULT 0,agreed_at INTEGER,created_at INTEGER NOT NULL,PRIMARY KEY(page_id,user_id));
+    CREATE INDEX IF NOT EXISTS appt_members_user ON appt_members(user_id);
+    CREATE TABLE IF NOT EXISTS appt_hosts(type_id TEXT NOT NULL REFERENCES appt_types(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,priority INTEGER NOT NULL DEFAULT 1,PRIMARY KEY(type_id,user_id));
+    CREATE INDEX IF NOT EXISTS appt_hosts_user ON appt_hosts(user_id);
+    CREATE TABLE IF NOT EXISTS appt_booking_hosts(booking_id TEXT NOT NULL REFERENCES appt_bookings(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(booking_id,user_id));
+    CREATE INDEX IF NOT EXISTS appt_booking_hosts_user ON appt_booking_hosts(user_id);`);
+}
+// appt_pages.websites: JSON list of origins that may show the page in a frame.
+// appt_bookings.entry: JSON {pageId, confirmed, tries} while the visitor is
+//   to be entered in the database pageId, next tried at entry_at; NULL: none
+//   wanted, or done.
+export function migrateAppointmentSites(d: DatabaseSync) {
+  const has = (table: string, column: string) => pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes(column);
+  if (!has("appt_pages", "websites")) d.exec("ALTER TABLE appt_pages ADD COLUMN websites TEXT NOT NULL DEFAULT '[]'");
+  if (!has("appt_bookings", "entry")) d.exec("ALTER TABLE appt_bookings ADD COLUMN entry TEXT");
+  if (!has("appt_bookings", "entry_at")) d.exec("ALTER TABLE appt_bookings ADD COLUMN entry_at INTEGER");
+  d.exec("CREATE INDEX IF NOT EXISTS appt_bookings_entry ON appt_bookings(entry_at) WHERE entry IS NOT NULL");
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));
@@ -3797,6 +4017,9 @@ function migrateServerMetrics(d: DatabaseSync) {
     ["worker_heap_total", "INTEGER"],
     ["cgroup_anon", "INTEGER"],
     ["cgroup_file", "INTEGER"],
+    // The whole host's free memory (/proc/meminfo MemAvailable), for hosts
+    // without a container limit (#1558).
+    ["host_available", "INTEGER"],
   ])
     if (!serverColumns.has(name)) d.exec(`ALTER TABLE metrics_server ADD COLUMN ${name} ${type}`);
   for (const table of ["metrics_minute", "metrics_hour"])
@@ -4227,6 +4450,56 @@ export function migrateFileFormerNames(d: DatabaseSync) {
   if (!pragmaColumnNames(d, "PRAGMA table_info(files)").includes("former_names"))
     d.exec("ALTER TABLE files ADD COLUMN former_names TEXT");
 }
+// Schema 218 – files.in_folder (#1658): 1 for a file that lies in the folder
+// page it belongs to (files.page_id) – what the folder lists; 0 for every
+// other file, also the cover of a folder or an attachment of a comment on
+// it. Every sort order of a folder's list has its index, so a folder with
+// thousands of files is read a window at a time.
+export function migrateFolders(d: DatabaseSync) {
+  if (!pragmaColumnNames(d, "PRAGMA table_info(files)").includes("in_folder"))
+    d.exec("ALTER TABLE files ADD COLUMN in_folder INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE INDEX IF NOT EXISTS files_folder_name ON files(page_id,lower(name),id) WHERE in_folder=1 AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_folder_date ON files(page_id,created_at,id) WHERE in_folder=1 AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_folder_size ON files(page_id,size,id) WHERE in_folder=1 AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_folder_kind ON files(page_id,mime,lower(name),id) WHERE in_folder=1 AND deleted_at IS NULL;`);
+}
+// Schema 219 – versions of a file (#1659, modules/file-versions/file-versions.ts).
+// files.content_key: the name of the current content in the uploads folder
+// and the bucket; NULL – every file never replaced – is the file's own id.
+// files.version counts the contents (1 is the first), files.content_at says
+// when the current one replaced another (ms; NULL: never), and
+// files.version_session names the editing session that wrote it (saves of
+// one session can become one version). files.created_by, created_at, size,
+// mime, sha256 and the placeholder describe the current content.
+// file_versions keeps the earlier contents with the same facts, since when
+// they are replaced and the attribution of a picture from the image library;
+// file_version_ink the annotations (every saved state, as file_ink_versions)
+// a PDF had in that version. Triggers queue the bytes of a version or a
+// replaced file that is deleted, whatever deletes it.
+export function migrateFileVersions(d: DatabaseSync) {
+  const columns = pragmaColumnNames(d, "PRAGMA table_info(files)");
+  if (!columns.includes("content_key")) d.exec("ALTER TABLE files ADD COLUMN content_key TEXT");
+  if (!columns.includes("version")) d.exec("ALTER TABLE files ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
+  if (!columns.includes("content_at")) d.exec("ALTER TABLE files ADD COLUMN content_at INTEGER");
+  if (!columns.includes("version_session")) d.exec("ALTER TABLE files ADD COLUMN version_session TEXT");
+  d.exec(`CREATE UNIQUE INDEX IF NOT EXISTS files_content_key ON files(content_key) WHERE content_key IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_content_at ON files(content_at) WHERE content_at IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS file_versions(id TEXT PRIMARY KEY,file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,version INTEGER NOT NULL,content_key TEXT NOT NULL UNIQUE,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,sha256 TEXT,width INTEGER,height INTEGER,thumbhash TEXT,credit TEXT,created_by TEXT,created_at TEXT NOT NULL,replaced_at INTEGER NOT NULL,UNIQUE(file_id,version));
+    CREATE INDEX IF NOT EXISTS file_versions_replaced ON file_versions(replaced_at);
+    CREATE INDEX IF NOT EXISTS file_versions_created_by ON file_versions(created_by);
+    CREATE TABLE IF NOT EXISTS file_version_ink(version_id TEXT NOT NULL REFERENCES file_versions(id) ON DELETE CASCADE,version INTEGER NOT NULL,data TEXT NOT NULL,text TEXT NOT NULL DEFAULT '',recognized TEXT NOT NULL DEFAULT '{}',created_by TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(version_id,version));
+    CREATE TRIGGER IF NOT EXISTS file_version_content_delete AFTER DELETE ON file_versions BEGIN INSERT INTO pending_file_deletions SELECT OLD.content_key WHERE NOT EXISTS(SELECT 1 FROM pending_file_deletions WHERE id=OLD.content_key); END;
+    CREATE TRIGGER IF NOT EXISTS file_content_delete AFTER DELETE ON files WHEN OLD.content_key IS NOT NULL BEGIN INSERT INTO pending_file_deletions SELECT OLD.content_key WHERE NOT EXISTS(SELECT 1 FROM pending_file_deletions WHERE id=OLD.content_key); END;
+    CREATE TRIGGER IF NOT EXISTS offline_file_content AFTER UPDATE OF content_key ON files WHEN NEW.page_id IS NOT NULL BEGIN DELETE FROM offline_changes WHERE page_id=NEW.page_id AND row_id=''; INSERT INTO offline_changes VALUES(NEW.page_id,'',CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)); END;`);
+}
+// Schema 220 – files.source_sha256 (#1660): the SHA-256 of a file as it was
+// sent, where the server changed it (a photo loses its location,
+// modules/files/upload-safety.ts); NULL: stored as sent, then sha256 says it. The same
+// folder uploaded again is recognised by it and not sent twice.
+export function migrateSourceHash(d: DatabaseSync) {
+  if (!pragmaColumnNames(d, "PRAGMA table_info(files)").includes("source_sha256"))
+    d.exec("ALTER TABLE files ADD COLUMN source_sha256 TEXT");
+}
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
 }
@@ -4542,6 +4815,14 @@ export function migrateIdentities(d: DatabaseSync) {
     d.prepare("INSERT OR IGNORE INTO data_migrations(name,at) VALUES('identities-88',?)").run(Date.now());
   }
 }
+// Whether something stored under a key in the uploads folder is a file's
+// current content or that of an earlier version (#1659); the key thrice.
+export const CONTENT_IN_USE =
+  "SELECT 1 FROM files WHERE id=? AND content_key IS NULL UNION ALL SELECT 1 FROM files WHERE content_key=? UNION ALL SELECT 1 FROM file_versions WHERE content_key=? LIMIT 1";
+// Everything stored in the uploads folder for files: their current contents
+// and the earlier versions (id: the key, size, mime). For FROM.
+export const STORED_CONTENTS =
+  "(SELECT COALESCE(content_key,id) AS id,COALESCE(size,0) AS size,mime FROM files UNION ALL SELECT content_key AS id,size,mime FROM file_versions)";
 // Through one/all/run: the same on SQLite and on PostgreSQL.
 async function cleanDeletedFiles() {
   let cursor = "";
@@ -4556,7 +4837,8 @@ async function cleanDeletedFiles() {
       cursor = fileId;
       if (
         !/^[a-f0-9-]{36}$/i.test(fileId) ||
-        (await one("SELECT 1 FROM files WHERE id=?", fileId))
+        // Shown again meanwhile, or still a file's or a version's content.
+        (await one(CONTENT_IN_USE, fileId, fileId, fileId))
       )
         continue;
       try {
@@ -4683,6 +4965,15 @@ async function openSteps(backend: "sqlite" | "postgres") {
 const SQLITE_TUNING =
   "PRAGMA synchronous=NORMAL; PRAGMA cache_size=-65536; PRAGMA mmap_size=268435456; PRAGMA temp_store=MEMORY; PRAGMA analysis_limit=400;";
 const OPTIMIZE_EVERY = 6 * 3600_000;
+// FTS5 reads and clears its segments by key ranges of its own table
+// (…_data). With statistics of an empty index ("2 rows", taken when an
+// instance opens for the first time) SQLite reads that whole table instead,
+// at every such step: indexing an import got slower with every entry and
+// held up the server for minutes. These tables are only ever read by key, so
+// the planner always gets a large number for them – a deleted row of the
+// statistics would not reach a connection that has loaded it.
+const FTS_DATA_ROWS = "1000000";
+export const FTS_STATISTICS = `UPDATE sqlite_stat1 SET stat='${FTS_DATA_ROWS}' WHERE tbl IN ('search_index_data','cell_search_data') AND stat<>'${FTS_DATA_ROWS}'; ANALYZE sqlite_schema;`;
 // `PRAGMA optimize` on the open connection every OPTIMIZE_EVERY ms, through
 // the asynchronous driver (it waits for a transaction that holds the
 // connection). Once per process; SQLite only.
@@ -4690,12 +4981,21 @@ function scheduleOptimize() {
   const runtime: typeof globalThis & { flowplanOptimizeTimer?: NodeJS.Timeout } = globalThis;
   if (runtime.flowplanOptimizeTimer) return;
   runtime.flowplanOptimizeTimer = setInterval(() => {
-    if (!globalDb.flowplanDb || database().backend !== "sqlite") return;
-    database()
-      .exec("PRAGMA optimize") // sqlite-only
-      .catch((error) => console.error("PRAGMA optimize failed", error));
+    if (!globalDb.flowplanDb) return;
+    refreshPlannerStatistics().catch((error) => console.error("Refreshing the planner statistics failed", error));
   }, OPTIMIZE_EVERY);
   runtime.flowplanOptimizeTimer.unref();
+}
+// The planner's statistics for tables that grew a lot since they were taken;
+// also after an import (modules/import-export/importers/batches.ts). PostgreSQL's autovacuum
+// does this itself.
+export async function refreshPlannerStatistics() {
+  if (database().backend !== "sqlite") return;
+  try {
+    await database().exec(`PRAGMA optimize=0x10002; ${FTS_STATISTICS}`); // sqlite-only
+  } catch (error) {
+    console.error("PRAGMA optimize failed", error);
+  }
 }
 
 export function db() {
@@ -4752,6 +5052,8 @@ export function db() {
   // Statistics for the query planner (#383): the tables whose numbers are
   // missing or outdated, with a bounded analysis, then every few hours.
   d.exec("PRAGMA optimize=0x10002");
+  // The table is missing until something was analysed.
+  if (d.prepare("SELECT 1 FROM sqlite_master WHERE name='sqlite_stat1'").get()) d.exec(FTS_STATISTICS);
   scheduleOptimize();
   // After the open, through the asynchronous helpers (also on PostgreSQL,
   // dbContext.hooks.openPostgres below): uploads whose deletion was queued,

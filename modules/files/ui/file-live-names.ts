@@ -19,15 +19,18 @@ import { useSyncExternalStore } from "react";
 import { z } from "zod";
 import type { JsonValue } from "@/modules/shared/json-value";
 import { liveFileId, shownFileName, type FileNames } from "@/modules/files/file-live-names";
+import { fileContentChanged, onFileReplaced } from "@/modules/ui/ui/file-content";
 import { FILE_RENAMED_EVENT } from "./file-rename";
 
-const fileNamesAnswer = z.object({ files: z.array(z.object({ id: z.string(), name: z.string(), former: z.array(z.string()) })).optional() });
+const fileNamesAnswer = z.object({ files: z.array(z.object({ id: z.string(), name: z.string(), former: z.array(z.string()), content: z.string().optional() })).optional() });
 const renamedDetail = z.object({ url: z.string() });
 const storedLabel = z.string().min(1);
 
 // Per request: ids in the address (a uuid and a comma each, well below the
 // server's 200).
 const BATCH = 40;
+// Files asked about after a signal, at most.
+const SHOWN_MAX = 400;
 // null: asked, not renamed or not readable.
 const known = new Map<string, FileNames | null>();
 const asking = new Set<string>();
@@ -35,13 +38,25 @@ const wanted = new Set<string>();
 const listeners = new Set<() => void>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 let version = 0;
+let afterSignal = false;
 
 function changed() {
   version++;
   for (const listener of listeners) listener();
 }
 
-async function ask(ids: string[]) {
+// The mark of each file's content as last heard (GET /api/file-names): a
+// new one means a new version (#1659, modules/ui/ui/file-content.ts). After a
+// signal also for files first asked about then: they may have been replaced
+// since this page showed them.
+const contents = new Map<string, string | null>();
+function heard(id: string, content: string | null, signal: boolean) {
+  const before = contents.get(id);
+  contents.set(id, content);
+  if (before === undefined ? signal && content : before !== content) fileContentChanged(id);
+}
+
+async function ask(ids: string[], signal: boolean) {
   for (let i = 0; i < ids.length; i += BATCH) {
     const part = ids.slice(i, i + BATCH);
     for (const id of part) asking.add(id);
@@ -50,6 +65,10 @@ async function ask(ids: string[]) {
       const answer = r.ok ? fileNamesAnswer.parse(await r.json()) : null;
       const found = new Map((answer?.files ?? []).map((file) => [file.id.toLowerCase(), { name: file.name, former: file.former }]));
       for (const id of part) known.set(id, found.get(id) ?? null);
+      if (answer) {
+        const marks = new Map((answer.files ?? []).map((file) => [file.id.toLowerCase(), file.content ?? null]));
+        for (const id of part) heard(id, marks.get(id) ?? null, signal);
+      }
     } catch {
       // Offline or refused: what is stored, until the next signal.
       for (const id of part) if (!known.has(id)) known.set(id, null);
@@ -65,7 +84,8 @@ function schedule() {
   timer = setTimeout(() => {
     timer = null;
     const ids = [...wanted].filter((id) => !known.has(id) && !asking.has(id));
-    if (ids.length) ask(ids).catch(console.error);
+    if (ids.length) ask(ids, afterSignal).catch(console.error);
+    afterSignal = false;
   }, 30);
 }
 
@@ -92,12 +112,25 @@ function watch() {
     const id = liveFileId(event instanceof CustomEvent ? renamedDetail.safeParse(event.detail).data?.url : undefined);
     if (id) refresh([id]);
   });
+  // Another content, made on this page: already shown.
+  onFileReplaced((file) => {
+    const id = liveFileId(file.url);
+    if (!id) return;
+    contents.delete(id);
+    refresh([id]);
+  });
   // Pages changed elsewhere (a rename signals the pages that show the
   // file): asked again, at most every few seconds.
   window.addEventListener("flowplan:workspace-changed", () => {
-    if (refreshTimer !== null || !known.size) return;
+    if (refreshTimer !== null) return;
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
+      // Pictures and videos outside of documents too (records, covers).
+      for (const element of document.querySelectorAll('[src*="/api/files/"]')) {
+        const id = liveFileId(element.getAttribute("src")?.split("?")[0]);
+        if (id && wanted.size < SHOWN_MAX) wanted.add(id);
+      }
+      afterSignal = true;
       refresh();
     }, 2000);
   });
@@ -120,9 +153,12 @@ export function useLiveFileName(src: JsonValue | undefined, label: string): stri
 // when it shows the label (also before the names are known).
 function shownFor(url: JsonValue | undefined, stored: JsonValue | undefined) {
   const id = liveFileId(url);
+  if (!id) return null;
+  // Asked for without a label too: another content is heard of (#1659).
+  const names = liveFileNames(id);
   const label = storedLabel.safeParse(stored).data;
-  if (!id || label === undefined) return null;
-  const name = shownFileName(label, liveFileNames(id));
+  if (label === undefined) return null;
+  const name = shownFileName(label, names);
   return name !== label ? name : null;
 }
 

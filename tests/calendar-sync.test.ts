@@ -251,6 +251,11 @@ test("Google: records go out, events come in, changes and deletions both ways", 
   result = await sync.syncCalendarMapping(mapping);
   assert.deepEqual([result.created, result.updated, result.pushed, result.conflicts], [0, 0, 0, 0]);
 
+  // A booking Flowplan entered there itself (#1666) is a meeting, not a record.
+  await run("INSERT INTO appt_events(id,connection_id,calendar_id,event_id,created_at) VALUES(?,?,'primary','booked',0)", id(), cid);
+  google.touch({ id: "booked", status: "confirmed", summary: "Visit: Eve", start: { dateTime: `${day}T16:00:00Z` }, end: { dateTime: `${day}T17:00:00Z` } });
+  assert.equal((await sync.syncCalendarMapping(mapping)).created, 0);
+
   // Moved in the calendar (other time zone): the record follows.
   google.touch({ ...pushed, summary: "Planung neu", start: { dateTime: `${day}T14:00:00+02:00` }, end: { dateTime: `${day}T15:00:00+02:00` } });
   result = await sync.syncCalendarMapping(mapping);

@@ -156,7 +156,7 @@ export function AccountMenu({
                 }}
               >
                 <ArrowsLeftRight />
-                {t("Instanz wechseln …", "Switch instance …")}
+                {t("Profil wechseln …", "Switch profile …")}
               </Dropdown.Item>
             </>
           )}

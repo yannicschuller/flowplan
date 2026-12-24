@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 2,
+  "name": "Habit tracker",
+  "version": "1.0.0",
+  "description": "Gewohnheiten Tag für Tag abhaken, mit Wochenziel und Serien. / Tick off habits day by day, with weekly goals and streaks.",
+  "entry": "index.html",
+  "blocks": [
+    { "type": "habits", "label": "Gewohnheiten", "icon": "🌱", "description": "Gewohnheiten abhaken, mit Wochenziel und Serie", "surfaces": ["page", "home"] }
+  ],
+  "grants": [],
+  "size": { "height": 260, "maxHeight": 1600 }
+}

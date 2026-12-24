@@ -7,7 +7,7 @@ import { pageMetaSearchText } from "@/modules/document-model/page-meta-search-te
 import { notebookText } from "@/modules/notebooks/notebook";
 import { pageInkSearchText } from "@/modules/notebooks/page-ink-store";
 import { parseRecognizedMap } from "@/modules/shared/ink/recognized";
-import { and, asc, count, eq, isNull } from "drizzle-orm";
+import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
 import { all, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { fileTextsTable } from "@/modules/files/db-schema/file-texts";
@@ -178,6 +178,17 @@ export async function sourceText(pageId: string, rowId?: string | null, names = 
     // The text of a PDF imported as sheets comes with its file.
     const files = await pageFileText(page.id);
     const fileChunks = files ? chunkPlain(files) : [];
+    // A folder (#1658): the names of its files, then their text.
+    if (page.kind === "folder") {
+      const inside = await orm
+        .select({ name: filesTable.name })
+        .from(filesTable)
+        .where(and(eq(filesTable.page_id, page.id), eq(filesTable.in_folder, 1), isNull(filesTable.deleted_at)))
+        .orderBy(sql`lower(${filesTable.name})`, asc(filesTable.id))
+        .limit(1000);
+      const list = inside.length ? chunkPlain(`${ct("Dateien in diesem Ordner", "Files in this folder")}:\n${inside.map((f) => `- ${f.name}`).join("\n")}`) : [];
+      return { pageId, rowId: null, title: page.title, kind: "document", chunks: [...list, ...fileChunks] };
+    }
     if (page.kind === "notebook")
       return { pageId, rowId: null, title: page.title, kind: "document", chunks: [...(await notebookText(page.id)).map((text) => text.slice(0, 4000)), ...fileChunks] };
     const html = (await orm.select({ html: documentsTable.html }).from(documentsTable).where(eq(documentsTable.page_id, pageId)).limit(1))[0]?.html || "";

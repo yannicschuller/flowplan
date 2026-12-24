@@ -130,7 +130,7 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
                   danger: true,
                   run: async () => {
                     try {
-                      if (await confirmDanger(t("Verbindung trennen? Die Synchronisierung aller verbundenen Ansichten endet.", "Disconnect? The sync of all connected views ends."), t("Trennen", "Disconnect")))
+                      if (await confirmDanger(t("Verbindung trennen? Die Synchronisierung aller verbundenen Ansichten endet, und deine Buchungsseite kennt diese Kalender nicht mehr.", "Disconnect? The sync of all connected views ends, and your booking page no longer knows these calendars."), t("Trennen", "Disconnect")))
                         await act({ action: "calendarSync.disconnect", connectionId: c.id });
                     } catch (e) {
                       onError(calendarError(e instanceof Error ? e : undefined));
@@ -152,7 +152,9 @@ export function CalendarConnections({ onError }: { onError: (message: string) =>
                         ? t("Fehler beim Synchronisieren", "Sync failed")
                         : mappings.length
                           ? synced(last)
-                          : t("Verbunden, noch keine Ansicht", "Connected, no view yet")
+                          : c.sync === false
+                            ? t("Verbunden für die Terminbuchung", "Connected for appointments")
+                            : t("Verbunden, noch keine Ansicht", "Connected, no view yet")
                   }
                   menu={<RowMenu label={t(`Aktionen für ${name}`, `Actions for ${name}`)} items={items} disabled={busy} />}
                 >

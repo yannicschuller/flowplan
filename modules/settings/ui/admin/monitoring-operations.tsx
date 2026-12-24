@@ -3,8 +3,8 @@
 // /api/admin/monitoring?view=operations&range=…, workers and alerts from
 // /api/admin/operations): the server over the range picked at the top, how
 // the installation runs, the Litestream replica, the queues, background
-// workers and deliveries, the instance in numbers, alerts by webhook and
-// the usage statistics with their danger zone.
+// workers and deliveries, the instance in numbers, the server's own
+// warnings, alerts by webhook and the usage statistics with their danger zone.
 import { errorMessage } from "@/modules/platform/error-message";
 import { useState, type ReactNode } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
@@ -25,6 +25,7 @@ import { AdminLoading } from "../shell";
 import { useLive } from "./use-live";
 import { ago, compact, dateTime, dayAt, longDay, ms, num, uptime, weekday } from "./monitoring-format";
 import { ServerCard } from "./monitoring-server";
+import { WarningsCard } from "./monitoring-warnings";
 import { Card, Grid, TabFrame, useOps, workerName, type Range } from "./monitoring-parts";
 
 export default function OperationsTab({ range, onRange }: { range: Range; onRange: (range: Range) => void }) {
@@ -43,6 +44,7 @@ export default function OperationsTab({ range, onRange }: { range: Range; onRang
             <Workers ops={ops.data} />
             <Deliveries d={d} />
             <InstanceNumbers />
+            <WarningsCard data={d.warnings} onChange={reload} />
             {ops.data && <AlertsForm id="alerts" alerts={ops.data.alerts} busy={ops.busy} note={ops.note} send={ops.send} />}
           </Grid>
           <Statistics d={d} onChange={reload} />

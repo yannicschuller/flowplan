@@ -75,7 +75,7 @@ export function useNewPageFlow({ core, newPageDraft }: { core: PageDataState; ne
     }
     setStarterTemplate("starter" in template ? template.starter : null);
     setSavedTemplate("saved" in template ? { id: template.saved, name: template.name, meta: template.meta, metaSpace: sid } : null);
-    setNewKind(z.enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"]).parse(template.kind));
+    setNewKind(z.enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow", "folder"]).parse(template.kind));
     setSpaceId(sid);
     setParent(parentId);
     setCreate(true);

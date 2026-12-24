@@ -16,9 +16,10 @@ import { pageTagLinksTable } from "@/modules/platform/db-schema/page-tag-links";
 import { pageTagsTable } from "@/modules/platform/db-schema/page-tags";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { usersTable } from "@/modules/platform/db-schema/users";
-import { entryId, entryIdIn, entryOrder, foldText, MARK_END, MARK_START, snippet, textMatch } from "@/modules/platform/search-store";
+import { entryId, entryIdIn, entryOrder, foldText, MARK_END, MARK_START, snippet, textMatch, wordsMatch } from "@/modules/platform/search-store";
 import { registerSearchPort } from "@/modules/platform/search-port";
-import { personalBoost, personalSignals, titleScore } from "@/modules/document-model/search-visits";
+import { personalBoost, personalSignals, PHRASE_IN_TEXT, TITLE_WORDS, titleScore } from "@/modules/document-model/search-visits";
+import { searchWords, type SearchWords } from "./search-words";
 import { cellText } from "@/modules/shared/cell-text";
 import { JOURNAL_DAY_SQL } from "@/modules/document-model/journal-day-sql";
 import { isGuest, pageRole, workspaceRoles } from "@/modules/workspaces/permissions";
@@ -228,7 +229,14 @@ export async function searchWorkspace(
   }
   const edited = editedRange(options.edited, options.timeZone);
   const authors = new Map<SearchResult, { user: string | null; row?: string }>();
-  const query = tokens.text.trim().slice(0, 200);
+  const words = searchWords(tokens.text.trim().slice(0, 200));
+  const query = words.phrase;
+  // Whether titles hold every word (each in one of them).
+  const foldedTerms = words.terms.map(foldText);
+  const titlesMatch = (titles: string[]) => {
+    const folded = titles.map(foldText);
+    return foldedTerms.every((term) => folded.some((title) => title.includes(term)));
+  };
   const kind = options.kind || "all";
   const roles = new Map<string, boolean>();
   // Journals behind a PIN stay out of the results until unlocked.
@@ -256,7 +264,7 @@ export async function searchWorkspace(
         ? ("file" as const)
         : key
           ? ("row" as const)
-          : page.kind === "journal" || page.kind === "dashboard" || page.kind === "notebook" || page.kind === "workflow"
+          : page.kind === "journal" || page.kind === "dashboard" || page.kind === "notebook" || page.kind === "workflow" || page.kind === "folder"
             ? ("document" as const)
             : page.kind;
   // Comments switched off for the instance (#794): no hits in them.
@@ -306,7 +314,7 @@ export async function searchWorkspace(
       if (/^[cmf]:/.test(key)) return;
       if (key && closed.has(page.id)) return;
       snippet = "";
-      if (query && !foldText(title).includes(foldText(query)) && !aliases.some((a) => foldText(a).includes(foldText(query)))) return;
+      if (query && !titlesMatch([title, ...aliases])) return;
     }
     // Internal notes of a ticket import (#1285) are not for guests.
     if (guest && key.startsWith("c:") && (await one("SELECT 1 FROM comments WHERE id=? AND internal=1", key.slice(2)))) return;
@@ -325,14 +333,13 @@ export async function searchWorkspace(
       if (!hiddenFiles.has(page.id)) hiddenFiles.set(page.id, await hiddenFileIds(user, page));
       if (hiddenFiles.get(page.id)!.has(key.slice(2))) return;
     }
-    const alias = matchedAlias(key ? title : page.title, aliases, query);
+    const shownTitle = key ? title : page.title;
+    const alias = titlesMatch([shownTitle])
+      ? undefined
+      : (matchedAlias(shownTitle, aliases, query) ?? (words.terms.length > 1 ? words.terms.map((term) => matchedAlias(shownTitle, aliases, term)).find(Boolean) : undefined));
     // Narrowed by date and by "title only" (comments and files have no title of their own).
     if (edited && !inDateRange(isoTime(updatedAt ?? page.updated_at), edited, options.timeZone || "UTC")) return;
-    if (options.titleOnly && query) {
-      if (/^[cmf]:/.test(key)) return;
-      const folded = foldText(query);
-      if (!foldText(key ? title : page.title).includes(folded) && !aliases.some((a) => foldText(a).includes(folded))) return;
-    }
+    if (options.titleOnly && query && (/^[cmf]:/.test(key) || !titlesMatch([shownTitle, ...aliases]))) return;
     const day = page.journal_date || null;
     if (day && options.excludeDays) return;
     if (day && days.length >= SEARCH_LIMIT) return;
@@ -433,23 +440,13 @@ export async function searchWorkspace(
     }
     return await decorate(finish());
   }
-  // Trigram matching finds parts of compound words and ignores case and
-  // diacritics; shorter queries fall back to a title/body scan.
-  const short = [...query].length < 3;
-  const match = textMatch([query]);
-  const snip = snippet([query], MARK_START, MARK_END);
-  // SQLite's LIKE ignores the case of ASCII letters only: a short query (at
-  // most two letters, so at most four spellings) is looked up in every mix
-  // of lower and upper case, as ILIKE on PostgreSQL finds it.
-  // Only for a short query: they double with every letter.
-  const spellings = sql.name === "postgres" || !short
-    ? [query]
-    : [...new Set([...query].reduce((found, c) => {
-        const cases = new Set([c, c.toLowerCase(), c.toUpperCase()].filter((v) => [...v].length === 1));
-        return found.flatMap((start) => [...cases].map((v) => start + v));
-      }, [""]))];
-  const anyLike = (column: string) => `(${spellings.map(() => `${sql.ilike(column, "?")} ESCAPE '\\'`).join(" OR ")})`;
-  const titleLike = anyLike("s.title");
+  // Every word, in any order (#1608, modules/search/search-words.ts). Trigram matching
+  // finds parts of compound words and ignores case and diacritics; terms of
+  // one or two characters are looked up in title and text
+  // (modules/platform/search-store.ts wordsMatch).
+  const match = wordsMatch(words);
+  const snip = match.snippet && snippet(match.snippet.marks, MARK_START, MARK_END, match.snippet.phrase);
+  const short = words.terms.every((term) => [...term].length < 3);
   // Sorted by date (#243): the newest of the matches; a record's own times.
   const sort = options.sort || "relevance";
   const dated = sort === "edited" ? "hit_updated DESC," : sort === "created" ? "hit_created DESC," : "";
@@ -464,22 +461,17 @@ export async function searchWorkspace(
   const byWhere = options.createdBy ? " AND (CASE WHEN s.row_id='' THEN p.created_by ELSE r.created_by END)=?" : "";
   const byArgs = options.createdBy ? [options.createdBy] : [];
   const candidates = await all<Candidate>(
-    short
-      ? `SELECT s.page_id id,s.row_id,s.title hit_title,NULL hit_rank,${entry} hit_entry,${times} FROM search_index s JOIN pages p ON p.id=s.page_id ${rowJoin}
-         WHERE ${scope}${byWhere} AND (${titleLike} OR ${anyLike("s.body")})
-         ORDER BY ${dated}(CASE WHEN ${titleLike} THEN 1 ELSE 0 END) DESC,p.updated_at DESC${entryOrder()} LIMIT 1000`
-      : `SELECT s.page_id id,s.row_id,s.title hit_title,${match.rank} hit_rank,${entry} hit_entry,${times}
-         FROM search_index s JOIN pages p ON p.id=s.page_id ${rowJoin}
-         WHERE ${match.where} AND ${scope}${byWhere}
-         ORDER BY ${dated}hit_rank,p.updated_at DESC${entryOrder()} LIMIT 1000`,
-    ...(short
-      ? (() => {
-          const like = spellings.map((v) => `%${v.replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
-          return [...scopeArgs, ...byArgs, ...like, ...like, ...like];
-        })()
-      : [...match.rankArgs, ...match.whereArgs, ...scopeArgs, ...byArgs]),
+    `SELECT s.page_id id,s.row_id,s.title hit_title,${match.rank} hit_rank,${match.exact?.sql ?? "0"} hit_exact,${entry} hit_entry,${times}
+       FROM search_index s JOIN pages p ON p.id=s.page_id ${rowJoin}
+       WHERE ${match.where} AND ${scope}${byWhere}
+       ORDER BY ${dated}${match.exact ? "hit_exact DESC," : ""}hit_rank,p.updated_at DESC${entryOrder()} LIMIT 1000`,
+    ...match.rankArgs,
+    ...(match.exact?.args ?? []),
+    ...match.whereArgs,
+    ...scopeArgs,
+    ...byArgs,
   );
-  if (sort === "relevance") await rankHits(user, candidates, query);
+  if (sort === "relevance") await rankHits(user, candidates, words, short);
   const pages = new Map<string, Page>();
   const snippets = new Map<SearchResult, string | number>();
   for (let i = 0; i < candidates.length; i++) {
@@ -492,18 +484,18 @@ export async function searchWorkspace(
       page = pages.get(hit.id);
     if (!page || !matchesKind(page, hit.row_id) || !(await allowed(page))) continue;
     const result = await push(page, hit.row_id, hit.hit_title, "", hit.hit_updated);
-    if (result && !short) snippets.set(result, hit.hit_entry);
+    if (result && snip) snippets.set(result, hit.hit_entry);
     if (done()) break;
   }
   const out = finish();
   // The snippets of the hits returned, from their index entries.
   const wanted = out.filter((r) => snippets.has(r));
-  if (wanted.length) {
+  if (wanted.length && snip && match.snippet) {
     const text = new Map(
       (await all<{ hit_entry: string | number; snippet: string }>(
-        `SELECT ${entry} hit_entry,${snip.sql} snippet FROM search_index s WHERE ${match.where} AND ${entryIdIn()}`,
+        `SELECT ${entry} hit_entry,${snip.sql} snippet FROM search_index s WHERE ${match.snippet.where} AND ${entryIdIn()}`,
         ...snip.args,
-        ...match.whereArgs,
+        ...match.snippet.args,
         JSON.stringify(wanted.map((r) => snippets.get(r))),
       )).map((r) => [String(r.hit_entry), snip.finish(r.snippet)]),
     );
@@ -516,7 +508,7 @@ export async function searchWorkspace(
 }
 
 // A candidate of the text search: its index entry, page id (`id`) and times.
-type Candidate = { id: string; row_id: string; hit_title: string; hit_rank: number | null; hit_entry: string | number; hit_updated: string | null };
+type Candidate = { id: string; row_id: string; hit_title: string; hit_rank: number | null; hit_exact: number; hit_entry: string | number; hit_updated: string | null };
 // Pages loaded at once as the loop reaches the candidates.
 const PAGE_BATCH = 100;
 // The best match first (#243): where the query stands in the title (exact,
@@ -531,18 +523,27 @@ const PAGE_BATCH = 100;
 // exact or prefix title matches, and an exact title without visits stays
 // near the top. Sorted in place, stable (equal scores keep the index's
 // order: BM25, then the last change).
-async function rankHits(user: Identity, hits: Candidate[], query: string) {
+// Several words (#1608) count as the whole text they were typed as; without
+// it, titles with every word come before hits in the text, and among those
+// the ones that have the words as typed.
+async function rankHits(user: Identity, hits: Candidate[], words: SearchWords, short: boolean) {
   if (!hits.length) return;
   const signals = await personalSignals(user, hits.map((h) => h.id));
-  const folded = foldText(query);
+  const folded = foldText(words.phrase);
+  const terms = words.terms.length > 1 ? words.terms.map(foldText) : [];
   // BM25 is negative, the best the lowest (FTS5 and modules/platform/search-store.ts).
-  const best = Math.min(0, ...hits.map((h) => Number(h.hit_rank) || 0));
+  const best = short ? 0 : Math.min(0, ...hits.map((h) => Number(h.hit_rank) || 0));
   const score = new Map<object, number>();
   for (const hit of hits) {
     const key = hit.row_id;
     const extra = /^[cm]:/.test(key);
     const { title, aliases } = splitTitle(hit.hit_title || "");
-    const tier = extra ? 0 : titleScore([title, ...aliases].map(foldText), folded);
+    const titles = [title, ...aliases].map(foldText);
+    const inTitle = extra ? 0 : titleScore(titles, folded);
+    const tier =
+      inTitle || !terms.length
+        ? inTitle
+        : (!extra && terms.every((term) => titles.some((x) => x.includes(term))) ? TITLE_WORDS : 0) + (Number(hit.hit_exact) ? PHRASE_IN_TEXT : 0);
     const text = best < 0 ? (Number(hit.hit_rank) || 0) / best : 0;
     // Comments and files count with the page (or record) they belong to.
     const own = personalBoost(signals, hit.id, key && !/^[cmf]:/.test(key) ? key : "");

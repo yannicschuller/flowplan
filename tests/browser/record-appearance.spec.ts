@@ -58,6 +58,8 @@ test("records get their own icon and cover, shown in dialog, table and gallery",
   await page.goto(`/#page=${p.id}&row=${row.id}`);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(entry).toBeVisible();
+  // Seen without the pointer over the title.
+  await expect(entry.getByRole("button", { name: "Symbol hinzufügen" })).toHaveCSS("opacity", "1");
   await entry.getByRole("button", { name: "Symbol hinzufügen" }).click();
   const iconDialog = page.getByRole("dialog", {
     name: "Symbol des Eintrags",

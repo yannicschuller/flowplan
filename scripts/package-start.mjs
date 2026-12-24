@@ -120,6 +120,8 @@ const includes = [
   "modules/platform/workers/*.mjs",
   "modules/platform/db-driver/postgres-schema.json",
   "release-notes/*.json",
+  // The fonts of the preview images (modules/publishing/share-image.tsx, #1547).
+  "assets/share/*",
   "node_modules/emojibase-data/en/{data,shortcodes/iamcal,shortcodes/github}.json",
   "node_modules/emojibase-data/de/{data,messages,shortcodes/cldr}.json",
   "node_modules/pdfjs-dist/legacy/build/{pdf,pdf.worker}.mjs",

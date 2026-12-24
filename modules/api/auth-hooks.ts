@@ -25,6 +25,12 @@ registerAuthHooks({
   deleteFlowletDrafts: async (userId) => {
     await (await import("@/modules/flowlets/flowlet-drafts")).deleteDraftsOf(userId);
   },
+  endAppointments: async (userId) => {
+    await (await import("@/modules/appointments/lifecycle")).endAppointments({ userId });
+  },
+  mergeAppointments: async (from, to) => {
+    await (await import("@/modules/appointments/lifecycle")).mergeAppointments(from, to);
+  },
   rekeyMergedConversations: rekeyDirectConversations,
   publishEncryptedUpdate,
   dropLiveProjections,

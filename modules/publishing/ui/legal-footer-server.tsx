@@ -8,7 +8,7 @@ import { requestLocale } from "@/modules/auth/i18n-server";
 import { reportHref, reportsEnabled, type ReportTargetInput } from "@/modules/publishing/content-reports";
 import { LegalFooter } from "@/modules/ui/ui/legal-footer";
 
-export async function PublicLegalFooter({ report, customHost, userContent = false }: { report?: ReportTargetInput; customHost?: string | null; userContent?: boolean } = {}) {
+export async function PublicLegalFooter({ report, customHost, userContent = false, newTab = false }: { report?: ReportTargetInput; customHost?: string | null; userContent?: boolean; newTab?: boolean } = {}) {
   const href = report && (await reportsEnabled()) ? reportHref(report, !!customHost) : undefined;
-  return <LegalFooter links={legalLinks()} locale={await requestLocale()} report={href} userContent={userContent} />;
+  return <LegalFooter links={legalLinks()} locale={await requestLocale()} report={href} userContent={userContent} newTab={newTab} />;
 }

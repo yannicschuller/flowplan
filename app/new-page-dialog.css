@@ -34,6 +34,10 @@
 .np-types {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+/* Nine kinds: three rows of three, none alone in the last row. */
+.np-types:has(> :nth-child(9):last-child) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .np-type {
   border: 1px solid transparent;
   border-radius: var(--radius-control);

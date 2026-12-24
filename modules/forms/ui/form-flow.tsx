@@ -1,6 +1,7 @@
 "use client";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { errorMessage } from "@/modules/platform/error-message";
+import { serverMessage } from "@/modules/i18n/server-message";
 // An ordinary form for the person answering it: questions with conditions,
 // text blocks, pages with a progress bar, and – for signed-in people – a
 // draft to continue later (form-draft.tsx). Also the parts surveys share:
@@ -13,7 +14,7 @@ import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import FormQuestions from "./form-questions";
 import type { SuggestSource } from "./form-suggest-input";
-import { formItems, formLogicItems, validateFormValues, type FormConfig, type FormItem } from "@/modules/database-model/form-settings";
+import { EMPTY_FORM_ANSWER, emptyFormAnswer, formItems, formLogicItems, validateFormValues, type FormConfig, type FormItem } from "@/modules/database-model/form-settings";
 import { answersByName, evaluateLogic, fillPlaceholders, logicPages, redirectTarget } from "@/modules/database-model/form-logic";
 import type { Field, Row } from "@/modules/shared/types";
 import { cn } from "@/modules/ui/cn";
@@ -277,6 +278,8 @@ export function FormFlow({
         }
         if (!check()) return;
         if (!last) return go(at + 1);
+        // Nothing filled in at all (#1564): the server refuses it too.
+        if (emptyFormAnswer(fields, config, values, internal)) return setError(serverMessage(EMPTY_FORM_ANSWER));
         setBusy(true);
         try {
           await onSubmit(Object.fromEntries(Object.entries(values).filter(([key]) => !logic.hiddenFields.has(key))));

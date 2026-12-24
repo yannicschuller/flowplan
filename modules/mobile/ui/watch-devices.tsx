@@ -3,13 +3,14 @@
 // Apple Watches the iPhone app signed in (#1471, modules/mobile/watch-tokens.ts) with
 // "Remove" each, and the database properties pinned as quick actions for the
 // watch (modules/mobile/watch-pins.ts; pinned from the iPhone app). Shown only while
-// there is one of them.
+// there is one of them, and only in the iPhone app.
 import { useState } from "react";
 import { z } from "zod";
 import { Lightning, Watch } from "@phosphor-icons/react";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { clockOptions } from "@/modules/ui/clock";
+import { nativeApp } from "@/modules/ui/native-app";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -32,7 +33,10 @@ async function request(method: "GET" | "DELETE", path: string, signal?: AbortSig
   return data;
 }
 
+// Answered only to the iPhone app's own sign-in (modules/mobile/watch-tokens.ts):
+// a browser would get two 403 on every visit (#1580).
 async function loadDevices(signal: AbortSignal) {
+  if (nativeApp()?.platform !== "ios") return { watches: [], pins: [] };
   const [watches, pins] = await Promise.all([request("GET", "/api/watch/devices", signal), request("GET", "/api/watch/pins", signal)]);
   return { watches: watchList.parse(watches).watches, pins: pinList.parse(pins).pins };
 }

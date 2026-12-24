@@ -34,7 +34,7 @@ type FlowplanApp = {
   // address of one never signed in (#69; app 1.1 and newer).
   openProfiles?: () => void;
   // The app's own sheet of its profiles (name, address, the active one
-  // checked; add and manage): "Instanz wechseln …" in the workspace menu and
+  // checked; add and manage): "Profil wechseln …" in the workspace menu and
   // a long press on the own account row. Takes nothing and answers nothing –
   // the page never learns the person's other instances.
   openProfileSwitcher?: () => void;
@@ -115,6 +115,10 @@ type FlowplanApp = {
   // `expiresAt`: a call token for the app's own requests of this call only
   // (modules/calls/app-tokens.ts) – the app never reads the page's session.
   calls?: { join: (context: { kind: string; id: string; token?: string; expiresAt?: number }) => boolean };
+  // The system's text size as a factor from 1 to 1.5 (#1570; apps newer than
+  // 1.6.0): read in <head>, a change comes as the event
+  // "flowplan:text-scale" (modules/shared/app-text-scale.ts).
+  textScale?: number;
   // Face ID, Touch ID or the fingerprint for the locks (flowplan-app's
   // biometric unlock; modules/ui/app-biometric.ts): secrets the page made, kept in
   // the keychain / Keystore behind the biometrics, per slot.
@@ -427,7 +431,7 @@ export function offlineUnsupportedReason(
   return "browser";
 }
 
-// "Other server? Switch profile" at the bottom of the sign-in pages (#69):
+// "Switch profile" at the bottom of the sign-in pages (#69):
 // inside the iPhone, iPad and Android app the way to its profiles – another
 // instance, or another address for this one before signing in. "bridge":
 // the app's openProfiles (app 1.1+, which brings the person back to this
@@ -450,7 +454,7 @@ export function openAppProfiles() {
   } catch {}
 }
 
-// "Instanz wechseln …" in the workspace menu and the long press on the own
+// "Profil wechseln …" in the workspace menu and the long press on the own
 // account row: inside the iPhone, iPad and Android app only. "switcher": the
 // app's own sheet of its profiles (openProfileSwitcher); "profiles": older
 // apps with openProfiles only get their profile screen; null: nothing (a

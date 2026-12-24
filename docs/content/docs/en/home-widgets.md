@@ -30,7 +30,7 @@ How to add, move and set up widgets is described under [Customize your home page
 | **Journal today** | Today's entry with your streak – and a few quick lines to add. |
 | **Pinned page** | One page with a preview and its sub pages. |
 | **Quick capture** | Write an idea into the capture database. |
-| **Scratchpad** | A small note just for you, on all devices. |
+| **Scratchpad** | A small note just for you, on all devices.{since=0.16.1} What you write shows up on your other open devices within a few seconds. |
 | **Focus & time** | Start a focus session, track time on a record, the running timer and this week's hours (see below). |
 | **Links** | Your bookmarks in one place. |
 | **Instance status** | Backups, error rate, background workers and storage – for administrators only. |

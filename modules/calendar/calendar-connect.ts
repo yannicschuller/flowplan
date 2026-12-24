@@ -95,7 +95,7 @@ export function kindTiles(status: CalendarSyncStatus | null, o: { journals: numb
   const tiles: KindTile[] = [{ kind: "ics", disabled: o.journals === 0 || o.demo }];
   if (!status || o.demo) return tiles;
   for (const p of ["caldav", "google", "microsoft"] as const) if (status.providers.some((x) => x.id === p && x.configured)) tiles.push({ kind: p });
-  for (const c of status.connections) tiles.push({ kind: "account", connectionId: c.id, provider: c.provider, account: c.account });
+  for (const c of status.connections) if (c.sync !== false) tiles.push({ kind: "account", connectionId: c.id, provider: c.provider, account: c.account });
   return tiles;
 }
 

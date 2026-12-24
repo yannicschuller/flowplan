@@ -27,8 +27,10 @@ import {
   availableSignInWays,
   chooseSignInWays,
   isSignInWay,
+  passkeyPlace,
   readLastSignIn,
   writeLastSignIn,
+  type PasskeyPlace,
   type SignInWay,
 } from "@/modules/auth/sign-in-ways";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
@@ -169,6 +171,8 @@ export default function Login({
   // The reverse proxy's portal (AUTH_PROXY_LOGIN_URL, modules/auth/proxy-auth.ts).
   const [proxyUrl, setProxyUrl] = useState("/api/auth/proxy-login");
   const [passkeys, setPasskeys] = useState(false);
+  // Without HTTPS e-mail and password come first (#1591).
+  const [passkeysHere, setPasskeysHere] = useState<PasskeyPlace>("offer");
   // "Stay signed in on this device": for password, passkey and SSO alike.
   const [remember, setRemember] = useState(false);
   const stay = rememberAvailable && remember;
@@ -244,6 +248,7 @@ export default function Login({
     };
     update();
     setPasskeys(browserSupportsWebAuthn());
+    setPasskeysHere(passkeyPlace({ secure: window.isSecureContext, protocol: location.protocol, mobileApp: /FlowplanMobile\//.test(navigator.userAgent) }));
     const desktopPasskeys = desktopPasskeySignIn();
     setPasskeyInApp(desktopPasskeys !== null && desktopPasskeys !== "browser" && browserSupportsWebAuthn());
     setPasskeyKeychain(desktopPasskeys === "keychain" && browserSupportsWebAuthn());
@@ -415,8 +420,9 @@ export default function Login({
   // On the Mac: the hand-off first, the window's Touch ID as the second way.
   const passkeyTouchId = passkeyButton && passkeyKeychain;
   const choice = chooseSignInWays(
-    availableSignInWays({ proxy: !!proxyName, sso: configured, passkey: localLogin && (passkeyHandOff || passkeyButton), password: passwordForm }),
+    availableSignInWays({ proxy: !!proxyName, sso: configured, passkey: localLogin && passkeysHere !== "none" && (passkeyHandOff || passkeyButton), password: passwordForm }),
     lastWay,
+    passkeysHere,
   );
   const signingIn = mode === "signin" && !restoring;
   // Announce sign-in and account creation until the workspace loads.

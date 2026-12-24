@@ -112,6 +112,11 @@ const BLOCK_DETAILS: BlockDetails = {
     description: { de: "Kennzahlen, Diagramme und Listen aus Datenbanken auf einer Seite.", en: "Figures, charts and lists from databases on one page." },
     content: { one: { de: "Dashboard", en: "dashboard" }, other: { de: "Dashboards", en: "dashboards" } },
   },
+  folders: {
+    icon: "FolderSimple",
+    description: { de: "Dateien im Seitenbaum ablegen, sortieren, verschieben und wie jede Seite teilen.", en: "Keep files in the page tree, sort and move them, and share them like any page." },
+    content: { one: { de: "Ordner", en: "folder" }, other: { de: "Ordner", en: "folders" } },
+  },
   journal: {
     icon: "BookOpen",
     description: { de: "Eine Seite pro Tag mit Vorlage, Rückblick und „Journal: Heute“.", en: "One page per day with a template, a look back and “Journal: Today”." },
@@ -160,6 +165,10 @@ const BLOCK_DETAILS: BlockDetails = {
   guestlinks: {
     icon: "UserCirclePlus",
     description: { de: "Menschen ohne Konto kommen über einen Link und einen Warteraum in den Anruf eines Meetings oder in einen laufenden Anruf.", en: "People without an account join a meeting's call or a running call through a link and a waiting room." },
+  },
+  appointments: {
+    icon: "CalendarPlus",
+    description: { de: "Eigene Buchungsseiten: Andere wählen eine freie Zeit in deinem Kalender, ohne Konto und ohne Mails hin und her.", en: "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth." },
   },
   mail: {
     icon: "EnvelopeSimple",

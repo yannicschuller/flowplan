@@ -13,7 +13,11 @@ import { api } from "@/modules/ui/ui/ui";
 import { moveTargets, withDescendants, rememberMoveTarget } from "@/modules/database-model/move-targets";
 import { toastSerial, undoShownSince } from "@/modules/ui/ui/toast";
 import type { Command } from "@/modules/app-shell/optimistic-commands";
-export function usePageSelection({ treeIndex, setSelectedPages, lastSelected, boot, setSelecting, t, selectedPages, bulkTarget, activePages, canCreate, bulkBusy, notify, notifyError, setMetaMove, bulkDialog, recordItems, setBulkTarget, bulkAsRecords, setBulkDialog, setToRecords, setBulkBusy, act }: {
+import type { Screen } from "../screen";
+export function usePageSelection({ screen, pageId, treeRoot, treeIndex, setSelectedPages, lastSelected, boot, setSelecting, t, selectedPages, bulkTarget, activePages, canCreate, bulkBusy, notify, notifyError, setMetaMove, bulkDialog, recordItems, setBulkTarget, bulkAsRecords, setBulkDialog, setToRecords, setBulkBusy, act }: {
+  screen: Screen;
+  pageId: string | null;
+  treeRoot: RefObject<HTMLElement | null>;
   treeIndex: Map<string, Page[]>;
   setSelectedPages: Dispatch<SetStateAction<string[]>>;
   lastSelected: RefObject<string | null>;
@@ -57,6 +61,14 @@ export function usePageSelection({ treeIndex, setSelectedPages, lastSelected, bo
       .flatMap((p) => [{ page: p, level }, ...flatPages(p.id, sid, level + 1)]);
   }
   function toggleSelected(pid: string, range: boolean) {
+    // Shift-click with nothing selected yet: the range starts at the open
+    // page, the one clicked before (#1535) – within one space, and only when
+    // its row shows (not below a folded page).
+    if (range && !lastSelected.current && !selectedPages.length && screen === "page" && pageId && pageId !== pid) {
+      const spaceOf = (id: string) => activePages.find((p) => p.id === id)?.space_id;
+      const rows = [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])];
+      if (spaceOf(pageId) && spaceOf(pageId) === spaceOf(pid) && rows.some((row) => row.dataset.pageId === pageId)) lastSelected.current = pageId;
+    }
     setSelectedPages((previous) => {
       if (range && lastSelected.current) {
         const order = boot.spaces.flatMap((sp) =>

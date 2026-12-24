@@ -25,9 +25,9 @@ import {
   previewKind,
   splitInfo,
 } from "../modules/document-model/code-block-options";
-import { htmlState, stateHtml, markdownHtml } from "../modules/document-model/document-server";
-import { markdownToHtml } from "../modules/import-export/markdown-import";
-import { htmlToMarkdown, markdownSource } from "../modules/import-export/markdown";
+import { htmlState, stateHtml } from "../modules/document-model/document-server";
+import { markdownHtml, markdownToHtml } from "../modules/document-model/markdown-import";
+import { htmlToMarkdown, markdownSource } from "../modules/document-model/markdown";
 import { documentSchema } from "../modules/document-model/document-schema";
 import { codeLinesKey, codeLinesPlugin, lineStarts } from "../modules/documents/code-lines-plugin";
 import { htmlPreviewDocument, HTML_PREVIEW_CSP, latexFormulas, svgImage } from "../modules/documents/code-preview";

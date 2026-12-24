@@ -116,7 +116,7 @@ test("signing in with e-mail and password; failed attempts are limited", async (
   await run("UPDATE users SET disabled=0 WHERE id=?", uid);
 });
 
-test("open sign-ups, confirmation by e-mail accepts invitations", async () => {
+test("open sign-ups, confirmation by e-mail accepts invitations", async (t) => {
   process.env.SMTP_HOST = "smtp.example.test";
   process.env.SMTP_FROM = "Flowplan <flowplan@example.test>";
   // An invited address may create its account even with sign-ups closed.
@@ -131,8 +131,12 @@ test("open sign-ups, confirmation by e-mail accepts invitations", async () => {
   await assert.rejects(auth.passwordLogin({ email: "cem@example.test", password: "ein-langes-passwort" }, "10.0.3.9", "de"), /bestätige zuerst/);
   // Not a member before the address is confirmed.
   assert.equal(await one("SELECT 1 FROM members WHERE user_id=?", user.id), undefined);
-  await mail.flushMailQueue();
-  const confirm = sent.find((m) => m.to === "cem@example.test")!;
+  // Sent at once, without a round of the queue (#1648).
+  const confirm = await t.waitFor(() => {
+    const mail = sent.find((m) => m.to === "cem@example.test");
+    assert.ok(mail);
+    return mail;
+  }, { interval: 10, timeout: 2000 });
   assert.match(confirm.subject, /bestätigen/);
   const token = new URL(linkIn(confirm.text)).searchParams.get("token")!;
   assert.equal(await auth.verifyEmail("falsch"), null);

@@ -12,8 +12,8 @@ import type { HomeWidgetKind } from "@/modules/shared/home-widget-kinds";
 // change how a team works together, so nobody finds them unasked.
 // Scheduled meetings and their guest links (#953) as well: guest links let
 // people without an account into a call, so they stay off until the owners
-// decide.
-export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "scheduling", "guestlinks"];
+// decide. Booking pages (#1655) are public, so they as well.
+export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "scheduling", "guestlinks", "appointments"];
 // Features that are off on an instance until its administrators switch them
 // on with their own setting: the mail client (instance setting mailClient,
 // modules/mail/mail-client-config.ts) – the relay connects to mail servers from the
@@ -68,6 +68,7 @@ export const PAGE_KIND_MODULE: FeatureEntryPoints["pages"] = {
   journal: "journal",
   dashboard: "dashboards",
   workflow: "workflows",
+  folder: "folders",
 };
 // Entries of the "/" menu (modules/screens/ui/editor.tsx, by id) – and with them
 // their buttons in the formatting toolbar ("block:" + id).
@@ -143,6 +144,8 @@ export const OTHER_ENTRY_POINTS: FeatureEntryPoints["files"] = {
   scheduling: ["modules/scheduling/ui/schedule-button.tsx"],
   // "Gastlink erstellen" of a meeting (#953).
   guestlinks: ["modules/scheduling/ui/meeting-view.tsx"],
+  // The section "Terminbuchung" of the settings (#1655).
+  appointments: ["modules/settings/ui/user/appointments.tsx"],
   // The Mail tab of the sidebar and mail cards' "Mail öffnen".
   mail: ["modules/app-shell/ui/sidebar/use-sidebar-tabs.ts"],
 };

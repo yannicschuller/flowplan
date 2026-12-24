@@ -240,7 +240,12 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
     setFileUploadDialog,
     uploadFilePages,
     pickFilePages,
-  } = useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackground, t, act, notifyError, canCreate, boot });
+    folderTrees,
+    pickFolderTree,
+    folderDrop,
+    setFolderDrop,
+    downloadFolder,
+  } = useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackground, t, act, notifyError, canCreate, boot, activePages });
   // A book, chapter or page from a library's own small dialog (#329,
   // modules/documents/ui/library-view.tsx): a document with the given name; the
   // library then shows where it goes. Titles of an encrypted space are
@@ -344,6 +349,6 @@ export function useAddPage({ core, dialogs, env, frames, newPageDraft, newPageFl
       }),
     [],
   );
-  return { liveSpaces, currentSpaceId, newBlankPage, emptyPageToDatabase: canConvert ? emptyPageToDatabase : undefined, converting, newPageFromNavigation, addPage, filePagesCreated, filePages, setSheetDatabases, filesDrop, setFilesDrop, dropFilesOnDatabase, sheetDatabases, fileDrop, setFileDrop, fileUploadDialog, setFileUploadDialog, uploadFilePages, pickFilePages, createLibraryPage, subPageImpl, subPageCreator };
+  return { liveSpaces, currentSpaceId, newBlankPage, emptyPageToDatabase: canConvert ? emptyPageToDatabase : undefined, converting, newPageFromNavigation, addPage, filePagesCreated, filePages, setSheetDatabases, filesDrop, setFilesDrop, dropFilesOnDatabase, sheetDatabases, fileDrop, setFileDrop, fileUploadDialog, setFileUploadDialog, uploadFilePages, pickFilePages, folderTrees, pickFolderTree, folderDrop, setFolderDrop, downloadFolder, createLibraryPage, subPageImpl, subPageCreator };
 }
 export type AddPage = ReturnType<typeof useAddPage>;

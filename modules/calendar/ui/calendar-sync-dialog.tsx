@@ -48,7 +48,9 @@ function CalendarSyncDialog({ pageId, fields, views }: { pageId: string; fields:
   const [reload, setReload] = useState(0);
   const load = () => setReload((n) => n + 1);
   const readStatus = useCallback(async (signal: AbortSignal) => {
-    const result = await api<CalendarSyncStatus>("/api/calendar-sync/status", undefined, {}, signal);
+    const all = await api<CalendarSyncStatus>("/api/calendar-sync/status", undefined, {}, signal);
+    // Without the accounts connected for booking pages only (#1666).
+    const result = { ...all, connections: all.connections.filter((c) => c.sync !== false) };
     return { result, first: initialSyncView(result, pageId, fields, views) };
   }, [pageId, fields, views]);
   useAbortableTask(readStatus, {

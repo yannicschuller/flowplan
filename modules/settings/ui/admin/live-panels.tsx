@@ -98,10 +98,10 @@ function Off({ children }: { children: ReactNode }) {
 function Bars({ label, rows }: { label: string; rows: { name: string; value: number; text: string }[] }) {
   const max = Math.max(1, ...rows.map((r) => r.value));
   return (
-    <div className="display-grid gap-1 text-sm-plus">
-      <strong className={SUBHEADING}>{label}</strong>
+    <div className="display-grid grid-cols-[fit-content(62%)_minmax(3rem,1fr)_auto] gap-x-2 gap-y-1 text-sm-plus">
+      <strong className={cn(SUBHEADING, "col-span-full")}>{label}</strong>
       {rows.map((r, i) => (
-        <div key={i} className="sv-hbar display-grid items-center grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto] gap-2">
+        <div key={i} className="sv-hbar col-span-full display-grid grid-cols-subgrid items-center">
           <span className="truncate text-foreground">{r.name}</span>
           <progress max={1000} value={Math.round((r.value / max) * 1000)} aria-label={`${r.name}: ${r.text}`} />
           <strong className="text-right font-[550]">{r.text}</strong>

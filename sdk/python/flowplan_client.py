@@ -404,7 +404,7 @@ Page = TypedDict("Page", {
     "icon": Required[str],
     "cover": Required[str],
     "cover_position": float,
-    "kind": Required[Literal["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"]],
+    "kind": Required[Literal["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow", "folder"]],
     "position": Required[float],
     "deleted_at": Required[Optional[str]],
     "created_by": Required[str],
@@ -604,6 +604,18 @@ RowDocument = TypedDict("RowDocument", {
     "generation": str,
 }, total=False)
 
+FolderListing = TypedDict("FolderListing", {
+    "pageId": Required[str],
+    "pages": Required[list[dict[str, Any]]],  # Pages directly below the folder (first window only, not with `kind` or `person`)
+    "files": Required[list[dict[str, Any]]],
+    "total": Required[int],  # Files that match
+    "bytes": Required[int],  # Their size together
+    "offset": Required[int],
+    "people": Required[list[dict[str, Any]]],  # Who uploaded files here
+    "canEdit": Required[bool],
+    "blocked": Literal["locked", "read-only", "off"],  # Why nothing can be changed (`off`: folders are switched off here)
+}, total=False)
+
 FileInfo = TypedDict("FileInfo", {
     "id": Required[str],
     "url": Required[str],  # `/api/files/<id>`
@@ -667,8 +679,8 @@ ApiToken = TypedDict("ApiToken", {
     "marketplace_check": Literal[0, 1],  # 1: the token has the permission “Marketplace check” (POST /api/marketplace/check only, never a real import)
 }, total=False)
 
-# row.created: new record (also from a form); row.updated: record changed (`changed` names the properties); row.done: a record became done; form.submitted; page.created; comment.created (`text`, `attachments` = the number of attached files when there are any); mention (`userId`, `text` = the name); digest.due: once a day at `config.digestTime`, the open records due today or overdue (`items`). Test messages carry the event `test`.
-WebhookEvent = Literal["row.created", "row.updated", "row.done", "form.submitted", "page.created", "comment.created", "mention", "digest.due"]
+# row.created: new record (also from a form); row.updated: record changed (`changed` names the properties); row.done: a record became done; form.submitted; page.created; comment.created (`text`, `attachments` = the number of attached files when there are any); mention (`userId`, `text` = the name); booking.created, booking.moved, booking.cancelled (since 0.17.0): an appointment of a booking page – only to webhooks set up by the person it is with, or by somebody who manages the team page (then only the visitor's name), and not to webhooks of a single database; `start`, `end`, `type`, `hosts`, `visitor`, for a moved one `previousStart` and `previousEnd`; digest.due: once a day at `config.digestTime`, the open records due today or overdue (`items`). Test messages carry the event `test`.
+WebhookEvent = Literal["row.created", "row.updated", "row.done", "form.submitted", "page.created", "comment.created", "mention", "booking.created", "booking.moved", "booking.cancelled", "digest.due"]
 
 Webhook = TypedDict("Webhook", {
     "id": Required[str],
@@ -688,7 +700,7 @@ Webhook = TypedDict("Webhook", {
 WebhookCreate = TypedDict("WebhookCreate", {
     "workspaceId": Required[str],
     "url": Required[str],  # Public HTTPS address (FLOWPLAN_WEBHOOK_ALLOW_PRIVATE=true allows internal ones)
-    "events": Required[list[Literal["row.created", "row.updated", "row.done", "form.submitted", "page.created", "comment.created", "mention", "digest.due"]]],
+    "events": Required[list[Literal["row.created", "row.updated", "row.done", "form.submitted", "page.created", "comment.created", "mention", "booking.created", "booking.moved", "booking.cancelled", "digest.due"]]],
     "pageId": Optional[str],  # Only events of this database
     "format": Literal["json", "slack", "matrix", "teams", "discord"],  # json: the signed event envelope (WebhookDelivery); slack: Block Kit for an Incoming Webhook or chat.postMessage; matrix: a room webhook or the Matrix client API; teams: an Adaptive Card for an Incoming Webhook / Workflow; discord: embeds for a Discord webhook
     "templates": dict[str, str],  # Message text per event for chat formats, with the placeholders {title}, {actor}, {page}, {changes}, {url}, {text}, {date}, {count} and Markdown (**bold**, _italic_, `code`, [text](url), - lists, > quotes); missing events use the default text
@@ -699,7 +711,7 @@ WebhookCreate = TypedDict("WebhookCreate", {
 WebhookUpdate = TypedDict("WebhookUpdate", {
     "workspaceId": Required[str],
     "url": str,  # A new address (checked again); left out: unchanged
-    "events": Required[list[Literal["row.created", "row.updated", "row.done", "form.submitted", "page.created", "comment.created", "mention", "digest.due"]]],
+    "events": Required[list[Literal["row.created", "row.updated", "row.done", "form.submitted", "page.created", "comment.created", "mention", "booking.created", "booking.moved", "booking.cancelled", "digest.due"]]],
     "pageId": Optional[str],  # Only events of this database
     "format": Literal["json", "slack", "matrix", "teams", "discord"],  # json: the signed event envelope (WebhookDelivery); slack: Block Kit for an Incoming Webhook or chat.postMessage; matrix: a room webhook or the Matrix client API; teams: an Adaptive Card for an Incoming Webhook / Workflow; discord: embeds for a Discord webhook
     "templates": dict[str, str],  # Message text per event for chat formats, with the placeholders {title}, {actor}, {page}, {changes}, {url}, {text}, {date}, {count} and Markdown (**bold**, _italic_, `code`, [text](url), - lists, > quotes); missing events use the default text
@@ -1836,12 +1848,12 @@ CommandProfileSettingsLevelResult = TypedDict("CommandProfileSettingsLevelResult
     "settingsLevel": Required[dict[str, Any]],
 }, total=False)
 
-# Features the caller switches off for a calmer interface. For the caller, on all devices: `hidden` lists the features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks, mail) whose entry points the interface leaves out – the kinds of page in "New page", entries of the "/" menu and the formatting toolbar, quick search commands, sidebar places, home widgets and view types. Only the interface: pages, records and views of a hidden kind stay visible and usable, and nothing about permissions or this API changes – except `comments`, which also takes existing comments out of the interface and stops notifications about comments to the caller. null goes back to the instance's default (what new accounts start with, set by the administration). The bootstrap's `modules` carries the hidden features that apply, whether they are the caller's own choice and the instance's default, and `off` (only when there are any): features the administration switched off for the whole instance – hidden whatever the choice and refused by the server (403) in commands, routes and MCP tools. Instead of the whole `hidden` list, `hide` and `show` change only the features they name, merged into the list as stored now (without an own choice: the instance's default) – a change made meanwhile on another device is kept.
+# Features the caller switches off for a calmer interface. For the caller, on all devices: `hidden` lists the features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks, appointments, mail, folders) whose entry points the interface leaves out – the kinds of page in "New page", entries of the "/" menu and the formatting toolbar, quick search commands, sidebar places, home widgets and view types. Only the interface: pages, records and views of a hidden kind stay visible and usable, and nothing about permissions or this API changes – except `comments`, which also takes existing comments out of the interface and stops notifications about comments to the caller. null goes back to the instance's default (what new accounts start with, set by the administration). The bootstrap's `modules` carries the hidden features that apply, whether they are the caller's own choice and the instance's default, and `off` (only when there are any): features the administration switched off for the whole instance – hidden whatever the choice and refused by the server (403) in commands, routes and MCP tools. Instead of the whole `hidden` list, `hide` and `show` change only the features they name, merged into the list as stored now (without an own choice: the instance's default) – a change made meanwhile on another device is kept.
 CommandProfileModules = TypedDict("CommandProfileModules", {
     "action": Required[Literal["profile.modules"]],
-    "hidden": Optional[list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "mail"]]],
-    "hide": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "mail"]],
-    "show": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "mail"]],
+    "hidden": Optional[list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "appointments", "mail", "folders"]]],
+    "hide": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "appointments", "mail", "folders"]],
+    "show": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "appointments", "mail", "folders"]],
 }, total=False)
 
 CommandProfileModulesResult = TypedDict("CommandProfileModulesResult", {
@@ -1859,17 +1871,17 @@ CommandFeaturesCountsResult = TypedDict("CommandFeaturesCountsResult", {
     "counts": Required[dict[str, int]],
 }, total=False)
 
-# Features switched off for a workspace (owners). The features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks, mail) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's `modules.workspaceOff` (only when there are any) carries the list and `workspaceOffBy` who changed it last. Instead of the whole `off` list, `turnOff` and `turnOn` change only the features they name, merged into the list as stored now – a change another owner made meanwhile is kept. Chat is off in a workspace until its owners switch it on: only `turnOn: ["chat"]` does (a whole `off` list without it keeps its state).
+# Features switched off for a workspace (owners). The features (flashcards, whiteboards, notebooks, journal, dashboards, workflows, drawio, ai, views, forms, meetings, comments, pdf, calendar, timetracking, publishing, marketplace, chat, calls, scheduling, guestlinks, appointments, mail, folders) nobody can create anything of inside the workspace: hidden for every member and refused by the server (403 “… in diesem Arbeitsbereich ausgeschaltet”) when creating pages, views, properties, comments, calendar links, meeting notes, public links, plugins or using the AI there – also through the API and MCP. What exists stays readable and editable. Features needing a switched-off one go with it (calendar sync needs “views”). Workspace owners only; in the activity log. The bootstrap's `modules.workspaceOff` (only when there are any) carries the list and `workspaceOffBy` who changed it last. Instead of the whole `off` list, `turnOff` and `turnOn` change only the features they name, merged into the list as stored now – a change another owner made meanwhile is kept. Chat is off in a workspace until its owners switch it on: only `turnOn: ["chat"]` does (a whole `off` list without it keeps its state).
 CommandWorkspaceModules = TypedDict("CommandWorkspaceModules", {
     "action": Required[Literal["workspace.modules"]],
     "workspaceId": Required[str],
-    "off": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "mail"]],
-    "turnOff": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "mail"]],
-    "turnOn": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "mail"]],
+    "off": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "appointments", "mail", "folders"]],
+    "turnOff": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "appointments", "mail", "folders"]],
+    "turnOn": list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "appointments", "mail", "folders"]],
 }, total=False)
 
 CommandWorkspaceModulesResult = TypedDict("CommandWorkspaceModulesResult", {
-    "workspaceOff": Required[list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "mail"]]],
+    "workspaceOff": Required[list[Literal["flashcards", "whiteboards", "notebooks", "journal", "dashboards", "workflows", "drawio", "ai", "views", "forms", "meetings", "comments", "pdf", "calendar", "timetracking", "publishing", "marketplace", "chat", "calls", "scheduling", "guestlinks", "appointments", "mail", "folders"]]],
     "workspaceOffBy": Required[Optional[str]],
 }, total=False)
 
@@ -2010,7 +2022,7 @@ CommandPageCreate = TypedDict("CommandPageCreate", {
     "workspaceId": Required[str],
     "spaceId": Required[str],
     "title": str,  # Required unless `templateId` or `starterTemplate` is given: from a template the given title wins, without one the page takes the template's name
-    "kind": Literal["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"],  # Default: document
+    "kind": Literal["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow", "folder"],  # Default: document
     "parentId": str,  # Parent page in the same space
     "parentRowId": str,  # A record of the parent database (`parentId`): the page goes below that record and inherits its access. Needs edit rights on the record
     "databaseKind": Literal["tasks", "documents", "contacts", "empty", "flashcards"],
@@ -2444,7 +2456,7 @@ CommandPagePurgeResult = TypedDict("CommandPagePurgeResult", {
     "pages": Required[int],  # Pages deleted, the page itself included
 }, total=False)
 
-# Move files to the trash. Files of pages the caller may edit (full members only, not guests; not on a locked page). All or none. A file in the trash is no longer served (`/api/files/<id>` answers 404), listed, searched, copied or exported; documents that still show it get a missing-image placeholder. Restore it with `file.restore`; it is deleted for good with `file.purge`, `trash.empty` or after the trash period. Removing an image from a document never deletes the file.
+# Move files to the trash. Files of pages the caller may edit (full members only, not guests – except in folders, where the edit right is enough; not on a locked page). All or none. A file in the trash is no longer served (`/api/files/<id>` answers 404), listed, searched, copied or exported; documents that still show it get a missing-image placeholder. Restore it with `file.restore`; it is deleted for good with `file.purge`, `trash.empty` or after the trash period. Removing an image from a document never deletes the file.
 CommandFileDelete = TypedDict("CommandFileDelete", {
     "action": Required[Literal["file.delete"]],
     "fileIds": Required[list[str]],
@@ -2489,7 +2501,7 @@ CommandFilePurgeResult = TypedDict("CommandFilePurgeResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Rename an uploaded file. Changes the file's stored name – the name of downloads (`Content-Disposition`), the media library, search, file cards and exports. The extension stays: `name` is the new name without it, or with the same extension (`Booking confirmation` and `Booking confirmation.pdf` both give `Booking confirmation.pdf`; another extension is kept as part of the name). Content, id, address (`/api/files/<id>`), rights and links stay. Not empty, no slashes or control characters, not starting with a dot, at most 200 characters with the extension; names need not be unique. Blocks that show the file under its name (a file card's title, an image's alternative text, a link whose text is the name) show the current name wherever they are shown, without a change to the documents (the earlier names are kept, see `GET /api/file-names`); a label of their own stays. Open views are told. The same rights as `file.delete`. 409 for files of end-to-end encrypted spaces (their name is encrypted) and of chat messages.
+# Rename an uploaded file. Changes the file's stored name – the name of downloads (`Content-Disposition`), the media library, search, file cards and exports. The extension stays: `name` is the new name without it, or with the same extension (`Booking confirmation` and `Booking confirmation.pdf` both give `Booking confirmation.pdf`; another extension is kept as part of the name). Content, id, address (`/api/files/<id>`), rights and links stay. Not empty, no slashes or control characters, not starting with a dot, at most 200 characters with the extension; names need not be unique, except in a folder (409 when another file of the folder has the name). Blocks that show the file under its name (a file card's title, an image's alternative text, a link whose text is the name) show the current name wherever they are shown, without a change to the documents (the earlier names are kept, see `GET /api/file-names`); a label of their own stays. Open views are told. The same rights as `file.delete`. 409 for files of end-to-end encrypted spaces (their name is encrypted) and of chat messages.
 CommandFileRename = TypedDict("CommandFileRename", {
     "action": Required[Literal["file.rename"]],
     "fileId": Required[str],
@@ -2501,6 +2513,91 @@ CommandFileRenameResult = TypedDict("CommandFileRenameResult", {
     "id": Required[str],
     "name": Required[str],  # The stored name, with the extension
     "url": Required[str],
+}, total=False)
+
+# Move files of folders into another folder. Files of folders (pages of the kind `folder`) of one workspace into the folder `targetId`, in any space; all or none. Needs edit rights on both folders; neither may be locked or in an end-to-end encrypted space, and a file never leaves a password-protected folder (409). The address (`/api/files/<id>`), and with it every link, stays; from now on the target folder decides who may open the file. Pages that show the file because it was put there (`media.use`, `media.toPage`, the editor) go on showing it to their readers. A name the target already has gets a number (`Scan (2).pdf`). Files of other pages cannot be moved (409): copy them with `file.copy`. See `file.moveCheck` for what a move changes.
+CommandFileMove = TypedDict("CommandFileMove", {
+    "action": Required[Literal["file.move"]],
+    "fileIds": Required[list[str]],
+    "targetId": Required[str],  # The folder
+}, total=False)
+
+CommandFileMoveResult = TypedDict("CommandFileMoveResult", {
+    "ok": Required[Literal[True]],
+    "targetId": Required[str],
+    "files": Required[list[dict[str, Any]]],  # The files that moved, with their names there
+}, total=False)
+
+# What moving files into a folder changes. Changes nothing; refuses what `file.move` would refuse. For the question before the move.
+CommandFileMoveCheck = TypedDict("CommandFileMoveCheck", {
+    "action": Required[Literal["file.moveCheck"]],
+    "fileIds": Required[list[str]],
+    "targetId": Required[str],
+}, total=False)
+
+CommandFileMoveCheckResult = TypedDict("CommandFileMoveCheckResult", {
+    "targetId": Required[str],
+    "files": Required[int],  # Files that would move (those already there not counted)
+    "renamed": Required[list[dict[str, Any]]],
+    "keeps": Required[list[dict[str, Any]]],  # Pages that show one of the files and go on showing it
+    "keepsHidden": Required[int],  # The same, pages the caller may not read
+    "loses": Required[list[dict[str, Any]]],  # Pages on which a file is missing afterwards for readers without access to the target folder
+    "losesHidden": Required[int],
+    "public": Required[bool],  # The target folder is published or has a share link
+    "gain": Required[Optional[int]],  # People who may open the files only afterwards; null in workspaces with more than 300 members
+    "lose": Required[Optional[int]],  # People who may not open them any more
+}, total=False)
+
+# Which names a folder already has. Changes nothing. Before an upload: which of `names` belong to a file of the folder (upper and lower case alike), and whether it can take a new version (POST /api/upload with `purpose=version`). `annotated`: it has handwriting or highlights, which stay with the version it has now. Needs edit rights on the folder.
+CommandFolderSameNames = TypedDict("CommandFolderSameNames", {
+    "action": Required[Literal["folder.sameNames"]],
+    "pageId": Required[str],  # The folder
+    "names": Required[list[str]],
+}, total=False)
+
+CommandFolderSameNamesResult = TypedDict("CommandFolderSameNamesResult", {
+    "files": Required[list[dict[str, Any]]],
+    "limits": Required[dict[str, Any]],  # Earlier versions kept per file, and for how many days (0: no limit)
+}, total=False)
+
+# What an upload of a whole folder meets. Changes nothing; refuses what `folder.createTree` would refuse. Before a folder with its subfolders is uploaded: which of the folders `paths` exist (`blocked`: visible to you, but not yours to change), and for `files` the file of the same name each one meets, with the SHA-256 of its content and of what was sent (a photo loses its location) – a file with the same hash is there already and need not be sent again. `copies`: the hashes of files kept beside it (`Scan (2).pdf`). Upload each file with POST /api/upload and the folder as `pageId`.
+CommandFolderCheckTree = TypedDict("CommandFolderCheckTree", {
+    "action": Required[Literal["folder.checkTree"]],
+    "spaceId": Required[str],
+    "parentId": Optional[str],  # The page the folder goes below, usually a folder; without it the space itself
+    "paths": list[str],  # Folders as `Photos/2026`, `/` between the names
+    "files": list[dict[str, Any]],
+}, total=False)
+
+CommandFolderCheckTreeResult = TypedDict("CommandFolderCheckTreeResult", {
+    "folders": Required[list[dict[str, Any]]],
+    "files": Required[list[dict[str, Any]]],
+    "limits": Required[dict[str, Any]],
+}, total=False)
+
+# Create a folder with its subfolders. Up to 500 paths such as `Photos/2026/July`, all or none, with the rights of a new page at that place. A folder that is there already (upper and lower case alike) is used instead of made again, so the call can be repeated. Names are cleaned like page titles; absolute paths, `..`, empty parts and more than 20 folders inside each other are refused (400), a folder you may not change with 409. Not in end-to-end encrypted spaces.
+CommandFolderCreateTree = TypedDict("CommandFolderCreateTree", {
+    "action": Required[Literal["folder.createTree"]],
+    "spaceId": Required[str],
+    "parentId": Optional[str],  # The page the folders go below; without it the space itself
+    "paths": Required[list[str]],
+}, total=False)
+
+CommandFolderCreateTreeResult = TypedDict("CommandFolderCreateTreeResult", {
+    "folders": Required[list[dict[str, Any]]],
+}, total=False)
+
+# Copy files into a folder. Copies of files the caller may read – of a folder, a document or any other page of the same workspace – into the folder `targetId` the caller may edit. Each copy is a file of its own with a new address and counts against the storage; annotations on a PDF stay with the original. A taken name gets a number. Not from or into end-to-end encrypted spaces.
+CommandFileCopy = TypedDict("CommandFileCopy", {
+    "action": Required[Literal["file.copy"]],
+    "fileIds": Required[list[str]],
+    "targetId": Required[str],  # The folder
+}, total=False)
+
+CommandFileCopyResult = TypedDict("CommandFileCopyResult", {
+    "ok": Required[Literal[True]],
+    "targetId": Required[str],
+    "files": Required[list[dict[str, Any]]],
 }, total=False)
 
 # Use a file of the media library on another page. For an image or file block, a cover or a mention: the file stays one file (same id, stored once) and is linked to the page. The caller must be able to read the file (`GET /api/files/<id>`) and edit the page (not locked, not end-to-end encrypted, same workspace). Write the returned `url` into the page: whoever may read that page may then read the file while the page shows it – and nobody else.
@@ -2554,7 +2651,7 @@ CommandMediaToPageResult = TypedDict("CommandMediaToPageResult", {
     "rowId": str,
 }, total=False)
 
-# Merge duplicate files. Files with the same content (`GET /api/media/duplicates`, exact groups): every reference to the others – documents, record documents, records, comments, whiteboards, notebooks, icons, covers, page properties, database settings, dashboards, the workspace's own settings – is pointed at `keepId`, then the others move to the file trash (restore them with `file.restore`). The caller must be able to read every file and edit every page involved (the files' own pages and the pages using them; the workspace's settings need its owner), otherwise 403 and nothing changes. 409 when the files are not byte for byte the same. Annotations on a PDF belong to the file: with one annotated file, it is the default `keepId` and choosing another gives 409; with two or more annotated files, 409 (the group is `blocked: "annotations"` in `GET /api/media/duplicates`).
+# Merge duplicate files. Files with the same content (`GET /api/media/duplicates`, exact groups): every reference to the others – documents, record documents, records, comments, whiteboards, notebooks, icons, covers, page properties, database settings, dashboards, the workspace's own settings – is pointed at `keepId`, then the others move to the file trash (restore them with `file.restore`). The caller must be able to read every file and edit every page involved (the files' own pages and the pages using them; the workspace's settings need its owner), otherwise 403 and nothing changes. 409 when the files are not byte for byte the same. Annotations on a PDF belong to the file: with one annotated file, it is the default `keepId` and choosing another gives 409; with two or more annotated files, 409 (the group is `blocked: "annotations"` in `GET /api/media/duplicates`). A file in a folder is never merged away: it is the one that stays, and two of them give 409 (`blocked: "folders"`).
 CommandFilesMerge = TypedDict("CommandFilesMerge", {
     "action": Required[Literal["files.merge"]],
     "fileIds": Required[list[str]],  # The whole group
@@ -3017,7 +3114,7 @@ CommandDatabaseUpdateResult = TypedDict("CommandDatabaseUpdateResult", {
 
 }, total=False)
 
-# Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Existing records never change – unless `match` names a key property. Importing from other tools (since 0.16.0, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it.
+# Create a record in a database. Properties without a value in `cells` (missing or empty) get their `defaultValue`, after the record template's values: a fixed value, `now` (today, or the current time for a date property with time) or `creator` (the calling person). A property with `required: true` without a value gets its default; without one, a select gets its first option, other properties stay empty (shown as missing). Since 0.16.1 a call with an API token is refused (400, the message names the property, nothing is created) when `cells` holds a value that does not fit its property, an unknown property or a computed one; before, such values were stored. Existing records never change – unless `match` names a key property. Importing from other tools (since 0.16.0, #1263): `match` updates the one record whose key property has the key of `cells` (compared as `rows.import` with `match` does) instead of adding a second one; the answer's `status` says `created`, `updated` or `unchanged`. Several records with the key change nothing (409), a record you may only read 403, no key in `cells` 400, `addMissing: false` without a match 404. `createdAt` (API tokens with write access only, 403 otherwise) is the record's original creation time: ISO 8601, a time without zone counts as UTC, not in the future and not before 1970 (400); `now` defaults use it, and the activity log notes it (`row.import.createdAt`). `ticketNumber` keeps an existing ticket number (17, 0042 or PRJ-17: the number counts under the database's prefix): 409 when a record has it, 400 when it is unreadable or the database has no ticket number; new records continue after it.
 CommandRowCreate = TypedDict("CommandRowCreate", {
     "action": Required[Literal["row.create"]],
     "pageId": Required[str],  # Page ID of the database
@@ -3038,7 +3135,7 @@ CommandRowCreateResult = TypedDict("CommandRowCreateResult", {
     "notes": dict[str, Any],  # Since 0.16.0 (#1285): what became of the notes
 }, total=False)
 
-# Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Clearing a property with `required: true` that has a value is refused (400). The answer holds the record's new `rowVersion`.
+# Change properties of a record. `version` must match the record's current version – or, with `base`, the properties in `cells` must still have the values in `base` (the values the change was made on); properties not named stay as they are. Values that do not fit their property and unknown properties are refused (400, the message names the property). Clearing a property with `required: true` that has a value is refused (400). The answer holds the record's new `rowVersion`.
 CommandRowUpdate = TypedDict("CommandRowUpdate", {
     "action": Required[Literal["row.update"]],
     "pageId": Required[str],
@@ -3160,7 +3257,7 @@ CommandPageTasksToDatabaseUndoResult = TypedDict("CommandPageTasksToDatabaseUndo
     "removed": Required[int],
 }, total=False)
 
-# Add several records at once. Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. More than 5,000 records go in several calls (the app sends a file of up to 100,000 records that way); each call's records come after the database's last record, and new properties (`newFields`) go with the first call only – the later ones fill them by their ids. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). `contents` (optional, #1096) gives records their content as text, by the index of the record – a column of a CSV or Excel file: Markdown (headings, lists, quotes, code, tables, bold text, links) is converted, other text becomes a paragraph per line; empty or `null` makes no content, at most 100,000 characters each, and a document of `documents` for the same record wins. `newFields` (optional) adds properties before the records are imported, in the same call – for columns of a file that no property takes: a new UUID as `id`, a `name` no property has (letter case and spaces aside) and the type `text`, `number`, `date`, `checkbox` or `url`; the records then fill them by that id. Adding properties needs the same right as changing them (edit rights on the database) and is refused in an embedded view of a database (400).
+# Add several records at once. Needs edit rights on the database. Values are checked like every edit: numbers, checkboxes and dates must fit their property, or the whole call is refused (400); with an API token also unknown and computed properties and people or linked records that do not exist (since 0.16.1). Values of select and multi-select properties that are not options yet become new options (a different letter case takes the existing option's spelling); at most 100 new options per call. `newOptions` lists what was added. More than 5,000 records go in several calls (the app sends a file of up to 100,000 records that way); each call's records come after the database's last record, and new properties (`newFields`) go with the first call only – the later ones fill them by their ids. A date with a time for a date property without time (`noTime: true`) keeps only its day, counted in `timeZone` (IANA, default UTC). `documents` (optional) gives records their document as HTML, by the index of the record (sanitized like every document; `null` for none). `contents` (optional, #1096) gives records their content as text, by the index of the record – a column of a CSV or Excel file: Markdown (headings, lists, quotes, code, tables, bold text, links) is converted, other text becomes a paragraph per line; empty or `null` makes no content, at most 100,000 characters each, and a document of `documents` for the same record wins. `newFields` (optional) adds properties before the records are imported, in the same call – for columns of a file that no property takes: a new UUID as `id`, a `name` no property has (letter case and spaces aside) and the type `text`, `number`, `date`, `checkbox` or `url`; the records then fill them by that id. Adding properties needs the same right as changing them (edit rights on the database) and is refused in an embedded view of a database (400).
 CommandRowsImport = TypedDict("CommandRowsImport", {
     "action": Required[Literal["rows.import"]],
     "pageId": Required[str],
@@ -4003,6 +4100,266 @@ CommandSchedulingFreebusyResult = TypedDict("CommandSchedulingFreebusyResult", {
     "off": Required[bool],
 }, total=False)
 
+# Change your booking page. Since 0.17.0. Your own page in this workspace, made with the first change. `slug`: the end of its address `/book/<slug>` (small letters, digits and single hyphens, at least three characters, 409 when taken; links with the old one stop working). `title`: the name on the page (empty: yours), `intro`: a welcome text. `enabled`: on – needs an instance that can send e-mail and the right to publish – or off, then the page does not exist for visitors; what is booked stays. `websites`: the websites that may show the page in a frame (`https://…` without a path, `http` for localhost only; empty, the default: none).
+CommandAppointmentsPage = TypedDict("CommandAppointmentsPage", {
+    "action": Required[Literal["appointments.page"]],
+    "workspaceId": Required[str],
+    "slug": str,
+    "title": str,
+    "intro": str,
+    "enabled": bool,
+    "websites": list[str],
+}, total=False)
+
+CommandAppointmentsPageResult = TypedDict("CommandAppointmentsPageResult", {
+    "slug": Required[str],
+    "title": Required[str],
+    "intro": Required[str],
+    "enabled": Required[bool],
+    "websites": Required[list[str]],
+    "url": Required[str],
+}, total=False)
+
+# Add an appointment type. Since 0.17.0. One kind of appointment on your booking page. `duration` in minutes; `weekly`: free times per weekday (`1` Monday to `7` Sunday) as `[from, to]` in `timeZone` (IANA), `exceptions`: other times on single days (none: nothing is free); `bufferBefore`/`bufferAfter`, `notice` in minutes, `horizon` in days, `perDay` (0: no limit). `place.kind`: `call` (a K-Note call with a guest link, needs calls and guest links), `link`, `phone` (without a number the visitor is asked for theirs) or `address`; `value` is only told once the appointment is firm. `roomId`: a meeting room booked with it. `questions`: up to ten. `confirm`: firm only after the click in the e-mail (default true), the time is held for 15 minutes. `reminders`: e-mails to the visitor, minutes before the start. `enabled`: true, on the page (default), `"link"`, only one-time links (`appointments.link`) open it and its public address does not exist, or false, off. `teamId`: a type of a team page you manage, `together`: booked with all of its `hosts` at once instead of the next free one in turn, `hosts`: members of the page with a `priority` (0 later, 1 normal, 2 first; everybody when left out). `contact`: `{ pageId }` of a database with an e-mail property you may write to, in which visitors are entered once each by their e-mail address, with the rights of whoever has the appointment (null, the default: nobody is entered). What is left out has its default; `slug` is made from the name.
+CommandAppointmentsCreate = TypedDict("CommandAppointmentsCreate", {
+    "action": Required[Literal["appointments.create"]],
+    "workspaceId": Required[str],
+    "teamId": str,
+    "together": bool,
+    "hosts": list[dict[str, Any]],
+    "name": Required[str],
+    "slug": str,
+    "enabled": Union[bool, Literal["link"]],
+    "description": str,
+    "color": str,
+    "duration": int,
+    "timeZone": str,
+    "weekly": dict[str, list[list[Any]]],
+    "exceptions": list[dict[str, Any]],
+    "holidays": Optional[dict[str, Any]],
+    "bufferBefore": int,
+    "bufferAfter": int,
+    "notice": int,
+    "horizon": int,
+    "perDay": int,
+    "place": dict[str, Any],
+    "roomId": Optional[str],
+    "questions": list[dict[str, Any]],
+    "confirm": bool,
+    "reminders": list[int],
+    "after": dict[str, Any],
+    "thanksMail": dict[str, Any],
+    "noShowMail": dict[str, Any],
+    "contact": Optional[dict[str, Any]],
+}, total=False)
+
+CommandAppointmentsCreateResult = TypedDict("CommandAppointmentsCreateResult", {
+    "id": Required[str],
+    "slug": Required[str],
+    "name": Required[str],
+    "enabled": Required[Union[bool, Literal["link"]]],
+    "config": Required[dict[str, Any]],
+    "together": bool,
+    "hosts": list[dict[str, Any]],
+    "open": bool,
+}, total=False)
+
+# Change an appointment type. Since 0.17.0. The fields of `appointments.create`, each optional; a list or object replaces the whole one. `position` orders the page. What is already booked keeps its length and place.
+CommandAppointmentsUpdate = TypedDict("CommandAppointmentsUpdate", {
+    "action": Required[Literal["appointments.update"]],
+    "typeId": Required[str],
+    "together": bool,
+    "hosts": list[dict[str, Any]],
+    "name": str,
+    "slug": str,
+    "enabled": Union[bool, Literal["link"]],
+    "position": int,
+    "description": str,
+    "color": str,
+    "duration": int,
+    "timeZone": str,
+    "weekly": dict[str, list[list[Any]]],
+    "exceptions": list[dict[str, Any]],
+    "holidays": Optional[dict[str, Any]],
+    "bufferBefore": int,
+    "bufferAfter": int,
+    "notice": int,
+    "horizon": int,
+    "perDay": int,
+    "place": dict[str, Any],
+    "roomId": Optional[str],
+    "questions": list[dict[str, Any]],
+    "confirm": bool,
+    "reminders": list[int],
+    "after": dict[str, Any],
+    "thanksMail": dict[str, Any],
+    "noShowMail": dict[str, Any],
+    "contact": Optional[dict[str, Any]],
+}, total=False)
+
+CommandAppointmentsUpdateResult = TypedDict("CommandAppointmentsUpdateResult", {
+    "id": Required[str],
+    "slug": Required[str],
+    "name": Required[str],
+    "enabled": Required[Union[bool, Literal["link"]]],
+    "config": Required[dict[str, Any]],
+    "together": bool,
+    "hosts": list[dict[str, Any]],
+    "open": bool,
+}, total=False)
+
+# Delete an appointment type. Since 0.17.0. What is booked stays booked; times held but not confirmed are free again.
+CommandAppointmentsDelete = TypedDict("CommandAppointmentsDelete", {
+    "action": Required[Literal["appointments.delete"]],
+    "typeId": Required[str],
+}, total=False)
+
+CommandAppointmentsDeleteResult = TypedDict("CommandAppointmentsDeleteResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Choose the calendars of your booking page. Since 0.17.0. Calendars of your connected accounts (Google, Microsoft 365, CalDAV); the choice holds in every workspace. `busy`: the whole list of calendars whose busy times cannot be booked – only start and end are read and kept. `target`: the calendar bookings are entered in, moved and deleted with the meeting; null for none, then they come by e-mail. 409 when the account has not allowed it yet: accounts are connected and allowed more in the browser only. Returns `accounts` and `calendars` (`failing`: not reached at the moment, `closed`: for more than an hour, nothing can be booked).
+CommandAppointmentsCalendars = TypedDict("CommandAppointmentsCalendars", {
+    "action": Required[Literal["appointments.calendars"]],
+    "busy": list[dict[str, Any]],
+    "target": Optional[dict[str, Any]],
+}, total=False)
+
+CommandAppointmentsCalendarsResult = TypedDict("CommandAppointmentsCalendarsResult", {
+    "off": Required[bool],
+    "providers": Required[list[str]],
+    "accounts": Required[list[dict[str, Any]]],
+    "calendars": Required[list[dict[str, Any]]],
+}, total=False)
+
+# Decide about a booking changed in your calendar. Since 0.17.0. Its event was deleted or moved in your calendar (`question` of the booking in `GET /api/scheduling/appointments`); until you answer, the booking stays as it is. `cancel`: the booking, its visitor gets an e-mail. `move`: the booking to the time in the calendar, given as `start` as you saw it. `keep`: the booking stays and its event is put back. 409 when the calendar changed again.
+CommandAppointmentsCalendarAnswer = TypedDict("CommandAppointmentsCalendarAnswer", {
+    "action": Required[Literal["appointments.calendarAnswer"]],
+    "bookingId": Required[str],
+    "answer": Required[Literal["cancel", "move", "keep"]],
+    "start": int,
+}, total=False)
+
+CommandAppointmentsCalendarAnswerResult = TypedDict("CommandAppointmentsCalendarAnswerResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Create a link for a single booking. Since 0.17.0. An address that books one of your appointment types once, for `days` (1 to 365, 30 by default). A firm booking uses it up, a held one blocks it meanwhile, a cancelled one frees it until its end. `note` is only for you. The address is in this answer only: K-Note stores a hash of it.
+CommandAppointmentsLink = TypedDict("CommandAppointmentsLink", {
+    "action": Required[Literal["appointments.link"]],
+    "typeId": Required[str],
+    "days": int,
+    "note": str,
+}, total=False)
+
+CommandAppointmentsLinkResult = TypedDict("CommandAppointmentsLinkResult", {
+    "id": Required[str],
+    "url": Required[str],
+    "expires": Required[int],
+}, total=False)
+
+# Withdraw a link for a single booking. Since 0.17.0. `linkId` from `links` in `GET /api/scheduling/appointments`. A time held through it is free again; what is booked stays booked.
+CommandAppointmentsLinkDelete = TypedDict("CommandAppointmentsLinkDelete", {
+    "action": Required[Literal["appointments.linkDelete"]],
+    "linkId": Required[str],
+}, total=False)
+
+CommandAppointmentsLinkDeleteResult = TypedDict("CommandAppointmentsLinkDeleteResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Mark a past booking as “did not show up”. Since 0.17.0. A booking of yours that is over, while its visitor's details are kept (30 days); `noShow: false` undoes it. Where the type's `noShowMail` is on, the e-mail goes out at `mailAt`, ten minutes later, and at most once.
+CommandAppointmentsNoShow = TypedDict("CommandAppointmentsNoShow", {
+    "action": Required[Literal["appointments.noShow"]],
+    "bookingId": Required[str],
+    "noShow": Required[bool],
+}, total=False)
+
+CommandAppointmentsNoShowResult = TypedDict("CommandAppointmentsNoShowResult", {
+    "ok": Required[bool],
+    "mailAt": Required[Optional[int]],
+}, total=False)
+
+# Create or change a team booking page. Since 0.17.0. With `workspaceId` and `title` a new page, still off: owners of the workspace only. With `teamId` a page you manage. `slug`, `intro`, `websites` and `enabled` as in `appointments.page`; `people`: visitors see the members' names and pictures (off by default: the page names nobody before a booking). Its types come with `appointments.create` and `teamId`, its settings from `GET /api/scheduling/appointments?team=`.
+CommandAppointmentsTeam = TypedDict("CommandAppointmentsTeam", {
+    "action": Required[Literal["appointments.team"]],
+    "workspaceId": str,
+    "teamId": str,
+    "title": str,
+    "slug": str,
+    "websites": list[str],
+    "intro": str,
+    "enabled": bool,
+    "people": bool,
+}, total=False)
+
+CommandAppointmentsTeamResult = TypedDict("CommandAppointmentsTeamResult", {
+    "id": Required[str],
+    "slug": Required[str],
+    "title": Required[str],
+    "intro": Required[str],
+    "enabled": Required[bool],
+    "people": Required[bool],
+    "url": Required[str],
+}, total=False)
+
+# Delete a team booking page. Since 0.17.0. Owners of the workspace only. Its types and links go with it; what is booked stays with the members it is with.
+CommandAppointmentsTeamDelete = TypedDict("CommandAppointmentsTeamDelete", {
+    "action": Required[Literal["appointments.teamDelete"]],
+    "teamId": Required[str],
+}, total=False)
+
+CommandAppointmentsTeamDeleteResult = TypedDict("CommandAppointmentsTeamDeleteResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Ask a member to join a team booking page. Since 0.17.0. `hosts: true` asks a full member of the workspace; they can be booked once they agree themselves (`appointments.teamAnswer`; adding yourself is a yes). `hosts: false` takes them off the page and its types, upcoming bookings stay with them. `manages`: may change the page – owners only. Nobody sees through the page when somebody else is busy.
+CommandAppointmentsTeamMember = TypedDict("CommandAppointmentsTeamMember", {
+    "action": Required[Literal["appointments.teamMember"]],
+    "teamId": Required[str],
+    "userId": Required[str],
+    "hosts": bool,
+    "manages": bool,
+}, total=False)
+
+CommandAppointmentsTeamMemberResult = TypedDict("CommandAppointmentsTeamMemberResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Agree to be on a team booking page, or leave it. Since 0.17.0. Only for yourself. `agree: false` also leaves a page you had agreed to; your upcoming bookings stay with you until they are handed over.
+CommandAppointmentsTeamAnswer = TypedDict("CommandAppointmentsTeamAnswer", {
+    "action": Required[Literal["appointments.teamAnswer"]],
+    "teamId": Required[str],
+    "agree": Required[bool],
+}, total=False)
+
+CommandAppointmentsTeamAnswerResult = TypedDict("CommandAppointmentsTeamAnswerResult", {
+    "ok": Required[bool],
+}, total=False)
+
+# Hand a team's booking to another member. Since 0.17.0. For the members a booking is with and for who manages its page. `from`: whose place is taken (yourself, else its first host), `to`: who takes it, null for whoever is free and next in turn. Only to somebody who agreed to the page and is free at that time; 400 or 409 with the same sentence whatever the reason. The visitor's calendar event changes, there is no second one.
+CommandAppointmentsHost = TypedDict("CommandAppointmentsHost", {
+    "action": Required[Literal["appointments.host"]],
+    "bookingId": Required[str],
+    "from": str,
+    "to": Optional[str],
+}, total=False)
+
+CommandAppointmentsHostResult = TypedDict("CommandAppointmentsHostResult", {
+    "ok": Required[bool],
+    "host": Required[dict[str, Any]],
+}, total=False)
+
+# Cancel a booking. Since 0.17.0. An upcoming booking of yours, or of a team page as far as you may cancel its meeting (`bookingId` from `GET /api/scheduling/bookings`). The visitor gets an e-mail at once. 409 when it is over or already cancelled.
+CommandAppointmentsCancel = TypedDict("CommandAppointmentsCancel", {
+    "action": Required[Literal["appointments.cancel"]],
+    "bookingId": Required[str],
+}, total=False)
+
+CommandAppointmentsCancelResult = TypedDict("CommandAppointmentsCancelResult", {
+    "ok": Required[bool],
+}, total=False)
+
 # Set your chat status. An emoji and a short text (up to 100 characters) the full members of your workspaces see next to your name, with an optional end (`expiresAt`, epoch milliseconds, up to a year ahead). Both empty or null clears it.
 CommandChatStatus = TypedDict("CommandChatStatus", {
     "action": Required[Literal["chat.status"]],
@@ -4106,7 +4463,7 @@ CommandChatWebhookRevokeResult = TypedDict("CommandChatWebhookRevokeResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileSidebarLayout", "CommandProfileSidebarLayoutState", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileSidebarLayout", "CommandProfileSidebarLayoutState", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandFileMove", "CommandFileMoveCheck", "CommandFolderSameNames", "CommandFolderCheckTree", "CommandFolderCreateTree", "CommandFileCopy", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandAppointmentsPage", "CommandAppointmentsCreate", "CommandAppointmentsUpdate", "CommandAppointmentsDelete", "CommandAppointmentsCalendars", "CommandAppointmentsCalendarAnswer", "CommandAppointmentsLink", "CommandAppointmentsLinkDelete", "CommandAppointmentsNoShow", "CommandAppointmentsTeam", "CommandAppointmentsTeamDelete", "CommandAppointmentsTeamMember", "CommandAppointmentsTeamAnswer", "CommandAppointmentsHost", "CommandAppointmentsCancel", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -4195,6 +4552,17 @@ SchedulingFreeBusyQuery = TypedDict("SchedulingFreeBusyQuery", {
 
 SchedulingStatusQuery = TypedDict("SchedulingStatusQuery", {
     "user": Required[str],  # User ID
+}, total=False)
+
+AppointmentsQuery = TypedDict("AppointmentsQuery", {
+    "workspace": str,  # Workspace ID
+    "team": str,  # A team page's id (#1656), in place of `workspace`.
+}, total=False)
+
+BookingsQuery = TypedDict("BookingsQuery", {
+    "workspace": Required[str],  # Workspace ID
+    "from": int,  # Epoch milliseconds (default: now).
+    "to": int,  # Epoch milliseconds, at most 400 days after `from` (default: 14 days after it).
 }, total=False)
 
 ChatSearchQuery = TypedDict("ChatSearchQuery", {
@@ -4412,6 +4780,21 @@ WorkspaceSettingsQuery = TypedDict("WorkspaceSettingsQuery", {
 GetPageQuery = TypedDict("GetPageQuery", {
     "rows": Literal["slim", "window"],  # Databases, since 0.14.1: `slim` sends the records without what each one repeats or leaves empty – no `page_id`; `content`, `icon`, `cover`, `recurrence`, `repeat` only when not empty; `number` only when set; `access` only when not `inherit`; `role` only when it differs from your role on the page; `preview` only with content; `updated_at`/`updated_by` only when they differ from `created_at`/`created_by` – and adds `rowsCursor`. `window` does the same, but for a database above the threshold sends no records (`rowsPaged`). Without it, the records keep the full shape.
     "rowsSince": str,  # With `rows`: a `rowsCursor` of an earlier answer. The answer then carries `rowsDelta` instead of `rows` – or all records with a new cursor when the cursor is too old, unknown or what you may see changed.
+}, total=False)
+
+FolderQuery = TypedDict("FolderQuery", {
+    "sort": Literal["name", "date", "size", "kind", "person"],  # Order of the files
+    "dir": Literal["asc", "desc"],  # Direction
+    "kind": Literal["all", "image", "video", "audio", "pdf", "model", "other"],  # Only this kind
+    "person": str,  # Only files uploaded by this person (user ID)
+    "q": str,  # Name contains
+    "offset": int,  # Paging offset
+    "limit": int,  # Files per call
+}, total=False)
+
+FolderZipQuery = TypedDict("FolderZipQuery", {
+    "ids": str,  # Only these files and subfolders of the folder: up to 500 IDs separated by commas (the first 13 characters of each are enough)
+    "info": Literal["1"],  # 1: only what the download would hold, as JSON (`name`, `files`, `folders`, `bytes`, `otherPages` and `lockedFolders` left out)
 }, total=False)
 
 StudyQueueQuery = TypedDict("StudyQueueQuery", {
@@ -4668,15 +5051,29 @@ E2eeLogQuery = TypedDict("E2eeLogQuery", {
     "after": int,  # Last sequence number already known
 }, total=False)
 
+GetFileQuery = TypedDict("GetFileQuery", {
+    "fileVersion": str,  # An earlier version of the file (`id` of GET /api/files/{fileId}/versions) instead of the current one; only for those who may see the versions
+}, total=False)
+
 FileNamesQuery = TypedDict("FileNamesQuery", {
     "ids": Required[str],  # Comma-separated file IDs
 }, total=False)
 
+HtmlPreviewQuery = TypedDict("HtmlPreviewQuery", {
+    "fileVersion": str,  # An earlier version of the file (`id` of GET /api/files/{fileId}/versions) instead of the current one; only for those who may see the versions
+}, total=False)
+
 SheetPreviewQuery = TypedDict("SheetPreviewQuery", {
+    "fileVersion": str,  # An earlier version of the file (`id` of GET /api/files/{fileId}/versions) instead of the current one; only for those who may see the versions
     "sheet": int,  # Sheet number, from 0 (default 0)
 }, total=False)
 
+OfficePreviewQuery = TypedDict("OfficePreviewQuery", {
+    "fileVersion": str,  # An earlier version of the file (`id` of GET /api/files/{fileId}/versions) instead of the current one; only for those who may see the versions
+}, total=False)
+
 OfficePreviewImageQuery = TypedDict("OfficePreviewImageQuery", {
+    "fileVersion": str,  # An earlier version of the file (`id` of GET /api/files/{fileId}/versions) instead of the current one; only for those who may see the versions
     "name": Required[str],  # The picture's part name from the preview
 }, total=False)
 
@@ -4686,10 +5083,11 @@ UploadFileForm = TypedDict("UploadFileForm", {
     "spaceId": str,
     "parentId": str,
     "file": Required[FormFile],
-    "purpose": Literal["cover", "e2ee", "comment", "page", "record"],
+    "purpose": Literal["cover", "e2ee", "comment", "page", "record", "version"],
     "fileField": str,
     "createFileField": Literal["1"],
     "fileId": str,
+    "expectedVersion": int,
 }, total=False)
 
 ImageLibrarySearchQuery = TypedDict("ImageLibrarySearchQuery", {
@@ -5196,6 +5594,14 @@ class FlowplanClient:
         """Whether someone is in a meeting — `status: "meeting"` while a meeting runs that the member organises or accepted, with `until` – never which meeting. Only about people you share a workspace with as a full member. Answered with `Cache-Control: no-store`. (GET /api/scheduling/status)"""
         return self._json("GET", "/api/scheduling/status", query=dict(query) if query else None, headers=headers)
 
+    def appointments(self, query: Optional["AppointmentsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Your booking page — Since 0.17.0. Your own booking page in this workspace: `page` (`slug`, `title`, `intro`, `enabled`, `websites`: who may show it in a frame), `base` (what its address starts with), your appointment `types` with their `config`, the `upcoming` bookings (with who booked), the bookable `rooms`, the databases visitors can be entered in (`targets`), and whether the instance can send e-mail (`mail`) and offer calls with a guest link (`calls`); `calendars`: your connected accounts and the calendars chosen for booking, and per booking the `question` when its event was deleted or moved in your calendar; `links`: your links for a single booking and their state, without their address; `past`: bookings that are over, while who booked is kept; `numbers`: bookings, cancellations, moves and no-shows per type and month of the last twelve months; `teams`: the team booking pages you are on, were asked to join or manage, and `owner`, whether you may make new ones. With `team` the settings of a team page you manage instead: its `types` with `hosts`, `members` (asked, agreed, managing – never when somebody is busy), `upcoming` bookings with their hosts, `links` and `numbers`. Full members only; 403 while the building block is off. Answered with `Cache-Control: no-store`. (GET /api/scheduling/appointments)"""
+        return self._json("GET", "/api/scheduling/appointments", query=dict(query) if query else None, headers=headers)
+
+    def bookings(self, query: "BookingsQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Bookings of a time span — Since 0.17.0. Appointments visitors booked with you, and those of the team pages you manage, soonest first (at most 500): `bookingId`, `type`, `typeId`, `state` (`confirmed` or `cancelled`), `start` and `end` (ISO 8601), `meetingId`, `team`, `hosts` and `visitor` with `name`, `email`, `timeZone`, `phone`, `answers` (question to answer) and `reason`. Of a team page's bookings you are not part of, the visitor's name only. Visitors' details are deleted 30 days after the appointment; the booking is not listed then. Full members only; 403 while the building block is off. Answered with `Cache-Control: no-store`. (GET /api/scheduling/bookings)"""
+        return self._json("GET", "/api/scheduling/bookings", query=dict(query) if query else None, headers=headers)
+
     def chat_search(self, query: "ChatSearchQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Search chat messages — Messages containing all words of `q`, newest first, in the conversations you may read – never of end-to-end encrypted spaces. Answered with `Cache-Control: no-store`. (GET /api/chat/search)"""
         return self._json("GET", "/api/chat/search", query=dict(query) if query else None, headers=headers)
@@ -5407,6 +5813,14 @@ class FlowplanClient:
     def get_page(self, page_id: str, query: Optional["GetPageQuery"] = None, headers: Optional[dict[str, str]] = None) -> "PageData":
         """A page with its content — Documents with their HTML, databases with properties, views and the records you may see (`rows`, with `preview` instead of the full document), whiteboards with their elements. The header `X-Flowplan-Visit: 1` records a visit (read receipts, and your own quick-search history; not for API tokens). (GET /api/pages/{pageId})"""
         return self._json("GET", "/api/pages/" + _p(page_id), query=dict(query) if query else None, headers=headers)
+
+    def folder(self, page_id: str, query: Optional["FolderQuery"] = None, headers: Optional[dict[str, str]] = None) -> "FolderListing":
+        """Files of a folder — A page of the kind `folder`: its files, sorted and paged, and with the first window the pages directly below it that you may read (folders first). Upload with POST /api/upload and `pageId`; move, copy, rename and delete with the commands `file.move`, `file.copy`, `file.rename` and `file.delete`. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/folder)"""
+        return self._json("GET", "/api/pages/" + _p(page_id) + "/folder", query=dict(query) if query else None, headers=headers)
+
+    def folder_zip(self, page_id: str, query: Optional["FolderZipQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
+        """Download a folder as a ZIP — A page of the kind `folder` with its subfolders, or with `ids` a selection of its files and subfolders, as one ZIP: only what you may read, only the current version of each file. Written while it is sent, so the length is not known beforehand. Other pages below the folder are left out. A file that is deleted or moved during the download is left out and named in a text file at the end. At most 20,000 files and 50 GB (413), two downloads at a time per person (429). Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/zip)"""
+        return self._bytes("GET", "/api/pages/" + _p(page_id) + "/zip", query=dict(query) if query else None, headers=headers)
 
     def database_file_fields(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Where files dropped on a database go — The database's Files properties you may change (`fileFields`: `id`, `name`) and whether you may add one (`canAddFileField`: the right to change its properties, fewer than 80 properties). Used before POST /api/upload with `purpose=record` and by `page.toRecord` for a file page. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/file-fields)"""
@@ -5664,21 +6078,33 @@ class FlowplanClient:
         """Encrypted updates of a document — The encrypted snapshot (when `after` is before it) and every encrypted update after `after`. (GET /api/e2ee/pages/{pageId}/log)"""
         return self._json("GET", "/api/e2ee/pages/" + _p(page_id) + "/log", query=dict(query) if query else None, headers=headers)
 
-    def get_file(self, file_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
-        """Download a file — Needs read access to the page the file belongs to. Supports `Range` requests. (GET /api/files/{fileId})"""
-        return self._bytes("GET", "/api/files/" + _p(file_id), headers=headers)
+    def get_file(self, file_id: str, query: Optional["GetFileQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
+        """Download a file — Needs read access to the page the file belongs to. Supports `Range` requests. The address always gives the current version; it is answered with a tag (`ETag`), so a copy is asked for again after a change. (GET /api/files/{fileId})"""
+        return self._bytes("GET", "/api/files/" + _p(file_id), query=dict(query) if query else None, headers=headers)
 
     def file_names(self, query: "FileNamesQuery", headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Current and earlier names of renamed files — For documents: a block that names an uploaded file with one of its earlier names (a file card's title, an image's alternative text, a link's text) shows its current `name` instead; any other label is the block's own. Only renamed files the caller may read (the same access as the download) are listed; others, files in the trash and files of end-to-end encrypted spaces are left out. At most 200 IDs. Answered with `Cache-Control: no-store`. (GET /api/file-names)"""
+        """Current and earlier names of renamed files — For documents: a block that names an uploaded file with one of its earlier names (a file card's title, an image's alternative text, a link's text) shows its current `name` instead; any other label is the block's own. `content` is there once the file has another content than its first one (a new version) and changes with it, for loading the file again. Only renamed files and files with a new version the caller may read (the same access as the download) are listed; others, files in the trash and files of end-to-end encrypted spaces are left out. At most 200 IDs. Answered with `Cache-Control: no-store`. (GET /api/file-names)"""
         return self._json("GET", "/api/file-names", query=dict(query) if query else None, headers=headers)
 
     def file_name(self, file_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Stored name of a file and whether it may be renamed — The same access as the download. `name` is the stored name (with its extension), `canRename` whether the caller may rename it with the command `file.rename`; otherwise `blocked` says why: `read-only` (no edit rights on the file's page, or the file is only seen through another page), `locked`, `encrypted` (end-to-end encrypted space) or `chat` (a file of a chat message). (GET /api/files/{fileId}/name)"""
+        """Stored name of a file and what the caller may do with it — The same access as the download. `name` is the stored name (with its extension), `canRename` whether the caller may rename it with the command `file.rename`; otherwise `blocked` says why: `read-only` (no edit rights on the file's page, or the file is only seen through another page), `locked`, `encrypted` (end-to-end encrypted space) or `chat` (a file of a chat message). `canVersion`: whether a new version may be uploaded; for those who may change the file also its current `version` and whether it has handwriting or highlights (`annotated`), which a new version starts without. (GET /api/files/{fileId}/name)"""
         return self._json("GET", "/api/files/" + _p(file_id) + "/name", headers=headers)
 
-    def html_preview(self, file_id: str, headers: Optional[dict[str, str]] = None) -> bytes:
+    def file_versions(self, file_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Versions of a file — The current version (`id` null) and the earlier ones, newest first: who uploaded each, when, its size, and whether it has annotations. Download an earlier one with GET /api/files/{fileId}?fileVersion=<id>. For those who may change the file, also while its page is locked; readers and share links only ever get the current version. A new version is uploaded with POST /api/upload and `purpose=version`. `limits`: how many earlier versions are kept (`max`, 0: none) and for how many days (`days`, 0: no limit). `linkedPages`: other pages that show the same file. `canChange`: whether a new version, restoring and deleting are possible now. (GET /api/files/{fileId}/versions)"""
+        return self._json("GET", "/api/files/" + _p(file_id) + "/versions", headers=headers)
+
+    def delete_file_version(self, file_id: str, version_id: str, headers: Optional[dict[str, str]] = None) -> "Ok":
+        """Delete an earlier version of a file — For good, with its annotations; frees its storage. The current version cannot be deleted. The same right as changing the file. (DELETE /api/files/{fileId}/versions/{versionId})"""
+        return self._json("DELETE", "/api/files/" + _p(file_id) + "/versions/" + _p(version_id), headers=headers)
+
+    def restore_file_version(self, file_id: str, version_id: str, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Restore an earlier version of a file — Its content becomes a new version, with the annotations it had; the version current until now joins the list, so nothing is lost. Counts towards the storage. `expectedVersion` refuses (409) when the file has another version by now. (POST /api/files/{fileId}/versions/{versionId}/restore)"""
+        return self._json("POST", "/api/files/" + _p(file_id) + "/versions/" + _p(version_id) + "/restore", json_body=body, headers=headers)
+
+    def html_preview(self, file_id: str, query: Optional["HtmlPreviewQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
         """Sandboxed preview of an HTML file — The same access as the download. Only files named `.html` or `.htm`, up to 5 MB (larger: 413, other files: 415). The bytes unchanged as `text/html` (character set from a byte order mark or `<meta charset>`, else UTF-8) with a policy that sandboxes the page and loads nothing: no scripts, forms or external resources, pictures and fonts only as `data:`. (GET /api/files/{fileId}/html)"""
-        return self._bytes("GET", "/api/files/" + _p(file_id) + "/html", headers=headers)
+        return self._bytes("GET", "/api/files/" + _p(file_id) + "/html", query=dict(query) if query else None, headers=headers)
 
     def sheet_preview(self, file_id: str, query: Optional["SheetPreviewQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Cells of a spreadsheet file — The same access as the download. Only files named `.csv`, `.xlsx` or `.numbers` (Apple Numbers), up to 20 MB (larger: 413; `.xls` and other files: 415; an unreadable file: 422). The names of the workbook's visible sheets and, of sheet `sheet` (from 0), the first 5,000 rows and 200 columns as the text the spreadsheet shows: numbers as stored, numbers with a date format as ISO dates, booleans as TRUE/FALSE, formulas as their saved value (in a Numbers file each table is a sheet of its own, dates are ISO dates); `truncated` says more was left out. A CSV's delimiter is guessed; its encoding is UTF-8 (with or without byte order mark), UTF-16 with one, else Windows-1252. (GET /api/files/{fileId}/sheet)"""
@@ -5688,16 +6114,16 @@ class FlowplanClient:
         """A sheet of a spreadsheet file as a new database — In the browser (API tokens are refused). The sheet `sheet` (from 0) of a `.csv`, `.xlsx` or `.numbers` file, read like the preview (the first 5,000 rows and 200 columns), becomes a database beside the page the file is in (a journal day's file: at the top of its space), with the rights of creating a page there. With `parentId` ("Convert to table" on the file's card) it becomes a sub-page of that document instead (a journal day's: at the top of its space), with the rights of changing the document and of creating a page in its space; the browser then embeds it in the document. The first row names the properties unless `header` is false; the first column is the title, the others are typed by their values (number, date, checkbox, URL, else text). The file stays unchanged. (POST /api/files/{fileId}/sheet)"""
         return self._json("POST", "/api/files/" + _p(file_id) + "/sheet", json_body=body, headers=headers)
 
-    def office_preview(self, file_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+    def office_preview(self, file_id: str, query: Optional["OfficePreviewQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Content of a presentation or text document — The same access as the download. Only files named `.pptx`, `.odp`, `.docx`, `.odt` or `.pages` (Apple Pages), up to 20 MB (larger: 413; `.ppt`, `.doc`, a password-protected or iWork '09 Pages file and other files: 415; an unreadable file: 422). Not the layout: a presentation's visible slides in their order, each with its title, its paragraphs with list levels, tables (cell text), pictures and speaker notes; a text document's headings, paragraphs, bulleted and numbered list items with their levels, tables and pictures, in order (of a Pages file only the body text's paragraphs, headings – from the paragraph styles' names –, list items and the pictures placed in the text: no tables, text boxes beside the body, headers, footers or footnotes; a document laid out by pages shows its text boxes; when the text cannot be read, the thumbnail Pages saved). At most 500 slides, 10,000 blocks, 500,000 characters and 500 pictures, tables up to 500 rows × 50 columns; `truncated` says more was left out. Pictures are listed only as PNG, JPEG, GIF or WebP. (GET /api/files/{fileId}/office)"""
-        return self._json("GET", "/api/files/" + _p(file_id) + "/office", headers=headers)
+        return self._json("GET", "/api/files/" + _p(file_id) + "/office", query=dict(query) if query else None, headers=headers)
 
     def office_preview_image(self, file_id: str, query: "OfficePreviewImageQuery", headers: Optional[dict[str, str]] = None) -> bytes:
         """A picture of a presentation or text document — The same access as the download. Only a picture that `GET /api/files/{fileId}/office` lists (others: 404), with its type taken from its bytes: PNG, JPEG, GIF or WebP (anything else: 415), at most 20 MB. (GET /api/files/{fileId}/office/image)"""
         return self._bytes("GET", "/api/files/" + _p(file_id) + "/office/image", query=dict(query) if query else None, headers=headers)
 
     def upload_file(self, form: "UploadFileForm", headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> "FileInfo":
-        """Upload a file to a page — The size limit is the person's upload limit (set by the administration, at most 10 GB). The body is streamed to disk, so large files need no memory on the server; send `pageId` before `file` to get a refusal (no access, encrypted page) before the file is sent. Photos lose their location data. `purpose=cover` requires an image. Pages of encrypted spaces take only client-encrypted files with `purpose=e2ee`. `purpose=comment` uploads an attachment for a comment (`comment.create`, `thread.*`): read access to the page is enough (and to the record with `rowId`), also for locked pages; not in encrypted spaces. `purpose=record` makes a new record of the database `pageId` for the file (files dropped on a database view): titled with the file name (without its extension), the file in a Files property (`fileField`; without it the only Files property you may change; with `createFileField=1` and none there, a new one, which needs the right to change the database's properties, and the next upload with `createFileField=1` takes the same one), and the database's default record template; it needs the right to create records there, and the answer adds `record` (`pageId`, `rowId`, `fileField`). GET /api/pages/{pageId}/file-fields tells the Files properties beforehand. `purpose=page` makes a new page for the file instead (no `pageId`): a document titled with the file name (without its extension) that holds the file's block, at the top level of the space `spaceId` or below the page `parentId`; the answer adds `page` (`id`, `title`, `spaceId`, `parentId`). It needs the right to create pages there; not in encrypted spaces. Send `purpose` and `spaceId` before `file`. (POST /api/upload)"""
+        """Upload a file to a page — The size limit is the person's upload limit (set by the administration, at most 10 GB). The body is streamed to disk, so large files need no memory on the server; send `pageId` before `file` to get a refusal (no access, encrypted page) before the file is sent. Photos lose their location data. On a page of the kind `folder` (without `purpose`) the file becomes an entry of the folder: a taken name gets a number, and the answer adds `folder` (`id`, `title`). `purpose=cover` requires an image. Pages of encrypted spaces take only client-encrypted files with `purpose=e2ee`. `purpose=comment` uploads an attachment for a comment (`comment.create`, `thread.*`): read access to the page is enough (and to the record with `rowId`), also for locked pages; not in encrypted spaces. `purpose=record` makes a new record of the database `pageId` for the file (files dropped on a database view): titled with the file name (without its extension), the file in a Files property (`fileField`; without it the only Files property you may change; with `createFileField=1` and none there, a new one, which needs the right to change the database's properties, and the next upload with `createFileField=1` takes the same one), and the database's default record template; it needs the right to create records there, and the answer adds `record` (`pageId`, `rowId`, `fileField`). GET /api/pages/{pageId}/file-fields tells the Files properties beforehand. `purpose=page` makes a new page for the file instead (no `pageId`): a document titled with the file name (without its extension) that holds the file's block, at the top level of the space `spaceId` or below the page `parentId`; the answer adds `page` (`id`, `title`, `spaceId`, `parentId`). It needs the right to create pages there; not in encrypted spaces. Send `purpose` and `spaceId` before `file`. `purpose=version` uploads a new version of the file `fileId` (no `pageId`): its address stays, every page shows the new content, and the earlier one joins GET /api/files/{fileId}/versions. The same right as renaming the file; the kind must stay (a PDF for a PDF, any picture for a picture, otherwise 409), its name stays except for the extension. Handwriting and highlights stay with the earlier version. With `expectedVersion` a file that has another version by now is refused (409). The answer adds `version` and, when the content is what the file already has, `unchanged`. Not for files of chat messages, comments, recordings, notebooks and end-to-end encrypted spaces (409). (POST /api/upload)"""
         return self._json("POST", "/api/upload", form=dict(form), headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def image_library_status(self, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -5805,7 +6231,7 @@ class FlowplanClient:
         return self._json("POST", "/api/backup", raw=body, content_type="application/zip", query=dict(query) if query else None, headers=headers)
 
     def start_chunked_upload(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None, idempotency_key: Optional[str] = None) -> dict[str, Any]:
-        """Start an upload in parts — For files too large for one request behind a proxy's body limit (Cloudflare: 100 MB); the web app sends every file above 64 MB this way. `purpose: "upload"` takes in `fields` the form fields of POST /api/upload (`pageId`, `purpose`, `spaceId`, `parentId`, `rowId`, `fileId`) and answers at the end like it; `purpose: "import"` takes `workspaceId`, `spaceId` and `target` (`source` or `zip`) and answers at the end with an `upload` id for POST /api/import/source (`upload=<id>`) or POST /api/import/zip (field `upload` instead of `file`). The limits are checked now, before anything is sent: the person's largest upload (or the import limit), the rights on the target, the workspace's and the person's storage – with the same refusals as the single request. At most three unfinished uploads per person, together at most twice the largest file; unfinished uploads are removed after six hours. `partSize` (bytes, 1 MiB–50 MiB, default 50 MiB) asks for smaller parts. (POST /api/uploads)"""
+        """Start an upload in parts — For files too large for one request behind a proxy's body limit (Cloudflare: 100 MB); the web app sends every file above 64 MB this way. `purpose: "upload"` takes in `fields` the form fields of POST /api/upload (`pageId`, `purpose`, `spaceId`, `parentId`, `rowId`, `fileId`, `expectedVersion`) and answers at the end like it; `purpose: "import"` takes `workspaceId`, `spaceId` and `target` (`source` or `zip`) and answers at the end with an `upload` id for POST /api/import/source (`upload=<id>`) or POST /api/import/zip (field `upload` instead of `file`). The limits are checked now, before anything is sent: the person's largest upload (or the import limit), the rights on the target, the workspace's and the person's storage – with the same refusals as the single request. At most three unfinished uploads per person, together at most twice the largest file; unfinished uploads are removed after six hours. `partSize` (bytes, 1 MiB–50 MiB, default 50 MiB) asks for smaller parts. (POST /api/uploads)"""
         return self._json("POST", "/api/uploads", json_body=body, headers=headers, idempotent=True, idempotency_key=idempotency_key)
 
     def chunked_upload_status(self, upload_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:

@@ -18,4 +18,8 @@ registerSpaceContentSteps({
     const foreign = await moveForeignMeta(pageIds, target);
     await applyMovePlan(user, pageIds, foreign, { default: "auto" }, target);
   },
+  endAppointments: async ({ workspaceId, userId }) => {
+    const { endAppointments } = await import("@/modules/appointments/lifecycle");
+    await endAppointments(userId ? { userId, workspaceId } : { workspaceId });
+  },
 });

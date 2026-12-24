@@ -64,6 +64,47 @@ test("the browser's copy: primed once from the first bootstrap, then follows the
   assert.deepEqual(folds.discoveryFolds(), open);
 });
 
+test("a bootstrap asked for before a save and answered after it is asked for again", async () => {
+  const { afterOwnSaves } = await import("../modules/ui/own-setting-saves");
+  folds.setDiscoveryFoldsFromServer(null);
+  let account = { ...open };
+  let asked = 0;
+  const answers: (() => void)[] = [];
+  const load = () => {
+    asked++;
+    const read = { ...account };
+    return new Promise<typeof open>((resolve) => answers.push(() => resolve(read)));
+  };
+  const refresh = afterOwnSaves(load).then((boot) => folds.setDiscoveryFoldsFromServer(boot));
+  await folds.saveDiscoveryFold(async () => (account = { ...account, related: true }), "related", true);
+  answers[0]();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(asked, 2, "the first answer is from before the save");
+  answers[1]();
+  await refresh;
+  assert.deepEqual(folds.discoveryFolds(), { related: true, backlinks: false });
+  folds.setDiscoveryFoldsFromServer(null);
+});
+
+test("a bootstrap answered while a save is still on its way waits for it and is asked for again (#1651)", async () => {
+  const { afterOwnSaves, ownSettingSave } = await import("../modules/ui/own-setting-saves");
+  let note = "old",
+    asked = 0,
+    finish = () => {};
+  const save = ownSettingSave(new Promise<void>((done) => (finish = () => ((note = "new"), done()))));
+  let answer: string | null = null;
+  const refresh = afterOwnSaves(async () => (asked++, note)).then((text) => (answer = text));
+  await new Promise((done) => setImmediate(done));
+  assert.equal(answer, null, "not the text from before the save");
+  finish();
+  await Promise.all([save, refresh]);
+  assert.equal(answer, "new");
+  assert.equal(asked, 2);
+  // A failed save is passed on and holds nothing up.
+  await assert.rejects(ownSettingSave(Promise.reject(new Error("offline"))), /offline/);
+  assert.equal(await afterOwnSaves(async () => "next"), "next");
+});
+
 test("the command is documented for the API and the SDKs", () => {
   assert.ok(commandActionNames.includes("profile.discoveryFold"));
 });

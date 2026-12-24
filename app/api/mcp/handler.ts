@@ -11,6 +11,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { identityFromApiToken } from "@/modules/auth/api-tokens";
 import { recordOpsEvent } from "@/modules/platform/ops-events";
 import { withRequestLocale } from "@/modules/platform/content-locale";
+import { englishMessage } from "@/modules/i18n/i18n-errors";
 import { dispatchPush } from "@/modules/notifications/push";
 import { mcpChanges, mcpExchange } from "@/modules/mcp/mcp";
 import { MCP_MAX_BODY } from "@/modules/mcp/mcp-files";
@@ -94,7 +95,7 @@ async function handlePOST(req: Request) {
     after(dispatchPush);
     return body ? reply(status, body) : reply(202);
   } catch (e) {
-    if (e instanceof HttpError) return rpcError(e.status, -32000, e.message);
+    if (e instanceof HttpError) return rpcError(e.status, -32000, englishMessage(e.message));
     console.error("MCP request failed", e);
     return rpcError(serverError(e), -32603, `Internal error.${currentRequestId() ? ` Request id: ${currentRequestId()}` : ""}`);
   }

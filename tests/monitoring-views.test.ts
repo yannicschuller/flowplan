@@ -35,10 +35,10 @@ test("every tab view: administrators in the browser only", async () => {
 
 test("each tab gets only its parts, with the field names of the whole answer", async () => {
   const keys = async (view: (typeof MONITORING_VIEWS)[number]) => Object.keys((await monitoringViewFor(admin, view, Date.now(), "1h"))!).sort();
-  assert.deepEqual(await keys("overview"), ["active", "advice", "ai", "alertsConfigured", "at", "collecting", "deliveries", "errorsDay", "events", "health", "kpis", "storage", "system"]);
+  assert.deepEqual(await keys("overview"), ["active", "advice", "ai", "alertsConfigured", "at", "collecting", "deliveries", "errorsDay", "events", "health", "kpis", "storage", "system", "warnings"]);
   assert.deepEqual(await keys("usage"), ["active", "ai", "aiEnabled", "at", "collecting", "kpis", "requests", "signins", "storage"]);
   assert.deepEqual(await keys("security"), ["at", "collecting", "errorsDay", "events", "refused"]);
-  assert.deepEqual(await keys("operations"), ["at", "collecting", "deliveries", "keep", "queues", "server", "system"]);
+  assert.deepEqual(await keys("operations"), ["at", "collecting", "deliveries", "keep", "queues", "server", "system", "warnings"]);
 
   // The overview stays light: 24 hours of people for the key figure, the
   // newest six events, no request chart, server or refusals.

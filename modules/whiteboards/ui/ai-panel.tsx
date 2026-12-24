@@ -42,6 +42,7 @@ import { showToast, showUndo } from "@/modules/ui/ui/toast";
 import { Modal, PageIcon, api, reportError } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import type { BoardAiControl } from "./board-ai-control";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 
 // Loaded when opened.
 const BoardPictureDialog = dynamic(() => import("./ai-picture"), { ssr: false });
@@ -765,7 +766,7 @@ function RecordsForm({
           shown.map((x) => (
             <label key={x.id} className="transfer-target" data-active={target === x.id}>
               <input type="radio" name="wb-records-target" checked={target === x.id} disabled={busy} onChange={() => chooseTarget(x.id)} />
-              <PageIcon name={x.icon} size={16} />
+              <PageIcon name={shownPageIcon(x.icon, "database")} size={16} />
               <span>{x.title || t("Ohne Titel", "Untitled")}</span>
             </label>
           ))

@@ -7,6 +7,7 @@
 // Until a file is renamed there is nothing to do: only files with earlier
 // names (files.former_names) are looked at, so a document whose files were
 // never renamed comes back unchanged without being parsed.
+import { createHash } from "node:crypto";
 import { Node as PMNode } from "@tiptap/pm/model";
 import { all, one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
@@ -82,24 +83,28 @@ export function searchReadable(indexedPageId: string) {
 // files among `ids` that this person may read, for the editor
 // (modules/files/ui/file-live-names.ts). Files never renamed, files they may not
 // read, files in the trash and files of encrypted spaces (renaming is
-// refused there) are left out: their blocks show what is stored.
+// refused there) are left out: their blocks show what is stored. A file
+// with another content than its first (a new version, #1659) is listed too,
+// with `content`: a mark that changes with it, so an open page can load it
+// again (nothing about the versions themselves).
 export const FILE_NAMES_MAX = 200;
 export async function fileNamesFor(user: Identity, ids: string[]) {
   const wanted = [...new Set(ids.map((x) => x.toLowerCase()))].slice(0, FILE_NAMES_MAX);
   const renamed = wanted.length
-    ? await all<{ id: string; former_names: string }>(
-        `SELECT id,former_names FROM files WHERE id IN (${wanted.map(() => "?").join(",")}) AND former_names IS NOT NULL AND deleted_at IS NULL`,
+    ? await all<{ id: string; former_names: string | null; content_key: string | null }>(
+        `SELECT id,former_names,content_key FROM files WHERE id IN (${wanted.map(() => "?").join(",")}) AND (former_names IS NOT NULL OR content_key IS NOT NULL) AND deleted_at IS NULL`,
         ...wanted,
       )
     : [];
-  const files: { id: string; name: string; former: string[] }[] = [];
+  const files: { id: string; name: string; former: string[]; content?: string }[] = [];
   for (const row of renamed) {
     try {
       const file = await readableFile(user, row.id);
       if (!file.name) continue;
       if (file.page_id && (await isEncryptedPage(await one<{ space_id: string }>("SELECT space_id FROM pages WHERE id=?", file.page_id)))) continue;
       const former = formerNames(row.former_names);
-      if (former.length) files.push({ id: file.id, name: file.name, former });
+      const content = row.content_key ? createHash("sha256").update(row.content_key).digest("hex").slice(0, 12) : null;
+      if (former.length || content) files.push({ id: file.id, name: file.name, former, ...(!!content && { content }) });
     } catch (error) {
       if (!(error instanceof HttpError)) throw error;
     }

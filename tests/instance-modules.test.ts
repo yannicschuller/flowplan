@@ -103,7 +103,7 @@ test("stored strictly, read leniently, audited per change, admins only", async (
 test("the person's switches and the instance's: effective = on for the instance and not hidden by the person", async () => {
   // Calls (#952) are off until a workspace switches them on: on here, so
   // only the person's and the instance's switches count.
-  await act({ action: "workspace.modules", workspaceId: wid, turnOn: ["calls", "scheduling", "guestlinks"] });
+  await act({ action: "workspace.modules", workspaceId: wid, turnOn: ["calls", "scheduling", "guestlinks", "appointments"] });
   await act({ action: "profile.modules", hidden: ["journal"] });
   assert.deepEqual((await bootstrap(anna, wid)).modules, { hidden: ["journal"], own: true, standard: [] });
   await saveInstanceSettings({ modulesOff: ["workflows"] });
@@ -129,8 +129,8 @@ test("the person's switches and the instance's: effective = on for the instance 
 });
 
 test("nothing new of a switched-off kind; their commands answer 403 with a clear message", async () => {
-  await saveInstanceSettings({ modulesOff: ["whiteboards", "notebooks", "journal", "dashboards", "workflows", "flashcards", "forms", "meetings"] });
-  for (const kind of ["whiteboard", "notebook", "journal", "dashboard", "workflow"]) {
+  await saveInstanceSettings({ modulesOff: ["whiteboards", "notebooks", "journal", "dashboards", "workflows", "folders", "flashcards", "forms", "meetings"] });
+  for (const kind of ["whiteboard", "notebook", "journal", "dashboard", "workflow", "folder"]) {
     assert.equal(await status(() => act({ action: "page.create", workspaceId: wid, spaceId: space, kind, title: kind })), 403, kind);
   }
   assert.equal(await message(() => act({ action: "page.create", workspaceId: wid, spaceId: space, kind: "whiteboard" })), "Whiteboards sind auf dieser Instanz ausgeschaltet.");

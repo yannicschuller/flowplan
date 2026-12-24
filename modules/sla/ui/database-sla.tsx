@@ -86,6 +86,7 @@ export function DatabaseSla({
   });
   const [holiday, setHoliday] = useState("");
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
   const selects = fields.filter((f) => f.type === "select" && f.options?.length);
   const status = slaStatusField(fields, { ...settings, sla: { ...draft, enabled: true } });
   const byField = fields.find((f) => f.id === draft.field && f.type === "select");
@@ -97,6 +98,17 @@ export function DatabaseSla({
       className="workflow-settings sla-settings display-grid gap-fixed-14"
       onSubmit={async (e) => {
         e.preventDefault();
+        // What the server would refuse with "Ungültige Eingabe." only (modules/shared/sla-schema.ts, #1640).
+        const wrong =
+          !stored && !on
+            ? ""
+            : !draft.hours.days.length
+              ? t("Bitte mindestens einen Arbeitstag auswählen.", "Please choose at least one working day.")
+              : draft.hours.from >= draft.hours.to
+                ? t("Die Arbeitszeit endet vor ihrem Beginn.", "The working hours end before they begin.")
+                : "";
+        setProblem(wrong);
+        if (wrong) return;
         setBusy(true);
         try {
           await save({ sla: stored || on ? { ...draft, enabled: on } : null });
@@ -137,7 +149,7 @@ export function DatabaseSla({
             <input type="time" value={draft.hours.from} onChange={(e) => e.target.value && set({ hours: { ...draft.hours, from: e.target.value } })} />
           </label>
           <label>
-            {t("Bis", "To")}
+            {t("Bis", "To||range")}
             <input type="time" value={draft.hours.to === "24:00" ? "23:59" : draft.hours.to} onChange={(e) => e.target.value && set({ hours: { ...draft.hours, to: e.target.value } })} />
           </label>
           <label>
@@ -152,6 +164,11 @@ export function DatabaseSla({
             </Select>
           </label>
         </div>
+        {problem && (
+          <p className="error" role="alert">
+            {problem}
+          </p>
+        )}
         <div className="sla-holidays">
           <span className="sla-caption">{t("Feiertage (ohne Arbeitszeit)", "Holidays (no working time)")}</span>
           <ul className="sla-holiday-list">

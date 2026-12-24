@@ -11,7 +11,7 @@
 // dialog (app/move-target-picker.css).
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
-import { CalendarCheck, Check, ClockCounterClockwise, FileText, FolderSimple, MagnifyingGlass, Rows, Table } from "@phosphor-icons/react";
+import { CalendarCheck, Check, ClockCounterClockwise, FileText, Folder, FolderSimple, MagnifyingGlass, Rows, Table } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { markMatches, queryWords, readRecent, recentTargets, searchMoveTargets, type MoveTarget } from "@/modules/database-model/move-targets";
 
@@ -26,7 +26,7 @@ export function searchHoldsEscape(event: KeyboardEvent | globalThis.KeyboardEven
   if (target instanceof HTMLInputElement && target.closest(".move-target-picker") && target.value) event.preventDefault();
 }
 
-const ICONS = { space: FolderSimple, page: FileText, database: Table, record: Rows, journal: CalendarCheck } as const;
+const ICONS = { space: FolderSimple, page: FileText, database: Table, record: Rows, journal: CalendarCheck, folder: Folder } as const;
 const LEVELS = 12;
 
 type Row = { option: MoveTarget; section: "recent" | "tree" | "results" };

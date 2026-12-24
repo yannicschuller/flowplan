@@ -17,10 +17,11 @@ import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { scheduleFields } from "@/modules/database-model/database-timeline";
 import { openSecret } from "@/modules/platform/secret-box";
 import { canonicalUrl } from "./caldav-client";
-import type { CalendarSyncProvider } from "./calendar-sync-view";
+import type { CalendarSyncProvider, oauthProviders } from "./calendar-sync-view";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Field, Identity, View } from "@/modules/shared/types";
 
+type OAuthProvider = (typeof oauthProviders)[number];
 export type ConnectionRow = {
   id: string;
   user_id: string;
@@ -31,7 +32,50 @@ export type ConnectionRow = {
   access_expires: number;
   last_error: string | null;
   created_at: number;
+  scope?: string | null;
+  // Not stored: somebody waits – no retries, each request at most this many ms.
+  quick?: number;
 };
+
+// What a connection is for, and the least the provider must allow for it:
+// syncing a database view, asking when a calendar is busy (booking pages,
+// #1666) and entering bookings into one. A connection starts with what it is
+// for and asks for more when it is used for more.
+//   Google     busy: the list of calendars and their free/busy times, no
+//              event is readable. enter: events, on the person's own
+//              calendars only.
+//   Microsoft  busy: Calendars.ReadBasic (no body, no attachments); it has
+//              nothing less for more than the main calendar. enter:
+//              Calendars.ReadWrite is the only permission that writes.
+export type CalendarUse = "sync" | "busy" | "enter";
+const G = "https://www.googleapis.com/auth/";
+const M = "https://graph.microsoft.com/";
+export const GRANTS: Record<OAuthProvider, Record<CalendarUse, string[]>> = {
+  google: {
+    sync: [`${G}calendar`],
+    busy: [`${G}calendar.calendarlist.readonly`, `${G}calendar.events.freebusy`],
+    enter: [`${G}calendar.calendarlist.readonly`, `${G}calendar.events.freebusy`, `${G}calendar.events.owned`],
+  },
+  microsoft: { sync: [`${M}Calendars.ReadWrite`], busy: [`${M}Calendars.ReadBasic`], enter: [`${M}Calendars.ReadWrite`] },
+};
+// calendar_connections.scope: NULL for connections from before #1666, which
+// were all made for syncing.
+export const scopesOf = (conn: Pick<ConnectionRow, "provider" | "scope">) =>
+  conn.provider === "caldav" ? [] : conn.scope == null ? GRANTS[conn.provider].sync : conn.scope.split(" ").filter(Boolean);
+export function allows(conn: Pick<ConnectionRow, "provider" | "scope">, use: CalendarUse) {
+  if (conn.provider === "caldav") return true;
+  const have = scopesOf(conn);
+  // The right to sync includes the others.
+  return [GRANTS[conn.provider].sync, GRANTS[conn.provider][use]].some((wanted) => wanted.every((s) => have.includes(s)));
+}
+// The calendar permissions in a token answer, spelled in full ("Calendars.Read" → Graph's address).
+export const grantedIn = (provider: OAuthProvider, scope: string) =>
+  scope
+    .split(/\s+/)
+    .map((s) => (provider === "microsoft" && /^Calendars\./i.test(s) ? `${M}${s}` : s))
+    .filter((s) => (provider === "google" ? s === `${G}calendar` || s.startsWith(`${G}calendar.`) : s.startsWith(`${M}Calendars.`)));
+// Connected for booking pages only (#1666): its rights do not reach a sync.
+export const NOT_FOR_SYNC = "Dieses Konto ist bisher nur für die Terminbuchung freigegeben. Melde dich unter „Kalender verbinden“ noch einmal bei Google oder Microsoft an, um es zu synchronisieren.";
 
 // What a CalDAV connection keeps, sealed as one value in refresh_token: the
 // address the person typed, the calendar home found from it, and the
@@ -90,6 +134,7 @@ const mappingInput = z.object({
 export async function saveCalendarMapping(user: Identity, input: Parameters<CommandRunner>[1]) {
   const b = mappingInput.parse(input);
   const conn = await ownConnection(user, b.connectionId);
+  if (!allows(conn, "sync")) throw new HttpError(409, NOT_FOR_SYNC);
   // A CalDAV calendar is an address on the connection's server.
   if (conn.provider === "caldav") b.calendarId = davCalendar(caldavSecret(conn), b.calendarId);
   const page = await requirePage(user, b.pageId, true);

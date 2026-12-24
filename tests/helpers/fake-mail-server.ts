@@ -8,6 +8,7 @@
 // openssl at runtime); the browser trusts it only in the e2e build
 // (modules/mail/tls.ts E2E_ROOTS_GLOBAL). Reached through the relay's e2e route
 // (modules/mail/mail-relay.ts e2eMailRoutes). Never touches the network.
+import type { Socket } from "node:net";
 import { createServer, type Server, type TLSSocket } from "node:tls";
 import { makeTestPki, type TestPki } from "./mail-net";
 import { tcpAddress } from "./tcp-address";
@@ -215,7 +216,7 @@ export class FakeMailServer {
   imapPort = 0;
   smtpPort = 0;
   private servers: Server[] = [];
-  private sockets = new Set<TLSSocket>();
+  private sockets = new Set<Socket>();
   // What the client sent (commands without their literals), for a failing test to show.
   readonly log: string[] = [];
   private idlers = new Set<{ socket: TLSSocket; box: () => FakeMailbox | null; known: () => number; setKnown: (n: number) => void }>();
@@ -252,9 +253,13 @@ export class FakeMailServer {
   private listen(onSocket: (socket: TLSSocket) => void, port: number): Promise<number> {
     const server = createServer({ key: this.pki.key, cert: this.pki.cert, minVersion: "TLSv1.3" }, (socket) => {
       socket.on("error", () => {});
+      onSocket(socket);
+    });
+    // From the first byte on, not only after the handshake: close() would wait
+    // forever for a connection that finishes its handshake after it ran.
+    server.on("connection", (socket: Socket) => {
       this.sockets.add(socket);
       socket.on("close", () => this.sockets.delete(socket));
-      onSocket(socket);
     });
     server.on("tlsClientError", () => {});
     this.servers.push(server);
@@ -266,8 +271,9 @@ export class FakeMailServer {
 
   // Ends every connection too (a browser keeps its IMAP connection open).
   async close() {
+    const closed = Promise.all(this.servers.map((s) => new Promise<void>((resolve) => s.close(() => resolve()))));
     for (const socket of this.sockets) socket.destroy();
-    await Promise.all(this.servers.map((s) => new Promise<void>((resolve) => s.close(() => resolve()))));
+    await closed;
   }
 
   // Adds a message (as it arrives) and tells IDLE sessions of its mailbox.

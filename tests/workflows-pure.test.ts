@@ -55,6 +55,43 @@ test("the graph check: triggers, ports, edges, cycles, labels, placeholders befo
   assert.throws(() => parseGraph({ version: 2, nodes: [], edges: [] }), /neueren K-Note-Version/);
 });
 
+// #1614: a placeholder pointing to nothing is a warning, not an error.
+test("the graph check warns about placeholders that point to nothing", () => {
+  const start = node("n_start01", "trigger.page.created", { scope: { kind: "space" } }, "Start");
+  const check = (value: string, before: ReturnType<typeof node>[] = []) => {
+    const set = node("n_set001", "logic.set", { values: [{ name: "x", value }] }, "Set");
+    const chain = [start, ...before, set];
+    const g = graph(chain, chain.slice(1).map((n, i) => edge(`e_${i}`, chain[i].id, n.id)));
+    return checkGraph(g).filter((i) => i.code.startsWith("placeholder_"));
+  };
+  // The issue's example: the name of the node instead of its id.
+  const label = check("{{Start.page.id}}");
+  assert.deepEqual(label.map((i) => [i.level, i.code, i.nodeId, i.params?.id]), [["warning", "placeholder_label", "n_set001", "n_start01"]]);
+  assert.match(issueMessage(label[0], "en"), /“Start\.page\.id” stays empty.*“n_start01”/);
+  const only = (value: string, before?: ReturnType<typeof node>[]) => check(value, before).map((i) => `${i.level}:${i.code}`);
+  assert.deepEqual(only("{{Nobody.page.id}} and again {{Nobody.page.id}}"), ["warning:placeholder_unknown_name"]);
+  assert.deepEqual(only("{{$triggr.page.id}}"), ["warning:placeholder_unknown_name"]);
+  assert.deepEqual(only("{{n_start01.pge.id}}"), ["warning:placeholder_unknown_output"]);
+  assert.deepEqual(only("{{n_start01.page.titel}}"), ["warning:placeholder_unknown_output"]);
+  assert.deepEqual(only("{{$trigger.page.titel}}"), ["warning:placeholder_unknown_output"]);
+  assert.deepEqual(only("{{$run.number}}"), ["warning:placeholder_unknown_output"]);
+  assert.deepEqual(only('{{n_start01.page.title | default: Start.page.id}}'), ["warning:placeholder_label"]);
+  // What is there, and what only a run knows, passes.
+  for (const fine of ["{{n_start01}}", "{{n_start01.page.id}}", "{{n_start01.page.tags[0]}}", "{{n_start01.page.parent.title}}", "{{$trigger.actor.name}}", "{{$run.url}} {{$workflow.title}} {{$runner.name}} {{$today}} {{$now}}"])
+    assert.deepEqual(only(fine), [], fine);
+  const http = node("n_http01", "http.request", { method: "GET", url: "https://example.org/" }, "Fetch");
+  assert.deepEqual(only("{{n_http01.json.any.thing[2].at.all}}", [http]), []);
+  assert.deepEqual(only("{{n_http01.error}}", [http]), ["warning:placeholder_unknown_output"]);
+  assert.deepEqual(only("{{n_http01.error}} {{n_http01.kind}}", [{ ...http, onError: { retry: 0, then: "port" } } as ReturnType<typeof node>]), []);
+  const values = node("n_vals01", "logic.set", { values: [{ name: "total", value: "1" }] }, "Values");
+  assert.deepEqual(only("{{n_vals01.total}}", [values]), []);
+  assert.deepEqual(only("{{n_vals01.totl}}", [values]), ["warning:placeholder_unknown_output"]);
+  const ai = (fields: { name: string; type: string }[]) => node("n_ai0001", "ai.prompt", { prompt: "x", fields }, "AI");
+  assert.deepEqual(only("{{n_ai0001.json.whatever}}", [ai([])]), []);
+  assert.deepEqual(only("{{n_ai0001.json.amount}}", [ai([{ name: "amount", type: "number" }])]), []);
+  assert.deepEqual(only("{{n_ai0001.json.amont}}", [ai([{ name: "amount", type: "number" }])]), ["warning:placeholder_unknown_output"]);
+});
+
 const scope = (values: RenderScope["values"], extra: Partial<RenderScope> = {}): RenderScope => ({ values, timeZone: "Europe/Berlin", locale: "de", ...extra });
 
 test("placeholders: grammar, escaping, whole values keep their type, text otherwise", () => {

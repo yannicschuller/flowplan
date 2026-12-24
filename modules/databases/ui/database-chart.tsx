@@ -31,6 +31,7 @@ import {
   type SeriesValue,
 } from "@/modules/database-model/database-chart";
 import { cellText } from "@/modules/shared/cell-text";
+import { fitChartText, widestText } from "@/modules/ui/chart-text";
 import { flowSvg } from "@/modules/document-model/flow-diagram";
 import type { Field, Row, MemberProfile, View } from "@/modules/shared/types";
 import { Modal, download } from "@/modules/ui/ui/ui";
@@ -52,11 +53,19 @@ function columnWidth(room: number | undefined, groups: number, step: number) {
     ? Math.max(room, groups * Math.min(step, 60) + 105)
     : Math.max(COLUMN_MIN, groups * step + 110);
 }
-function barLayout(room: number | undefined) {
+// `values`: the numbers written behind the bars, `title`: an axis title
+// left of the labels.
+function barLayout(room: number | undefined, values: string[] = [], title = false) {
   const width = room && room < BAR_WIDTH ? Math.max(300, room) : BAR_WIDTH,
-    left = width < 560 ? 100 : 165;
-  return { width, left, extent: width - left - 75, label: width < 560 ? 14 : 22 };
+    left = (width < 560 ? 100 : 165) + (title ? 14 : 0),
+    right = Math.min(width * 0.35, Math.max(75, widestText(values) + 12));
+  return { width, left, extent: width - left - right, label: left - 12 - (title ? 22 : 0) };
 }
+// Left of a value axis: its numbers and, before them, the axis title.
+const axisRoom = (ticks: number[], title?: string) => Math.max(70, widestText(ticks.map((tick) => short(format(tick)))) + 12 + (title ? 24 : 0));
+// Labels below the columns run down to the right (30°): as long as the
+// graphic is wide enough there, and high enough.
+const slanted = (text: string, room: number) => fitChartText(short(text), Math.min(room / 0.87, 135));
 // Optional axis titles; the value axis is vertical except in bar charts.
 function AxisTitles({
   config,
@@ -120,7 +129,7 @@ export function ChartGraphic({
   const colors = paletteOf(config);
   const available = points.slice(0, 100),
     values = available.map((p) => p.value ?? 0);
-  const { lo, span, magnitude, scale } = chartDomain(values, config);
+  const { magnitude, ticks, scale } = chartDomain(values, config);
   const label = (p: ChartPoint) =>
     describe?.(p) ??
     t(`${p.label}: ${format(p.value)} · ${p.rows.length} Einträge`, `${p.label}: ${format(p.value)} · ${p.rows.length} records`);
@@ -219,7 +228,7 @@ export function ChartGraphic({
     );
   }
   if (config.kind === "horizontal") {
-    const { width, left, extent, label: labelMax } = barLayout(room),
+    const { width, left, extent, label: labelMax } = barLayout(room, config.showValues ? available.map((p) => format(p.value)) : [], !!config.groupAxisLabel),
       height = Math.max(150, available.length * 42 + 50);
     const x = (v: number) => left + scale(v) * extent,
       zero = x(0);
@@ -257,7 +266,7 @@ export function ChartGraphic({
               fill="transparent"
             />
             <text x={left - 10} y={i * 42 + 36} textAnchor="end">
-              {short(p.label, labelMax)}
+              {fitChartText(short(p.label), labelMax)}
             </text>
             <rect
               x={Math.min(zero, x(p.value ?? 0))}
@@ -283,7 +292,7 @@ export function ChartGraphic({
   }
   const width = columnWidth(room, available.length, 85),
     height = 365,
-    left = 70,
+    left = axisRoom(ticks, config.valueAxisLabel),
     plot = 235,
     bottom = 265;
   const y = (v: number) => bottom - scale(v) * plot,
@@ -306,17 +315,17 @@ export function ChartGraphic({
         plotLeft={left}
         plotRight={width - 20}
       />
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-        <g key={t}>
+      {ticks.map((tick) => (
+        <g key={tick}>
           <line
             x1={left}
             x2={width - 20}
-            y1={bottom - t * plot}
-            y2={bottom - t * plot}
+            y1={y(tick)}
+            y2={y(tick)}
             className="chart-grid stroke-border"
           />
-          <text x={left - 8} y={bottom - t * plot + 4} textAnchor="end">
-            {short(format((lo + span * t) * magnitude))}
+          <text x={left - 8} y={y(tick) + 4} textAnchor="end">
+            {short(format(tick))}
           </text>
         </g>
       ))}
@@ -377,7 +386,7 @@ export function ChartGraphic({
             transform={`translate(${x(i)},288) rotate(30)`}
             textAnchor="start"
           >
-            {short(p.label)}
+            {slanted(p.label, width - x(i) - 4)}
           </text>
         </g>
       ))}
@@ -421,7 +430,7 @@ function SeriesGraphic({
     }
     return [pos, neg];
   });
-  const { lo, span, magnitude, scale } = chartDomain(extents, config);
+  const { ticks, scale } = chartDomain(extents, config);
   const label = (p: ChartPoint, s: ChartSeries) =>
     t(`${p.label} · ${s.label}: ${format(cell(p, s).value)} · ${cell(p, s).rows.length} Einträge`, `${p.label} · ${s.label}: ${format(cell(p, s).value)} · ${cell(p, s).rows.length} records`);
   const interaction = (p: ChartPoint, s: ChartSeries) => ({
@@ -459,7 +468,7 @@ function SeriesGraphic({
   };
   if (config.kind === "horizontal") {
     const band = stacked ? 42 : Math.max(42, series.length * 14 + 14);
-    const { width, left, extent, label: labelMax } = barLayout(room),
+    const { width, left, extent, label: labelMax } = barLayout(room, [], !!config.groupAxisLabel),
       height = Math.max(150, available.length * band + 50);
     const x = (v: number) => left + scale(v) * extent,
       zero = x(0);
@@ -493,7 +502,7 @@ function SeriesGraphic({
           return (
             <g key={p.key}>
               <text x={left - 10} y={top + band / 2 + 4} textAnchor="end">
-                {short(p.label, labelMax)}
+                {fitChartText(short(p.label), labelMax)}
               </text>
               {segments(p).map(({ s, i, v, from, to }) =>
                 v === null ? null : (
@@ -522,11 +531,12 @@ function SeriesGraphic({
       : Math.max(85, series.length * 18 + 20);
   const width = columnWidth(room, available.length, step),
     height = 365,
-    left = 70,
+    left = axisRoom(ticks, config.valueAxisLabel),
     plot = 235,
     bottom = 265;
   const y = (v: number) => bottom - scale(v) * plot,
     slot = (width - left - 35) / available.length;
+  const svgWidth = width;
   const x = (i: number) => left + slot * (i + 0.5),
     zero = y(0);
   return (
@@ -549,17 +559,17 @@ function SeriesGraphic({
         plotLeft={left}
         plotRight={width - 20}
       />
-      {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-        <g key={t}>
+      {ticks.map((tick) => (
+        <g key={tick}>
           <line
             x1={left}
             x2={width - 20}
-            y1={bottom - t * plot}
-            y2={bottom - t * plot}
+            y1={y(tick)}
+            y2={y(tick)}
             className="chart-grid stroke-border"
           />
-          <text x={left - 8} y={bottom - t * plot + 4} textAnchor="end">
-            {short(format((lo + span * t) * magnitude))}
+          <text x={left - 8} y={y(tick) + 4} textAnchor="end">
+            {short(format(tick))}
           </text>
         </g>
       ))}
@@ -625,7 +635,7 @@ function SeriesGraphic({
               transform={`translate(${x(i)},288) rotate(30)`}
               textAnchor="start"
             >
-              {short(p.label)}
+              {slanted(p.label, svgWidth - x(i) - 4)}
             </text>
           </g>
         );

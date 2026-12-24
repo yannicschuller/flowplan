@@ -12,8 +12,6 @@ import { shallowHtml } from "@/modules/shared/html-nesting";
 import { documentSchema } from "./document-schema";
 import { calloutColor, calloutIcon } from "./callout-types";
 import { BLOCK_COLOR_VALUES } from "./block-colors";
-import { fenceLanguage } from "./code-languages";
-import { importedCodeAttributes } from "./code-block-options";
 import { sanitizeDrawioSvg } from "@/modules/document-model/drawio-svg";
 import { MAX_DRAWIO_XML } from "@/modules/document-model/drawio";
 import { cleanFlowSource, cleanFlowUnit } from "./flow-diagram";
@@ -814,59 +812,4 @@ export function escaped(text: string) {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-}
-export function markdownHtml(text: string) {
-  let html = "",
-    inCode = false,
-    code = "",
-    codeLanguage = "",
-    codeMeta = "",
-    marker = "";
-  // Mermaid fences become code blocks showing the diagram (#95); the fence
-  // meta keeps line numbers and the like (modules/document-model/code-block-options.ts).
-  const renderCode = () =>
-    `<pre${importedCodeAttributes(codeLanguage, codeMeta)}><code${codeLanguage ? ` class="language-${escaped(fenceLanguage(codeLanguage))}"` : ""}>${escaped(code)}</code></pre>`;
-  for (const line of text.split("\n")) {
-    const fence = /^(`{3,}|~{3,})([\w#+.-]*)(?:[ \t]+([^`\n]*?))?\s*$/.exec(line);
-    if (
-      fence &&
-      (!inCode ||
-        (!fence[2] &&
-          !fence[3] &&
-          fence[1][0] === marker[0] &&
-          fence[1].length >= marker.length))
-    ) {
-      if (inCode) {
-        html += renderCode();
-        code = "";
-      } else {
-        marker = fence[1];
-        codeLanguage = fence[2];
-        codeMeta = fence[3] || "";
-      }
-      inCode = !inCode;
-      continue;
-    }
-    if (inCode) {
-      code += line + "\n";
-      continue;
-    }
-    let content = escaped(line)
-      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
-      // Text and address end at the next bracket: one scan per link.
-      .replace(/\[([^[\]]+)\]\((https?:\/\/[^()]+)\)/g, '<a href="$2">$1</a>');
-    const heading = /^(#{1,3}) (.*)$/.exec(content);
-    if (heading) {
-      html += `<h${heading[1].length}>${heading[2]}</h${heading[1].length}>`;
-    } else if (/^[-*] /.test(content)) {
-      html += `<ul><li><p>${content.slice(2)}</p></li></ul>`;
-    } else if (/^\d+\. /.test(content)) {
-      html += `<ol><li><p>${content.replace(/^\d+\. /, "")}</p></li></ol>`;
-    } else if (content.startsWith("&gt; ")) {
-      html += `<blockquote><p>${content.slice(5)}</p></blockquote>`;
-    } else html += `<p>${content}</p>`;
-  }
-  if (inCode) html += renderCode();
-  return cleanHtml(html);
 }

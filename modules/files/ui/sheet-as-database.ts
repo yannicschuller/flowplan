@@ -7,6 +7,7 @@
 import { errorText } from "@/modules/platform/error-message";
 import { showToast } from "@/modules/ui/ui/toast";
 import { api } from "@/modules/ui/ui/ui";
+import { viewerEntryLeft } from "@/modules/ui/ui/use-viewer-entry";
 
 type T = (de: string, en: string) => string;
 
@@ -17,6 +18,8 @@ export async function sheetAsDatabase(src: string, t: T, choice = { sheet: 0, he
     const created = await api<{ id: string; title: string; rows: number; truncated: boolean }>(`${src}/sheet`, choice);
     window.dispatchEvent(new Event("flowplan:pages-changed"));
     done?.();
+    // The viewer's step of the history goes first (#1639).
+    await viewerEntryLeft();
     window.location.hash = `page=${created.id}`;
     showToast({
       text: t(`Datenbank „${created.title}“ erstellt.`, `Database “${created.title}” created.`),

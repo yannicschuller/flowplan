@@ -152,6 +152,11 @@ export function MediaDuplicates({
                       )}
                     </ul>
                   </>
+                ) : group.blocked === "folders" ? (
+                  <span className="muted">
+                    <LockSimple size={14} aria-hidden="true" />{" "}
+                    {t("Diese Dateien liegen in Ordnern und bleiben dort.", "These files are in folders and stay there.")}
+                  </span>
                 ) : group.canMerge ? (
                   <button type="button" className="button compact" disabled={busy} onClick={() => setConfirm(group)}>
                     <ArrowsMerge size={15} aria-hidden="true" />
@@ -247,8 +252,10 @@ function Group({
   const t = useT();
   const name = useId();
   const annotated = new Set(group.annotated || []);
-  // One annotated file: it stays, no other may be chosen.
-  const fixed = group.canMerge && annotated.size === 1;
+  // One annotated file, or one in a folder (#1658): it stays, no other may
+  // be chosen.
+  const stays = new Set([...annotated, ...group.files.filter((f) => f.folder).map((f) => f.id)]);
+  const fixed = group.canMerge && stays.size === 1;
   return (
     <div className="media-duplicate-group p-fixed-10 display-grid gap-fixed-8 min-w-0" role="group" aria-label={group.files[0].name}>
       <ul className="media-duplicate-files list-none m-0 p-0 display-grid grid-cols-duplicates gap-fixed-10">
@@ -283,7 +290,7 @@ function Group({
                   type="radio"
                   name={name}
                   checked={keepId === file.id}
-                  disabled={fixed && !annotated.has(file.id)}
+                  disabled={fixed && !stays.has(file.id)}
                   onChange={() => onKeep(file.id)}
                 />
                 {t("Behalten", "Keep")}
@@ -294,10 +301,12 @@ function Group({
       </ul>
       {onKeep && fixed && (
         <p className="muted media-duplicate-note">
-          {t(
-            "Die Datei mit Anmerkungen bleibt – sonst gingen ihre Anmerkungen mit den anderen in den Papierkorb.",
-            "The annotated file stays – otherwise its annotations would go to the trash with the others.",
-          )}
+          {annotated.size
+            ? t(
+                "Die Datei mit Anmerkungen bleibt – sonst gingen ihre Anmerkungen mit den anderen in den Papierkorb.",
+                "The annotated file stays – otherwise its annotations would go to the trash with the others.",
+              )
+            : t("Die Datei im Ordner bleibt.", "The file in the folder stays.")}
         </p>
       )}
       {children}

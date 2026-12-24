@@ -7,8 +7,8 @@
 // WHISPER_URL points at an OpenAI-compatible server
 // (POST /v1/audio/transcriptions); WHISPER_MODEL, WHISPER_LANGUAGE and
 // WHISPER_API_KEY are optional. The language sent is WHISPER_LANGUAGE when
-// set, else a workspace's only meeting language (meetings), else "de"
-// (transcribeLanguage).
+// set, else a workspace's only meeting language, else "de" for
+// meetings (transcribeLanguage); calls and clips let the service detect it.
 //
 // The answer is asked for as "verbose_json" (WHISPER_RESPONSE_FORMAT to
 // change it): text plus segments with start and end times. Speakers are only
@@ -238,6 +238,11 @@ export function transcribeLanguage(hint?: string) {
   if (fixed) return fixed;
   return hint && /^[a-z]{2}$/.test(hint) ? hint : "de";
 }
+// The form field for it. `detect` (calls, clips, captions: #1632): nobody
+// chose a language, so none is sent and the service detects the spoken one
+// instead of writing German.
+const languageField = (hint?: string, detect = false): [string, string][] =>
+  detect && !hint && !process.env.WHISPER_LANGUAGE?.trim() ? [] : [["language", transcribeLanguage(hint)]];
 // Which kind of service WHISPER_URL is (#817): "openai" for every
 // OpenAI-compatible server (speaches, faster-whisper-server, whisper.cpp,
 // OpenAI itself), "mistral" for Mistral's API (WHISPER_PROVIDER=mistral, or
@@ -275,7 +280,7 @@ export function contextBias(glossary = "") {
 export function whisperFields(
   provider: WhisperProvider,
   format: string,
-  options: { prompt?: string; language?: string; glossary?: string; bias?: boolean },
+  options: { prompt?: string; language?: string; detect?: boolean; glossary?: string; bias?: boolean },
 ): [string, string][] {
   const diarize = on(process.env.WHISPER_DIARIZE);
   if (provider === "mistral") {
@@ -289,7 +294,7 @@ export function whisperFields(
   }
   const fields: [string, string][] = [
     ["model", process.env.WHISPER_MODEL?.trim() || "Systran/faster-whisper-small"],
-    ["language", transcribeLanguage(options.language)],
+    ...languageField(options.language, options.detect),
     ["response_format", format],
   ];
   if (format !== "json" && format !== "text") fields.push(["timestamp_granularities[]", "segment"]);
@@ -368,6 +373,8 @@ export type TranscribeOptions = {
   // The glossary as terms (Mistral's `context_bias`); WHISPER_PROMPT joins it.
   glossary?: string;
   language?: string;
+  // Without a language: let the service detect it (else German, transcribeLanguage).
+  detect?: boolean;
   // Whose minutes it counts against (modules/transcription/transcription-quota.ts); none: not counted.
   user?: QuotaUser;
   // How long the browser says the recording is (when the container does not
@@ -405,7 +412,7 @@ async function transcribeOne(url: URL, provider: WhisperProvider, audio: Blob, n
     // Nothing but the audio's own settings: no prompt, no diarization flags of the instance.
     const fields: [string, string][] = [
       ["model", endpoint.model || "whisper-1"],
-      ["language", transcribeLanguage(options.language)],
+      ...languageField(options.language, options.detect),
       ["response_format", format],
     ];
     if (format !== "json" && format !== "text") fields.push(["timestamp_granularities[]", "segment"]);

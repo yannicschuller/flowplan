@@ -86,8 +86,10 @@ Clients that speak Streamable HTTP and accept their own headers use this configu
 | `read_whiteboard` | A [whiteboard's elements](/mcp-blocks#whiteboards) with their IDs {since=0.13.3} | Read |
 | `query_database` | Records with properties by name, property definitions, views; text filter, a saved view, paging | Read |
 | `get_record` | One record with all properties and its record document | Read |
+| `record_activity` | Who changed which property of a record and when (old → new), as in the [**Activity**](/databases) tab {since=0.14.3} | Read |
 | `my_tasks` | Your tasks from documents and records, with due dates | Read |
 | `get_diagnostics` | Version, channel, build and build date of the instance with a line for a [bug report](/troubleshooting#what-to-put-in-a-bug-report); with a token always without the admin details {since=0.12.2} | Read |
+| `study_decks` | Your [flashcard decks](/flashcards-app) in a workspace with what is left to study today | Read |
 | `optimize_flashcard_parameters` | Fits the FSRS parameters of a [flashcard deck](/flashcards-optimize) (or a part of it) to your ratings and recommends a retention with the workload per retention; stores nothing {since=0.11.0} | Read |
 | `create_page` | New document, database or whiteboard; documents can start with Markdown content, databases with their own properties {since=0.13.2}, whiteboards from Mermaid or a JSON Canvas {since=0.13.3} | Write |
 | `add_whiteboard_items`, `update_whiteboard_items`, `remove_whiteboard_items` | Add, change and remove sticky notes, text, shapes, connectors, frames and link cards on a [whiteboard](/mcp-blocks#whiteboards) {since=0.13.3} | Write |
@@ -107,6 +109,11 @@ Clients that speak Streamable HTTP and accept their own headers use this configu
 | `upload_file` | Uploads a picture or file to a page and returns Markdown to insert it {since=0.13.3} | Write |
 | `save_collection` | Creates a collection or changes its name, query, emoji and sharing | Write |
 | `delete_collection` | Moves a collection to the trash | Write |
+| `list_chat_channels`, `read_chat`, `read_chat_thread`, `search_chat` | [Chat](/mcp-tools#chat): list channels and direct messages, read messages and threads and search them {since=0.14.0} | Read |
+| `post_chat_message` | Writes a message to a channel, a direct conversation or a thread {since=0.14.0} | Write |
+| `list_scheduled_meetings`, `create_scheduled_meeting` | List [scheduled meetings](/scheduled-meetings) and (with a write token) plan them | Read, write |
+| `list_appointment_types`, `list_bookings`, `cancel_booking` | Types and bookings of your [booking page](/appointment-integrations#api-and-mcp) and the team pages you manage; cancelling one needs a write token {since=0.17.0} | Read, write |
+| `create_meeting_note`, `get_meeting_note` | Create a [meeting note](/meetings#api-and-mcp) from a recording or transcript and read it; needs "AI and transcription" on the token | Read, write |
 | `set_flashcard_parameters` | Stores your FSRS parameters for a deck, a part of it or all decks, or resets them {since=0.11.0} | Write |
 | `list_features` | The [features](/feature-assistant) with their group, whether each is on for you, where one is off (instance, workspace, you) and whether you may change it {since=0.13.0} | Read |
 | `set_my_features` | Hides or shows features for you only, as **Settings → Features** does {since=0.13.0} | Write |
@@ -143,6 +150,7 @@ How the tools change pages, databases, spaces, files, workflows and features is 
 - Sign-in: personal API tokens as `Authorization: Bearer fp_…`. **OAuth** sign-in (for clients that only support OAuth) is not available yet.
 - Pages can be updated, moved and moved to the trash, records moved to the trash. {since=0.9.8}
 - Flowplan's own blocks in Markdown and whiteboard contents: see [MCP: blocks and whiteboards](/mcp-blocks). {since=0.13.3}
+- Error messages are always in English, whatever language Flowplan has for you. {since=0.16.1}
 - Not included: deleting content permanently, administration.
 
 ## Examples

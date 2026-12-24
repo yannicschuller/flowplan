@@ -8,7 +8,8 @@
 // the publish hand-over (theme-preview-images.ts), and
 // the marketplace can draw the same from payload/theme.json itself.
 // Pure: no DOM.
-import { colorVariables, typeScale } from "./ui-theme-css";
+import { typeScale } from "@/modules/shared/type-scale";
+import { colorVariables } from "./ui-theme-css";
 import type { ThemeFile } from "./ui-theme";
 import { bundledFont } from "./theme-fonts";
 

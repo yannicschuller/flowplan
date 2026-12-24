@@ -24,9 +24,8 @@ import { resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { z } from "zod";
 import { eq, inArray, sql } from "drizzle-orm";
-import { audit } from "@/modules/platform/db";
+import { all, audit, STORED_CONTENTS } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
-import { filesTable } from "@/modules/platform/db-schema/files";
 import { instanceSettingsTable } from "@/modules/platform/db-schema/instance-settings";
 import { instanceStateTable } from "@/modules/platform/db-schema/instance-state";
 import { HttpError } from "@/modules/platform/http-error";
@@ -297,7 +296,7 @@ async function mirrorUploads(session: SftpSession, folder: string, now: number, 
   // lacks are read from the bucket below, without filling the cache.
   const cached = localCacheMode();
   const mine = cached ? await localUploadNames() : existsSync(local) ? readdirSync(local).filter((n) => UPLOAD.test(n)) : [];
-  const listed = new Set((await orm.select({ id: filesTable.id }).from(filesTable)).map((r) => String(r.id)));
+  const listed = new Set((await all<{ id: string }>(`SELECT id FROM ${STORED_CONTENTS} c`)).map((r) => String(r.id)));
   if (!mine.length && listed.size)
     return { files: 0, removed: 0, purged: 0, error: "Dateien nicht gespiegelt: Der Ordner uploads fehlt oder ist leer, obwohl die Datenbank Dateien verzeichnet." };
   const remoteDir = remotePath(folder, "uploads");

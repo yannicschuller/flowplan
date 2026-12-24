@@ -52,6 +52,7 @@ import { workersPaused } from "@/modules/instance/instance-read-only";
 import { notificationFields } from "@/modules/platform/notification-fields";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
+import { shownPageIcon } from "@/modules/shared/page-kind-icon";
 
 export { PAGE_REMINDER_NOTE_MAX, moveRecordReminders, shiftTaskReminders };
 
@@ -157,7 +158,7 @@ export async function setPageReminder(user: Identity, input: Parameters<CommandR
     stored = { id: id(), user_id: user.id, workspace_id: page.workspace_id, page_id: page.id, row_id: rowId, at, time_zone: zone, note, created_at: now };
     await orm.insert(pr).values(stored);
   }
-  return { reminder: toPageReminder(stored, await titleOf(page, rowId), page.icon || "", false, !!(await tasksOfReminder(stored)).length) };
+  return { reminder: toPageReminder(stored, await titleOf(page, rowId), shownPageIcon(page.icon, page.kind), false, !!(await tasksOfReminder(stored)).length) };
 }
 
 // Command "pageReminder.delete": only the person's own.
@@ -181,7 +182,7 @@ export async function listPageReminders(user: Identity, input: Parameters<Comman
   if (b.pageId) where.push(eq(pr.page_id, b.pageId));
   if (b.rowId !== undefined) where.push(sql`${pr.row_id} is not distinct from ${b.rowId}`);
   const rows = await orm
-    .select({ ...STORED, title: p.title, icon: p.icon })
+    .select(STORED)
     .from(pr)
     .innerJoin(p, eq(p.id, pr.page_id))
     .where(and(...where))
@@ -198,7 +199,7 @@ export async function listPageReminders(user: Identity, input: Parameters<Comman
     }
     const page = readable.get(r.page_id);
     if (!page || (r.row_id && !(await notificationHooks().recordAccess.mayHear(user.id, page, r.row_id)))) continue;
-    reminders.push(toPageReminder(r, await titleOf(page, r.row_id || null), r.icon || "", await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
+    reminders.push(toPageReminder(r, await titleOf(page, r.row_id || null), shownPageIcon(page.icon, page.kind), await reminderPaused(r, done), !!(await tasksOfReminder(r, done)).length));
   }
   return { reminders };
 }

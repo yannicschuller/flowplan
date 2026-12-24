@@ -146,7 +146,8 @@ export async function syncRowDocument(
         } catch {}
       }
     }
-    return { state: Buffer.from(state).toString("base64") };
+    // `changed`: whether the text is another one now (#1562).
+    return { state: Buffer.from(state).toString("base64"), changed: html !== previous.html };
   } finally {
     doc.destroy();
   }

@@ -1,0 +1,25 @@
+{
+  "manifestVersion": 2,
+  "name": "Eisenhower matrix",
+  "version": "1.0.0",
+  "description": "Offene Aufgaben einer Datenbank nach Wichtigkeit und Dringlichkeit. / Open tasks of a database by importance and urgency.",
+  "entry": "index.html",
+  "blocks": [
+    { "type": "eisenhower", "label": "Eisenhower-Matrix", "icon": "🧭", "description": "Aufgaben nach wichtig und dringend ordnen", "dataSources": ["tasks"], "surfaces": ["page", "home", "dashboard", "database"] }
+  ],
+  "dataSources": {
+    "tasks": {
+      "name": "Aufgaben / Tasks",
+      "description": "Zum Beispiel die Vorlage „Aufgabenliste“ / for example the template “Task list”",
+      "properties": {
+        "title": { "name": "Aufgabe", "type": "text", "required": true },
+        "priority": { "name": "Priorität", "type": "select", "required": true },
+        "due": { "name": "Fällig am", "type": "date", "required": true },
+        "status": { "name": "Status", "type": "select" },
+        "done": { "name": "Erledigt", "type": "checkbox" }
+      }
+    }
+  },
+  "grants": ["records.read", "records.subscribe", "records.update"],
+  "size": { "height": 420, "maxHeight": 2000 }
+}

@@ -7,6 +7,8 @@
 import { z } from "zod";
 import { securityDetail, securityRules, type SecurityRule } from "@/modules/i18n/security-kinds";
 import { isNotificationSubtype, notificationCategory, type NotificationCategory, type NotificationSubtype } from "@/modules/platform/notification-kinds";
+import { warningText } from "@/modules/shared/ops-warnings";
+import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { Bootstrap } from "@/modules/shared/types";
 import { meetingWhenOf } from "@/modules/shared/when-text";
 
@@ -100,6 +102,29 @@ export function notificationLine(
       return { category, subtype, actor, title: t(`Abgesagt: ${p.meeting || untitled}`, `Cancelled: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
     case "meeting_reminder":
       return { category, subtype, title: t(`Gleich: ${p.meeting || untitled}`, `Starting soon: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    // Booked appointments (#1655): the visitor has no account, so no actor.
+    case "booking_new":
+      return { category, subtype, title: t(`Gebucht: ${p.meeting || untitled}`, `Booked: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    case "booking_moved":
+      return { category, subtype, title: t(`Verschoben: ${p.meeting || untitled}`, `Moved: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    case "booking_cancelled":
+      return { category, subtype, title: t(`Abgesagt: ${p.meeting || untitled}`, `Cancelled: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    // Its event in the member's calendar (#1666, modules/appointments/calendar-events.ts).
+    case "booking_ask":
+      return p.found === "deleted"
+        ? { category, subtype, title: t(`Im Kalender gelöscht: ${p.meeting || untitled}`, `Deleted in the calendar: ${p.meeting || untitled}`), detail: t("Buchung absagen oder behalten?", "Cancel or keep the booking?"), plain: false }
+        : { category, subtype, title: t(`Im Kalender verschoben: ${p.meeting || untitled}`, `Moved in the calendar: ${p.meeting || untitled}`), detail: whenDetail || t("Buchung verschieben oder behalten?", "Move or keep the booking?"), plain: false };
+    case "booking_entry":
+      return { category, subtype, title: t(`Nicht in deinem Kalender: ${p.meeting || untitled}`, `Not in your calendar: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    // Team booking pages (#1656, modules/appointments/team.ts).
+    case "booking_team":
+      return { category, subtype, title: t(`Bist du dabei? ${p.team || untitled}`, `Are you in? ${p.team || untitled}`), detail: t("Du sollst auf einer Team-Buchungsseite buchbar sein. Das gilt erst, wenn du zustimmst.", "You are to be bookable on a team booking page. Only once you agree."), plain: false };
+    case "booking_handed":
+      return { category, subtype, title: t(`Jetzt dein Termin: ${p.meeting || untitled}`, `Your appointment now: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    case "booking_passed":
+      return { category, subtype, title: t(`Abgegeben: ${p.meeting || untitled}`, `Handed over: ${p.meeting || untitled}`), detail: whenDetail, plain: false };
+    case "booking_calendar":
+      return { category, subtype, title: t(`Kalender nicht erreichbar: ${p.calendar || untitled}`, `Calendar can't be reached: ${p.calendar || untitled}`), detail: t("Solange kann niemand bei dir buchen.", "Until it can, nobody can book with you."), severity: "warn", plain: false };
     // A meeting room (#1472, modules/rooms/notify.ts): nobody checked in,
     // somebody else or its external calendar has it then, or it no longer exists.
     case "room_released":
@@ -216,6 +241,12 @@ export function notificationLine(
       const rule = securityRules[p.rule];
       return { category, subtype, title: t(rule.de, rule.en), detail: securityDetail(p.detail || "", t) || undefined, severity: severity ?? (rule.severity === "critical" ? "critical" : "warn"), plain: false };
     }
+    // The server's own warnings (#1558, modules/shared/ops-warnings.ts).
+    case "server_warning": {
+      const text = warningText(p, t, LOCALE_TAG);
+      if (!text) return plain();
+      return { category, subtype, title: text.title, place: text.host || undefined, detail: text.detail, severity: p.state === "end" ? undefined : (severity ?? "warn"), plain: false };
+    }
     // Reports of public content (modules/publishing/content-reports.ts): a new one for the
     // administrators, and a restriction for the person who published.
     case "content_report":
@@ -245,6 +276,8 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
   switch (line.subtype) {
     case "incident":
       return t("Zum Vorfall", "View incident");
+    case "server_warning":
+      return t("Zur Überwachung", "Open monitoring");
     case "content_report":
       return t("Zur Meldung", "View report");
     case "approval":
@@ -265,7 +298,16 @@ export function notificationActionLabel(line: Pick<NotificationLine, "subtype">,
     case "meeting_update":
     case "meeting_reminder":
     case "meeting_guest":
+    case "booking_new":
+    case "booking_moved":
+    case "booking_ask":
+    case "booking_entry":
+    case "booking_handed":
       return t("Zum Meeting", "Open meeting");
+    case "booking_team":
+      return t("Zur Terminbuchung", "Open appointments");
+    case "booking_calendar":
+      return t("Zu den Kalendern", "Open calendars");
     case "comment_mention":
     case "comment":
     case "comment_text":

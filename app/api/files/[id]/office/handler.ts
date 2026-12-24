@@ -9,7 +9,7 @@ import { z } from "zod";
 import { requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
-import { readableFile } from "@/modules/files/file-access";
+import { requestedFile } from "@/modules/file-versions/file-versions";
 import { officePreviewResponse } from "@/modules/viewers/office-preview";
 
 type Context = { params: Promise<{ id: string }> };
@@ -18,7 +18,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
   try {
     const user = await requireUser();
     const fileId = z.uuid().parse((await params).id);
-    return await officePreviewResponse(req, await readableFile(user, fileId));
+    return await officePreviewResponse(req, await requestedFile(req, user, fileId));
   } catch (e) {
     if (e instanceof z.ZodError) return Response.json({ error: "Datei fehlt." }, { status: 404 });
     if (!(e instanceof HttpError)) console.error(e);

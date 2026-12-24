@@ -14,8 +14,8 @@ import {
   htmlState,
   stateHtml,
   escaped,
-  markdownHtml,
 } from "../modules/document-model/document-server";
+import { markdownHtml } from "../modules/document-model/markdown-import";
 import { documentPreview } from "../modules/document-model/document-preview";
 import type { Identity } from "../modules/shared/types";
 import { createdResult } from "./helpers/created-result";

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// "Instanz wechseln …" (modules/ui/native-app.ts profileSwitcherWay): inside the
+// "Profil wechseln …" (modules/ui/native-app.ts profileSwitcherWay): inside the
 // iPhone, iPad and Android app the workspace menu and a long press on the
 // own account row open the app's own profile sheet (openProfileSwitcher),
 // older apps' profile screen (openProfiles) where the sheet is missing, and
@@ -74,13 +74,13 @@ for (const phone of [false, true]) {
       await page.goto("/#home");
       await showSidebar(page, phone);
       const menu = await openWorkspaceMenu(page);
-      const entry = menu.getByRole("menuitem", { name: "Instanz wechseln …" });
+      const entry = menu.getByRole("menuitem", { name: "Profil wechseln …" });
       await expect(entry).toBeVisible();
       // Below the workspaces, the last entry of their group; the account's
       // entries follow (#565), signing out last.
       const texts = await menu.getByRole("menuitem").allTextContents();
-      expect(texts[texts.indexOf("Instanz wechseln …") - 1]).toBe("Arbeitsbereich erstellen");
-      expect(texts[texts.indexOf("Instanz wechseln …") + 1]).toMatch(/^(Dunkles|Helles) Design$/);
+      expect(texts[texts.indexOf("Profil wechseln …") - 1]).toBe("Arbeitsbereich erstellen");
+      expect(texts[texts.indexOf("Profil wechseln …") + 1]).toMatch(/^(Dunkles|Helles) Design$/);
       expect(texts.at(-1)).toBe("Abmelden");
       await entry.click();
       await expect(menu).toBeHidden();
@@ -96,7 +96,7 @@ for (const phone of [false, true]) {
       await page.goto("/#home");
       await showSidebar(page, phone);
       const menu = await openWorkspaceMenu(page);
-      await menu.getByRole("menuitem", { name: "Instanz wechseln …" }).click();
+      await menu.getByRole("menuitem", { name: "Profil wechseln …" }).click();
       expect(await calls(page)).toEqual({ switcher: [], profiles: [[]] });
     });
 
@@ -106,7 +106,7 @@ for (const phone of [false, true]) {
       await showSidebar(page, phone);
       const menu = await openWorkspaceMenu(page);
       await expect(menu.getByRole("menuitem", { name: "Arbeitsbereich erstellen" })).toBeVisible();
-      await expect(menu.getByRole("menuitem", { name: "Instanz wechseln …" })).toHaveCount(0);
+      await expect(menu.getByRole("menuitem", { name: "Profil wechseln …" })).toHaveCount(0);
       await page.keyboard.press("Escape");
       expect(await calls(page)).toEqual({ switcher: [], profiles: [] });
     });
@@ -122,7 +122,7 @@ for (const scheme of ["light", "dark"] as const)
     await page.goto("/#home");
     await showSidebar(page, true);
     const menu = await openWorkspaceMenu(page);
-    await expect(menu.getByRole("menuitem", { name: "Instanz wechseln …" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Profil wechseln …" })).toBeVisible();
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${shots}-${scheme}.png` });
   });

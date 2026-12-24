@@ -24,13 +24,14 @@ import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { documentFailed } from "./document-action";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { desktopApp } from "@/modules/ui/native-app";
-import { longPressContext, pointerInput, showsMenuOnSelection, TOUCH_SETTLE_MS, type SelectionInput } from "@/modules/shared/text-menu-pref";
+import { longPressContext, sameSpot, pointerInput, showsMenuOnSelection, TOUCH_SETTLE_MS, type SelectionInput } from "@/modules/shared/text-menu-pref";
 import { textMenuPref } from "@/modules/documents/text-menu-pref-client";
 import { wordAt } from "@/modules/documents/spelling-word";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { useCallback, useEffectEvent, useRef, useState } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import type { Editor } from "@tiptap/react";
 import {
   CalendarBlank,
@@ -241,6 +242,8 @@ export function TextMenu({
   const canEdit = useEffectEvent(() => editable);
   const menu = useRef<HTMLDivElement>(null);
   const close = () => setPlace(null);
+  // Where a right click has the menu open now (not a long press).
+  const contextAt = useLiveRef(place?.mode === "context" && !place.touch ? place : null);
   useSubscription(() => {
     if (!editor) return () => {};
     // After selecting with the mouse or keyboard: above the selection.
@@ -250,6 +253,11 @@ export function TextMenu({
     // decides with it whether selecting shows the menu).
     const coarse = !!window.matchMedia?.("(pointer: coarse)").matches;
     let lastInput: SelectionInput = pointerInput(null, coarse);
+    // A second right click on the same spot (#1689): the browser's menu, with
+    // its spelling suggestions. The menu goes at the press already – where it
+    // had to move over the pointer (at the window's edge) it would take the
+    // click instead of the text.
+    let browserMenu = false;
     // A finger on the screen: a touch selection is still being made (#917).
     let touching = false;
     // A long press that asked for the menu (Android reports it as a right
@@ -314,6 +322,12 @@ export function TextMenu({
     // In this editor (its element can be replaced while the editor lives).
     const inEditor = (event: Event) => mounted() && editor.view.dom.contains(nodeOf(event.target));
     const onPointerDown = (event: PointerEvent) => {
+      const right = event.button === 2 || (event.button === 0 && event.ctrlKey);
+      browserMenu = right && pointerInput(event.pointerType, coarse) === "mouse" && sameSpot(contextAt.current, { x: event.clientX, y: event.clientY });
+      if (browserMenu) {
+        if (menu.current) menu.current.style.display = "none";
+        setPlace(null);
+      }
       // Comment controls preserve the selection and editor focus. A pending
       // selection menu must not reopen over the control just pressed.
       if (!inEditor(event)) {
@@ -379,6 +393,12 @@ export function TextMenu({
         settle();
         return;
       }
+      // The context menu key sends no press: the menu is still open then.
+      if (browserMenu || sameSpot(contextAt.current, { x: event.clientX, y: event.clientY })) {
+        browserMenu = false;
+        setPlace(null);
+        return;
+      }
       event.preventDefault();
       // Right click outside the selection moves the caret there first.
       const at = editor.view.posAtCoords({ left: event.clientX, top: event.clientY });
@@ -424,7 +444,7 @@ export function TextMenu({
       document.removeEventListener("touchend", onTouchEnd, true);
       document.removeEventListener("touchcancel", onTouchEnd, true);
     };
-  }, [editor]);
+  }, [editor, contextAt]);
   // Places the menu again after a scroll (set by the placement below).
   const measureRef = useRef<() => void>(() => {});
   useSubscription(() => {
@@ -1457,6 +1477,10 @@ export function TextMenu({
           </button>
         )}
       </div>
+      {/* The desktop app shows its suggestions at the top. */}
+      {editable && place.mode === "context" && !place.touch && !desktopApp()?.spelling && (
+        <p className="text-menu-hint">{t("Rechtschreibvorschläge: noch einmal rechtsklicken", "Spelling suggestions: right-click again")}</p>
+      )}
     </div>
   );
 }

@@ -10,6 +10,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { isTrigger, nodeSpec } from "@/modules/workflows/catalog";
 import { ERROR_ACTION_KEY, errorActionSchema, isConfigText } from "@/modules/workflows/node-schema";
 import { labelSchema, type WorkflowGraph, type WorkflowNode } from "@/modules/workflows/graph";
+import { BookingConfig } from "./booking-config";
 import { ConfigForm } from "./config-form";
 import { FlowletConfig } from "./flowlet-config";
 import { PartBoundary } from "./part-boundary";
@@ -64,7 +65,8 @@ export function NodePanel({
   const labelOk = labelSchema.safeParse(label).success;
   const own = issuesOf(issues, node.id);
   // Flowlets (#1318): what they offer is in their manifests, not the schema.
-  const Config = node.type === "action.flowlet.run" || node.type === "trigger.flowlet.event" ? FlowletConfig : ConfigForm;
+  const flowlet = node.type === "action.flowlet.run" || node.type === "trigger.flowlet.event";
+  const Config = flowlet ? FlowletConfig : node.type.startsWith("trigger.booking.") ? BookingConfig : ConfigForm;
   const triggerDatabase = graph.nodes.filter((n) => isTrigger(n.type)).map((n) => n.config.database).find(isConfigText) || null;
   const branch = !!spec && spec.ports(node.config).some((p) => p !== "out");
   return (

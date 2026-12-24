@@ -24,6 +24,7 @@ import {
   CalendarCheck,
   NotePencil,
   FlowArrow,
+  FolderSimple,
   Gauge,
   MagnifyingGlass,
   Compass,
@@ -167,6 +168,7 @@ export function paletteActions({ screen, data, t, addPage, setCapture, journalsB
       { label: t("Neues Notizbuch", "New notebook"), keywords: t("handschrift stift zeichnen heft goodnotes pdf", "handschrift stift zeichnen heft goodnotes pdf handwriting pencil notebook sketch"), icon: NotePencil, run: () => addPage("notebook"), module: PAGE_KIND_MODULE.notebook },
       ...(boot.workspace.guest ? [] : [{ label: t("Neuer Workflow", "New workflow"), keywords: t("automation ablauf regel auslöser", "automation ablauf regel auslöser automation flow rule trigger workflow"), icon: FlowArrow, run: () => addPage("workflow"), module: PAGE_KIND_MODULE.workflow }]),
       { label: t("Neues Dashboard", "New dashboard"), keywords: t("übersicht kennzahlen kacheln", "übersicht kennzahlen kacheln overview metrics tiles dashboard"), icon: Gauge, run: () => addPage("dashboard"), module: PAGE_KIND_MODULE.dashboard },
+      { label: t("Neuer Ordner", "New folder"), keywords: t("dateien ablage hochladen", "dateien ablage hochladen files storage upload folder"), icon: FolderSimple, run: () => addPage("folder"), module: PAGE_KIND_MODULE.folder },
       { label: t("Auf der Seite suchen", "Find on page"), keywords: t("finden text treffer strg f", "finden text treffer strg f find text match ctrl f"), icon: MagnifyingGlass, run: () => setFind((f) => ({ open: true, key: f.key + 1 })) },
       { label: t("Einführung ansehen", "Show introduction"), keywords: t("onboarding tour hilfe willkommen", "onboarding tour hilfe willkommen help welcome"), icon: Compass, run: () => { setOnboardingStep(undefined); setOnboarding(true); } },
       // The checklist after the introduction, hidden earlier (modules/onboarding/getting-started.ts).

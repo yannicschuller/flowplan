@@ -60,7 +60,7 @@ Monats-, Wochen- und Tagesansicht nach einem Datumsfeld.
 
 - Woche und Tag: Stundenraster mit Ganztagszeile, Überschneidungen nebeneinander.
 - Termine in 15-Minuten-Schritten verschieben, an den Rändern verlängern oder verkürzen.
-- Ganztägige Einträge (Monatsansicht und Ganztagszeile) mit der Maus auf einen anderen Tag ziehen, auf Touchgeräten am Griff ⋮⋮; der Zieltag ist gestrichelt umrandet, <kbd>Esc</kbd> bricht ab. Mit der Tastatur verschiebt ++Alt ←/→++ einen fokussierten Eintrag um einen Tag, ++Alt ↑/↓++ in der Monatsansicht um eine Woche.
+- Ganztägige Einträge (Monatsansicht und Ganztagszeile) mit der Maus auf einen anderen Tag ziehen, auf Touchgeräten nach kurzem Halten {since=0.16.1}; der Zieltag ist gestrichelt umrandet, <kbd>Esc</kbd> bricht ab. Mit der Tastatur verschiebt ++Alt ←/→++ einen fokussierten Eintrag um einen Tag, ++Alt ↑/↓++ in der Monatsansicht um eine Woche.
 - Jede Ansicht hat eine eigene Zeitzone (sonst die des Browsers); weicht sie von der des Geräts ab, steht sie unter der Kopfzeile, sonst in den Optionen. {since=0.11.0}
 - **Wochenbeginn** (Montag oder Sonntag) pro Ansicht; ohne Einstellung folgt er der Sprache der Person – Sonntag in [English (US)](/languages), sonst Montag.
 - In Woche und Tag verschiebt ++Alt ↑/↓++ um 15 Minuten.

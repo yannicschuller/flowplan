@@ -6,6 +6,10 @@ import { securityDetail, securityRules } from "@/modules/i18n/security-kinds";
 import { REPORT_LIMITS, REPORT_REASON_TEXTS } from "@/modules/i18n/content-report-reasons";
 
 const exact = {
+  // The proactive warnings' thresholds (#1558, modules/admin-console/ops-warnings-server.ts).
+  "Beim Arbeitsspeicher muss die kritische Schwelle über der Warnschwelle liegen.": "For memory, the critical threshold must be above the warning threshold.",
+  "Beim Speicherplatz muss die kritische Schwelle unter der Warnschwelle liegen.": "For disk space, the critical threshold must be below the warning threshold.",
+  "„Kritisch, wenn voll in“ muss kürzer sein als „Warnen, wenn voll in“.": "“Critical when full within” must be shorter than “Warn when full within”.",
   // Content of displays (modules/displays/render/access.ts).
   "Ein Journal mit PIN oder eine geschützte Seite lässt sich nicht auf Displays zeigen.": "A journal with a PIN or a protected page can't be shown on displays.",
   "Dieser Inhalt lässt sich auf Displays nicht zeigen.": "This content can't be shown on displays.",
@@ -313,6 +317,58 @@ const exact = {
   "Meetings sind in diesem Arbeitsbereich ausgeschaltet.": "Meetings are switched off in this workspace.",
   "Gastlinks sind auf dieser Instanz ausgeschaltet.": "Guest links are switched off on this instance.",
   "Gastlinks sind in diesem Arbeitsbereich ausgeschaltet.": "Guest links are switched off in this workspace.",
+  // Booking pages (#1655, modules/appointments/).
+  "Die Terminbuchung ist auf dieser Instanz ausgeschaltet.": "Appointments are switched off on this instance.",
+  "Die Terminbuchung ist in diesem Arbeitsbereich ausgeschaltet.": "Appointments are switched off in this workspace.",
+  "Diese Buchungsseite gibt es nicht (mehr).": "This booking page does not exist (any more).",
+  "Hier wird gerade sehr viel gebucht. Bitte versuche es später noch einmal.": "There are very many bookings here right now. Please try again later.",
+  "Die 15 Minuten sind vorbei. Bitte wähle noch einmal eine Zeit.": "The 15 minutes are over. Please choose a time again.",
+  "Dieser Termin ist schon vorbei.": "This appointment is already over.",
+  "Dieser Termin lässt sich gerade nicht verschieben. Sag ihn ab oder melde dich direkt.": "This appointment can't be moved right now. Cancel it or get in touch directly.",
+  "Diese Zeit ist leider nicht mehr frei. Bitte wähle eine andere.": "This time is no longer free. Please choose another one.",
+  "Beantworte bitte alle Pflichtfragen.": "Please answer all required questions.",
+  "Gib bitte eine gültige Telefonnummer ein.": "Please enter a valid phone number.",
+  "Wähle bitte eine der Antworten.": "Please choose one of the answers.",
+  "Bitte gib eine gültige E-Mail-Adresse ein.": "Please enter a valid e-mail address.",
+  "Das Ende einer Zeit muss nach ihrem Beginn liegen.": "The end of a time must be after its start.",
+  "Die Zeiten eines Tages überschneiden sich.": "The times of a day overlap.",
+  "Eine Auswahl braucht mindestens eine Antwort.": "A choice needs at least one answer.",
+  "Der Link muss mit https:// beginnen.": "The link must start with https://.",
+  "Trag die Adresse ein.": "Enter the address.",
+  "Die Telefonnummer ist ungültig.": "The phone number is invalid.",
+  "Die Adresse darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche enthalten und braucht mindestens drei Zeichen.": "The address may only contain small letters, digits and single hyphens, and needs at least three characters.",
+  "Die Adresse darf nur Kleinbuchstaben, Ziffern und einzelne Bindestriche enthalten.": "The address may only contain small letters, digits and single hyphens.",
+  "Diese Adresse ist schon vergeben.": "This address is already taken.",
+  "Buchungsseiten brauchen einen eingerichteten Mailversand (SMTP).": "Booking pages need e-mail sending (SMTP) to be set up.",
+  "Diese Terminart gibt es nicht (mehr).": "This appointment type does not exist (any more).",
+  "Mehr Terminarten passen nicht auf eine Seite.": "A page cannot have more appointment types.",
+  "Gerade lassen sich hier keine Termine buchen. Bitte versuche es in ein paar Minuten noch einmal.": "Appointments can't be booked here right now. Please try again in a few minutes.",
+  "Diesen Kalender gibt es nicht (mehr).": "This calendar does not exist (any more).",
+  "In diesen Kalender darf K-Note nichts eintragen.": "K-Note may not enter anything in this calendar.",
+  "Für diesen Kalender fehlt K-Note noch eine Erlaubnis. Melde dich noch einmal bei deinem Konto an.": "K-Note still lacks a permission for this calendar. Sign in to your account once more.",
+  "Dieses Konto ist bisher nur für die Terminbuchung freigegeben. Melde dich unter „Kalender verbinden“ noch einmal bei Google oder Microsoft an, um es zu synchronisieren.": "So far this account is only shared for appointments. Sign in with Google or Microsoft again under “Connect a calendar” to sync it.",
+  "Dieser Link ist gerade nicht zum Buchen da. Vielleicht wurde er schon benutzt oder ist abgelaufen.": "This link can't be used for booking right now. It may have been used already or have ended.",
+  "Mehr Einmal-Links passen nicht zu einer Terminart. Zieh erst welche zurück.": "An appointment type cannot have more one-time links. Withdraw some first.",
+  "Diesen Link gibt es nicht (mehr).": "This link does not exist (any more).",
+  "Das geht erst, wenn der Termin vorbei ist.": "This only works once the appointment is over.",
+  "Die Adresse zum Weiterleiten muss mit https:// beginnen.": "The address to go on to must start with https://.",
+  "Gib nur die Adresse der Website ein, mit https:// und ohne Pfad, zum Beispiel https://www.example.com.": "Enter only the website’s address, with https:// and without a path, for example https://www.example.com.",
+  "In diese Datenbank lassen sich keine Besucher eintragen. Sie braucht eine E-Mail-Eigenschaft, und du musst dort schreiben dürfen.": "Visitors cannot be entered in this database. It needs an e-mail property, and you must be allowed to write there.",
+  "Buchungen bekommt nur ein Webhook, den du selbst angelegt hast.": "Only a webhook you set up yourself gets bookings.",
+  // Team booking pages (#1656).
+  "Diese Team-Buchungsseite gibt es nicht (mehr).": "This team booking page does not exist (any more).",
+  "Das können nur die Eigentümer des Arbeitsbereichs.": "Only the workspace's owners can do this.",
+  "Mehr Team-Buchungsseiten passen nicht in einen Arbeitsbereich.": "A workspace cannot have more team booking pages.",
+  "Mehr Mitglieder passen nicht auf eine Team-Buchungsseite.": "A team booking page cannot have more members.",
+  "Das geht nur mit vollen Mitgliedern dieses Arbeitsbereichs.": "This only works with full members of this workspace.",
+  "Eine Terminart geht nur mit Mitgliedern ihrer Team-Buchungsseite.": "An appointment type only works with members of its team booking page.",
+  "Mitglieder wählst du nur bei Terminarten einer Team-Buchungsseite.": "You choose members only for the types of a team booking page.",
+  "Dieses Mitglied kann den Termin nicht übernehmen.": "This member can't take over the appointment.",
+  "Gerade kann niemand sonst aus dem Team diesen Termin übernehmen.": "Nobody else in the team can take over this appointment right now.",
+  "Diese Buchung hat inzwischen jemand anderes.": "Somebody else has this booking by now.",
+  "Das geht nur bei kommenden Terminen.": "This only works for upcoming appointments.",
+  "Diese Buchung gibt es nicht (mehr).": "This booking does not exist (any more).",
+  "Im Kalender hat sich inzwischen etwas geändert. Bitte sieh noch einmal nach.": "Something has changed in the calendar meanwhile. Please look again.",
   "Der Mail-Client ist auf dieser Instanz ausgeschaltet.": "The mail client is switched off on this instance.",
   "Der Mail-Client ist in diesem Arbeitsbereich ausgeschaltet.": "The mail client is switched off in this workspace.",
   "Meeting nicht gefunden.": "Meeting not found.",
@@ -433,6 +489,26 @@ const exact = {
   "Mehrere dieser Dateien haben Anmerkungen – sie lassen sich nicht zusammenführen, sonst gingen Anmerkungen verloren.": "Several of these files have annotations – they can't be merged, or annotations would be lost.",
   "Eine dieser Dateien hat Anmerkungen – nur sie kann bleiben, sonst gingen ihre Anmerkungen verloren.": "One of these files has annotations – only it can stay, or its annotations would be lost.",
   "In diese Seite lassen sich keine Blöcke einfügen.": "Blocks cannot be inserted into this page.",
+  // Folders (#1658, modules/folders/folders.ts, modules/whiteboards/file-duplicates.ts).
+  "Diese Seite ist kein Ordner.": "This page is not a folder.",
+  "Nur Dateien aus Ordnern lassen sich verschieben.": "Only files in folders can be moved.",
+  "Dateien lassen sich nur innerhalb des Arbeitsbereichs verschieben.": "Files can only be moved within the workspace.",
+  "In diesem Ordner gibt es schon eine Datei mit diesem Namen.": "This folder already has a file with this name.",
+  "Dateien lassen sich nur in Ordner verschieben oder kopieren.": "Files can only be moved or copied into folders.",
+  "Dateien in Ordnern bleiben dort – sie lassen sich nicht mit anderen zusammenführen.": "Files in folders stay there – they can't be merged with others.",
+  "Eine dieser Dateien liegt in einem Ordner – nur sie kann bleiben.": "One of these files is in a folder – only it can stay.",
+  "In verschlüsselten Bereichen gibt es noch keine Ordner.": "There are no folders in encrypted spaces yet.",
+  "Ordner lassen sich nicht als Vorlage speichern. Dupliziere den Ordner, um seinen Inhalt mitzunehmen.": "Folders can't be saved as a template. Duplicate the folder to take its content along.",
+  // Whole folders and folders as ZIP (#1660, modules/folders/folder-tree.ts, modules/folders/folder-zip.ts).
+  "Ordnerpfade müssen innerhalb des Ziels liegen.": "Folder paths must stay within the target.",
+  "Ein Ordner in diesem Pfad hat keinen Namen.": "A folder in this path has no name.",
+  "Höchstens 20 Ordner ineinander.": "At most 20 folders inside each other.",
+  "Höchstens 2.000 Ordner auf einmal.": "At most 2,000 folders at a time.",
+  "Das ist zu viel für einen Download: höchstens 20.000 Dateien und 50 GB auf einmal. Lade einzelne Unterordner herunter.": "This is too much for one download: at most 20,000 files and 50 GB at a time. Download single subfolders.",
+  "Es laufen schon Downloads von dir. Warte, bis einer fertig ist.": "Downloads of yours are already running. Wait until one has finished.",
+  "Gerade laden viele diesen Ordner herunter. Bitte versuche es gleich noch einmal.": "Many people are downloading this folder right now. Please try again in a moment.",
+  "Hier gibt es keine Dateien zum Herunterladen.": "There are no files to download here.",
+  "Höchstens 500 Dateien und Unterordner auf einmal.": "At most 500 files and subfolders at a time.",
   // Uploading files through MCP (#924, modules/mcp/mcp-files.ts).
   "Gib entweder den Inhalt (content) oder eine Adresse (url) an.": "Give either the content (content) or an address (url).",
   "Mit content braucht die Datei einen Namen mit Endung (name).": "With content, the file needs a name with an extension (name).",
@@ -532,6 +608,7 @@ const exact = {
   "Notizbücher sind auf dieser Instanz ausgeschaltet.": "Notebooks are switched off on this instance.",
   "Das Journal ist auf dieser Instanz ausgeschaltet.": "The journal is switched off on this instance.",
   "Dashboards sind auf dieser Instanz ausgeschaltet.": "Dashboards are switched off on this instance.",
+  "Ordner sind auf dieser Instanz ausgeschaltet.": "Folders are switched off on this instance.",
   "Workflows sind auf dieser Instanz ausgeschaltet.": "Workflows are switched off on this instance.",
   "draw.io ist auf dieser Instanz ausgeschaltet.": "draw.io is switched off on this instance.",
   "Diese Ansichtsart ist auf dieser Instanz ausgeschaltet.": "This view type is switched off on this instance.",
@@ -553,6 +630,7 @@ const exact = {
   "Notizbücher sind in diesem Arbeitsbereich ausgeschaltet.": "Notebooks are switched off in this workspace.",
   "Das Journal ist in diesem Arbeitsbereich ausgeschaltet.": "The journal is switched off in this workspace.",
   "Dashboards sind in diesem Arbeitsbereich ausgeschaltet.": "Dashboards are switched off in this workspace.",
+  "Ordner sind in diesem Arbeitsbereich ausgeschaltet.": "Folders are switched off in this workspace.",
   "Workflows sind in diesem Arbeitsbereich ausgeschaltet.": "Workflows are switched off in this workspace.",
   "draw.io ist in diesem Arbeitsbereich ausgeschaltet.": "draw.io is switched off in this workspace.",
   "KI ist in diesem Arbeitsbereich ausgeschaltet.": "AI is switched off in this workspace.",
@@ -588,6 +666,15 @@ const exact = {
   "Gruppen aus dem Verzeichnis (SSO, SCIM, LDAP) können nicht mit einer Einladung vergeben werden.": "Directory groups (SSO, SCIM, LDAP) cannot be given with an invitation.",
   // Rename and delete workspace groups (#816, modules/workspaces/workspace-groups.ts).
   "Eine Gruppe mit diesem Namen gibt es in diesem Arbeitsbereich schon.": "A group with this name already exists in this workspace.",
+  // Versions of a file (#1659, modules/file-versions/file-versions.ts).
+  "Dateien aus dem Chat haben keine Versionen.": "Files from the chat have no versions.",
+  "In verschlüsselten Bereichen gibt es noch keine Dateiversionen.": "There are no file versions in encrypted spaces yet.",
+  "Diese Datei gehört zu einer Aufnahme, einem Clip oder einem Kommentar und lässt sich nicht ersetzen.": "This file belongs to a recording, a clip or a comment and cannot be replaced.",
+  "Dateien eines Notizbuchs lassen sich nicht ersetzen: Seine Blätter beziehen sich auf die Seiten der Datei.": "Files of a notebook cannot be replaced: its sheets refer to the pages of the file.",
+  "Eine neue Version muss dieselbe Art von Datei sein, zum Beispiel ein PDF für ein PDF oder ein Bild für ein Bild. Lade die Datei sonst als eigene Datei hoch.": "A new version must be the same kind of file, for example a PDF for a PDF or a picture for a picture. Otherwise upload the file as a file of its own.",
+  "Die Datei wurde inzwischen von jemand anderem geändert. Lade sie neu und versuche es noch einmal.": "Someone else has changed the file in the meantime. Reload it and try again.",
+  "Diese Version gibt es nicht mehr.": "This version no longer exists.",
+  "Die Datei hat inzwischen eine neue Version. Deine Anmerkungen gehören zur vorigen – öffne die Datei neu.": "The file has a new version by now. Your annotations belong to the previous one – open the file again.",
   "Die Gruppe wurde inzwischen umbenannt. Bitte neu laden.": "The group was renamed meanwhile. Please reload.",
   // Directory groups by hand (modules/auth/directory-groups.ts, #451).
   "Gruppenname fehlt.": "Group name missing.",
@@ -1085,6 +1172,8 @@ const exact = {
   "Dieser Link ist abgelaufen.": "This link has expired.",
   "Dieser Link ist mit einem Passwort geschützt.": "This link is protected with a password.",
   "Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.": "Too many attempts. Please try again in 15 minutes.",
+  "Bitte ausfüllen.": "Please answer.",
+  "Zu viele Versuche. Bitte in einer Stunde erneut versuchen.": "Too many attempts. Please try again in an hour.",
   "Ungültige Anfrage.": "Invalid request.",
   "Link nicht gefunden.": "Link not found.",
   "Das Passwort stimmt nicht.": "The password is wrong.",
@@ -1267,6 +1356,7 @@ const exact = {
   "Dieses API-Token darf nur lesen.": "This API token may only read.",
   "Für eine neue Adresse oder ein anderes Format bitte die Zugangsdaten erneut eingeben.": "For a new address or another format, please enter the credentials again.",
   "Diese Seite ist gesperrt.": "This page is locked.",
+  "Du bist inzwischen mit einem anderen Konto angemeldet.": "You are now signed in with a different account.",
   "Eine Checkliste braucht eine Erledigt-Eigenschaft: ein Kontrollkästchen „Erledigt“ oder einen Status mit einer Option wie „Erledigt“.":
     "A checklist needs a done property: a checkbox “Done” or a status with an option like “Done”.",
   "Neue Arbeitsbereiche erstellen auf dieser Instanz nur Admins.": "On this instance only administrators create new workspaces.",
@@ -1479,6 +1569,7 @@ const exact = {
   "Block nicht gefunden.": "Block not found.",
   "Neue Dokumentversion verfügbar.": "New document version available.",
   "Diese Cursorinstanz gehört zu einem anderen Dokument.": "This cursor instance belongs to another document.",
+  "Bitte fülle mindestens ein Feld aus.": "Please fill in at least one field.",
   "Ungültige Zahl.": "Invalid number.",
   "Bitte eine hochgeladene Datei oder einen http(s)-Link verwenden.": "Please use an uploaded file or an http(s) link.",
   "Formular nicht gefunden.": "Form not found.",
@@ -2732,6 +2823,7 @@ const patterns: [RegExp, string][] = [
   [/^Höchstens (\d+) Banner – lösche zuerst alte\.$/, "At most $1 banners – delete old ones first."],
   [/^Ein Notizbuch hat höchstens (\d+) Blätter\.$/, "A notebook has at most $1 sheets."],
   [/^Ein Notizbuch hat höchstens (\d+) Anhänge\.$/, "A notebook has at most $1 attachments."],
+  [/^Unbekannte Eigenschaft: (.+)$/s, "Unknown property: $1"],
   [/^Unbekannte Eigenschaft im KI-Prompt: (.+)$/, "Unknown property in the AI prompt: $1"],
   [/^Bitte höchstens (\d+) Seiten je (.+)-Export auswählen\.$/, "Please select at most $1 pages per $2 export."],
   [/^Bitte höchstens (.+) Datensätze je (.+)-Export auswählen\.$/, "Please select at most $1 records per $2 export."],
@@ -3035,6 +3127,7 @@ const patterns: [RegExp, string][] = [
   [/^„(.+)“ lässt sich nicht als bearbeitbares Diagramm übernehmen\.$/, "“$1” cannot be imported as an editable diagram."],
   [/^Der Text ist zu lang \(höchstens (\d+) Zeichen\)\.$/, "The text is too long (at most $1 characters)."],
   [/^Das Diagramm hat zu viele Elemente \(höchstens (\d+)\)\.$/, "The diagram has too many elements (at most $1)."],
+  [/^Den Ordner „(.+)“ kannst du nicht ändern\.$/, "You can’t change the folder “$1”."],
   [/^Unbekannter Diagrammtyp: (.+)$/, "Unknown diagram type: $1"],
 ];
 
@@ -3104,6 +3197,16 @@ export function localNumbers(value: string, locale: Locale): string {
 export function englishMessage(message: string): string {
   return english(message, "en");
 }
+// "Status: Unbekannte Auswahl." (validateCellPatch): the property's name
+// before a message of its own.
+function propertyMessage(message: string) {
+  if (Object.hasOwn(exact, message)) return null;
+  for (let at = message.indexOf(": "); at > 0; at = message.indexOf(": ", at + 1)) {
+    const reason = message.slice(at + 2);
+    if (Object.hasOwn(exact, reason)) return { name: message.slice(0, at), reason, text: exact[reason] };
+  }
+  return null;
+}
 // `locale` only sets the notation of numbers in the values (GERMAN_NUMBERS);
 // the text is English.
 function english(message: string, locale: Locale): string {
@@ -3126,11 +3229,16 @@ function english(message: string, locale: Locale): string {
       return numbers
         ? message.replace(pattern, (...groups: string[]) => text.replace(/\$(\d)/g, (_, n: string) => localNumbers(groups[Number(n)] ?? "", locale)))
         : message.replace(pattern, text);
+  const named = propertyMessage(message);
+  if (named) return `${named.name}: ${named.text}`;
   return message;
 }
 // A German message in another language (e-mails, push notifications).
 export function localizedMessage(message: string, locale: Locale) {
   if (locale === "de") return message;
+  const named = propertyMessage(message);
+  if (named && english(message, locale) === `${named.name}: ${named.text}`)
+    return `${named.name}${locale === "fr" ? " : " : ": "}${translate(locale)(named.reason, named.text)}`;
   // An incident notice is worded piece by piece in the language itself.
   return incidentText(message, locale) ?? translate(locale)(message, english(message, locale));
 }

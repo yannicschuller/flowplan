@@ -3,8 +3,8 @@
 // writing a tree back as text, the visual filter builder's view of it and
 // the date ranges.
 //
-//   words              full text; words next to each other form a phrase
-//   "some words"       a phrase
+//   words              full text; every word must occur, in any order
+//   "some words"       exactly these words next to each other
 //   #tag  #"two words" pages and records with the tag (#70, #79)
 //   Name:value         a page property (modules/document-model/page-properties.ts: contains,
 //                      equals an option, >, <, >=, <=, a..b, *, -)
@@ -63,7 +63,7 @@ function condText(c: Cond): string {
       const v = clean(c.value);
       // A NOT before several words, or words that would read as
       // something else, take quotes.
-      return not + (SPECIAL.test(v) || KEY.test(v) || (c.not && /\s/.test(v)) || /^\d/.test(v) && c.not ? `"${v}"` : v);
+      return not + (c.quoted || SPECIAL.test(v) || KEY.test(v) || (c.not && /\s/.test(v)) || /^\d/.test(v) && c.not ? `"${v}"` : v);
     }
     case "tag": {
       const v = clean(c.value);
@@ -88,7 +88,7 @@ export function queryText(node: QueryNode | null, nested = false): string {
     if (i === 0) body = parts[0];
     else if (node.type === "or") body += ` OR ${parts[i]}`;
     else {
-      // Two words in a row would become one phrase: AND keeps them apart.
+      // Two words in a row would become one condition: AND keeps them apart.
       const prev = node.items[i - 1];
       const words = prev.type === "text" && !prev.not && item.type === "text" && !item.not;
       body += `${words ? " AND " : " "}${parts[i]}`;
@@ -106,17 +106,15 @@ export const normalizeQuery = (input: string) => queryText(parseQuery(input).nod
 export function isClassicQuery(node: QueryNode | null): boolean {
   if (!node) return true;
   const items = node.type === "and" && !node.not ? node.items : [node];
-  let words = 0;
   for (const item of items) {
     if (isGroup(item)) return false;
     if (item.type === "text") {
       if (item.not) return false;
-      words++;
     } else if (item.type === "prop") {
       if (item.not) return false;
     } else if (item.type !== "tag") return false;
   }
-  return words <= 1;
+  return true;
 }
 // Every condition of a tree.
 export function conditions(node: QueryNode | null): Cond[] {

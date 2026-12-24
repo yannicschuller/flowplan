@@ -5,7 +5,7 @@ import type { Field } from "@/modules/shared/types";
 import { cellText } from "@/modules/database-model/database";
 import { percentAggregate } from "@/modules/database-model/rollups";
 import { formatFieldNumber, ratingMax } from "@/modules/database-model/field-format";
-import { formatDateValue, hasOffset, isTimed, validDateValue } from "@/modules/shared/date-values";
+import { formatDateValue, validDateValue } from "@/modules/shared/date-values";
 const errors = {
   "#ACCESS": tr("Kein Zugriff auf die verknüpfte Datenbank", "No access to the linked database"),
   "#PROPERTY": tr("Verknüpfte Eigenschaft fehlt", "Linked property missing"),
@@ -33,9 +33,9 @@ export function RollupValue({
     );
   if (value === null || value === undefined)
     return <span className="muted">—</span>;
-  // Earliest/latest Created or Edited time (#129) and other instants read
-  // in the viewer's time zone.
-  if (isCellText(value) && validDateValue(value) && isTimed(value) && hasOffset(value))
+  // Earliest/latest date like a date property (#1643); Created or Edited
+  // time (#129) and other instants read in the viewer's time zone.
+  if (isCellText(value) && validDateValue(value))
     return <span>{formatDateValue(value)}</span>;
   if (!isCellNumber(value)) return <span>{cellText(value) || "—"}</span>;
   // Number properties use the same bar/ring display with their own format.

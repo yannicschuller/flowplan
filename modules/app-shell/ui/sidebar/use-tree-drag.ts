@@ -28,7 +28,7 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
   const { folds, recordFolds, revealed } = treeFolds;
   const { treeHandleDropRef, treeHandleEnd: treeHandleEndRef, treeMark: treeMarkRef } = treeHandle;
   const { setPageMenu, setTreeDrop, treeFilter, treeRoot } = treeUi;
-  const { titledPages, treeIndex } = view;
+  const { activePages, titledPages, treeIndex, writesIn } = view;
   // After a page is dropped elsewhere in the tree, the other pages move up
   // or down to make room smoothly instead of jumping (FLIP from the
   // positions measured at the drop).
@@ -109,10 +109,39 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
       return result;
     }));
   }
+  // The heading of a space, the row of a sub-space or "Noch keine Seiten"
+  // take pages too (#1534): an empty one has no page to drop beside. null
+  // where the page may not go or already is.
+  function spaceTarget(at: Element | null | undefined, source: string | null) {
+    const row = at?.closest<HTMLElement>("[data-drop-space]");
+    const id = row?.dataset.dropSpace;
+    if (!row || !id || !source || !writesIn(id)) return null;
+    const p = activePages.find((x) => x.id === source);
+    if (draggedPages(source).length < 2 && p?.space_id === id && !p.parent_id) return null;
+    return { row, id };
+  }
+  // At the end of the space's top level, as with "Verschieben nach …".
+  function moveToSpace(source: string, sid: string) {
+    if (draggedPages(source).length > 1) {
+      runWorkspaceAction(bulkPages("move", `space:${sid}`));
+      return;
+    }
+    runWorkspaceAction(movingChecked([source], { spaceId: sid }, async (meta) => {
+      markTreeMove();
+      const result = await act({ action: "page.move", pageId: source, spaceId: sid, parentId: null, ...(!!meta && { meta }) });
+      if (result) treeHaptic("success");
+      return result;
+    }));
+  }
   // Moves a page dropped by the handle onto a row of the tree.
   const dropTreeHandle: typeof treeHandleDropRef.current = (source, x, y) => {
     const target = touchTarget(x, y);
-    if (!target || target.id === source) return;
+    if (!target) {
+      const space = spaceTarget(document.elementFromPoint(x, y), source);
+      if (space) moveToSpace(source, space.id);
+      return;
+    }
+    if (target.id === source) return;
     moveInTree(source, target.id, target.placement);
   };
   // A page lifted by its handle (touch after the hold, pen and mouse once
@@ -140,11 +169,12 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
       // …but not past the pages: with the tabs (#1082) the list below the
       // navigation is short, and "Mehr" and "Erste Schritte" after the
       // tree could fill it.
-      scrollTargets: () => treeRoot.current?.querySelectorAll(".page-nav[data-page-id]"),
+      scrollTargets: () => treeRoot.current?.querySelectorAll(".page-nav[data-page-id], [data-drop-space]"),
       onMove: (point) => {
         const target = touchTarget(point.x, point.y);
+        const space = target ? null : spaceTarget(document.elementFromPoint(point.x, point.y), source);
         if (target && target.id !== source) markTreeRow(target.row, target.placement);
-        else markTreeRow(null);
+        else markTreeRow(space?.row ?? null, "inside");
       },
       onDrop: (point) => {
         done();
@@ -244,7 +274,7 @@ export function useTreeDrag({ core, dialogs, env, pageSelection, selection, tree
       }
     },
   });
-  return { treeLayout, treeMove, treeItems, markTreeMove, draggedPages, dropOnDatabase, moveInTree, dropTreeHandle, startTreeHandleDrag, recordDropRef, dropRecord, pressMenu, pressOpen };
+  return { treeLayout, treeMove, treeItems, markTreeMove, draggedPages, dropOnDatabase, moveInTree, markTreeRow, spaceTarget, moveToSpace, dropTreeHandle, startTreeHandleDrag, recordDropRef, dropRecord, pressMenu, pressOpen };
 }
 export type TreeDrag = ReturnType<typeof useTreeDrag>;
 

@@ -11,6 +11,8 @@ import { showToast, showUndo } from "@/modules/ui/ui/toast";
 import { commandOverlay, type Command } from "@/modules/app-shell/optimistic-commands";
 import type { UndoPlan } from "@/modules/app-shell/undo";
 import { appCache } from "@/modules/shared/swr-cache";
+import { afterOwnSaves } from "@/modules/ui/own-setting-saves";
+import { useUnsentSync } from "@/modules/unsent/ui/unsent-sync";
 import type { Bootstrap } from "@/modules/shared/types";
 import { api, ApiError, conditionalGet, isTransient, reportError, deviceOffline, OfflineNotice } from "@/modules/ui/ui/ui";
 import { type SinceVisit } from "@/modules/documents/ui/page-activity";
@@ -99,6 +101,10 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
     const pages = withLocalPages(b.pages, offlineQueue.queue, offlineQueue.failed, b.workspace.id, b.user.id);
     return pages === b.pages ? b : { ...b, pages };
   }, [bootState, layers, offlineQueue.queue, offlineQueue.failed]);
+  // Changes that are only on this device, sent while their page is closed (#1561).
+  const pagesNow = boot.pages;
+  const titleOf = useCallback((id: string) => pagesNow.find((p) => p.id === id)?.title || undefined, [pagesNow]);
+  const unsent = useUnsentSync(boot.user.id, titleOf, online);
   const data = useMemo(
     () => (dataState ? layers.reduce((d, layer) => (layer.page ? safeLayer(layer.page, d) : d), dataState) : null),
     [dataState, layers],
@@ -182,10 +188,9 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
     }
     let result: Bootstrap;
     try {
-      // Unchanged (304): the same object, setBoot changes nothing.
-      result = await bootIfChanged(
-        `/api/bootstrap?workspace=${currentWorkspace.current}`,
-      );
+      // Unchanged (304): the same object, setBoot changes nothing. Never one
+      // from before an own setting was saved: it would undo it.
+      result = await afterOwnSaves(() => bootIfChanged(`/api/bootstrap?workspace=${currentWorkspace.current}`));
     } catch (error) {
       if (version !== navigationVersion.current || navigationPending.current)
         return;
@@ -388,6 +393,6 @@ export function usePageData({ env, props }: { env: ShellEnvironment; props: Work
           : { pageId: data.page.id, value: data.sinceVisit || null },
       );
   }
-  return { bootState, setBoot, pageId, setPageId, screen, setScreen, routeSettled, setRouteSettled, dataState, setData, missingPage, setMissingPage, signedOut, setSignedOut, busy, setBusy, revalidating, setRevalidating, online, setOnline, refreshRef, offlineQueue, localWaiting, boot, data, splitReloads, currentId, currentWorkspace, screenRef, html, notify, notifyError, setHtml, pageHtml, readHtml, navigationVersion, navigationPending, keepNavOnce, bootMissed, refresh, refreshInBackground, setPageRows, localOpen, dataRef, missingRef, bootRef, busyRef, undoRef, mutate, act, markTasksSeen, visitedPage, setVisitedPage, since, setSince };
+  return { bootState, setBoot, pageId, setPageId, screen, setScreen, routeSettled, setRouteSettled, dataState, setData, missingPage, setMissingPage, signedOut, setSignedOut, busy, setBusy, revalidating, setRevalidating, online, setOnline, unsent, titleOf, refreshRef, offlineQueue, localWaiting, boot, data, splitReloads, currentId, currentWorkspace, screenRef, html, notify, notifyError, setHtml, pageHtml, readHtml, navigationVersion, navigationPending, keepNavOnce, bootMissed, refresh, refreshInBackground, setPageRows, localOpen, dataRef, missingRef, bootRef, busyRef, undoRef, mutate, act, markTasksSeen, visitedPage, setVisitedPage, since, setSince };
 }
 export type PageDataState = ReturnType<typeof usePageData>;

@@ -15,6 +15,7 @@ import { choiceChipClass } from "@/modules/database-model/option-colors";
 import { formatFieldDate, formatFieldNumber, formatTimestamp, isTimestampType } from "@/modules/database-model/field-format";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import type { TaskPropertiesOfDatabase, TaskPropertyField, TaskPropertyValue } from "@/modules/tasks/my-task-properties";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { DONE_LABEL } from "./task-classes";
 
 // A value as words (the chip's title and for screen readers).
@@ -159,7 +160,7 @@ export function TaskPropertiesPicker({
         return (
           <fieldset key={d.databaseId} className="display-grid gap-2 min-w-0 m-0 p-0 [border:0]" disabled={busy}>
             <legend className="inline-flex items-center gap-1.5 mb-2 p-0 font-semibold">
-              <PageIcon name={d.icon} size={14} />
+              <PageIcon name={shownPageIcon(d.icon, "database")} size={14} />
               <span>{title}</span>
             </legend>
             {d.fields.length ? (

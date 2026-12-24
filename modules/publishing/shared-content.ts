@@ -222,7 +222,8 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
           },
         }));
       }
-  const files = await flatMapAsync(
+  // A folder lists its files itself, a window at a time (modules/folders/folder-share.ts).
+  const files = s.page.kind === "folder" ? [] : await flatMapAsync(
     await orm
       .select(shareFileColumns)
       .from(filesTable)

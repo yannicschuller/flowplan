@@ -1,5 +1,6 @@
 import type { JsonValue } from "@/modules/shared/json-value";
 import { useMemo, useSyncExternalStore } from "react";
+import { ownSettingSaved } from "@/modules/ui/own-setting-saves";
 import { hiddenModulesOf, moduleShownIn, sameModules, type FeatureModule, type FeatureModulesBoot } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "./feature-levels";
 import { listDelta, type ListDelta } from "@/modules/shared/list-delta";
@@ -116,6 +117,7 @@ export function saveFeatureModules<Result>(mutate: (body: Record<string, JsonVal
     })
     .finally(() => {
       pending--;
+      ownSettingSaved();
     });
 }
 // The instance's default changed (Administration → Instanz): whoever has no

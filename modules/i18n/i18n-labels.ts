@@ -114,6 +114,8 @@ const labels = {
   "Sicherheitsvorfälle der Instanz": "Security incidents of the instance",
   "KI-Kontingent der Instanz": "AI quota of the instance",
   "Wöchentliche Fehlerübersicht": "Weekly error summary",
+  "Warnungen zum Server": "Server warnings",
+  "Kritische Warnungen zum Server": "Critical server warnings",
   "Meldungen zu öffentlichen Inhalten": "Reports of public content",
   Lernerinnerungen: "Study reminders",
   Chatnachrichten: "Chat messages",

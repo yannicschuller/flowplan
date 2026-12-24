@@ -39,6 +39,7 @@ import { tileTypes, tileSizes, type Tile, type TileSize, type TileType } from "@
 import type { DashboardSources } from "@/modules/home/dashboard";
 import type { DatabaseData } from "@/modules/database-model/database-data";
 import type { Field, Page, Role, Row, MemberProfile, View } from "@/modules/shared/types";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 
 const DatabaseView = dynamic(() => loadView(() => loadHost("databaseView")), { ssr: false });
 const FlowletHost = dynamic(() => loadView(() => import("@/modules/flowlets/ui/flowlet-host").then((m) => ({ default: m.FlowletHost }))), { ssr: false });
@@ -487,7 +488,7 @@ function TileBody({
           <ul className="dashboard-list [list-style:none] m-[0] p-[0] flex flex-col gap-fixed-6">
             {(data.pages || []).map((page) => (
               <li key={page.id}>
-                <PageIcon name={page.icon} size={16} />
+                <PageIcon name={shownPageIcon(page.icon, page.kind)} size={16} />
                 <a href={`/#page=${page.id}`}>{page.title || t("Ohne Titel", "Untitled")}</a>
                 <small className="dashboard-muted">{shortDate(page.updated_at)}</small>
               </li>

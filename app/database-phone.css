@@ -1,6 +1,6 @@
-/* Databases on phones (#992, modules/screens/ui/database-phone.tsx): table views as
-   cards, the tools as chips and sheets, quick add, the selection's bar and
-   the full-screen record. Rendered only in the phone layout. */
+/* Databases on phones (#992, modules/screens/ui/database-phone.tsx): the tools of
+   every view as chips and sheets (#1605), table views as cards, quick add,
+   the selection's bar and the full-screen record. Rendered only in the phone layout. */
 
 /* ---- Tools ---- */
 .phone-tools {
@@ -191,19 +191,6 @@
 }
 
 /* ---- Cards ---- */
-.phone-cards-empty p {
-  margin: 0;
-  max-width: 28ch;
-  color: var(--secondary);
-  font-size: var(--text-base);
-  line-height: 1.45;
-}
-.phone-cards-empty small {
-  font-size: var(--text-md);
-}
-.phone-cards-empty .button {
-  min-height: 44px;
-}
 .phone-card-wrap {
   border-radius: var(--radius-lg);
 }
@@ -321,22 +308,6 @@
   transform: rotate(-90deg);
 }
 
-/* ---- Quick add ---- */
-.phone-fab {
-  border: 0;
-  border-radius: 50%;
-  background: var(--blue);
-  color: var(--on-accent);
-  box-shadow: 0 6px 18px color-mix(in srgb, var(--blue) 35%, transparent), 0 2px 4px #0000001f;
-}
-.phone-fab:active {
-  background: var(--accent-strong);
-}
-/* The real table of a view (#1013) ends above the "+", which covered its
-   last row and the sums below it (#1354); the cards keep their own room. */
-.phone-fab + .scroll-fade {
-  margin-bottom: calc(56px + var(--space-6));
-}
 /* ---- Selection ---- */
 .phone-select-bar {
   border: 1px solid var(--border);

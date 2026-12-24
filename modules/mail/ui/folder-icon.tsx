@@ -40,7 +40,7 @@ export function folderName(folder: Pick<FolderEntry, "use" | "name">, t: T): str
     case "drafts":
       return t("Entwürfe", "Drafts");
     case "archive":
-      return t("Archiv", "Archive");
+      return t("Archiv", "Archive||folder");
     case "trash":
       return t("Papierkorb", "Trash");
     case "junk":

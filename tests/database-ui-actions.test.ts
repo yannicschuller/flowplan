@@ -373,7 +373,7 @@ test("a lost record stops reconnect requests and ignores an earlier offline fail
   const first = Promise.withResolvers<Response>();
   let calls = 0;
   t.mock.method(globalThis, "fetch", async () => ++calls === 1 ? first.promise : Response.json({ error: "gone" }, { status: 403 }));
-  await render(h(RowDocument, { pageId: "db", rowId: "r", userId: "member", pages: [], members: [], editable: false, onError, onChanged: async () => true }));
+  await render(h(RowDocument, { pageId: "db", rowId: "r", place: { id: "db", space_id: "space", workspace_id: "ws" }, userId: "member", pages: [], members: [], editable: false, onError, onChanged: async () => true }));
   await act(async () => window.dispatchEvent(new Event("online")));
   await act(async () => first.reject(null));
   await act(async () => window.dispatchEvent(new Event("online")));
@@ -490,7 +490,7 @@ test("saving a snapshot once still refreshes its parent if the record becomes in
     return ++reads === 1 ? first.promise : Response.json({ error: "No access" }, { status: 403 });
   });
   await render(h(RowDocument, {
-    pageId: "db", rowId: "other", userId: "member", pages: [], members: [], editable: true, onError,
+    pageId: "db", rowId: "other", place: { id: "db", space_id: "space", workspace_id: "ws" }, userId: "member", pages: [], members: [], editable: true, onError,
     onChanged: async () => { changes++; throw new Error("private-refresh"); },
   }));
   await act(async () => button(".row-document-heading .icon-button").click());

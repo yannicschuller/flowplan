@@ -39,7 +39,7 @@ import { db } from "@/modules/platform/db-driver";
 import { acceptInvites, hash } from "./auth";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
-import { mailConfig, queueLinkMail } from "@/modules/notifications/mail";
+import { dispatchMail, mailConfig, queueLinkMail } from "@/modules/notifications/mail";
 import { allow } from "@/modules/platform/action-limits";
 import { securityEvent } from "./security-events";
 import { auditAsync } from "@/modules/platform/audit";
@@ -61,7 +61,7 @@ const ADDRESS_LOCK = "flowplan:first-account";
 export type PendingEmailChange = { email: string; expires: number };
 const linkToken = z.string().min(1).max(200);
 const base = () => appUrl().replace(/\/$/, "");
-const tooMany = (locale: Locale) => translate(locale)("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes.");
+const tooMany = (locale: Locale) => translate(locale)("Zu viele Versuche. Bitte in einer Stunde erneut versuchen.", "Too many attempts. Please try again in an hour.");
 
 // The change this account waits for (null without one).
 export async function pendingEmailChange(userId: string, now = Date.now()): Promise<PendingEmailChange | null> {
@@ -215,6 +215,8 @@ export async function requestEmailChange(userId: string, input: Awaited<ReturnTy
     label: tr("Änderung abbrechen", "Cancel the change"),
     url: `${base()}/email-change?token=${cancel}&cancel=1`,
   });
+  // Both messages now, not with the next round of the queue (#1648).
+  dispatchMail().catch((cause: unknown) => console.error("E-Mail-Versand fehlgeschlagen", cause));
   securityEvent("account.email_change_requested", { actorId: userId });
   return pending;
 }

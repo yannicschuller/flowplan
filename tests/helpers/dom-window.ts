@@ -3,7 +3,7 @@ import type { TestContext } from "node:test";
 
 const DOM_GLOBALS = ["window", "document", "Node", "HTMLElement", "Element", "getComputedStyle", "MutationObserver", "DOMParser", "KeyboardEvent"] as const;
 // Further classes a test's code needs as globals.
-type ExtraDomGlobal = "HTMLImageElement" | "CustomEvent" | "DOMRect";
+type ExtraDomGlobal = "Event" | "HTMLImageElement" | "CustomEvent" | "DOMRect";
 
 export function installDom(t: TestContext, extra: readonly ExtraDomGlobal[] = []) {
   const win = new Window({ url: "https://flowplan.test/" });

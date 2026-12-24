@@ -21,6 +21,8 @@ import { InkToolbar } from "@/modules/notebooks/ui/ink/ink-toolbar";
 import { useMenuPlacement } from "@/modules/notebooks/ui/ink/menu-placement";
 import { useInkEditor, type InkEditor } from "@/modules/notebooks/ui/ink/use-ink-editor";
 import { convertSelection } from "@/modules/notebooks/ui/ink/convert";
+import { fileSubAddress } from "@/modules/shared/file-address";
+import { useFileContent } from "@/modules/ui/ui/file-content";
 import { PDF_INK_EVENT, renderPage, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import type { PageSize } from "@/modules/shared/ink/coords";
@@ -152,10 +154,15 @@ export type PdfNoticeText = { text: string; error?: boolean };
 export function usePdfAnnotations(src: string, title: string, annotating: boolean) {
   const t = useT();
   const editor = useInkEditor(emptyInk(), { active: annotating });
-  const inkUrl = `${src}/ink`;
+  const inkUrl = fileSubAddress(src, "/ink");
   const { reset } = editor;
+  // Another version of the PDF (#1659) is shown once nothing is being written
+  // on this one (a save on the earlier one is refused, modules/pdf/ink-store.ts).
+  const latest = useFileContent(src);
+  const [content, setContent] = useState(latest);
+  if (!annotating && content !== latest) setContent(latest);
   // Loaded with the PDF; null until then.
-  const [ink, setInk] = useState<{ version: number; canEdit: boolean } | null>(null);
+  const [ink, setInk] = useState<{ version: number; canEdit: boolean; fileVersion?: number } | null>(null);
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState<PdfNoticeText | null>(null);
@@ -163,15 +170,16 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
   const inkRef = useRef(ink);
   const [canRecognize, setCanRecognize] = useState(false);
   const loadInk = useCallback((signal: AbortSignal) =>
-    api<{ doc: InkDoc; version: number; canEdit: boolean }>(inkUrl, undefined, {}, signal), [inkUrl]);
+    api<{ doc: InkDoc; version: number; canEdit: boolean; fileVersion?: number }>(inkUrl, undefined, {}, signal), [inkUrl]);
   useAbortableTask(loadInk, {
+    revision: content,
     onStart: () => setCanRecognize(recognitionAvailable()),
     onSuccess(data) {
       // Hidden for this person (#836): no "Anmerken" for a PDF without
       // annotations; ones that exist stay editable.
       const doc = parseInk(data.doc);
       reset(doc);
-      inkRef.current = { version: data.version, canEdit: data.canEdit && (moduleShown("pdf") || hasInk(doc)) };
+      inkRef.current = { version: data.version, canEdit: data.canEdit && (moduleShown("pdf") || hasInk(doc)), fileVersion: data.fileVersion };
       setInk(inkRef.current);
     },
     // Without ink (older server, no access to it) the PDF still shows.
@@ -216,6 +224,8 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
         const result = await api<{ version: number; conflict: { by: string | null; at: number; version: number } | null }>(inkUrl, {
           base: current.version,
           doc: snapshot,
+          // The version of the file it was written on (#1659).
+          fileVersion: current.fileVersion,
         });
         inkRef.current = { ...current, version: result.version };
         setInk((now) => (now ? { ...now, version: result.version } : now));
@@ -304,6 +314,8 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
   const dirty = annotating && editor.dirty;
   useEventListener(dirty ? globalThis.window : null, "beforeunload", (event) => event.preventDefault());
   return {
+    // Changes with the version of the PDF shown: its document is read again.
+    content,
     editor,
     ink,
     saving,

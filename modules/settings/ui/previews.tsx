@@ -265,7 +265,7 @@ export function NotificationPreview() {
         <span className={cn(PILL, on ? "bg-live-soft text-live-on-text" : "bg-hover text-muted-foreground")}>{on ? t("an", "on||switch") : t("aus", "off")}</span>
       </div>
       <div
-        className="mx-0 mt-0 mb-3 inline-flex max-w-full flex-wrap gap-0.5 rounded-control text-sm border border-border bg-surface p-0.75 [justify-self:start]"
+        className="mx-0 mt-0 mb-3 inline-flex max-w-full flex-wrap gap-0.5 rounded-control text-sm border border-border bg-surface p-0.75 [justify-self:start] main-narrow:flex main-narrow:justify-self-stretch"
         role="tablist"
         aria-label={t("Kanal", "Channel")}
       >
@@ -275,7 +275,7 @@ export function NotificationPreview() {
             type="button"
             role="tab"
             aria-selected={channel === c.id}
-            className="inline-flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-control px-2.5 py-1 font-scope text-secondary-text [background:none] [border:0] hover-any:not-aria-selected:text-foreground aria-selected:text-primary aria-selected:shadow-scope-on aria-selected:[background:var(--bg)] main-narrow:flex-none"
+            className="inline-flex min-h-7.5 cursor-pointer items-center gap-1.5 rounded-control px-2.5 py-1 font-scope text-secondary-text [background:none] [border:0] hover-any:not-aria-selected:text-foreground aria-selected:text-primary aria-selected:shadow-scope-on aria-selected:[background:var(--bg)] main-narrow:grow main-narrow:shrink-0 main-narrow:justify-center"
             onClick={() => setChannel(c.id)}
           >
             <c.Icon size={14} aria-hidden /> {c.label}
@@ -379,10 +379,10 @@ export function InstanceStorageChart({ databaseBytes, uploadBytes, accounts }: {
     <SettingGroup id="storage-chart" title={t("Auf einen Blick", "At a glance")} description={t(`Zusammen ${sizeText(databaseBytes + uploadBytes)} – live aus der Instanz.`, `${sizeText(databaseBytes + uploadBytes)} in total – live from the instance.`)}>
       <StorageStack databaseBytes={databaseBytes} uploadBytes={uploadBytes} />
       {top.length > 0 && (
-        <div className="display-grid gap-1.5 px-4 pt-2.5 pb-4 text-md">
-          <strong>{t("Die meisten Dateien", "Most files")}</strong>
+        <div className="display-grid grid-cols-[fit-content(45%)_minmax(3rem,1fr)_auto] gap-x-2.5 gap-y-1.5 px-4 pt-2.5 pb-4 text-md">
+          <strong className="col-span-full">{t("Die meisten Dateien", "Most files")}</strong>
           {top.map((a, i) => (
-            <div key={i} className="sv-hbar display-grid grid-cols-[8.75rem_minmax(0,1fr)_4.5rem] items-center gap-2.5 main-narrow:grid-cols-[6rem_minmax(0,1fr)_3.75rem]">
+            <div key={i} className="sv-hbar col-span-full display-grid grid-cols-subgrid items-center">
               <span className="truncate">{a.name}</span>
               <progress max={1000} value={Math.round((a.bytes / max) * 1000)} aria-label={`${a.name}: ${sizeText(a.bytes)}`} />
               <strong className="text-right font-[550]">{sizeText(a.bytes)}</strong>

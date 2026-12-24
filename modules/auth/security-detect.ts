@@ -13,6 +13,7 @@ import { orm } from "@/modules/platform/orm";
 import { notificationsTable } from "@/modules/platform/db-schema/notifications";
 import { securityEventsTable } from "@/modules/platform/db-schema/security-events";
 import { securityIncidentsTable } from "@/modules/platform/db-schema/security-incidents";
+import { usersTable } from "@/modules/platform/db-schema/users";
 import { probingDetail, securityDetail, securityRules, type SecurityRule } from "@/modules/i18n/security-kinds";
 import { addressHash, type SecurityEvent } from "@/modules/platform/security-recorder";
 import { notificationFields } from "@/modules/platform/notification-fields";
@@ -277,9 +278,27 @@ function mayReport(now: number) {
   recent.push(now);
   return true;
 }
+// People's names in place of their account ids, for the administrators'
+// notification and the list of incidents (#1586). The event log and the
+// alert webhook keep the ids.
+export async function withAccountNames(recorded: string[]): Promise<string[]> {
+  // What an emergency-access entry notes after the two people ("waited 7d",
+  // modules/auth/emergency-access.ts) stays in the event log.
+  const details = recorded.map((d) => d.replace(/^((?:\d+: )?holder:[\w-]+ contact:[\w-]+) .*$/s, "$1"));
+  const uuid = /\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/gi;
+  const ids = [...new Set(details.flatMap((d) => d.match(uuid) ?? []))];
+  const names = new Map<string, string>();
+  for (const accountId of ids) {
+    const [user] = await orm.select({ name: usersTable.name, email: usersTable.email }).from(usersTable).where(eq(usersTable.id, accountId)).limit(1);
+    const name = user?.name?.trim() || user?.email;
+    if (name) names.set(accountId, name);
+  }
+  return names.size ? details.map((d) => d.replace(uuid, (found) => names.get(found) ?? found)) : details;
+}
 async function report(incident: string, rule: SecurityRule, detail: string, now: number) {
   try {
     if (!mayReport(now)) return;
+    const [named] = await withAccountNames([detail]);
     const { adminUserIds } = await import("@/modules/instance/admin-ids");
     const { incidentThreshold } = await import("@/modules/notifications/notification-prefs");
     const { incidentPasses } = await import("@/modules/platform/notification-kinds");
@@ -289,13 +308,13 @@ async function report(incident: string, rule: SecurityRule, detail: string, now:
     // Sicherheit either way. The notification leads to the incident's page.
     for (const admin of await adminUserIds())
       if (incidentPasses(await incidentThreshold(admin), severity)) {
-        const [actor_id, subtype, level, params, excerpt] = notificationFields({ subtype: "incident", severity: severity === "critical" ? "critical" : "warn", params: { rule, detail } });
+        const [actor_id, subtype, level, params, excerpt] = notificationFields({ subtype: "incident", severity: severity === "critical" ? "critical" : "warn", params: { rule, detail: named } });
         await orm.insert(notificationsTable).values({
           id: id(),
           user_id: admin,
           // The German source; modules/i18n/i18n-errors.ts words it in the
           // recipient's language (rule title and detail included).
-          body: `${severity === "critical" ? "Kritischer Sicherheitsvorfall" : "Sicherheitsvorfall"}: ${title}${detail ? ` – ${securityDetail(detail, (de) => de)}` : ""}. Details unter Einstellungen → Instanz → Sicherheit.`,
+          body: `${severity === "critical" ? "Kritischer Sicherheitsvorfall" : "Sicherheitsvorfall"}: ${title}${named ? ` – ${securityDetail(named, (de) => de)}` : ""}. Details unter Einstellungen → Instanz → Sicherheit.`,
           kind: "incident",
           link: `#settings/instance/threats/incident/${incident}`,
           actor_id,

@@ -221,7 +221,7 @@ export const galleryTemplates: GalleryTemplate[] = [
     description: (t) => t("Phasen und Meilensteine auf einer Zeitachse.", "Phases and milestones on a time axis."),
     keywords: "timeline zeitplan roadmap meilenstein milestone gantt",
     items: (t) => {
-      const phases = [t("Planung", "Planning"), t("Umsetzung", "Delivery"), t("Test", "Testing"), t("Start", "Launch")];
+      const phases = [t("Planung", "Planning"), t("Umsetzung", "Delivery||phase"), t("Test", "Testing"), t("Start", "Launch")];
       const colors = ["#e7f5ff", "#ebfbee", "#fff9db", "#f3f0ff"];
       return [
         label("h", 0, -80, 600, t("Projektzeitplan", "Project timeline"), 28),

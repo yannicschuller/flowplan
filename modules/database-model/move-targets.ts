@@ -8,7 +8,7 @@ import { foldOption } from "./option-search";
 import { rootSpaces } from "@/modules/workspaces/subspace-tree";
 
 // "journal": today's day of a journal (#1037, My tasks' "Heute (Journal)").
-export type MoveTargetKind = "space" | "page" | "database" | "record" | "journal";
+export type MoveTargetKind = "space" | "page" | "database" | "record" | "journal" | "folder";
 
 export type MoveTarget = {
   // What is chosen: "space:<id>" (its top level), "page:<id>" (a page or a
@@ -117,7 +117,7 @@ export function moveTargets({
         pageTree(p.id, level, [...path, label], spaceId);
         continue;
       }
-      out.push({ value: `page:${p.id}`, label, path, level, kind: p.kind === "database" ? "database" : "page" });
+      out.push({ value: `page:${p.id}`, label, path, level, kind: p.kind === "database" || p.kind === "folder" ? p.kind : "page" });
       pageTree(p.id, level + 1, [...path, label], spaceId);
       if (p.kind === "database")
         for (const r of records?.get(p.id) || []) {

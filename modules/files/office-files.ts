@@ -5,6 +5,7 @@
 // binary formats (.ppt, .doc) only get a card with their download. Shared
 // by the browser and the server (modules/viewers/office-preview.ts); nothing here
 // reads a file.
+import { fileSubAddress } from "@/modules/shared/file-address";
 
 // Larger files are only downloaded. The default; FLOWPLAN_OFFICE_PREVIEW_MB
 // changes it on the server (modules/viewers/office-preview.ts officePreviewLimit()).
@@ -50,8 +51,8 @@ export const isPresentationKind = (kind: OfficeKind | null) => kind === "pptx" |
 
 // The preview's address next to a file's own (/api/files/<id> and the
 // published /api/share/<token>/files/<id>), and of one of its pictures.
-export const officePreviewUrl = (src: string) => `${src}/office`;
-export const officeImageUrl = (src: string, image: string) => `${src}/office/image?name=${encodeURIComponent(image)}`;
+export const officePreviewUrl = (src: string) => fileSubAddress(src, "/office");
+export const officeImageUrl = (src: string, image: string) => fileSubAddress(src, `/office/image?name=${encodeURIComponent(image)}`);
 
 // A piece of a document or slide. Text is plain text (line breaks as
 // "\n"); `level` counts list levels from 0; `list` says how a list item is

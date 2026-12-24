@@ -15,7 +15,7 @@ import { z } from "zod";
 import { publicHiddenFieldIds, stripCells } from "@/modules/shared/field-visibility";
 import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { metadataOnly } from "@/modules/workspaces/encrypted-space";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { id, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -30,7 +30,7 @@ import { pageRole, requirePage, rowRoleResolver } from "@/modules/workspaces/per
 import { journalLocked, requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { hookConfigSchema, type HookConfig, type Notice } from "./notification-templates";
 import { buildNotice } from "./notification-events";
-import type { WebhookEvent } from "@/modules/notifications/webhook-events";
+import type { BookingEvent, WebhookEvent } from "@/modules/notifications/webhook-events";
 import type { Identity, Page, Row, User } from "@/modules/shared/types";
 
 const w = webhooksTable,
@@ -207,6 +207,27 @@ export async function emitWebhook(
       if (!notices.has(key)) notices.set(key, await buildNotice(event, data, actor, reader));
       return notices.get(key)!;
     });
+    queued++;
+  }
+  if (queued) queueMicrotask(() => holder.flowplanHookDispatch?.());
+}
+
+// A booking (#1657), for every webhook of the workspace whose maker may
+// follow it: `dataFor` answers what they may know, null for nothing. Not for
+// webhooks of a single page: a booking belongs to none. Without a maker
+// (their account is gone) nobody is asked in their place.
+export async function emitBookingWebhook<Data extends Record<string, unknown>>(workspaceId: string, event: BookingEvent, dataFor: (userId: string) => Promise<Data | null>, notice: (data: Data, config: HookConfig) => Notice) {
+  const hooks = await orm
+    .select({ id: w.id, workspace_id: w.workspace_id, events: w.events, format: w.format, config: w.config, created_by: w.created_by })
+    .from(w)
+    .where(and(eq(w.workspace_id, workspaceId), isNull(w.page_id), isNotNull(w.created_by)));
+  let queued = 0;
+  for (const hook of hooks) {
+    const events: WebhookEvent[] = JSON.parse(hook.events);
+    if (!hook.created_by || !events.includes(event)) continue;
+    const data = (await hookReader(hook)) && (await dataFor(hook.created_by));
+    if (!data) continue;
+    await queueDelivery(hook, workspaceId, event, data, () => notice(data, parseConfig(hook.config)));
     queued++;
   }
   if (queued) queueMicrotask(() => holder.flowplanHookDispatch?.());

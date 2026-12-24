@@ -15,7 +15,7 @@ import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
-import { readableFile } from "@/modules/files/file-access";
+import { requestedFile } from "@/modules/file-versions/file-versions";
 import { sheetPreviewResponse } from "@/modules/viewers/sheet-preview";
 import { canMakeDatabase, sheetToDatabase } from "@/modules/import-export/sheet-database";
 
@@ -35,7 +35,7 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
   try {
     const user = await requireUser();
     const fileId = z.uuid().parse((await params).id);
-    const file = await readableFile(user, fileId);
+    const file = await requestedFile(req, user, fileId);
     return await sheetPreviewResponse(req, file, async () => ({ asDatabase: await canMakeDatabase(user, file) }));
   } catch (e) {
     return failure(e);

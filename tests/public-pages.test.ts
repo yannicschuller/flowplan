@@ -37,10 +37,10 @@ test("the address: valid, not the app's own, and the base of public links", () =
 
 test("routes: only public pages on the public host, public pages move from the app", () => {
   const route = pages.publicHostRoute;
-  for (const path of [`/share/${T}`, `/share/${T}/${T}`, `/forms/${T}`, "/report", `/api/share/${T}`, `/api/share/${T}/files/${T}`, `/api/forms/${T}`, "/api/report", "/assets/a.js", "/fonts.css", "/pdfjs/build/pdf.mjs"])
+  for (const path of [`/share/${T}`, `/share/${T}/${T}`, `/forms/${T}`, "/book/anna", "/book/anna/intro", "/book/m/token", "/api/book/slots", "/report", `/api/share/${T}`, `/api/share/${T}/files/${T}`, `/api/forms/${T}`, "/api/report", "/assets/a.js", "/fonts.css", "/pdfjs/build/pdf.mjs"])
     assert.deepEqual(route(path, "GET"), { kind: "next" }, path);
   assert.deepEqual(route(`/api/share/${T}/unlock`, "POST"), { kind: "next" });
-  for (const path of ["/", "/login", "/templates", "/settings"]) assert.deepEqual(route(path, "GET"), { kind: "app" }, path);
+  for (const path of ["/", "/book", "/login", "/templates", "/settings"]) assert.deepEqual(route(path, "GET"), { kind: "app" }, path);
   for (const path of ["/api/bootstrap", "/api/command", "/api/auth/login", "/api/mcp"]) assert.deepEqual(route(path, "GET"), { kind: "notFound" }, path);
   assert.deepEqual(route("/login", "POST"), { kind: "notFound" });
   assert.deepEqual(route("/robots.txt", "GET"), { kind: "robots" });
@@ -49,6 +49,7 @@ test("routes: only public pages on the public host, public pages move from the a
   assert.equal(pages.appHostRedirect(`/share/${T}`, "?row=1", "GET"), `https://share.example.org/share/${T}?row=1`);
   assert.equal(pages.appHostRedirect("/report", `?share=${T}`, "GET"), `https://share.example.org/report?share=${T}`);
   assert.equal(pages.appHostRedirect(`/share/${T}`, "?copy=1", "GET"), null, "copying needs the app's session");
+  assert.equal(pages.appHostRedirect("/book/anna/intro", "", "GET"), "https://share.example.org/book/anna/intro");
   assert.equal(pages.appHostRedirect(`/forms/${T}`, "", "GET"), null, "forms decide on their page");
   assert.equal(pages.appHostRedirect(`/share/${T}`, "", "POST"), null);
   assert.equal(pages.appHostRedirect("/", "", "GET"), null);

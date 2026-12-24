@@ -12,6 +12,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { offlineChangesTable } from "@/modules/platform/db-schema/offline-changes";
 import { offlineLogTable } from "./db-schema/offline-log";
 import { requireMember, pageRole } from "@/modules/workspaces/permissions";
+import { hiddenFileIds } from "@/modules/files/file-containers";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { protectedTreeIds } from "@/modules/page-locks/protected-pages";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
@@ -35,6 +36,9 @@ export type OfflineChanges = {
   // Readable decks (flashcards) the person studied in the last 14 days:
   // stored whole for studying offline (modules/offline/offline-plan.ts planStudy).
   study: string[];
+  // Files with another content since then (#1659, modules/file-versions/file-versions.ts):
+  // stored ones are fetched again under the same address.
+  files: string[];
 };
 const OFFLINE_STUDY_DAYS = 14;
 async function recentDecks(user: Identity, workspaceId: string, readable: Map<string, Page>, now: number) {
@@ -47,6 +51,23 @@ async function recentDecks(user: Identity, workspaceId: string, readable: Map<st
     now - OFFLINE_STUDY_DAYS * 86_400_000,
   );
   return ids.map((r) => r.page_id).filter((id) => readable.get(id)?.kind === "database").sort();
+}
+
+async function replacedFiles(user: Identity, workspaceId: string, readable: Map<string, Page>, since: number) {
+  const rows = await all<{ id: string; page_id: string }>(
+    "SELECT f.id,f.page_id FROM files f JOIN pages p ON p.id=f.page_id WHERE f.content_at>=? AND f.deleted_at IS NULL AND p.workspace_id=? ORDER BY f.content_at DESC,f.id LIMIT 5000",
+    since,
+    workspaceId,
+  );
+  const hidden = new Map<string, Set<string>>();
+  const out: string[] = [];
+  for (const row of rows) {
+    const page = readable.get(row.page_id);
+    if (!page) continue;
+    if (!hidden.has(page.id)) hidden.set(page.id, await hiddenFileIds(user, page));
+    if (!hidden.get(page.id)!.has(row.id)) out.push(row.id);
+  }
+  return out;
 }
 
 export function parseSince(value: string | null): number | null {
@@ -80,7 +101,7 @@ export async function offlineChanges(
   const ids = [...readable.keys()];
   const started = (await orm.select({ started: offlineLogTable.started }).from(offlineLogTable).where(eq(offlineLogTable.id, 1)).limit(1))[0]?.started ?? 0;
   if (since === null || since < started || since > now + 60_000)
-    return { now: new Date(now).toISOString(), full: true, pages: ids, changed: ids, rows: {}, study: await recentDecks(user, workspaceId, readable, now) };
+    return { now: new Date(now).toISOString(), full: true, pages: ids, changed: ids, rows: {}, study: await recentDecks(user, workspaceId, readable, now), files: await replacedFiles(user, workspaceId, readable, 0) };
   const entries = await orm
     .select({ page_id: offlineChangesTable.page_id, row_id: offlineChangesTable.row_id })
     .from(offlineChangesTable)
@@ -112,5 +133,6 @@ export async function offlineChanges(
     changed: [...changed],
     rows,
     study: await recentDecks(user, workspaceId, readable, now),
+    files: await replacedFiles(user, workspaceId, readable, since - overlap),
   };
 }

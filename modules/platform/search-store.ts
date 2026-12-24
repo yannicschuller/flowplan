@@ -126,12 +126,15 @@ const stats = () => ({ entries: Math.max(1, state.stats.entries || 1000), avgLen
 
 // The entry of a page (key "") or of a record, comment, message or file.
 export async function removeEntry(pageId: string, key: string) {
-  if (sql.name === "sqlite")
+  if (sql.name === "sqlite") {
     // Through the content table (c0 = page_id, c1 = row_id) and its index
     // (modules/platform/db.ts) instead of `WHERE page_id=? AND row_id=?` on the index
-    // itself, which reads every entry.
-    await run("DELETE FROM search_index WHERE rowid IN (SELECT id FROM search_index_content WHERE c0=? AND c1=?)", pageId, key); // sqlite-only
-  else await run("DELETE FROM search_index WHERE page_id=? AND row_id=?", pageId, key);
+    // itself, which reads every entry. A new page or record has no entry
+    // yet: no DELETE then, which would make FTS5 write out the entries
+    // collected so far, for every one of an import.
+    const entries = await all<{ id: number }>("SELECT id FROM search_index_content WHERE c0=? AND c1=?", pageId, key); // sqlite-only
+    for (const entry of entries) await run("DELETE FROM search_index WHERE rowid=?", entry.id); // sqlite-only
+  } else await run("DELETE FROM search_index WHERE page_id=? AND row_id=?", pageId, key);
 }
 export async function addEntry(pageId: string, key: string, title: string, body: string) {
   if (sql.name === "sqlite") await run("INSERT INTO search_index(page_id,row_id,title,body) VALUES(?,?,?,?)", pageId, key, title, body);
@@ -177,14 +180,14 @@ export const entryIdIn = () =>
   sql.name === "sqlite" ? `s.rowid IN ${sql.jsonValues()}` : "s.id IN (SELECT (json_array_elements_text(?::json))::bigint)";
 
 // Entries (alias `s` of search_index) that contain one of the phrases
-// (any of them; three characters or more each). Build the query as
+// (any of them, or with `every` all of them; three characters or more each). Build the query as
 //   SELECT … [snippet.sql] FROM search_index s … WHERE ${m.where} AND …
 //   ORDER BY ${m.rank}
 // with the arguments in that order: snippet.args, whereArgs, …, rankArgs.
 export type TextMatch = { where: string; whereArgs: Param[]; rank: string; rankArgs: Param[] };
-export function textMatch(phrases: string[], options: { titleOnly?: boolean } = {}): TextMatch {
+export function textMatch(phrases: string[], options: { titleOnly?: boolean; every?: boolean } = {}): TextMatch {
   if (sql.name === "sqlite") {
-    const query = phrases.map((t) => `"${t.replace(/"/g, '""')}"`).join(" OR ");
+    const query = phrases.map((t) => `"${t.replace(/"/g, '""')}"`).join(options.every ? " AND " : " OR ");
     return {
       where: "search_index MATCH ?",
       whereArgs: [options.titleOnly ? `title : (${query})` : query],
@@ -215,11 +218,83 @@ export function textMatch(phrases: string[], options: { titleOnly?: boolean } = 
   const score = () =>
     `(SELECT CASE WHEN f>0 THEN f*2.2/(f+1.2*(0.25+0.75*s.doc_length/?::float8)) ELSE 0 END FROM (SELECT ${frequency} f) q)${several ? `*${idf}` : ""}`;
   return {
-    where: `(${patterns.map(() => (titleOnly ? title : `${title} OR ${body}`)).join(" OR ")})`,
+    where: `(${patterns.map(() => (titleOnly ? title : `(${title} OR ${body})`)).join(options.every ? " AND " : " OR ")})`,
     whereArgs: patterns.flatMap((p) => (titleOnly ? [p] : [p, p])),
     // Ascending like bm25(): the best first.
     rank: `-(${phrases.map(() => score()).join("+")})`,
     rankArgs: phrases.flatMap((_, i) => [avgLength, ...frequencyArgs(folded[i]), ...(several ? idfArgs(patterns[i]) : [])]),
+  };
+}
+
+// A short term (one or two characters), which no trigram finds: a look into
+// title and text. SQLite's LIKE ignores the case of ASCII letters only, so
+// the term (at most four spellings) is looked up in every mix of lower and
+// upper case, as ILIKE on PostgreSQL finds it. Only for a short term: the
+// spellings double with every letter.
+function shortLike(term: string) {
+  const spellings =
+    sql.name === "postgres"
+      ? [term]
+      : [
+          ...new Set(
+            [...term].reduce(
+              (found, c) => {
+                const cases = new Set([c, c.toLowerCase(), c.toUpperCase()].filter((v) => [...v].length === 1));
+                return found.flatMap((start) => [...cases].map((v) => start + v));
+              },
+              [""],
+            ),
+          ),
+        ];
+  const like = (column: string) => `(${spellings.map(() => `${sql.ilike(column, "?")} ESCAPE '\\'`).join(" OR ")})`;
+  const args = spellings.map((v) => `%${escapeLike(v)}%`);
+  return { title: like("s.title"), body: like("s.body"), args };
+}
+
+// Entries (alias `s`) that contain every one of the terms
+// (modules/search/search-words.ts), in any order (#1608).
+//   where     the entries
+//   exact     1 where the phrase stands in the title or text as it was typed
+//             (null: one term, which is the phrase), to be ordered by first
+//   rank      ascending, the best first
+//   snippet   the entries' condition once more for the snippet: with the
+//             phrase, so its place is chosen and marked where it stands
+//             (null: nothing to mark, only short terms)
+//   marks     the phrases the snippet marks, `phrase` first where it stands
+export type WordsMatch = {
+  where: string;
+  whereArgs: Param[];
+  exact: { sql: string; args: Param[] } | null;
+  rank: string;
+  rankArgs: Param[];
+  snippet: { where: string; args: Param[]; marks: string[]; phrase?: string } | null;
+};
+const isShort = (term: string) => [...term].length < 3;
+export function wordsMatch({ phrase, terms }: { phrase: string; terms: string[] }): WordsMatch {
+  const long = terms.filter((t) => !isShort(t)),
+    short = terms.filter(isShort).map(shortLike);
+  const several = terms.length > 1;
+  const match = long.length ? textMatch(long, { every: true }) : null;
+  const whole = several && !isShort(phrase) ? textMatch([phrase]) : null;
+  const inside =
+    whole &&
+    (sql.name === "sqlite" ? { sql: "s.rowid IN (SELECT rowid FROM search_index WHERE search_index MATCH ?)", args: whole.whereArgs } : { sql: whole.where, args: whole.whereArgs });
+  const conditions = [...(match ? [match.where] : []), ...short.map((s) => `(${s.title} OR ${s.body})`)];
+  const marks = long;
+  const snippet: WordsMatch["snippet"] = !whole
+    ? match && { where: match.where, args: match.whereArgs, marks }
+    : sql.name === "sqlite"
+      ? { where: "search_index MATCH ?", args: [match ? `(${match.whereArgs[0]}) OR ${whole.whereArgs[0]}` : whole.whereArgs[0]], marks }
+      : { where: "TRUE", args: [], marks, phrase };
+  return {
+    where: `(${conditions.join(" AND ")})`,
+    whereArgs: [...(match?.whereArgs ?? []), ...short.flatMap((s) => [...s.args, ...s.args])],
+    exact: inside && { sql: `(CASE WHEN ${inside.sql} THEN 1 ELSE 0 END)`, args: inside.args },
+    // Without a term the index can rank: entries with all of them in the
+    // title first.
+    rank: match ? match.rank : `(CASE WHEN ${short.map((s) => s.title).join(" AND ")} THEN 0 ELSE 1 END)`,
+    rankArgs: match ? match.rankArgs : short.flatMap((s) => s.args),
+    snippet,
   };
 }
 
@@ -230,9 +305,13 @@ export function textMatch(phrases: string[], options: { titleOnly?: boolean } = 
 // a mark for what was cut off on either side.
 const CUT = "\u0001";
 type SearchSnippet = { sql: string; args: Param[]; finish: (value: string) => string };
-export function snippet(phrases: string[], start: string, end: string): SearchSnippet {
+export function snippet(terms: string[], start: string, end: string, phrase?: string): SearchSnippet {
   if (sql.name === "sqlite") return { sql: "snippet(search_index,3,?,?,'…',40)", args: [start, end], finish: (value) => value };
-  const at = `COALESCE(LEAST(${phrases.map(() => "NULLIF(strpos(s.body_folded,?),0)").join(",")}),0)`;
+  // `phrase`: the terms as they were typed (#1608) – where the text has
+  // them like that, the snippet shows that place.
+  const phrases = phrase ? [phrase, ...terms] : terms;
+  const place = "NULLIF(strpos(s.body_folded,?),0)";
+  const at = `COALESCE(${phrase ? `${place},` : ""}${terms.length ? `LEAST(${terms.map(() => place).join(",")}),` : ""}0)`;
   // The folded text can be a little shorter or longer than the text (a
   // decomposed accent, a letter whose lower case is two): the window has a
   // margin on both sides.
@@ -263,7 +342,8 @@ function cutSnippet(text: string, phrases: string[], start: string, end: string,
     if (w) for (let at = folded.indexOf(w); at >= 0; at = folded.indexOf(w, at + 1)) hits.push({ at, tokens: Math.max(1, [...w].length - 2), phrase });
   });
   if (!hits.length) return "";
-  hits.sort((a, b) => a.at - b.at);
+  // (A longer hit first: the phrase before its first word.)
+  hits.sort((a, b) => a.at - b.at || b.tokens - a.tokens);
   // (Cut off after the window: the text goes on.)
   const docTokens = cutAfter ? Number.MAX_SAFE_INTEGER : Math.max(0, folded.length - 2);
   const score = (from: number) => {
@@ -306,7 +386,14 @@ function cutSnippet(text: string, phrases: string[], start: string, end: string,
   let out = from > 0 || cutBefore ? "…" : "";
   let cursor = from;
   // A hit that crosses the window's edge is marked up to it (as FTS5 does).
+  // Hits that overlap are one mark.
+  const marks: { at: number; tokens: number }[] = [];
   for (const h of hits) {
+    const last = marks[marks.length - 1];
+    if (last && h.at < last.at + last.tokens) last.tokens = Math.max(last.tokens, h.at + h.tokens - last.at);
+    else marks.push({ at: h.at, tokens: h.tokens });
+  }
+  for (const h of marks) {
     const a = Math.max(h.at, cursor),
       b = Math.min(h.at + h.tokens + 2, to);
     if (a >= b) continue;

@@ -22,6 +22,10 @@ export const noticeEvents = [
   "page.created",
   "comment.created",
   "mention",
+  // Booking pages (#1657, modules/appointments/follow.ts).
+  "booking.created",
+  "booking.moved",
+  "booking.cancelled",
   "digest.due",
 ] as const;
 export type NoticeEvent = (typeof noticeEvents)[number];
@@ -98,6 +102,12 @@ export function eventLabel(event: NoticeEvent | "test" | "workflow.message", lan
       return say("Neuer Kommentar", "New comment");
     case "mention":
       return say("Erwähnung", "Mention");
+    case "booking.created":
+      return say("Termin gebucht", "Appointment booked");
+    case "booking.moved":
+      return say("Buchung verschoben", "Booking moved");
+    case "booking.cancelled":
+      return say("Buchung abgesagt", "Booking cancelled");
     case "digest.due":
       return say("Heute fällig", "Due today");
     case "workflow.message":
@@ -124,6 +134,12 @@ export function defaultTemplate(event: NoticeEvent | "test" | "workflow.message"
       return say("{actor} kommentiert [{title}]({url}):\n> {text}", "{actor} commented on [{title}]({url}):\n> {text}");
     case "mention":
       return say("{actor} hat {text} in [{title}]({url}) erwähnt.", "{actor} mentioned {text} in [{title}]({url}).");
+    case "booking.created":
+      return say("[{title}]({url}) am {text}", "[{title}]({url}) on {text}");
+    case "booking.moved":
+      return say("[{title}]({url}) ist jetzt am {text}.", "[{title}]({url}) is now on {text}.");
+    case "booking.cancelled":
+      return say("[{title}]({url}) am {text} fällt aus.", "[{title}]({url}) on {text} is cancelled.");
     case "digest.due":
       return say("**{count} fällige oder überfällige Einträge** am {date}:\n{changes}", "**{count} due or overdue records** on {date}:\n{changes}");
     // What a workflow's chat node writes: its own text.
@@ -146,7 +162,7 @@ export function sampleNotice(event: NoticeEvent | "test", lang: Locale, base = "
   ];
   return {
     event,
-    title: event === "page.created" ? say("Projektplan Q3", "Project plan Q3") : say("Website-Relaunch", "Website relaunch"),
+    title: event.startsWith("booking.") ? say("Erstgespräch: Eva Example", "First call: Eva Example") : event === "page.created" ? say("Projektplan Q3", "Project plan Q3") : say("Website-Relaunch", "Website relaunch"),
     page: say("Projekte", "Projects"),
     url,
     actor: "Ana Example",
@@ -157,7 +173,9 @@ export function sampleNotice(event: NoticeEvent | "test", lang: Locale, base = "
         ? say("Sieht gut aus – können wir **Freitag** live gehen?", "Looks good – can we go live on **Friday**?")
         : event === "mention"
           ? "Ben Example"
-          : undefined,
+          : event.startsWith("booking.")
+            ? formatDate(at)
+            : undefined,
     items:
       event === "digest.due"
         ? [
@@ -396,7 +414,7 @@ export function toDiscord(md: string) {
 
 /* ---------- Templates ---------- */
 
-function formatDate(iso: string, timeZone?: string) {
+export function formatDate(iso: string, timeZone?: string) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(iso + "T12:00:00Z") : new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(iso);

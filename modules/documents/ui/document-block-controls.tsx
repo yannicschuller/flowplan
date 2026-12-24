@@ -61,6 +61,8 @@ import {
   TextT,
   Trash,
   TextAa,
+  ClockCounterClockwise,
+  UploadSimple,
 } from "@phosphor-icons/react";
 import {
   useCallback,
@@ -127,6 +129,7 @@ import { Modal, deviceOffline, offlineNotice } from "@/modules/ui/ui/ui";
 import { isPreviewableSheet } from "@/modules/files/sheet-files";
 import { fileBlockDisplay, isFileCardKind } from "@/modules/files/file-blocks";
 import { renamableFileId } from "@/modules/files/ui/file-rename";
+import { openFileVersions, uploadFileVersion } from "@/modules/files/ui/file-version-requests";
 import { PAGE_CHIP, chipDisplay, chipsIn, setChipDisplay, type ChipDisplay } from "@/modules/document-model/page-chip";
 import EmojiPicker from "@/modules/ui/ui/emoji-picker";
 import { TEXT_DIRECTION_TYPES, setBlockDirection, textDirection, type BlockDirection } from "@/modules/document-model/text-direction";
@@ -2434,6 +2437,24 @@ export function DocumentBlockControls({
         keywords: "rename file name datei umbenennen dateiname",
         run: () => onRenameFile(only.pos),
       });
+    // Another content under the same address (#1659).
+    if (onRenameFile && only && ["media", "image"].includes(only.node.type.name) && renamableFileId(only.node.attrs.src) && editor.isEditable) {
+      const file = { id: renamableFileId(only.node.attrs.src)!, name: String(only.node.attrs.title || only.node.attrs.alt || ""), ...(only.node.type.name === "image" && { mime: "image/*" }) };
+      items.push(
+        {
+          icon: <UploadSimple />,
+          label: t("Neue Version hochladen …", "Upload new version …"),
+          keywords: "replace file version upload datei ersetzen hochladen",
+          run: () => uploadFileVersion(file),
+        },
+        {
+          icon: <ClockCounterClockwise />,
+          label: t("Versionen …", "Versions …"),
+          keywords: "file versions history restore datei versionen verlauf wiederherstellen",
+          run: () => openFileVersions(file),
+        },
+      );
+    }
     if (only?.node.type.name === "media") {
       items.push({ icon: <ArrowsOutLineHorizontal />, label: t("Breite", "Width"), view: "width" });
       views.width = {

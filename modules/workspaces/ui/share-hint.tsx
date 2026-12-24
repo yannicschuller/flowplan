@@ -23,7 +23,7 @@ export function Hint({ text }: { text: string }) {
     <>
       <button
         type="button"
-        className="sh-hint inline-flex items-center justify-center w-fixed-22 h-fixed-22 p-[0]"
+        className="sh-hint relative inline-flex items-center justify-center w-fixed-22 h-fixed-22 p-[0]"
         aria-label={t("Erklärung", "Explanation")}
         aria-describedby={id}
         aria-expanded={open}

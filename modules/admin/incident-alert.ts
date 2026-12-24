@@ -26,6 +26,7 @@ export const alertTitleIn = (event: AlertEvent) => (say: (de: string, en: string
     security: say("Sicherheitsvorfall", "Security incident"),
     litestream_stuck: say("Litestream-Replik hängt", "Litestream replica stuck"),
     unexpected_restart: say("Unerwartete Neustarts", "Unexpected restarts"),
+    server_warning: say("Warnung zum Server", "Server warning"),
   })[event];
 
 // Claims an alert of an event for a day (or incident): false when it was claimed before.

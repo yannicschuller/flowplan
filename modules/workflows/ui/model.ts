@@ -3,6 +3,7 @@
 // nodes (triggers first, then along the edges), labels, one-line summaries
 // and the output tree of the placeholder picker. Client-only helpers; the
 // graph model itself is modules/workflows/graph.ts.
+import type { FollowablePage } from "@/modules/appointments/follow";
 import { aiFieldOutputs, isTrigger, nodeSpec, NODE_TYPES, PORT_TEXT, RECORD_OUTPUT, type NodeCategory, type NodeSpec, type OutputField } from "@/modules/workflows/catalog";
 import { isConfigText } from "@/modules/workflows/node-schema";
 import { z } from "zod";
@@ -87,6 +88,8 @@ export type Resources = {
   pdfTemplates?: { id: string; name: string; databaseId: string | null; isDefault: boolean }[];
   // "Flowlet-Aktion", "Flowlet-Ereignis" (#1318, modules/flowlets/flowlet-actions.ts).
   flowlets?: FlowletPowers[];
+  // "Termin gebucht" … (#1657): "" is the person's own page.
+  bookingPages?: FollowablePage[];
   printPresets?: { id: string; name: string; isDefault: boolean }[];
 };
 export type Credential = { id: string; name: string; kind: string; host: string; updatedAt: number; createdBy: Person | null };
@@ -368,6 +371,14 @@ export function nodeSummary(node: WorkflowNode, ws: Workspace, ctx: DisplayConte
       return c.mode === "token" ? t("nur Token", "token only") : t("signiert", "signed");
     case "trigger.mail.received":
       return c.address ? t("an eine Workflow-Adresse", "to a workflow address") : t("Adresse wählen", "Choose an address");
+    case "trigger.booking.made":
+    case "trigger.booking.moved":
+    case "trigger.booking.cancelled": {
+      const where = c.team ? t("Team-Buchungsseite", "Team booking page") : t("deine Buchungsseite", "your booking page");
+      const n = draftItems(c.types).length;
+      if (!n) return where;
+      return `${where} · ${n === 1 ? t("1 Terminart", "1 appointment type") : t(`${n} Terminarten`, `${n} appointment types`)}`;
+    }
     case "trigger.journal.day":
       return c.journal ? `„${page(c.journal)}“` : t("jedes Journal", "any journal");
     case "action.journal.read":
@@ -410,6 +421,9 @@ export function outputTree(node: WorkflowNode, ws: Workspace): OutputField[] {
     return s.outputs.map((o) => (o.key === "fields" ? { ...o, children: aiFieldOutputs(draftItems(node.config.fields)) } : o));
   if (node.type === "ai.prompt")
     return s.outputs.map((o) => (o.key === "json" ? { ...o, children: aiFieldOutputs(draftItems(node.config.fields)) } : o));
+  // The questions of the booking page's types (./booking-config.tsx).
+  if (node.type.startsWith("trigger.booking."))
+    return s.outputs.map((o) => (o.key === "answers" ? { ...o, children: draftItems(node.config.fields).map((f) => ({ key: f.name, label: [f.name, f.name], type: "text" })) } : o));
   // The declared values of a Flowlet's event.
   if (node.type === "trigger.flowlet.event")
     return fill(s.outputs).map((o) =>

@@ -36,7 +36,9 @@ Under **Settings → Account & security → End-to-end encryption** you can chan
 
 ## Unlock and automatic locking
 
-Encrypted pages first show **Unlock**. With the passphrase (or the recovery key plus a new passphrase) you decrypt your keys – only in this browser tab and only in memory. Reloading, **Lock now** or a period without activity (15 minutes by default, adjustable to 5, 15, 30 or 60) locks again. No readable copy stays on the device; that is why encrypted pages cannot be edited offline.
+Encrypted pages first show **Unlock**. With the passphrase (or the recovery key plus a new passphrase) you decrypt your keys – only in this browser tab and only in memory. Reloading, **Lock now** or a period without activity (15 minutes by default, adjustable to 5, 15, 30 or 60) locks again. No readable copy stays on the device; that is why encrypted pages cannot be opened offline.
+
+{since=0.16.1} If the connection drops while you write, the device keeps the changes – only encrypted – and sends them as soon as the instance answers again ([Unsent changes](/what-works-offline#unsent-changes)). If the space's key was renewed in the meantime, they wait until you unlock.
 
 During a call in an encrypted space nothing locks by itself, so the captions keep running; afterwards the time starts again. {since=0.16.0}
 
@@ -63,6 +65,7 @@ Everything that would need the server to read the content is switched off here a
 - Share links, sharing single pages and publishing
 - Version history, templates, duplicating, moving to other spaces (in or out)
 - [Tags and page properties](/page-tags#tags-and-properties)
+- [Folders](/folders) for files {since=0.17.0}
 - Export as PDF, DOCX, EPUB, server-side Markdown, Git export
 - Webhooks only receive the page ID, MCP clients only metadata
 - Captions through the server: in calls they come here only from devices that [recognise speech themselves](/call-features#captions-from-your-own-device) {since=0.16.0}

@@ -17,6 +17,8 @@ import { recognitionAvailable, recognitionId, recognitionRequest, recognizeInk }
 import type { InkEditor } from "./use-ink-editor";
 import { isPendingPage } from "@/modules/ui/offline-pending";
 import { keepInk } from "@/modules/offline/ui/offline-uploads";
+import { ACCOUNT_HEADER } from "@/modules/shared/account-header";
+import { accountHeaders, dropEntry, openPartWriter, waitingParts, type InkPart, type PartWriter } from "@/modules/unsent/ui/unsent-store";
 
 export type SurfaceStatus = "saved" | "dirty" | "saving" | "error";
 type SyncState = { status: SurfaceStatus; error: string };
@@ -87,6 +89,8 @@ function surfaceSync(pageId: string, rowId: string | undefined, versions: string
   const inflight = new Map<string, Promise<void>>();
   const recognition = new Map<string, ReturnType<typeof setTimeout>>();
   const listeners = new Set<() => void>();
+  // The account that draws here, also for what is sent after a switch.
+  const account = accountHeaders();
   let snapshot: SyncState = { status: "saved", error: "" };
   let timer: ReturnType<typeof setTimeout> | undefined;
   let live: SyncOptions;
@@ -109,9 +113,64 @@ function surfaceSync(pageId: string, rowId: string | undefined, versions: string
   const dirtySurfaces = () => [...saved.keys()].filter((surface) => !same(itemsOf(surface), saved.get(surface)?.items));
   const unsaved = () => inflight.size > 0 || dirtySurfaces().length > 0;
 
+  // Strokes the server did not take yet are kept on this device (#1561) and,
+  // once the page is closed, sent in the background
+  // (modules/unsent/ui/unsent-sync.ts); per surface, not for guests of a link.
+  const parts = new Map<string, PartWriter<InkPart>>();
+  const partName = (surface: string) => `flowplan-ink:${pageId}:${rowId || ""}:${surface}`;
+  function openPart(surface: string) {
+    // Someone else signed in meanwhile: nothing of the first person's goes under their name.
+    if (accountHeaders()[ACCOUNT_HEADER] !== account[ACCOUNT_HEADER]) return null;
+    const writer = openPartWriter<InkPart>({ kind: "ink", name: partName(surface), pageId, ...(!!rowId && { rowId }), surface });
+    if (writer) parts.set(surface, writer);
+    return writer;
+  }
+  // True once the device holds the surface as it is now.
+  async function keepPart(surface: string) {
+    const base = saved.get(surface);
+    if (live.urls || !base || isPendingPage(pageId)) return false;
+    const writer = parts.get(surface) ?? openPart(surface);
+    return !!writer && writer.keep({ base: base.version, before: base.items, items: itemsOf(surface) });
+  }
+  const holdPart = (surface: string) => {
+    keepPart(surface).catch(() => console.warn("Notebook ink could not be kept on this device"));
+  };
+  // After a save the device keeps only what the server still lacks.
+  function settlePart(surface: string) {
+    const writer = parts.get(surface);
+    if (!writer) return;
+    const state = saved.get(surface);
+    if (state && !same(itemsOf(surface), state.items)) return holdPart(surface);
+    parts.delete(surface);
+    writer.drop().catch(() => console.warn("Kept notebook ink could not be cleared"));
+    writer.close();
+  }
+  // Undone or saved since they were kept: nothing of them is sent later.
+  function settleClean(dirty: Iterable<string>) {
+    const open = new Set(dirty);
+    for (const surface of parts.keys()) if (!open.has(surface)) settlePart(surface);
+  }
+  // What an earlier window kept: strokes made on the state that is open are
+  // taken over (this editor saves them); the sender sends the others, and
+  // the next look for changes brings them.
+  async function takeOver(surface: string) {
+    if (live.urls) return;
+    const stored = (items: unknown[]) => parseInk(JSON.stringify({ ...emptyInk(), pages: { [surface]: items } })).pages[surface] ?? NONE;
+    for (const { key: entry, content } of await waitingParts<InkPart>(partName(surface))) {
+      const base = saved.get(surface);
+      if (leaving || !live.canEdit || !base || base.version !== content.base) continue;
+      live.editor.applyRemote(surface, mergePage(stored(content.before), stored(content.items), itemsOf(surface)));
+      // Kept anew under this window before the old one goes.
+      if (await keepPart(surface)) await dropEntry({ key: entry, kind: "ink" });
+    }
+  }
   // The state as loaded (or created): the base of the next save.
-  function prime(surface: string, version: number, items: InkItem[] = NONE) {
+  function rebase(surface: string, version: number, items: InkItem[] = NONE) {
     saved.set(surface, { version, items });
+  }
+  function prime(surface: string, version: number, items: InkItem[] = NONE) {
+    rebase(surface, version, items);
+    takeOver(surface).catch(() => console.warn("Kept notebook ink could not be opened"));
   }
   function forget(surface: string) {
     saved.delete(surface);
@@ -143,10 +202,19 @@ function surfaceSync(pageId: string, rowId: string | undefined, versions: string
   async function write(surface: string, base: Saved, sent: InkItem[]) {
     const doc = emptyInk();
     if (sent.length) doc.pages[surface] = sent;
-    // `knows`: this version handles pictures (the server keeps them for older ones).
-    const result = await api<SaveAnswer>(address(surface), { base: base.version, doc, knows: ["image"] });
+    // Offline, or the window may close before the answer: kept first.
+    const early = parts.has(surface) || !!leaving || !navigator.onLine || document.visibilityState === "hidden";
+    if (early) holdPart(surface);
+    let result: SaveAnswer;
+    try {
+      // `knows`: this version handles pictures (the server keeps them for older ones).
+      result = await api<SaveAnswer>(address(surface), { base: base.version, doc, knows: ["image"] }, live.urls ? {} : account);
+    } catch (cause) {
+      if (!early) holdPart(surface);
+      throw cause;
+    }
     versionRequests.delete(versions);
-    if (saved.get(surface) !== base) return;
+    if (saved.get(surface) !== base) return settlePart(surface);
     let items = sent;
     if (result.doc) {
       // Someone saved in between: theirs merged with ours (server), and
@@ -159,6 +227,7 @@ function surfaceSync(pageId: string, rowId: string | undefined, versions: string
     }
     const state = { version: result.version, items, conflict: leaving ? result.conflict : null };
     saved.set(surface, state);
+    settlePart(surface);
     if (!leaving && result.conflict) live.onConflict?.(result.conflict.by);
     recognize(surface, state);
   }
@@ -199,6 +268,7 @@ function surfaceSync(pageId: string, rowId: string | undefined, versions: string
     const final = !!leaving;
     if (!live.canEdit) return !unsaved();
     const dirty = new Set([...dirtySurfaces(), ...inflight.keys()]);
+    settleClean(dirty);
     if (!dirty.size) {
       publish("saved");
       return true;
@@ -210,7 +280,7 @@ function surfaceSync(pageId: string, rowId: string | undefined, versions: string
         for (const surface of dirty) {
           const items = itemsOf(surface);
           keepInk(pageId, surface, items);
-          prime(surface, 0, items);
+          rebase(surface, 0, items);
         }
       } else {
         publish("saving");
@@ -227,8 +297,10 @@ function surfaceSync(pageId: string, rowId: string | undefined, versions: string
       publish("saved");
       return true;
     } catch (cause) {
-      if (final) reportError(cause);
-      else if (!leaving) {
+      // Kept on this device, it is the sender's (modules/unsent/ui/unsent-sync.ts).
+      if (final) {
+        if (!dirtySurfaces().every((surface) => parts.has(surface))) reportError(cause);
+      } else if (!leaving) {
         publish("error", cause instanceof Error && cause.message ? cause.message : tr("Nicht gespeichert", "Not saved"));
         // Tried again a little later.
         if (!(cause instanceof Error && refused(cause))) schedule(5000);
@@ -248,7 +320,7 @@ function surfaceSync(pageId: string, rowId: string | undefined, versions: string
     if (leaving || !current || version <= current.version || inflight.has(surface)) return false;
     const now = itemsOf(surface);
     live.editor.applyRemote(surface, now === current.items ? theirs : mergePage(current.items, now, theirs));
-    prime(surface, version, theirs);
+    rebase(surface, version, theirs);
     return true;
   }
 
@@ -361,9 +433,19 @@ function surfaceSync(pageId: string, rowId: string | undefined, versions: string
       clearTimeout(timer);
       for (const id of recognition.values()) clearTimeout(id);
       recognition.clear();
-      // Leaving the page or block: what is not saved yet goes now.
-      leaving = { ...doc, pages: { ...doc.pages } };
-      if (unsaved()) saveNow();
+      // Leaving the page or block: what is not saved yet goes now; if that
+      // fails, it is the sender's (modules/unsent/ui/unsent-sync.ts).
+      const left = { ...doc, pages: { ...doc.pages } };
+      leaving = left;
+      const last = unsaved() ? flush() : Promise.resolve(true);
+      last.catch((cause) => reportError(cause)).finally(() => {
+        if (leaving !== left) return;
+        const open = dirtySurfaces();
+        settleClean(open);
+        for (const surface of open) holdPart(surface);
+        for (const writer of parts.values()) writer.close();
+        parts.clear();
+      });
     };
   }
   return { update, mount, suspendInk, resumeInk, refresh, subscribe, snapshot: () => snapshot, saveNow, unsaved, flush, prime, forget, known, adopt };

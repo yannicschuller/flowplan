@@ -216,6 +216,44 @@ export function elbowRoute(from: ConnectorEnd | undefined, to: ConnectorEnd | un
   }
   return { a, b, d, endDir: { x: -sb.x || 0, y: -sb.y || 0 }, startDir: { x: -sa.x || 0, y: -sa.y || 0 } };
 }
+
+// The view that shows `items` whole (a board opening, "Alles anzeigen"): in
+// the middle of the canvas below the title card (`head`), at most 200 %.
+// `toolbar` is the tool bar on the left, in the canvas's own pixels: only
+// when an element would lie under it do they get the room beside it (#1585).
+const FIT_MARGIN = 60,
+  FIT_TOOLBAR_GAP = 16;
+export function fitContentView(
+  items: WhiteboardItem[],
+  size: { width: number; height: number },
+  { head = 0, toolbar = null }: { head?: number; toolbar?: { top: number; right: number; bottom: number } | null } = {},
+) {
+  const map = new Map(items.map((i) => [i.id, i]));
+  const box = contentBounds(items, map);
+  if (!box) return null;
+  const fit = (left: number) => {
+    const zoom = Math.max(0.1, Math.min(2, (size.width - left - FIT_MARGIN) / box.w, (size.height - head - FIT_MARGIN * 2) / box.h));
+    return {
+      zoom,
+      x: box.x + box.w / 2 - (size.width + left - FIT_MARGIN) / zoom / 2,
+      y: box.y + box.h / 2 - (size.height + head) / zoom / 2,
+    };
+  };
+  const view = fit(FIT_MARGIN);
+  if (!toolbar) return view;
+  const left = Math.max(FIT_MARGIN, toolbar.right + FIT_TOOLBAR_GAP);
+  const covered = items.some((item) => {
+    const b = contentBounds([item], map);
+    return (
+      !!b &&
+      (b.x - view.x) * view.zoom < left &&
+      (b.y - view.y) * view.zoom < toolbar.bottom + FIT_TOOLBAR_GAP &&
+      (b.y + b.h - view.y) * view.zoom > toolbar.top - FIT_TOOLBAR_GAP
+    );
+  });
+  return covered ? fit(left) : view;
+}
+
 export function contentBounds(
   items: WhiteboardItem[],
   map: Map<string, WhiteboardItem>,

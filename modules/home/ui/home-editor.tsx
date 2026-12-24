@@ -38,6 +38,7 @@ import { imageFileId } from "@/modules/ui/page-appearance";
 import { reveal } from "@/modules/ui/motion";
 import type { Page, Space, Workspace } from "@/modules/shared/types";
 import type { HomeState } from "@/modules/home/home-layout";
+import { ownSettingSave } from "@/modules/ui/own-setting-saves";
 import {
   headerGradients,
   linkUrl,
@@ -340,7 +341,7 @@ export default function HomeEditor({
   const save = async () => {
     setBusy(true);
     try {
-      onDone(await api<HomeState>("/api/command", { action: "home.save", workspaceId: workspace.id, scope: everywhere ? "personal" : "workspace", layout: draft }));
+      onDone(await ownSettingSave(api<HomeState>("/api/command", { action: "home.save", workspaceId: workspace.id, scope: everywhere ? "personal" : "workspace", layout: draft })));
     } catch (e) {
       onError(e);
     }

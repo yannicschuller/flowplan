@@ -1,0 +1,62 @@
+/* What the official Flowlets share, on the SDK's design tokens (--fp-…). */
+:root {
+  --kit-1: #3667c8;
+  --kit-2: #2f7d55;
+  --kit-3: #a8650f;
+  --kit-4: #b0426f;
+  --kit-5: #6a4fc4;
+  --kit-6: #257b87;
+}
+:root[data-theme="dark"] {
+  --kit-1: #8fb1ff;
+  --kit-2: #86d3a6;
+  --kit-3: #eab26a;
+  --kit-4: #f29bbd;
+  --kit-5: #b9a6ff;
+  --kit-6: #82cfda;
+}
+body { padding: 2px 2px 4px; }
+#app { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+p, h2, h3, ul { margin: 0; padding: 0; }
+h2, h3 { font: inherit; font-weight: 600; }
+:focus-visible { outline: 2px solid var(--fp-accent); outline-offset: 1px; }
+.kit-small { font-size: 12.5px; }
+.kit-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.kit-message { display: grid; justify-items: start; gap: 8px; padding: 16px; border: 1px dashed var(--fp-border); border-radius: 10px; }
+.kit-message > strong { font-size: 15px; }
+.kit-list { display: grid; gap: 2px; list-style: none; }
+.kit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* A text that is a field: quiet until somebody wants to change it. */
+.kit-field { width: 100%; min-width: 0; min-height: 30px; padding: 3px 6px; border: 1px solid transparent; border-radius: var(--fp-radius); background: transparent; text-overflow: ellipsis; }
+.kit-field:hover { border-color: var(--fp-border); }
+.kit-field:focus { border-color: var(--fp-accent); outline: none; box-shadow: 0 0 0 2px var(--fp-focus-ring); background: var(--fp-bg); }
+.kit-field::placeholder, .fp-input::placeholder { color: var(--fp-muted); opacity: 1; }
+.kit-text { display: inline-block; padding: 3px 6px; overflow-wrap: anywhere; }
+.kit-select { min-height: 30px; max-width: 100%; padding: 2px 4px; border: 1px solid var(--fp-border); border-radius: var(--fp-radius); background: var(--fp-bg); cursor: pointer; }
+.kit-select:disabled { opacity: .6; cursor: default; }
+.kit-select option { background: var(--fp-bg); color: var(--fp-text); }
+/* Moves something: only an arrow, as it stands in the place it names. */
+.kit-select.kit-move { flex: none; width: 28px; min-height: 28px; padding: 0; border-color: transparent; background: transparent; color: transparent; appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--fp-muted) 50%), linear-gradient(135deg, var(--fp-muted) 50%, transparent 50%); background-position: calc(50% - 3px) 55%, calc(50% + 3px) 55%; background-size: 6px 6px; background-repeat: no-repeat; }
+.kit-select.kit-move:hover { border-color: var(--fp-border); background-color: var(--fp-hover); }
+.kit-icon { display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--fp-radius); background: transparent; color: var(--fp-muted); font-size: 17px; line-height: 1; cursor: pointer; }
+.kit-icon:hover { background: var(--fp-hover); color: var(--fp-text); }
+.kit-adder { display: flex; gap: 6px; min-width: 0; }
+.kit-adder .fp-input { flex: 1; width: 100%; min-width: 0; }
+
+.kit-notice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.kit-notice:empty { position: absolute; }
+.kit-notice:not(:empty) { padding: 6px 6px 6px 12px; border-radius: var(--fp-radius); background: var(--fp-surface); min-height: 44px; }
+.kit-notice span { flex: 1; min-width: 160px; overflow-wrap: anywhere; }
+.kit-meter { display: flex; align-items: center; gap: 10px; color: var(--fp-muted); font-size: 12.5px; }
+.kit-bar { flex: none; width: 90px; height: 6px; overflow: hidden; border-radius: 3px; background: var(--fp-hover); }
+.kit-bar > span { display: block; height: 100%; background: var(--fp-warn); }
+
+:root[data-contrast="more"] .kit-field, :root[data-contrast="more"] .kit-select, :root[data-contrast="more"] .kit-message { border-color: var(--fp-text); }
+@media (max-width: 480px) {
+  .kit-select, .kit-field, .fp-input, .fp-button { min-height: 40px; }
+  .kit-select, .kit-field, .fp-input { font-size: 16px; }
+  .kit-icon { width: 40px; height: 40px; }
+  .kit-move { width: 40px; }
+}

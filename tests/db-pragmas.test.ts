@@ -25,3 +25,10 @@ test("the connection is tuned for WAL", { skip: sqliteOnly }, async () => {
   d.exec("PRAGMA optimize");
   assert.ok(await one("SELECT 1 AS ok"));
 });
+
+// A new instance is analysed while its search index is empty.
+test("the planner never takes the search index's own tables for empty ones", { skip: sqliteOnly }, async () => {
+  const stats = db().prepare("SELECT tbl,stat FROM sqlite_stat1 WHERE tbl IN ('search_index_data','cell_search_data')").all() as { tbl: string; stat: string }[];
+  assert.ok(stats.length, "the case exists");
+  for (const s of stats) assert.equal(s.stat, "1000000", s.tbl);
+});

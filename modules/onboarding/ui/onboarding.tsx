@@ -432,7 +432,7 @@ export function Onboarding<RefreshResult>({
               </label>
               <div>
                 <span className="onboarding-label block mb-fixed-6 [font-size:var(--text-md)] text-secondary-text">{t("Erscheinungsbild", "Appearance")}</span>
-                <div className="segmented" role="radiogroup" aria-label={t("Erscheinungsbild", "Appearance")}>
+                <div className="segmented flex-wrap max-w-full" role="radiogroup" aria-label={t("Erscheinungsbild", "Appearance")}>
                   {(
                     [
                       ["system", CircleHalf, t("Automatisch", "Automatic")],
@@ -450,7 +450,7 @@ export function Onboarding<RefreshResult>({
               {aiOffered && (
                 <div className="onboarding-ai">
                   <span className="onboarding-label block mb-fixed-6 [font-size:var(--text-md)] text-secondary-text" id="onboarding-ai-label">{t("KI", "AI")}</span>
-                  <div className="segmented" role="radiogroup" aria-labelledby="onboarding-ai-label" aria-describedby="onboarding-ai-hint">
+                  <div className="segmented flex-wrap max-w-full" role="radiogroup" aria-labelledby="onboarding-ai-label" aria-describedby="onboarding-ai-hint">
                     {(
                       [
                         ["with", Sparkle, t("Mit KI-Vorschlägen", "With AI suggestions")],

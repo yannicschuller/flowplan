@@ -139,8 +139,8 @@ export function ExportDialog({
             </div>
           </SettingsRow>
           {format === "png" && (
-            <SettingsRow label={t("Auflösung", "Resolution")} hint={t("Höhere Auflösung für Druck und große Bildschirme.", "Higher resolution for print and large screens.")}>
-              <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Auflösung", "Resolution")}>
+            <SettingsRow label={t("Auflösung", "Resolution||image")} hint={t("Höhere Auflösung für Druck und große Bildschirme.", "Higher resolution for print and large screens.")}>
+              <div className="segmented wb-export-formats" role="radiogroup" aria-label={t("Auflösung", "Resolution||image")}>
                 {[1, 2, 4].map((s) => (
                   <button key={s} type="button" role="radio" aria-checked={scale === s} onClick={() => setScale(s)}>
                     {s}×

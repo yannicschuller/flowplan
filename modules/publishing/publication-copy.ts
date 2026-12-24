@@ -34,14 +34,15 @@ import { splitViewSource, viewSource } from "@/modules/shared/image-view";
 import { guestBoardItems, isCanvasObject, isText, type CanvasValue, type Props } from "./share-canvas";
 import { writeWhiteboard } from "@/modules/whiteboards/whiteboard";
 import { copyNotebook, notebookSheets, writeSheetMeta } from "@/modules/notebooks/notebook";
+import { exportedFiles } from "@/modules/folders/folder-export";
 import * as Y from "yjs";
 
 // What a copy of a publication can hold (#1414): documents and databases,
 // whiteboards as their visitors see them, notebooks with their sheets, paper
-// and handwriting. Other kinds (a journal, a dashboard) are left out – their
+// and handwriting, folders with their files. Other kinds (a journal, a dashboard) are left out – their
 // sub-pages come along below the nearest copied page – and named in the
 // answer instead of failing the whole copy.
-export const COPYABLE_KINDS = new Set<Page["kind"]>(["document", "database", "whiteboard", "notebook"]);
+export const COPYABLE_KINDS = new Set<Page["kind"]>(["document", "database", "whiteboard", "notebook", "folder"]);
 // A board's element of the copy: never comments, people's stamps or votes;
 // cards and links only to copied pages; mentions and page links in texts
 // become their plain label unless the page came along.
@@ -145,8 +146,8 @@ export async function copyPublication(user: Identity, input: { token?: string; w
     copyFileSync(source, resolve(dir, nid));
     onTransactionRollback(() => unlinkSync(resolve(dir, nid)));
     await publishUpload(nid);
-    const meta = (await orm.select({ name: filesTable.name, mime: filesTable.mime, size: filesTable.size }).from(filesTable).where(eq(filesTable.id, fid)).limit(1))[0]!;
-    await orm.insert(filesTable).values({ id: nid, page_id: target, name: meta.name, mime: meta.mime, size: meta.size, created_by: user.id });
+    const meta = (await orm.select({ name: filesTable.name, mime: filesTable.mime, size: filesTable.size, in_folder: filesTable.in_folder }).from(filesTable).where(eq(filesTable.id, fid)).limit(1))[0]!;
+    await orm.insert(filesTable).values({ id: nid, page_id: target, name: meta.name, mime: meta.mime, size: meta.size, created_by: user.id, in_folder: meta.in_folder && pageIds.get(file.page_id) === target ? 1 : 0 });
     fileIds.set(fid, nid);
     return `/api/files/${nid}`;
   };
@@ -274,6 +275,10 @@ export async function copyPublication(user: Identity, input: { token?: string; w
       } finally {
         doc.destroy();
       }
+      continue;
+    }
+    if (p.kind === "folder") {
+      for (const file of await exportedFiles(p.id)) await copyFile(`/api/files/${file.id}`);
       continue;
     }
     if (p.kind === "notebook") {

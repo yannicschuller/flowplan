@@ -17,10 +17,12 @@
 //
 // A webhook speaks for the person who set it up: it only receives what
 // they may read (pages, private spaces, private records); properties with
-// a read rule are never sent at all.
+// a read rule are never sent at all. Bookings (#1657) go only to webhooks of
+// somebody who may follow them (modules/appointments/follow.ts), so nobody else
+// can add these events to a webhook, or change one that has them.
 import { errorMessage } from "@/modules/platform/error-message";
-import type { WebhookEvent } from "@/modules/notifications/webhook-events";
-export { webhookEvents, type WebhookEvent } from "@/modules/notifications/webhook-events";
+import { isBookingEvent, type WebhookEvent } from "@/modules/notifications/webhook-events";
+export { webhookEvents, type BookingEvent, type WebhookEvent } from "@/modules/notifications/webhook-events";
 import { createHmac, randomBytes } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
@@ -67,7 +69,7 @@ registerWebhookDispatch(dispatchWebhooks);
 // Wrapped: hooks.ts may not have evaluated yet when this module loads in a
 // cycle (its triggers reach this leaf first); the binding reads at call time.
 registerMentionEvent((pageId, rowId, userId, actorId) => notificationHooks().workflows.mentionEvent(pageId, rowId, userId, actorId));
-export { emitWebhook, mentionWebhook, queueWorkflowMessage, quietly } from "./webhook-emit";
+export { emitBookingWebhook, emitWebhook, mentionWebhook, queueWorkflowMessage, quietly } from "./webhook-emit";
 
 const eventIds = noticeEvents;
 const allowPrivate = () => process.env.FLOWPLAN_WEBHOOK_ALLOW_PRIVATE === "true";
@@ -227,6 +229,8 @@ export async function updateWebhook(user: Identity, input: Parameters<typeof upd
   await requireOwner(user, b.workspaceId);
   const hook = await hookOf(b.id, b.workspaceId);
   if (!hook) throw new HttpError(404, "Unbekannter Webhook.");
+  // It speaks for who set it up, also about bookings only they may see.
+  if (hook.created_by !== user.id && b.events.some(isBookingEvent)) throw new HttpError(403, "Buchungen bekommt nur ein Webhook, den du selbst angelegt hast.");
   await requireHookPage(user, b.workspaceId, b.pageId);
   const previous = openCredentials(hook);
   const merged = b.credentials === null ? {} : b.credentials ? { ...previous, ...b.credentials } : previous;

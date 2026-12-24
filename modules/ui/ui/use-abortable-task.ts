@@ -5,14 +5,16 @@ import { useSubscription } from "./effects"
 type TaskOptions<T> = {
   delay?: number
   reload?: number
+  // The task runs again when it changes, and gets it (the mark of a file's content, file-content.ts).
+  revision?: string
   onStart?: () => void
   onSuccess?: (result: T) => void
   onError: (error: Error) => void
 }
 
 export function useAbortableTask<T>(
-  task: (signal: AbortSignal, reload: number) => Promise<T>,
-  { delay, reload = 0, onStart, onSuccess, onError }: TaskOptions<T>,
+  task: (signal: AbortSignal, reload: number, revision?: string) => Promise<T>,
+  { delay, reload = 0, revision, onStart, onSuccess, onError }: TaskOptions<T>,
 ) {
   const begin = useEffectEvent(() => onStart?.())
   const succeed = useEffectEvent((result: T) => onSuccess?.(result))
@@ -23,7 +25,7 @@ export function useAbortableTask<T>(
     begin()
     const run = async () => {
       try {
-        const result = await task(signal, reload)
+        const result = await task(signal, reload, revision)
         if (!signal.aborted) succeed(result)
       } catch (error) {
         if (!signal.aborted) fail(error instanceof Error ? error : new Error("Request failed"))
@@ -36,5 +38,5 @@ export function useAbortableTask<T>(
       clearTimeout(timer)
       controller.abort()
     }
-  }, [task, delay, reload])
+  }, [task, delay, reload, revision])
 }

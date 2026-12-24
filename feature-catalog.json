@@ -512,7 +512,7 @@
         "de": "Einträge mit Eigenschaften als Tabelle oder Liste – immer dabei.",
         "en": "Records with properties as a table or list – always there.",
         "fr": "Des entrées avec des propriétés, en tableau ou en liste – toujours là.",
-        "pl": "Wpisy z właściwościami jako tabela lub lista – zawsze dostępne.",
+        "pl": "Rekordy z właściwościami jako tabela lub lista – zawsze dostępne.",
         "pt": "Registos com propriedades em tabela ou lista – sempre disponíveis.",
         "zh": "带属性的记录，以表格或列表显示 – 始终可用。",
         "ru": "Записи со свойствами в виде таблицы или списка – всегда доступны.",
@@ -644,7 +644,7 @@
         "de": "Einträge über ein Formular sammeln, auch von Menschen ohne Konto.",
         "en": "Collect records through a form, also from people without an account.",
         "fr": "Recueillir des entrées via un formulaire, aussi auprès de personnes sans compte.",
-        "pl": "Zbieraj wpisy przez formularz, także od osób bez konta.",
+        "pl": "Zbieraj rekordy przez formularz, także od osób bez konta.",
         "pt": "Recolher registos através de um formulário, também de pessoas sem conta.",
         "zh": "通过表单收集记录，也可来自没有账户的人。",
         "ru": "Собирайте записи через форму, в том числе от людей без учётной записи.",
@@ -774,6 +774,83 @@
             "video": "/features/en/dashboards.webm",
             "stillDark": "/features/en/dashboards-dark.webp",
             "videoDark": "/features/en/dashboards-dark.webm"
+          }
+        }
+      }
+    },
+    {
+      "id": "folders",
+      "group": "organising",
+      "fixed": false,
+      "icon": "FolderSimple",
+      "requires": [],
+      "label": {
+        "de": "Ordner",
+        "en": "Folders",
+        "fr": "Dossiers",
+        "pl": "Foldery",
+        "pt": "Pastas",
+        "zh": "文件夹",
+        "ru": "Папки",
+        "es": "Carpetas",
+        "hi": "फ़ोल्डर",
+        "zh-Hant": "資料夾"
+      },
+      "description": {
+        "de": "Dateien im Seitenbaum ablegen, sortieren, verschieben und wie jede Seite teilen.",
+        "en": "Keep files in the page tree, sort and move them, and share them like any page.",
+        "fr": "Rangez des fichiers dans l’arborescence des pages, triez-les, déplacez-les et partagez-les comme n’importe quelle page.",
+        "pl": "Przechowuj pliki w drzewie stron, sortuj je, przenoś i udostępniaj jak każdą stronę.",
+        "pt": "Guarda ficheiros na árvore de páginas, ordena-os, move-os e partilha-os como qualquer página.",
+        "zh": "在页面树中存放文件，对其排序和移动，并像任何页面一样共享。",
+        "ru": "Храните файлы в дереве страниц, сортируйте и перемещайте их и делитесь ими, как любой страницей.",
+        "es": "Guarda archivos en el árbol de páginas, ordénalos, muévelos y compártelos como cualquier página.",
+        "hi": "फ़ाइलें पेज ट्री में रखें, उन्हें क्रम में लगाएँ, ले जाएँ और किसी भी पेज की तरह साझा करें।",
+        "zh-Hant": "在頁面樹中存放檔案，對其排序和移動，並像任何頁面一樣分享。"
+      },
+      "content": {
+        "one": {
+          "de": "Ordner",
+          "en": "folder",
+          "fr": "dossier",
+          "pl": "folder",
+          "pt": "pasta",
+          "zh": "文件夹",
+          "ru": "папка",
+          "es": "carpeta",
+          "hi": "फ़ोल्डर",
+          "zh-Hant": "資料夾"
+        },
+        "other": {
+          "de": "Ordner",
+          "en": "folders",
+          "fr": "dossiers",
+          "pl": "foldery",
+          "pt": "pastas",
+          "zh": "文件夹",
+          "ru": "папки",
+          "es": "carpetas",
+          "hi": "फ़ोल्डर",
+          "zh-Hant": "資料夾"
+        }
+      },
+      "media": {
+        "still": "/features/en/folders.webp",
+        "video": "/features/en/folders.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/folders.webp",
+            "video": "/features/de/folders.webm",
+            "stillDark": "/features/de/folders-dark.webp",
+            "videoDark": "/features/de/folders-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/folders.webp",
+            "video": "/features/en/folders.webm",
+            "stillDark": "/features/en/folders-dark.webp",
+            "videoDark": "/features/en/folders-dark.webm"
           }
         }
       }
@@ -1005,7 +1082,7 @@
         "de": "Zu Seiten, Textstellen und Einträgen kommentieren und antworten.",
         "en": "Comment on pages, passages and records, and reply.",
         "fr": "Commenter des pages, des passages et des entrées, et y répondre.",
-        "pl": "Komentuj strony, fragmenty i wpisy oraz odpowiadaj.",
+        "pl": "Komentuj strony, fragmenty i rekordy oraz odpowiadaj.",
         "pt": "Comentar páginas, passagens e registos, e responder.",
         "zh": "评论页面、段落和记录，并回复。",
         "ru": "Комментируйте страницы, фрагменты и записи и отвечайте.",
@@ -1018,7 +1095,7 @@
           "de": "Kommentar",
           "en": "comment",
           "fr": "commenter",
-          "pl": "komentarz",
+          "pl": "komentowanie",
           "pt": "comentário",
           "zh": "评论",
           "ru": "комментировать",
@@ -1163,7 +1240,7 @@
         "de": "Mit Stoppuhr oder von Hand erfassen, wie lange an Einträgen gearbeitet wurde.",
         "en": "Track with a stopwatch or by hand how long was spent on records.",
         "fr": "Mesurer au chronomètre ou à la main le temps passé sur des entrées.",
-        "pl": "Mierz stoperem lub ręcznie, ile czasu poświęcono na wpisy.",
+        "pl": "Mierz stoperem lub ręcznie, ile czasu poświęcono na rekordy.",
         "pt": "Registar com cronómetro ou à mão quanto tempo se trabalhou em registos.",
         "zh": "用秒表或手动记录在各条记录上花费的时间。",
         "ru": "Учитывайте секундомером или вручную, сколько времени ушло на записи.",
@@ -1240,7 +1317,7 @@
         "de": "Kanäle in Bereichen, Direktnachrichten und Threads – mit den Rechten des Bereichs.",
         "en": "Channels in spaces, direct messages and threads – with the space's permissions.",
         "fr": "Des canaux dans les espaces, des messages directs et des fils – avec les droits de l’espace.",
-        "pl": "Kanały w miejscach, wiadomości bezpośrednie i wątki – z uprawnieniami miejsca.",
+        "pl": "Kanały w przestrzeniach, wiadomości bezpośrednie i wątki – z uprawnieniami miejsca.",
         "pt": "Canais nos espaços, mensagens diretas e conversas – com as permissões do espaço.",
         "zh": "空间中的频道、私信和话题——沿用空间的权限。",
         "ru": "Каналы в разделах, личные сообщения и ветки – с правами раздела.",
@@ -1477,6 +1554,60 @@
             "video": "/features/en/guestlinks.webm",
             "stillDark": "/features/en/guestlinks-dark.webp",
             "videoDark": "/features/en/guestlinks-dark.webm"
+          }
+        }
+      }
+    },
+    {
+      "id": "appointments",
+      "group": "planning",
+      "fixed": false,
+      "icon": "CalendarPlus",
+      "requires": [
+        "scheduling"
+      ],
+      "label": {
+        "de": "Terminbuchung",
+        "en": "Appointments",
+        "fr": "Prise de rendez-vous",
+        "pl": "Rezerwacja terminów",
+        "pt": "Marcações",
+        "zh": "预约",
+        "ru": "Запись на встречу",
+        "es": "Citas",
+        "hi": "अपॉइंटमेंट बुकिंग",
+        "zh-Hant": "預約"
+      },
+      "description": {
+        "de": "Eigene Buchungsseiten: Andere wählen eine freie Zeit in deinem Kalender, ohne Konto und ohne Mails hin und her.",
+        "en": "Your own booking pages: others choose a free time in your calendar, without an account and without mails back and forth.",
+        "fr": "Vos propres pages de réservation : les autres choisissent un créneau libre dans votre calendrier, sans compte et sans échange d’e-mails.",
+        "pl": "Własne strony rezerwacji: inni wybierają wolną godzinę w Twoim kalendarzu, bez konta i bez wymiany e-maili.",
+        "pt": "Páginas de marcações próprias: os outros escolhem uma hora livre no seu calendário, sem conta e sem trocas de e-mails.",
+        "zh": "自己的预约页面：别人可以在你的日历中选择空闲时间，无需账户，也不用来回发邮件。",
+        "ru": "Собственные страницы записи: другие выбирают свободное время в вашем календаре – без учётной записи и без переписки.",
+        "es": "Páginas de reservas propias: otros eligen una hora libre en tu calendario, sin cuenta y sin cruzar correos.",
+        "hi": "अपने बुकिंग पेज: दूसरे आपके कैलेंडर में खाली समय चुनते हैं, बिना खाते और बिना बार-बार ईमेल किए।",
+        "zh-Hant": "自己的預約頁面：別人可以在你的日曆中選擇空閒時間，無需帳號，也不用來回傳送郵件。"
+      },
+      "optIn": true,
+      "media": {
+        "still": "/features/en/appointments.webp",
+        "video": "/features/en/appointments.webm",
+        "made": false,
+        "fallback": "en",
+        "files": {
+          "de": {
+            "still": "/features/de/appointments.webp",
+            "video": "/features/de/appointments.webm",
+            "stillDark": "/features/de/appointments-dark.webp",
+            "videoDark": "/features/de/appointments-dark.webm"
+          },
+          "en": {
+            "still": "/features/en/appointments.webp",
+            "video": "/features/en/appointments.webm",
+            "stillDark": "/features/en/appointments-dark.webp",
+            "videoDark": "/features/en/appointments-dark.webm"
           }
         }
       }
@@ -1853,7 +1984,7 @@
         "de": "KI",
         "en": "AI",
         "fr": "IA",
-        "pl": "sztuczna inteligencja",
+        "pl": "AI",
         "pt": "IA",
         "zh": "AI",
         "ru": "ИИ",
@@ -2689,7 +2820,8 @@
       "answer": "personal",
       "on": [
         "journal",
-        "whiteboards"
+        "whiteboards",
+        "folders"
       ]
     },
     {
@@ -2699,7 +2831,8 @@
         "views",
         "dashboards",
         "forms",
-        "meetings"
+        "meetings",
+        "folders"
       ]
     },
     {
@@ -2708,7 +2841,8 @@
       "on": [
         "flashcards",
         "notebooks",
-        "pdf"
+        "pdf",
+        "folders"
       ]
     },
     {
@@ -2717,7 +2851,8 @@
       "on": [
         "forms",
         "calendar",
-        "publishing"
+        "publishing",
+        "folders"
       ]
     },
     {
@@ -2729,7 +2864,8 @@
         "chat",
         "calls",
         "scheduling",
-        "guestlinks"
+        "guestlinks",
+        "appointments"
       ]
     },
     {
@@ -2738,7 +2874,8 @@
       "on": [
         "comments",
         "meetings",
-        "scheduling"
+        "scheduling",
+        "folders"
       ]
     },
     {
@@ -2752,7 +2889,8 @@
         "chat",
         "calls",
         "scheduling",
-        "guestlinks"
+        "guestlinks",
+        "folders"
       ]
     },
     {
@@ -2812,7 +2950,8 @@
       "question": "guests",
       "answer": "no",
       "off": [
-        "guestlinks"
+        "guestlinks",
+        "appointments"
       ],
       "force": true
     },
@@ -2836,7 +2975,8 @@
       "question": "writing",
       "answer": "pdfs",
       "on": [
-        "pdf"
+        "pdf",
+        "folders"
       ]
     },
     {

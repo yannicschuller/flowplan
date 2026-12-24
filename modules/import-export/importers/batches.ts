@@ -27,7 +27,7 @@
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { eq, inArray, like, or } from "drizzle-orm";
-import { all, transaction } from "@/modules/platform/db";
+import { all, refreshPlannerStatistics, transaction } from "@/modules/platform/db";
 import { errorMessage } from "@/modules/platform/error-message";
 import { orm } from "@/modules/platform/orm";
 import { instanceStateTable } from "@/modules/platform/db-schema/instance-state";
@@ -193,6 +193,9 @@ export function importRun(user: Identity, workspaceId: string) {
         return value;
       });
       stop();
+      // The planner's statistics are from before the import, when the tables
+      // could be empty.
+      if (!outer && !currentTx()) await refreshPlannerStatistics();
       return value;
     },
     // A failed import: what it made goes again. A failure here leaves the

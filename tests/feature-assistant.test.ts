@@ -165,7 +165,8 @@ test("everything chosen: every block on but the ones nobody asked for", () => {
     ai: "yes",
   });
   wellFormed(p);
-  assert.deepEqual(p.off, []);
+  // Booking pages (#1655) are never proposed: owners switch them on.
+  assert.deepEqual(p.off, ["appointments"]);
 });
 
 test("mail: yes turns the mail client's block on, no keeps it off", () => {

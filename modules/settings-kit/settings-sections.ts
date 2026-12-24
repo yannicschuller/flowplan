@@ -773,6 +773,30 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    // One's own booking page (#1655, modules/settings/ui/user/appointments.tsx).
+    id: "appointments",
+    area: "settings",
+    level: "normal",
+    group: "workspace",
+    icon: "CalendarPlus",
+    title: { de: "Terminbuchung", en: "Appointments" },
+    description: { de: "Deine Buchungsseite: Andere wählen eine freie Zeit in deinem Kalender.", en: "Your booking page: others choose a free time in your calendar." },
+    keywords: {
+      de: "terminbuchung termin buchen buchungsseite terminart team sprechstunde verfügbarkeit freie zeiten calendly link kalender google outlook caldav",
+      en: "appointments appointment book booking page type team office hours availability free times scheduling calendly link calendar google outlook caldav",
+    },
+    entries: [
+      { title: { de: "Deine Buchungsseite", en: "Your booking page" }, keywords: { de: "adresse link einschalten", en: "address link switch on" }, anchor: "appointment-page" },
+      { title: { de: "Terminarten", en: "Appointment types" }, keywords: { de: "dauer zeiten ort fragen erinnerung", en: "length times place questions reminder" }, anchor: "appointment-types" },
+      { title: { de: "Deine Kalender", en: "Your calendars" }, keywords: { de: "belegt eintragen google outlook microsoft caldav verbinden", en: "busy enter google outlook microsoft caldav connect" }, anchor: "appointment-calendars" },
+      { title: { de: "Team-Buchungsseiten", en: "Team booking pages" }, keywords: { de: "team gemeinsam reihum mitglieder", en: "team together in turn members" }, anchor: "appointment-teams" },
+      { title: { de: "Einmal-Links", en: "One-time links" }, keywords: { de: "einzelne buchung zurückziehen", en: "single booking withdraw" }, anchor: "appointment-links" },
+      { title: { de: "Auf deiner Website", en: "On your website" }, keywords: { de: "einbetten iframe homepage webseite", en: "embed iframe homepage site" }, anchor: "appointment-websites" },
+      { title: { de: "Vergangene Buchungen", en: "Past bookings" }, keywords: { de: "nicht erschienen no-show", en: "did not show up no-show" }, anchor: "appointment-past" },
+      { title: { de: "Deine Zahlen", en: "Your numbers" }, keywords: { de: "statistik buchungen absagen monat", en: "statistics bookings cancellations month" }, anchor: "appointment-numbers" },
+    ],
+  },
+  {
     id: "time",
     area: "settings",
     level: "normal",
@@ -900,6 +924,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Grenzen pro Gruppe", en: "Limits per group" }, keywords: { de: "gruppe scim ldap sso verzeichnis speicher arbeitsbereiche upload", en: "group scim ldap sso directory storage workspaces upload" }, anchor: "group-limits" },
       { title: { de: "Export / Import", en: "Export / import" }, keywords: { de: "tarife pläne datei json import export abrechnung ki kontingent modell", en: "plans file json import export billing ai quota model" }, anchor: "limits-file" },
       { title: { de: "Versionen aufbewahren", en: "Keep versions" }, anchor: "retention" },
+      { title: { de: "Versionen je Datei", en: "Versions per file" }, keywords: { de: "dateiversionen frühere versionen anzahl tage", en: "file versions earlier versions number days" }, anchor: "retention" },
       { title: { de: "Workflows", en: "Workflows" }, keywords: { de: "automation läufe ablauf grenzen warteschlange", en: "automation runs flow limits queue" }, anchor: "workflows" },
       {
         title: { de: "KI-Tokens pro Workflow und Tag", en: "AI tokens per workflow per day" },
@@ -1136,6 +1161,11 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Warteschlangen", en: "Queues" }, anchor: "queues" },
       { title: { de: "Ereignisse", en: "Events" }, anchor: "events" },
       { title: { de: "Hintergrunddienste", en: "Background workers" }, anchor: "workers" },
+      {
+        title: { de: "Warnungen zum Server", en: "Server warnings" },
+        keywords: { de: "schwellen grenzwerte arbeitsspeicher ram speicherplatz festplatte voll cpu warteschlange s3 datenbank alarm benachrichtigung", en: "thresholds limits memory ram disk space full cpu queue s3 database alarm notification" },
+        anchor: "warnings",
+      },
       { title: { de: "Warnungen per Webhook", en: "Alerts by webhook" }, anchor: "alerts" },
       { title: { de: "Nutzungsstatistik erfassen", en: "Collect usage statistics" }, anchor: "metrics" },
     ],
@@ -1364,10 +1394,12 @@ export function settingsRouteFor(parsed: ParsedSettingsHash | null, admin: boole
   const pairing = parsed.anchor === "pair";
   return { area: "settings", section: "devices", anchor: pairing ? "pair" : "displays", redirected: true, ...(pairing && !!parsed.tail && { tail: parsed.tail }) };
 }
+const DEVICES_WITHOUT_DISPLAYS: Text = { de: "Inhalte auf diesem Gerät für die Nutzung ohne Verbindung und Apps.", en: "Content on this device for use without a connection, and apps." };
 // The personal sections for somebody who can't have displays of their own
-// (bootstrap's instance.ownDisplays): the search does not offer them.
+// (bootstrap's instance.ownDisplays): the search does not offer them,
+// and the page's description does not promise them (#1598).
 export function settingsWithoutDisplays<S extends SectionMeta>(sections: S[]): S[] {
-  return sections.map((s) => (s.area === "settings" && s.id === "devices" ? { ...s, entries: s.entries?.filter((e) => e.anchor !== "displays") } : s));
+  return sections.map((s) => (s.area === "settings" && s.id === "devices" ? { ...s, description: DEVICES_WITHOUT_DISPLAYS, entries: s.entries?.filter((e) => e.anchor !== "displays") } : s));
 }
 
 // The address of a route; `tail` as parseSettingsHash returns it.

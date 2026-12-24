@@ -21,6 +21,8 @@ Uploaded images have a placeholder: the answer of `POST /api/upload` names, unde
 
 Files too large for one request behind a proxy's body limit (Cloudflare: 100 MB) go in parts {since=0.13.2}: `POST /api/uploads` with name, size and the target (`purpose: "upload"` with the form fields of `POST /api/upload`, or `purpose: "import"`) checks the limits before anything is sent and answers with an id and the part size (50 MB). Each part follows with `PUT /api/uploads/{id}?offset=…` as the raw body; `GET /api/uploads/{id}` says how much has arrived, to resume after a dropped connection; `POST /api/uploads/{id}/complete` answers like `POST /api/upload` (for an import: an `upload` id for `/api/import/source` or `/api/import/zip`). Unfinished uploads are removed after 6 hours, `DELETE` cancels one; at most three are open per person.
 
+A [new version](/media-library#versions-of-a-file) of a file uses the same `POST /api/upload` with `purpose=version` and `fileId` {since=0.17.0}. With `expectedVersion` Flowplan refuses (409) when someone else has changed the file meanwhile. `GET /api/files/{fileId}/versions` lists the versions, `?fileVersion=<ID>` downloads an earlier one, and `POST /api/files/{fileId}/versions/{versionId}/restore` restores it.
+
 The document is built from the code: where the server validates input with `zod` (properties and views of a database, the actions, export options), the same schemas are used; the rest is described from the routes in `modules/api/openapi.ts`. A test keeps them together – every route under `app/api`, every action of `command()` and the SDKs.
 
 ## Clients
@@ -65,6 +67,12 @@ If you build Flowplan yourself, `npm run sdk` regenerates the clients; the test 
 - Text properties (except the title) hold inline Markdown – in `row.create`, `row.update`, `rows.bulk`, `rows.import`, when reading and in webhooks: `**bold**`, `_italic_`, `~~strikethrough~~`, `` `code` ``, `[label](https://…)` (http, https, mailto only), `\n` for a line break. Send plain text escaped: a backslash before `` \ * _ ~ ` [ ] ``. See [Formatted text](/database-properties#formatted-text).
 - Database properties with the tags as options: in `database.update` a `multiselect` property with `"tagOptions": true` (the server sets its `options`). Cells hold tag names; a new name in `row.create`, `row.update` or `rows.bulk` creates the tag (members with edit rights, 403 otherwise); `rows.import` leaves out names that may not become tags. MCP lists such properties in `query_database` with `tagOptions: true`.
 - In `GET /api/search`, `#tag`, `-#tag`, `name:value`, `OR`, `NOT`, parentheses, `created_by:`, `created:`, `type:`, `in:` and `title:` act as filters (parameter `tz`: the time zone for `today` and similar) (see [Search](/search-and-notifications#filter-by-tags-and-properties)). MCP clients get tags and values with `read_page` as frontmatter.
+
+## Checking record values {since=0.16.1}
+
+With an API token, `row.create` and `rows.import` refuse invalid values and unknown properties with `400`, as `row.update`, `rows.bulk` and the [MCP tools](/mcp-tools) do; before, `row.create` stored them. The message names the property, e.g. `Amount: …` or `Unknown property: foo`, and nothing is created. Refused are for example text in numbers, 31 February, an option that does not exist (`rows.import` adds it) and computed properties.
+
+Equivalent spellings keep working: `"12.5"` for a number, a single name for a multi-select, `null` or `""` for empty. The keys in `cells` are property IDs.
 
 ## Record versions
 

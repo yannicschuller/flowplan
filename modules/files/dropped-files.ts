@@ -44,6 +44,18 @@ export function takeDropped<Entry>(data: TransferLike<Entry> | null | undefined)
   });
 }
 
+// The files of a paste into a plain text field – none when the clipboard
+// has text as well: cells of a spreadsheet or a paragraph of Word come with
+// a picture of themselves, and there the text is meant. A file copied in
+// the file manager brings only its name along, that is no text.
+export function takePasted<Entry>(data: (TransferLike<Entry> & { getData?: (type: string) => string }) | null | undefined): Dropped {
+  const taken = takeDropped(data);
+  if (!taken.length) return [];
+  const names = new Set(taken.map((item) => ("file" in item ? item.file.name : item.folder.name)));
+  const lines = (data?.getData?.("text/plain") ?? "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  return lines.every((line) => names.has(line) || names.has(line.split(/[\\/]/).pop() ?? line)) ? taken : [];
+}
+
 export class FolderNotUploadable extends Error {
   constructor(readonly folder: string) {
     super(
@@ -82,3 +94,8 @@ export async function resolveDropped(dropped: Dropped): Promise<{ files: File[];
 
 // Both in one: for handlers that need nothing in between.
 export const droppedFiles = <Entry>(data: TransferLike<Entry> | null | undefined) => resolveDropped(takeDropped(data));
+
+// Folders of a drop that are more than one file: they go up with everything
+// in them (#1660, modules/folders/ui/folder-tree-uploads.tsx), where the target
+// takes folders. A package alone stays one file.
+export const hasFolders = (dropped: Dropped) => dropped.some((item) => "folder" in item && !isPackageName(item.folder.name));

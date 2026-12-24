@@ -4,7 +4,9 @@
 //
 //   PublishButton / PublishDialog  "Im Marketplace veröffentlichen …": the
 //     details and pictures, then the package (built on this server) goes to
-//     the marketplace's submit page by postMessage – or is saved as a file.
+//     the marketplace: straight from the dialog once connected (#1542,
+//     modules/editor-kit/ui/marketplace-direct.tsx), to its submit page by postMessage,
+//     or as a saved file.
 //   MarketplaceReceiver            #marketplace-import: says "ready" to the
 //     marketplace window that opened this page, takes the template it sends
 //     (only from the configured origin and the opener, only with a matching
@@ -16,7 +18,7 @@
 // this browser.
 import { useCallback, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { DownloadSimple, Storefront, X } from "@phosphor-icons/react";
+import { DownloadSimple, PaperPlaneTilt, PlugsConnected, Storefront, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
@@ -45,6 +47,8 @@ import {
   READY_MS,
 } from "@/modules/shared/marketplace-handover";
 import { armDesktopMarketplace, marketplacePublishWay, nativeSaveFile } from "@/modules/ui/native-app";
+import { grantProblem, readGrant, submissionMeta, submitDirect, type Finding, type License } from "@/modules/ui/marketplace-connect";
+import { ConnectIntro, ConnectionNote, ERROR, FindingList, STATUS, SubmitTerms, Submitted, problemText, useMarketplaceConnection } from "./marketplace-direct";
 import { PACKAGE_LIMITS, type MarketplaceKind } from "@/modules/shared/marketplace-format";
 import type { MarketplaceClientConfig } from "@/modules/shared/marketplace-client-config";
 import { moduleShownIn } from "@/modules/instance/feature-modules";
@@ -61,9 +65,6 @@ const FlowletImport = dynamic(() => import("@/modules/flowlets/ui/flowlet-import
 const FIELD = "display-grid gap-1.25 min-w-0 text-md text-secondary-text";
 const INPUT = "w-full min-w-0";
 const TEXTAREA = "w-full min-w-0 resize-y min-h-0 h-auto";
-// marketplace-error, last: [class$="-error"] of app/globals.css keeps the text selectable.
-const ERROR = "m-0 text-md text-marketplace-error dark:text-marketplace-error-dark marketplace-error";
-const STATUS = "m-0 text-md text-secondary-text";
 const STATUS_OK = "m-0 text-md text-foreground font-medium";
 const NOTES = "m-0 py-2.5 pr-3 pl-7 rounded-[0.5rem] bg-surface text-md display-grid gap-1";
 const HEADING = "m-0 mb-2 text-md font-semibold text-secondary-text uppercase tracking-[0.04em]";
@@ -77,6 +78,8 @@ const BANNER =
 // The configuration of the open app (set by MarketplaceReceiver), for the
 // buttons deep inside pages: workflow, whiteboard.
 let current: MarketplaceClientConfig | null = null;
+// Who is signed in here: a connection with the marketplace is one account's.
+let personId: string | null = null;
 const listeners = new Set<() => void>();
 function setMarketplace(config: MarketplaceClientConfig | null) {
   if (current?.origin === config?.origin && current?.version === config?.version) return;
@@ -84,9 +87,13 @@ function setMarketplace(config: MarketplaceClientConfig | null) {
   listeners.forEach((l) => l());
 }
 // The receiver's configuration while it is mounted.
-function provideMarketplace(config: MarketplaceClientConfig | null) {
+function provideMarketplace(config: MarketplaceClientConfig | null, person: string | null) {
+  personId = person;
   setMarketplace(config);
-  return () => setMarketplace(null);
+  return () => {
+    personId = null;
+    setMarketplace(null);
+  };
 }
 export function useMarketplace() {
   return useSyncExternalStore(
@@ -169,7 +176,7 @@ const previewLabels = (t: T): PreviewLabels => ({
   primary: t("Speichern", "Save"),
   secondary: t("Abbrechen", "Cancel"),
   field: t("Suchen …", "Search …"),
-  chips: [t("Geplant", "Planned"), t("Offen", "Open"), t("Fertig", "Done")],
+  chips: [t("Geplant", "Planned"), t("Offen", "Open||status"), t("Fertig", "Done")],
   menu: [t("Favorit", "Favourite"), t("Umbenennen", "Rename"), t("Verschieben", "Move")],
   dialogTitle: t("Seite löschen?", "Delete the page?"),
   dialogText: t("Sie kommt in den Papierkorb.", "It goes to the trash."),
@@ -177,8 +184,8 @@ const previewLabels = (t: T): PreviewLabels => ({
   confirm: t("Löschen", "Delete"),
   table: [t("Name", "Name"), t("Fällig", "Due"), t("Status", "Status")],
   rows: [
-    [t("Entwurf", "Draft"), "12.", t("Offen", "Open")],
-    [t("Prüfung", "Review"), "14.", t("Geplant", "Planned")],
+    [t("Entwurf", "Draft"), "12.", t("Offen", "Open||status")],
+    [t("Prüfung", "Review||page"), "14.", t("Geplant", "Planned")],
     [t("Start", "Launch"), "20.", t("Fertig", "Done")],
   ],
   card: t("Kundenportal", "Client portal"),
@@ -186,7 +193,7 @@ const previewLabels = (t: T): PreviewLabels => ({
   greeting: t("Guten Morgen", "Good morning"),
   recent: t("Zuletzt geöffnet", "Recently opened"),
   tasks: t("Meine Aufgaben", "My tasks"),
-  pages: [t("Handbuch", "Handbook"), t("Projektstart", "Project kickoff"), t("Aufgaben", "Tasks"), t("Wochenplan", "Weekly plan"), t("Ideen", "Ideas"), t("Archiv", "Archive")],
+  pages: [t("Handbuch", "Handbook"), t("Projektstart", "Project kickoff"), t("Aufgaben", "Tasks"), t("Wochenplan", "Weekly plan"), t("Ideen", "Ideas"), t("Archiv", "Archive||folder")],
   docTitle: t("Projektstart", "Project kickoff"),
   heading: t("Warum wir das machen", "Why we are doing this"),
   paragraph: t("Ein kurzer Absatz, ruhig gesetzt.", "A short paragraph, set calmly."),
@@ -204,7 +211,7 @@ type Picture = { file: File; url: string };
 // "file": no hand-over possible here (or no answer) – the package was saved
 // as a file, to upload on the marketplace's submit page.
 type FileReason = "desktop" | "app" | "blocked" | "silent";
-type Sending = { step: "idle" } | { step: "building" } | { step: "waiting" } | { step: "sent" } | { step: "file"; reason: FileReason } | { step: "error"; message: string };
+type Sending = { step: "idle" } | { step: "building" } | { step: "waiting" } | { step: "sent" } | { step: "file"; reason: FileReason } | { step: "submitting" } | { step: "submitted"; url: string; findings: Finding[] } | { step: "error"; message: string; findings?: Finding[] };
 
 export function PublishButton({ config, source, className = "button compact", label }: { config?: MarketplaceClientConfig | null; source: PublishSource; className?: string; label?: string }) {
   const t = useT();
@@ -263,6 +270,8 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
     [language, setLanguage] = useState<string>(locale === "de" ? "de" : locale === "fr" || locale === "zh" ? locale : "en"),
     [pictures, setPictures] = useState<Picture[]>([]),
     [pictureError, setPictureError] = useState(""),
+    [license, setLicense] = useState<License>("CC-BY-4.0"),
+    [rights, setRights] = useState(false),
     [sending, setSending] = useState<Sending>({ step: "idle" });
   const stop = useRef<() => void>(() => {});
   const downloadController = useRef<AbortController | null>(null);
@@ -341,7 +350,8 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
     setPictures(next);
   }
 
-  const meta = () => publishMeta({ titleDe, titleEn, summaryDe, summaryEn, category, tags, language });
+  const fields = { titleDe, titleEn, summaryDe, summaryEn, category, tags, language };
+  const meta = () => publishMeta(fields);
   const title = packageTitle(language, { de: titleDe, en: titleEn });
   async function build() {
     const body = new FormData();
@@ -385,11 +395,14 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
   // says "ready" to us and gets the package – only from and to the
   // configured origin and only that window. The desktop app opens it in a
   // window of its own when armed right before (modules/ui/native-app.ts).
-  function openMarketplace() {
+  // `opened`: the connect window of a marketplace that turned out to be too
+  // old for direct submissions goes on to the submit page.
+  function openMarketplace(opened?: Window) {
     const signal = beginPublish();
     const way = marketplacePublishWay();
-    let win: Window | null = null;
-    if (way === "handover") {
+    let win: Window | null = opened ?? null;
+    if (opened) opened.location.href = submitAddress(config.origin, location.origin);
+    else if (way === "handover") {
       armDesktopMarketplace(config.origin);
       try {
         win = window.open(submitAddress(config.origin, location.origin), "_blank");
@@ -450,7 +463,57 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
     });
   }
 
-  const busy = downloading || sending.step === "building";
+  // Without a window (the browser blocked it) or with that of a marketplace
+  // too old to connect: on to its submit page.
+  const [person] = useState(personId);
+  const connection = useMarketplaceConnection(config.origin, person, (win) => {
+    if (valid) openMarketplace(win ?? undefined);
+    else win?.close();
+    return valid;
+  });
+  // Straight to the marketplace with the connection's token. The connection
+  // is asked first: when it ended, the person connects again and nothing
+  // typed is lost.
+  async function submitHere() {
+    // Another tab may have disconnected meanwhile.
+    const grant = person ? readGrant(person, config.origin) ?? connection.grant : null;
+    if (!grant || !draft || !rights) return;
+    const signal = beginPublish();
+    const failed = (problem: Parameters<typeof problemText>[0], findings: Finding[] = []) => {
+      if (problem === "disconnected") connection.drop();
+      setSending({ step: "error", message: problemText(problem, t), findings: findings.filter((f) => f.level === "error") });
+    };
+    try {
+      const ended = await grantProblem(grant);
+      if (signal.aborted) return;
+      if (ended) {
+        failed(ended);
+        return;
+      }
+      const pkg = await build();
+      if (signal.aborted) return;
+      if (pkg.bytes.byteLength > MAX_PACKAGE_BYTES) {
+        failed("too_large");
+        return;
+      }
+      setSending({ step: "submitting" });
+      const result = await submitDirect(grant, pkg, submissionMeta(fields, { minVersion: draft.minVersion, license, rights }));
+      if (signal.aborted) return;
+      if (result.ok) setSending({ step: "submitted", url: result.url, findings: result.findings });
+      else failed(result.problem, result.findings);
+    } catch (error) {
+      if (!signal.aborted) setSending({ step: "error", message: editorFailure(error) });
+    }
+  }
+
+  function connectHere() {
+    stop.current();
+    setSending({ step: "idle" });
+    connection.connect();
+  }
+
+  const busy = downloading || sending.step === "building" || sending.step === "submitting";
+  const direct = connection.offered ? (connection.grant ? "connected" : "connect") : null;
   const host = new URL(config.origin).host;
   const note = (n: { code: string; count?: number }) =>
     n.code === "images-dropped"
@@ -486,13 +549,17 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
         </>
       ) : !draft ? (
         <p className="muted">{t("Wird vorbereitet …", "Preparing …")}</p>
+      ) : sending.step === "submitted" ? (
+        <Submitted url={sending.url} title={title.trim()} findings={sending.findings} onClose={onClose} />
       ) : (
         <form
           ref={endWithForm}
           className="display-grid gap-3.5 min-w-0"
           onSubmit={(e) => {
             e.preventDefault();
-            if (valid && !busy) openMarketplace();
+            if (!valid || busy) return;
+            if (direct === "connected") return submitHere();
+            if (!direct) openMarketplace();
           }}
         >
           <label className={FIELD}>
@@ -581,12 +648,20 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
               ))}
             </ul>
           )}
-          <p className="muted m-0">
-            {t(
-              `Auf ${host} meldest du dich an, wählst die Lizenz (Standard: CC BY 4.0) und bestätigst, dass du die Rechte am Inhalt hast. Erst nach der Prüfung ist die Vorlage öffentlich.`,
-              `On ${host} you sign in, choose the licence (default: CC BY 4.0) and confirm that you hold the rights to the content. The template becomes public only after the review.`,
-            )}
-          </p>
+          {direct === "connect" && <ConnectIntro host={host} />}
+          {connection.offered && connection.grant && (
+            <SubmitTerms origin={config.origin} grant={connection.grant} license={license} onLicense={setLicense} rights={rights} onRights={setRights} onDisconnect={connection.disconnect} busy={busy} />
+          )}
+          {!direct && (
+            <p className="muted m-0">
+              {t(
+                `Auf ${host} meldest du dich an, wählst die Lizenz (Standard: CC BY 4.0) und bestätigst, dass du die Rechte am Inhalt hast. Erst nach der Prüfung ist die Vorlage öffentlich.`,
+                `On ${host} you sign in, choose the licence (default: CC BY 4.0) and confirm that you hold the rights to the content. The template becomes public only after the review.`,
+              )}
+            </p>
+          )}
+          <ConnectionNote state={connection.state} />
+          {sending.step === "submitting" && <p className={STATUS} role="status">{t("Wird an den Marketplace gesendet …", "Sending to the marketplace …")}</p>}
           {sending.step === "waiting" && <p className={STATUS} role="status">{t("Warte auf den Marketplace …", "Waiting for the marketplace …")}</p>}
           {sending.step === "sent" && <p className={STATUS_OK} role="status">{t("An den Marketplace übergeben – dort geht es weiter.", "Handed over to the marketplace – continue there.")}</p>}
           {sending.step === "file" && (
@@ -605,17 +680,28 @@ function PublishForm({ config, source, onClose }: { config: MarketplaceClientCon
           )}
           {downloadError && <p className={ERROR} role="alert">{downloadError}</p>}
           {sending.step === "error" && (
-            <p className={ERROR} role="alert">
+            <div className={ERROR} role="alert">
               {sending.message}
-            </p>
+              {!!sending.findings?.length && <FindingList findings={sending.findings} />}
+            </div>
           )}
           <div className="modal-actions flex-wrap max-sm:[&>.button]:flex-[1_1_100%] max-sm:[&>.button]:justify-center">
             <button type="button" className="button" disabled={!valid || busy} onClick={download}>
               <DownloadSimple aria-hidden /> {t("Als Datei herunterladen", "Download as a file")}
             </button>
-            <button type="submit" className="button primary" disabled={!valid || busy}>
-              <Storefront aria-hidden /> {busy ? t("Wird erstellt …", "Building …") : t("Im Marketplace öffnen", "Open in the marketplace")}
+            <button type={direct ? "button" : "submit"} className={direct ? "button" : "button primary"} disabled={!valid || busy} onClick={direct ? () => openMarketplace() : undefined}>
+              <Storefront aria-hidden /> {busy && !direct ? t("Wird erstellt …", "Building …") : t("Im Marketplace öffnen", "Open in the marketplace")}
             </button>
+            {direct === "connect" && (
+              <button type="button" className="button primary" disabled={busy} onClick={connectHere}>
+                <PlugsConnected aria-hidden /> {t("Verbinden …", "Connect …")}
+              </button>
+            )}
+            {direct === "connected" && (
+              <button type="submit" className="button primary" disabled={!valid || busy}>
+                <PaperPlaneTilt aria-hidden /> {sending.step === "building" ? t("Wird erstellt …", "Building …") : sending.step === "submitting" ? t("Wird gesendet …", "Sending …") : t("Zur Prüfung einreichen", "Submit for review")}
+              </button>
+            )}
           </div>
         </form>
       )}
@@ -743,9 +829,10 @@ export function MarketplaceReceiver({ config, boot, onSwitchWorkspace, onImporte
   const signedIn = !!boot;
   const origin = config?.origin ?? null;
   const guest = !!boot?.workspace.guest;
+  const person = boot?.user.id ?? null;
   // Guests never publish (the server refuses as well).
   const provided = boot && config && !guest ? config : null;
-  useSubscription(() => provideMarketplace(provided), [provided]);
+  useSubscription(() => provideMarketplace(provided, person), [provided, person]);
 
   // #marketplace-import: ready to the opener, the template from it.
   const latestReceiver = useEffectEvent(() => ({ config, signedIn, t }));

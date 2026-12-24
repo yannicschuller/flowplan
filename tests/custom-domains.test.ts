@@ -203,6 +203,10 @@ test("routing under a verified domain: the publication and nothing else", async 
     "/manifest.webmanifest",
     "/sw.js",
     "/demo",
+    // Booking pages (#1655) live on the app's and the public address only.
+    "/book/anna",
+    "/book/m/token",
+    "/api/book/slots",
     "/assets/../../api/command",
   ])
     assert.deepEqual(route(path), { kind: "notFound" }, path);
@@ -244,6 +248,8 @@ test("sitemap, robots and canonical addresses for the custom host", async () => 
   assert.ok(sitemap.includes(`<loc>https://docs.example.org/${child}</loc>`));
   assert.ok(!sitemap.includes(await token()), "no share token in the sitemap");
   assert.match((await domains.domainRobots("docs.example.org"))!, /Sitemap: https:\/\/docs\.example\.org\/sitemap\.xml/);
+  // The drawn preview images are fetched by messengers that keep to robots.txt (#1547).
+  assert.match((await domains.domainRobots("docs.example.org"))!, /Allow: \/api\/share\/\*\/share-image\/\nDisallow: \/api\/\n/);
   assert.equal(await domains.domainSitemap("app.example.org"), null);
   assert.equal(await domains.domainRobots("unknown.example.org"), null);
   assert.equal(await domains.publicationHost(root), "docs.example.org");

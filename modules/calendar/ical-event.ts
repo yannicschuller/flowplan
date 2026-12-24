@@ -49,6 +49,8 @@ export type IcsEvent = {
   recurring: boolean;
   // People invited (ATTENDEE with a mailto: address, not rooms or resources).
   attendees: { email: string; name: string }[];
+  // Addresses that declined (PARTSTAT=DECLINED): it takes none of their time.
+  declined: string[];
   // LOCATION as text, and the ORGANIZER's address ("" when none, #1035).
   location: string;
   organizer: string;
@@ -201,6 +203,10 @@ function eventOf(props: Property[], cal: Calendar, zone: string, recurring: bool
         .map((p) => ({ email: p.value.trim().slice(7).toLowerCase(), name: unParam(p.params.CN || "").slice(0, 200) }))
         .filter((a) => a.email.includes("@"))
         .slice(0, 200),
+      declined: (props.some((p) => p.name === "ATTENDEE") ? props : fallback || [])
+        .filter((p) => p.name === "ATTENDEE" && (p.params.PARTSTAT || "").toUpperCase() === "DECLINED")
+        .map((p) => mailOf(p.value))
+        .filter(Boolean),
       location: unText(get("LOCATION")?.value || ""),
       organizer: mailOf(get("ORGANIZER")?.value || ""),
       organizerName: unParam(get("ORGANIZER")?.params.CN || "").trim().slice(0, 200),

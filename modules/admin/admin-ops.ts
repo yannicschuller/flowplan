@@ -23,7 +23,9 @@ import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 import { opsAlertsTable } from "@/modules/platform/db-schema/ops-alerts";
 import { HttpError } from "@/modules/platform/http-error";
 import { CSV_FORMULA } from "@/modules/shared/cell-text";
-import { ct } from "@/modules/platform/content-locale";
+import { contentLocale, ct } from "@/modules/platform/content-locale";
+import { localeTag } from "@/modules/i18n/i18n";
+import { warningText } from "@/modules/shared/ops-warnings";
 import { flushOpsEvents, opsEventKinds, type OpsEventKind } from "@/modules/platform/ops-events";
 import { sweepIdempotencyKeys } from "@/modules/platform/idempotency";
 import { instanceMetrics, workspaceUsage } from "./instance-ops";
@@ -38,7 +40,7 @@ import { sweepSecurityEvents } from "@/modules/auth/security-events";
 import { openWebhookUrl } from "@/modules/platform/sealed-values";
 import { mapAsync } from "@/modules/shared/each-async";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
-import { ALERTS_KEY, alertEvents, alertSettingsForAdmin, allowPrivate, deliver, readSetting, sendSecurityAlert, storedAlerts, writeSetting, type AlertEvent, type StoredAlerts } from "@/modules/instance/ops-alerts";
+import { ALERTS_KEY, activeWarnings, alertEvents, alertSettingsForAdmin, allowPrivate, deliver, readSetting, sendSecurityAlert, storedAlerts, writeSetting, type AlertEvent, type StoredAlerts } from "@/modules/instance/ops-alerts";
 import { alertResult, claimAlert, hasOpsMessengerAdmins, queueOpsAlertForEvent } from "./incident-alert";
 import { maintenanceNotice, maintenanceSchema, saveMaintenance, storedMaintenance, type MaintenanceNotice } from "./maintenance-notice";
 
@@ -316,7 +318,7 @@ export async function saveAlertSettings(actorId: string, input: Parameters<typeo
     throw new HttpError(400, "Die Webhook-Adresse muss mit https:// beginnen.");
   const previous = await storedAlerts();
   const secret = !newSecret && previous?.plainSecret ? previous.plainSecret : randomBytes(24).toString("base64url");
-  await writeSetting(ALERTS_KEY, { url: parsed.toString(), events: [...new Set(events)], secret: sealSecret(secret, "ops-alerts"), version: 4 });
+  await writeSetting(ALERTS_KEY, { url: parsed.toString(), events: [...new Set(events)], secret: sealSecret(secret, "ops-alerts"), version: 5 });
   await audit(actorId, "admin.ops.alerts", "instance", parsed.host);
   return await alertSettingsForAdmin();
 }
@@ -368,6 +370,9 @@ export async function activeAlerts(
     restarts = null;
   }
   if (restarts) result.push({ event: "unexpected_restart", detail: String(restarts.restarts) });
+  const warnings = await activeWarnings().catch(() => []);
+  if (warnings.length)
+    result.push({ event: "server_warning", detail: warnings.map((w) => warningText(w.params, ct, localeTag(contentLocale()))?.title).filter(Boolean).join(", ") });
   return result;
 }
 
@@ -383,7 +388,7 @@ export async function checkHealthAlerts(now = Date.now()) {
   const sent: { event: AlertEvent; status: number | null; error: string | null }[] = [];
   for (const alert of await activeAlerts(now)) {
     // Sent once per incident when it is found (sendIncidentAlert).
-    if (alert.event === "litestream_stuck" || alert.event === "unexpected_restart") continue;
+    if (alert.event === "litestream_stuck" || alert.event === "unexpected_restart" || alert.event === "server_warning") continue;
     const toWebhook = !!webhook && webhook.events.includes(alert.event);
     if (!toWebhook && !admins) continue;
     // Claimed before sending, so two runs at once do not both send.

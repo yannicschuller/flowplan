@@ -24,6 +24,8 @@
 // rebuilds a stuck Litestream replica on the next start
 // (`litestream.rebuild`, `litestream.cancel`, then `litestream.restart`;
 // modules/admin/litestream-health.ts).
+// `warnings.save` changes the proactive warnings (which triggers are off,
+// their thresholds; modules/admin-console/ops-warnings-server.ts) and answers them.
 // Administrators in the browser only; API tokens never.
 import { inBackground } from "@/modules/platform/in-background";
 import { serverError } from "@/modules/platform/request-context";
@@ -43,6 +45,7 @@ import { contentTag, jsonTextWithTag } from "@/modules/platform/etag";
 import { clearErrorDetails, upstreamFailures } from "@/modules/platform/error-details";
 import { applyErrorMark, errorDetailsView, errorMarkActions } from "@/modules/admin/error-digest";
 import { litestreamActions, litestreamAdminAction } from "@/modules/admin/litestream-health";
+import { saveWarningSettings, warningsForAdmin } from "@/modules/admin-console/ops-warnings-server";
 import { restartsForAdmin } from "@/modules/admin/restarts/history";
 import { commsStatsFor, COMMS_RANGES } from "@/modules/admin/comms-stats";
 
@@ -139,6 +142,11 @@ export const POST = withRequestLocale(async (req: Request) => {
     if (raw?.action === "errors.reported" || raw?.action === "errors.mute" || raw?.action === "errors.digest") {
       await applyErrorMark(user, errorMarkActions.parse(raw));
       return Response.json(await errorDetailsView(), noStore);
+    }
+    // Proactive warnings (#1558): triggers switched off, thresholds.
+    if (raw?.action === "warnings.save") {
+      await saveWarningSettings(user, raw);
+      return Response.json(await warningsForAdmin(), noStore);
     }
     const body = postSchema.parse(raw);
     if (body.action === "litestream.rebuild" || body.action === "litestream.cancel" || body.action === "litestream.restart")

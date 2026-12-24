@@ -55,7 +55,7 @@ const pageId = sql.placeholder("pageId");
 const pageFileIds = prepared(() => orm.select({ id: filesTable.id }).from(filesTable).where(eq(filesTable.page_id, pageId)).prepare("page_file_ids"));
 const pageFiles = prepared(() =>
   orm
-    .select({ id: filesTable.id, name: filesTable.name, mime: filesTable.mime, size: filesTable.size })
+    .select({ id: filesTable.id, name: filesTable.name, mime: filesTable.mime, size: filesTable.size, in_folder: filesTable.in_folder })
     .from(filesTable)
     .where(eq(filesTable.page_id, pageId))
     .prepare("page_files"),
@@ -283,7 +283,7 @@ export async function duplicatePages(
         copyFileSync((await localUpload(f.id)) ?? resolve(dir, f.id), destination);
         createdFiles.push(destination);
         await publishUpload(fid);
-        await orm.insert(filesTable).values({ id: fid, page_id: target, name: f.name, mime: f.mime, size: f.size, created_by: owner.id });
+        await orm.insert(filesTable).values({ id: fid, page_id: target, name: f.name, mime: f.mime, size: f.size, created_by: owner.id, in_folder: f.in_folder || 0 });
       }
       if (p.kind === "workflow") {
         // The draft as a draft, never active (modules/workflows/store.ts).
@@ -301,6 +301,8 @@ export async function duplicatePages(
       } else if (p.kind === "notebook") {
         // Sheets, paper and ink; PDF backgrounds point to the copied files.
         await copyNotebook(p.id, target, fileIds, owner.id);
+      } else if (p.kind === "folder") {
+        // Folders (#1658) are their files, copied above.
       } else if (p.kind === "document" || p.kind === "journal") {
         const [source] = await documentHtml().execute({ pageId: p.id });
         const stored = storedDocument(rewriteHtml(source?.html || ""));

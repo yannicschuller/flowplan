@@ -11,6 +11,7 @@ import {
   FileText,
   FlowArrow,
   Folder,
+  FolderSimple,
   Gauge,
   Notebook,
   NotePencil,
@@ -151,6 +152,7 @@ export function NewPageDialog({
       label: t("Whiteboard", "Whiteboard"),
       description: t("Ideen, Diagramme und Workshops auf einer unendlichen Fläche", "Ideas, diagrams and workshops on an endless canvas"),
     },
+    { id: "folder", icon: FolderSimple, label: t("Ordner", "Folder"), description: t("Dateien ablegen, sortieren und teilen – mit Unterordnern", "Store, sort and share files – with subfolders") },
     { id: "journal", icon: Notebook, label: t("Journal", "Journal"), description: t("Jeden Tag eine Seite, offene Aufgaben wandern mit", "A page every day, open tasks move along") },
     { id: "dashboard", icon: Gauge, label: t("Dashboard", "Dashboard"), description: t("Kennzahlen, Diagramme und Aufgaben auf einen Blick", "Metrics, charts and tasks at a glance") },
     { id: "notebook", icon: NotePencil, label: t("Notizbuch", "Notebook"), description: t("Handschrift auf Papier oder PDFs, mit Stift", "Handwriting on paper or PDFs, with a pen") },
@@ -170,7 +172,11 @@ export function NewPageDialog({
   ];
   // Kinds of a switched-off feature leave out their tile (#378) – unless
   // one was asked for already (it stays chosen).
-  const types = allTypes.filter((type) => type.id === chosen || type.id === "template" || moduleShownIn(hiddenModules, PAGE_KIND_MODULE[type.id]));
+  // Nor folders in an end-to-end encrypted space (#1658).
+  const noFolder = !!(boot.spaces.find((s) => s.id === spaceId) as { encrypted?: number } | undefined)?.encrypted;
+  const types = allTypes.filter(
+    (type) => type.id === chosen || type.id === "template" || (moduleShownIn(hiddenModules, PAGE_KIND_MODULE[type.id]) && !(type.id === "folder" && noFolder)),
+  );
   const choose = (id: Choice) => {
     if (id === "template") return onTemplates();
     if (id === "database" && chosen !== "database") onDatabaseChoice(rememberedDatabaseKind());
@@ -201,7 +207,10 @@ export function NewPageDialog({
     const id = types[next]?.id;
     if (id && id !== "template") choose(id);
   };
-  const description = types.find((x) => x.id === chosen)?.description ?? "";
+  const folderRefused = chosen === "folder" && noFolder;
+  const description = folderRefused
+    ? t("In verschlüsselten Bereichen gibt es noch keine Ordner. Wähle einen anderen Bereich.", "There are no folders in encrypted spaces yet. Choose another space.")
+    : (types.find((x) => x.id === chosen)?.description ?? "");
   return (
     <Modal
       open={open}
@@ -313,7 +322,7 @@ export function NewPageDialog({
             </label>
           </div>
         )}
-        {onUploadFiles && (
+        {onUploadFiles && chosen !== "folder" && (
           <p className="np-upload flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-10)] m-[theme(--spacing-fixed-6)_0_0] text-muted-foreground [font-size:var(--text-sm-plus)]">
             <button type="button" className="text-button" aria-describedby="np-upload-hint" onClick={onUploadFiles}>
               <UploadSimple size={15} aria-hidden="true" />
@@ -353,7 +362,7 @@ export function NewPageDialog({
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={database && aiCreate && aiDatabase && (!aiProposal || aiProposal.fields.some((f) => !f.name.trim()))}>
+          <button className="button primary" disabled={folderRefused || (database && aiCreate && aiDatabase && (!aiProposal || aiProposal.fields.some((f) => !f.name.trim())))}>
             {t("Seite erstellen", "Create page")}
           </button>
         </div>

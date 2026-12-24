@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { useSyncExternalStore } from "react";
+import { ownSettingSaved } from "./own-setting-saves";
 import { listDelta, type ListDelta } from "@/modules/shared/list-delta";
 import { hiddenSidebarToolsOf, sameHiddenSidebarTools, type SidebarToolId } from "@/modules/shared/sidebar-tools-pref";
 
@@ -64,6 +65,7 @@ export function saveHiddenSidebarTools<Answer>(next: readonly SidebarToolId[], s
     })
     .finally(() => {
       pending--;
+      ownSettingSaved();
     });
 }
 function subscribe(listener: () => void) {

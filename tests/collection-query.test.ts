@@ -45,10 +45,10 @@ test("AND binds tighter than OR, NOT tightest; parentheses group", () => {
   });
 });
 
-test("words next to each other are one phrase; AND and quotes keep them apart", () => {
+test("words next to each other are one text; quotes mark an exact phrase", () => {
   assert.deepEqual(tree("Rechnung offen"), { type: "text", value: "Rechnung offen" });
   assert.deepEqual(tree("Rechnung AND offen"), { type: "and", items: [{ type: "text", value: "Rechnung" }, { type: "text", value: "offen" }] });
-  assert.deepEqual(tree('"Rechnung offen" #x'), { type: "and", items: [{ type: "text", value: "Rechnung offen" }, { type: "tag", value: "x" }] });
+  assert.deepEqual(tree('"Rechnung offen" #x'), { type: "and", items: [{ type: "text", value: "Rechnung offen", quoted: true }, { type: "tag", value: "x" }] });
   assert.deepEqual(tree("-entwurf"), { type: "text", value: "entwurf", not: true });
   // A minus inside a word or before a number is part of it.
   assert.deepEqual(tree("e-mail -5"), { type: "text", value: "e-mail -5" });
@@ -115,8 +115,9 @@ test("queries from before #86 read the same and stay classic", () => {
     assert.deepEqual(parsed.errors, [], query);
     assert.equal(isClassicQuery(parsed.node), true, query);
   }
-  for (const query of ["#a OR #b", "-entwurf", "created:-7d", "type:record", "a AND b", "(#a)", "-Status:x"].slice(0, 7))
-    assert.equal(isClassicQuery(tree(query)), query === "(#a)", query);
+  for (const query of ["#a OR #b", "-entwurf", "created:-7d", "type:record", "-Status:x"]) assert.equal(isClassicQuery(tree(query)), false, query);
+  // Words with AND or quotes between them are words the search ranks (#1608).
+  for (const query of ["(#a)", "a AND b", 'a "b c"', 'a "b c" #d']) assert.equal(isClassicQuery(tree(query)), true, query);
 });
 
 test("broken queries are repaired and reported", () => {
@@ -135,7 +136,9 @@ test("text form: canonical, stable and equivalent", () => {
     ["NOT #a and", "-#a and"],
     ["Rechnung AND offen", "Rechnung AND offen"],
     ["Rechnung offen", "Rechnung offen"],
-    ['"Rechnung offen" -#x', "Rechnung offen -#x"],
+    ['"Rechnung offen" -#x', '"Rechnung offen" -#x'],
+    ['Angebot "Rechnung offen"', 'Angebot AND "Rechnung offen"'],
+    ['"Rechnung"', "Rechnung"],
     ['-"zwei worte"', '-"zwei worte"'],
     ["creator:me", "created_by:me"],
     ["editor:Ben", "updated_by:Ben"],

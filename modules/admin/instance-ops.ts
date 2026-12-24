@@ -8,6 +8,7 @@ import { databaseBytes } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { chatChannelsTable } from "@/modules/platform/db-schema/chat-channels";
 import { dateRemindersTable } from "@/modules/platform/db-schema/date-reminders";
+import { fileVersionsTable } from "@/modules/platform/db-schema/file-versions";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { notebookStickersTable } from "@/modules/platform/db-schema/notebook-stickers";
 import { notebookTemplatesTable } from "@/modules/platform/db-schema/notebook-templates";
@@ -36,10 +37,16 @@ import { multiProcess, processIndex, processTable } from "@/modules/platform/clu
 import { poolStats } from "@/modules/platform/db-driver";
 import { workerPoolState } from "@/modules/platform/worker-pool";
 
-// The uploads' bytes: files and the files kept with templates.
+// What the earlier versions of files take (#1659, modules/file-versions/file-versions.ts).
+export async function fileVersionUsage() {
+  const [row] = await orm.select({ n: countRows(), b: sql`sum(${fileVersionsTable.size})` }).from(fileVersionsTable);
+  return { files: Number(row?.n || 0), bytes: Number(row?.b || 0) };
+}
+// The uploads' bytes: files with their versions and the files kept with templates.
 export async function uploadBytes() {
   return (
     (await figure(orm.select({ n: sql`sum(${filesTable.size})` }).from(filesTable))) +
+    (await fileVersionUsage()).bytes +
     (await figure(orm.select({ n: sql`sum(length(${templateFilesTable.data}))` }).from(templateFilesTable)))
   );
 }
@@ -86,6 +93,7 @@ export async function workspaceUsage() {
     for (const r of await query) if (r.w) bytes.set(r.w, (bytes.get(r.w) || 0) + Number(r.n || 0));
   };
   const f = filesTable,
+    fv = fileVersionsTable,
     p = pagesTable,
     tf = templateFilesTable,
     t = templatesTable,
@@ -94,6 +102,14 @@ export async function workspaceUsage() {
     wf = workspaceFontsTable,
     c = chatChannelsTable;
   await add(orm.select({ w: p.workspace_id, n: sql`sum(${f.size})` }).from(f).innerJoin(p, eq(p.id, f.page_id)).groupBy(p.workspace_id));
+  await add(
+    orm
+      .select({ w: p.workspace_id, n: sql`sum(${fv.size})` })
+      .from(fv)
+      .innerJoin(f, eq(f.id, fv.file_id))
+      .innerJoin(p, eq(p.id, f.page_id))
+      .groupBy(p.workspace_id),
+  );
   await add(orm.select({ w: t.workspace_id, n: sql`sum(length(${tf.data}))` }).from(tf).innerJoin(t, eq(t.id, tf.template_id)).groupBy(t.workspace_id));
   await add(orm.select({ w: ns.workspace_id, n: sql`sum(coalesce(length(${ns.data}),0))` }).from(ns).groupBy(ns.workspace_id));
   await add(orm.select({ w: nt.workspace_id, n: sql`sum(length(${nt.data}))` }).from(nt).groupBy(nt.workspace_id));

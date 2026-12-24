@@ -19,6 +19,7 @@ import { startClipWorker } from "@/modules/calls/clips";
 import { startFileHashWorker } from "@/modules/files/file-hashes";
 import { startVersionPackWorker } from "@/modules/document-model/version-payload";
 import { startRetentionWorker } from "@/modules/documents/version-history";
+import { pruneFileVersions } from "@/modules/file-versions/file-versions";
 import { startMailWorker } from "@/modules/notifications/mail";
 import { startMessengerWorker } from "@/modules/notifications/messengers";
 import { startWebhookWorker } from "@/modules/notifications/webhooks";
@@ -37,6 +38,7 @@ import { startInboundMailWorker } from "@/modules/capture/inbound-mail";
 import { startCalendarSyncWorker } from "@/modules/calendar/calendar-sync";
 import { startRoomCalendarWorker } from "@/modules/rooms/external";
 import { startOpsWorker } from "@/modules/admin/admin-ops";
+import { startWarningsWorker } from "@/modules/admin-console/ops-warnings-server";
 import { startErrorDigestWorker } from "@/modules/admin/error-digest";
 import { startMetricsWorker } from "@/modules/admin/metrics-worker";
 import { pruneCallRecordings } from "@/modules/calls/recording";
@@ -78,7 +80,7 @@ export async function startWorkers() {
   // Versions of databases from before schema 195, compressed
   // (modules/document-model/version-payload.ts).
   startVersionPackWorker();
-  await startRetentionWorker([pruneChatMessages, pruneCallRecordings]);
+  await startRetentionWorker([pruneChatMessages, pruneCallRecordings, () => pruneFileVersions()]);
   startMailWorker(queueWeeklyDigests);
   // Chat apps (Telegram, Gotify, ntfy, Matrix) and the Telegram bot's
   // connection codes (modules/notifications/messengers.ts).
@@ -113,6 +115,8 @@ export async function startWorkers() {
   startRoomCalendarWorker();
   // Operations dashboard: refusal counters, daily sweep and health alerts.
   startOpsWorker(opsSweeps);
+  // Memory, disk, CPU, errors, queues and services every minute (#1558).
+  startWarningsWorker();
   // The weekly error digest for the administrators (modules/admin/error-digest.ts).
   startErrorDigestWorker();
   // Usage statistics: requests per minute, active people, storage per day

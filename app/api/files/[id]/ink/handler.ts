@@ -11,7 +11,7 @@ import { z } from "zod";
 import { checkOrigin, requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
-import { fileInkVersion, fileInkVersions, readFileInk, saveFileInk, saveFileRecognized } from "@/modules/pdf/ink-store";
+import { fileInkVersion, fileInkVersions, readFileInk, readVersionInk, saveFileInk, saveFileRecognized } from "@/modules/pdf/ink-store";
 import { INK_LIMITS } from "@/modules/shared/ink/model";
 import { storedObject } from "@/modules/shared/stored-object";
 
@@ -32,6 +32,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const user = await requireUser();
     const fileId = z.uuid().parse((await params).id);
     const url = new URL(req.url);
+    // The annotations of an earlier version of the file (#1659), read-only.
+    const fileVersion = url.searchParams.get("fileVersion");
+    if (fileVersion !== null) return Response.json(await readVersionInk(user, fileId, z.uuid().parse(fileVersion)), noStore);
     if (url.searchParams.has("versions")) return Response.json({ versions: await fileInkVersions(user, fileId) }, noStore);
     const version = url.searchParams.get("version");
     if (version !== null) return Response.json(await fileInkVersion(user, fileId, z.coerce.number().int().min(1).parse(version)), noStore);

@@ -211,10 +211,12 @@ export async function transcribePendingClips(limit = 3, now = Date.now()) {
     if (!claimed) continue;
     try {
       const { transcribe } = await import("@/modules/transcription/transcribe");
-      const { withUploadFile } = await import("@/modules/platform/storage");
-      const result = await withUploadFile(file.id, async (path) => {
+      const { callLanguage } = await import("./captions");
+      const language = home.workspaceId ? await callLanguage(home.workspaceId) : undefined;
+      const { contentKey, withUploadFile } = await import("@/modules/platform/storage");
+      const result = await withUploadFile(await contentKey(file.id), async (path) => {
         const audio = new Blob([readFileSync(path)], { type: String(file.mime) });
-        return await transcribe(audio, file.name || "clip.webm", { endpoint: { url: transcriber.url, apiKey: transcriber.apiKey, model: transcriber.model, uploadMaxBytes: transcriber.uploadMaxBytes } });
+        return await transcribe(audio, file.name || "clip.webm", { language, detect: true, endpoint: { url: transcriber.url, apiKey: transcriber.apiKey, model: transcriber.model, uploadMaxBytes: transcriber.uploadMaxBytes } });
       });
       if (!result) throw new Error("file missing");
       const text = (result.segments.length ? result.segments.filter((s) => !s.hallucination && s.text.trim()).map((s) => s.text.trim()).join(" ") : result.text.trim()).slice(0, 100_000);

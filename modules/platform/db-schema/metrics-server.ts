@@ -35,4 +35,5 @@ export const metricsServerTable = pgTable("metrics_server", {
   worker_heap_total: bigint({ mode: "number" }),
   cgroup_anon: bigint({ mode: "number" }),
   cgroup_file: bigint({ mode: "number" }),
+  host_available: bigint({ mode: "number" }),
 }, (t) => [primaryKey({ columns: [t.at, t.instance] })]);

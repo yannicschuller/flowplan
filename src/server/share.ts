@@ -53,7 +53,12 @@ function shareHead(data: PublicationMetadata) {
     )
     if (og.url) meta.push({ property: "og:url", content: og.url })
     if (og.description) meta.push({ property: "og:description", content: og.description })
-    for (const image of og.images ?? []) meta.push({ property: "og:image", content: image.url }, { property: "og:image:alt", content: image.alt })
+    for (const image of og.images ?? []) {
+      meta.push({ property: "og:image", content: image.url })
+      if (image.width) meta.push({ property: "og:image:width", content: String(image.width) })
+      if (image.height) meta.push({ property: "og:image:height", content: String(image.height) })
+      meta.push({ property: "og:image:alt", content: image.alt })
+    }
   }
   if (twitter) {
     meta.push({ name: "twitter:card", content: twitter.card }, { name: "twitter:title", content: twitter.title })

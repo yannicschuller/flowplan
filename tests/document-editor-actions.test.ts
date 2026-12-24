@@ -31,6 +31,7 @@ function documentSession() {
   const doc = new Y.Doc();
   doc.getText().insert(0, "Local");
   const commentMoves = pendingCommentMoves();
+  const notes: string[] = [];
   commentMoves.add("thread", { generation: "v1", quote: "Local", positions: { anchor: { tname: "default" }, head: { tname: "default" } } });
   return {
     Error, ApiError, isCancelled, UnreadableFile, FolderNotUploadable, describeError, kindForStatus, isTransient,
@@ -39,7 +40,9 @@ function documentSession() {
     errors, warnings, statuses, console: { warn: (...args: string[]) => warnings.push(args) },
     onError: (message: string) => errors.push(message), onStatus: (label: string) => statuses.push(label),
     navigator: { onLine: true }, sessionEnded: () => false, hasPendingUploads: () => false,
-    pageId: "page", rowId: "row", generation: "v1", liveId: "client", editable: true, editor: {},
+    notes, writer: { current: { mark: () => notes.push("mark"), clear: () => notes.push("clear") } }, stored: { current: null }, notKept: { current: false },
+    accountHeaders: (id: string) => ({ "X-Flowplan-Account": id }),
+    userId: "user", pageId: "page", rowId: "row", generation: "v1", liveId: "client", editable: true, editor: {},
     ready: { current: true }, dirty: { current: true }, created: { current: true }, sendAll: { current: true },
     inflight: { current: false }, outdated: { current: false }, marked: { current: false }, checkPending: { current: false },
     pending: { current: [Y.encodeStateAsUpdate(doc)] }, currentHtml: { current: () => "<p>Local</p>" }, ensureCreated: assert.fail,
@@ -64,7 +67,7 @@ test("leaving starts the full save before cleanup and keeps edits and comment mo
   for (const result of ["http", "network"]) {
     const session = documentSession();
     const response = Promise.withResolvers<Response>();
-    const requests: { body: string; keepalive: boolean }[] = [];
+    const requests: { body: string; keepalive: boolean; headers: Record<string, string> }[] = [];
     const persist: () => void = runInNewContext(base64 + leave + "\npersistOnLeave", {
       ...session,
       fetch: (url: string, request: typeof requests[number]) => {
@@ -79,6 +82,7 @@ test("leaving starts the full save before cleanup and keeps edits and comment mo
     persist();
     assert.equal(requests.length, 1);
     assert.equal(requests[0].keepalive, true);
+    assert.equal(requests[0].headers["X-Flowplan-Account"], "user");
     const body = JSON.parse(requests[0].body);
     assert.equal(body.action, "row.document.sync");
     assert.deepEqual(body.movedComments, session.commentMoves.snapshot());
@@ -90,10 +94,25 @@ test("leaving starts the full save before cleanup and keeps edits and comment mo
     await Promise.resolve();
     await Promise.resolve();
     assert.deepEqual(session.warnings, [["Document save on leave was not confirmed"]]);
+    assert.deepEqual(session.notes, []);
     assert.equal(session.dirty.current, true);
     assert.deepEqual(session.commentMoves.snapshot(), body.movedComments);
   }
   assert.match(source, /persistOnLeave\(\);\s*alive = false;\s*ready.current = false;/);
+});
+
+test("a confirmed save on leaving clears the note for the background sender, unless more was written meanwhile", async () => {
+  for (const more of [false, true]) {
+    const session = documentSession();
+    const response = Promise.withResolvers<Response>();
+    const persist: () => void = runInNewContext(base64 + leave + "\npersistOnLeave", { ...session, fetch: () => response.promise });
+    persist();
+    if (more) session.pending.current.push(new Uint8Array());
+    response.resolve(new Response("{}"));
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.deepEqual(session.notes, more ? [] : ["clear"]);
+  }
 });
 
 test("a failed generation check keeps the full update for retry and merges the next reply as remote", async () => {
@@ -119,11 +138,13 @@ test("a failed generation check keeps the full update for retry and merges the n
   assert.equal(session.inflight.current, false);
   assert.equal(session.dirty.current, true);
   assert.equal(session.sendAll.current, true);
+  assert.deepEqual(session.notes, []);
   assert.ok(session.commentMoves.snapshot());
   await sync();
   assert.equal(sent.length, 2);
   assert.equal(sent[1], sent[0]);
   assert.deepEqual(session.statuses, ["saving", "failed", "saving", "saved"]);
+  assert.deepEqual(session.notes, ["clear"]);
   assert.equal(session.commentMoves.snapshot(), undefined);
   assert.equal(session.doc.getText().toString(), "Local");
   assert.equal(session.doc.getText("remote").toString(), "Other");

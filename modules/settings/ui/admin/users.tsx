@@ -30,6 +30,7 @@ import {
   MagnifyingGlass,
   PencilSimple,
   Prohibit,
+  SealCheck,
   SignOut,
   Stack,
   Trash,
@@ -44,7 +45,7 @@ import { useLevelName } from "@/modules/settings-kit/ui/settings-level";
 import { hiddenModulesOf, type FeatureModule } from "@/modules/instance/feature-modules";
 import { moduleLabels } from "@/modules/feature-modules/feature-block-texts";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
+import { confirmAsk, confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { ApiError, Avatar, Modal, showNotice } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingsGroup, SettingsRow, SettingsToggle } from "@/modules/settings-kit/ui/settings-dialog";
@@ -276,6 +277,11 @@ export default function UsersSection() {
   };
   const signOut = async (u: User) => {
     if ((await act({ action: "admin.revoke", userId: u.id })) !== undefined) showNotice(t(`${u.name} ist auf allen Geräten abgemeldet.`, `${u.name} is signed out on every device.`));
+  };
+  // "Als bestätigt markieren …" (#1600).
+  const confirmEmail = async (u: User) => {
+    if (!(await confirmAsk(`${t(`${u.email} als bestätigt markieren?`, `Mark ${u.email} as confirmed?`)} ${confirmedMeaning(t)}`, t("Als bestätigt markieren", "Mark as confirmed")))) return;
+    if ((await act({ action: "admin.confirmEmail", userId: u.id })) !== undefined) showNotice(t(`${u.email} ist bestätigt.`, `${u.email} is confirmed.`));
   };
   // "Abbrechen" next to "Löschung am …".
   const cancelMark = async (u: User) => {
@@ -539,6 +545,7 @@ export default function UsersSection() {
                       onOpen={() => setOpen(u.id)}
                       onSignOut={() => signOut(u)}
                       onBlock={() => (u.disabled ? act({ action: "admin.user", userId: u.id, disabled: false }) : block(u))}
+                      onConfirm={local[u.id] && !local[u.id].verified ? () => confirmEmail(u) : undefined}
                       markDue={marks[u.id]}
                       onMark={markable.has(u.id) ? () => setMarking([u]) : undefined}
                       onCancelMark={() => cancelMark(u)}
@@ -579,6 +586,14 @@ export default function UsersSection() {
   );
 }
 
+// What a confirmed address means (#1600), in one sentence: next to the
+// checkbox, the button in the panel and in the question of the menu entry.
+const confirmedMeaning = (t: (de: string, en: string) => string) =>
+  t(
+    "Bestätigt heißt, das Postfach gehört der Person: Wartende Einladungen greifen sofort, und SSO oder SCIM mit dieser Adresse können sich mit dem Konto verbinden.",
+    "Confirmed means the mailbox belongs to the person: waiting invitations take effect right away, and SSO or SCIM with this address can connect to the account.",
+  );
+
 // "Kontoname" → "Adas Arbeitsbereich" / "Ada's workspace": the first name.
 function workspaceNameFor(name: string, t: (de: string, en: string) => string) {
   const first = name.trim().split(/\s+/)[0] || "";
@@ -612,9 +627,11 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
     [role, setRole] = useState<"member" | "admin">("member"),
     [withWorkspace, setWithWorkspace] = useState(true),
     [workspace, setWorkspace] = useState<string | null>(null),
+    // Without e-mail nobody can confirm it by link (#1600).
+    [confirmed, setConfirmed] = useState(!mail),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
-    [created, setCreated] = useState<z.infer<typeof accountCreated> | null>(null);
+    [created, setCreated] = useState<(z.infer<typeof accountCreated> & { confirmed: boolean }) | null>(null);
   // Follows the name until it is edited.
   const workspaceName = workspace ?? workspaceNameFor(name, t);
   return (
@@ -633,10 +650,15 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
               <label htmlFor="create-account-link">{t("Link zum Festlegen des Passworts", "Link to set the password")}</label>
               <input id="create-account-link" readOnly value={created.url || ""} onFocus={(e) => e.currentTarget.select()} />
               <small>
-                {t(
-                  `Konto erstellt. Diese Instanz versendet keine E-Mails: Gib den Link ${created.email} selbst weiter. Er gilt 7 Tage und nur einmal – wer ihn hat, legt das Passwort fest. Die Adresse bleibt unbestätigt, bis du sie im Konto als bestätigt markierst.`,
-                  `Account created. This instance sends no e-mail: hand the link to ${created.email} yourself. It is valid for 7 days and only once – whoever has it sets the password. The address stays unconfirmed until you mark it as confirmed in the account.`,
-                )}
+                {created.confirmed
+                  ? t(
+                      `Konto erstellt. Diese Instanz versendet keine E-Mails: Gib den Link ${created.email} selbst weiter. Er gilt 7 Tage und nur einmal – wer ihn hat, legt das Passwort fest.`,
+                      `Account created. This instance sends no e-mail: hand the link to ${created.email} yourself. It is valid for 7 days and only once – whoever has it sets the password.`,
+                    )
+                  : t(
+                      `Konto erstellt. Diese Instanz versendet keine E-Mails: Gib den Link ${created.email} selbst weiter. Er gilt 7 Tage und nur einmal – wer ihn hat, legt das Passwort fest. Die Adresse bleibt unbestätigt, bis du sie im Konto als bestätigt markierst.`,
+                      `Account created. This instance sends no e-mail: hand the link to ${created.email} yourself. It is valid for 7 days and only once – whoever has it sets the password. The address stays unconfirmed until you mark it as confirmed in the account.`,
+                    )}
               </small>
             </div>
           )}
@@ -660,9 +682,9 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
             setBusy(true);
             setError("");
             try {
-              const result = accountCreated.parse(await mutate({ action: "admin.createAccount", name, email, role, workspace: withWorkspace ? workspaceName : null }));
+              const result = accountCreated.parse(await mutate({ action: "admin.createAccount", name, email, role, workspace: withWorkspace ? workspaceName : null, confirmed }));
               if (session?.signal.aborted) return;
-              setCreated(result);
+              setCreated({ ...result, confirmed });
               await load();
             } catch (err) {
               setError(userRequestError(err, t));
@@ -693,6 +715,7 @@ function CreateAccountDialog({ mail, onClose }: { mail: boolean; onClose: () => 
             <small>{t("Admins verwalten die ganze Instanz.", "Admins manage the whole instance.")}</small>
           </div>
           <SettingsGroup className="ws-create-workspace">
+            <SettingsToggle label={t("Adresse ist bestätigt", "Address is confirmed")} hint={confirmedMeaning(t)} checked={confirmed} disabled={busy} onChange={setConfirmed} />
             <SettingsToggle
               label={t("Auch einen Arbeitsbereich für die Person erstellen", "Also create a workspace for this person")}
               hint={t("Mit den Startinhalten neuer Konten. Ohne ihn bekommt die Person bei der ersten Anmeldung einen eigenen, wenn sie in keinem Mitglied ist.", "With the starter content of new accounts. Without it, the person gets one of their own at the first sign-in unless they are a member of one.")}
@@ -1034,6 +1057,7 @@ function UserRow({
   onOpen,
   onSignOut,
   onBlock,
+  onConfirm,
   markDue,
   onMark,
   onCancelMark,
@@ -1052,6 +1076,8 @@ function UserRow({
   onOpen: () => void;
   onSignOut: () => void;
   onBlock: () => void;
+  // Unconfirmed address (#1600): the administrator vouches for it.
+  onConfirm?: () => void;
   // Marked for deletion (unconfirmed address, #436): the day; and the actions.
   markDue?: number;
   onMark?: () => void;
@@ -1141,6 +1167,11 @@ function UserRow({
               <Dropdown.Item className="dropdown-item" onSelect={onSignOut}>
                 <SignOut size={16} aria-hidden /> {t("Überall abmelden", "Sign out everywhere")}
               </Dropdown.Item>
+              {onConfirm && (
+                <Dropdown.Item className="dropdown-item" onSelect={onConfirm}>
+                  <SealCheck size={16} aria-hidden /> {t("Als bestätigt markieren …", "Mark as confirmed …")}
+                </Dropdown.Item>
+              )}
               <Dropdown.Separator className="dropdown-separator" />
               {markDue ? (
                 <Dropdown.Item className="dropdown-item" onSelect={onCancelMark}>
@@ -1679,7 +1710,7 @@ function UserDrawer({
           </div>
         )}
         {local && !local.verified && (
-          <PanelRow label={t("E-Mail-Adresse", "E-mail address")} hint={t("Die Person hat den Link aus der Bestätigungs-E-Mail noch nicht geöffnet.", "The person has not opened the link from the confirmation e-mail yet.")}>
+          <PanelRow label={t("E-Mail-Adresse", "E-mail address")} hint={confirmedMeaning(t)}>
             <button type="button" className="button compact" onClick={() => run({ action: "admin.confirmEmail", userId: u.id })}>
               {t("Als bestätigt markieren", "Mark as confirmed")}
             </button>

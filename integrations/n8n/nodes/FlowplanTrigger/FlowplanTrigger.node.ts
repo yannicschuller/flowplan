@@ -64,6 +64,9 @@ export class FlowplanTrigger implements INodeType {
 				type: 'multiOptions',
 				required: true,
 				options: [
+					{ name: 'Booking Cancelled', value: 'booking.cancelled', description: 'An appointment of your booking page, or a team’s you manage' },
+					{ name: 'Booking Created', value: 'booking.created' },
+					{ name: 'Booking Moved', value: 'booking.moved' },
 					{ name: 'Form Submitted', value: 'form.submitted', description: 'An answer to a form' },
 					{ name: 'Page Created', value: 'page.created' },
 					{ name: 'Record Created', value: 'row.created', description: 'A new record in a database (also from forms)' },

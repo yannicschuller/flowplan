@@ -8,7 +8,7 @@
 import { open, type FileHandle } from "node:fs/promises";
 import type { Stats } from "node:fs";
 import { HttpError } from "@/modules/platform/http-error";
-import { localUpload, uploadPath } from "@/modules/platform/storage";
+import { contentSource, type StoredContent } from "@/modules/platform/storage";
 import { ct } from "@/modules/platform/content-locale";
 
 const PREVIEW_MAX_MB = 100;
@@ -20,13 +20,12 @@ export function previewLimit(raw: string | undefined, fallback: number) {
   return Math.round(Math.min(mb, PREVIEW_MAX_MB) * 1024 * 1024);
 }
 
-// The stored bytes' path on this server (fetched first in cache mode).
-export const storedPath = async (fileId: string) => (await localUpload(fileId)) ?? uploadPath(fileId);
-
-export async function readStored<T>(fileId: string, limit: number, read: (handle: FileHandle, stat: Stats) => Promise<T>): Promise<T> {
+// Reads the content the file's row names (an earlier version is a row with
+// that version's key, #1659).
+export async function readStored<T>(file: StoredContent, limit: number, read: (handle: FileHandle, stat: Stats) => Promise<T>): Promise<T> {
   let handle;
   try {
-    handle = await open(await storedPath(fileId), "r");
+    handle = await open(await contentSource(file), "r");
   } catch {
     throw new HttpError(404, "Datei fehlt.");
   }

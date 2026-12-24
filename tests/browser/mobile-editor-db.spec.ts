@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { phoneNewRecord } from "./database-controls";
 
 declare global {
   interface Window {
@@ -120,9 +121,8 @@ test("a table cell's date opens as a sheet on a phone, and the table ends above 
     await page.goto(`/#page=${db.id}`);
     const row = page.locator(".data-table tbody tr", { hasText: "Angebot schreiben" });
     await expect(row).toBeVisible({ timeout: 30_000 });
-    // The round "+" leaves the table's end free.
-    const room = await page.locator(".phone-fab + .scroll-fade").evaluate((el) => parseFloat(getComputedStyle(el).marginBottom));
-    expect(room).toBeGreaterThanOrEqual(56);
+    // The only "+" is the bottom bar's: nothing lies on the table (#1606).
+    await expect(phoneNewRecord(page)).toHaveCount(1);
     // The cell's right end, beside the pinned title column (calendar-time.spec.ts).
     const cell = row.locator("td:has(.date-cell)").first();
     await cell.evaluate((el) => el.scrollIntoView({ block: "center", inline: "end" }));
@@ -168,7 +168,7 @@ test("quick add ticks in the hand when the record is saved", async ({ page }, in
   try {
     await page.goto(`/#page=${db.id}`);
     await expect(page.locator(".phone-card")).toHaveCount(3, { timeout: 30_000 });
-    await page.getByRole("button", { name: "Schnell hinzufügen" }).tap();
+    await phoneNewRecord(page).tap();
     const sheet = page.getByRole("dialog", { name: "Neuer Eintrag" });
     await sheet.getByLabel("Name", { exact: true }).fill("Brot kaufen");
     await page.evaluate(() => {

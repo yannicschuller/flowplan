@@ -33,6 +33,8 @@ const computed = [
   "last_contact",
   "next_step",
 ];
+export const isComputedField = (f: Pick<Field, "type">) => computed.includes(f.type);
+export const unknownProperty = (key: string) => `Unbekannte Eigenschaft: ${key.slice(0, 100)}`;
 // The first property is the records' title (#463): typed in the record's
 // heading, the table's first column, the links to the record. It cannot
 // become an ID or another value Flowplan fills in itself (created/changed
@@ -56,7 +58,7 @@ export function assertEditableTitle(next: Field[], before: Field[]) {
 export function assertNoNewTimes(fields: Field[], cells: Row["cells"], before: Row["cells"] = {}) {
   for (const f of fields)
     if (f.id in cells && newTimeRefused(f, cells[f.id], before[f.id]))
-      throw new HttpError(400, NO_TIME_MESSAGE);
+      throw new HttpError(400, `${f.name}: ${NO_TIME_MESSAGE}`);
 }
 const cellPatch = z.record(z.string(), z.unknown());
 // `before`: the record's cells as stored, when it exists – links to
@@ -74,17 +76,29 @@ export async function validateCellPatch(
     throw new HttpError(400, "Mindestens eine Eigenschaft wählen.");
   // Properties this person may not change (modules/record-access/field-access.ts).
   await assertFieldsWritable(user, page, fields, Object.keys(patch));
-  for (const [key, value] of Object.entries(patch)) {
+  for (const [key, value] of Object.entries(patch))
+    // Every refusal names the property (#1563).
+    try {
+      await checkCell(key, value);
+    } catch (e) {
+      const name = fields.find((f) => f.id === key)?.name;
+      if (e instanceof z.ZodError) throw new HttpError(400, `${name}: Ungültiger Wert.`);
+      if (name !== undefined && e instanceof HttpError && e.status === 400) throw new HttpError(400, `${name}: ${e.message}`);
+      throw e;
+    }
+  async function checkCell(key: string, value: (typeof patch)[string]) {
     const f = fields.find((f) => f.id === key);
-    if (!f || computed.includes(f.type))
-      throw new HttpError(400, "Eigenschaft kann nicht bearbeitet werden.");
+    if (!f) throw new HttpError(400, unknownProperty(key));
+    if (isComputedField(f)) throw new HttpError(400, "Eigenschaft kann nicht bearbeitet werden.");
     if (f.type === "number") {
+      let number: number | null;
       try {
-        result[key] = numberCell(f, value);
+        number = numberCell(f, value);
       } catch (e) {
         if (!(e instanceof Error)) throw e;
-        throw new HttpError(400, `${f.name}: ${e.message}`);
+        throw new HttpError(400, e.message);
       }
+      result[key] = number;
     } else if (f.type === "checkbox") result[key] = z.boolean().parse(value);
     else if (isTagField(f))
       // The workspace's tags; new names create tags when allowed (#79).

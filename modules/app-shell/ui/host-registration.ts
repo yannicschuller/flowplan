@@ -20,6 +20,9 @@ const SidePanel = lazy(() => import("@/modules/settings-kit/ui/side-panel"));
 const ConversationCallChat = lazy(() => import("@/modules/chat/ui/call-conversation-chat").then((m) => ({ default: m.ConversationCallChat })));
 // "Send to a display" of the call panel (modules/calls/ui/call-panel.tsx): the displays are built on the calls.
 const SendDisplay = lazy(() => loadView(() => import("@/modules/displays/ui/send-display")));
+// The upload queue's question for names a folder already has
+// (modules/files/ui/file-page-uploads.tsx, #1659).
+const SameNamesDialog = lazy(() => loadView(() => import("@/modules/file-versions/ui/file-versions-dialog").then((m) => ({ default: m.SameNamesDialog }))));
 // My tasks uses the chat's picker only when assigning a task or record.
 const PeoplePicker = lazy(() => loadView(() => import("@/modules/chat/ui/people-picker").then((m) => ({ default: m.PeoplePicker }))));
 
@@ -39,6 +42,8 @@ declare module "@/modules/ui/host-slots" {
     // The call panel's: the dialog that sends the call to a room or a display.
     SendDisplay: typeof SendDisplay;
     PeoplePicker: typeof PeoplePicker;
+    // The upload queue's: a new version, both, or none of files with a name that is there.
+    SameNamesDialog: typeof SameNamesDialog;
   }
 }
 
@@ -47,4 +52,4 @@ registerHosts({
   databaseView: () => import("@/modules/screens/ui/database-view"),
 });
 
-registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, SendDisplay, PeoplePicker });
+registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, SendDisplay, PeoplePicker, SameNamesDialog });

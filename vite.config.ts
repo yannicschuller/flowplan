@@ -134,6 +134,8 @@ export default defineConfig({
       "tesseract.js",
       "ssh2",
       "sharp",
+      // Reads its WebAssembly and font next to its own file.
+      "@vercel/og",
       "happy-dom",
       "xlsx",
       "pdf-lib",

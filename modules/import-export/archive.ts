@@ -98,7 +98,7 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import { MAX_TEMPLATE_PAYLOAD } from "@/modules/shared/template-rules";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
-import { all, one, id, transaction, audit, sql } from "@/modules/platform/db";
+import { all, one, id, nowText, transaction, audit, sql } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { commentsTable } from "@/modules/platform/db-schema/comments";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -363,7 +363,7 @@ export const archiveSchema = z.object({
         icon: pageIconSchema,
         cover: coverSchema,
         cover_position: z.number().finite().min(0).max(100).default(50),
-        kind: z.enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"]),
+        kind: z.enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow", "folder"]),
         // Workflow pages (#168): the draft and the activated versions –
         // no runs, no secrets (modules/workflows/archive.ts).
         workflow: workflowArchiveSchema.optional(),
@@ -454,6 +454,9 @@ export const archiveSchema = z.object({
         ink: fileInkSchema.optional(),
         // The names it had before a rename (#1143, modules/files/file-live-names.ts).
         former_names: z.array(z.string().max(1000)).max(FORMER_NAMES_MAX).optional(),
+        // Lies in the folder page_id (#1658), and since when.
+        in_folder: z.literal(1).optional(),
+        created_at: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/).optional(),
       }),
     )
     .max(MAX_ARCHIVE_FILES),
@@ -864,7 +867,7 @@ async function snapshotFor(user: Identity, wid: string) {
     }),
     files: await flatMapAsync(pages, async (p) =>
       await mapAsync((await orm
-        .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name, mime: filesTable.mime, size: filesTable.size, former_names: filesTable.former_names })
+        .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name, mime: filesTable.mime, size: filesTable.size, former_names: filesTable.former_names, in_folder: filesTable.in_folder, created_at: filesTable.created_at })
         .from(filesTable)
         .where(eq(filesTable.page_id, p.id))).filter((f) => !hiddenFiles.has(f.id)), async (f) => {
         const path = (await uploadSource(f.id));
@@ -886,9 +889,9 @@ async function snapshotFor(user: Identity, wid: string) {
         // Files are streamed into the ZIP; only their checksum is computed here.
         const data: Spooled = { path, size, sha256: fileDigest(path) };
         binaries.set(`files/${f.id}`, data);
-        const { former_names, ...file } = f;
+        const { former_names, in_folder, created_at, ...file } = f;
         const former = formerNames(former_names);
-        return { ...file, size: data.size, sha256: data.sha256, ...(former.length > 0 && { former_names: former }), ...(await exportFileInk(f.id)) };
+        return { ...file, size: data.size, sha256: data.sha256, ...(!!in_folder && { in_folder: 1 as const, ...(!!created_at && { created_at: created_at.slice(0, 19) }) }), ...(former.length > 0 && { former_names: former }), ...(await exportFileInk(f.id)) };
       }),
     ),
   };
@@ -1170,7 +1173,7 @@ function validateArchive(input: Parameters<typeof archiveSchema.parse>[0], files
       throw new HttpError(400, "Bereich fehlt im Archiv.");
     if (
       (p.kind === "database") !== !!p.database ||
-      ((p.kind === "document" || p.kind === "journal" || p.kind === "dashboard" || p.kind === "notebook") &&
+      ((p.kind === "document" || p.kind === "journal" || p.kind === "dashboard" || p.kind === "notebook" || p.kind === "folder") &&
         p.html === undefined) ||
       (p.kind === "notebook" && !p.notebook) ||
       (p.kind === "workflow" && !p.workflow) ||
@@ -1666,7 +1669,7 @@ async function importEntries(
         }
         // Database snapshots use JSON payloads; remap their rows separately from current records.
         // Board versions hold only a text summary in archives.
-        for (const snap of p.kind === "whiteboard" || p.kind === "dashboard" || p.kind === "notebook" || p.kind === "workflow" ? [] : p.snapshots) {
+        for (const snap of p.kind === "whiteboard" || p.kind === "dashboard" || p.kind === "notebook" || p.kind === "workflow" || p.kind === "folder" ? [] : p.snapshots) {
           let html = snap.html,
             state: Uint8Array | null = null;
           if (p.kind === "document" || p.kind === "journal") {
@@ -1774,7 +1777,17 @@ async function importEntries(
         }
       }
       for (const f of data.files)
-        await orm.insert(filesTable).values({ id: fileMap.get(f.id)!, page_id: pageMap.get(f.page_id)!, name: f.name, mime: f.mime, size: f.size, created_by: user.id, former_names: f.former_names?.length ? JSON.stringify(f.former_names) : null });
+        await orm.insert(filesTable).values({
+          id: fileMap.get(f.id)!,
+          page_id: pageMap.get(f.page_id)!,
+          name: f.name,
+          mime: f.mime,
+          size: f.size,
+          created_by: user.id,
+          former_names: f.former_names?.length ? JSON.stringify(f.former_names) : null,
+          in_folder: f.in_folder && data.pages.find((p) => p.id === f.page_id)?.kind === "folder" ? 1 : 0,
+          created_at: f.created_at ?? nowText(),
+        });
       for (const f of data.files) await importFileInk(fileMap.get(f.id)!, f.ink, user.id);
       // Notebook recordings once their files are there (modules/notebooks/notebook-audio.ts).
       for (const p of data.pages) if (p.kind === "notebook" && p.notebook?.recordings) await restoreRecordings(pageMap.get(p.id)!, p.notebook.recordings, fileMap, user.id);

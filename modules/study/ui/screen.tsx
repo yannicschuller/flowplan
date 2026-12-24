@@ -113,7 +113,7 @@ function StudyCounts({ counts, className }: { counts: { new: number; learning: n
   const parts = [
     { key: "new", n: counts.new, label: t("neu", "new") },
     { key: "learning", n: counts.learning, label: t("in der Lernphase", "learning") },
-    { key: "review", n: counts.review, label: t("fällig", "due") },
+    { key: "review", n: counts.review, label: t("fällig", "due||cards") },
   ] as const;
   return (
     <span className={cn("flex flex-wrap gap-x-3 gap-y-0.5 text-secondary-text tabular-nums study-phone:col-[1/-1] study-phone:row-2 study-phone:flex-wrap", className)}>

@@ -81,11 +81,11 @@ Conditions combine freely, in the search and in [collections](#collections):
 
 **Precedence:** `NOT`/`-` binds tightest, then AND, then OR. So `#A #B OR #C` means `(#A #B) OR #C`. Use parentheses when in doubt. `OR`, `AND` and `NOT` only count in capitals. A lower-case "or" stays a search word.
 
-**Words:** Words right next to each other are searched as one phrase, as before. With `AND` between them (`invoice AND open`), they can appear anywhere.
+**Words:** {since=0.16.1} Several words must all appear, in any order: `open invoice` also finds “Invoice from March, still open”. If they stand next to each other exactly like that, the hit ranks higher. In quotes (`"open invoice"`) you search for the exact phrase only. This also applies to collections, the API and MCP.
 
 **Keys:** `created_by`, `creator`, `updated_by`, `editor`, `created`, `updated`, `type`, `in` and `title` are English and ignore case. If a property has the same name, put its name in quotes: `"Type":Book`. For database records, `Property:value` first checks the record's own property of that name (e.g. `Priority:High`), then the database page's.
 
-All existing searches work as before. Searches that use the new conditions list the matching pages and records without a text snippet, most recently changed first. The server does not search end-to-end encrypted spaces.
+Searches that use the new conditions list the matching pages and records without a text snippet, most recently changed first. The server does not search end-to-end encrypted spaces.
 
 ### Commands
 

@@ -46,6 +46,7 @@ import { listDateReminders } from "@/modules/databases/date-reminders";
 import { pageMetaFor } from "@/modules/documents/page-properties-server";
 import { dashboardData } from "@/modules/home/dashboard";
 import { notebookData } from "@/modules/notebooks/notebook";
+import { folderRevision } from "@/modules/folders/folders";
 import { templateDraftInfo } from "@/modules/templates/template-drafts";
 import { workflowState } from "@/modules/workflows/store";
 import { mapAsync } from "@/modules/shared/each-async";
@@ -278,6 +279,22 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       present,
       backlinks,
       workflow: await workflowState(user, pid),
+      html: "",
+    };
+  // Folders (#1658): their files come a window at a time from
+  // GET /api/pages/<id>/folder (modules/folders/folders.ts).
+  if (p.kind === "folder")
+    return {
+      page: p,
+      images: await pageImages(pid),
+      publication: await publicationSettings(pid),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
+      role,
+      comments,
+      snapshots,
+      present,
+      backlinks,
+      folder: { revision: await folderRevision(p) },
       html: "",
     };
   if (p.kind === "notebook")

@@ -334,7 +334,7 @@ const kindLabel = (kind: SimpleKind, t: T) =>
     updated: t("Zuletzt geändert", "Last changed"),
     creator: t("Erstellt von", "Created by"),
   })[kind];
-const QUICK_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal"];
+const QUICK_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal", "folder"];
 const QUICK_DATES = ["today", "-7d", "-30d", "this-week", "this-month", "this-year"] as const;
 
 // A condition in words: "Tag ist Projekt", "Geändert in den letzten 7 Tagen".
@@ -595,7 +595,8 @@ const newCond = (boot: FilterBoot, type: CondType): Cond => {
   }
 };
 
-export function GroupEditor({ boot, group, depth, onChange, onRemove, t }: { boot: FilterBoot; group: BuilderGroup; depth: number; onChange: (g: BuilderGroup) => void; onRemove?: () => void; t: T }) {
+// `empty`: the note while the outermost group has no condition (the query block shows nothing then, #1646).
+export function GroupEditor({ boot, group, depth, onChange, onRemove, empty, t }: { empty?: string; boot: FilterBoot; group: BuilderGroup; depth: number; onChange: (g: BuilderGroup) => void; onRemove?: () => void; t: T }) {
   const set = (i: number, node: QueryNode) => onChange({ ...group, items: group.items.map((x, j) => (j === i ? node : x)) });
   const remove = (i: number) => onChange({ ...group, items: group.items.filter((_, j) => j !== i) });
   return (
@@ -623,7 +624,7 @@ export function GroupEditor({ boot, group, depth, onChange, onRemove, t }: { boo
           </button>
         )}
       </div>
-      {!group.items.length && <p className="muted collection-empty">{t("Noch keine Bedingung – alle Seiten und Einträge.", "No condition yet – all pages and records.")}</p>}
+      {!group.items.length && <p className="muted collection-empty">{empty ?? t("Noch keine Bedingung – alle Seiten und Einträge.", "No condition yet – all pages and records.")}</p>}
       <ul className="collection-items display-grid gap-fixed-6 m-[0] p-[0] [list-style:none]">
         {group.items.map((item, i) => (
           <li key={i}>
@@ -724,7 +725,7 @@ function ValueEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond
     case "type":
       return (
         <Select aria-label={t("Art", "Type")} value={cond.value} onChange={(e) => value(e.target.value)}>
-          {withCurrent(["document", "database", "whiteboard", "record", "notebook", "journal"]).map((x) => (
+          {withCurrent(["document", "database", "whiteboard", "record", "notebook", "journal", "folder"]).map((x) => (
             <option key={x} value={x}>
               {typeName(x, t)}
             </option>

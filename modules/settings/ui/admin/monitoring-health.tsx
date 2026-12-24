@@ -30,7 +30,7 @@ export function HealthTiles({ tiles, label, word, calls = false }: {
                 {tone === "ok" || tone === "off" ? <ServiceIcon size={18} /> : <StatusIcon size={18} weight="bold" />}
               </span>
               <span className="display-grid gap-[0.0625rem] min-w-0">
-                <strong className="text-md-plus font-semibold">
+                <strong className="text-md-plus font-semibold hyphens-auto wrap-anywhere">
                   {title}
                   <span className="sr-only">: {word(tone)}</span>
                 </strong>

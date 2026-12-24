@@ -224,6 +224,11 @@ test("the mobile app signs in with passkeys and SSO through the browser", async 
   const page = await app.newPage();
   await page.goto(origin + "/");
   await expect(page.getByRole("link", { name: "Mit Passkey anmelden" })).toHaveAttribute("href", "/api/auth/desktop");
+  // This server has no HTTPS, and the app has said that passkeys need it:
+  // e-mail and password are the main way, the passkey stays below (#1591).
+  await expect(page.locator("input[name=email]")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Anmelden", exact: true })).toHaveClass(/primary/);
+  await expect(page.getByRole("link", { name: "Mit Passkey anmelden" })).not.toHaveClass(/primary/);
   // Password managers fill in nothing in the app's web view (flowplan-app#5):
   // the hand-off is available alongside the password form on first load.
   const form = page.getByRole("form", { name: "Mit E-Mail und Passwort" });

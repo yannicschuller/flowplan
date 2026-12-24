@@ -10,7 +10,7 @@ import { z } from "zod";
 import { requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
-import { readableFile } from "@/modules/files/file-access";
+import { requestedFile } from "@/modules/file-versions/file-versions";
 import { htmlPreviewResponse } from "@/modules/viewers/html-preview";
 import { htmlScriptsRemembered } from "@/modules/viewers/html-scripts-trust";
 
@@ -20,7 +20,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
   try {
     const user = await requireUser();
     const fileId = z.uuid().parse((await params).id);
-    return await htmlPreviewResponse(req, await readableFile(user, fileId), async () => await htmlScriptsRemembered(user, fileId));
+    // Scripts are remembered for the current content, never for an earlier version (#1659).
+    const earlier = new URL(req.url).searchParams.has("fileVersion");
+    return await htmlPreviewResponse(req, await requestedFile(req, user, fileId), async () => !earlier && (await htmlScriptsRemembered(user, fileId)));
   } catch (e) {
     if (e instanceof z.ZodError) return Response.json({ error: "Datei fehlt." }, { status: 404 });
     if (!(e instanceof HttpError)) console.error(e);

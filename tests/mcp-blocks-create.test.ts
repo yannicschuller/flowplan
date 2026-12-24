@@ -147,15 +147,15 @@ test("synced blocks: refusals", async () => {
   const doc = await page("Ziel");
   const before = await syncedCount();
   // A source the writer cannot read (private space), also for a guest.
-  await refusedWith(benMcp, doc, `::synced{id=${secretSynced}}`, /synchronisierten Block gibt es nicht oder du kannst ihn nicht lesen/);
-  await refusedWith(gusMcp, await guestPage("Gast"), `::synced{id=${secretSynced}}`, /synchronisierten Block gibt es nicht oder du kannst ihn nicht lesen/);
+  await refusedWith(benMcp, doc, `::synced{id=${secretSynced}}`, /synced block does not exist or you cannot read it/);
+  await refusedWith(gusMcp, await guestPage("Gast"), `::synced{id=${secretSynced}}`, /synced block does not exist or you cannot read it/);
   // A page that is no synced block, an id that is none, no id at all.
-  await refusedWith(benMcp, doc, `::synced{id=${handbook}}`, /kein synchronisierter Block/);
-  await refusedWith(benMcp, doc, "::synced{id=nope}", /Unbekannter synchronisierter Block/);
-  await refusedWith(benMcp, doc, "::synced", /braucht id=/);
+  await refusedWith(benMcp, doc, `::synced{id=${handbook}}`, /not a synced block/);
+  await refusedWith(benMcp, doc, "::synced{id=nope}", /^Unknown synced block: nope$/);
+  await refusedWith(benMcp, doc, "::synced", /needs id=/);
   // No new synced block inside a new one, none empty.
-  await refusedWith(benMcp, doc, "::::synced\nA\n\n:::synced\nB\n:::\n::::", /keinen weiteren neuen/);
-  await refusedWith(benMcp, doc, ":::synced\n:::", /braucht Inhalt/);
+  await refusedWith(benMcp, doc, "::::synced\nA\n\n:::synced\nB\n:::\n::::", /cannot hold another new one/);
+  await refusedWith(benMcp, doc, ":::synced\n:::", /needs content/);
   // A target the writer may not change: a viewer, a read-only token.
   await refusedWith(veraMcp, doc, ":::synced\nNeu\n:::", /./);
   await refusedWith(benReadOnly, doc, ":::synced\nNeu\n:::", /./);
@@ -199,34 +199,34 @@ test("query blocks: written with their definition, read back the same", async ()
   const own = (await createCollection(ana, { workspaceId: wid, name: "Privat", query: "Gehalt" })).id;
   await ok(anaMcp, "update_page", { pageId: doc, mode: "append", markdown: `::query{mode=items collection=${own}}` });
   await roundTrip(benMcp, doc);
-  await refusedWith(benMcp, await page("Leer"), `::query{mode=items collection=${own}}`, /Sammlung gibt es nicht/);
+  await refusedWith(benMcp, await page("Leer"), `::query{mode=items collection=${own}}`, /collection does not exist/);
 });
 
 test("query blocks: invalid definitions and rights are refused with clear errors", async () => {
   const doc = await page("Fehler");
   const cases: [string, RegExp][] = [
-    ["::query{mode=items display=grid}", /Ungültiger Wert „grid“ für display in ::query \(erlaubt: list, table, cards\)/],
-    ["::query{mode=list}", /für mode .*erlaubt: items, tasks/],
-    ["::query{mode=items colour=red}", /Unbekanntes Attribut „colour“/],
-    ["::query{mode=items status=open}", /status= gibt es in ::query nur mit mode=tasks/],
-    ["::query{mode=tasks query=x}", /query= gibt es in ::query nur mit mode=items/],
-    ['::query{mode=items query="(offen"}', /Abfrage in ::query ist fehlerhaft: eine Klammer wird nicht geschlossen/],
-    ["::query{mode=items limit=7}", /für limit .*erlaubt: 10, 25, 50/],
-    ["::query{mode=items columns=type,owner}", /„owner“ für columns/],
-    ["::query{mode=tasks sort=prop:Status}", /für sort/],
-    ["::query{mode=tasks due=week from=2026-01-01}", /from= gibt es in ::query nur mit due=range/],
-    ["::query{mode=tasks assignee=jemand}", /für assignee/],
-    [`::query{mode=tasks scope=space page=${handbook}}`, /page= passt nicht zu scope=space/],
-    [`::query{mode=items query=a collection=${handbook}}`, /query= oder collection=, nicht beides/],
+    ["::query{mode=items display=grid}", /Invalid value “grid” for display in ::query \(allowed: list, table, cards\)/],
+    ["::query{mode=list}", /for mode .*allowed: items, tasks/],
+    ["::query{mode=items colour=red}", /Unknown attribute “colour”/],
+    ["::query{mode=items status=open}", /status= is only for ::query with mode=tasks/],
+    ["::query{mode=tasks query=x}", /query= is only for ::query with mode=items/],
+    ['::query{mode=items query="(offen"}', /query in ::query is invalid: a parenthesis is not closed/],
+    ["::query{mode=items limit=7}", /for limit .*allowed: 10, 25, 50/],
+    ["::query{mode=items columns=type,owner}", /“owner” for columns/],
+    ["::query{mode=tasks sort=prop:Status}", /for sort/],
+    ["::query{mode=tasks due=week from=2026-01-01}", /from= is only for ::query with due=range/],
+    ["::query{mode=tasks assignee=jemand}", /for assignee/],
+    [`::query{mode=tasks scope=space page=${handbook}}`, /page= does not fit scope=space/],
+    [`::query{mode=items query=a collection=${handbook}}`, /query= or collection=, not both/],
   ];
   for (const [markdown, pattern] of cases) await refusedWith(benMcp, doc, markdown, pattern);
   // What the writer may not see: a page or space, a person elsewhere.
-  await refusedWith(benMcp, doc, `::query{mode=tasks scope=page page=${salaries}}`, /nicht lesen/);
-  await refusedWith(benMcp, doc, `::query{mode=tasks scope=space space=${secretSpace}}`, /Bereich gibt es nicht/);
-  await refusedWith(benMcp, doc, `::query{mode=tasks assignee=${olga.id}}`, /Person gibt es in diesem Arbeitsbereich nicht/);
+  await refusedWith(benMcp, doc, `::query{mode=tasks scope=page page=${salaries}}`, /cannot read it/);
+  await refusedWith(benMcp, doc, `::query{mode=tasks scope=space space=${secretSpace}}`, /space does not exist/);
+  await refusedWith(benMcp, doc, `::query{mode=tasks assignee=${olga.id}}`, /person is not in this workspace/);
   // A guest asks only for their own tasks.
   const forGuest = await guestPage("Gastabfrage");
-  await refusedWith(gusMcp, forGuest, `::query{mode=tasks assignee=${ben.id}}`, /Als Gast/);
+  await refusedWith(gusMcp, forGuest, `::query{mode=tasks assignee=${ben.id}}`, /As a guest/);
   await ok(gusMcp, "update_page", { pageId: forGuest, markdown: "::query{mode=tasks assignee=me}" });
   // Someone who may not change the page, or a read-only token.
   await refusedWith(veraMcp, doc, "::query{mode=items}", /./);
@@ -277,25 +277,25 @@ test("linked databases: a new one from a source and view, kept by its id", async
   assert.equal(changed.includes("data-linked-compact"), false);
   assert.ok(changed.includes(`data-linked-database="${blocks[1][1]}"`));
   // Each block once; an id the text does not hold is no block.
-  await refusedWith(benMcp, doc, `::database{id=${blocks[0][1]}}\n\n::database{id=${blocks[0][1]}}`, /mehrmals/);
-  await refusedWith(benMcp, doc, `::database{id=${id()}}`, /gibt es in diesem Text nicht/);
-  await refusedWith(benMcp, doc, `::database{id=${blocks[0][1]} source=${secretDb}}`, /Quelle einer bestehenden/);
+  await refusedWith(benMcp, doc, `::database{id=${blocks[0][1]}}\n\n::database{id=${blocks[0][1]}}`, /more than once/);
+  await refusedWith(benMcp, doc, `::database{id=${id()}}`, /is not in this text/);
+  await refusedWith(benMcp, doc, `::database{id=${blocks[0][1]} source=${secretDb}}`, /source of an existing/);
 });
 
 test("linked databases: refusals", async () => {
   const doc = await page("Einbettung");
-  await refusedWith(benMcp, doc, `::database{source=${secretDb}}`, /Datenbank gibt es nicht oder du kannst sie nicht lesen/);
-  await refusedWith(gusMcp, await guestPage("Gasteinbettung"), `::database{source=${tasksDb}}`, /Datenbank gibt es nicht oder du kannst sie nicht lesen/);
-  await refusedWith(benMcp, doc, `::database{source=${handbook}}`, /keine Datenbank/);
-  await refusedWith(benMcp, doc, `::database{source=${tasksDb} view=${id()}}`, /keine Ansicht/);
-  await refusedWith(benMcp, doc, "::database", /braucht source=/);
-  await refusedWith(benMcp, doc, `::database{source=${tasksDb} size=big}`, /Unbekanntes Attribut „size“/);
-  await refusedWith(benMcp, doc, `::database{source=${tasksDb} compact=yes}`, /für compact/);
+  await refusedWith(benMcp, doc, `::database{source=${secretDb}}`, /database does not exist or you cannot read it/);
+  await refusedWith(gusMcp, await guestPage("Gasteinbettung"), `::database{source=${tasksDb}}`, /database does not exist or you cannot read it/);
+  await refusedWith(benMcp, doc, `::database{source=${handbook}}`, /not a database/);
+  await refusedWith(benMcp, doc, `::database{source=${tasksDb} view=${id()}}`, /has no view/);
+  await refusedWith(benMcp, doc, "::database", /needs source=/);
+  await refusedWith(benMcp, doc, `::database{source=${tasksDb} size=big}`, /Unknown attribute “size”/);
+  await refusedWith(benMcp, doc, `::database{source=${tasksDb} compact=yes}`, /for compact/);
   // Olga's database lies in another workspace.
   const olgaWs = (await all<{ workspace_id: string }>("SELECT workspace_id FROM members WHERE user_id=?", olga.id))[0].workspace_id;
   const olgaSpace = (await bootstrap(olga, olgaWs)).spaces[0].id;
   const olgaDb = createdResult(await command(olga, { action: "page.create", workspaceId: olgaWs, spaceId: olgaSpace, title: "Fremd", kind: "database" }));
-  await refusedWith(benMcp, doc, `::database{source=${olgaDb.id}}`, /nicht lesen/);
+  await refusedWith(benMcp, doc, `::database{source=${olgaDb.id}}`, /cannot read it/);
   // A target the writer may not change.
   await refusedWith(veraMcp, doc, `::database{source=${tasksDb}}`, /./);
   await refusedWith(benReadOnly, doc, `::database{source=${tasksDb}}`, /./);

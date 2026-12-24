@@ -36,6 +36,7 @@ import type { Identity, Page, Space } from "@/modules/shared/types";
 import { emptyIntoParent } from "./subspace-empty";
 import { storedDescendants } from "./subspace-descendants";
 import { canManageSpace, storedAncestors } from "./space-manage";
+import { spaceContentSteps } from "./space-content-registry";
 import { pinnedIds } from "./subspace-tree";
 import { inWorkspaceOrder } from "./user-workspace-order";
 
@@ -91,6 +92,8 @@ export async function keepSpaceTemplates(spaceId: string) {
 }
 // Removes a workspace with everything in it. Inside a transaction.
 export async function purgeWorkspace(wid: string) {
+  // Booked appointments (#1655) are cancelled, their visitors told.
+  await spaceContentSteps().endAppointments({ workspaceId: wid });
   await purgePages(wid, await all<Page>("SELECT * FROM pages WHERE workspace_id=?", wid), true);
   await orm
     .delete(grantsTable)
@@ -260,6 +263,8 @@ export async function removeFromWorkspace(userId: string, wid: string, spacesTo?
     .where(and(eq(groupMembersTable.user_id, userId), inArray(groupMembersTable.group_id, orm.select({ id: groupsTable.id }).from(groupsTable).where(eq(groupsTable.workspace_id, wid)))));
   // Own collections of the workspace (#86) leave with the person.
   await orm.delete(collectionsTable).where(and(eq(collectionsTable.owner_id, userId), eq(collectionsTable.workspace_id, wid)));
+  // Their booking page (#1655): upcoming appointments are cancelled.
+  await spaceContentSteps().endAppointments({ userId, workspaceId: wid });
   // Invitations to the workspace's meetings (#953) leave with the person.
   await orm
     .delete(schedAttendeesTable)

@@ -96,9 +96,11 @@ import { ConfirmHost } from "@/modules/ui/ui/confirm-dialog"
 import { THEME_SCRIPT } from "@/modules/appearance/theme"
 import { ROUTE_PENDING_SCRIPT } from "@/modules/app-shell/route-pending"
 import { UUID_POLYFILL_SCRIPT } from "@/modules/shared/uuid-polyfill"
+import { KeepHtmlAttributes } from "@/modules/appearance/ui/html-attributes"
 import { NativeAppZoomLock } from "@/modules/mobile/ui/native-app-zoom-lock"
 import { TouchFeedback } from "@/modules/ui/ui/touch-feedback"
 import { APP_BARS_SCRIPT } from "@/modules/mobile/app-safe-areas"
+import { APP_TEXT_SCALE_SCRIPT } from "@/modules/shared/app-text-scale"
 import { BUILD_META, selfHealScript } from "@/modules/platform/stale-copy"
 import { contentLabelsCss } from "@/modules/documents/content-labels"
 import { PUBLICATION_META } from "@/modules/publishing/custom-domain-routing"
@@ -279,6 +281,8 @@ function Document({ children }: { children: React.ReactNode }) {
         {/* The Android app's own bars instead of the page's safe areas
               (modules/mobile/app-safe-areas.ts, #61). */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APP_BARS_SCRIPT }} />
+        {/* The system's text size in the apps (modules/shared/app-text-scale.ts, #1570). */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APP_TEXT_SCALE_SCRIPT }} />
         {/* The catalogue of a language beyond German and English, before the
               app (modules/i18n/i18n-catalogs.ts) – only on such pages: the parts
               of this route, and where the code finds the parts it loads later
@@ -303,6 +307,9 @@ function Document({ children }: { children: React.ReactNode }) {
       >
         <LocaleProvider locale={locale}>
           <BrandProvider brand={data?.clientBrand ?? DEFAULT_CLIENT_BRAND}>
+          {/* What the scripts above and the apps set on <html>, kept when React
+              builds the page anew (#1543). */}
+          <KeepHtmlAttributes />
           <NativeAppZoomLock />
           {/* Press feedback under a finger and ticks in the app (#777). */}
           <TouchFeedback />

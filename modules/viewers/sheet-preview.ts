@@ -86,11 +86,11 @@ const notPreviewable = (name: string) =>
   );
 
 // One sheet of a stored file, within the preview's size limit.
-export async function readStoredSheet(file: { id: string; name: string }, sheet = 0) {
+export async function readStoredSheet(file: { id: string; name: string; content_key?: string | null }, sheet = 0) {
   const kind = sheetKindOf(file.name);
   // Refused before the file is read.
   if (kind !== "csv" && kind !== "xlsx" && kind !== "numbers") throw notPreviewable(file.name);
-  const bytes = await readStored(file.id, sheetPreviewLimit(), (handle) => handle.readFile());
+  const bytes = await readStored(file, sheetPreviewLimit(), (handle) => handle.readFile());
   return await readSheet(bytes, file.name, Number.isInteger(sheet) && sheet >= 0 ? sheet : 0);
 }
 
@@ -98,7 +98,7 @@ export async function readStoredSheet(file: { id: string; name: string }, sheet 
 // the person may make a database of the sheet, modules/import-export/sheet-database.ts).
 export async function sheetPreviewResponse(
   req: Request,
-  file: { id: string; name: string; mime: string },
+  file: { id: string; name: string; mime: string; content_key?: string | null },
   extra?: () => Promise<Partial<SheetPreview>>,
 ) {
   const preview = await readStoredSheet(file, Number(new URL(req.url).searchParams.get("sheet") || 0));

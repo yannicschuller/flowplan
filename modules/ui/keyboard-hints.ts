@@ -2,9 +2,11 @@
 // quick search and the onboarding) only where someone can press them. A
 // phone or tablet without a keyboard – in the browser or in the apps
 // (modules/ui/native-app.ts) – shows none; a touch screen gains them as soon as a
-// trackpad or mouse is attached (any-pointer: fine) or a hardware keyboard
-// gives itself away (a key with ⌘/Ctrl/Alt, Tab, Escape or an arrow, or a
-// key command of the iPad app: modules/mobile/app-shortcuts.ts).
+// hardware keyboard gives itself away (a key with ⌘/Ctrl/Alt, Tab, Escape or
+// an arrow, or a key command of the iPad app: modules/mobile/app-shortcuts.ts), in the
+// browser also with a trackpad or mouse attached. Not in the apps (#1604): a
+// paired Pencil or stylus counts as a fine pointer, and neither it nor a
+// mouse is a keyboard.
 //
 // One place decides: `<html data-keyboard-hints="on|off">` hides every kbd /
 // .keycap / .kbd-hint outside the shortcut overview (app/globals.css; before
@@ -17,7 +19,7 @@ import { formatCombo, isMacPlatform, shortcutHint, type ShortcutAction } from "@
 export type HintEnvironment = {
   // (hover: none) and (pointer: coarse): the main input is a finger.
   touchOnly: boolean;
-  // (any-pointer: fine): a mouse or trackpad is attached as well.
+  // POINTER_MEDIA: a mouse or trackpad is attached as well.
   finePointer: boolean;
   // Inside the iPhone/iPad/Android app (window.FlowplanApp or its user agent).
   mobileApp: boolean;
@@ -27,14 +29,20 @@ export type HintEnvironment = {
 
 // Pure, for the tests.
 export function hintsVisible(env: HintEnvironment): boolean {
-  if (env.hardwareKeyboard || env.finePointer) return true;
+  if (env.hardwareKeyboard) return true;
   if (env.mobileApp) return false;
-  return !env.touchOnly;
+  return env.finePointer || !env.touchOnly;
 }
 
-// A key press that a software keyboard does not send.
-export function fromHardwareKeyboard(e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey"> & { isComposing?: boolean }): boolean {
-  if (e.isComposing || !e.key || e.key === "Unidentified" || e.key === "Process") return false;
+// A mouse or trackpad: fine, and it can hover (a stylus cannot).
+const POINTER_MEDIA = "(any-pointer: fine) and (any-hover: hover)";
+
+// A key press that a software keyboard does not send. Events the page makes
+// itself (isTrusted false) are none: Android's back button closes what is
+// open with an Escape (modules/settings-kit/app-back.ts), which showed the hints from then on
+// (#1604).
+export function fromHardwareKeyboard(e: Pick<KeyboardEvent, "key" | "metaKey" | "ctrlKey" | "altKey"> & { isComposing?: boolean; isTrusted?: boolean }): boolean {
+  if (e.isTrusted === false || e.isComposing || !e.key || e.key === "Unidentified" || e.key === "Process") return false;
   if (e.metaKey || e.ctrlKey || e.key === "Meta" || e.key === "Control") return true;
   if (e.altKey && e.key !== "Alt") return true;
   return /^(Tab|Escape|ArrowUp|ArrowDown|ArrowLeft|ArrowRight|F\d{1,2})$/.test(e.key);
@@ -63,7 +71,7 @@ function compute() {
   const next: KeyboardHints = {
     visible: hintsVisible({
       touchOnly: media("(hover: none) and (pointer: coarse)"),
-      finePointer: media("(any-pointer: fine)"),
+      finePointer: media(POINTER_MEDIA),
       mobileApp: mobileApp(),
       hardwareKeyboard: hardware,
     }),
@@ -103,7 +111,7 @@ export function installKeyboardHints() {
     },
     { capture: true, passive: true },
   );
-  for (const query of ["(hover: none) and (pointer: coarse)", "(any-pointer: fine)"])
+  for (const query of ["(hover: none) and (pointer: coarse)", POINTER_MEDIA])
     try {
       matchMedia(query).addEventListener("change", compute);
     } catch {}

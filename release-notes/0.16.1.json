@@ -1,0 +1,532 @@
+{
+  "date": "2026-12-23",
+  "breaking": [
+    {
+      "de": "API: row.create und rows.import mit einem API-Token lehnen ungültige Werte und unbekannte Eigenschaften jetzt mit 400 ab und nennen die Eigenschaft, statt sie zu speichern. Skripte, die Text in Zahlen, unmögliche Daten oder nicht vorhandene Felder senden, müssen angepasst werden.",
+      "en": "API: row.create and rows.import with an API token now refuse invalid values and unknown properties with 400 and name the property instead of storing them. Scripts that send text in numbers, impossible dates or fields that do not exist need to be adjusted.",
+      "issues": [
+        1563
+      ]
+    }
+  ],
+  "security": [
+    {
+      "de": "Next.js 16.5.3 mit mehreren Sicherheitskorrekturen, unter anderem gegen Abstürze durch präparierte Anfragen. Ein Update wird empfohlen.",
+      "en": "Next.js 16.5.3 with several security fixes, among them against crashes caused by crafted requests. Updating is recommended."
+    }
+  ],
+  "features": [
+    {
+      "de": "KI für Bilder: Ein Bild im Dokument, eine Lasso-Auswahl im Notizbuch oder Zeichenblock und eine Auswahl auf dem Whiteboard lassen sich mit KI auswerten – Text erkennen oder eine eigene Anweisung geben, z. B. eine Skizze als Diagramm nachzeichnen. Eingefügt wird erst, was du geprüft hast.",
+      "en": "AI for pictures: use AI on an image in a document, a lasso selection in a notebook or drawing block, or a selection on a whiteboard – recognise its text or give your own instruction, e.g. to redraw a sketch as a diagram. Nothing is inserted until you have checked it.",
+      "issues": [
+        1536
+      ]
+    },
+    {
+      "de": "Themes, Vorlagen und alles andere reichst du jetzt direkt aus Flowplan beim Marketplace ein: einmal verbinden, Lizenz wählen, fertig.",
+      "en": "You can now submit themes, templates and everything else to the marketplace straight from Flowplan: connect once, choose the licence, done.",
+      "issues": [
+        1542
+      ]
+    },
+    {
+      "de": "Warnungen zum Server: Administratoren erfahren rechtzeitig, wenn Arbeitsspeicher, Speicherplatz oder CPU knapp werden, viele Fehler auftreten, eine Warteschlange steht oder S3-Speicher oder Datenbank ausfallen, mit Entwarnung am Ende. Schwellen unter Einstellungen → Instanz → Überwachung → Betrieb.",
+      "en": "Server warnings: administrators hear in good time when memory, disk space or CPU run low, many errors occur, a queue is stuck, or the S3 storage or database fails, with an all-clear at the end. Thresholds under Settings → Instance → Monitoring → Operations.",
+      "issues": [
+        1558
+      ]
+    }
+  ],
+  "improvements": [
+    {
+      "de": "Leere Listen in den Einstellungen (etwa „Noch kein Display“) stehen ruhig in ihrer Karte, ohne gestrichelten Rahmen direkt am Kartenrand.",
+      "en": "Empty lists in Settings (such as \"No display yet\") sit calmly in their card, without a dashed frame right at the card's edge.",
+      "issues": [
+        1539
+      ]
+    },
+    {
+      "de": "Teilst du eine veröffentlichte Seite ohne Cover-Bild in einem Messenger, zeigt die Vorschau jetzt ein gezeichnetes Bild mit Titel und Textanfang. Seiten mit Passwort, abgelaufene und private Links zeigen weiterhin nichts von der Seite, und ein eigenes Logo oder Symbol geht vor.",
+      "en": "When you share a published page without a cover image in a messenger, the preview now shows a drawn image with its title and the start of its text. Pages behind a password, expired and private links still show nothing of the page, and a logo or icon of your own comes first.",
+      "issues": [
+        1547
+      ]
+    },
+    {
+      "de": "In den Apps folgt der Text von Seiten, Einträgen und Kommentaren der Schriftgröße des Systems, bis 150 % (mit der nächsten App-Version).",
+      "en": "In the apps, the text of pages, records and comments follows the system's text size, up to 150 % (with the next app version).",
+      "issues": [
+        1570
+      ]
+    },
+    {
+      "de": "Diagramme, die Einträge zählen, haben ganze Zahlen an der Achse.",
+      "en": "Charts that count records show whole numbers on their axis.",
+      "issues": [
+        1609
+      ]
+    },
+    {
+      "de": "Die Timeline öffnet auf dem Handy mit dem heutigen Tag im Blick.",
+      "en": "On phones the timeline opens with today in view.",
+      "issues": [
+        1610
+      ]
+    },
+    {
+      "de": "Eine leere Tabelle zeigt auf dem Handy nur noch einen Hinweis statt zwei.",
+      "en": "An empty table on a phone shows one notice instead of two.",
+      "issues": [
+        1601
+      ]
+    },
+    {
+      "de": "In Checklisten und schmalen Listen stehen mehrzeilige Titel links statt in der Mitte.",
+      "en": "In checklists and narrow lists, titles sit on the left instead of in the middle.",
+      "issues": [
+        1602
+      ]
+    },
+    {
+      "de": "Auf dem Handy haben alle Datenbank-Ansichten dieselbe schlanke Werkzeugzeile, und das **+** in der Leiste unten legt einen Eintrag an, ohne etwas zu verdecken.",
+      "en": "On phones every database view has the same slim tools row, and the **+** in the bar at the bottom adds a record without covering anything.",
+      "issues": [
+        1605,
+        1606
+      ]
+    },
+    {
+      "de": "Auf dem Tablet sind Seitentitel in der Seitenleiste besser lesbar: Griff und **+** erscheinen erst nach langem Drücken.",
+      "en": "On tablets, page titles in the sidebar are easier to read: the handle and **+** appear after a long press.",
+      "issues": [
+        1607
+      ]
+    },
+    {
+      "de": "Schalter und Info-Knöpfe in Einstellungen und beim Teilen lassen sich auf Touch-Geräten leichter treffen.",
+      "en": "Switches and info buttons in Settings and in the share dialog are easier to hit on touch screens.",
+      "issues": [
+        1612
+      ]
+    },
+    {
+      "de": "Tastenkürzel stehen auf Touch-Geräten nur noch da, wenn eine Tastatur benutzt wird, und die Startseite heißt auch auf dem Handy „Startseite“.",
+      "en": "On touch devices keyboard hints show only once a keyboard is used.",
+      "issues": [
+        1603,
+        1604
+      ]
+    },
+    {
+      "de": "Der Dialog zu Offline-Konflikten setzt den Fokus nicht mehr auf „Schließen“.",
+      "en": "The offline conflict dialog no longer puts the focus on the close button.",
+      "issues": [
+        1611
+      ]
+    },
+    {
+      "de": "E-Mails zum Bestätigen der Adresse und zum Zurücksetzen des Passworts gehen sofort raus statt bis zu einer Minute später.",
+      "en": "E-mails for confirming an address or resetting a password go out at once instead of up to a minute later.",
+      "issues": [
+        1648
+      ]
+    },
+    {
+      "de": "Startseite: Was du in den Notizzettel schreibst oder an der Startseite änderst, erscheint nach wenigen Sekunden auf deinen anderen offenen Geräten.",
+      "en": "Home page: what you write on the scratchpad or change on the home page shows up on your other open devices within a few seconds.",
+      "issues": [
+        1651
+      ]
+    }
+  ],
+  "fixes": [
+    {
+      "de": "Seitenleiste: Seiten lassen sich auf den Namen eines Bereichs oder Unterbereichs ziehen, auch wenn er noch leer ist.",
+      "en": "Sidebar: drag pages onto the name of a space or sub-space, even when it is still empty.",
+      "issues": [
+        1534
+      ]
+    },
+    {
+      "de": "Seitenleiste: Umschalt+Klick wählt jetzt alles von der offenen Seite bis zur angeklickten aus, die offene Seite eingeschlossen.",
+      "en": "Sidebar: Shift+click now selects everything from the open page to the one clicked, including the open page.",
+      "issues": [
+        1535
+      ]
+    },
+    {
+      "de": "Die Beispieldatenbank „Projekte“ der Demo rechnet die Kosten jetzt auch auf Chinesisch, Hindi und Portugiesisch aus.",
+      "en": "The demo's example database \"Projects\" now also calculates the cost in Chinese, Hindi and Portuguese."
+    },
+    {
+      "de": "Desktop-App auf dem Mac: Schließen, Minimieren und Zoomen liegen nicht mehr über Logo und Seitentitel.",
+      "en": "Desktop app on the Mac: the close, minimise and zoom buttons no longer cover the logo and page title.",
+      "issues": [
+        1543
+      ]
+    },
+    {
+      "de": "Whiteboard: Der Klick auf die Prozentzahl setzt den Zoom zurück, ohne dass die Ansicht zur Seite rutscht",
+      "en": "Whiteboard: clicking the percentage resets the zoom without the view sliding to the side",
+      "issues": [
+        1544
+      ]
+    },
+    {
+      "de": "Mit ungelesenen Chat-Nachrichten baute sich die Seite nach dem Öffnen manchmal ein zweites Mal auf, und ein Klick in diesem Moment ging verloren",
+      "en": "With unread chat messages, the page was sometimes built a second time after opening, and a click at that moment was lost",
+      "issues": [
+        1543
+      ]
+    },
+    {
+      "de": "Beim Ziehen einer Karte in „Meine Aufgaben“ hängt nur noch diese Karte am Zeiger, nicht auch ein Stück der nächsten.",
+      "en": "Dragging a card in “My tasks” now shows only that card at the pointer, not a piece of the next one too.",
+      "issues": [
+        1556
+      ]
+    },
+    {
+      "de": "Eine einzelne wartende Offline-Änderung wird jetzt in der Einzahl angezeigt.",
+      "en": "A single offline change that is waiting is now shown in the singular.",
+      "issues": [
+        1583
+      ]
+    },
+    {
+      "de": "Sind Displays auf der Instanz ausgeschaltet, sagt /display das, statt nach einem Code zu fragen.",
+      "en": "When displays are switched off on the instance, /display says so instead of asking for a code.",
+      "issues": [
+        1588
+      ]
+    },
+    {
+      "de": "Die Kontoeinstellungen fragen im Browser nicht mehr vergeblich nach Uhren.",
+      "en": "In a browser, the account settings no longer ask for watches in vain.",
+      "issues": [
+        1580
+      ]
+    },
+    {
+      "de": "Im „/“-Menü steht ein genau eingetippter Name jetzt an erster Stelle: „/Zitat“ und Enter fügt ein Zitat ein.",
+      "en": "In the “/” menu, a name typed exactly now comes first: “/Quote” and Enter inserts a quote.",
+      "issues": [
+        1587
+      ]
+    },
+    {
+      "de": "Der offene Papierkorb zeigt sofort, was anderswo gelöscht oder wiederhergestellt wird.",
+      "en": "The open trash shows at once what is deleted or restored elsewhere.",
+      "issues": [
+        1571
+      ]
+    },
+    {
+      "de": "Literaturzitate lassen sich auch auf Seiten einfügen, die gerade erst anderswo erstellt wurden.",
+      "en": "Citations can also be inserted on pages that were only just created elsewhere.",
+      "issues": [
+        1582
+      ]
+    },
+    {
+      "de": "Übersetzungen: Die polnische Oberfläche nennt Schalter, Tabellen, Einträge, Passkeys und vieles mehr jetzt beim richtigen Namen und übersetzt „Flowplan“ nicht mehr. Einzelne falsche Wörter in den anderen Sprachen sind ebenfalls korrigiert.",
+      "en": "Translations: the Polish interface now uses the right words for switches, tables, records, passkeys and much more and no longer translates “Flowplan”. Single wrong words in the other languages are corrected too.",
+      "issues": [
+        1565
+      ]
+    },
+    {
+      "de": "Android-App: Beim Schreiben verschwindet die Navigationsleiste, und die Formatierungsleiste sitzt direkt über der Tastatur.",
+      "en": "Android app: while you write, the navigation bar steps aside and the formatting bar sits right above the keyboard.",
+      "issues": [
+        1567
+      ]
+    },
+    {
+      "de": "Auf dem Handy bleibt „Posteingang“ in der unteren Leiste auch auf Spanisch, Französisch, Polnisch und Portugiesisch in einer Zeile.",
+      "en": "On phones, the inbox tab in the bottom bar stays on one line in Spanish, French, Polish and Portuguese too.",
+      "issues": [
+        1574
+      ]
+    },
+    {
+      "de": "iPhone- und iPad-App: Die Anmeldeseite und „Seite nicht gefunden“ laufen nicht mehr unter die Statusleiste.",
+      "en": "iPhone and iPad app: the sign-in page and \"Page not found\" no longer run under the status bar.",
+      "issues": [
+        1575
+      ]
+    },
+    {
+      "de": "In der Navigation sitzt der Punkt für ungelesene Nachrichten direkt am Chat-Symbol.",
+      "en": "In the navigation, the dot for unread messages sits right on the chat icon.",
+      "issues": [
+        1576
+      ]
+    },
+    {
+      "de": "Ohne HTTPS bietet die Anmeldeseite zuerst E-Mail und Passwort an, nicht mehr den Passkey.",
+      "en": "Without HTTPS, the sign-in page offers e-mail and password first instead of the passkey.",
+      "issues": [
+        1591
+      ]
+    },
+    {
+      "de": "Kalender im Hochformat (iPad): alle sieben Tage des Monats passen, Namen sind lesbar. Zum Verschieben den Eintrag kurz halten.",
+      "en": "Calendar in portrait (iPad): all seven days of the month fit and names are readable. Hold an entry briefly to move it.",
+      "issues": [
+        1569
+      ]
+    },
+    {
+      "de": "Handy: kurze Wochentage im Kalender in jeder Sprache, und lange Bezeichnungen in Benachrichtigungen und Kalender werden nicht mehr abgeschnitten.",
+      "en": "Phones: short weekday names in the calendar in every language, and long labels in Notifications and the calendar are no longer cut off.",
+      "issues": [
+        1573
+      ]
+    },
+    {
+      "de": "Überwachung auf dem Handy: „Hintergrunddienste“ bleibt in seiner Karte.",
+      "en": "Monitoring on phones: long names stay inside their card.",
+      "issues": [
+        1584
+      ]
+    },
+    {
+      "de": "Whiteboard: Beim Öffnen und mit „Alles anzeigen“ liegt nichts mehr unter der Werkzeugleiste.",
+      "en": "Whiteboard: on opening and with “Show everything”, nothing lies under the toolbar any more.",
+      "issues": [
+        1585
+      ]
+    },
+    {
+      "de": "Vorlagen und neue Datenbanken: Ansichten heißen wie in der Auswahl, auf Deutsch „Zeitleiste“ statt „Timeline“.",
+      "en": "Templates and new databases: views have the same names as in the view picker, in every language.",
+      "issues": [
+        1590
+      ]
+    },
+    {
+      "de": "Posteingang auf dem Handy: Gruppierte Mitteilungen haben dasselbe ⋯-Menü wie einzelne.",
+      "en": "Inbox on phones: grouped notifications have the same ⋯ menu as single ones.",
+      "issues": [
+        1594
+      ]
+    },
+    {
+      "de": "Chat, Lernen und Meetings haben denselben Seitenkopf wie die übrigen Seiten.",
+      "en": "Chat, Study and Meetings have the same page header as the other pages.",
+      "issues": [
+        1595
+      ]
+    },
+    {
+      "de": "Datenbanken ohne eigenes Symbol zeigen überall das Datenbank-Symbol, auch auf der Startseite und in Listen.",
+      "en": "Databases without an icon of their own show the database icon everywhere, also on the home page and in lists.",
+      "issues": [
+        1577
+      ]
+    },
+    {
+      "de": "Karteikarten: Kurz vor Ende des Lerntags zählt die Übersicht eine gerade wiederholte Karte wieder mit, wie die Lernrunde selbst.",
+      "en": "Flashcards: just before the end of the study day, the overview counts a card you have just repeated again, as the session does."
+    },
+    {
+      "de": "Legst du als Admin ein Konto an, kannst du die Adresse gleich selbst bestätigen; auch in der Tabelle der Benutzer. Offene Einladungen gelten dann sofort.",
+      "en": "When you create an account as an administrator, you can confirm its address yourself; also in the table of users. Waiting invitations then take effect right away.",
+      "issues": [
+        1600
+      ]
+    },
+    {
+      "de": "Die Suche findet mehrere Wörter in beliebiger Reihenfolge; genaue Treffer stehen weiter oben, und in Anführungszeichen suchst du den genauen Ausdruck.",
+      "en": "Search finds several words in any order; exact matches rank higher, and quotes search for the exact phrase.",
+      "issues": [
+        1608
+      ]
+    },
+    {
+      "de": "Workflows: Die Prüfung warnt jetzt vor Platzhaltern, die auf nichts zeigen und deshalb leer bleiben.",
+      "en": "Workflows: the check now warns about placeholders that point to nothing and therefore stay empty.",
+      "issues": [
+        1614
+      ]
+    },
+    {
+      "de": "Ist der Mail-Client ausgeschaltet, erklärt die Mail-Seite das und führt Admins direkt zum Schalter.",
+      "en": "When the mail client is switched off, the mail page explains it and takes administrators straight to the switch.",
+      "issues": [
+        1615
+      ]
+    },
+    {
+      "de": "Offline & Geräte erwähnt Displays nur noch, wenn du welche haben kannst.",
+      "en": "Offline & devices mentions displays only when you can have some.",
+      "issues": [
+        1598
+      ]
+    },
+    {
+      "de": "Beim Koppeln eines Displays ist der geöffnete Arbeitsbereich vorausgewählt.",
+      "en": "Pairing a display preselects the workspace you have open.",
+      "issues": [
+        1599
+      ]
+    },
+    {
+      "de": "In der App heißt das Wechseln zu einer anderen Instanz überall „Profil wechseln“.",
+      "en": "In the app, going to another instance is called “Switch profile” everywhere.",
+      "issues": [
+        1589
+      ]
+    },
+    {
+      "de": "Einführung am Handy: Sprache und Erscheinungsbild ragen in keiner Sprache mehr über den Rand.",
+      "en": "Introduction on phones: language and appearance no longer reach past the edge in any language."
+    },
+    {
+      "de": "Offline Geschriebenes wird gesendet, sobald die Instanz wieder antwortet – auch bei geschlossener Seite und nach einem Neustart. Bis dahin steht oben „Nicht gesendet“.",
+      "en": "What you write offline is sent as soon as the instance answers again, also while the page is closed and after a restart. Until then “Not sent” shows at the top.",
+      "issues": [
+        1561
+      ]
+    },
+    {
+      "de": "Formulare nehmen keine komplett leeren Antworten mehr an und bitten freundlich darum, mindestens ein Feld auszufüllen.",
+      "en": "Forms no longer accept completely empty answers and kindly ask to fill in at least one field.",
+      "issues": [
+        1564
+      ]
+    },
+    {
+      "de": "API: Eine Rolle für eine unbekannte Person zu ändern, ein unbekanntes Konto zu sperren oder abzumelden oder einen unbekannten Kommentar zu erledigen, ergibt jetzt 404 statt einer Erfolgsmeldung.",
+      "en": "API: changing the role of an unknown person, disabling or signing out an unknown account or resolving an unknown comment now answers 404 instead of reporting success.",
+      "issues": [
+        1579
+      ]
+    },
+    {
+      "de": "Nach zu vielen Registrierungen, Passwort-Links, E-Mail-Änderungen oder Wiederherstellungen nennt die Meldung die wirkliche Wartezeit von einer Stunde.",
+      "en": "After too many registrations, password links, e-mail changes or restores, the message names the real wait of one hour.",
+      "issues": [
+        1578
+      ]
+    },
+    {
+      "de": "Ein unbekannter oder abgeschalteter Formular-Link zeigt dieselbe gestaltete Seite „nicht gefunden“ wie ein unbekannter Freigabelink.",
+      "en": "An unknown or switched-off form link shows the same designed \"not found\" page as an unknown share link.",
+      "issues": [
+        1581
+      ]
+    },
+    {
+      "de": "Ein Whiteboard nur zu öffnen zählt nicht mehr als Bearbeitung: keine Benachrichtigung an Follower und kein Eintrag bei „Zuletzt bearbeitet“.",
+      "en": "Just opening a whiteboard no longer counts as editing it: followers are not notified and it does not show up as recently edited.",
+      "issues": [
+        1562
+      ]
+    },
+    {
+      "de": "Sicherheitsmeldungen zu Konten nennen die Person mit Namen und in deiner Sprache, statt einer ID.",
+      "en": "Security notices about accounts name the person, in your language, instead of showing an ID.",
+      "issues": [
+        1586
+      ]
+    },
+    {
+      "de": "MCP: Alle Fehlermeldungen kommen einheitlich auf Englisch.",
+      "en": "MCP: all error messages now come in English.",
+      "issues": [
+        1597
+      ]
+    },
+    {
+      "de": "Anrufe: Wer mit langsamer Verbindung beitrat, blieb manchmal ohne Ton und Bild der anderen – die Verbindung kommt jetzt auch dann zustande",
+      "en": "Calls: people joining on a slow connection were sometimes left without the others' sound and video – the connection now comes about then too",
+      "issues": [
+        1626
+      ]
+    },
+    {
+      "de": "Eigene Einstellungen wie eingeklappte Listen unter Seiten sprangen manchmal kurz nach dem Ändern zurück – sie bleiben jetzt",
+      "en": "Own settings such as folded lists below pages sometimes jumped back right after a change – they stay now"
+    },
+    {
+      "de": "Seitenleiste am Computer: Unterseiten und Unterbereiche lassen sich auf jeder Ebene wieder mit dem Pfeil aufklappen.",
+      "en": "Sidebar on computers: sub-pages and sub-spaces unfold again with their arrow on every level.",
+      "issues": [
+        1630
+      ]
+    },
+    {
+      "de": "Öffnen mehrere Personen eine Seite gleichzeitig, verdoppeln sich keine Listenpunkte und Tabellenzellen mehr.",
+      "en": "When several people open a page at the same moment, list items and table cells no longer appear twice.",
+      "issues": [
+        1633
+      ]
+    },
+    {
+      "de": "„Zurück“ im Browser schließt eine geöffnete Dateivorschau, statt die Seite dahinter zu wechseln.",
+      "en": "Back in the browser closes an open file preview instead of changing the page behind it.",
+      "issues": [
+        1639
+      ]
+    },
+    {
+      "de": "Transkripte von Anrufen und Clips: Ohne festgelegte Sprache wird die gesprochene erkannt, statt immer Deutsch anzunehmen.",
+      "en": "Transcripts of calls and clips: without a set language, the spoken one is detected instead of always assuming German.",
+      "issues": [
+        1632
+      ]
+    },
+    {
+      "de": "Workflows: Ein ungültiges Datum in einem Eintrag hält die Datumsauslöser der anderen Einträge und Workflows nicht mehr an.",
+      "en": "Workflows: an invalid date in one record no longer stops the date triggers of other records and workflows.",
+      "issues": [
+        1635
+      ]
+    },
+    {
+      "de": "Markdown-Dateien als Seite importieren: Nummerierte Listen, Aufgaben und Tabellen kommen richtig an.",
+      "en": "Importing Markdown files as pages: numbered lists, tasks and tables arrive correctly.",
+      "issues": [
+        1636
+      ]
+    },
+    {
+      "de": "SSO: Bestätigt der Anbieter die E-Mail-Adresse nicht und gibt es schon ein Konto mit ihr, entsteht kein zweites Konto mehr. Ein Hinweis erklärt, wie du SSO verbindest.",
+      "en": "SSO: when the provider does not verify the e-mail address and an account already uses it, no second account is created any more. A message explains how to connect SSO.",
+      "issues": [
+        1638
+      ]
+    },
+    {
+      "de": "SLA: Endet die Arbeitszeit vor ihrem Beginn, sagt der Dialog das jetzt statt nur „Ungültige Eingabe.“",
+      "en": "SLA: when the working hours end before they begin, the dialog now says so instead of only “Invalid input.”",
+      "issues": [
+        1640
+      ]
+    },
+    {
+      "de": "API: Der Kalender-Abgleich beantwortet falsche Eingaben mit 400 statt mit einem Serverfehler.",
+      "en": "API: calendar sync answers wrong input with 400 instead of a server error.",
+      "issues": [
+        1641
+      ]
+    },
+    {
+      "de": "Datenbanken: Zahlen aus Formeln und Daten aus Rollups erscheinen im selben Format wie in den übrigen Zellen, ohne Rundungsreste.",
+      "en": "Databases: numbers from formulas and dates from rollups use the same format as other cells, without rounding noise.",
+      "issues": [
+        1643
+      ]
+    },
+    {
+      "de": "Abfrage-Block: Ohne Bedingung sagen Einstellungen und Block dasselbe, und es steht nicht mehr „0 Treffer“ da.",
+      "en": "Query block: without a condition the settings and the block say the same, and “0 matches” is gone.",
+      "issues": [
+        1646
+      ]
+    }
+  ]
+}

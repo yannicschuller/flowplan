@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 2,
+  "name": "Decision matrix",
+  "version": "1.0.0",
+  "description": "Optionen nach gewichteten Kriterien bewerten, mit Rangliste. / Rate options by weighted criteria, with a live ranking.",
+  "entry": "index.html",
+  "blocks": [
+    { "type": "decision-matrix", "label": "Entscheidungsmatrix", "icon": "⚖️", "description": "Optionen nach gewichteten Kriterien vergleichen", "surfaces": ["page"] }
+  ],
+  "grants": ["snapshot"],
+  "size": { "height": 260, "maxHeight": 2000 }
+}

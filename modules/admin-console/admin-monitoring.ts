@@ -14,7 +14,7 @@ import { accessSync, constants, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { and, count, desc, eq, exists, gt, gte, inArray, isNull, like, lt, ne, notLike, or, sql, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { one } from "@/modules/platform/db";
+import { one, STORED_CONTENTS } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { aiCellJobsTable } from "@/modules/platform/db-schema/ai-cell-jobs";
 import { aiEmbedDirtyTable } from "@/modules/platform/db-schema/ai-embed-dirty";
@@ -29,8 +29,9 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { webhookDeliveriesTable } from "@/modules/platform/db-schema/webhook-deliveries";
 import { opsAlertsTable } from "@/modules/platform/db-schema/ops-alerts";
 import { restartEventsTable } from "@/modules/admin/db-schema/restart-events";
+import { activeWarnings, warningsForAdmin } from "./ops-warnings-server";
 import { buildInfo } from "@/modules/platform/build-info";
-import { instanceMetrics } from "@/modules/admin/instance-ops";
+import { instanceMetrics, fileVersionUsage } from "@/modules/admin/instance-ops";
 import { MAIL_ATTEMPTS, mailStatus } from "@/modules/notifications/mail";
 import { backupRuns, scheduledBackupStatus } from "@/modules/admin/scheduled-backup";
 import { markdownExportStatus } from "@/modules/admin/scheduled-markdown-export";
@@ -254,13 +255,16 @@ async function storageBlockUncached(now: number) {
   let counted = 0,
     countedFiles = 0;
   for (const [key, where] of MEDIA) {
-    const [row] = await orm.select({ bytes: sql<number>`coalesce(sum(${filesTable.size}), 0)`, n: count() }).from(filesTable).where(where);
+    const [row] = await orm
+      .select({ bytes: sql<number>`coalesce(sum(${filesTable.size}), 0)`, n: count() })
+      .from(sql`${sql.raw(STORED_CONTENTS)} files`)
+      .where(where);
     const bytes = Number(row?.bytes || 0);
     counted += bytes;
     countedFiles += Number(row?.n || 0);
     byType.push({ key, bytes, files: Number(row?.n || 0) });
   }
-  byType.push({ key: "other", bytes: Math.max(0, metrics.uploadBytes - counted), files: Math.max(0, metrics.files - countedFiles) });
+  byType.push({ key: "other", bytes: Math.max(0, metrics.uploadBytes - counted), files: Math.max(0, metrics.files + (await fileVersionUsage()).files - countedFiles) });
   const trend = await storageTrend(now, 30);
   const total = metrics.databaseBytes + metrics.uploadBytes;
   // The value of a week ago (or the oldest within the week).
@@ -627,6 +631,8 @@ export async function monitoringOverviewTab(now = Date.now(), update: UpdateStat
     // The second-instance and Litestream warnings (modules/admin/cluster/system.ts).
     system: await systemOverview(now),
     alertsConfigured: await alertsConfigured(),
+    // Warnings that hold now (#1558).
+    warnings: await activeWarnings(),
   };
 }
 // Nutzung: requests and errors over the range, people, sign-ins, AI, storage.
@@ -671,6 +677,8 @@ export async function monitoringOperationsTab(now = Date.now(), range: RequestRa
     system: await systemOverview(now),
     queues: await queues(),
     deliveries: await deliveries(now, 7),
+    // The proactive warnings: thresholds and what holds now (#1558).
+    warnings: await warningsForAdmin(),
   };
 }
 export type MonitoringOverviewTab = Awaited<ReturnType<typeof monitoringOverviewTab>>;

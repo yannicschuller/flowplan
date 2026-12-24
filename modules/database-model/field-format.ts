@@ -152,6 +152,13 @@ export function formulaDateText(
   if (!isFormulaDate(field) || !validDateValue(value)) return null;
   return formatFieldDate(value, undefined, zone, hours);
 }
+// A formula's number result: in its format or with its unit, else as the
+// page's language writes numbers, without grouping (a year stays "2026") and
+// without the rounding noise of the computation (#1643). null: no number.
+export function formulaNumberText(field: Pick<Field, "type" | "format" | "decimals" | "unit">, value: Row["cells"][string]): string | null {
+  if (field.type !== "formula" || !isCellNumber(value)) return null;
+  return formulaNumberFormat(field) ? formatFieldNumber(value, field) : formatNumber(value, "plain", field.decimals);
+}
 // Plain text of a cell as people see it (public pages, previews).
 export function displayText(
   field: Pick<Field, "type" | "format" | "timeFormat" | "decimals" | "unit">,
@@ -159,8 +166,9 @@ export function displayText(
   zone?: string,
   hours?: ClockHours,
 ) {
-  if ((field.type === "number" || (field.type === "formula" && formulaNumberFormat(field))) && isCellNumber(value))
-    return formatFieldNumber(value, field);
+  if (field.type === "number" && isCellNumber(value)) return formatFieldNumber(value, field);
+  const formulaNumber = formulaNumberText(field, value);
+  if (formulaNumber !== null) return formulaNumber;
   if (field.type === "date" && isCellText(value) && value)
     return formatFieldDate(value, field, zone, hours);
   if (isTimestampType(field.type) && isCellText(value))

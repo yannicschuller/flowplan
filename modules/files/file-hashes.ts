@@ -19,7 +19,7 @@ import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
-import { withUploadFile } from "@/modules/platform/storage";
+import { contentKey, withUploadFile } from "@/modules/platform/storage";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import type { Identity, Page } from "@/modules/shared/types";
 import { isPdfFile } from "@/modules/shared/file-url";
@@ -49,12 +49,17 @@ export async function hashPendingFiles(limit = 20, workspaceId?: string) {
   const f = filesTable;
   for (const file of pending) {
     let hash = "";
+    // A new version meanwhile (#1659) brings its own hash.
+    const key = await contentKey(file.id);
     try {
-      hash = (await withUploadFile(file.id, sha256File)) ?? "";
+      hash = (await withUploadFile(key, sha256File)) ?? "";
     } catch {
       hash = "";
     }
-    await orm.update(f).set({ sha256: hash }).where(and(eq(f.id, file.id), isNull(f.sha256)));
+    await orm
+      .update(f)
+      .set({ sha256: hash })
+      .where(and(eq(f.id, file.id), isNull(f.sha256), eq(sql`coalesce(${f.content_key}, ${f.id})`, key)));
   }
   return pending.length;
 }
@@ -108,7 +113,18 @@ export async function reusableFile(
     .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, size: f.size, deleted_at: f.deleted_at })
     .from(f)
     .innerJoin(p, eq(p.id, f.page_id))
-    .where(and(eq(f.sha256, upload.sha256), eq(f.size, upload.size), isNull(f.deleted_at), eq(p.workspace_id, target.workspace_id), isNull(p.deleted_at)))
+    .where(
+      and(
+        eq(f.sha256, upload.sha256),
+        eq(f.size, upload.size),
+        // Never a file of a folder (#1658): moved or deleted there, the page that
+        // reused it without knowing would lose it.
+        eq(f.in_folder, 0),
+        isNull(f.deleted_at),
+        eq(p.workspace_id, target.workspace_id),
+        isNull(p.deleted_at),
+      ),
+    )
     .orderBy(sql`case when ${f.page_id} = ${target.id} then 0 else 1 end`, asc(f.created_at), asc(f.seq))
     .limit(20);
   const { readableFile } = await import("./file-access");

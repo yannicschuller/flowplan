@@ -558,9 +558,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
     // The row and versions as they were when the drag began.
     const schemaVersion = version;
     startDrag(event, {
-      touch: event.currentTarget.classList.contains("calendar-drag")
-        ? "hold"
-        : "none",
+      touch: "hold",
       preview: chip,
       source: chip,
       onStart: () => {
@@ -618,8 +616,10 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
               ? `${formatFieldDate(range.start, start, zone)} – ${formatFieldDate(range.end, end ?? start, zone)}`
               : title(row)
           }
+          // By touch a month cell's entry is held and moved itself (#1569: no
+          // handle, which left no room for the name); the day's list has one.
           onPointerDown={(e) => {
-            if (e.pointerType !== "touch") beginChipDrag(e, row, day);
+            if (e.pointerType !== "touch" || variant === "grid") beginChipDrag(e, row, day);
           }}
           onKeyDown={(e) => {
             // Alt + ←/→ moves the entry by a day, Alt + ↑/↓ by a week.
@@ -656,7 +656,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
           {showIcons && row.icon && variant !== "mini" && <PageIcon name={row.icon} size={14} className="row-icon calendar-event-icon" />}
           <span className="calendar-event-title">{title(row)}</span>
         </button>
-        {tools && (
+        {tools && variant === "agenda" && (
           <button
             className="calendar-drag"
             aria-label={t(`${title(row)} verschieben`, `Move ${title(row)}`)}
@@ -976,7 +976,7 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
           )}
           {config.mode === "month" ? (
             <>
-              <div className="calendar-scroll overflow-x-auto">
+              <div className="calendar-scroll overflow-x-auto [container:calendar-month/inline-size]">
                 <div
                   key={anchor.slice(0, 7)}
                   className={`calendar-grid [display:grid]${compact ? " compact" : ""}${slide ? ` calendar-slide-${slide}` : ""}`}

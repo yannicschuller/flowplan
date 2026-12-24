@@ -4,7 +4,7 @@
 // records – shown as "@Name" and "#Title" while typing, sent as tokens
 // (modules/chat/chat-client.ts toTokens) –, bold, italic and code around the
 // selection, files of the media library (and, where the conversation takes
-// them, from the device), and video clips recorded right here (modules/calls/clips.ts,
+// them, from the device: chosen, pasted or dropped, #1670), and video clips recorded right here (modules/calls/clips.ts,
 // modules/files/ui/clip-recorder.tsx). Used for new messages, replies and edits.
 import { DatePart } from "@/modules/ui/ui/date-part";
 import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
@@ -12,13 +12,16 @@ import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { At, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
+import { At, CircleNotch, Clock, Code, FilmStrip, Hash, Paperclip, PaperPlaneRight, TextB, TextItalic, VideoCamera, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PageIcon, reportError } from "@/modules/ui/ui/ui";
 import { applyChoice, CHAT_LIMITS, matchPeople, refsIn, toTokens, triggerAt, wrapSelection, type ComposerRef, type Trigger } from "@/modules/chat/chat-client";
+import { resolveDropped, takeDropped, takePasted, type Dropped } from "@/modules/files/dropped-files";
+import { FILE_IMAGE_ATTRIBUTE, FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/modules/files/file-image-group";
 import type { MediaPick } from "@/modules/files/ui/media-picker";
 import type { PersonPresence } from "@/modules/chat/chat-presence";
 import { PresenceDot } from "./presence";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { cn } from "@/modules/ui/cn";
 
 // Where the composer sits: below a conversation or a thread, in a message
@@ -26,12 +29,22 @@ import { cn } from "@/modules/ui/cn";
 // field there, the "@" list below it).
 export type ComposerPlace = "conversation" | "message" | "call";
 const BOX = "rounded-control border border-border bg-surface focus-within:border-ring focus-within:shadow-field-focus";
+// Files are dragged over it.
+const DROPPING = "data-dropping:border-primary data-dropping:bg-blue-light";
+// "Tastatur ausblenden" floats at the right above the keyboard, right on the
+// send button: the row ends before it while it shows, and the tools scroll
+// sideways where they do not fit.
+const DOCKED_BAR = "[html.keyboard-docked:has(.hide-keyboard-fab)_.chat-composer:focus-within_&]:pr-[calc(var(--control-touch)+var(--space-3))]";
+const DOCKED_TOOLS =
+  "[html.keyboard-docked:has(.hide-keyboard-fab)_.chat-composer:focus-within_&]:min-w-0 [html.keyboard-docked:has(.hide-keyboard-fab)_.chat-composer:focus-within_&]:overflow-x-auto [html.keyboard-docked:has(.hide-keyboard-fab)_.chat-composer:focus-within_&]:[scrollbar-width:none]";
 
 const MediaPickerDialog = dynamic(() => import("@/modules/files/ui/media-picker"), { ssr: false });
 const ClipRecorder = dynamic(() => import("@/modules/files/ui/clip-recorder").then((m) => ({ default: m.ClipRecorder })), { ssr: false });
 const loadClipClient = () => import("@/modules/files/ui/clip-client");
 
 export type ComposerPage = { id: string; title: string; icon: string; kind: string };
+// Made from the id: always an address of this instance, whatever a pick says.
+const fileUrl = (f: MediaPick) => `/api/files/${encodeURIComponent(f.id)}`;
 type Option = { key: string; label: string; token: string; icon: React.ReactNode; hint?: string };
 
 type Draft = { text: string; refs: ComposerRef[] };
@@ -212,7 +225,11 @@ function DraftComposer({
   const [recording, setRecording] = useState(false);
   // Which attached files are clips (their chip shows a film strip).
   const [clipIds, setClipIds] = useState<ReadonlySet<string>>(new Set());
-  const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
+  // Names of the files on their way up; sending waits for them.
+  const [uploading, setUploading] = useState<string[]>([]);
+  const busy = sending || uploading.length > 0;
+  const [dropping, setDropping] = useState(false);
   // "Später senden": the chosen time (local, datetime-local) while open.
   const [later, setLater] = useState<string | null>(null);
   const deviceInput = useRef<HTMLInputElement>(null);
@@ -242,7 +259,7 @@ function DraftComposer({
     return pages
       .filter((p) => (p.title || "").toLocaleLowerCase().includes(q))
       .slice(0, 8)
-      .map((p) => ({ key: p.id, label: `#${p.title || t("Ohne Titel", "Untitled")}`, token: `<#page:${p.id}>`, icon: <PageIcon name={p.icon} /> }));
+      .map((p) => ({ key: p.id, label: `#${p.title || t("Ohne Titel", "Untitled")}`, token: `<#page:${p.id}>`, icon: <PageIcon name={shownPageIcon(p.icon, p.kind)} /> }));
   })();
   const open = !!trigger && options.length > 0;
 
@@ -279,7 +296,7 @@ function DraftComposer({
   const send = async () => {
     const body = toTokens(text.trim(), refsIn(text, refs));
     if ((!body && !files.length && !allowEmpty) || busy || disabled || !beginSend()) return;
-    setBusy(true);
+    setSending(true);
     const work = async () => {
       onTyping?.(false);
       const at = later ? new Date(later).getTime() : NaN;
@@ -289,46 +306,110 @@ function DraftComposer({
         clearSent((offset) => {
           setTrigger((current) => current && current.start >= offset ? { ...current, start: current.start - offset } : null);
         });
-        setFiles([]);
+        // Only what went out: a file pasted meanwhile stays for the next one.
+        setFiles((all) => all.filter((f) => !files.includes(f)));
       }
     };
     await work().finally(() => {
       endSend();
-      setBusy(false);
+      setSending(false);
       if (!composing.current) field.current?.focus();
     });
   };
-  const fromDevice = async (list: FileList | null) => {
+  const fromDevice = async (list: Iterable<File> | null) => {
     if (!list || !upload) return;
-    setBusy(true);
+    const picked = [...list].slice(0, CHAT_LIMITS.attachments);
+    setUploading((now) => [...now, ...picked.map((file) => file.name)]);
+    let done = 0;
     try {
-      for (const file of [...list].slice(0, CHAT_LIMITS.attachments)) {
-        const picked = await upload(file);
-        setFiles((f) => [...f, picked].slice(0, CHAT_LIMITS.attachments));
+      for (const file of picked) {
+        const stored = await upload(file);
+        done++;
+        setFiles((f) => [...f, stored].slice(0, CHAT_LIMITS.attachments));
+        setUploading((now) => without(now, [file.name]));
       }
     } catch (e) {
+      setUploading((now) => without(now, picked.slice(done).map((file) => file.name)));
       reportError(e);
     }
-    setBusy(false);
   };
+  // Pasted or dropped: a package (a Pages document that is a folder) goes up
+  // zipped, another folder gets a message (#799).
+  const fromTransfer = async (dropped: Dropped) => {
+    const { files: found, errors } = await resolveDropped(dropped);
+    fromDevice(found).catch(reportError);
+    for (const error of errors) reportError(error);
+  };
+  const takesFiles = !!upload && !disabled;
+  const dragged = (e: React.DragEvent) => takesFiles && e.dataTransfer.types.includes("Files");
   return (
     <div
       className={cn(
         "chat-composer",
-        place === "conversation" && cn(BOX, "mx-4 mt-0 mb-3 chat-narrow:mx-2 chat-narrow:mb-2"),
-        place === "message" && cn(BOX, "mx-0 my-1"),
+        place === "conversation" && cn(BOX, DROPPING, "mx-4 mt-0 mb-3 chat-narrow:mx-2 chat-narrow:mb-2"),
+        place === "message" && cn(BOX, DROPPING, "mx-0 my-1"),
         place === "call" && "m-0 rounded-none [border:0] [background:none]",
       )}
+      data-dropping={dropping ? "" : undefined}
+      onDragOver={(e) => {
+        if (!dragged(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.dataTransfer.dropEffect = "copy";
+        setDropping(true);
+      }}
+      onDragLeave={(e) => {
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setDropping(false);
+      }}
+      onDrop={(e) => {
+        setDropping(false);
+        if (!dragged(e)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        fromTransfer(takeDropped(e.dataTransfer)).catch(reportError);
+        field.current?.focus();
+      }}
     >
-      {files.length > 0 && (
-        <ul className="chat-composer-files m-0 flex list-none flex-wrap gap-1 px-2 pt-2 pb-0" aria-label={t("Angehängte Dateien", "Attached files")}>
-          {files.map((f) => (
-            <li key={f.id} className="chip gap-1">
-              {clipIds.has(f.id) ? <FilmStrip size={12} aria-hidden="true" /> : <Paperclip size={12} aria-hidden="true" />}
-              <span>{f.name}</span>
-              <button type="button" className="icon-button" aria-label={t(`${f.name} entfernen`, `Remove ${f.name}`)} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
-                <X size={12} />
-              </button>
+      {(files.length > 0 || uploading.length > 0) && (
+        // Pictures as thumbnails (#1692), each a link that opens the viewer with
+        // all attached pictures (modules/databases/ui/file-image-viewer.tsx).
+        <ul
+          className="chat-composer-files m-0 flex list-none flex-wrap gap-1 px-2 pt-2 pb-0"
+          aria-label={t("Angehängte Dateien", "Attached files")}
+          {...{ [FILE_IMAGES_ATTRIBUTE]: JSON.stringify(files.filter((f) => isViewableImage(f.mime)).map((f) => ({ src: fileUrl(f), alt: f.name }))) }}
+        >
+          {files.map((f) =>
+            isViewableImage(f.mime) ? (
+              <li key={f.id} className="relative flex-none">
+                <a
+                  className="block size-16 overflow-hidden rounded-control border border-border bg-surface hover:border-ring focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                  href={fileUrl(f)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={f.name}
+                  title={f.name}
+                  {...{ [FILE_IMAGE_ATTRIBUTE]: "" }}
+                >
+                  <img className="block h-full w-full object-cover" src={fileUrl(f)} alt="" />
+                </a>
+                <button type="button" className="icon-button absolute top-0.5 right-0.5 border border-border bg-surface" aria-label={t(`${f.name} entfernen`, `Remove ${f.name}`)} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
+                  <X size={12} />
+                </button>
+              </li>
+            ) : (
+              <li key={f.id} className="chip inline-flex items-center gap-1">
+                {clipIds.has(f.id) ? <FilmStrip size={12} aria-hidden="true" /> : <Paperclip size={12} aria-hidden="true" />}
+                <span>{f.name}</span>
+                <button type="button" className="icon-button" aria-label={t(`${f.name} entfernen`, `Remove ${f.name}`)} onClick={() => setFiles((all) => all.filter((x) => x.id !== f.id))}>
+                  <X size={12} />
+                </button>
+              </li>
+            ),
+          )}
+          {uploading.map((name, i) => (
+            <li key={`uploading-${i}`} className="chip inline-flex items-center gap-1" title={t("Wird hochgeladen …", "Uploading …")}>
+              <CircleNotch size={12} className="animate-spinner" aria-label={t("Wird hochgeladen …", "Uploading …")} />
+              <span>{name}</span>
             </li>
           ))}
         </ul>
@@ -355,6 +436,13 @@ function DraftComposer({
             edit({ text: e.target.value, refs }, e.target.selectionStart);
             look(e.target.value, e.target.selectionStart);
             onTyping?.(!!e.target.value.trim());
+          }}
+          onPaste={(e) => {
+            if (!takesFiles) return;
+            const pasted = takePasted(e.clipboardData);
+            if (!pasted.length) return;
+            e.preventDefault();
+            fromTransfer(pasted).catch(reportError);
           }}
           onSelect={(e) => look(e.currentTarget.value, e.currentTarget.selectionStart)}
           onBlur={() => {
@@ -428,8 +516,8 @@ function DraftComposer({
           </div>
         )}
       </div>
-      <div className={cn("flex flex-wrap items-center gap-1.5 px-1.5 pt-0.5 pb-1.5", place === "call" && "gap-2 px-0 pt-3 pb-0")}>
-        <span className={cn("flex flex-1 gap-0.5", place === "call" && "-ms-1.5")} role="group" aria-label={t("Formatieren und einfügen", "Format and insert")}>
+      <div className={cn("flex flex-wrap items-center gap-1.5 px-1.5 pt-0.5 pb-1.5", DOCKED_BAR, place === "call" && "gap-2 px-0 pt-3 pb-0")}>
+        <span className={cn("flex flex-1 gap-0.5", DOCKED_TOOLS, place === "call" && "-ms-1.5")} role="group" aria-label={t("Formatieren und einfügen", "Format and insert")}>
           {tools === "all" && (
             <>
               <button type="button" className="icon-button" disabled={disabled} aria-label={t("Fett", "Bold")} title={t("Fett", "Bold")} onClick={() => wrap("**")}>
@@ -531,6 +619,15 @@ function DraftComposer({
       )}
     </div>
   );
+}
+// The list without one of each of the given names.
+function without(names: string[], gone: string[]) {
+  const left = [...names];
+  for (const name of gone) {
+    const at = left.indexOf(name);
+    if (at >= 0) left.splice(at, 1);
+  }
+  return left;
 }
 // A time for <DatePart type="datetime-local"> (local, to the minute).
 function localInput(ms: number) {

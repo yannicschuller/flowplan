@@ -6,11 +6,13 @@
 // and dark), a title and description for screen readers, keyboard and
 // touch to read values (arrow keys, tap or drag), and the data as a table
 // below each chart (ChartTable).
-import { useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 
 import { SERIES, seriesColor } from "@/modules/ui/chart-colors";
+import { shownLabels } from "@/modules/ui/chart-text";
 export { SERIES, Sparkline } from "./sparkline";
 
 function useWidth<T extends HTMLElement>() {
@@ -104,7 +106,46 @@ function useCursor(count: number) {
   return { index, setIndex, announce, setAnnounce, onKeyDown };
 }
 
-const MARGIN = { top: 10, right: 8, bottom: 22, left: 40 };
+const MARGIN = { top: 10, right: 8, bottom: 27, left: 40 };
+
+// The room the axis labels really take, measured with a hidden label in the
+// chart (font, size on phones and tabular digits included): "300.000" or
+// "954 MB" would stick out of the card with a fixed margin.
+function useLabelRoom(ready: boolean, groups: Record<"left" | "right" | "across", string[]>) {
+  const probe = useRef<SVGTextElement>(null);
+  const [room, setRoom] = useState({ left: 0, right: 0, across: 0 });
+  // Digits are all as wide (tabular), so "10:35" and "22:40" are measured
+  // once: every measurement makes the browser lay the page out again, and a
+  // day has 288 times. A sample is enough for long axes.
+  const shapes = (texts: string[]) => [...new Set(texts.map((text) => text.replace(/\d/g, "0")))];
+  const key = JSON.stringify([shapes(groups.left), shapes(groups.right), shapes(groups.across)]);
+  useLayoutSync(() => {
+    let gone = false;
+    const measure = () => {
+      const el = probe.current;
+      if (!el || gone) return;
+      const samples: string[][] = JSON.parse(key);
+      const [left, right, across] = samples.map((texts) => {
+        let widest = 0;
+        for (const text of texts) {
+          el.textContent = text;
+          widest = Math.max(widest, el.getComputedTextLength());
+        }
+        return Math.ceil(widest);
+      });
+      el.textContent = "";
+      setRoom((old) => (old.left === left && old.right === right && old.across === across ? old : { left, right, across }));
+    };
+    measure();
+    // Again once the interface font is there.
+    if (document.fonts?.status === "loading") document.fonts.ready.then(measure, console.error);
+    return () => {
+      gone = true;
+    };
+  }, [key, ready]);
+  return [probe, room] as const;
+}
+const Probe = ({ of }: { of: RefObject<SVGTextElement | null> }) => <text ref={of} className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]" visibility="hidden" aria-hidden />;
 
 function Tooltip({ x, width, children }: { x: number; width: number; children: ReactNode }) {
   // Kept inside the chart: flips to the left of the cursor near the right edge.
@@ -163,11 +204,14 @@ export function LineChart({
   const top = Math.max(...ticks);
   const rightMax = right ? Math.max(right.max ?? 0, ...right.series.flatMap((s) => s.values.filter((v): v is number => typeof v === "number"))) : 0;
   const rightTop = right ? (right.max !== undefined && rightMax <= right.max ? right.max : Math.max(...niceTicks(rightMax))) : 1;
-  const marginRight = right ? 44 : MARGIN.right;
-  const innerWidth = Math.max(10, width - MARGIN.left - marginRight);
+  const rightLabel = (tick: number) => (right ? right.format((tick / (top || 1)) * rightTop) : "");
+  const [probe, room] = useLabelRoom(width > 0, { left: ticks.map(formatY), right: right ? ticks.map(rightLabel) : [], across: x.filter((_, i) => i % Math.ceil(x.length / 48) === 0).map(formatX) });
+  const marginLeft = Math.max(MARGIN.left, room.left + 8);
+  const marginRight = right ? Math.max(44, room.right + 8) : MARGIN.right;
+  const innerWidth = Math.max(10, width - marginLeft - marginRight);
   const innerHeight = height - MARGIN.top - MARGIN.bottom;
   const count = x.length;
-  const px = (i: number) => MARGIN.left + (count <= 1 ? innerWidth : (i / (count - 1)) * innerWidth);
+  const px = (i: number) => marginLeft + (count <= 1 ? innerWidth : (i / (count - 1)) * innerWidth);
   const py = (v: number, secondary = false) => MARGIN.top + (1 - v / ((secondary ? rightTop : top) || 1)) * innerHeight;
   const all = [...series.map((s) => ({ s, right: false })), ...(right?.series || []).map((s) => ({ s, right: true }))];
   const formatOf = (k: number) => (all[k]?.right && right ? right.format : formatY);
@@ -202,12 +246,12 @@ export function LineChart({
     const v = all[k].s.values[index];
     return isNumber(v) ? formatOf(k)(v) : "–";
   };
-  // About one x label per 90 px.
-  const labelEvery = Math.max(1, Math.ceil(x.length / Math.max(2, Math.floor(innerWidth / 90))));
-  const xLabels = x.map((at, i) => ({ at, i })).filter(({ i }) => i % labelEvery === 0 && px(i) < MARGIN.left + innerWidth - 30);
+  // About one x label per 90 px, more for long ones; none past the edge.
+  const labelEvery = Math.max(1, Math.ceil(x.length / Math.max(2, Math.floor(innerWidth / Math.max(90, room.across + 16)))));
+  const xLabels = x.map((at, i) => ({ at, i })).filter(({ i }) => i % labelEvery === 0 && px(i) < marginLeft + innerWidth - Math.max(30, room.across / 2 - marginRight));
   const pick = (e: PointerEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const rel = (e.clientX - rect.left - MARGIN.left) / innerWidth;
+    const rel = (e.clientX - rect.left - marginLeft) / innerWidth;
     cursor.setAnnounce(false);
     cursor.setIndex(Math.max(0, Math.min(x.length - 1, Math.round(rel * (x.length - 1)))));
   };
@@ -229,7 +273,7 @@ export function LineChart({
           onPick
             ? (e) => {
                 const rect = e.currentTarget.getBoundingClientRect();
-                onPick(Math.max(0, Math.min(x.length - 1, Math.round(((e.clientX - rect.left - MARGIN.left) / innerWidth) * (x.length - 1)))));
+                onPick(Math.max(0, Math.min(x.length - 1, Math.round(((e.clientX - rect.left - marginLeft) / innerWidth) * (x.length - 1)))));
               }
             : undefined
         }
@@ -241,16 +285,17 @@ export function LineChart({
           <svg width={width} height={height} role="img" aria-labelledby={`${id}-title ${id}-desc`}>
             <title id={`${id}-title`}>{title}</title>
             <desc id={`${id}-desc`}>{description}</desc>
+            <Probe of={probe} />
             {ticks.map((tick) => (
               <g key={tick}>
-                <line x1={MARGIN.left} x2={MARGIN.left + innerWidth} y1={py(tick)} y2={py(tick)} className="vz-grid" />
-                <text x={MARGIN.left - 6} y={py(tick)} dy="0.32em" textAnchor="end" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
+                <line x1={marginLeft} x2={marginLeft + innerWidth} y1={py(tick)} y2={py(tick)} className="vz-grid" />
+                <text x={marginLeft - 6} y={py(tick)} dy="0.32em" textAnchor="end" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
                   {formatY(tick)}
                 </text>
                 {right && (
                   // The right scale at the same grid lines.
-                  <text x={MARGIN.left + innerWidth + 6} y={py(tick)} dy="0.32em" textAnchor="start" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
-                    {right.format((tick / (top || 1)) * rightTop)}
+                  <text x={marginLeft + innerWidth + 6} y={py(tick)} dy="0.32em" textAnchor="start" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
+                    {rightLabel(tick)}
                   </text>
                 )}
               </g>
@@ -263,7 +308,7 @@ export function LineChart({
             {marks?.map((mark, k) => (
               <g key={`mark-${mark.index}-${k}`} className="vz-mark">
                 <line x1={px(mark.index)} x2={px(mark.index)} y1={MARGIN.top} y2={MARGIN.top + innerHeight} />
-                <text x={px(mark.index)} y={MARGIN.top + 10 + k * 13} dx={px(mark.index) > MARGIN.left + innerWidth * 0.7 ? -4 : 4} textAnchor={px(mark.index) > MARGIN.left + innerWidth * 0.7 ? "end" : "start"} className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
+                <text x={px(mark.index)} y={MARGIN.top + 10 + k * 13} dx={px(mark.index) > marginLeft + innerWidth * 0.7 ? -4 : 4} textAnchor={px(mark.index) > marginLeft + innerWidth * 0.7 ? "end" : "start"} className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
                   {mark.label}
                 </text>
               </g>
@@ -343,16 +388,21 @@ export function BarChart({
   const sums = labels.map((_, i) => series.reduce((a, s) => a + (s.values[i] || 0), 0));
   const ticks = niceTicks(Math.max(...sums, limit?.value ?? 0, 0));
   const top = ticks[ticks.length - 1];
-  const inner = { w: Math.max(10, width - MARGIN.left - MARGIN.right), h: height - MARGIN.top - MARGIN.bottom };
+  const [probe, room] = useLabelRoom(width > 0, { left: ticks.map(formatY), right: [], across: labels });
+  const marginLeft = Math.max(MARGIN.left, room.left + 8);
+  const inner = { w: Math.max(10, width - marginLeft - MARGIN.right), h: height - MARGIN.top - MARGIN.bottom };
   const slot = inner.w / Math.max(1, labels.length);
   const barW = Math.max(3, Math.min(28, slot * 0.62));
   const py = (v: number) => MARGIN.top + (1 - v / (top || 1)) * inner.h;
-  const cx = (i: number) => MARGIN.left + slot * (i + 0.5);
-  const labelEvery = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(inner.w / 48))));
+  const cx = (i: number) => marginLeft + slot * (i + 0.5);
+  const labelEvery = Math.max(1, Math.ceil(labels.length / Math.max(2, Math.floor(inner.w / Math.max(48, room.across + 10)))));
+  const shown = new Set(shownLabels(labels, labelEvery));
+  // A label wider than its column stays inside the chart.
+  const labelX = (k: number) => Math.min(Math.max(cx(k), room.across / 2), Math.max(room.across / 2, width - room.across / 2));
   const pick = (e: PointerEvent) => {
     const rect = e.currentTarget.getBoundingClientRect();
     cursor.setAnnounce(false);
-    cursor.setIndex(Math.max(0, Math.min(labels.length - 1, Math.floor((e.clientX - rect.left - MARGIN.left) / slot))));
+    cursor.setIndex(Math.max(0, Math.min(labels.length - 1, Math.floor((e.clientX - rect.left - marginLeft) / slot))));
   };
   const i = cursor.index;
   const tipText = (k: number) =>
@@ -374,19 +424,20 @@ export function BarChart({
           <svg width={width} height={height} role="img" aria-labelledby={`${id}-title ${id}-desc`}>
             <title id={`${id}-title`}>{title}</title>
             <desc id={`${id}-desc`}>{description}</desc>
+            <Probe of={probe} />
             {ticks.map((tick) => (
               <g key={tick}>
-                <line x1={MARGIN.left} x2={MARGIN.left + inner.w} y1={py(tick)} y2={py(tick)} className="vz-grid" />
-                <text x={MARGIN.left - 6} y={py(tick)} dy="0.32em" textAnchor="end" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
+                <line x1={marginLeft} x2={marginLeft + inner.w} y1={py(tick)} y2={py(tick)} className="vz-grid" />
+                <text x={marginLeft - 6} y={py(tick)} dy="0.32em" textAnchor="end" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
                   {formatY(tick)}
                 </text>
               </g>
             ))}
-            {i !== null && <rect x={MARGIN.left + slot * i} y={MARGIN.top} width={slot} height={inner.h} className="vz-hover fill-hover opacity-[0.7]" />}
+            {i !== null && <rect x={marginLeft + slot * i} y={MARGIN.top} width={slot} height={inner.h} className="vz-hover fill-hover opacity-[0.7]" />}
             {limit && (
               <g>
-                <line x1={MARGIN.left} x2={MARGIN.left + inner.w} y1={py(limit.value)} y2={py(limit.value)} className="vz-limit" />
-                <text x={MARGIN.left + inner.w} y={py(limit.value) - 4} textAnchor="end" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums] vz-limit-label">
+                <line x1={marginLeft} x2={marginLeft + inner.w} y1={py(limit.value)} y2={py(limit.value)} className="vz-limit" />
+                <text x={marginLeft + inner.w} y={py(limit.value) - 4} textAnchor="end" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums] vz-limit-label">
                   {limit.label}
                 </text>
               </g>
@@ -400,11 +451,13 @@ export function BarChart({
                 <g key={k}>
                   {parts.map((p, n) => {
                     const y0 = py(base),
-                      y1 = py(base + p.v);
+                      yTop = py(base + p.v);
                     base += p.v;
                     const isTop = n === parts.length - 1;
                     // A 2 px gap between stacked parts (surface colour shows).
-                    const h = Math.max(1, y0 - y1 - (isTop ? 0 : 2));
+                    const h = Math.max(1, y0 - yTop - (isTop ? 0 : 2));
+                    // Taken off its top, so the lowest part stands on the axis.
+                    const y1 = y0 - h;
                     const r = isTop ? Math.min(4, barW / 2, h) : 0;
                     const xl = cx(k) - barW / 2;
                     const d = r
@@ -412,8 +465,8 @@ export function BarChart({
                       : `M${xl},${y1 + h}V${y1}H${xl + barW}V${y1 + h}Z`;
                     return <path key={p.s.key} d={d} fill={seriesColor(p.s.color, p.n, series.length)} />;
                   })}
-                  {k % labelEvery === 0 && (
-                    <text x={cx(k)} y={height - 6} textAnchor="middle" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
+                  {shown.has(k) && (
+                    <text x={labelX(k)} y={height - 6} textAnchor="middle" className="vz-axis text-[length:theme(--spacing-fixed-11)] [font-variant-numeric:tabular-nums]">
                       {label}
                     </text>
                   )}

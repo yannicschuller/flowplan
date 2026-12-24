@@ -2,25 +2,18 @@
 // modules/notebooks/ink-pictures.ts): read from the uploads folder, checked
 // against the page's own files. Cut out of notebook-library.ts verbatim so
 // the ink pictures need no library commands.
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { and, eq, isNull } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
-import { ensureLocal } from "@/modules/platform/storage";
+import { readUpload as readStored } from "@/modules/platform/storage";
 import { HttpError } from "@/modules/platform/http-error";
-
-const uploads = () => resolve(process.env.FLOWPLAN_DATA_DIR || "./data", "uploads");
 
 // The bytes of an uploaded file, fetched first when storage keeps them
 // elsewhere (its own 404 when the file is not there).
 export async function readUpload(fileId: string) {
-  await ensureLocal(fileId);
-  try {
-    return readFileSync(resolve(uploads(), fileId));
-  } catch {
-    throw new HttpError(404, "Datei fehlt.");
-  }
+  const data = await readStored(fileId);
+  if (!data) throw new HttpError(404, "Datei fehlt.");
+  return data;
 }
 
 // Attachments of a page outside the trash (what exports may embed; saves

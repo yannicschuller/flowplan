@@ -142,7 +142,7 @@ export default function DatabaseChecklist({
         data-row-id={row.id}
         {...(groupKey !== undefined ? { "data-row-group": groupKey } : {})}
       >
-        <label className="checklist-check inline-flex flex-none items-center justify-center size-fixed-48">
+        <label className="checklist-check m-0 inline-flex flex-none items-center justify-center size-fixed-48">
           <input
             type="checkbox"
             checked={ticked}
@@ -151,7 +151,7 @@ export default function DatabaseChecklist({
             onChange={(e) => tick(row, e.target.checked)}
           />
         </label>
-        <button type="button" className="checklist-title flex justify-center min-w-[0] min-h-fixed-48 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)] text-start" onClick={() => onOpen(row.id)}>
+        <button type="button" className="checklist-title flex items-start justify-center min-w-[0] min-h-fixed-48 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)] text-start" onClick={() => onOpen(row.id)}>
           <span className="checklist-title-text wrap-anywhere">{title}</span>
           {shown.length > 0 && (
             <span className="checklist-meta flex flex-wrap gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-10)] text-muted-foreground [font-size:var(--text-sm)]">

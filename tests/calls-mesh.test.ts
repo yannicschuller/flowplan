@@ -5,7 +5,7 @@
 // (tests/browser/calls.spec.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { meshTransport } from "../modules/calls/ui/mesh-transport";
+import { meshTransport, OFFER_RESEND_MS, OFFER_RETRY_MS } from "../modules/calls/ui/mesh-transport";
 import type { MeshSignal } from "../modules/calls/ui/transport";
 
 type Sent = MeshSignal;
@@ -79,6 +79,7 @@ class FakePC extends EventTarget implements RTCPeerConnection {
   remoteDescription: RTCSessionDescription | null = null;
   candidates: (RTCIceCandidateInit | null)[] = [];
   closed = false;
+  needed = false;
   onnegotiationneeded: RTCPeerConnection["onnegotiationneeded"] = null;
   ontrack: RTCPeerConnection["ontrack"] = null;
   onicecandidate = null;
@@ -105,7 +106,6 @@ class FakePC extends EventTarget implements RTCPeerConnection {
   getSenders = unsupported;
   getStats = unsupported;
   removeTrack = unsupported;
-  restartIce = unsupported;
   setConfiguration = unsupported;
   constructor(readonly config: RTCConfiguration) {
     super();
@@ -121,16 +121,36 @@ class FakePC extends EventTarget implements RTCPeerConnection {
     if (kind !== "audio" && kind !== "video") return unsupported();
     const t = new FakeTransceiver(kind, init.direction ?? "sendrecv", init.streams ?? []);
     this.transceivers.push(t);
-    queueMicrotask(() => this.onnegotiationneeded?.(new Event("negotiationneeded")));
+    // One event for everything added at once, as in browsers.
+    if (!this.needed) {
+      this.needed = true;
+      queueMicrotask(() => {
+        this.needed = false;
+        this.onnegotiationneeded?.(new Event("negotiationneeded"));
+      });
+    }
     return t;
   }
-  async setLocalDescription() {
+  restartIce() {
+    this.onnegotiationneeded?.(new Event("negotiationneeded"));
+  }
+  // As in browsers: the description's text grows with the candidates.
+  gather(candidate: string) {
+    if (this.localDescription) this.localDescription = { ...this.localDescription, sdp: `${this.localDescription.sdp} ${candidate}` };
+  }
+  async setLocalDescription(d?: RTCLocalSessionDescriptionInit) {
+    if (d?.type === "rollback") {
+      this.signalingState = "stable";
+      this.localDescription = null;
+      return;
+    }
     const type = this.signalingState === "have-remote-offer" ? "answer" : "offer";
     const sdp = `${type} ${this.transceivers.map((t) => t.direction).join(",")}`;
     this.localDescription = { type, sdp, toJSON: () => ({ type, sdp }) };
     this.signalingState = type === "offer" ? "have-local-offer" : "stable";
   }
   async setRemoteDescription(d: RTCSessionDescriptionInit) {
+    if (d.type === "answer" && this.signalingState !== "have-local-offer") throw new Error("InvalidStateError");
     this.remoteDescription = { type: d.type, sdp: d.sdp ?? "", toJSON: () => d };
     this.signalingState = d.type === "offer" ? "have-remote-offer" : "stable";
   }
@@ -235,4 +255,51 @@ test("peers that left are closed; leaving says bye to the others", async () => {
   m.t.close();
   assert.equal(pc.closed, true);
   assert.deepEqual(m.sent.filter((s) => s.kind === "bye"), [{ kind: "bye", to: "c" }]);
+});
+
+// Who joins is announced before their event stream stands: an offer sent
+// until then is lost. The impolite side ignores the newcomer's own offer, and
+// a listener makes none – without a retry both wait for each other for good.
+test("an offer that got lost is sent again, also once candidates were found; then made anew", async (ctx) => {
+  ctx.mock.timers.enable({ apis: ["setTimeout"] });
+  FakePC.all = [];
+  const a = mesh("a");
+  a.t.setPeers([{ id: "b", speaker: true }], true);
+  await flush();
+  const pc = FakePC.all[0];
+  const offers = () => a.sent.flatMap((s) => (s.kind === "offer" ? [s.sdp] : []));
+  assert.equal(offers().length, 1);
+  pc.gather("candidate:1");
+  // Their offer collides and is ignored: it does not end the wait.
+  a.t.receive("b", { kind: "offer", sdp: "offer y" });
+  await flush();
+  assert.equal(pc.remoteDescription, null);
+
+  ctx.mock.timers.tick(OFFER_RESEND_MS);
+  await flush();
+  assert.equal(offers().length, 2, "sent again");
+  assert.match(offers()[1], /candidate:1/);
+  assert.equal(pc.signalingState, "have-local-offer", "the same offer still waits");
+
+  // Never answered: taken back and made anew.
+  for (let t = OFFER_RESEND_MS; t < OFFER_RETRY_MS; t += OFFER_RESEND_MS) {
+    ctx.mock.timers.tick(OFFER_RESEND_MS);
+    await flush();
+  }
+  assert.ok(offers().length > 2);
+  assert.doesNotMatch(offers()[offers().length - 1], /candidate:1/, "a new offer");
+  assert.equal(pc.signalingState, "have-local-offer");
+
+  // Answered: nothing more is sent, and a second answer does no harm.
+  const warn = ctx.mock.method(console, "warn", () => {});
+  a.t.receive("b", { kind: "answer", sdp: "answer 1" });
+  a.t.receive("b", { kind: "answer", sdp: "answer 2" });
+  await flush();
+  assert.equal(FakePC.all[0].remoteDescription?.sdp, "answer 1");
+  assert.equal(warn.mock.callCount(), 0);
+  const count = offers().length;
+  ctx.mock.timers.tick(OFFER_RETRY_MS * 2);
+  await flush();
+  assert.equal(offers().length, count);
+  a.t.close();
 });

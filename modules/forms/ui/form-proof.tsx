@@ -63,7 +63,9 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 // `enabled`: the form is anonymous and public. proof() resolves to the
 // solution for the answer (null: the form needs none, or no challenge could
 // be had – the server then says why); done() after an answer was stored.
-export function useFormProof(token: string, enabled: boolean) {
+// `path`: where the challenge comes from (a form's by default; a booking
+// page's, #1655, has its own).
+export function useFormProof(token: string, enabled: boolean, path = formApiPath(token, "/challenge")) {
   const solved = useRef<Solved[]>([]);
   const pending = useRef<Promise<Solved | null> | null>(null);
   const needed = useRef(enabled);
@@ -72,7 +74,7 @@ export function useFormProof(token: string, enabled: boolean) {
     if (pending.current) return pending.current;
     const run = (async () => {
       try {
-        const response = await fetch(formApiPath(token, "/challenge"), { cache: "no-store" });
+        const response = await fetch(path, { cache: "no-store" });
         if (!response.ok) return null;
         const issued: Issued = await response.json();
         if (!issued.challenge) {
@@ -99,7 +101,7 @@ export function useFormProof(token: string, enabled: boolean) {
     });
     pending.current = run;
     return run;
-  }, [token]);
+  }, [path]);
 
   useSubscription(() => {
     needed.current = enabled;

@@ -72,6 +72,8 @@ export async function isModerator(user: Identity, m: MeetingRow) {
   if (m.organizer_id === user.id) return true;
   const role = await fullMember(user, m.workspace_id);
   if (!role) return false;
+  // Several members of a team have a booked appointment together (#1656).
+  if (await one("SELECT 1 FROM appt_booking_hosts h JOIN appt_bookings b ON b.id=h.booking_id WHERE b.meeting_id=? AND h.user_id=?", m.id, user.id)) return true;
   if (m.space_id) {
     const space = await one<Space>("SELECT * FROM spaces WHERE id=?", m.space_id);
     const r = space ? await spaceRole(user, space) : null;

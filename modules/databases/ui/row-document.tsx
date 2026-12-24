@@ -35,6 +35,7 @@ const offlineDocument = (rowId: string): RowDocumentData => ({ html: "", state: 
 export default function RowDocument({
   pageId,
   rowId,
+  place,
   userId,
   pages,
   members,
@@ -58,6 +59,8 @@ export default function RowDocument({
   creating?: boolean;
   pageId: string;
   rowId: string;
+  // The database's page.
+  place: Pick<Page, "id" | "workspace_id" | "space_id">;
   userId: string;
   pages: Page[];
   members: MemberProfile[];
@@ -285,6 +288,7 @@ export default function RowDocument({
           key={`${rowId}-${data.generation}`}
           pageId={pageId}
           rowId={rowId}
+          place={place}
           userId={userId}
           pages={pages}
           members={members}

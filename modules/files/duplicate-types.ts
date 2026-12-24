@@ -19,13 +19,13 @@ export type DuplicateGroup = {
   blockers?: MergeBlocker[];
   // Exact groups only: the files with annotations (ids), and the file that
   // stays by default – the annotated one, else the oldest. With exactly one
-  // annotated file only it may stay.
+  // annotated file only it may stay; the same for a file of a folder.
   annotated?: string[];
   keepId?: string;
   // Two or more files with annotations: never merged. The pages showing
   // them (their own pages and those using them) that this person may read,
   // the others only counted.
-  blocked?: "annotations";
+  blocked?: "annotations" | "folders";
   annotationPages?: { pageId: string; title: string }[];
   annotationPagesHidden?: number;
 };

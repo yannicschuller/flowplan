@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Terminbuchung im Team: eine Buchungsseite für mehrere Mitglieder, reihum bei einem freien Mitglied oder gemeinsam mit allen, mit Vorrang, gleichmäßiger Verteilung und Übergabe an andere, ohne zweite Einladung",
+  "en": "Team appointments: one booking page for several members, in turn with one who is free or with all of them together, with priorities, an even spread and handing appointments over without a second invitation",
+  "fr": "Rendez-vous en équipe : une page de réservation pour plusieurs membres, à tour de rôle avec un membre disponible ou avec tous ensemble, avec priorités, répartition équitable et transmission sans seconde invitation",
+  "zh": "团队预约：多名成员共用一个预约页面，可轮流由有空的成员接待，也可由所有成员共同参加，支持优先级、平均分配以及转交预约，无需再次发送邀请",
+  "issues": [1656]
+}

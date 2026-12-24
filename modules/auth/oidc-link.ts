@@ -12,7 +12,10 @@
 //    yet – the sign-in waits up to ten minutes (oidc_pending_links, a cookie
 //    holds its token) for the person to confirm that account with its
 //    password (plus code if the app is on) or its passkey.
-// 4. Otherwise a new SSO account – unless OIDC_NEW_ACCOUNTS=false.
+// 4. An unknown identity whose address the provider did not verify, while an
+//    account with its own sign-in uses it: refused (as for LDAP), the
+//    person connects SSO in that account's settings (#1638).
+// 5. Otherwise a new SSO account – unless OIDC_NEW_ACCOUNTS=false.
 import { randomBytes } from "node:crypto";
 import { and, eq, lt, or, sql } from "drizzle-orm";
 import { audit, id, one, transaction } from "@/modules/platform/db";
@@ -26,7 +29,7 @@ import { hash, identityFromToken } from "./auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { securityEvent } from "./security-events";
 import { claimProvisionedAccount } from "./scim";
-import { attachIdentity, identityOwner, linkCandidate, ssoNewAccounts, subjectKey, touchIdentity } from "./identities";
+import { addressInUse, attachIdentity, identityOwner, linkCandidate, ssoNewAccounts, subjectKey, touchIdentity } from "./identities";
 import { z } from "zod";
 import { isLocalAccount, passkeyLogin, passwordLogin } from "./local-auth";
 import { ldapPasswordLogin } from "./ldap-auth";
@@ -84,6 +87,14 @@ export async function resolveOidcSignIn(p: OidcProfile, locale: Locale): Promise
   if (known) return { kind: "account", userId: known, created: false };
   const candidate = p.emailVerified === true ? (await linkCandidate(p.email)) : null;
   if (candidate) return { kind: "link", candidateId: candidate };
+  if (p.emailVerified !== true && (await addressInUse(p.email)))
+    throw new HttpError(
+      409,
+      translate(locale)(
+        "Für diese E-Mail-Adresse gibt es schon ein Konto. Melde dich dort wie gewohnt an und verbinde SSO unter Einstellungen → Konto & Sicherheit.",
+        "There is already an account for this e-mail address. Sign in to it as usual and connect SSO under Settings → Account & security.",
+      ),
+    );
   return { kind: "account", userId: await createSsoAccount(p, locale), created: true };
 }
 

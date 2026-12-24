@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { useSyncExternalStore } from "react";
+import { ownSettingSaved } from "@/modules/ui/own-setting-saves";
 import { DEFAULT_SETTINGS_LEVEL, settingsLevelOf, type SettingsLevel, type SettingsLevelBoot } from "@/modules/settings-kit/settings-level";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 
@@ -47,5 +48,6 @@ export async function setOwnSettingsLevel(mutate: (body: z.core.$loose["in"]) =>
     throw e;
   } finally {
     pending--;
+    ownSettingSaved();
   }
 }

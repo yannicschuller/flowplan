@@ -259,10 +259,10 @@ export async function PublicChecklist({
   const untitled = t("Ohne Titel", "Untitled");
   const item = (row: Row, ticked: boolean) => (
     <li key={row.id} className={`checklist-item flex items-center gap-fixed-2 min-h-fixed-48 [border-bottom:theme(--spacing-fixed-1)_solid_color-mix(in_srgb,_var(--border)_60%,_transparent)]${ticked ? " checklist-item-done" : ""}`}>
-      <span className="checklist-check inline-flex flex-none items-center justify-center w-fixed-48 h-fixed-48">
+      <span className="checklist-check m-0 inline-flex flex-none items-center justify-center w-fixed-48 h-fixed-48">
         <input type="checkbox" checked={ticked} disabled readOnly aria-label={ticked ? t("Erledigt", "Completed") : t("Offen", "Open||task status")} />
       </span>
-      <a className="checklist-title flex justify-center min-w-[0] min-h-fixed-48 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)] text-start" href={recordLink(row)}>
+      <a className="checklist-title flex items-start justify-center min-w-[0] min-h-fixed-48 p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-6)] text-start" href={recordLink(row)}>
         <span className="checklist-title-text wrap-anywhere">{title(row, fields, untitled)}</span>
         {meta.some((f) => cellText(row.cells[f.id])) && (
           <span className="checklist-meta flex flex-wrap gap-[theme(--spacing-fixed-2)_theme(--spacing-fixed-10)] text-muted-foreground [font-size:var(--text-sm)]">

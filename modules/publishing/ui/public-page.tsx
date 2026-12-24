@@ -73,6 +73,8 @@ import {
 import { mapAsync } from "@/modules/shared/each-async";
 import { recordScope } from "@/modules/publishing/record-share";
 import { renderPublicRecord } from "./public-record";
+import { PublicFolder } from "@/modules/folders/ui/public-folder";
+import { publicFolder, publicFolderState } from "@/modules/folders/folder-share";
 import { publicPageClass } from "@/modules/publishing/public-page-class";
 import { recordCrumb, recordHref, viewHref, viewScrollKey, viewStateOf, type ViewState } from "@/modules/publishing/public-nav";
 import { PublicThemeToggle } from "./public-theme-toggle";
@@ -216,6 +218,10 @@ async function renderPublishedPage({
     );
   // Links between the published pages show their icons (#96).
   const linkPages = await publishedLinkPages(token, pages);
+  const linkIcon = (pageId: string) => {
+    const target = linkPages.find((l) => l.id === pageId);
+    return shownPageIcon(target?.icon, target?.kind);
+  };
   const d = page.kind === "database" ? (await database(page.id)) : null;
   const publicIds = publicFieldIds(d?.fields ?? []);
   const visible = d?.fields.filter((field) => publicIds.has(field.id));
@@ -369,7 +375,7 @@ async function renderPublishedPage({
   const site: PublicSite | null = publication && "site" in context ? (context.site ?? null) : null;
   const siteTitle = site?.space?.name || root.title;
   const nodes = showsSidebar(site, pages.length)
-    ? siteNodes(pages, root.id).map((n) => ({ ...n, href: href(n.id), icon: linkPages.find((l) => l.id === n.id)?.icon || "file" }))
+    ? siteNodes(pages, root.id).map((n) => ({ ...n, href: href(n.id), icon: linkIcon(n.id) }))
     : null;
   const above = nodes ? siteAncestors(nodes, page.id) : [];
   // Edit links of whiteboards and notebooks: the app's editor through the
@@ -552,7 +558,16 @@ async function renderPublishedPage({
           ))}
         </nav>
       )}
-      {page.kind === "notebook" ? (
+      {page.kind === "folder" ? (
+        await PublicFolder({
+          ...(await publicFolder(token, page, publicFolderState(query))),
+          state: publicFolderState(query),
+          path: href(page.id),
+          empty: !pages.some((p) => p.parent_id === page.id),
+          folders: pages.some((p) => p.parent_id === page.id && p.kind === "folder"),
+          zip: `/api/share/${token}/folders/${page.id}/zip`,
+        })
+      ) : page.kind === "notebook" ? (
         canvas(<PublicNotebook label={page.title} sheets={await publicNotebookSheets(page, token)} />)
       ) : page.kind === "whiteboard" ? (
         canvas(<WhiteboardStatic
@@ -754,7 +769,7 @@ async function renderPublishedPage({
           <h2>{t("Unterseiten", "Sub-pages")}</h2>
           {children.map((p) => (
             <a key={p.id} href={href(p.id)}>
-              <PageIcon name={linkPages.find((l) => l.id === p.id)?.icon || "file"} /> {p.title}
+              <PageIcon name={linkIcon(p.id)} /> {p.title}
               <span>→</span>
             </a>
           ))}

@@ -18,6 +18,16 @@ Offline arbeitest du mit dem weiter, was das Gerät hat – im Browser mit einge
 - **Der heutige Journal-Eintrag:** **Heute** in der Seitenleiste, das **+** neben einem Journal, **Heute** auf der Journalseite und die Tagesauswahl öffnen den Tag – seine gespeicherte Seite, wenn die Offline-Kopie sie hat, sonst einen Eintrag auf diesem Gerät. Oben steht dann „Offline-Entwurf – wird erstellt, sobald die Verbindung zurück ist“. Was du dort schreibst, bleibt auf dem Gerät, auch wenn du die App schließt. Sobald die Verbindung zurück ist, legt Flowplan den Tag wie gewohnt an – mit Vorlage und übernommenen Aufgaben – und fügt deinen Text darin ein; die Seite des Tages öffnet sich an seiner Stelle. Siehe auch [Journal](/journal).
 - {since=0.10.0} **Lernkarten:** Stapel, in denen du in den letzten 14 Tagen gelernt hast, lernst du offline weiter; die Wertungen warten auf dem Gerät („2 Wertungen warten auf Verbindung“) und gehen mit der Verbindung an den Server ([Offline lernen](/flashcards-app#offline-lernen)).
 
+## Nicht gesendete Änderungen {since=0.16.1}
+
+Was du ohne Verbindung in Dokumente, Einträge, Whiteboards, Workflows, Notizbücher und Zeichenblöcke schreibst, bleibt auf dem Gerät und wird gesendet, sobald die Instanz wieder antwortet – auch wenn die Seite geschlossen ist und auch nach dem Neuladen oder einem Neustart der App. Flowplan muss dafür nur geöffnet sein.
+
+Bis dahin steht oben die Wolke **Nicht gesendet** mit der Zahl der Seiten. Ein Klick zeigt, welche es sind und worauf sie warten; **Jetzt senden** versucht es sofort.
+
+- **Gesperrte Seite:** Die Änderungen warten, bis du die Seite entsperrst.
+- **Seite gelöscht, nur noch lesbar oder durch eine andere Version ersetzt (Whiteboard, Workflow):** Die Änderungen bleiben mit dem Grund in der Liste. **Text kopieren** rettet den Text eines Dokuments, **Verwerfen** löscht die Änderungen vom Gerät. Kommt die Seite aus dem Papierkorb zurück, werden sie doch noch gesendet.
+- **Abgemeldet oder mit einem anderen Konto angemeldet:** Die Änderungen warten auf dem Gerät, bis du dich dort wieder mit deinem Konto anmeldest.
+
 ## Offline neu anlegen {since=0.11.0}
 
 **Neue Seite** öffnet sich auch ohne Verbindung. Ein **Dokument**, eine **Datenbank**, ein **Whiteboard** oder ein **Notizbuch** entsteht dann auf diesem Gerät:

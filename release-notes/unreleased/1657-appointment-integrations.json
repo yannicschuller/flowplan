@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Buchungsseiten auf der eigenen Website einbetten, nur auf erlaubten Adressen und ohne Skript oder Cookies; Workflows und Webhooks bei gebuchten, verschobenen und abgesagten Terminen, Besucher auf Wunsch als Kontakt ohne Doppelte, Buchungen lesen und absagen über API und MCP",
+  "en": "Embed booking pages on your own website, on allowed addresses only and without scripts or cookies; workflows and webhooks for booked, moved and cancelled appointments, visitors as contacts without duplicates if you like, reading and cancelling bookings through the API and MCP",
+  "fr": "Pages de réservation à intégrer à son site web, sur les adresses autorisées et sans script ni cookies ; workflows et webhooks pour les rendez-vous réservés, déplacés et annulés, visiteurs ajoutés aux contacts sans doublons, réservations à lire et annuler via l’API et MCP",
+  "zh": "可将预约页面嵌入自己的网站，仅限允许的地址，不含脚本和 Cookie；预约、改期和取消时可触发工作流和 Webhook，可选择将访客添加为联系人且不会重复，并可通过 API 和 MCP 读取和取消预约",
+  "issues": [1657]
+}

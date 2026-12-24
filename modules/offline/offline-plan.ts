@@ -124,6 +124,23 @@ export function planFiles({ keys, referenced, includeRecords, cards = [], kept =
   return { add, drop };
 }
 
+// Files with a new version (GET /api/offline/changes `files`, #1659): the
+// stored ones are fetched again; what was made from the old content (a cut
+// picture, a preview) goes.
+export type ReplacedPlanInput = { keys: string[]; replaced: string[] };
+export function planReplaced({ keys, replaced }: ReplacedPlanInput) {
+  const changed = new Set(replaced.map((id) => id.toLowerCase()));
+  const refresh: string[] = [];
+  const drop: string[] = [];
+  for (const key of keys) {
+    const file = FILE_KEY.exec(key)?.[1]?.toLowerCase();
+    if (!file || !changed.has(file)) continue;
+    if (key.toLowerCase() === `/api/files/${file}`) refresh.push(key);
+    else drop.push(key);
+  }
+  return { refresh, drop };
+}
+
 // Flashcards (docs/specs/flashcards.md §10.4): the decks the person studied
 // in the last 14 days (GET /api/offline/changes `study`) are stored whole
 // for studying offline – fetched again on every refresh (the learning

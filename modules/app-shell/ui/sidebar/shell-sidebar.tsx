@@ -14,7 +14,7 @@ import type { ShellModel } from "../shell-model";
 import { preloadSidebarTab } from "../sidebar-tab-preload";
 import { InstallHint } from "@/modules/mobile/ui/install-hint";
 import { OfflineCopyWarning } from "@/modules/offline/ui/offline-refresh";
-import { elementOf } from "@/modules/ui/dom-target";
+import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import type { SidebarTab } from "@/modules/chat/sidebar-tabs";
 
 // The panel a tab of this kind loads (sidebar-tab-preload.ts): Meetings
@@ -28,20 +28,21 @@ function installHintNotSaved() {
 }
 export function ShellSidebar({ shell }: { shell: ShellModel }) {
   "use no memo";
-  const { addPageFlow, addressNav, commands, core, dialogs, env, frames, navigation, offlineSetup, paletteHandle, prefs, sidePanels, sidebarModel, sidebarTabState, treeHandle, treeUi, view } = shell;
+  const { addPageFlow, addressNav, commands, core, dialogs, env, frames, navigation, offlineSetup, paletteHandle, prefs, sidePanels, sidebarModel, sidebarTabState, treeDrag, treeHandle, treeUi, view } = shell;
   const { newPageFromNavigation } = addPageFlow;
   const { reorderWorkspaces, switchWorkspace } = addressNav;
   const { canAsk } = commands;
   const { act, boot, mutate, signedOut } = core;
   const { inboxPanel, setNewWorkspace } = dialogs;
   const { hydrated, phone, t, touchPhone } = env;
-  const { chooseCollapsed, keyHints, mac, mobile, overlayWidth, setMobile, setOverlayWidth, setSidebarWidth, sidebarWidth } = frames;
+  const { chooseCollapsed, keyHints, mac, mobile, overlayWidth, setMobile, setOverlayWidth, setSidebarWidth, sidebarWidth, treeDragSource } = frames;
   const { go } = navigation;
   const { openSearch } = paletteHandle;
   const { profileSwitcher } = prefs;
   const { openAsk } = sidePanels;
   const { accountRows, unreadNotifications, setTrashOpen, trashOpen, chipNav, customizeSidebarTools, extraTools, gettingStarted, hideSidebarTool, mainNavShown, settingsTools, sidebarMore, signOut } = sidebarModel;
   const { addTab, tabRowShown, chooseSidebarTab, chooseStacked, drawerFilter, meetingsShown, moveTab, removeTab, resetTab, setTabNamesHidden, tabNamesHidden, renameTab, renamingTab, setDrawerFilter, setRenamingTab, setTabIcon, sidebarTab, sidebarTabsOn, tabItems, tabPresets, tabsVisited, visibleTabs } = sidebarTabState;
+  const { markTreeRow, moveToSpace, spaceTarget } = treeDrag;
   const { endTreeHandleWithSidebar } = treeHandle;
   const { treeRoot } = treeUi;
   const { canCreate } = view;
@@ -156,6 +157,27 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
         <div
           className="sidebar-scroll"
           ref={treeRoot}
+          // A page dragged onto a space or sub-space (#1534); rows of pages
+          // take it themselves (treeRowActions) and end the drop there.
+          onDragOver={(e) => {
+            if (!canCreate || !e.dataTransfer.types.includes("application/x-flowplan-page")) return;
+            const space = spaceTarget(elementOf(e.target), treeDragSource.current);
+            markTreeRow(space?.row ?? null, "inside");
+            if (!space) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+          }}
+          onDragLeave={(e) => {
+            if (treeDragSource.current && !e.currentTarget.contains(nodeOf(e.relatedTarget))) markTreeRow(null);
+          }}
+          onDrop={(e) => {
+            const source = e.dataTransfer.getData("application/x-flowplan-page");
+            const space = source ? spaceTarget(elementOf(e.target), source) : null;
+            markTreeRow(null);
+            if (!space) return;
+            e.preventDefault();
+            moveToSpace(source, space.id);
+          }}
         >
           <SidebarTabPanels shell={shell} />
           {/* The sidebar's edit mode (sidebar-customize.ts), at the list's end. */}

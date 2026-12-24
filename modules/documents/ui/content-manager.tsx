@@ -21,6 +21,7 @@ import { localeTag } from "@/modules/i18n/i18n";
 import { dayLabel } from "@/modules/documents/page-verification";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 
 type Filter = "stale" | "unowned" | "overdue" | "archived";
 type Item = {
@@ -312,7 +313,7 @@ export default function ContentManager({
                 )}
                 <div className="content-manager-main display-grid flex-[1_1_auto] justify-items-start gap-fixed-2 min-w-[0]">
                   <button type="button" className="content-manager-title inline-flex items-center justify-start [justify-self:start] gap-fixed-8 min-w-[0] max-w-full p-[0] text-left" onClick={() => onOpen(item.id)}>
-                    <PageIcon name={item.icon} size={16} />
+                    <PageIcon name={shownPageIcon(item.icon, item.kind)} size={16} />
                     <span>{item.title || t("Ohne Titel", "Untitled")}</span>
                   </button>
                   <span className="content-manager-meta wrap-anywhere text-left muted">{meta(item)}</span>

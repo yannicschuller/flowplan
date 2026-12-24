@@ -106,11 +106,20 @@ test("Board: a card dragged or moved with “Verschieben nach …” gets the co
   await expect(card("Überfällig").locator(".my-task-card-source")).toContainText(`Fassade ${stamp}`);
   const today = await localToday(page);
   if (info.project.name === "desktop") {
+    // The picture at the pointer is the card alone, not what lies below it on
+    // a scrolled page: its own stacking context while the browser takes it.
+    await page.evaluate(() => {
+      window.addEventListener("dragstart", (e) => {
+        if (e.target instanceof HTMLElement) document.documentElement.dataset.dragIsolation = getComputedStyle(e.target).isolation;
+      });
+    });
     // Dragged to "Heute": due today.
     await card("Überfällig").dragTo(column("Heute"));
     await expect(card("Heute")).toBeVisible();
     // Not left faded as if still dragged (#822).
     await expect(card("Heute")).not.toHaveClass(/dragging/);
+    await expect(page.locator("html")).toHaveAttribute("data-drag-isolation", "isolate");
+    await expect(card("Heute")).toHaveCSS("isolation", "auto");
     await expect.poll(dueOnServer).toBe(today);
   } else {
     // Phones: the menu only.

@@ -52,6 +52,8 @@ import type { z } from "zod";
 
 const DocumentEditor = dynamic(() => loadView(() => import("@/modules/screens/ui/editor")), { ssr: false, loading: () => <PageBodyLoading variant="document" /> });
 const DatabaseView = dynamic(() => loadView(() => import("@/modules/screens/ui/database-view")), { ssr: false, loading: () => <PageBodyLoading variant="database" /> });
+const FolderView = dynamic(() => loadView(() => import("@/modules/folders/ui/folder-view")), { ssr: false });
+const MediaTargetDialog = dynamic(() => loadView(() => import("./media-target-dialog").then((m) => ({ default: m.MediaTargetDialog }))), { ssr: false });
 const DashboardView = dynamic(() => loadView(() => import("@/modules/home/ui/dashboard-view")), { ssr: false });
 const NotebookView = dynamic(() => loadView(() => import("@/modules/notebooks/ui/notebook-view")), { ssr: false, loading: () => <PageBodyLoading variant="canvas" /> });
 const CoverPicker = dynamic(() => loadView(() => import("@/modules/documents/ui/cover-picker").then((m) => ({ default: m.CoverPicker }))), { ssr: false });
@@ -67,6 +69,7 @@ type PaneData = DatabaseData & {
   generation: string;
   whiteboard?: { state: string; generation: string };
   dashboard?: import("@/modules/home/ui/dashboard-view").DashboardPayload;
+  folder?: { revision: string };
   notebook?: import("@/modules/notebooks/notebook").NotebookPayload;
   locked?: { journalId: string; canReset?: boolean; passkey?: boolean; appUnlock?: import("@/modules/auth/ui/app-unlock").AppUnlockInfo; protected?: import("@/modules/page-locks/ui/protected-lock").ProtectedLockInfo };
   journal?: unknown;
@@ -401,13 +404,15 @@ export function SplitPane({
         onLinked={() => { reload().then(() => pane.current.changed(), backgroundReloadFailed); }}
         onError={reportPaneError}
       />
-      <SubPages
-        page={data.page}
-        pages={pages}
-        recordParents={recordParents}
-        onOpen={(id) => onOpenPage(id)}
-        onAdd={editable ? () => onAddSubPage(data.page.id, data.page.space_id) : undefined}
-      />
+      {data.page.kind !== "folder" && (
+        <SubPages
+          page={data.page}
+          pages={pages}
+          recordParents={recordParents}
+          onOpen={(id) => onOpenPage(id)}
+          onAdd={editable ? () => onAddSubPage(data.page.id, data.page.space_id) : undefined}
+        />
+      )}
     </>
   );
   let body: React.ReactNode;
@@ -484,6 +489,19 @@ export function SplitPane({
         onError={reportPaneError}
       />
     );
+  else if (data.page.kind === "folder" && data.folder)
+    body = (
+      <FolderView
+        key={data.page.id}
+        page={data.page}
+        editable={editable}
+        revision={data.folder.revision}
+        spaces={spaces}
+        pages={pages}
+        onOpenPage={onOpenPage}
+        renderTarget={(props) => <MediaTargetDialog {...props} spaces={spaces} pages={pages} />}
+      />
+    );
   else if (data.page.kind === "notebook" && data.notebook)
     body = <NotebookView key={data.page.id} pageId={data.page.id} userId={userId} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={reportPaneError} />;
   // An end-to-end encrypted document is decrypted only in the main view
@@ -494,6 +512,7 @@ export function SplitPane({
         key={`${data.page.id}-${data.generation}`}
         generation={data.generation}
         pageId={data.page.id}
+        place={data.page}
         userId={userId}
         pages={pages}
         captionNumbers={!!data.page.caption_numbers}

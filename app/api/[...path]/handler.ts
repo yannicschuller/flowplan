@@ -1,5 +1,6 @@
 import { readPair } from "@/modules/platform/read-pair";
 import { storedObject } from "@/modules/shared/stored-object";
+import { ACCOUNT_CHANGED, otherAccount } from "@/modules/shared/account-header";
 import { after, cookies } from "@/modules/platform/http-context";
 import { currentRequestId, serverError } from "@/modules/platform/request-context";
 // The hooks the notification channels ask the features through (modules/notifications/notification-hooks.ts).
@@ -75,7 +76,7 @@ import {
 import { sendTestPush } from "@/modules/notifications/push-test";
 import { listPageTemplates } from "@/modules/templates/page-templates";
 import { fileResponse } from "@/modules/files/file-response";
-import { readableFile } from "@/modules/files/file-access";
+import { requestedFile } from "@/modules/file-versions/file-versions";
 import { MAX_PLACEHOLDER_IDS, placeholderForUpload, placeholdersFor } from "@/modules/files/image-placeholders";
 import { publicFile } from "@/modules/publishing/publication";
 import { withShareRequest } from "@/modules/publishing/share-access";
@@ -329,6 +330,11 @@ async function handleGET(
     // Keep public asset authorization identical when the catch-all handles the URL.
     if (path.length === 4 && path[0] === "share" && path[2] === "files")
       return await fileResponse(req, await withShareRequest(req, async () => await publicFile(path[1], path[3])));
+    // A shared folder's files as one ZIP (#1660, modules/folders/folder-zip.ts).
+    if (path.length === 5 && path[0] === "share" && path[2] === "folders" && path[4] === "zip") {
+      const { publicFolderZip } = await import("@/modules/folders/folder-zip");
+      return await withShareRequest(req, async () => await publicFolderZip(req, path[1], z.uuid().parse(path[3])));
+    }
     // Calendar subscriptions: the secret link is the authorization.
     if (path.length === 2 && path[0] === "calendar" && path[1].endsWith(".ics"))
       return new Response(await calendarFeed(path[1].slice(0, -4)), {
@@ -876,6 +882,18 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const database = await requirePage(user, z.uuid().parse(path[1]));
       if (database.kind !== "database") throw new HttpError(400, "Einträge gibt es nur in Datenbanken.");
       return Response.json(await fileFieldOptions(user, database), { headers: { "Cache-Control": "no-store" } });
+    }
+    // A folder's files and pages, sorted, filtered and a window at a time
+    // (#1658, modules/folders/folders.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "folder") {
+      const { listFolder } = await import("@/modules/folders/folders");
+      return Response.json(await listFolder(user, z.uuid().parse(path[1]), Object.fromEntries([...url.searchParams].filter(([, value]) => value))), { headers: { "Cache-Control": "no-store" } });
+    }
+    // A folder with its subfolders, or a selection of it, as one ZIP
+    // (#1660, modules/folders/folder-zip.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "zip") {
+      const { folderZip } = await import("@/modules/folders/folder-zip");
+      return await folderZip(req, user, z.uuid().parse(path[1]));
     }
     // The tasks of a document and the databases they can move to (#420).
     if (path.length === 3 && path[0] === "pages" && path[2] === "tasks-to-database")
@@ -1929,7 +1947,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       });
     }
     if (path[0] === "files" && path[1]) {
-      const file = await readableFile(user, path[1]);
+      // ?fileVersion=<id>: an earlier version (#1659), for those who may change the file.
+      const file = await requestedFile(req, user, path[1]);
       const response = await fileResponse(req, file);
       // Files of protected pages (#950) stay out of the offline copy.
       return file.page_id && (await noOfflineCopy(file.page_id)) ? withNoCopy(response) : response;
@@ -1953,6 +1972,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
           // Scheduled meetings this person organises, is invited to or
           // moderates (#953), as the meeting screen shows them.
           meetings: await (await import("@/modules/calls/meetings")).exportMeetings(user, wid),
+          // Their booking page with its types and bookings (#1655).
+          appointments: await (await import("@/modules/appointments/manage")).exportAppointments(user, wid),
           pages: await mapAsync(pages, async (p) => ({
             ...p,
             data:
@@ -2032,6 +2053,9 @@ async function handlePOST(
       return await deadmanHere(String(form.get("token") || ""));
     }
     const user = await requireUser();
+    // Kept on a device by another account (modules/shared/account-header.ts, #1561).
+    if (otherAccount(req.headers, user.id))
+      return Response.json({ error: "Du bist inzwischen mit einem anderen Konto angemeldet.", code: ACCOUNT_CHANGED }, { status: 409, headers: { "Cache-Control": "no-store" } });
     // Protected pages (#950): nothing below /api/pages/{id}/… while locked.
     if (path[0] === "pages" && path.length >= 3) await requireOpenProtected(user, path[1]);
     // Every POST here changes something; read tokens only read (the

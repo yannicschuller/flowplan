@@ -104,4 +104,9 @@ export const publicProps = {
   }),
   LegalFooter: z.object({ links: z.object({ imprint: text.optional(), privacy: text.optional() }), locale: z.custom<Locale>((value) => text.safeParse(value).success && Object.hasOwn(LANGUAGES, String(value))), report: text.optional(), userContent: flag.optional() }),
   EmbedPolicy: z.object({ google: flag }),
+  FileThumb: z.object({
+    file: z.object({ name: text, url: text, kind: z.enum(["image", "video", "audio", "pdf", "model", "other"]) }),
+    size: number.optional(), compact: flag.optional(),
+  }),
+  Icon: z.object({ size: number.optional(), "aria-hidden": z.enum(["true"]).optional() }),
 }

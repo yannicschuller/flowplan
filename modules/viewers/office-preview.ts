@@ -14,6 +14,7 @@
 // slides or the document shows, read up to OFFICE_IMAGE_BYTES, with the
 // type sniffed from its bytes (PNG, JPEG, GIF, WebP – no SVG, no EMF/WMF)
 // and served as that type with nosniff and a sandbox.
+import { createHash } from "node:crypto";
 import { posix } from "node:path";
 import { HttpError } from "@/modules/platform/http-error";
 import { sniffImage } from "@/modules/auth/avatars";
@@ -718,7 +719,7 @@ export function shownImages(preview: OfficePreview) {
 // bytes already in memory (a Nextcloud file loaded for the viewer, #1274,
 // modules/nextcloud/nextcloud.ts), never a stored upload.
 type GivenBytes = { bytes: Buffer; version: string };
-async function fileBytes(file: { id: string; name: string }, given?: GivenBytes) {
+async function fileBytes(file: { id: string; name: string; content_key?: string | null }, given?: GivenBytes) {
   if (given) {
     const limit = officePreviewLimit();
     if (given.bytes.length > limit) {
@@ -727,7 +728,10 @@ async function fileBytes(file: { id: string; name: string }, given?: GivenBytes)
     }
     return given;
   }
-  return await readStored(file.id, officePreviewLimit(), async (handle, stat) => ({ bytes: await handle.readFile(), version: `${stat.size}:${stat.mtimeMs}` }));
+  return await readStored(file, officePreviewLimit(), async (handle, stat) => ({
+    bytes: await handle.readFile(),
+    version: `${file.content_key ?? ""}:${stat.size}:${stat.mtimeMs}`,
+  }));
 }
 
 // The pictures each recently read file shows, so that the pictures of one
@@ -747,7 +751,7 @@ async function imagesOf(file: { id: string; name: string }, bytes: Buffer, versi
   return images;
 }
 
-export async function officePreviewResponse(_req: Request, file: { id: string; name: string; mime: string }, given?: GivenBytes) {
+export async function officePreviewResponse(_req: Request, file: { id: string; name: string; mime: string; content_key?: string | null }, given?: GivenBytes) {
   previewedKind(file.name);
   const { bytes, version } = await fileBytes(file, given);
   const preview = await readOffice(bytes, file.name);
@@ -756,7 +760,7 @@ export async function officePreviewResponse(_req: Request, file: { id: string; n
 }
 
 // GET …/office/image?name=<part>: one picture the preview shows.
-export async function officeImageResponse(req: Request, file: { id: string; name: string; mime: string }, given?: GivenBytes) {
+export async function officeImageResponse(req: Request, file: { id: string; name: string; mime: string; content_key?: string | null }, given?: GivenBytes) {
   previewedKind(file.name);
   const name = new URL(req.url).searchParams.get("name") || "";
   const missing = () => new HttpError(404, ct("Bild nicht gefunden.", "Picture not found."));
@@ -766,8 +770,12 @@ export async function officeImageResponse(req: Request, file: { id: string; name
   const parts = await zipParts(bytes, (entry) => (entry === name ? { max: OFFICE_IMAGE_BYTES } : null), { left: OFFICE_IMAGE_BYTES }, errors);
   const data = parts.get(name)?.data;
   if (!data) throw missing();
+  // Asked again every time, as the file itself (#1659): a new version may
+  // have another picture under the same address.
+  const tag = `"o-${createHash("sha256").update([file.id, version, name].join("\n")).digest("base64url").slice(0, 27)}"`;
   const type = sniffImage(data);
   if (!type) throw new HttpError(415, ct("Dieses Bild kann die Vorschau nicht zeigen.", "The preview cannot show this picture."));
+  if (req.headers.get("if-none-match") === tag) return new Response(null, { status: 304, headers: { "Cache-Control": "private, no-cache", ETag: tag } });
   return new Response(new Uint8Array(data), {
     headers: {
       "Content-Type": type,
@@ -775,7 +783,8 @@ export async function officeImageResponse(req: Request, file: { id: string; name
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
       "Content-Disposition": "inline",
-      "Cache-Control": "private, max-age=3600",
+      "Cache-Control": "private, no-cache",
+      ETag: tag,
     },
   });
 }

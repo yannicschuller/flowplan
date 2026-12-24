@@ -23,7 +23,7 @@
 import { Extension, Node, mergeAttributes, getAttributesFromExtensions, getRenderedAttributes, getChangedRanges } from "@tiptap/core";
 import { Plugin, PluginKey, Selection, TextSelection, type Command, type EditorState, type Transaction } from "@tiptap/pm/state";
 import { type Node as PMNode } from "@tiptap/pm/model";
-import { ySyncPluginKey } from "@tiptap/y-tiptap";
+import { syncMetaOf } from "./own-edits";
 import { columnNodeView, columnsNodeView } from "./columns-view";
 import { columnWidth } from "./column-widths";
 
@@ -111,8 +111,7 @@ export function columnsTidyPlugin() {
     appendTransaction(transactions, _old, state) {
       const own = transactions.filter((t) => {
         if (!t.docChanged || t.getMeta(columnsTidyKey)) return false;
-        const sync: { isChangeOrigin?: boolean } | undefined = t.getMeta(ySyncPluginKey);
-        return !sync?.isChangeOrigin;
+        return !syncMetaOf(t)?.isChangeOrigin;
       });
       if (!own.length) return null;
       // The changed ranges, mapped to the document now.

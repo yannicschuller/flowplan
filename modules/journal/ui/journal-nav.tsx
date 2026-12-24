@@ -73,7 +73,7 @@ export function JournalTreeItem({
   badge?: ReactNode;
   selected?: boolean;
   className?: string;
-  rowProps?: HTMLAttributes<HTMLDivElement>;
+  rowProps?: HTMLAttributes<HTMLDivElement> & { "data-drop-space"?: string };
   tools?: ReactNode;
   children?: ReactNode;
 }) {

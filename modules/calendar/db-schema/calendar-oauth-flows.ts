@@ -9,4 +9,5 @@ export const calendarOauthFlowsTable = pgTable("calendar_oauth_flows", {
   verifier: text().notNull(),
   nonce: text().notNull(),
   expires: bigint({ mode: "number" }).notNull(),
+  intent: text(),
 });

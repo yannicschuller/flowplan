@@ -14,6 +14,7 @@ import {
 import { registeredPageDataReader } from "@/modules/platform/page-data-reader";
 import { database } from "@/modules/databases/database-row";
 import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
+import { checkedMutation } from "./client-cells";
 import { moveRow, validateViewRowOrders } from "./row-order-server";
 import { transformFilterGroup } from "@/modules/database-model/database-filters";
 import { ensureRowDocument } from "@/modules/document-model/row-document";
@@ -330,7 +331,7 @@ export async function mutateLinkedDatabase(
         ((mutation.newFields !== undefined && mutation.newFields !== null) || (mutation.ticketFloor !== undefined && mutation.ticketFloor !== null))
       )
         throw new HttpError(400, "Eigenschaften bitte in der Quelldatenbank ändern.");
-      result = await registeredCommandRunner()(user, { ...mutation, pageId: context.source.id }, true);
+      result = await registeredCommandRunner()(user, { ...(await checkedMutation(user, context.source, d.fields, mutation)), pageId: context.source.id }, true);
     }
     const stored = rowId
       ? (await one<{ state: Uint8Array }>(

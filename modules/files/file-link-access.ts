@@ -11,7 +11,7 @@ import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { pageUsesFile } from "@/modules/workspaces/file-usage";
 import type { Identity, Page } from "@/modules/shared/types";
 
-export type LinkedFile = { id: string; page_id: string | null; name: string; mime: string; size: number; deleted_at?: string | null };
+export type LinkedFile = { id: string; page_id: string | null; name: string; mime: string; size: number; content_key?: string | null; deleted_at?: string | null };
 
 // Whether the person may read the file through one of its links.
 export async function readableThroughLink(user: Identity, file: Pick<LinkedFile, "id" | "deleted_at"> & { page_id?: string | null }): Promise<boolean> {

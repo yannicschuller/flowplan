@@ -214,8 +214,15 @@ plaintext Yjs state). They have their own path:
   (`e2ee.compact`, `e2ee_snapshots`); the server replaces the snapshot and
   deletes the updates ≤ `s`. A snapshot never replaces a newer one.
 - **No local cache**: the encrypted editor keeps no IndexedDB copy, so a
-  locked or closed tab leaves nothing readable on the device. Offline
-  editing of encrypted pages is therefore not supported in v1.
+  locked or closed tab leaves nothing readable on the device. Opening
+  encrypted pages offline is therefore not supported in v1.
+- **Unsent changes** (#1561): an update is encrypted with the space key
+  first and stored on the device as that ciphertext (IndexedDB
+  `flowplan-unsent`) until the server has it, so a lost connection, a reload
+  or a restart does not lose text. The background sender
+  (`modules/unsent/ui/unsent-sync.ts`) appends the ciphertext as it is, without the
+  key. Only after a key rotation it is encrypted anew, which needs the
+  unlocked key; until then it waits.
 - **Editor**: a reduced TipTap editor (headings, lists, tasks, quotes,
   code, tables via paste, links, encrypted files and images). Features that
   need the server to read content are not offered: comments, text

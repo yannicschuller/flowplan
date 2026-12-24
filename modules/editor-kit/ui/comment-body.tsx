@@ -11,10 +11,11 @@
 // - Images open in the image viewer, PDFs in the PDF viewer, videos play
 //   in place; other files are chips with name and size (a download).
 // - Links in plain comments (older ones, the API) become links as well.
-import { createElement, useState, type ReactNode } from "react";
+import { createElement, type ReactNode } from "react";
 import { DownloadSimple, File as FileIcon, FilePdf, Lock, Paperclip } from "@phosphor-icons/react";
 import { LinkTargetIcon, MentionLink } from "./page-link-icons-store";
 import { ImageViewer } from "@/modules/editor-kit/ui/image-viewer";
+import { useViewerEntry } from "@/modules/ui/ui/use-viewer-entry";
 import { openPdf, PdfThumbnail } from "@/modules/ui/ui/pdf-loader";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -176,7 +177,7 @@ export function CommentFiles({
   pending?: string[];
 }) {
   const t = useT();
-  const [viewer, setViewer] = useState<{ src: string; alt: string } | null>(null);
+  const [viewer, setViewer] = useViewerEntry<{ src: string; alt: string }>();
   const remove = (index: number, name: string) =>
     onRemove && (
       <button

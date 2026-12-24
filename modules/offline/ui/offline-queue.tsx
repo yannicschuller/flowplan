@@ -42,6 +42,7 @@ import { endedSession, friendlyError, Modal, sessionEnded } from "@/modules/ui/u
 import { IDEMPOTENCY_CODES, IDEMPOTENCY_HEADER, idempotencyKeyOf, newIdempotencyKey } from "@/modules/platform/idempotency-key";
 import { primePlaceholder } from "@/modules/files/ui/image-placeholder";
 import { boardStore, documentStore, dropInk, dropStore, dropUpload, keepUpload, keptInk, keptUpload, keptUploads, offlineRowGeneration, rowDocumentStore } from "./offline-uploads";
+import { forgetUnsent } from "@/modules/unsent/ui/unsent-store";
 import type { Field, Row } from "@/modules/shared/types";
 
 class HttpFailure extends Error {
@@ -334,8 +335,12 @@ export function useOfflineQueue<SyncResult>({
     (removed: QueuedChange[]) => {
       for (const c of removed) {
         if (c.kind === "upload") dropUpload(c.fileId).catch(() => console.warn("Offline upload cleanup failed"));
-        if (c.kind === "create") dropStore(rowDocumentStore(userId, c.pageId, c.rowId));
+        if (c.kind === "create") {
+          forgetUnsent(userId, c.pageId, c.rowId);
+          dropStore(rowDocumentStore(userId, c.pageId, c.rowId));
+        }
         if (c.kind === "page") {
+          forgetUnsent(userId, c.pageId);
           dropStore(documentStore(userId, c.pageId));
           dropStore(boardStore(userId, c.pageId));
           dropInk(c.pageId);
@@ -706,6 +711,12 @@ export function OfflineConflicts({
     <Modal
       open
       onClose={() => undefined}
+      // It opens by itself, maybe while someone types: the dialog takes the
+      // focus, not ✕ and neither choice, so no key press decides (#1611).
+      onOpenAutoFocus={(e) => {
+        e.preventDefault();
+        (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+      }}
       title={t("Konflikt mit Offline-Änderungen", "Conflict with offline changes")}
     >
       <p className="wrap-anywhere">

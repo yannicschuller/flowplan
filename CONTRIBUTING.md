@@ -9,6 +9,23 @@ Thanks for your interest! Bug reports, ideas and pull requests are welcome. Ever
 - **Larger changes:** open an issue first so we can agree on the approach before you invest time.
 - **Security issues:** do not open a public issue – see [SECURITY.md](SECURITY.md).
 
+### Reporting with Claude Code
+
+This repository brings skills for [Claude Code](https://code.claude.com/docs) that write a good report with you. They are optional: the forms on GitHub work just as well.
+
+```sh
+git clone https://github.com/yannicschuller/flowplan
+cd flowplan
+claude
+```
+
+- `/br <what goes wrong>` drafts a **bug report**, `/fr <your idea>` a **feature request**. Write in your own language and add screenshots or logs if you have them; the issue itself is in English.
+- The skill looks in the documentation and in open and closed issues first, then asks only for what is missing.
+- You see the draft before anything is sent. The issue is created only after your OK, with your own GitHub account, so Claude Code needs access to GitHub (for example the `gh` command line tool, signed in). Screenshots are attached by hand afterwards.
+- `/rtfm <question>` answers a question about using Flowplan from the documentation, with links.
+
+Check the draft for passwords, tokens and personal data: issues are public. Security problems never go through these skills, see [SECURITY.md](SECURITY.md).
+
 ## Development setup
 
 ```sh

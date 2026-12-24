@@ -24,6 +24,20 @@ export function availableSignInWays(flags: { proxy?: boolean; sso: boolean; pass
   return ORDER.filter((way) => !!flags[way]);
 }
 
+// Where passkeys stand on this page (#1591):
+// - "none": they cannot work – no secure context (http:// on another host
+//   than this device). In a browser WebAuthn is missing then; the apps'
+//   hand-off would open the same address in the system browser, where it is
+//   missing as well.
+// - "last": the mobile app on http://localhost. Browsers count that as
+//   secure, but the app has just said that passkeys need HTTPS: they stay
+//   possible, below e-mail and password.
+export type PasskeyPlace = "offer" | "last" | "none";
+export function passkeyPlace(page: { secure: boolean; protocol: string; mobileApp: boolean }): PasskeyPlace {
+  if (!page.secure) return "none";
+  return page.mobileApp && page.protocol === "http:" ? "last" : "offer";
+}
+
 export type SignInChoice = {
   // The preferred way; null when the instance offers no way at all.
   main: SignInWay | null;
@@ -33,9 +47,12 @@ export type SignInChoice = {
   secondary: SignInWay[];
 };
 
-export function chooseSignInWays(available: SignInWay[], last: Parameters<typeof isSignInWay>[0]): SignInChoice {
-  const remembered = isSignInWay(last) && available.includes(last) ? last : null;
-  const main = remembered || available[0] || null;
+export function chooseSignInWays(available: SignInWay[], last: Parameters<typeof isSignInWay>[0], passkeys: PasskeyPlace = "offer"): SignInChoice {
+  // "last": never the large button while there is another way, not even as
+  // the one last used (it is noted when it starts, not when it worked).
+  const mains = passkeys === "last" && available.length > 1 ? available.filter((way) => way !== "passkey") : available;
+  const remembered = isSignInWay(last) && mains.includes(last) ? last : null;
+  const main = remembered || mains[0] || null;
   return {
     main,
     lastUsed: !!remembered,

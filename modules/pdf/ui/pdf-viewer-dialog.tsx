@@ -3,11 +3,12 @@
 // pdf-viewer.tsx): all pages, zoom, download, and – for who may edit the page
 // the file belongs to – writing on the PDF with the ink engine
 // (modules/notebooks/ui/ink, modules/notebooks/ink/README.md). Loaded on first use.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useImperativeHandle, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import {
   ArrowsOut,
   Cards,
+  ClockCounterClockwise,
   DownloadSimple,
   FileArrowDown,
   FilePdf,
@@ -22,11 +23,13 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
+import { openFileVersions } from "@/modules/files/ui/file-version-requests";
 import { renameFileAsk, useFileRename } from "@/modules/files/ui/file-rename";
 import { useInkShortcuts } from "@/modules/notebooks/ui/ink/use-ink-editor";
 import { loadPdf, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
 import { AnnotateBar, currentPageOf, PAGE_SELECTOR, PdfNotice, scrollToPage, scrollToPlace, useFirstPageSize, usePdfAnnotations, ViewerPage } from "./pdf-annotations";
 import { useViewerDialog } from "@/modules/ui/ui/use-viewer-dialog";
+import type { BeforeBack } from "@/modules/ui/ui/use-viewer-entry";
 import { PDF_CONTENTS, PdfOutlineList, PdfPageLinks, usePdfOutline } from "@/modules/ui/ui/pdf-links";
 import type { PdfPlace } from "@/modules/shared/pdf-links";
 import { stepZoom } from "@/modules/shared/pinch-zoom";
@@ -53,7 +56,7 @@ const BAR_BUTTON = cn(
   "mr-1.5 flex h-8.5 items-center gap-1.5 rounded-[0.5rem] bg-pdf-button bg-position-[initial] px-3 py-0 text-md font-semibold text-pdf-bar-text hover:bg-pdf-button-hover touch-hover:bg-pdf-button-hover phone-sheet:px-2.25",
 );
 
-export default function PdfViewerDialog({ src, title: given, page: startPage, onClose }: { src: string; title: string; page?: number; onClose: () => void }) {
+export default function PdfViewerDialog({ src, title: given, page: startPage, onClose, beforeBack }: { src: string; title: string; page?: number; onClose: () => void; beforeBack?: BeforeBack }) {
   const t = useT();
   // "Umbenennen" (#1138) for those who may edit the file's page.
   const renamable = useFileRename(src);
@@ -77,22 +80,27 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
     editor.setSelection(null);
     setAnnotating(false);
   }
+  const inkSaved = async () => !annotating || !editor.dirty || (await save());
+  // Back closes as the button does (#1639): with the ink saved.
+  useImperativeHandle(beforeBack, () => inkSaved);
   async function close() {
-    if (annotating && editor.dirty && !(await save())) return;
+    if (!(await inkSaved())) return false;
     setAnnotating(false);
     onClose();
+    return true;
   }
   // The viewer closes (ink saved first) and the dialog opens over the page.
   async function createCards() {
     const fileId = fileIdOf(src);
     if (!fileId) return;
-    if (annotating && editor.dirty && !(await save())) return;
+    if (!(await inkSaved())) return;
     const pages = { from: current, to: current };
     onClose();
     openFlashcardsAi({ file: { id: fileId, name: title || "PDF", pages } });
   }
   const load = useCallback(() => loadPdf(src), [src]);
   useAbortableTask(load, {
+    revision: ann.content,
     onStart: () => setCards(!!fileIdOf(src) && flashcardsAiAvailable()),
     onSuccess: setDoc,
     onError: () => setError(true),
@@ -219,6 +227,23 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
               }}
             >
               <PencilSimple size={18} />
+            </button>
+          )}
+          {renamable?.canVersion && (
+            <button
+              type="button"
+              className={BAR_ICON}
+              aria-label={t("Versionen", "Versions")}
+              title={t("Versionen", "Versions")}
+              onClick={() => {
+                close()
+                  .then((closed) => {
+                    if (closed) openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime });
+                  })
+                  .catch(() => console.warn("PDF viewer action failed"));
+              }}
+            >
+              <ClockCounterClockwise size={18} />
             </button>
           )}
           {annotated && (

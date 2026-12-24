@@ -70,3 +70,16 @@ test("on phones the tab bar keeps the bottom inset once: no second one at the en
   assert.match(css, /\.app-shell:not\(\.keyboard-open, \.focus-mode\) \.main-scroll::after \{\s*height: 0;\s*\}/);
   assert.match(css, /\.app-shell:not\(\.keyboard-open, \.focus-mode\) \.main-scroll \{\s*scroll-padding-bottom: 0;\s*\}/);
 });
+
+// #1575: on these pages the document scrolls, under the status bar.
+test("the 404 and sign-in pages keep the status bar's room free, also while they scroll", () => {
+  const css = readFileSync("app/globals.css", "utf8");
+  const rule = (selector: string) => css.slice(css.indexOf(`\n${selector} {`), css.indexOf("\n}", css.indexOf(`\n${selector} {`)));
+  assert.match(rule(".not-found"), /padding: max\(28px, calc\(var\(--safe-top, 0px\) \+ 12px\)\)/);
+  for (const [selector, position] of [[".not-found::before", "fixed"], [".auth-side::before", "sticky"]] as const) {
+    assert.match(rule(selector), new RegExp(`position: ${position};`), selector);
+    assert.match(rule(selector), /height: var\(--safe-top, 0px\);/, selector);
+  }
+  // Every width: the phone's, the tablet's and the one with the panel.
+  assert.equal(css.match(/--auth-pad-top: max\(\d+px, var\(--safe-top, 0px\)\);/g)?.length, 3);
+});

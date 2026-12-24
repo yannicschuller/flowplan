@@ -11,15 +11,14 @@
 // otherwise kept there as a version "Nicht gesendete Änderungen von …" –
 // and the person is told. Stores without the mark are left alone (older
 // ones from before the mark existed included); a store whose changes
-// arrived is removed.
+// arrived is removed. Documents that are not opened again are sent in the
+// background (modules/unsent/ui/unsent-sync.ts, #1561).
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import { deviceLabel, shownDevice } from "@/modules/shared/device-name";
-import { tr } from "@/modules/i18n/locale-tag";
 import { api, ApiError } from "@/modules/ui/ui/ui";
-import { showToast } from "@/modules/ui/ui/toast";
+import { announceRescue, UNSENT_MARK as UNSENT, type RescueOutcome } from "@/modules/unsent/ui/rescue-notice";
 
-const UNSENT = "unsent";
 export const documentStoreName = (userId: string, pageId: string, rowId: string | undefined, generation: string) =>
   `flowplan:${userId}:${pageId}:${rowId || "page"}:${generation}`;
 
@@ -75,30 +74,14 @@ async function rescueStore(name: string, pageId: string, rowId: string | undefin
     // Not marked: from before the mark (left as it was), or nothing unsent.
     if (mark === undefined) return;
     if (mark === 1 && doc.store.clients.size) {
-      const result = await api<{ outcome: "none" | "merged" | "kept" }>("/api/command", {
+      const result = await api<{ outcome: RescueOutcome }>("/api/command", {
         action: rowId ? "row.document.rescue" : "document.rescue",
         pageId,
         ...(!!rowId && { rowId }),
         update: base64(Y.encodeStateAsUpdate(doc)),
         device: shownDevice(deviceLabel(navigator.userAgent)).slice(0, 100),
       });
-      if (result.outcome === "merged")
-        showToast({
-          text: tr("Nicht gesendete Änderungen übernommen", "Unsent changes merged"),
-          detail: tr(
-            "Was du auf diesem Gerät noch nicht gesendet hattest, steht jetzt im aktuellen Stand.",
-            "What you had not sent from this device yet is now part of the current version.",
-          ),
-        });
-      else if (result.outcome === "kept")
-        showToast({
-          text: tr("Nicht gesendete Änderungen als Version gesichert", "Unsent changes saved as a version"),
-          detail: tr(
-            "Sie passten nicht mehr in den aktuellen Stand. Du findest sie unter Versionen.",
-            "They no longer fit into the current version. You find them under Versions.",
-          ),
-          duration: 12000,
-        });
+      announceRescue(result.outcome);
     }
     done = true;
   } catch (e) {

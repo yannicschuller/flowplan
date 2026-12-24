@@ -40,7 +40,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { acceptInviteLink, inviteLinkOpensSignup, inviteLinkPreview } from "@/modules/workspaces/invite-links";
 import { instanceSettings } from "@/modules/instance/instance-settings";
 import { loopbackHost, plainHttpInstance } from "@/modules/platform/instance-https";
-import { mailConfig, queueLinkMail } from "@/modules/notifications/mail";
+import { dispatchMail, mailConfig, queueLinkMail } from "@/modules/notifications/mail";
 import type { User } from "@/modules/shared/types";
 import { allow } from "@/modules/platform/action-limits";
 import { lockedOut } from "./dormant-state";
@@ -216,7 +216,7 @@ const registerSchema = z.object({
 export async function register(input: Parameters<typeof registerSchema.safeParse>[0], locale: Locale, address = "") {
   const t = tr(locale);
   if (address && !allow(`register-ip:${address}`, 10, 3_600_000))
-    throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
+    throw new HttpError(429, t("Zu viele Versuche. Bitte in einer Stunde erneut versuchen.", "Too many attempts. Please try again in an hour."));
   if (!localLoginEnabled()) throw new HttpError(403, t("Anmeldung mit Passwort ist ausgeschaltet.", "Password sign-in is turned off."));
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) throw new HttpError(400, t("Bitte Name und eine gültige E-Mail-Adresse angeben.", "Please enter a name and a valid e-mail address."));
@@ -318,6 +318,8 @@ async function noteExistingAccount(email: string, locale: Locale) {
     label: t("Anmelden", "Sign in"),
     url: `${appUrl().replace(/\/$/, "")}/login`,
   });
+  // Sent like the confirmation, so nobody can tell the two apart by the time.
+  dispatchMail().catch((cause: unknown) => console.error("E-Mail-Versand fehlgeschlagen", cause));
 }
 
 // ---- Failed attempts ----
@@ -572,7 +574,7 @@ async function sendVerification(user: User, locale: Locale) {
   if (!mailConfig()) return false;
   const t = tr(locale);
   const url = `${appUrl().replace(/\/$/, "")}/api/auth/verify?token=${await issueToken(user.id, "verify")}`;
-  return await queueLinkMail({
+  const queued = await queueLinkMail({
     to: user.email,
     subject: t("E-Mail-Adresse bestätigen", "Confirm your e-mail address"),
     title: t("Bitte bestätige deine E-Mail-Adresse", "Please confirm your e-mail address"),
@@ -583,6 +585,9 @@ async function sendVerification(user: User, locale: Locale) {
     label: t("Adresse bestätigen", "Confirm address"),
     url,
   });
+  // The person waits for it: not only with the next round (#1648).
+  dispatchMail().catch((cause: unknown) => console.error("E-Mail-Versand fehlgeschlagen", cause));
+  return queued;
 }
 // Still waiting for the confirmation link (only while e-mail is set up – an
 // instance without e-mail never locks anyone out).
@@ -662,7 +667,7 @@ export async function requestPasswordReset(input: Parameters<typeof emailInput.p
   const { email } = emailInput.parse(input);
   if (!mailConfig()) throw new HttpError(400, t("Diese Instanz versendet keine E-Mails. Bitte wende dich an die Administration.", "This instance does not send e-mails. Please contact the administrators."));
   if (address && !allow(`reset-ip:${address}`, 20, 3_600_000))
-    throw new HttpError(429, t("Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.", "Too many attempts. Please try again in 15 minutes."));
+    throw new HttpError(429, t("Zu viele Versuche. Bitte in einer Stunde erneut versuchen.", "Too many attempts. Please try again in an hour."));
   const account = await accountByEmail(email);
   // One link per address every few minutes: more would flood the inbox and
   // keep replacing the link. The answer stays the same either way.
@@ -679,6 +684,7 @@ export async function requestPasswordReset(input: Parameters<typeof emailInput.p
       label: t("Passwort festlegen", "Set password"),
       url,
     });
+    dispatchMail().catch((cause: unknown) => console.error("E-Mail-Versand fehlgeschlagen", cause));
   }
 }
 // A reset link an administrator hands over (instances without e-mail).

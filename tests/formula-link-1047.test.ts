@@ -69,9 +69,10 @@ test("Link is a formula format only, without a unit and without number formattin
   assert.equal(formulaNumberFormat({ format: LINK_FORMAT }), false);
   assert.equal(formulaNumberFormat({ format: "eur" }), true);
   assert.equal(formulaNumberFormat({ unit: "kg" }), true);
-  // A number result of a Link formula stays as computed; text stays text.
+  // A number result of a Link formula is written like one without a format
+  // (#1643: ungrouped, the language's decimal sign); text stays text.
   const field = { type: "formula" as const, format: LINK_FORMAT, unit: "kg" };
-  assert.equal(displayText(field, 1234.5), "1234.5");
+  assert.equal(displayText(field, 1234.5), "1234,5");
   assert.equal(displayText(field, "https://example.org/a"), "https://example.org/a");
   assert.match(propertySettings.format.description || "", /formula only: link/);
 });

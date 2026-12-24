@@ -19,6 +19,7 @@ import { TaskTitleEdit } from "./task-title-edit";
 import { DUE_CHIP_HIT, PEOPLE, PEOPLE_BUTTON, PEOPLE_MORE, RECORD_ROW, RECORD_ROW_COMPACT, ROW_CHECK, TASK_REPEAT } from "./task-classes";
 import { PropertyChipIcon } from "@/modules/databases/ui/field-type-icon";
 import { parseTaskRepeat, taskRepeatText } from "@/modules/document-model/task-repeat";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 
 export type TaskRecord = {
   pageId: string;
@@ -221,7 +222,7 @@ export function RecordRow({
       onClick={pickTarget}
       onContextMenu={pickTarget}
     >
-      <PageIcon name={r.icon} size={13} />
+      <PageIcon name={shownPageIcon(r.icon, "database")} size={13} />
       <span>{r.database || t("Ohne Titel", "Untitled")}</span>
     </span>
   );

@@ -2,7 +2,7 @@ import { isCellText } from "./empty-value";
 import type { CalendarConfig } from "@/modules/shared/calendar-schema";
 export { calendarSchema, type CalendarConfig } from "@/modules/shared/calendar-schema";
 import { z } from "zod";
-import { localeTag, textLocale, weekStart, type Locale } from "@/modules/i18n/i18n";
+import { localeTag, shortWeekdays, textLocale, weekStart, type Locale } from "@/modules/i18n/i18n";
 import {
   Temporal,
   validZone,
@@ -29,9 +29,7 @@ export function weekdayLabels(
       ? ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
       : textLocale(locale) === "en"
         ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-        : Array.from({ length: 7 }, (_, d) =>
-            new Intl.DateTimeFormat(localeTag(locale), { weekday: "short", timeZone: "UTC" }).format(Date.UTC(2026, 0, 5 + d)),
-          );
+        : shortWeekdays(localeTag(locale));
   const days = calendarWeekStart(config, locale) === "sunday" ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
   return days.filter((d) => config.showWeekends !== false || d < 5).map((d) => labels[d]);
 }

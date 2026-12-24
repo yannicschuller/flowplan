@@ -107,9 +107,9 @@ test("chat is off until the workspace's owners switch it on", async () => {
   assert.equal((await one<{ modules_on: string }>("SELECT modules_on FROM workspaces WHERE id=?", wid))!.modules_on, '["chat"]');
   // Switching another block off keeps chat on (the lists are separate).
   await act(olga, { action: "workspace.modules", workspaceId: wid, turnOff: ["forms"] });
-  // (Calls, #952, scheduled meetings and guest links, #953, are off until
+  // (Calls, #952, scheduled meetings and guest links, #953, booking pages, #1655, are off until
   // switched on as well.)
-  assert.deepEqual((await storedWorkspaceModules(wid)).off, ["forms", "calls", "scheduling", "guestlinks"]);
+  assert.deepEqual((await storedWorkspaceModules(wid)).off, ["forms", "calls", "scheduling", "guestlinks", "appointments"]);
   await act(olga, { action: "workspace.modules", workspaceId: wid, turnOn: ["forms"] });
   assert.equal((await chat.listChannels(olga, wid)).enabled, true);
   // The feature assistant proposes it for teams, not for people alone.

@@ -21,6 +21,7 @@ import { MagnifyingGlass, Plus, Tray } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, PageIcon, reportError } from "@/modules/ui/ui/ui";
 import { ChipPopover } from "@/modules/ui/ui/chip-popover";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { dueLabel, dueState } from "@/modules/document-model/task-due";
 import { taskRepeatText } from "@/modules/document-model/task-repeat";
 import { PAGE_REMINDERS_CHANGED } from "@/modules/notifications/ui/page-reminder-open";
@@ -32,7 +33,7 @@ import { quickReminder, reminderLocalDate } from "@/modules/tasks/task-reminder-
 import type { TaskTarget, TaskTargetProblem } from "@/modules/tasks/my-task-target";
 import { DRAFT_CHIP } from "./task-classes";
 import { PropertyChipIcon, REMINDER_ICON, REPEAT_ICON } from "@/modules/databases/ui/field-type-icon";
-import { deviceZone, searchTexts, today, type Entry, type Personal } from "./my-tasks-data";
+import { deviceZone, searchTexts, taskSourceIcon, today, type Entry, type Personal } from "./my-tasks-data";
 
 type T = (de: string, en: string) => string;
 type TargetDatabase = { id: string; title: string; icon: string; space: string };
@@ -219,14 +220,14 @@ export function MyTasksAdd({
     count > 1 ? t(`${journalName(t, title)} · heute`, `${journalName(t, title)} · today`) : t("Journal · heute", "Journal · today");
   const targetChoices = (databases: TargetDatabase[], journals: TargetDatabase[]): TargetChoice[] => [
     { key: "page", databaseId: null, journalId: null, name: t("Meine Seite „Aufgaben“", "My page “Tasks”"), detail: t("Ein Dokument in deinem privaten Bereich", "A document in your private space"), icon: null },
-    ...databases.map((d) => ({ key: `database:${d.id}`, databaseId: d.id, journalId: null, name: d.title || t("Ohne Titel", "Untitled"), detail: d.space, icon: d.icon })),
+    ...databases.map((d) => ({ key: `database:${d.id}`, databaseId: d.id, journalId: null, name: d.title || t("Ohne Titel", "Untitled"), detail: d.space, icon: shownPageIcon(d.icon, "database") })),
     ...journals.map((j) => ({
       key: `journal:${j.id}`,
       databaseId: null,
       journalId: j.id,
       name: journalChoice(j.title, journals.length),
       detail: [t("Seite von heute", "Today's page"), j.space].filter(Boolean).join(" · "),
-      icon: j.icon,
+      icon: shownPageIcon(j.icon, "journal"),
     })),
   ];
   const isCurrentTarget = (choice: TargetChoice) => {
@@ -590,7 +591,7 @@ export function MyTasksAdd({
                     >
                       <span className="flex-[1_1_12.5rem] min-w-0 text-foreground wrap-anywhere">{title || t("Ohne Text", "No text")}</span>
                       <span className="inline-flex items-center gap-1.25 min-w-0 text-sm text-secondary-text">
-                        {entry.kind === "task" ? <PageIcon name={entry.task.icon} size={13} /> : <PageIcon name={entry.record.icon} size={13} />}
+                        {entry.kind === "task" ? <PageIcon name={taskSourceIcon(entry.task)} size={13} /> : <PageIcon name={shownPageIcon(entry.record.icon, "database")} size={13} />}
                         <span className="max-w-55 overflow-hidden text-ellipsis whitespace-nowrap">{where || t("Ohne Titel", "Untitled")}</span>
                         {entry.due && <span className={`task-due task-due-${dueState(entry.due, false)} m-0`}>{dueLabel(entry.due)}</span>}
                       </span>

@@ -17,6 +17,7 @@ import { useDatabaseEntries } from "@/modules/database-model/ui/database-picker"
 import { taskFields } from "@/modules/database-model/task-database-fields";
 import { serverMessage } from "@/modules/i18n/server-message";
 import type { Database, Field, Page } from "@/modules/shared/types";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import type { DocumentMode, tasksToDatabaseInput } from "@/modules/tasks/tasks-to-database-schema";
 
 type Plan = {
@@ -155,7 +156,7 @@ export default function TasksToDatabase<Result>({
             {shown.map((d) => (
               <label key={d.id} className="transfer-target" data-active={target === d.id}>
                 <input type="radio" name="tasks-target" aria-describedby={d.space ? `${spaceId}-${d.id}` : undefined} checked={target === d.id} onChange={() => setTarget(d.id)} />
-                <PageIcon name={icons.get(d.id) || ""} size={16} />
+                <PageIcon name={shownPageIcon(icons.get(d.id), "database")} size={16} />
                 <span className="transfer-target-name display-grid min-w-0">
                   <span>{d.label}</span>
                   {d.space && <small id={`${spaceId}-${d.id}`} aria-hidden="true">{d.space}</small>}

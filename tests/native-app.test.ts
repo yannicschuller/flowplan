@@ -48,7 +48,7 @@ test("open in the desktop app: a knote://open link, offered in browsers on compu
   for (const os of ["ios", "ipados", "android", "chromeos", "unknown"] as const) assert.equal(offerDesktopApp(os, false, undefined), false, os);
 });
 
-test("sign-in pages: \"Other server? Switch profile\" only inside the mobile app (#69)", () => {
+test("sign-in pages: \"Switch profile\" only inside the mobile app (#69)", () => {
   const desktop = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Electron/38.0 Safari/537.36 FlowplanDesktop/1.1.0";
   const openProfiles = () => {};
   // Newer apps: their bridge opens the profiles (and brings the person back).
@@ -71,10 +71,12 @@ test("the profiles link sits on the pages before signing in, not in the signed-i
   const { readFileSync } = await import("node:fs");
   const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   for (const page of ["modules/auth/ui/reset-password.tsx", "modules/auth/ui/two-factor.tsx"]) assert.match(read(page), /<AppProfilesLink \/>/, page);
-  // The sign-in page: "Anderer Server" in its quiet line under the buttons,
+  // The sign-in page: "Profil wechseln" in its quiet line under the buttons,
   // and the full line in its other steps (registration, reset link).
   assert.match(read("modules/auth/ui/login.tsx"), /<AppProfilesLink inline \/>/);
   assert.match(read("modules/auth/ui/login.tsx"), /<AppProfilesLink \/>/);
+  // One word for switching (#1589): "Instanz" and "Server" only mean the address.
+  for (const source of ["modules/auth/ui/app-profiles-link.tsx", "modules/app-shell/ui/workspace-app.tsx", "modules/app-shell/ui/sidebar/account-menu.tsx", "modules/platform/stale-copy.ts"]) assert.doesNotMatch(read(source), /Anderer Server|(Instanz|Server) wechseln|Other server|Switch (instance|server)/, source);
   // Signed in, the app's settings hold the profiles (Settings → Notifications → Open app settings).
   assert.doesNotMatch(read("modules/app-shell/ui/workspace-app.tsx"), /AppProfilesLink/);
 });
@@ -183,11 +185,16 @@ test("publishing to the marketplace: the hand-over only where the window can hav
 
 test("the publish dialog arms the desktop window right before window.open and falls back to the file", () => {
   const source = readFileSync("modules/editor-kit/ui/marketplace.tsx", "utf8");
-  const open = source.slice(source.indexOf("function openMarketplace()"), source.indexOf("const busy ="));
+  const open = source.slice(source.indexOf("function openMarketplace("), source.indexOf("const busy ="));
   assert.ok(open.indexOf("armDesktopMarketplace(config.origin);") < open.indexOf("window.open(submitAddress("), "armed first");
   assert.match(open, /if \(way !== "handover"\) \{/, "older desktop apps and the mobile apps: the file");
   assert.match(open, /if \(!win\) \{\s*handToFile\("blocked"\);\s*return;\s*\}/, "no window: the file");
   assert.match(open, /window\.setTimeout\(\(\) => \{\s*if \(!ready\) handToFile\("silent"\);\s*\}, READY_MS\);/, "no \"ready\": the file");
+  // The connect window (#1542) the same way, and only where the hand-over works.
+  const direct = readFileSync("modules/editor-kit/ui/marketplace-direct.tsx", "utf8");
+  assert.ok(direct.indexOf("armDesktopMarketplace(origin);") > 0);
+  assert.ok(direct.indexOf("armDesktopMarketplace(origin);") < direct.indexOf("window.open(connectAddress("), "armed first");
+  assert.match(direct, /marketplacePublishWay\(\) === "handover"\)/);
 });
 
 test("inside a Flowplan app (#314): by the bridge or the user agent, not in browsers", () => {
@@ -201,7 +208,7 @@ test("inside a Flowplan app (#314): by the bridge or the user agent, not in brow
   assert.equal(flowplanAppHost(undefined, ""), false);
 });
 
-test("\"Instanz wechseln …\": the app's own switcher, older apps' profiles, nothing elsewhere", () => {
+test("\"Profil wechseln …\": the app's own switcher, older apps' profiles, nothing elsewhere", () => {
   const fn = () => {};
   // Apps with the switcher: its sheet (the page learns nothing of the other instances).
   assert.equal(profileSwitcherWay({ openProfileSwitcher: fn, openProfiles: fn }), "switcher");
@@ -243,7 +250,7 @@ test("\"Instanz wechseln …\": the app's own switcher, older apps' profiles, no
 
 test("the switcher sits in the workspace menu, only with the bridge; no account row below the tools (#570)", () => {
   const app = ["workspace-app.tsx", "sidebar/account-menu.tsx"].map((file) => readFileSync(new URL(`../modules/app-shell/ui/${file}`, import.meta.url), "utf8")).join("\n");
-  assert.match(app, /\{profileSwitcher && \([\s\S]{0,300}onSelect=\{\(\) => \{\s*openProfileSwitcher\(\);\s*\}\}[\s\S]{0,120}t\("Instanz wechseln …", "Switch instance …"\)/);
+  assert.match(app, /\{profileSwitcher && \([\s\S]{0,300}onSelect=\{\(\) => \{\s*openProfileSwitcher\(\);\s*\}\}[\s\S]{0,120}t\("Profil wechseln …", "Switch profile …"\)/);
   assert.doesNotMatch(app, /className="profile"/);
 });
 

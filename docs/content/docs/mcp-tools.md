@@ -38,11 +38,25 @@ Mit `properties` bekommt eine neue Datenbank aus `create_page` genau diese [Eige
 
 `duplicate_space` wirkt wie **Bereich duplizieren** in den Einstellungen des Bereichs und eignet sich, um neue Bereiche aus einer Vorlage anzulegen: Alle Seiten, Datenbanken, Einträge und Anhänge werden kopiert, dazu die [Unterbereiche](/subspaces) mit ihren Seiten, soweit du sie siehst. Ein Unterbereich lässt sich selbst duplizieren; seine Kopie landet im selben übergeordneten Bereich. Ohne `name` heißt die Kopie wie das Original mit „(Kopie)“, ohne `private: false` ist sie zunächst nur für dich sichtbar – wie im Dialog. Kommentare, Verlauf, Freigaben und Papierkorb werden nicht übernommen. Nötig ist das Recht, den Bereich zu verwalten. {since=0.16.0}
 
+## Aktivität eines Datensatzes {since=0.14.3}
+
+`record_activity` nennt, wer welche Eigenschaft eines Datensatzes wann geändert hat (alt → neu), dazu Anlegen, Duplizieren, Verschieben, Import, Löschen und Wiederherstellen – das Neueste zuerst und nur Eigenschaften, die du lesen darfst. `automation` nennt die Regel oder den Workflow, der etwas geändert hat. Für Älteres gibt der Assistent `next` aus der Antwort als `before` mit.
+
+## Chat {since=0.14.0}
+
+Der [Chat](/chat) steht Mitgliedern des Arbeitsbereichs offen, nicht Gästen, und muss dort eingeschaltet sein. `list_chat_channels` listet die Kanäle und Direktnachrichten, die du lesen darfst, mit der Zahl der ungelesenen. `read_chat` liefert die neuesten Nachrichten (ältere mit `before`), `read_chat_thread` eine Nachricht mit allen Antworten und `search_chat` die Treffer für alle genannten Wörter.
+
+`post_chat_message` schreibt mit einem Schreib-Token eine Nachricht in deinem Namen, mit `threadId` als Antwort im Thread. Es gelten die [Kanaleinstellungen](/chat#kanaleinstellungen) wie im Browser. Nachrichten aus [verschlüsselten Bereichen](/encrypted-spaces) gibt MCP nie heraus, und dort lässt sich auch nichts schreiben.
+
 ## Dateien hochladen {since=0.13.3}
 
 `upload_file` legt ein Bild oder eine Datei bei einer Seite ab – als Base64 in `content` mit `name` oder von einer öffentlichen https-Adresse in `url` (keine internen Adressen). Zurück kommen `/api/files/<ID>` und ein `markdown` (Bild oder Link) für `update_page` oder `append_to_page`; mit `asFilePage` wird die Datei eine eigene Seite. Es gelten die Regeln der Oberfläche: Schreibrechte, deine Upload-Größe, dein Speicher und das Kontingent des Arbeitsbereichs; SVG und HTML werden Downloads. Eine Anfrage darf 2 MB haben, Base64 nimmt also etwa 1,4 MB – größere Dateien über `url`.
 
 `rename_file` benennt eine hochgeladene Datei um (`fileId`, die ID in `/api/files/<ID>`, und der neue `name`); die Endung bleibt, wie beim [Umbenennen in Flowplan](/media-library#dateien-umbenennen). {since=0.15.0}
+
+`upload_file_version` ersetzt den Inhalt einer Datei durch eine [neue Version](/media-library#versionen-einer-datei) (`fileId` und `content` oder `url`); die Adresse bleibt. `list_file_versions` listet die Versionen, `restore_file_version` stellt eine wieder her. Alle drei brauchen Schreibrecht auf der Seite der Datei. {since=0.17.0}
+
+`list_folder` listet die Dateien eines [Ordners](/folders) und die Seiten darunter, sortiert, gefiltert und in Teilen. `create_page` mit `kind: "folder"` legt einen Ordner an, `create_folders` viele mit ihren Unterordnern auf einmal, `upload_file` lädt hinein. `move_files` verschiebt Dateien zwischen Ordnern desselben Arbeitsbereichs – alle oder keine, mit Schreibrechten in beiden –, `copy_files` kopiert lesbare Dateien in einen Ordner. {since=0.17.0}
 
 ## Workflows
 

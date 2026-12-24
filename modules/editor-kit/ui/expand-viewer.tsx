@@ -42,8 +42,10 @@ import {
   MagnifyingGlassPlus,
   PencilSimple,
   X,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { openFileVersions } from "@/modules/files/ui/file-version-requests";
 import { renameFileAsk, useFileRename } from "@/modules/files/ui/file-rename";
 import {
   DIAGRAM_FIT_MAX,
@@ -484,6 +486,9 @@ export default function ExpandViewer({
                 <ViewerButton label={item.view ? t("Original herunterladen", "Download original") : t("Herunterladen", "Download")} onClick={() => save(item.src, imageFileName(item))}><DownloadSimple size={16} /></ViewerButton>
                 {renamable?.canRename && (
                   <ViewerButton label={t("Umbenennen", "Rename")} onClick={() => { renameFileAsk({ id: renamable.id, name: renamable.name }, t).catch(console.error); }}><PencilSimple size={16} /></ViewerButton>
+                )}
+                {renamable?.canVersion && (
+                  <ViewerButton label={t("Versionen", "Versions")} onClick={() => { onClose(); openFileVersions({ id: renamable.id, name: renamable.name, mime: renamable.mime }); }}><ClockCounterClockwise size={16} /></ViewerButton>
                 )}
               </>
             ) : (

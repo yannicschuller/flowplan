@@ -88,7 +88,9 @@ test("hints only where a keyboard is", () => {
   assert.equal(hintsVisible({ ...base, touchOnly: true, finePointer: false }), false);
   assert.equal(hintsVisible({ ...base, touchOnly: true, finePointer: false, mobileApp: true }), false);
   // An iPad with a trackpad, or a keyboard that was used.
-  assert.equal(hintsVisible({ ...base, touchOnly: true, finePointer: true, mobileApp: true }), true);
+  // … not in the app: a paired Pencil or stylus is a fine pointer too (#1604).
+  assert.equal(hintsVisible({ ...base, touchOnly: true, finePointer: true }), true);
+  assert.equal(hintsVisible({ ...base, touchOnly: true, finePointer: true, mobileApp: true }), false);
   assert.equal(hintsVisible({ ...base, touchOnly: true, finePointer: false, mobileApp: true, hardwareKeyboard: true }), true);
   // A touch laptop has a fine pointer as well.
   assert.equal(hintsVisible({ ...base, touchOnly: false, finePointer: true }), true);
@@ -107,6 +109,9 @@ test("hints only where a keyboard is", () => {
   assert.equal(fromHardwareKeyboard(key("k", { metaKey: true })), true);
   assert.equal(fromHardwareKeyboard(key("n", { altKey: true })), true);
   assert.equal(fromHardwareKeyboard(key("Alt", { altKey: true })), false);
+  // The page's own events: Android's back button sends an Escape (#1604).
+  assert.equal(fromHardwareKeyboard({ ...key("Escape"), isTrusted: false }), false);
+  assert.equal(fromHardwareKeyboard({ ...key("Escape"), isTrusted: true }), true);
 });
 
 test("#1354: an iPad with a keyboard opens the shortcut overview with ⌘/ and types into its search", () => {

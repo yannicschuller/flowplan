@@ -144,11 +144,11 @@ test("a phone's view chips have the view's menu: rename, duplicate, delete the d
   await expect(chip(copy)).toHaveCount(0);
   await expect(chip("Offene Aufgaben")).toHaveAttribute("aria-current", "true");
 
-  // Other views keep their tabs on phones: a long press on a tab opens the same sheet.
+  // Other views have the same chips (#1605): a long press opens the same sheet.
   await chip("Board").click();
-  const tab = page.locator(".database-tabs").getByRole("button", { name: "Board", exact: true });
-  await expect(tab).toHaveAttribute("aria-current", "true");
-  await longPress(cdp, page, tab);
+  await expect(chip("Board")).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".database-tabs")).toHaveCount(0);
+  await longPress(cdp, page, chip("Board"));
   await expect(boardMenu).toBeVisible();
   await expect(boardMenu.getByRole("menuitem", { name: "Umbenennen" })).toBeVisible();
   await page.keyboard.press("Escape");

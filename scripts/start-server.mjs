@@ -98,7 +98,11 @@ export function createStartServer(entry, client, publicFiles, gzipFiles = []) {
         forwarded.headers.set("x-forwarded-for", peer)
       }
       forwarded[Symbol.for("flowplan.registerAfter")] = (fn) => registerAfter(outgoing, fn)
-      return entry.fetch(forwarded)
+      const response = await entry.fetch(forwarded)
+      // Left out by the app only for a booking page that other websites may
+      // show (app/http-entry.ts, withDefaults).
+      if (!response.headers.has("X-Frame-Options")) outgoing.removeHeader("X-Frame-Options")
+      return response
     },
   })
   // Node emits "upgrade" only to a server that listens for it, else the

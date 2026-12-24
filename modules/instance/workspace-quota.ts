@@ -7,6 +7,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { lockFor } from "@/modules/platform/db";
 import { orm, prepared } from "@/modules/platform/orm";
 import { chatChannelsTable } from "@/modules/platform/db-schema/chat-channels";
+import { fileVersionsTable } from "@/modules/platform/db-schema/file-versions";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { notebookStickersTable } from "@/modules/platform/db-schema/notebook-stickers";
 import { notebookTemplatesTable } from "@/modules/platform/db-schema/notebook-templates";
@@ -33,6 +34,7 @@ export const figure = async (query: PromiseLike<{ n: unknown }[]>) => Number((aw
 // each time cost more than running it.
 const workspaceFigures = prepared(() => {
   const f = filesTable,
+    fv = fileVersionsTable,
     p = pagesTable,
     tf = templateFilesTable,
     t = templatesTable,
@@ -43,6 +45,13 @@ const workspaceFigures = prepared(() => {
     workspaceId = sql.placeholder("workspaceId");
   return [
     orm.select({ n: sql`sum(${f.size})` }).from(f).innerJoin(p, eq(p.id, f.page_id)).where(eq(p.workspace_id, workspaceId)),
+    // Their earlier versions (#1659, modules/file-versions/file-versions.ts).
+    orm
+      .select({ n: sql`sum(${fv.size})` })
+      .from(fv)
+      .innerJoin(f, eq(f.id, fv.file_id))
+      .innerJoin(p, eq(p.id, f.page_id))
+      .where(eq(p.workspace_id, workspaceId)),
     orm.select({ n: sql`sum(length(${tf.data}))` }).from(tf).innerJoin(t, eq(t.id, tf.template_id)).where(eq(t.workspace_id, workspaceId)),
     // Notebook stickers and paper templates (modules/notebooks/notebook-library.ts).
     orm.select({ n: sql`sum(coalesce(length(${ns.data}),0))` }).from(ns).where(eq(ns.workspace_id, workspaceId)),

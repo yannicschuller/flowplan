@@ -289,6 +289,14 @@ const userReferences = {
   "sched_meetings.organizer_id": "move",
   "sched_attendees.user_id": "move",
   "sched_actions.created_by": "move",
+  // Booking pages (#1655): one per workspace, so the types join the
+  // target's (modules/appointments/lifecycle.ts); the bookings move.
+  "appt_pages.user_id": "custom",
+  "appt_bookings.host_id": "move",
+  // Team pages (#1656): the membership with what either account had.
+  "appt_members.user_id": "custom",
+  "appt_hosts.user_id": "move",
+  "appt_booking_hosts.user_id": "move",
   // Meeting rooms (#1472, modules/rooms/): who booked one.
   "room_bookings.organizer_id": "move",
   "notifications.user_id": "move",
@@ -345,6 +353,8 @@ const userReferences = {
   "file_links.created_by": "move",
   "file_ink.updated_by": "move",
   "file_ink_versions.created_by": "move",
+  "file_versions.created_by": "move",
+  "file_version_ink.created_by": "move",
   "templates.created_by": "move",
   "whiteboard_templates.created_by": "move",
   "whiteboard_private.started_by": "move",
@@ -712,6 +722,7 @@ export async function mergeAccounts(admin: Identity, sourceId: string, targetId:
   await refuseLastKeyHolder(from);
   await mergeMemberships(from, to);
   await mergeSingles(from, to);
+  await hooks.mergeAppointments(from, to);
   const publish = await mergeContent(from, to, hooks);
   // The source's waiting watch voice notes are files (#1471): they go with their rows.
   await hooks.removeWatchAudio(from);

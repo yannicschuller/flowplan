@@ -26,6 +26,8 @@ import { isGuest, pageRole, requireMember, requirePage } from "@/modules/workspa
 import { inPinJournal, journalLocked } from "@/modules/page-locks/page-locks";
 import { cellText } from "@/modules/shared/cell-text";
 import {
+  EMPTY_FORM_ANSWER,
+  emptyFormAnswer,
   formConfigSchema,
   orderedFormFields,
   suggestionList,
@@ -204,6 +206,9 @@ export async function saveFormSubmission(
   );
   if (Object.keys(result.errors).length)
     throw new HttpError(400, Object.values(result.errors).join(" "));
+  // Nothing filled in at all (#1564).
+  if (emptyFormAnswer(fields.filter((f) => publicWritable(f, fields)), config, values, internal))
+    throw new HttpError(400, EMPTY_FORM_ANSWER);
   // Raw: the whole row, read as a Page.
   const page = (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!;
   for (const f of fields) {

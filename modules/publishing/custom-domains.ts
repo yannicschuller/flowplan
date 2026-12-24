@@ -316,5 +316,5 @@ export async function domainRobots(rawHost: string) {
   const state = await hostState(rawHost);
   if (state.status !== "verified") return null;
   const host = rawHost.toLowerCase().replace(/:\d+$/, "");
-  return `User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://${host}/sitemap.xml\n`;
+  return `User-agent: *\nAllow: /\nAllow: /api/share/*/share-image/\nDisallow: /api/\nSitemap: https://${host}/sitemap.xml\n`;
 }

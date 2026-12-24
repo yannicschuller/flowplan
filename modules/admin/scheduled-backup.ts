@@ -17,8 +17,8 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:f
 import { moveFile } from "./move-file";
 import { resolve } from "node:path";
 import { eq, sql } from "drizzle-orm";
+import { CONTENT_IN_USE, one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
-import { filesTable } from "@/modules/platform/db-schema/files";
 import { instanceStateTable } from "@/modules/platform/db-schema/instance-state";
 import { storageQueueTable } from "@/modules/platform/db-schema/storage-queue";
 import { instanceSettings } from "@/modules/instance/instance-settings";
@@ -101,7 +101,7 @@ async function purgeDeleted(prefix: string, oldest: number | null, now: number) 
     const copy = parseDeleted(key.slice(`${prefix}${DELETED_UPLOADS}/`.length));
     if (!copy) continue;
     const back =
-      (await orm.select({ one: sql`1` }).from(filesTable).where(eq(filesTable.id, copy.file)).limit(1)).length > 0 &&
+      !!(await one(CONTENT_IN_USE, copy.file, copy.file, copy.file)) &&
       !(await orm.select({ one: sql`1` }).from(storageQueueTable).where(eq(storageQueueTable.key, copy.file)).limit(1)).length;
     if (!back && !(purgeable(copy, oldest) && copy.at < now - DAY_MS)) continue;
     const response = await bucketFetch(key.slice(prefix.length), { method: "DELETE" });

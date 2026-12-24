@@ -34,6 +34,7 @@ const { defaultToolbarLayout, setToolbarItemShown, toolbarLayoutSchema } = await
 const modulesClient = await import("../modules/feature-modules/feature-modules-client");
 const toolsClient = await import("../modules/ui/sidebar-tools-pref-client");
 const toolbarClient = await import("../modules/documents/toolbar-layout-client");
+const { defaultLayout, makeWidget } = await import("../modules/shared/home-layout-schema");
 const { tick } = await import("../modules/workspaces/workspace-live");
 const { watchWorkspace } = await import("../modules/app-shell/watch-workspace");
 const { wantedFor } = await import("../modules/ui/ui/use-workspace-signals");
@@ -59,7 +60,7 @@ const anna = await account("anna"),
   ben = await account("ben");
 const wid = await createWorkspace(anna.id, "Einstellungen");
 // Chat and calls are off until a workspace switches them on (#951, #952): on here.
-await run("UPDATE workspaces SET modules_on=? WHERE id=?", JSON.stringify(["chat", "calls", "scheduling", "guestlinks"]), wid);
+await run("UPDATE workspaces SET modules_on=? WHERE id=?", JSON.stringify(["chat", "calls", "scheduling", "guestlinks", "appointments"]), wid);
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,?)", wid, ben.id, "owner");
 const boot = () => bootstrap(anna, wid);
 
@@ -290,6 +291,9 @@ test("live: a change of one's own settings reaches one's own tabs – in every w
     { action: "profile.personalLook", patch: { background: "cool" } },
     { action: "shortcuts.save", set: { search: ["Mod+Alt+J"] } },
     { action: "notification.prefs", kind: "comment", push: false },
+    { action: "home.save", workspaceId: wid, scope: "workspace", layout: { ...defaultLayout(), widgets: [makeWidget("notes", "pad")] } },
+    { action: "home.note", workspaceId: wid, widgetId: "pad", text: "Copied here" },
+    { action: "home.reset", workspaceId: wid },
   ]) {
     for (const t of [annaHere, annaThere, benHere]) t.got.length = 0;
     await command(anna, body);

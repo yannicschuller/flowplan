@@ -77,7 +77,7 @@ export const WORKSPACE_PRESETS: readonly WorkspacePreset[] = [
     off: ["flashcards", "journal", "notebooks"],
     spaces: [
       { de: "Planung", en: "Planning" },
-      { de: "Umsetzung", en: "Delivery" },
+      { de: "Umsetzung", en: "Delivery||phase" },
       { de: "Dokumentation", en: "Documentation" },
     ],
     library: false,
@@ -92,7 +92,7 @@ export const WORKSPACE_PRESETS: readonly WorkspacePreset[] = [
     label: { de: "Wissensbasis", en: "Knowledge base" },
     description: { de: "Ein Handbuch zum Nachschlagen, als Bibliothek", en: "A handbook to look things up in, as a library" },
     on: ["comments", "publishing"],
-    off: ["chat", "calls", "scheduling", "guestlinks", "timetracking", "journal", "flashcards", "meetings"],
+    off: ["chat", "calls", "scheduling", "guestlinks", "appointments", "timetracking", "journal", "flashcards", "meetings"],
     spaces: [
       { de: "Handbuch", en: "Handbook" },
       { de: "Anleitungen", en: "How-tos" },
@@ -110,7 +110,7 @@ export const WORKSPACE_PRESETS: readonly WorkspacePreset[] = [
     label: { de: "Privat", en: "Personal" },
     description: { de: "Für dich allein: Journal, Aufgaben und Notizen", en: "Just for you: journal, tasks and notes" },
     on: ["journal", "notebooks", "flashcards"],
-    off: ["chat", "calls", "scheduling", "guestlinks", "comments", "forms", "timetracking", "meetings"],
+    off: ["chat", "calls", "scheduling", "guestlinks", "appointments", "comments", "forms", "timetracking", "meetings"],
     spaces: [
       { de: "Notizen", en: "Notes" },
       { de: "Persönliches", en: "Personal" },

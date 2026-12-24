@@ -88,5 +88,6 @@ for (const q of ["Zebrafink", "Müller", order, "Ber", "kö", "x"]) await time(`
 t = performance.now();
 await drainSearchIndex();
 console.log(`global index built in ${Math.round(performance.now() - t)} ms`);
-for (const q of ["Zebrafink", "Müller", order]) await time(`global: "${q}"`, async () => (await searchWorkspace(ana, wid, q)).length);
+// Several words (#1608): next to each other, in another order, frequent ones, an exact phrase.
+for (const q of ["Zebrafink", "Müller", order, "Anna Müller", "Müller Anna", "Offen Berlin Müller", '"Anna Müller"']) await time(`global: "${q}"`, async () => (await searchWorkspace(ana, wid, q)).length);
 process.exit(0);

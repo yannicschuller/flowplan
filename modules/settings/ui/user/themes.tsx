@@ -81,6 +81,8 @@ export default function ThemesSection() {
   // Built-in names and descriptions are in the catalogues (modules/appearance/ui-theme.ts); the others as written.
   const nameOf = (e: ThemeEntry) => {
     const theme = e.theme ?? FLOWPLAN_THEME;
+    // "Clear" is also a button ("Leeren"); a theme file's name carries no context.
+    if (e.scope === "builtin" && e.id === "clear") return t("Klar", "Clear||theme");
     return e.scope === "builtin" ? t(theme.name.de || theme.name.en || "", theme.name.en || "") : themeName(theme, locale);
   };
   const newScopes = (v: View): EditorScope[] => ["user", ...(v.canSetDefault ? (["workspace"] as const) : []), ...(v.canInstall ? (["instance"] as const) : [])];

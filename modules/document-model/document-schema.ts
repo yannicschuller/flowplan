@@ -41,7 +41,6 @@ import {
 } from "@/modules/document-model/task-status";
 import type { TaskItemOptions } from "@tiptap/extension-task-item";
 import {
-  Table,
   TableCell,
   TableHeader,
   TableRow,
@@ -51,6 +50,8 @@ import Highlight from "@tiptap/extension-highlight";
 import TextAlign from "@tiptap/extension-text-align";
 import { FlowCode, Subscript, Superscript, TextColor } from "./text-marks";
 import { MarkShortcuts } from "./mark-shortcuts";
+import { hasOwnEdit } from "./own-edits";
+import { SharedTable } from "./table-repair";
 import { MermaidBlock } from "./mermaid-node";
 import { DrawioBlock } from "@/modules/document-model/drawio-node";
 import { FunctionPlot } from "@/modules/document-model/function-plot-node";
@@ -157,7 +158,7 @@ export const AnnotatedImage = Image.extend({
   },
 });
 // Tables with a caption: <caption> as their first child.
-export const CaptionedTable = Table.extend({
+export const CaptionedTable = SharedTable.extend({
   addAttributes() {
     return { ...this.parent?.(), caption: captionAttribute() };
   },
@@ -927,7 +928,8 @@ export const Indent = Extension.create({
       new Plugin({
         key: new PluginKey("indentInContainers"),
         appendTransaction: (transactions, _old, state) => {
-          if (!transactions.some((t) => t.docChanged)) return null;
+          // Not on loading or after changes of others (modules/document-model/own-edits.ts).
+          if (!hasOwnEdit(transactions)) return null;
           // Only where something changed, mapped to the final document.
           const ranges: [number, number][] = [];
           transactions.forEach((t, index) =>

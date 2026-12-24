@@ -17,12 +17,14 @@ function touchSession(page: Page) {
   return session;
 }
 
-// The phone's compact drawer (#1082): on a phone in the hand a page's drag
+// The phone's compact drawer (#1082), and tablets (#1607): on them a page's drag
 // handle and "+" in the tree show only once the page was held – the long
 // press opens its menu (with "Unterseite hinzufügen" and "Verschieben"),
 // and after the menu closes the handle and "+" of that row stay. Specs that
 // drag by the handle or tap the "+" hold the row first.
 export async function holdToShowHandles(page: Page, row: Locator) {
+  // On a tablet (#1607) the sidebar is docked: no drawer to keep open.
+  const drawer = (await page.locator(".app-shell.nav-open").count()) > 0;
   await expect(row.locator(".nav-drag")).toBeHidden();
   // The finger goes down at coordinates: the row has to be in sight (a long
   // tree – the demo account collects pages over a run – puts it below the
@@ -51,7 +53,7 @@ export async function holdToShowHandles(page: Page, row: Locator) {
   // Escape closes the menu, not the drawer.
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
-  await expect(page.locator(".app-shell.nav-open")).toHaveCount(1);
+  if (drawer) await expect(page.locator(".app-shell.nav-open")).toHaveCount(1);
   await expect(row.locator(".nav-drag")).toBeVisible();
   await expect(row.locator(".nav-add")).toBeVisible();
 }

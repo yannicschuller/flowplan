@@ -2,6 +2,7 @@
 import { reportDatabaseError, useDatabaseAction } from "./database-action";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { DatePart } from "@/modules/ui/ui/date-part";
+import { chartTextWidth } from "@/modules/ui/chart-text";
 import { personIds } from "@/modules/database-model/person-values";
 import { useState } from "react";
 import { Flag, Play, CheckCircle, PencilSimple, Trash, Plus, ChartLine, DotsSixVertical } from "@phosphor-icons/react";
@@ -408,9 +409,10 @@ function SprintCharts({ pageId, sprintId, version }: { pageId: string; sprintId:
   if (!charts || !charts.days.length) return null;
   const w = 560,
     h = 170,
-    pad = 28;
+    pad = 28,
+    left = Math.max(pad, chartTextWidth(String(charts.total)) + 8);
   const max = Math.max(1, charts.total);
-  const x = (i: number) => pad + (i / Math.max(1, charts.days.length - 1)) * (w - pad * 2);
+  const x = (i: number) => left + (i / Math.max(1, charts.days.length - 1)) * (w - left - pad);
   const y = (v: number) => h - pad + 4 - (v / max) * (h - pad * 1.6);
   const actual = charts.remaining
     .map((v, i) => (v === null ? null : `${x(i)},${y(v)}`))
@@ -423,17 +425,17 @@ function SprintCharts({ pageId, sprintId, version }: { pageId: string; sprintId:
       </button>
       {show && (
         <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={t(`Burndown: noch ${charts.remaining.filter((v) => v !== null).at(-1) ?? charts.total} von ${charts.total}`, `Burndown: ${charts.remaining.filter((v) => v !== null).at(-1) ?? charts.total} of ${charts.total} left`)}>
-          <line className="chart-axis" x1={pad} y1={h - pad + 4} x2={w - pad} y2={h - pad + 4} />
+          <line className="chart-axis" x1={left} y1={h - pad + 4} x2={w - pad} y2={h - pad + 4} />
           <polyline className="chart-ideal fill-none" points={charts.ideal.map((v, i) => `${x(i)},${y(v)}`).join(" ")} />
           <polyline className="chart-actual fill-none" points={actual} />
           {charts.remaining.map((v, i) => v !== null && <circle key={i} className="chart-dot fill-background" cx={x(i)} cy={y(v)} r={3} />)}
-          <text className="chart-label fill-muted-foreground" x={pad} y={h - 6}>
+          <text className="chart-label fill-muted-foreground" x={left} y={h - 6}>
             {charts.days[0].slice(5)}
           </text>
           <text className="chart-label fill-muted-foreground" x={w - pad} y={h - 6} textAnchor="end">
             {charts.days.at(-1)!.slice(5)}
           </text>
-          <text className="chart-label fill-muted-foreground" x={pad - 6} y={y(max) + 4} textAnchor="end">
+          <text className="chart-label fill-muted-foreground" x={left - 6} y={y(max) + 4} textAnchor="end">
             {charts.total}
           </text>
         </svg>

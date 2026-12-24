@@ -66,7 +66,7 @@ export function htmlCharset(bytes: Uint8Array): string {
 
 export async function htmlPreviewResponse(
   req: Request,
-  file: { id: string; name: string; mime: string },
+  file: { id: string; name: string; mime: string; content_key?: string | null },
   // "Bei dieser Datei immer zulassen" (#425, html-scripts-trust.ts): only the
   // signed-in route passes it, asked on HEAD while scripts are allowed.
   // Without the header (shared links, published pages) the viewer offers no
@@ -74,7 +74,7 @@ export async function htmlPreviewResponse(
   remembered?: () => Promise<boolean>,
 ) {
   requireHtmlFile(file);
-  return await readStored(file.id, htmlPreviewLimit(), async (handle, { size }) => {
+  return await readStored(file, htmlPreviewLimit(), async (handle, { size }) => {
     // HEAD (the viewer asks before it frames the page) reads only as much
     // as the character set needs.
     const head = req.method === "HEAD";

@@ -40,6 +40,7 @@ Under **Settings → Account & security**, the card **Sign-in & security** lists
 
 - Passkeys exist for accounts with e-mail and password. SSO accounts sign in with their provider, which may offer passkeys itself.
 - Passkeys belong to the domain in `APP_URL`. They need HTTPS (or `http://localhost` during development); a bare IP address does not work. Whoever changes the domain creates the passkeys anew.
+- Without HTTPS, e-mail and password come first on the sign-in page. **Sign in with a passkey** only appears there on `http://localhost`, in the apps for iPhone, iPad and Android below the form. {since=0.16.1}
 - **Confirming a new passkey:** a passkey confirms important steps itself, so adding one is confirmed like changing the e-mail address – with the password or an existing passkey. This also holds when the app creates a passkey. {since=0.15.0}
 - A passkey can be removed in the settings at any time.
 - In the desktop app, **Sign in with a passkey** and **Sign in with SSO** open the sign-in in the default browser and hand it back to the app afterwards ([Desktop apps](/operations#desktop-apps)).

@@ -34,7 +34,7 @@ import { OptionInput, type CreateOption } from "./option-picker";
 import { isMultiPerson, personIds } from "@/modules/database-model/person-values";
 import { PageIcon, reportError } from "@/modules/ui/ui/ui";
 import { searchRelation } from "@/modules/databases/relation-search";
-import { Cube, Eye, PencilSimple, Plus } from "@phosphor-icons/react";
+import { ClockCounterClockwise, Cube, Eye, PencilSimple, Plus } from "@phosphor-icons/react";
 import { isModelName } from "@/modules/files/model-formats";
 import { isHtmlName } from "@/modules/files/html-files";
 import { openHtml } from "@/modules/viewers/ui/html-viewer";
@@ -45,6 +45,7 @@ import { openOffice } from "@/modules/viewers/ui/office-viewer";
 import { fileImageProps } from "./file-image-viewer";
 import { FileNameField } from "@/modules/files/ui/file-name-field";
 import { onFileRenamed as subscribeFileRenamed } from "@/modules/files/ui/file-rename";
+import { openFileVersions } from "@/modules/files/ui/file-version-requests";
 type RelationRow = Pick<Row, "id" | "cells" | "icon">;
 // The records of a relation's database that can be made in its picker (#1517):
 // the database's name and what creates one there; true once it is there. The
@@ -989,6 +990,17 @@ function FilesInput({
                   onClick={() => setRenaming(url)}
                 >
                   <PencilSimple size={13} aria-hidden />
+                </button>
+              )}
+              {!disabled && fileIdOf(url) && names.has(url) && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  title={t("Versionen", "Versions")}
+                  aria-label={t(`Versionen von ${fileLabel(url, names)}`, `Versions of ${fileLabel(url, names)}`)}
+                  onClick={() => openFileVersions({ id: fileIdOf(url)!, name: fileLabel(url, names) })}
+                >
+                  <ClockCounterClockwise size={13} aria-hidden />
                 </button>
               )}
               {!disabled && (

@@ -2,6 +2,7 @@ import { z } from "zod";
 // The markers of Files images that the viewer opens
 // (modules/databases/ui/file-image-viewer.tsx, #928), outside the client module so
 // server-rendered pages (the published table, #1311) can use them too.
+import { VERSION_QUERY } from "@/modules/shared/file-address";
 
 // Marks a link of a Files value that is an image the viewer can show.
 export const FILE_IMAGE_ATTRIBUTE = "data-file-image";
@@ -10,7 +11,7 @@ export const FILE_IMAGE_ATTRIBUTE = "data-file-image";
 // those behind "+N" included.
 export const FILE_IMAGES_ATTRIBUTE = "data-file-images";
 // Uploaded files of this instance, also through a share.
-export const OWN_FILE = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+)$/;
+export const OWN_FILE = new RegExp(String.raw`^/api/(files/[\w-]+${VERSION_QUERY}|share/[\w-]+/files/[\w-]+)$`);
 
 // What /api/files serves as a picture (modules/files/file-response.ts); other image
 // types (HEIC, SVG, …) come as a download and keep doing so.

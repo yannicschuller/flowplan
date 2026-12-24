@@ -11,7 +11,7 @@ import { join } from "node:path";
 import * as Y from "yjs";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-columns-block-"));
 process.env.APP_URL = "https://flowplan.example.test";
-const { EditorState, TextSelection } = await import("@tiptap/pm/state");
+const { EditorState, TextSelection, Plugin } = await import("@tiptap/pm/state");
 type Transaction = import("@tiptap/pm/state").Transaction;
 const { updateYFragment, yXmlFragmentToProseMirrorRootNode } = await import("y-prosemirror");
 const { documentSchema } = await import("../modules/document-model/document-schema");
@@ -142,6 +142,14 @@ test("the tidying plugin fixes this person's changes, not other people's", async
   // The same change from someone else (Yjs) stays as it came.
   const remote = s.applyTransaction(s.tr.insert(at, inner).setMeta(ySyncPluginKey, { isChangeOrigin: true })).state;
   assert.equal(hasNestedColumns(remote.doc), true);
+  // Also when another plugin adds a step to it (#1633).
+  const adding = new Plugin({
+    appendTransaction: (trs, _old, state) => (trs.some((tr) => tr.getMeta(ySyncPluginKey)) ? state.tr.insertText("!", textPos(state.doc, "x")) : null),
+  });
+  const both = s.reconfigure({ plugins: [adding, columnsTidyPlugin()] });
+  const added = both.applyTransaction(both.tr.insert(at, inner).setMeta(ySyncPluginKey, { isChangeOrigin: true })).state;
+  assert.equal(added.doc.textContent.includes("!"), true);
+  assert.equal(hasNestedColumns(added.doc), true);
 });
 
 test("Backspace in an empty column removes it; with one column left the blocks flow back", () => {

@@ -54,7 +54,7 @@ import {
   Suggestion,
   SuggestChanges,
 } from "@/modules/document-model/suggestions";
-import { syncedBlockNode, type SyncedContext } from "@/modules/documents/ui/synced-block";
+import { syncedBlockNode, type PagePlace, type SyncedContext } from "@/modules/documents/ui/synced-block";
 import { meetingNode, MeetingCiteView, MeetingTranscriptView, type MeetingContext } from "@/modules/meetings/ui/meeting-block";
 import { MeetingAgenda, MeetingSegmentNode, MeetingSummary } from "@/modules/document-model/meeting-schema";
 import { VoiceRecorder } from "@/modules/transcription/ui/voice-recorder";
@@ -92,6 +92,7 @@ import {
 import { BlockIds, HeadingLinks } from "@/modules/document-model/block-ids-plugin";
 import { showToast, showUndo } from "@/modules/ui/ui/toast";
 import { documentStoreName, markUnsent, rescueOlderGenerations } from "@/modules/documents/ui/unsent-rescue";
+import { accountHeaders, openWriter, type Writer } from "@/modules/unsent/ui/unsent-store";
 import { noteLocked } from "@/modules/page-locks/unlock-signal";
 import { copyImage } from "@/modules/documents/copy-image";
 import { whiteboardEmbedNode } from "@/modules/whiteboards/ui/embed";
@@ -477,6 +478,11 @@ function useEditorPluginCommit<T>(
 }
 
 type DocumentEditorProps = {
+  // The open page as it was loaded (of a record: its database; of a synced
+  // block: the page that shows it). `pages` may not have it yet – a page
+  // just created elsewhere (#1582) – and its workspace must not come out
+  // empty then.
+  place: PagePlace;
   // The page numbers the captions of images, tables and code blocks.
   captionNumbers?: boolean;
   // A record written inline in a feed, one of many: on a phone its toolbar
@@ -530,7 +536,7 @@ function caretCoordinates(editor: TiptapEditor, from: number, _tick: number) {
 
 export default memo(DocumentEditor);
 function DocumentEditor(props: DocumentEditorProps) {
-  const { pageId, rowId, generation, pages, members } = props;
+  const { pageId, rowId, generation, pages, members, place } = props;
   const liveKey = documentKey(pageId, rowId, generation);
   const host = pages.find((p) => p.id === pageId);
   const names = new Map(members.map((m) => [m.id, m.name]));
@@ -543,6 +549,7 @@ function DocumentEditor(props: DocumentEditorProps) {
       {...props}
       liveKey={liveKey}
       host={host}
+      home={host ?? place}
       names={names}
       linkedSources={linkedSources}
     />
@@ -609,15 +616,18 @@ function TiptapSession({
   toolbarInPlace = false,
   liveKey,
   host,
+  home,
   names,
   linkedSources,
-}: DocumentEditorProps & {
+}: Omit<DocumentEditorProps, "place"> & {
   liveKey: string;
   host: Page | undefined;
+  home: PagePlace;
   names: Map<string, string>;
   linkedSources: ReturnType<typeof useDatabaseEntries>;
 }) {
   const t = useT();
+  const workspaceId = home.workspace_id;
   const actionFailed = useCallback((cause: unknown, fallback?: string) => {
     if (isCancelled(cause) || (cause instanceof Error && cause.name === "AbortError")) return;
     if (cause instanceof UnreadableFile || cause instanceof FolderNotUploadable) return onError(cause.message);
@@ -710,6 +720,8 @@ function TiptapSession({
     // holding unsent changes (modules/documents/ui/unsent-rescue.ts, #943).
     stored = useRef<IndexeddbPersistence | null>(null),
     marked = useRef(false),
+    // Its note for the sender in the background (#1561, modules/unsent/ui/unsent-sync.ts).
+    writer = useRef<Writer | null>(null),
     // The server has a newer generation (409): nothing more is sent from
     // this editor; it is replaced by one of the new generation.
     outdated = useRef(false),
@@ -883,7 +895,6 @@ function TiptapSession({
   // The spreadsheet card being converted to a table (#790).
   const [sheetToTable, setSheetToTable] = useState<{ pos: number; card: PMNode } | null>(null);
   const numberCaptions = !rowId && captionNumbers;
-  const pluginWorkspaceId = host?.workspace_id || pages[0]?.workspace_id || "";
   const pluginData = useMemo<EditorPluginData>(() => ({
     draft,
     linked: {
@@ -896,12 +907,12 @@ function TiptapSession({
       update: () => bytesTo64(Y.encodeStateAsUpdate(doc)),
       receive: (state) => Y.applyUpdate(doc, from64(state), "remote"),
     },
-    synced: { userId, pages, members, editable, onError },
+    synced: { userId, place: home, pages, members, editable, onError },
     meeting: {
       userId,
       pageId,
       rowId,
-      workspaceId: pluginWorkspaceId,
+      workspaceId,
       members,
       editable,
       onError,
@@ -910,7 +921,7 @@ function TiptapSession({
     readOnlyHint: readOnlyHint || t("Nicht änderbar", "Cannot be changed"),
     suggesting: suggesting && editable,
     numberCaptions,
-  }), [draft, pageId, rowId, userId, pages, members, generation, doc, editable, onError, pluginWorkspaceId, names, readOnlyHint, t, suggesting, numberCaptions]);
+  }), [draft, pageId, rowId, userId, pages, members, generation, doc, editable, onError, home, workspaceId, names, readOnlyHint, t, suggesting, numberCaptions]);
   const [bindings, setBindings] = useState(() => editorPluginBindings(doc, pluginData));
   if (bindings.doc !== doc) setBindings(editorPluginBindings(doc, pluginData));
   // Creates the draft day once (several callers may ask at the same time).
@@ -954,11 +965,10 @@ function TiptapSession({
   const createTags = useTagOptions().createTags;
   const allMentionTags = useMentionTags();
   const createMentionTag = async (name: string) => {
-    if (!host) return null;
     try {
       // A new tag of the page's space, as one added in its properties bar;
       // the server checks the rights (tag.save).
-      const made = await api<{ id: string }>("/api/command", { action: "tag.save", workspaceId: host.workspace_id, name, spaceId: host.space_id ?? null });
+      const made = await api<{ id: string }>("/api/command", { action: "tag.save", workspaceId, name, spaceId: home.space_id ?? null });
       window.dispatchEvent(new Event("flowplan:pages-changed"));
       return { id: made.id, name };
     } catch (error) {
@@ -1513,7 +1523,6 @@ function TiptapSession({
   // their place, in one step (undo brings the blocks back; the page stays).
   const convertBlocksToPage = async (positions: number[]) => {
     if (!editor || editor.isDestroyed) return;
-    if (!host) throw new Error(t("Die Seite wurde nicht gefunden.", "The page was not found."));
     const range = blockRange(editor.state.doc, positions);
     const first = range.blocks[0].node;
     const single = range.blocks.length === 1;
@@ -1529,9 +1538,9 @@ function TiptapSession({
     title = title.slice(0, 200) || t("Unbenannt", "Untitled");
     const created = await api<{ id: string }>("/api/command", {
       action: "page.create",
-      workspaceId: host.workspace_id,
-      spaceId: host.space_id,
-      ...(!rowId && { parentId: host.id }),
+      workspaceId,
+      spaceId: home.space_id,
+      ...(!rowId && { parentId: home.id }),
       title,
       kind: "document",
     });
@@ -1859,6 +1868,7 @@ function TiptapSession({
       if (!created.current) {
         if (!(await ensureCreated())) break attempt;
         sendAll.current = true;
+        if (!notKept.current) writer.current?.mark();
       }
       if (dirty.current && editable) {
         dirty.current = false;
@@ -1886,16 +1896,19 @@ function TiptapSession({
             client: liveId,
             html: currentHtml.current(),
             ...(!!ride && { presence: ride.presence }),
-          });
+          }, accountHeaders(userId));
           commentMoves.acknowledge(movedComments);
           ride?.done(result.peers || null);
           ride = null;
           pending.current.splice(0, sent);
           if (all) sendAll.current = false;
           // Everything is on the server: the store holds nothing unsent.
-          if (marked.current && !pending.current.length && !dirty.current && stored.current) {
-            marked.current = false;
-            markUnsent(stored.current, false);
+          if (!pending.current.length && !dirty.current) {
+            if (marked.current && stored.current) {
+              marked.current = false;
+              markUnsent(stored.current, false);
+            }
+            writer.current?.clear();
           }
           applyRemote(result.state);
           // Page cards of whiteboards in this window show it anew (#549).
@@ -1977,7 +1990,7 @@ function TiptapSession({
       }
     }
     finish();
-  }, [doc, commentMoves, editor, editable, pageId, rowId, generation, liveId, applyRemote, onStatus, actionFailed, ensureCreated, t]);
+  }, [doc, commentMoves, editor, editable, pageId, rowId, userId, generation, liveId, applyRemote, onStatus, actionFailed, ensureCreated, t]);
   // "In Datenbank umwandeln" (#118): the table around the cursor becomes a
   // database below this document (the server creates it with its records);
   // an embedded view of it takes the table's place in one step, so undo
@@ -2295,17 +2308,29 @@ function TiptapSession({
       movedComments,
     });
     // SPA navigation must flush before effect cleanup marks the editor unready.
-    // IndexedDB remains the retry source if the request cannot finish.
+    // IndexedDB remains the retry source if the request cannot finish: the
+    // note stays until the answer is here, and the page is sent again in the
+    // background (modules/unsent/ui/unsent-sync.ts).
+    const store = stored.current,
+      note = writer.current,
+      last = pending.current.at(-1);
     const failed = () => console.warn("Document save on leave was not confirmed");
     fetch("/api/command", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...accountHeaders(userId) },
       body,
       keepalive: new TextEncoder().encode(body).length < 60000,
     }).then((response) => {
-      if (!response.ok) failed();
+      if (!response.ok) return failed();
+      // Nothing written since (the editor may still be open: a tab that stayed).
+      if (pending.current.at(-1) !== last) return;
+      if (store) {
+        if (stored.current === store) marked.current = false;
+        markUnsent(store, false);
+      }
+      note?.clear();
     }).catch(failed);
-  }, [commentMoves, editable, pageId, rowId, generation, doc]);
+  }, [commentMoves, editable, pageId, rowId, userId, generation, doc]);
   useSubscription(() => {
     if (!editor) return () => {};
     let alive = true;
@@ -2315,6 +2340,14 @@ function TiptapSession({
     );
     stored.current = persistence;
     marked.current = false;
+    const note = editable
+      ? openWriter({ kind: "document", name: documentStoreName(userId, pageId, rowId, generation), pageId, ...(!!rowId && { rowId }), generation })
+      : null;
+    writer.current = note;
+    // A draft day is not on the server: it waits in its own place (modules/journal/journal-offline.ts).
+    const wrote = () => {
+      if (created.current && !notKept.current) note?.mark();
+    };
     let started = false;
     // `kept`: the device holds the document (IndexedDB). Without room (the
     // device refuses to open the store, #370) the editor works in memory
@@ -2339,10 +2372,13 @@ function TiptapSession({
       // right away (changes kept in IndexedDB, content set from the HTML):
       // opening an unchanged document asks nothing.
       dirty.current = editable && !sameAsServer(doc, initial.current.state);
-      if (dirty.current && kept && !marked.current) {
-        marked.current = true;
-        markUnsent(persistence, true);
-      }
+      if (dirty.current && kept) {
+        if (!marked.current) {
+          marked.current = true;
+          markUnsent(persistence, true);
+        }
+        wrote();
+      } else if (editable && !dirty.current) note?.clear();
       // Caught up by the live channel already (its "ready"): nothing to check.
       const status = !kept && editable && (!navigator.onLine || isPendingPage(pageId) || !!bindings.draft()) ? "not-kept" : navigator.onLine ? (editable && !(caughtUp.current && !dirty.current) ? "syncing" : "saved") : "saved-offline";
       checkPending.current = status === "syncing";
@@ -2366,6 +2402,7 @@ function TiptapSession({
         marked.current = true;
         markUnsent(persistence, true);
       }
+      wrote();
       if (ready.current) {
         dirty.current = true;
         saveSoon.current?.();
@@ -2378,6 +2415,8 @@ function TiptapSession({
       ready.current = false;
       doc.off("update", update);
       if (stored.current === persistence) stored.current = null;
+      if (writer.current === note) writer.current = null;
+      note?.close();
       persistence.destroy().catch(() => console.warn("Document storage could not be closed"));
     };
   }, [
@@ -2458,13 +2497,13 @@ function TiptapSession({
     if (!response.ok) throw new ApiError(message, response.status);
   }
   async function importDrawing(file: File) {
-    if (!host || needsConnection()) return;
+    if (needsConnection()) return;
     try {
       onStatus("importing");
       const form = new FormData();
-      form.set("workspaceId", host.workspace_id);
-      form.set("spaceId", host.space_id);
-      if (!rowId) form.set("parentId", host.id);
+      form.set("workspaceId", workspaceId);
+      form.set("spaceId", home.space_id);
+      if (!rowId) form.set("parentId", home.id);
       form.set("file", file);
       const r = await fetch("/api/whiteboards/import", { method: "POST", body: form });
       const data = await r.json();
@@ -2871,7 +2910,18 @@ function TiptapSession({
       icon: ListNumbers,
       run: () => editor?.chain().focus().toggleOrderedList().run(),
     },
-    // Before the quote block, so "/zitat" finds the citation first.
+    // Before the citation: several languages call both the same ("Cita",
+    // "Cytat", "引用"), and that word means the quote first (#1587).
+    {
+      id: "quote",
+      group: "basic",
+      shortcut: "\"",
+      name: t("Zitat", "Quote"),
+      keywords: ["quote", ">"],
+      description: t("Einen Gedanken hervorheben", "Highlight a thought"),
+      icon: Quotes,
+      run: () => editor?.chain().focus().toggleBlockquote().run(),
+    },
     {
       id: "citation",
       group: "advanced",
@@ -2894,16 +2944,6 @@ function TiptapSession({
           .focus()
           .insertContent({ type: "bibliography", attrs: { title: t("Literaturverzeichnis", "References") } })
           .run(),
-    },
-    {
-      id: "quote",
-      group: "basic",
-      shortcut: "\"",
-      name: t("Zitat", "Quote"),
-      keywords: ["quote", ">"],
-      description: t("Einen Gedanken hervorheben", "Highlight a thought"),
-      icon: Quotes,
-      run: () => editor?.chain().focus().toggleBlockquote().run(),
     },
     // One callout entry (Notion's): a plain box with a light bulb. The kinds
     // (the five GitHub alerts) are found by typing their name; inside a
@@ -3360,7 +3400,7 @@ function TiptapSession({
       run: async () => {
         try {
           const list = await api<{ blocks: { id: string; preview: string; origin: string }[] }>(
-            `/api/synced?workspace=${host?.workspace_id || ""}`,
+            `/api/synced?workspace=${workspaceId}`,
           );
           setSyncedPicker(list.blocks);
         } catch (error) {
@@ -3761,7 +3801,7 @@ function TiptapSession({
   // The mention dialog's day of the journal (modules/documents/ui/mention-picker.tsx).
   async function insertDayLink(date: string) {
     try {
-      const link = await linkJournalDay(host?.workspace_id || pages[0]?.workspace_id || "", pageId, date);
+      const link = await linkJournalDay(workspaceId, pageId, date);
       editor
         ?.chain()
         .focus()
@@ -3773,7 +3813,6 @@ function TiptapSession({
       actionFailed(e);
     }
   }
-  const workspaceId = host?.workspace_id || pages[0]?.workspace_id || "";
   // The link dialog works on the selection grown to the whole link it
   // touches: text and address prefilled (#530).
   const openLinkDialog = () => {
@@ -4838,7 +4877,7 @@ function TiptapSession({
       {editable && tagSuggest.trigger && (
         <TagSuggest
           suggest={tagSuggest}
-          tags={tagsForPage(allMentionTags, host?.space_id)}
+          tags={tagsForPage(allMentionTags, home.space_id)}
           createTags={createTags}
           create={createMentionTag}
         />
@@ -4941,7 +4980,7 @@ function TiptapSession({
       {citeOpen && (
         <CitationDialog
           open
-          workspaceId={host?.workspace_id || ""}
+          workspaceId={workspaceId}
           onClose={() => setCiteOpen(false)}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -4980,13 +5019,12 @@ function TiptapSession({
           <button
             className="button primary"
             onClick={async () => {
-              if (!host) return;
               try {
                 const created = await api<{ id: string }>("/api/command", {
                   action: "page.create",
-                  workspaceId: host.workspace_id,
-                  spaceId: host.space_id,
-                  ...(!rowId && { parentId: host.id }),
+                  workspaceId,
+                  spaceId: home.space_id,
+                  ...(!rowId && { parentId: home.id }),
                   title: boardSearch.trim() || t("Whiteboard", "Whiteboard"),
                   kind: "whiteboard",
                 });
@@ -5203,7 +5241,7 @@ function TiptapSession({
         }}
         pages={pages}
         members={members}
-        workspaceId={host?.workspace_id}
+        workspaceId={workspaceId}
         excludePageId={pageId}
         excludeRowId={rowId}
         files

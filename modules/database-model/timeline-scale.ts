@@ -195,13 +195,23 @@ export const zoomScroll = (scrollLeft: number, px: number, from: number, to: num
   Math.max(0, ((scrollLeft + px) * to) / from - px);
 // ‹ and › move by about 80 % of what is visible.
 export const arrowStep = (visible: number) => Math.max(40, Math.round(visible * 0.8));
-// Where a view opens without a remembered position: the start of a saved
-// range, else the start of today's period (as before #390).
-export function initialLeft({ window, ranged, today, scale }: { window: DayRange; ranged: boolean; today: number; scale: Scale }) {
-  return ranged ? window.start : periodBounds(today, scale).start;
-}
 // "Heute": today at 15 % of the visible width.
 export const todayLeft = (today: number, visible: number, dayWidth: number) => today - (visible * 0.15) / dayWidth;
+// Lanes narrower than this (a phone) show about a week of a month.
+const NARROW_LANES = 480;
+// Where a view opens without a remembered position: the start of a saved
+// range, else the start of today's period (as before #390). On a phone that
+// left today out of sight for most of a month (#1610): there today shows as
+// "Heute" shows it, unless it is in view from the start anyway.
+export function initialLeft({ window, ranged, today, scale, visible, dayWidth }: { window: DayRange; ranged: boolean; today: number; scale: Scale; visible: number; dayWidth: number }) {
+  const start = ranged ? window.start : periodBounds(today, scale).start;
+  if (visible >= NARROW_LANES || today < window.start || today >= window.end || (today + 1 - start) * dayWidth <= visible) return start;
+  return Math.max(window.start, todayLeft(today, visible, dayWidth));
+}
+// Until #1610 the opening position itself was remembered, so phones kept
+// opening at the start of the period: such a day is no place someone chose.
+export const chosenLeft = (stored: number | null, visible: number, scale: Scale) =>
+  stored !== null && visible < NARROW_LANES && periodBounds(stored, scale).start === stored ? null : stored;
 
 // ISO 8601 calendar week (weeks start on Monday, week 1 holds the first
 // Thursday of the year).

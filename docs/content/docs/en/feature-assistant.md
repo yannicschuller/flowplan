@@ -14,13 +14,13 @@ Under **Settings → Features** the features show as 25 cards in five groups, ea
 | --- | --- |
 | **Writing** | **Documents** (always on), **Notebooks & handwriting**, **PDF annotation**, **Whiteboards**, **draw.io diagrams** |
 | **Organising** | **Databases** (always on), **More views** (board, calendar, timeline, gallery, chart, feed and sprints), **Forms & surveys**, **Dashboards**, **Journal** |
-| **Planning & team** | **Tasks & reminders** (always on), **Meetings & transcription**, **Comments**, **Calendar sync**, **Time tracking**, **Chat**, **Calls**, **Scheduled meetings** and **Guest links** ([Chat](/chat), [Calls](/calls), [Scheduled meetings](/scheduled-meetings)) {since=0.14.0}, **Email** ([Mail client](/mail-client)) {since=0.16.0} |
+| **Planning & team** | **Tasks & reminders** (always on), **Meetings & transcription**, **Comments**, **Calendar sync**, **Time tracking**, **Chat**, **Calls**, **Scheduled meetings** and **Guest links** ([Chat](/chat), [Calls](/calls), [Scheduled meetings](/scheduled-meetings)) {since=0.14.0}, [**Appointments**](/appointments) {since=0.17.0}, **Email** ([Mail client](/mail-client)) {since=0.16.0} |
 | **Learning** | **Flashcards** |
 | **Sharing & extending** | **Publishing & public links**, **Workflows**, **Marketplace & plugins**, **AI** |
 
 **Documents**, **Databases** and **Tasks & reminders** are what Flowplan is: they have no switch. Some blocks need others: **Calendar sync** needs **More views**, **Guest links** need **Scheduled meetings** and **Calls**. {since=0.14.0} Switching a block off takes along what needs it (**This also takes: “Calendar sync”**); switching one on brings what it needs.
 
-**Chat**, **Calls**, **Scheduled meetings** and **Guest links** start switched off in every workspace until its owners switch them on under **Settings → Workspace → Features** ([Workspace features](/workspace-appearance#workspace-features)). {since=0.14.0}
+**Chat**, **Calls**, **Scheduled meetings** and **Guest links** start switched off in every workspace until its owners switch them on under **Settings → Workspace → Features** ([Workspace features](/workspace-appearance#workspace-features)). {since=0.14.0} So do **Appointments**; the assistant does not propose them by itself. {since=0.17.0}
 
 **Email** is off on an instance until its admins switch on the mail client under **Mail** ([Mail client](/mail-client#switching-it-on)); until then the card can be on, but nobody has a **Mail** tab. {since=0.16.0}
 

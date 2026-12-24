@@ -14,7 +14,7 @@ import { appOrigin, publicPagesOrigin } from "@/modules/publishing/public-pages"
 import { servedOnPublicHost } from "@/modules/publishing/public-pages-server"
 import { legalLinks } from "@/modules/platform/legal-links"
 import { reportsEnabled, reportHref } from "@/modules/publishing/content-reports"
-import { redirect } from "@tanstack/react-router"
+import { notFound, redirect } from "@tanstack/react-router"
 import { getRequest } from "@tanstack/react-start/server"
 export async function loadForm(token: string) {
   const locale = await requestLocale()
@@ -76,6 +76,8 @@ export async function loadForm(token: string) {
       },
     }
   } catch (e) {
+    // An unknown or closed form: the same 404 page as an unknown share link (#1581).
+    if (e instanceof HttpError && e.status === 404) throw notFound()
     return {
       error:
         e instanceof HttpError ? localizedMessage(e.message, locale) : t("Formular konnte nicht geladen werden. Lade die Seite neu.", "The form could not be loaded. Reload the page."),

@@ -241,6 +241,9 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const { addPage, subPageImpl, subPageCreator } = addPageFlow;
   subPageImpl.current = subPageCreator;
   const pageSelection = usePageSelection({
+    screen,
+    pageId,
+    treeRoot: treeUi.treeRoot,
     treeIndex,
     setSelectedPages,
     lastSelected,
@@ -324,8 +327,8 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
       <DocumentTitle title={browserTabTitle} />
       {/* This person's typeface (#512), over the look's interface font. */}
       <PersonalFontStyle font={boot.uiFont} />
-      {/* This person's text size (#857) for pages, records and comments. */}
-      <TextSizeStyle size={textSize} />
+      {/* This person's text size (#857) for pages, records, comments and the interface. */}
+      <TextSizeStyle size={textSize} type={boot.uiTheme?.theme?.tokens.type} />
       {focusMode && screen === "page" && data && (
         <FocusBar
           pageId={data.page.id}

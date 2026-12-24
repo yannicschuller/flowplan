@@ -1,7 +1,8 @@
 // The containers a file can sit in that the files module must not know: a
-// chat conversation (uploads, who may read, the media library's chat files)
-// and a database's records (files used only by records hidden from the
-// person). chat and databases are features above files, so
+// chat conversation (uploads, who may read, the media library's chat files),
+// a database's records (files used only by records hidden from the person)
+// and a folder (names are unique in it, its content has a "changed" time,
+// #1658). chat, databases and folders are features above files, so
 // modules/api/file-containers-registration.ts registers how to ask them when
 // it loads; the entries that load it – modules/api/api.ts, app/layout.tsx and
 // through api.ts data-steps.ts and the job worker – find it registered. Asking with nothing registered throws
@@ -28,6 +29,10 @@ export type FileContainers = {
   ): Promise<{ id: string; url: string; name: string; mime: string; size: number }>;
   hiddenFileIds(user: Identity, page: PageRef): Promise<Set<string>>;
   hiddenRowFileIds(user: Identity, page: PageRef): Promise<Set<string>>;
+  // Inside a transaction: the name a file gets in the folder (`except`: the
+  // file itself), and that the folder's content changed.
+  nameInFolder(pageId: string, name: string, except?: string): Promise<string>;
+  folderEdited(user: Identity, pageId: string): Promise<void>;
 };
 
 const holder: typeof globalThis & { flowplanFileContainers?: { containers: FileContainers } } = globalThis;

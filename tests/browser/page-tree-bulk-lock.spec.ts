@@ -45,7 +45,10 @@ test("sidebar locks and unlocks a selection of pages and skips read-only pages",
       }
       for (const name of names) await nav.getByRole("checkbox", { name: `${name} auswählen` }).check();
     } else {
-      await title(names[0]).click({ modifiers: ["Shift"] });
+      // Not by Shift-click: that takes the open page along (#1535).
+      if (!(await nav.locator(".page-select").count()))
+        await nav.getByRole("button", { name: "Seiten auswählen" }).first().click();
+      await title(names[0]).click();
       for (const name of names.slice(1)) await title(name).click({ modifiers: ["ControlOrMeta"] });
     }
   };

@@ -7,13 +7,16 @@
 // does not stop the next. Kept apart from React (modules/files/ui/
 // file-page-uploads.tsx shows it) so the tests can drive it.
 // Files dropped on a database view (#905) go the same queue as records:
-// a place with `record` (POST /api/upload, purpose "record").
+// a place with `record` (POST /api/upload, purpose "record"). Files for a
+// folder (#1658) too: a place with `folder`, stored as they are (photos do
+// not shrink: a folder keeps the original); with `version` as the new version
+// of that file (#1659).
 import { z } from "zod";
 import { errorText } from "@/modules/platform/error-message";
 import { isCancelled, sendWithProgress, type Progress } from "@/modules/ui/upload-progress";
 
 export type RecordPlace = { databaseId: string; fileField?: string; createFileField?: boolean };
-export type FilePagePlace = { spaceId: string; parentId: string | null; record?: RecordPlace };
+export type FilePagePlace = { spaceId: string; parentId: string | null; record?: RecordPlace; folder?: string; version?: string };
 export type CreatedRecord = { pageId: string; rowId: string; fileField: string };
 export type CreatedFilePage = { id: string; title: string; spaceId: string; parentId: string | null };
 export type FilePageUpload = {
@@ -28,7 +31,9 @@ export type FilePageUpload = {
   place: FilePagePlace;
 };
 
-const uploadAnswer = z.object({
+const storedVersion = z.object({ id: z.string(), url: z.string(), name: z.string(), version: z.number() });
+type StoredVersion = z.infer<typeof storedVersion>;
+const uploadAnswer = storedVersion.partial().extend({
   page: z.object({ id: z.string(), title: z.string(), spaceId: z.string(), parentId: z.string().nullable() }).optional(),
   record: z.object({ pageId: z.string(), rowId: z.string(), fileField: z.string() }).optional(),
 });
@@ -39,18 +44,31 @@ export type Sender = (form: FormData, options: { size: number; onProgress: (prog
 // that refuses does so before the file is sent.
 export function filePageForm(file: File, place: FilePagePlace) {
   const form = new FormData();
+  // With its name: a file of a chosen folder would otherwise go up under its
+  // whole path (webkitRelativePath, in Chrome).
   if (place.record) {
     form.set("purpose", "record");
     form.set("pageId", place.record.databaseId);
     if (place.record.fileField) form.set("fileField", place.record.fileField);
     if (place.record.createFileField) form.set("createFileField", "1");
-    form.set("file", file);
+    form.set("file", file, file.name);
+    return form;
+  }
+  if (place.version) {
+    form.set("purpose", "version");
+    form.set("fileId", place.version);
+    form.set("file", file, file.name);
+    return form;
+  }
+  if (place.folder) {
+    form.set("pageId", place.folder);
+    form.set("file", file, file.name);
     return form;
   }
   form.set("purpose", "page");
   form.set("spaceId", place.spaceId);
   if (place.parentId) form.set("parentId", place.parentId);
-  form.set("file", file);
+  form.set("file", file, file.name);
   return form;
 }
 
@@ -60,6 +78,10 @@ export function filePageUploads(options: {
   prepare?: (file: File) => Promise<File>;
   onChange: (items: FilePageUpload[]) => void;
   onCreated?: (page: CreatedFilePage, item: FilePageUpload) => void;
+  // A file arrived in a folder.
+  onStored?: (folderId: string) => void;
+  // It became a new version of a file there.
+  onVersion?: (file: StoredVersion) => void;
   // All files of the queue are through (made, refused or cancelled).
   onIdle?: (items: FilePageUpload[]) => void;
 }) {
@@ -83,7 +105,7 @@ export function filePageUploads(options: {
         files.delete(key);
         patch(key, { state: "uploading", loaded: 0 });
         try {
-          const file = options.prepare ? await options.prepare(original) : original;
+          const file = options.prepare && !next.place.folder ? await options.prepare(original) : original;
           if (items.find((i) => i.key === key)?.state !== "uploading") continue;
           const request = options.send(filePageForm(file, next.place), {
             size: file.size,
@@ -94,6 +116,9 @@ export function filePageUploads(options: {
           const done = { state: "done" as const, loaded: file.size, size: file.size, page: answer.page, record: answer.record };
           patch(key, done);
           if (answer.page) options.onCreated?.(answer.page, items.find((i) => i.key === key)!);
+          const version = next.place.version ? storedVersion.safeParse(answer).data : undefined;
+          if (version) options.onVersion?.(version);
+          if (next.place.folder) options.onStored?.(next.place.folder);
         } catch (error) {
           if (isCancelled(error) || items.find((i) => i.key === key)?.state === "cancelled") patch(key, { state: "cancelled" });
           else patch(key, { state: "failed", error: errorText(error) });
@@ -114,11 +139,13 @@ export function filePageUploads(options: {
     if (current?.key === key) current.cancel();
   };
   return {
-    add(chosen: File[], place: FilePagePlace) {
-      for (const file of chosen) {
+    // `versions`: per file the one it becomes a new version of, or null.
+    add(chosen: File[], place: FilePagePlace, versions: readonly (string | null)[] = []) {
+      for (const [i, file] of chosen.entries()) {
         const key = ++serial;
+        const version = versions[i];
         files.set(key, file);
-        items = [...items, { key, name: file.name, size: file.size, loaded: 0, state: "waiting", place }];
+        items = [...items, { key, name: file.name, size: file.size, loaded: 0, state: "waiting", place: version ? { ...place, version } : place }];
       }
       changed();
       run().catch(() => console.error("File upload queue failed"));

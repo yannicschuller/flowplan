@@ -6,8 +6,9 @@
 // (documents, record attachments, the media library, read-only and
 // published pages) opens it instead of downloading; in text being edited
 // only with ⌘/Ctrl, and never a link marked as a download.
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { useViewerEntry } from "@/modules/ui/ui/use-viewer-entry";
 import { ViewerLoading } from "@/modules/ui/ui/viewer-state";
 import { fileLink } from "@/modules/shared/file-url";
 
@@ -40,7 +41,7 @@ export function clickedFile<K>(event: Pick<MouseEvent, "button" | "defaultPreven
 }
 
 export function ViewerHost<K>({ viewer, children }: { viewer: FileViewer<K>; children: (file: OpenedFile<K>, close: () => void) => ReactNode }) {
-  const [open, setOpen] = useState<OpenedFile<K> | null>(null);
+  const [open, setOpen] = useViewerEntry<OpenedFile<K>>();
   useSubscription(() => {
     const click = (event: MouseEvent) => {
       const file = clickedFile(event, viewer);
@@ -61,7 +62,7 @@ export function ViewerHost<K>({ viewer, children }: { viewer: FileViewer<K>; chi
       document.removeEventListener("click", click, true);
       window.removeEventListener(viewer.event, show);
     };
-  }, [viewer]);
+  }, [viewer, setOpen]);
   if (!open) return null;
   const close = () => setOpen(null);
   return <Suspense fallback={<ViewerLoading title={open.title} onClose={close} />}>{children(open, close)}</Suspense>;

@@ -59,15 +59,15 @@ export async function purgePages(workspaceId: string, pages: Page[], whole = fal
   // Files of these pages that other pages still show (#944: an image moved
   // to another page by copying its address, a record or a board using it)
   // stay and belong to one of those pages from now on – its rights and its
-  // workspace's storage, as for any file of that page. Only the others are
-  // deleted. One scan of the workspace for the whole batch, and none when
+  // workspace's storage, as for any file of that page (no longer an entry of
+  // a folder, #1658). Only the others are deleted. One scan of the workspace for the whole batch, and none when
   // the pages have no files.
   const files: string[] = [];
   for (const page of pages)
     for (const f of await orm.select({ id: filesTable.id }).from(filesTable).where(eq(filesTable.page_id, page.id))) files.push(f.id);
   const heirs = whole || !files.length ? new Map<string, string>() : await fileHeirs(workspaceId, files, ids);
   for (const [fileId, heir] of heirs) {
-    await orm.update(filesTable).set({ page_id: heir }).where(eq(filesTable.id, fileId));
+    await orm.update(filesTable).set({ page_id: heir, in_folder: 0 }).where(eq(filesTable.id, fileId));
     await orm.insert(searchDirtyTable).values({ page_id: heir, row_id: `f:${fileId}` }).onConflictDoNothing();
   }
   // Sever pairs before deleting their endpoints. Remaining relation fields stay visible,

@@ -35,6 +35,10 @@ import { Route as TicketTokenRouteImport } from './routes/ticket.$token'
 import { Route as WSplatRouteImport } from './routes/w.$'
 import { Route as WHomeRouteImport } from './routes/w.home'
 import { Route as WInboxRouteImport } from './routes/w.inbox'
+import { Route as BookPageIndexRouteImport } from './routes/book.$page.index'
+import { Route as BookPageTypeRouteImport } from './routes/book.$page.$type'
+import { Route as BookLinkTokenRouteImport } from './routes/book.link.$token'
+import { Route as BookMTokenRouteImport } from './routes/book.m.$token'
 import { Route as MeetRTokenRouteImport } from './routes/meet.r.$token'
 import { Route as ShareTokenIndexRouteImport } from './routes/share.$token.index'
 import { Route as ShareTokenPageIdRouteImport } from './routes/share.$token.$pageId'
@@ -183,6 +187,26 @@ const WInboxRoute = WInboxRouteImport.update({
   path: '/w/inbox',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BookPageIndexRoute = BookPageIndexRouteImport.update({
+  id: '/book/$page/',
+  path: '/book/$page/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookPageTypeRoute = BookPageTypeRouteImport.update({
+  id: '/book/$page/$type',
+  path: '/book/$page/$type',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookLinkTokenRoute = BookLinkTokenRouteImport.update({
+  id: '/book/link/$token',
+  path: '/book/link/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BookMTokenRoute = BookMTokenRouteImport.update({
+  id: '/book/m/$token',
+  path: '/book/m/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MeetRTokenRoute = MeetRTokenRouteImport.update({
   id: '/meet/r/$token',
   path: '/meet/r/$token',
@@ -248,11 +272,15 @@ export interface FileRoutesByFullPath {
   '/w/inbox': typeof WInboxRoute
   '/share-screen/': typeof ShareScreenIndexRoute
   '/templates/': typeof TemplatesIndexRoute
+  '/book/$page/$type': typeof BookPageTypeRoute
+  '/book/link/$token': typeof BookLinkTokenRoute
+  '/book/m/$token': typeof BookMTokenRoute
   '/meet/r/$token': typeof MeetRTokenRoute
   '/share/$token/$pageId': typeof ShareTokenPageIdRoute
   '/w/chat/$conversationId': typeof WChatConversationIdRoute
   '/w/page/$pageId': typeof WPagePageIdRoute
   '/w/settings/$': typeof WSettingsSplatRoute
+  '/book/$page/': typeof BookPageIndexRoute
   '/share/$token/': typeof ShareTokenIndexRoute
   '/w/settings/': typeof WSettingsIndexRoute
 }
@@ -285,11 +313,15 @@ export interface FileRoutesByTo {
   '/w/inbox': typeof WInboxRoute
   '/share-screen': typeof ShareScreenIndexRoute
   '/templates': typeof TemplatesIndexRoute
+  '/book/$page/$type': typeof BookPageTypeRoute
+  '/book/link/$token': typeof BookLinkTokenRoute
+  '/book/m/$token': typeof BookMTokenRoute
   '/meet/r/$token': typeof MeetRTokenRoute
   '/share/$token/$pageId': typeof ShareTokenPageIdRoute
   '/w/chat/$conversationId': typeof WChatConversationIdRoute
   '/w/page/$pageId': typeof WPagePageIdRoute
   '/w/settings/$': typeof WSettingsSplatRoute
+  '/book/$page': typeof BookPageIndexRoute
   '/share/$token': typeof ShareTokenIndexRoute
   '/w/settings': typeof WSettingsIndexRoute
 }
@@ -323,11 +355,15 @@ export interface FileRoutesById {
   '/w/inbox': typeof WInboxRoute
   '/share-screen/': typeof ShareScreenIndexRoute
   '/templates/': typeof TemplatesIndexRoute
+  '/book/$page/$type': typeof BookPageTypeRoute
+  '/book/link/$token': typeof BookLinkTokenRoute
+  '/book/m/$token': typeof BookMTokenRoute
   '/meet/r/$token': typeof MeetRTokenRoute
   '/share/$token/$pageId': typeof ShareTokenPageIdRoute
   '/w/chat/$conversationId': typeof WChatConversationIdRoute
   '/w/page/$pageId': typeof WPagePageIdRoute
   '/w/settings/$': typeof WSettingsSplatRoute
+  '/book/$page/': typeof BookPageIndexRoute
   '/share/$token/': typeof ShareTokenIndexRoute
   '/w/settings/': typeof WSettingsIndexRoute
 }
@@ -362,11 +398,15 @@ export interface FileRouteTypes {
     | '/w/inbox'
     | '/share-screen/'
     | '/templates/'
+    | '/book/$page/$type'
+    | '/book/link/$token'
+    | '/book/m/$token'
     | '/meet/r/$token'
     | '/share/$token/$pageId'
     | '/w/chat/$conversationId'
     | '/w/page/$pageId'
     | '/w/settings/$'
+    | '/book/$page/'
     | '/share/$token/'
     | '/w/settings/'
   fileRoutesByTo: FileRoutesByTo
@@ -399,11 +439,15 @@ export interface FileRouteTypes {
     | '/w/inbox'
     | '/share-screen'
     | '/templates'
+    | '/book/$page/$type'
+    | '/book/link/$token'
+    | '/book/m/$token'
     | '/meet/r/$token'
     | '/share/$token/$pageId'
     | '/w/chat/$conversationId'
     | '/w/page/$pageId'
     | '/w/settings/$'
+    | '/book/$page'
     | '/share/$token'
     | '/w/settings'
   id:
@@ -436,11 +480,15 @@ export interface FileRouteTypes {
     | '/w/inbox'
     | '/share-screen/'
     | '/templates/'
+    | '/book/$page/$type'
+    | '/book/link/$token'
+    | '/book/m/$token'
     | '/meet/r/$token'
     | '/share/$token/$pageId'
     | '/w/chat/$conversationId'
     | '/w/page/$pageId'
     | '/w/settings/$'
+    | '/book/$page/'
     | '/share/$token/'
     | '/w/settings/'
   fileRoutesById: FileRoutesById
@@ -474,11 +522,15 @@ export interface RootRouteChildren {
   WInboxRoute: typeof WInboxRoute
   ShareScreenIndexRoute: typeof ShareScreenIndexRoute
   TemplatesIndexRoute: typeof TemplatesIndexRoute
+  BookPageTypeRoute: typeof BookPageTypeRoute
+  BookLinkTokenRoute: typeof BookLinkTokenRoute
+  BookMTokenRoute: typeof BookMTokenRoute
   MeetRTokenRoute: typeof MeetRTokenRoute
   ShareTokenPageIdRoute: typeof ShareTokenPageIdRoute
   WChatConversationIdRoute: typeof WChatConversationIdRoute
   WPagePageIdRoute: typeof WPagePageIdRoute
   WSettingsSplatRoute: typeof WSettingsSplatRoute
+  BookPageIndexRoute: typeof BookPageIndexRoute
   ShareTokenIndexRoute: typeof ShareTokenIndexRoute
   WSettingsIndexRoute: typeof WSettingsIndexRoute
 }
@@ -681,6 +733,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WInboxRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/book/$page/': {
+      id: '/book/$page/'
+      path: '/book/$page'
+      fullPath: '/book/$page/'
+      preLoaderRoute: typeof BookPageIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book/$page/$type': {
+      id: '/book/$page/$type'
+      path: '/book/$page/$type'
+      fullPath: '/book/$page/$type'
+      preLoaderRoute: typeof BookPageTypeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book/link/$token': {
+      id: '/book/link/$token'
+      path: '/book/link/$token'
+      fullPath: '/book/link/$token'
+      preLoaderRoute: typeof BookLinkTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/book/m/$token': {
+      id: '/book/m/$token'
+      path: '/book/m/$token'
+      fullPath: '/book/m/$token'
+      preLoaderRoute: typeof BookMTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/meet/r/$token': {
       id: '/meet/r/$token'
       path: '/meet/r/$token'
@@ -762,16 +842,21 @@ const rootRouteChildren: RootRouteChildren = {
   WInboxRoute: WInboxRoute,
   ShareScreenIndexRoute: ShareScreenIndexRoute,
   TemplatesIndexRoute: TemplatesIndexRoute,
+  BookPageTypeRoute: BookPageTypeRoute,
+  BookLinkTokenRoute: BookLinkTokenRoute,
+  BookMTokenRoute: BookMTokenRoute,
   MeetRTokenRoute: MeetRTokenRoute,
   ShareTokenPageIdRoute: ShareTokenPageIdRoute,
   WChatConversationIdRoute: WChatConversationIdRoute,
   WPagePageIdRoute: WPagePageIdRoute,
   WSettingsSplatRoute: WSettingsSplatRoute,
+  BookPageIndexRoute: BookPageIndexRoute,
   ShareTokenIndexRoute: ShareTokenIndexRoute,
   WSettingsIndexRoute: WSettingsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
+  ._addFileTypes<FileRouteTypes>()
   ._addFileTypes<FileRouteTypes>()
 
 import type { getRouter } from './router.tsx'

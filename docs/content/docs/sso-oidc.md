@@ -91,6 +91,8 @@ Ein Konto kann sich auf mehreren Wegen anmelden: mit E-Mail und Passwort, über 
 
 **Bei der ersten SSO-Anmeldung:** Meldet sich ein SSO-Konto zum ersten Mal an, dessen E-Mail-Adresse der Anbieter **bestätigt** hat (`email_verified`), und gibt es genau ein Flowplan-Konto mit dieser Adresse, das sich mit Passwort, LDAP oder Passkey anmeldet, legt Flowplan kein neues Konto an. Stattdessen fragt eine Seite: „Es gibt schon ein Konto mit dieser E-Mail-Adresse – verbinden?“ Du bestätigst das bestehende Konto mit seinem Passwort (und dem Code aus der App, wenn sie eingeschaltet ist) oder seinem Passkey; danach sind beide verbunden und du bist angemeldet. **Stattdessen ein eigenes Konto erstellen** gibt es nur, wenn die Instanz neue SSO-Konten zulässt (siehe `OIDC_NEW_ACCOUNTS` unter [Konfiguration](/configuration#anmeldung)). Ohne Nachweis wird nie verbunden; falsche Passwörter und Codes zählen wie bei der normalen Anmeldung gegen die Sperre nach zu vielen Versuchen.
 
+{since=0.16.1} **Nicht bestätigte Adresse:** Meldet der Anbieter `email_verified` nicht als wahr und gehört die Adresse schon zu einem Konto mit Passwort, Passkey oder LDAP, lehnt Flowplan die erste SSO-Anmeldung ab, statt ein zweites Konto anzulegen. Melde dich dann wie gewohnt an und verbinde SSO in den Einstellungen (siehe oben).
+
 Gut zu wissen:
 
 - Ein verbundenes Konto mit E-Mail und Passwort behält seinen Namen, sein Bild und sein Admin-Recht; SSO-Gruppenzuordnungen ändern seine Mitgliedschaften wie bisher nicht.

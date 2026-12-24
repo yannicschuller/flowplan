@@ -210,7 +210,7 @@ test("rights: mentions, embeds and placeholders are checked like in the editor",
   for (const markdown of [`:mention[G]{page=${salaries}}`, `::embed{page=${salaries}}`, "![[Gehälter]]"]) {
     const refused = await call(benMcp, "update_page", { pageId: doc, markdown });
     assert.equal(refused.error, true, markdown);
-    assert.match(refused.text, /nicht lesen|Keine Seite „Gehälter“/);
+    assert.match(refused.text, /cannot read it|No page “Gehälter”/);
   }
   assert.equal((await html(doc)).includes(salaries), false);
   // Ana may.
@@ -218,7 +218,7 @@ test("rights: mentions, embeds and placeholders are checked like in the editor",
   // Someone outside the workspace is no one to mention.
   const outside = await call(benMcp, "update_page", { pageId: doc, markdown: `:mention[O]{user=${olga.id}}` });
   assert.equal(outside.error, true);
-  assert.match(outside.text, /nicht erwähnen/);
+  assert.match(outside.text, /cannot mention/);
   // A guest mentions nobody but themselves.
   const guestDoc = await page("Gast");
   const byGuest = await call(gusMcp, "update_page", { pageId: guestDoc, markdown: `:mention[B]{user=${ben.id}}` });
@@ -226,7 +226,7 @@ test("rights: mentions, embeds and placeholders are checked like in the editor",
   // A placeholder made up or from another page keeps nothing.
   const fake = await call(benMcp, "update_page", { pageId: doc, markdown: "::synced{keep=0123456789ab}" });
   assert.equal(fake.error, true);
-  assert.match(fake.text, /Platzhalter/);
+  assert.match(fake.text, /placeholder/);
   // Raw HTML still stays text.
   await ok(benMcp, "update_page", { pageId: doc, markdown: `<span data-mention="${olga.id}">@Olga</span>` });
   assert.equal((await html(doc)).includes("<span data-mention"), false);
@@ -234,7 +234,7 @@ test("rights: mentions, embeds and placeholders are checked like in the editor",
   // Malformed blocks say what is wrong.
   const columns = await call(benMcp, "update_page", { pageId: doc, markdown: "::::columns\n:::column\nNur eine\n:::\n::::" });
   assert.equal(columns.error, true);
-  assert.match(columns.text, /zwei oder drei/);
+  assert.match(columns.text, /two or three/);
   const card = await call(benMcp, "update_page", { pageId: doc, markdown: "::linkcard{url=http://plain.example}" });
   assert.equal(card.error, true);
   assert.match(card.text, /https/);

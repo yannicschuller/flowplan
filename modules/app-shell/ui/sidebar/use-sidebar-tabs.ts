@@ -110,10 +110,14 @@ export function useSidebarTabs({ core, env, frames, places, prefs, treeUi }: { c
   // The phone's compact drawer: the Chat tab's filter field opened by the
   // magnifier beside the tabs (folded again when left empty).
   const [drawerFilter, setDrawerFilter] = useState(false);
-  // …and the page whose handle and "+" show there after a long press
-  // (until the drawer closes or another page is held).
+  // …and the page whose handle and "+" show on a touch screen after a long
+  // press (until the drawer closes, a page is opened or another one is held).
   const [touchHandles, setTouchHandles] = useState<string | null>(null);
-  if (!mobile && touchHandles) setTouchHandles(null);
+  const [drawerWasOpen, setDrawerWasOpen] = useState(mobile);
+  if (drawerWasOpen !== mobile) {
+    setDrawerWasOpen(mobile);
+    if (!mobile) setTouchHandles(null);
+  }
   // The tab chosen here (null: the one this device remembers, read once
   // the page is hydrated so the server's first paint matches).
   const [pickedTab, setPickedTab] = useState<string | null>(null);

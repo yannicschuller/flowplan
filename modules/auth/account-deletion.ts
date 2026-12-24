@@ -405,6 +405,9 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   // Asked first: without the features' steps nothing is deleted (auth-hooks.ts).
   const hooks = authHooks();
   for (const w of removed) await purgeWorkspace(w.id);
+  // Booking pages (#1655): upcoming appointments are cancelled, their
+  // visitors told.
+  await hooks.endAppointments(userId);
   for (const w of await orm
     .select({ id: m.workspace_id })
     .from(m)

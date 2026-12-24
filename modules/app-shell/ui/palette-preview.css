@@ -2,7 +2,7 @@
   min-height: 100%;
   background: var(--bg);
   color: var(--secondary);
-  font-size: calc(var(--text-base) * var(--text-scale, 1));
+  font-size: calc(var(--text-base) / var(--ui-text-scale, 1) * var(--text-scale, 1));
   line-height: 1.5;
   overflow-wrap: anywhere;
 }

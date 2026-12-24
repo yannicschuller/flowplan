@@ -35,9 +35,11 @@ export type CalendarSyncMapping = {
 // sync status, never skipped silently. A record without any date is simply
 // not an event.
 export type UnsyncedReason = "no-start" | "invalid-date";
+// `sync` false: an account connected for booking pages only (#1666); it is
+// signed in to once more before a view is synced with it.
 export type CalendarSyncStatus = {
   providers: { id: CalendarSyncProvider; configured: boolean }[];
-  connections: { id: string; provider: CalendarSyncProvider; account: string; lastError: string | null; createdAt: number }[];
+  connections: { id: string; provider: CalendarSyncProvider; account: string; lastError: string | null; createdAt: number; sync?: boolean }[];
   mappings: CalendarSyncMapping[];
 };
 

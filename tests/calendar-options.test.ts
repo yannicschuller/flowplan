@@ -7,6 +7,7 @@ import {
   isWeekend,
   weekdayLabels,
 } from "../modules/database-model/database-calendar";
+import { LOCALES } from "../modules/i18n/i18n";
 
 test("weeks start on Monday or Sunday and weekends can be hidden", () => {
   // 2026-09-25 is a Friday.
@@ -60,4 +61,10 @@ test("weeks start on Monday or Sunday and weekends can be hidden", () => {
       weekStart: "friday",
     }),
   );
+});
+
+test("weekday names of the month are short in every language (#1573)", () => {
+  assert.deepEqual(weekdayLabels({ weekStart: "monday" }, "pt"), ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"]);
+  assert.deepEqual(weekdayLabels({ weekStart: "monday" }, "fr"), ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"]);
+  for (const locale of LOCALES) for (const name of weekdayLabels({}, locale)) assert.ok(name.length <= 5, `${locale}: ${name}`);
 });

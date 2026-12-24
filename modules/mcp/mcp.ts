@@ -12,7 +12,6 @@ import { moduleOff, moduleOffError, modulesOff, toolModule } from "@/modules/fea
 import { workspaceModuleOffError, workspaceModulesOff } from "@/modules/feature-modules/workspace-modules";
 import { randomBytes } from "node:crypto";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
-import { aliasList } from "@/modules/shared/aliases";
 import * as Y from "yjs";
 import { z } from "zod";
 import { storedObject } from "@/modules/shared/stored-object";
@@ -56,13 +55,13 @@ import { libraryOverview, searchLibrary, spaceLibrary } from "@/modules/document
 import { listCollections, runCollection } from "@/modules/search/collections";
 import { extractTasks, myTasks, taskKey } from "@/modules/tasks/doc-tasks";
 import { lockedPageIds, requireUnlocked } from "@/modules/page-locks/page-locks";
+import { looseCellValue } from "@/modules/databases/client-cells";
 import { validateCellPatch } from "@/modules/databases/database-operations";
 import { stripHiddenCells } from "@/modules/record-access/field-access";
 import { readableDatabase } from "@/modules/record-access/visible-fields";
 import { rowDocumentRevision, ensureRowDocument } from "@/modules/document-model/row-document";
 import { requireRow } from "@/modules/record-access/require-row";
-import { localizedMessage } from "@/modules/i18n/i18n-errors";
-import { contentLocale } from "@/modules/platform/content-locale";
+import { englishMessage } from "@/modules/i18n/i18n-errors";
 import { buildInfo } from "@/modules/platform/build-info";
 import { backendDiagnostics } from "@/modules/admin/diagnostics";
 import type { Field, Identity, Page, Row, Space, View } from "@/modules/shared/types";
@@ -74,6 +73,7 @@ import { directiveMarkdown, mcpMarkdownHtml } from "./mcp-blocks";
 import { boardSource, boardSourceFields, fillBoard, whiteboardTools } from "./mcp-whiteboard";
 import { chatTools } from "./mcp-chat";
 import { schedulingTools } from "./mcp-scheduling";
+import { appointmentTools } from "./mcp-appointments";
 import { flowletTools } from "./mcp-flowlets";
 import { offThread, outOfMemory } from "@/modules/platform/worker-pool";
 import { rewriteFormulaReferences } from "@/modules/shared/formula";
@@ -367,6 +367,7 @@ async function readPage(user: Identity, args: { pageId: string; offset?: number;
         (page.kind === "document" ? " Do not write a part back as the whole text (update_page mode replace): change one section (section) instead." : ""),
     );
   }
+  if (page.kind === "folder") notes.push("This is a folder: list_folder returns its files with IDs, sizes and dates.");
   if (notes.length) markdown += `\n\n[${notes.join(" ")}]`;
   if (page.kind === "document") {
     const stored = await storedDocument(page.id);
@@ -1105,11 +1106,7 @@ async function cellPatch(user: Identity, page: Page, fields: Field[], input: Row
       return people.find((m) => m.id === v || m.email.toLocaleLowerCase() === wanted || m.name.toLocaleLowerCase() === wanted)?.id || v;
     };
     if (f.type === "person") value = Array.isArray(value) ? value.map(person) : person(value);
-    if (f.type === "aliases" && isText(value)) value = aliasList(value);
-    if (["multiselect", "relation", "files"].includes(f.type) && isText(value))
-      value = value ? [value] : [];
-    if (f.type === "number" && isText(value) && value.trim() && !Number.isNaN(Number(value)))
-      value = Number(value);
+    value = looseCellValue(f, value);
     patch[f.id] = value;
   }
   return await validateCellPatch(user, page, fields, patch, before);
@@ -1240,7 +1237,7 @@ const tools: Tool[] = [
     name: "search",
     title: "Search",
     description:
-      "Full-text search across pages, database records, comments and file contents in a workspace. Returns page and record IDs with a snippet. Understands #tag, -#tag (a tag also finds the tags below it: #Health finds Health/Skin), Property:value, OR, NOT/-, parentheses, created_by:/updated_by: (name or me), created:/updated: (-7d, this-week, 2026-03, >2026-01-01), type:document|database|whiteboard|record, in:\"Space\" and title:. Tags and page properties may belong to one space (#tag names every tag of that name you may see, one per space).",
+      "Full-text search across pages, database records, comments and file contents in a workspace. Returns page and record IDs with a snippet. Several words must all appear, in any order; \"in quotes\" they are one exact phrase. Understands #tag, -#tag (a tag also finds the tags below it: #Health finds Health/Skin), Property:value, OR, NOT/-, parentheses, created_by:/updated_by: (name or me), created:/updated: (-7d, this-week, 2026-03, >2026-01-01), type:document|database|whiteboard|record, in:\"Space\" and title:. Tags and page properties may belong to one space (#tag names every tag of that name you may see, one per space).",
     input: z.object({
       workspaceId: id("Workspace ID"),
       query: z.string().min(1).max(500).describe("Search words and filters"),
@@ -1432,7 +1429,7 @@ const tools: Tool[] = [
       parentId: id("Parent page ID").optional(),
       parentRowId: id("Record ID: the page goes below this record of the parent database (parentId)").optional(),
       title: z.string().trim().min(1).max(500),
-      kind: z.enum(["document", "database", "whiteboard"]).optional().describe("Default: document"),
+      kind: z.enum(["document", "database", "whiteboard", "folder"]).optional().describe("Default: document. folder: holds files (upload_file, list_folder)"),
       markdown: z.string().max(1_000_000).optional().describe(`Initial content (documents only). ${CODE_FENCES} ${BLOCK_DIRECTIVES}`),
       ...boardSourceFields,
       properties: z
@@ -1689,6 +1686,8 @@ const tools: Tool[] = [
   ...chatTools,
   // Scheduled meetings (#953, modules/mcp/mcp-scheduling.ts): list and plan.
   ...schedulingTools,
+  // Booking pages (#1657, modules/mcp/mcp-appointments.ts).
+  ...appointmentTools,
   // Flowlets (#1318, modules/mcp/mcp-flowlets.ts): list and run declared actions.
   ...flowletTools,
 ];
@@ -1720,11 +1719,14 @@ const isParams = (value: Message["params"]): value is Params => z.util.isObject(
 type WorkspaceArgs = { workspaceId?: unknown; pageId?: unknown; databaseId?: unknown; parentId?: unknown };
 const isWorkspaceArgs = (value: Params["arguments"]): value is WorkspaceArgs => z.util.isObject(value) || Array.isArray(value);
 const may = (user: Identity, tool: Tool) => (!tool.write || user.apiScope === "write") && (!tool.ai || (!!user.apiAi && user.apiScope !== "clipper"));
+// Always English, like the tools' names, descriptions and own refusals: a
+// client's calls say nothing about the person's language, and half of the
+// messages would come in the one, half in the other (#1597).
 const message = (cause: unknown) =>
   cause instanceof z.ZodError
     ? `Invalid arguments: ${cause.issues.map((i) => `${i.path.join(".") || "input"}: ${i.message}`).join("; ")}`
     : cause instanceof HttpError
-      ? localizedMessage(cause.message, contentLocale())
+      ? englishMessage(cause.message)
       : "The request could not be processed.";
 
 // The feature a tool belongs to (#386): switched off for the instance, the

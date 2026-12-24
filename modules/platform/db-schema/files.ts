@@ -19,4 +19,10 @@ export const filesTable = pgTable("files", {
   sha256: text(),
   chat_channel_id: text(),
   former_names: text(),
+  in_folder: bigint({ mode: "number" }).notNull().default(sql`0`),
+  content_key: text(),
+  version: bigint({ mode: "number" }).notNull().default(sql`1`),
+  content_at: bigint({ mode: "number" }),
+  version_session: text(),
+  source_sha256: text(),
 });

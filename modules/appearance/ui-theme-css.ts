@@ -5,29 +5,22 @@ import { DEFAULT_FONTS, FONT_SLOTS, SYSTEM_FONT, bundledFont, bundledFontFaces, 
 import { TOUCH_PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { derivePalette, hexToOklch, logoColors, oklchToHex, parseHex, readableOn, toHex, type Mode, type Surfaces } from "./workspace-theme";
 import type { BootThemeFile as ThemeFile } from "@/modules/shared/boot-theme";
+import { phoneTypeSteps, typeSteps } from "@/modules/shared/type-scale";
 
 type ThemeTokens = ThemeFile["tokens"];
 type ModeColors = ThemeTokens["colors"][Mode];
 
 // ---- To CSS ----
 
-// The type scale around the base size (K-Note's own: 12 12 14 16 18 20),
-// never below 12 px.
-export function typeScale(base: number) {
-  const small = Math.max(12, base - 4);
-  return { xs: small, sm: small, md: Math.max(12, base - 2), base, lg: base + 2, xl: base + 4 };
-}
-// Its steps and K-Note's steps between them (app/globals.css): the scale
-// that grows on phones, and the one that stays (--text-fixed-*).
+// The type scale (modules/shared/type-scale.ts) as variables: the one that
+// grows on phones, and the one that stays (--text-fixed-*).
 function scaleVariables(base: number) {
-  const s = typeScale(base);
-  const steps = { "2xs": s.xs, xs: s.xs, "xs-plus": s.xs, sm: s.sm, "sm-plus": s.md, md: s.md, "md-plus": s.md, base: s.base, lg: s.lg };
+  const steps = typeSteps(base);
   const vars: Record<string, string> = {};
   for (const [step, size] of Object.entries(steps)) vars[`--text-${step}`] = px(size);
-  vars["--text-xl"] = px(s.xl);
-  for (const step of ["2xs", "xs", "xs-plus", "sm"]) vars[`--text-fixed-${step}`] = px(s.xs);
-  for (const step of ["sm-plus", "md"]) vars[`--text-fixed-${step}`] = px(s.md);
-  return { ...vars, "--text-fixed-base": px(s.base), "--text-fixed-lg": px(s.lg), "--text-menu-row": "var(--text-base)", "--body-text-size": "var(--text-base)" };
+  for (const step of ["2xs", "xs", "xs-plus", "sm"]) vars[`--text-fixed-${step}`] = px(steps.xs);
+  for (const step of ["sm-plus", "md"]) vars[`--text-fixed-${step}`] = px(steps.md);
+  return { ...vars, "--text-fixed-base": px(steps.base), "--text-fixed-lg": px(steps.lg), "--text-menu-row": "var(--text-base)", "--body-text-size": "var(--text-base)" };
 }
 const px = (n: number) => `${Math.round(n)}px`;
 
@@ -157,12 +150,7 @@ export function uiThemeCss(theme: Pick<ThemeFile, "tokens"> | null | undefined, 
   if (Object.keys(radius).length) parts.push(`${scope}:not([data-corners]){${declarations(radius)}}`);
   // As app/globals.css on phones: labels from 14 px, text and fields from 16.
   const phone: Record<string, string> = {};
-  if (t.type?.base) {
-    const s = typeScale(t.type.base);
-    for (const step of ["xs", "xs-plus", "sm", "sm-plus"]) phone[`--text-${step}`] = px(Math.max(14, step === "sm-plus" ? s.md : s.sm));
-    for (const step of ["md", "md-plus", "base"]) phone[`--text-${step}`] = px(Math.max(16, step === "base" ? s.base : s.md));
-    phone["--text-lg"] = px(Math.max(18, s.lg));
-  }
+  if (t.type?.base) for (const [step, size] of Object.entries(phoneTypeSteps(t.type.base))) phone[`--text-${step}`] = px(size);
   if (t.type?.doc && t.type.doc < 16) phone["--doc-text-size"] = "16px";
   if (Object.keys(phone).length) parts.push(`@media ${TOUCH_PHONE_MEDIA}{${scope}{${declarations(phone)}}}`);
   for (const slot of FONT_SLOTS) {

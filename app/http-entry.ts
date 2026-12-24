@@ -113,6 +113,9 @@ async function dispatch(request: Request, render: Render) {
 }
 
 const STREAM = /^\/api\/(live|documents\/live|display\/events|displays\/present\/[^/]+\/events|whiteboards\/[^/]+\/cursors|share\/[^/]+\/(live|board)|calls\/stream)\/?$/
+// A booking page its owner allows on other websites (proxy.ts, bookingFraming):
+// frame-ancestors names them, X-Frame-Options cannot, so it is left out there.
+const ON_WEBSITES = /(?:^|;)\s*frame-ancestors [^;]*https?:\/\//
 const HTML_FILE = /^\/api\/(share\/[^/]+\/)?files\/[^/]+\/html\/?$/
 
 async function withDefaults(request: Request, original: Response) {
@@ -121,7 +124,8 @@ async function withDefaults(request: Request, original: Response) {
   const type = headers.get("content-type") ?? ""
   headers.set("X-Content-Type-Options", "nosniff")
   headers.set("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self)")
-  if (!headers.has("X-Frame-Options")) headers.set("X-Frame-Options", "SAMEORIGIN")
+  const onWebsites = path.startsWith("/book/") && ON_WEBSITES.test(headers.get("content-security-policy") ?? "")
+  if (!headers.has("X-Frame-Options") && !onWebsites) headers.set("X-Frame-Options", "SAMEORIGIN")
   if (HTML_FILE.test(path)) headers.set("Referrer-Policy", "no-referrer")
   else if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin")
   if (STREAM.test(path) || type.startsWith("text/event-stream")) {

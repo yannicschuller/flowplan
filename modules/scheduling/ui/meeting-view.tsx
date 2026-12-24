@@ -9,7 +9,7 @@
 import { useCallback, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
-import { ArrowsClockwise, CalendarBlank, CalendarCheck, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
+import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { Avatar, api, reportError } from "@/modules/ui/ui/ui";
@@ -31,6 +31,8 @@ import type { MeetingDialogContext } from "./plan-fields";
 import { ANSWERS, VoteSelect, answerText } from "./meeting-answers";
 import { cn } from "@/modules/ui/cn";
 import { z } from "zod";
+import { CalendarChanged } from "@/modules/appointments/ui/calendar-question";
+import { HostChange } from "@/modules/appointments/ui/host-change";
 import { useRooms } from "@/modules/rooms/ui/room-data";
 import { RoomState } from "@/modules/rooms/ui/room-state";
 
@@ -212,6 +214,11 @@ export default function MeetingScreen({ ctx, selected, databases, navigate, open
             <button type="button" className="button primary" onClick={() => setCreating("time")}>
               <Plus size={16} aria-hidden /> {t("Meeting planen", "Plan a meeting")}
             </button>
+          )}
+          {moduleShownIn(hidden, "appointments") && (
+            <a className="button" href="#settings/appointments">
+              <CalendarPlus size={16} aria-hidden /> {t("Terminbuchung", "Appointments")}
+            </a>
           )}
         </div>
       </header>
@@ -465,7 +472,7 @@ function MeetingDetailView({
           </div>
         )}
       </section>
-      {m.me.attendee && m.status === "scheduled" && (
+      {m.me.attendee && !m.booking && m.status === "scheduled" && (
         <SettingsGroup title={t("Deine Antwort", "Your answer")}>
           <SettingsRow label={t("Kommst du?", "Are you coming?")} inline>
             <Segmented
@@ -476,6 +483,42 @@ function MeetingDetailView({
               onPick={(r) => r && command({ action: "scheduling.respond", meetingId: m.id, response: r })}
             />
           </SettingsRow>
+        </SettingsGroup>
+      )}
+      {m.booking && (
+        // What the visitor gave on the booking page (#1655): only for the
+        // member it was booked with.
+        <SettingsGroup title={t("Buchung", "Booking")}>
+          {m.booking.question && <CalendarChanged bookingId={m.booking.id} question={m.booking.question} zone={m.timeZone} onAnswered={async (cancelled) => {
+              onChanged();
+              if (cancelled) navigate("#meetings");
+              else await load();
+            }} />}
+          <SettingsRow label={t("Gebucht von", "Booked by")} hint={m.booking.type}>
+            <span>
+              {m.booking.name} · <a href={`mailto:${m.booking.email}`}>{m.booking.email}</a>
+            </span>
+          </SettingsRow>
+          {m.booking.team && (
+            <SettingsRow label={m.booking.team.name} hint={m.booking.team.hosts.map((h) => h.name).join(", ")}>
+              <HostChange bookingId={m.booking.id} name={m.booking.name} hosts={m.booking.team.hosts} others={m.booking.team.others} me={ctx.me.id} onChanged={async (from) => {
+                onChanged();
+                // No longer one's own.
+                if (from === ctx.me.id) navigate("#meetings");
+                else await load();
+              }} />
+            </SettingsRow>
+          )}
+          {m.booking.answers.map((a, i) => (
+            <SettingsRow key={i} label={a.label || t("Telefonnummer", "Phone number")} wide>
+              <p className="m-0 leading-prose whitespace-pre-wrap">{a.value}</p>
+            </SettingsRow>
+          ))}
+          {m.booking.reason && (
+            <SettingsRow label={t("Grund der Änderung", "Reason for the change")} wide>
+              <p className="m-0 leading-prose whitespace-pre-wrap">{m.booking.reason}</p>
+            </SettingsRow>
+          )}
         </SettingsGroup>
       )}
       {m.poll && (

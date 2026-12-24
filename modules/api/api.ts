@@ -8,6 +8,7 @@ import { withReadMemo } from "@/modules/platform/read-memo";
 import { withRowActivity } from "@/modules/platform/row-activity-context";
 import { applyImportUpdates, importMatchInput, planImportMatch, previewImportMatch } from "@/modules/databases/import-update";
 import { applyRelationMatch, previewRelationMatch, relationMatchInput } from "@/modules/databases/import-relations";
+import { checkedNewCells, checkImportedRows, relationMatchKeys } from "@/modules/databases/client-cells";
 import { importedAuthor, importedTime, importNotes, keepTicketNumbers, NOTES_PER_CALL, parseNotes, requireImportToken, type ImportNote } from "@/modules/databases/record-import";
 import { duplicateNewOptions } from "@/modules/database-model/option-search";
 import { sidebarPages, withKeptParts, workspaceMembers } from "@/modules/workspaces/bootstrap-pages";
@@ -107,7 +108,6 @@ import { backendDiagnostics } from "@/modules/admin/diagnostics";
 import { checkUpdateNow, knownUpdate, putOffUpdate, updateHintFor } from "@/modules/admin/update-check";
 import { deleteAccount, deleteOwnAccount, deletionPlan, ownDeletionPlan, setUserDisabled } from "@/modules/auth/account-deletion";
 import { mergeAccounts, mergePreview } from "@/modules/auth/account-merge";
-import { confirmAddress, adminResetLink, isLocalAccount, setLocalAdmin } from "@/modules/auth/local-auth";
 import { cancelUnconfirmed, markUnconfirmed, pendingDeletionOf, resendKeepLink, unconfirmedPlan } from "@/modules/auth/unconfirmed-deletion";
 import { addToDirectoryGroup, directoryGroupMembers, directoryGroupNames, personDirectoryGroups, removeFromDirectoryGroup } from "@/modules/auth/directory-groups";
 import { transcriptionQuota } from "@/modules/transcription/transcription-quota";
@@ -139,6 +139,8 @@ import "@/modules/scheduling/calendar-status";
 // Collections now depend only on index maintenance.
 import "@/modules/search/search-index";
 import { MAILING_ACTIONS, isSchedulingAction, schedulingCommand } from "@/modules/scheduling/commands";
+import { askHandover } from "@/modules/appointments/hosts";
+import { appointmentsCommand } from "@/modules/appointments/manage";
 import { clearHtmlScripts, htmlScriptsHash, setHtmlScripts } from "@/modules/viewers/html-scripts-trust";
 import { gitSetup } from "@/modules/issues/git-setup";
 import { gitAccessCommand } from "@/modules/issues/git-backlinks";
@@ -200,7 +202,8 @@ import { setCompletedMine } from "@/modules/journal/journal-completed";
 import { templateFromSaved } from "@/modules/templates/journal-saved-template";
 import { transferPages } from "@/modules/documents/page-transfer";
 import { demoAllows } from "@/modules/auth/demo";
-import { adminCreateAccount, adminResendWelcome } from "@/modules/admin/account-create";
+import { adminResetLink, isLocalAccount, setLocalAdmin } from "@/modules/auth/local-auth";
+import { adminConfirmEmail, adminCreateAccount, adminResendWelcome } from "@/modules/admin/account-create";
 import { adminChangeEmail } from "@/modules/auth/email-change";
 import { renameMember } from "@/modules/auth/member-name";
 import { cleanDefaults, creationTime, withDefaults } from "@/modules/database-model/field-defaults";
@@ -365,7 +368,6 @@ import { commentsTable } from "@/modules/platform/db-schema/comments";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
 import { favoritesTable } from "@/modules/platform/db-schema/favorites";
-import { filesTable } from "@/modules/platform/db-schema/files";
 import { formsTable } from "@/modules/platform/db-schema/forms";
 import { grantsTable } from "@/modules/platform/db-schema/grants";
 import { groupMembersTable } from "@/modules/platform/db-schema/group-members";
@@ -483,12 +485,10 @@ async function myLimits(user: Identity, memberOf: { id: string; name: string }[]
 // anyway); everything else – other workspaces, stickers, fonts – is not
 // listed. Only when files lie in more than one workspace.
 async function bytesPerWorkspace(userId: string, memberOf: { id: string; name: string }[]) {
-  const rows = await orm
-    .select({ workspace_id: pagesTable.workspace_id, n: dsql<number | null>`sum(${filesTable.size})` })
-    .from(filesTable)
-    .innerJoin(pagesTable, eq(pagesTable.id, filesTable.page_id))
-    .where(eq(filesTable.created_by, userId))
-    .groupBy(pagesTable.workspace_id);
+  const rows = await all<{ workspace_id: string | null; n: number | null }>(
+    "SELECT p.workspace_id, SUM(f.size) n FROM (SELECT page_id,size,created_by FROM files UNION ALL SELECT f.page_id,v.size,v.created_by FROM file_versions v JOIN files f ON f.id=v.file_id) f JOIN pages p ON p.id=f.page_id WHERE f.created_by=? GROUP BY p.workspace_id",
+    userId,
+  );
   const names = new Map(memberOf.map((w) => [w.id, w.name]));
   const list = rows.filter((r) => r.workspace_id && names.has(r.workspace_id) && Number(r.n) > 0).map((r) => ({ id: r.workspace_id!, name: names.get(r.workspace_id!)!, bytes: Number(r.n) }));
   return list.length > 1 ? list.sort((a, b) => b.bytes - a.bytes) : [];
@@ -810,6 +810,8 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
   // Workflows start from the gallery's templates (modules/workflows/templates.ts)
   // or an export (modules/workflows/portable.ts), not from saved page templates.
   if (p.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich noch nicht als Vorlage speichern.");
+  // A template holds texts and records, not files (#1658).
+  if (p.kind === "folder") throw new HttpError(409, "Ordner lassen sich nicht als Vorlage speichern. Dupliziere den Ordner, um seinen Inhalt mitzunehmen.");
   return templateFlowlets(
     p.kind === "database"
       ? JSON.stringify({
@@ -904,11 +906,12 @@ async function restorableImage(
   }
 }
 // The commands that change the caller's own settings (#945): profile.*
-// (but the reads), the notification settings and the own shortcuts. Their
+// (but the reads), the notification settings, the own shortcuts and the own
+// start page with its notes (#1651: copied on one device, pasted on another). Their
 // other tabs and apps hear of it over the live channel
 // (modules/workspaces/workspace-live.ts profileChanged) and load the bootstrap again.
 const OWN_SETTINGS_READS = new Set(["profile.toolbarLayoutState", "profile.sidebarLayoutState"]);
-const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly"]);
+const OWN_SETTINGS = new Set(["shortcuts.save", "notification.prefs", "notification.reset", "notification.email", "notification.weekly", "home.save", "home.reset", "home.note", "home.config"]);
 export const changesOwnSettings = (action: string) => (action.startsWith("profile.") && !OWN_SETTINGS_READS.has(action)) || OWN_SETTINGS.has(action);
 const GIT_EXPORT_ENDS = new Set([
   "space.gitExport",
@@ -1032,6 +1035,9 @@ async function runCommand(
   // An imported text is converted before the transaction (#383): a long
   // one in a worker thread, and the database is not held meanwhile.
   const preImported = action === "page.import" && !withinTransaction ? await pageImportConversion(user, b) : undefined;
+  // Who could take over a team's booking (#1656): their calendars are asked
+  // before the transaction, never inside it.
+  const freeForBooking = action === "appointments.host" && !withinTransaction ? await askHandover(user, b) : undefined;
   const pid = () => uuid.parse(b.pageId);
   const wid = () => uuid.parse(b.workspaceId);
   const write = async () => {
@@ -1070,6 +1076,9 @@ async function runCommand(
   const afterMove: CommandTask<Promise<void>>[] = [];
   const execute = async () => {
     let result: CommandResult = { ok: true };
+    // A live sync that changed nothing – a board or document only opened –
+    // is no edit (#1562).
+    let edited = true;
     // Pages of encrypted spaces: only what works without plaintext.
     await guardEncryptedCommand(action, b);
     switch (action) {
@@ -1554,7 +1563,7 @@ async function runCommand(
       }
       case "admin.confirmEmail":
         requireAdmin(user);
-        await confirmAddress(z.uuid().parse(b.userId));
+        await adminConfirmEmail(user, z.uuid().parse(b.userId), contentLocale());
         break;
       case "admin.userLimits":
         requireAdmin(user);
@@ -2054,7 +2063,7 @@ async function runCommand(
         const kind =
           savedTemplate?.kind ||
           z
-            .enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"])
+            .enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow", "folder"])
             .parse(b.kind || "document");
         // Workflows (#168): not when switched off on the instance; no kind
         // switched off for the instance (#386).
@@ -2841,13 +2850,13 @@ async function runCommand(
       // Files in the trash (#164, modules/files/file-trash.ts): from the media
       // library into the trash, back, or deleted for good.
       case "file.delete":
-        result = await trashFiles(user, b);
+        result = await trashFiles(user, b, afterCommit);
         break;
       case "files.deleteUnused":
         result = await trashUnusedFiles(user, b);
         break;
       case "file.restore":
-        result = await restoreFile(user, b);
+        result = await restoreFile(user, b, afterCommit);
         break;
       case "file.purge":
         result = await purgeTrashedFile(user, b);
@@ -2855,6 +2864,29 @@ async function runCommand(
       // A new stored name, the extension kept (#1138, modules/databases/file-rename-server.ts).
       case "file.rename":
         result = await renameFile(user, b, afterCommit);
+        break;
+      // Files of folders (#1658, modules/folders/folders.ts): into another folder, what
+      // that would change, and copies into a folder.
+      case "file.move":
+        result = await moveFiles(user, b, afterCommit);
+        break;
+      case "file.moveCheck":
+        result = await moveCheck(user, b);
+        break;
+      // Names a folder already has, before an upload into it (#1659).
+      case "folder.sameNames":
+        result = await (await import("@/modules/file-versions/file-versions")).sameNames(user, b);
+        break;
+      // A folder with its subfolders on its way in (#1660, modules/folders/folder-tree.ts):
+      // what is there already, and the folders themselves, in one step.
+      case "folder.checkTree":
+        result = await (await import("@/modules/folders/folder-tree")).checkTree(user, b);
+        break;
+      case "folder.createTree":
+        result = await (await import("@/modules/folders/folder-tree")).createTree(user, b, afterCommit);
+        break;
+      case "file.copy":
+        result = await copyFiles(user, b, afterCommit);
         break;
       // Files of the media library used elsewhere, duplicates merged (#947,
       // modules/files/file-links.ts, modules/databases/media-reuse.ts, modules/whiteboards/file-duplicates.ts).
@@ -2965,7 +2997,8 @@ async function runCommand(
             }
           }
           await orm.update(documentsTable).set({ state: merged, html: canonical, updated_at: nowText() }).where(eq(documentsTable.page_id, p.id));
-          await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, p.id));
+          edited = canonical !== existing?.html;
+          if (edited) await orm.update(pagesTable).set({ updated_at: nowText() }).where(eq(pagesTable.id, p.id));
           result = { state: liveState(d, merged, b.vector) };
           const key = documentKey(p.id, null, existing!.generation);
           afterCommit.push(() => publishDocumentUpdate(key, update, liveClient(b.client)));
@@ -3081,9 +3114,10 @@ async function runCommand(
         } else if (p.kind === "whiteboard") {
           if (!s.state) throw new HttpError(400, "Version ohne Inhalt.");
           await restoreWhiteboardSnapshot(p, s.state);
-        } else if (p.kind === "dashboard" || p.kind === "notebook") {
-          // Versions of a dashboard or notebook only hold its appearance
-          // (restored above); notebook sheets keep their own ink versions.
+        } else if (p.kind === "dashboard" || p.kind === "notebook" || p.kind === "folder") {
+          // Versions of a dashboard, notebook or folder only hold its
+          // appearance (restored above); notebook sheets keep their own ink
+          // versions, a folder's files are never brought back or removed.
         } else if (p.kind === "document") {
           // The current state is kept as a version first (#943), as record
           // documents do – unless the latest version holds it already.
@@ -3570,7 +3604,11 @@ async function runCommand(
           selectedTemplate && b.rawTemplate === true
             ? { ...selectedTemplate, ...rawTemplate(selectedTemplate, (await database(pid())).fields) }
             : selectedTemplate;
-        const given = z.record(z.string(), z.unknown()).parse(b.cells || {});
+        let given = z.record(z.string(), z.unknown()).parse(b.cells || {});
+        // An API token's values are checked like every edit (#1563); not for
+        // the repeat of a call that already made the record.
+        if (user.apiScope && !withinTransaction && !(b.rowId && (await orm.select({ id: rowsTable.id }).from(rowsTable).where(and(eq(rowsTable.id, uuid.parse(b.rowId)), eq(rowsTable.page_id, pid()))).limit(1)).length))
+          given = await checkedNewCells(user, await write(), (await database(pid())).fields, given);
         await assertFieldsWritable(user, await write(), (await database(pid())).fields, Object.keys(given));
         // A date property without time takes no time (#327).
         assertNoNewTimes((await database(pid())).fields, given);
@@ -3709,7 +3747,7 @@ async function runCommand(
         break;
       }
       case "row.document.sync": {
-        const synced = await syncRowDocument(
+        const { changed, ...synced } = await syncRowDocument(
           user,
           pid(),
           uuid.parse(b.rowId),
@@ -3717,6 +3755,7 @@ async function runCommand(
           b.update,
           b.revision,
         );
+        edited = changed;
         {
           const [stored] = await orm.select({ state: rowDocumentsTable.state }).from(rowDocumentsTable).where(eq(rowDocumentsTable.row_id, uuid.parse(b.rowId))).limit(1);
           if (stored) {
@@ -3809,6 +3848,12 @@ async function runCommand(
           .array(z.record(z.string(), z.unknown()))
           .max(5000)
           .parse(b.rows);
+        // An API token's rows are checked like every edit (#1563), before
+        // anything changes.
+        if (user.apiScope && !withinTransaction) {
+          const now = (await database(pid())).fields;
+          await checkImportedRows(user, await write(), [...now, ...importNewFields(now, b.newFields)], imported, relationMatchKeys(b.relationMatch));
+        }
         // Columns no property took become properties first (#779,
         // modules/databases/import-mapping.ts) – with the right database.update needs to
         // add one: writing the database page (above); an embedding never
@@ -4121,7 +4166,8 @@ async function runCommand(
         break;
       }
       case "whiteboard.sync":
-        result = await syncWhiteboard(user, b);
+        edited = false;
+        result = await syncWhiteboard(user, b, () => (edited = true));
         break;
       // Workflows (#168, modules/workflows/commands.ts).
       case "workflow.sync":
@@ -4402,9 +4448,11 @@ async function runCommand(
         await requireUnlocked(user, p);
         // A record's comment: only with access to the record (as react).
         const commentId = uuid.parse(b.commentId);
-        const rowId =
-          (await orm.select({ row_id: commentsTable.row_id }).from(commentsTable).where(and(eq(commentsTable.id, commentId), eq(commentsTable.page_id, p.id))).limit(1))[0]?.row_id ??
-          (await orm.select({ row_id: sharedCommentsTable.row_id }).from(sharedCommentsTable).where(and(eq(sharedCommentsTable.id, commentId), eq(sharedCommentsTable.page_id, p.id))).limit(1))[0]?.row_id;
+        const comment =
+          (await orm.select({ row_id: commentsTable.row_id }).from(commentsTable).where(and(eq(commentsTable.id, commentId), eq(commentsTable.page_id, p.id))).limit(1))[0] ??
+          (await orm.select({ row_id: sharedCommentsTable.row_id }).from(sharedCommentsTable).where(and(eq(sharedCommentsTable.id, commentId), eq(sharedCommentsTable.page_id, p.id))).limit(1))[0];
+        if (!comment) throw new HttpError(404, "Kommentar nicht gefunden.");
+        const rowId = comment.row_id;
         if (rowId) await requireRow(user, p.id, rowId);
         await orm.update(commentsTable).set({ resolved: b.resolved ? 1 : 0 }).where(and(eq(commentsTable.id, commentId), eq(commentsTable.page_id, p.id)));
         await orm.update(sharedCommentsTable).set({ resolved: b.resolved ? 1 : 0 }).where(and(eq(sharedCommentsTable.id, commentId), eq(sharedCommentsTable.page_id, p.id)));
@@ -5006,8 +5054,9 @@ async function runCommand(
           role = z.enum(["owner", "editor", "viewer", "remove"]).parse(b.role);
         const m = membersTable;
         const [old] = await orm.select({ role: m.role }).from(m).where(and(eq(m.workspace_id, wid()), eq(m.user_id, target))).limit(1);
+        if (!old) throw new HttpError(404, "Mitglied nicht gefunden.");
         if (
-          old?.role === "owner" &&
+          old.role === "owner" &&
           role !== "owner" &&
           (await orm.select({ user_id: m.user_id }).from(m).where(and(eq(m.workspace_id, wid()), eq(m.role, "owner")))).length <= 1
         )
@@ -5473,6 +5522,7 @@ async function runCommand(
             400,
             "Eigenes Konto kann nicht deaktiviert werden.",
           );
+        if (!(await orm.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, uid)).limit(1)).length) throw new HttpError(404, "Benutzer nicht gefunden.");
         await setUserDisabled(uid, !!b.disabled);
         securityEvent("admin.user", { actorId: user.id, detail: `${b.disabled ? "disabled" : "enabled"} ${uid}` });
         break;
@@ -5555,6 +5605,7 @@ async function runCommand(
         break;
       case "admin.revoke":
         requireAdmin(user);
+        if (!(await orm.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.id, uuid.parse(b.userId))).limit(1)).length) throw new HttpError(404, "Benutzer nicht gefunden.");
         await orm.delete(sessionsTable).where(eq(sessionsTable.user_id, uuid.parse(b.userId)));
         securityEvent("session.revoked", { actorId: user.id, detail: `all sessions of ${String(b.userId)}` });
         break;
@@ -5609,6 +5660,24 @@ async function runCommand(
         result = await schedulingCommand(user, action, b);
         if (MAILING_ACTIONS.includes(action)) afterCommit.push(startMailDispatch);
         break;
+      // Booking pages (#1655, modules/appointments/): one's own page and types.
+      case "appointments.page":
+      case "appointments.create":
+      case "appointments.update":
+      case "appointments.delete":
+      case "appointments.calendars":
+      case "appointments.calendarAnswer":
+      case "appointments.link":
+      case "appointments.linkDelete":
+      case "appointments.noShow":
+      case "appointments.team":
+      case "appointments.teamDelete":
+      case "appointments.teamMember":
+      case "appointments.teamAnswer":
+      case "appointments.host":
+      case "appointments.cancel":
+        result = await appointmentsCommand(user, action, b, freeForBooking);
+        break;
       default:
         throw new HttpError(400, "Unbekannte Aktion.");
     }
@@ -5628,14 +5697,14 @@ async function runCommand(
       if (changed) result = { ...result, rowVersion: changed.version };
     }
     // Content changes: who edited, and followers are told.
-    if (editActions.has(action) && isText(b.pageId))
+    if (edited && editActions.has(action) && isText(b.pageId))
       await recordPageEdit(user, b.pageId);
     // A changed record is a change of its database: "Recently updated" on
     // the start page and the page lists sort by the database's time (#369).
     if (recordEditActions.has(action) && isText(b.pageId))
       await orm.update(pagesTable).set({ updated_at: nowText() }).where(and(eq(pagesTable.id, b.pageId), eq(pagesTable.kind, "database")));
     // Workflows: a page's content or title changed (debounced, modules/workflows/hooks.ts).
-    if ((action === "document.sync" || action === "whiteboard.sync") && isText(b.pageId) && b.update)
+    if ((action === "document.sync" || action === "whiteboard.sync") && isText(b.pageId) && edited)
       await pageChangedEvent(b.pageId, user.id, ["content"]);
     if (action === "page.update" && isText(b.pageId) && commandFields(b.patch)?.title !== undefined)
       await pageChangedEvent(b.pageId, user.id, ["title"]);
@@ -5652,6 +5721,7 @@ async function runCommand(
         "member.changeName",
         // Written with the new account and its address (modules/admin/account-create.ts).
         "admin.createAccount",
+        "admin.confirmEmail",
         // Written as approved or declined (modules/workspaces/share-requests.ts).
         "share.request.decide",
         // Written per account with the address and the day (modules/auth/unconfirmed-deletion.ts).
@@ -5666,6 +5736,8 @@ async function runCommand(
         "group.delete",
         "group.usage",
         "space.access",
+        // Only reads what a folder has before an upload into it (#1660).
+        "folder.checkTree",
         // Only reads what a template would bring (#653).
         "template.properties",
         // Only reads what moving pages into a database would change (#926).
@@ -5930,6 +6002,7 @@ import { copyPublication } from "@/modules/publishing/publication-copy";
 import { purgeTrashedRow, restoreTrashedRow, trashRow } from "@/modules/databases/row-trash";
 import { purgeTrashedFile, restoreFile, trashFiles, trashUnusedFiles } from "@/modules/files/file-trash";
 import { renameFile } from "@/modules/databases/file-rename-server";
+import { copyFiles, moveCheck, moveFiles } from "@/modules/folders/folders";
 import { useFile } from "@/modules/files/file-links";
 import { mediaToPage, mediaToRecord } from "@/modules/databases/media-reuse";
 import { mergeFiles } from "@/modules/whiteboards/file-duplicates";

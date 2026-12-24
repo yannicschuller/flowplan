@@ -56,6 +56,9 @@ import * as nextcloudPath from "../nextcloud/[[...path]]/handler";
 import * as shareTokenNextcloudPath from "../share/[token]/nextcloud/[[...path]]/handler";
 import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
 import * as filesIdSheet from "../files/[id]/sheet/handler";
+import * as filesIdVersions from "../files/[id]/versions/handler";
+import * as filesIdVersionsId from "../files/[id]/versions/[versionId]/handler";
+import * as filesIdVersionsIdRestore from "../files/[id]/versions/[versionId]/restore/handler";
 import * as formsTokenFontsFontId from "../forms/[token]/fonts/[fontId]/handler";
 import * as formsToken from "../forms/[token]/handler";
 import * as formsTokenChallenge from "../forms/[token]/challenge/handler";
@@ -72,6 +75,7 @@ import * as issueSync from "../issue-sync/handler";
 import * as maintenance from "../maintenance/handler";
 import * as markdownExport from "../markdown-export/handler";
 import * as mcp from "../mcp/handler";
+import * as bookPath from "../book/[...path]/handler";
 import * as meetPath from "../meet/[...path]/handler";
 import * as meetingsPath from "../meetings/[[...path]]/handler";
 import * as messengers from "../messengers/handler";
@@ -116,6 +120,7 @@ import * as shareTokenLive from "../share/[token]/live/handler";
 import * as shareTokenNotebook from "../share/[token]/notebook/handler";
 import * as shareToken from "../share/[token]/handler";
 import * as shareTokenSearch from "../share/[token]/search/handler";
+import * as shareTokenShareImagePageId from "../share/[token]/share-image/[pageId]/handler";
 import * as shareTokenUnlock from "../share/[token]/unlock/handler";
 import * as siteInfo from "../site-info/handler";
 import * as ticketsToken from "../tickets/[token]/handler";
@@ -173,6 +178,9 @@ const routes = apiRoutes([
   ["files/[id]/office", filesIdOffice],
   ["files/[id]/office/image", filesIdOfficeImage],
   ["files/[id]/sheet", filesIdSheet],
+  ["files/[id]/versions", filesIdVersions],
+  ["files/[id]/versions/[versionId]", filesIdVersionsId],
+  ["files/[id]/versions/[versionId]/restore", filesIdVersionsIdRestore],
   ["forms/[token]/fonts/[fontId]", formsTokenFontsFontId],
   ["forms/[token]", formsToken],
   ["forms/[token]/challenge", formsTokenChallenge],
@@ -196,6 +204,7 @@ const routes = apiRoutes([
   ["markdown-export", markdownExport],
   ["mcp", mcp],
   ["me/[action]", meAction],
+  ["book/[...path]", bookPath],
   ["meet/[...path]", meetPath],
   ["meetings/[[...path]]", meetingsPath],
   ["messengers", messengers],
@@ -240,6 +249,7 @@ const routes = apiRoutes([
   ["share/[token]/notebook", shareTokenNotebook],
   ["share/[token]", shareToken],
   ["share/[token]/search", shareTokenSearch],
+  ["share/[token]/share-image/[pageId]", shareTokenShareImagePageId],
   ["share/[token]/unlock", shareTokenUnlock],
   ["site-info", siteInfo],
   ["tickets/[token]", ticketsToken],

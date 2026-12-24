@@ -94,8 +94,8 @@ test("writes: a list for several people, one id otherwise; members only", async 
   await update(rid, { owner: [cleo.id] });
   assert.equal((await cells(rid)).owner, cleo.id);
   await assert.rejects(async () => await update(rid, { owner: [ben.id, cleo.id] }), (e: Error) => {
-    assert.equal(e.message, people.ONE_PERSON_MESSAGE);
-    assert.equal(englishMessage(e.message), "This property takes only one person. Turn on “Several people” to enter more.");
+    assert.ok(e.message.endsWith(`: ${people.ONE_PERSON_MESSAGE}`), "names the property");
+    assert.equal(englishMessage(people.ONE_PERSON_MESSAGE), "This property takes only one person. Turn on “Several people” to enter more.");
     return true;
   });
   await assert.rejects(async () => await update(rid, { team: [ben.id, stranger.id] }), /Mitglied fehlt/);

@@ -2,7 +2,7 @@
 import { notificationKinds, type NotificationKind, type NotificationChannel, type NotificationPrefs, type IncidentThreshold } from "@/modules/shared/notification-kinds-types";
 export { notificationKinds, type NotificationKind, type NotificationChannel, type NotificationChannels, type NotificationPrefs, incidentThresholds, type IncidentThreshold } from "@/modules/shared/notification-kinds-types";
 // Kinds only administrators get and see in the settings.
-export const adminOnlyKinds: readonly NotificationKind[] = ["incident", "ai_quota", "error_digest", "content_report"];
+export const adminOnlyKinds: readonly NotificationKind[] = ["incident", "ai_quota", "error_digest", "ops_warning", "ops_critical", "content_report"];
 // Kinds whose other channels do not hang on the inbox: a study reminder is
 // pushed without being kept in the inbox (notifications.push_only,
 // modules/study/study-reminders.ts). For every other kind push, e-mail and chat apps
@@ -31,13 +31,17 @@ export const notificationDefaults: NotificationPrefs = {
   study: { inbox: false, push: true, email: false, messenger: false },
   ai_quota: { inbox: true, push: true, email: true, messenger: false },
   error_digest: { inbox: true, push: false, email: false, messenger: false },
+  // Every warning in the inbox and as push, an e-mail only when critical.
+  ops_warning: { inbox: true, push: true, email: false, messenger: true },
+  ops_critical: { inbox: true, push: true, email: true, messenger: true },
   content_report: { inbox: true, push: true, email: true, messenger: false },
   chat: { inbox: false, push: true, email: false, messenger: false },
   // The invitation itself comes by e-mail with its calendar file already.
   meeting: { inbox: true, push: true, email: false, messenger: true },
   // A deadline about to pass concerns the people directly.
   sla: { inbox: true, push: true, email: true, messenger: true },
-};// SQL for "this channel is on for this person and kind": their own setting,
+};
+// SQL for "this channel is on for this person and kind": their own setting,
 // else the default (table notification_defaults, filled from the map above).
 // The chat-app column of a person's row may be NULL (rows saved before it
 // existed): then the default applies.
@@ -76,6 +80,7 @@ export const notificationSubtypes = [
   "incident", // a security incident of the instance
   "change", // a followed page changed
   "content_report", // a visitor reported public content (administrators)
+  "server_warning", // memory, disk, CPU, errors, queues or services (administrators, #1558)
   "content_restricted", // your public page was restricted after a report
   "chat_mention", // mentioned in a chat message (#951)
   "chat_message", // a direct message, a reply in your thread, a channel you follow
@@ -83,6 +88,15 @@ export const notificationSubtypes = [
   "meeting_update", // a meeting you are invited to changed
   "meeting_cancel", // … or was cancelled
   "meeting_reminder", // a meeting starts soon
+  "booking_new", // someone booked an appointment with you (#1655)
+  "booking_moved", // … moved it
+  "booking_cancelled", // … or cancelled it
+  "booking_ask", // a booking's event was deleted or moved in your calendar (#1666)
+  "booking_entry", // … could not be entered there
+  "booking_team", // you were asked to join a team booking page (#1656)
+  "booking_handed", // a team's booking is yours now
+  "booking_passed", // … or somebody else's
+  "booking_calendar", // a calendar of your booking page is not reached: nobody can book
   "room_released", // the room of your event was given back or is taken (#1472)
   "meeting_guest", // a guest waits in a meeting's waiting room
   "call_ring", // a call in a conversation rings (#951, #952; push only)

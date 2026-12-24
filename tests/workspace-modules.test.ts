@@ -87,7 +87,7 @@ const wid = await createWorkspace(anna.id, "Schule");
 const other = await createWorkspace(anna.id, "Privat");
 // Chat and calls are off until switched on (#951, #952, tests/chat.test.ts,
 // tests/calls.test.ts): on here, so every block starts on.
-await run("UPDATE workspaces SET modules_on=? WHERE id IN (?,?)", JSON.stringify(["chat", "calls", "scheduling", "guestlinks"]), wid, other);
+await run("UPDATE workspaces SET modules_on=? WHERE id IN (?,?)", JSON.stringify(["chat", "calls", "scheduling", "guestlinks", "appointments"]), wid, other);
 await run("INSERT INTO members VALUES(?,?,?)", wid, bob.id, "editor");
 const space = (await bootstrap(anna, wid)).spaces[0].id;
 const otherSpace = (await bootstrap(anna, other)).spaces[0].id;
@@ -97,7 +97,7 @@ const act = async <Input extends { action: string }>(body: Input): Promise<any> 
 const setWorkspace = async (off: FeatureModule[]) => {
   const saved = await act({ action: "workspace.modules", workspaceId: wid, off });
   const gone: readonly string[] = (await import("../modules/feature-modules/feature-blocks")).withDependents(off);
-  const back = ["chat", "calls", "scheduling", "guestlinks"].filter((m) => !gone.includes(m));
+  const back = ["chat", "calls", "scheduling", "guestlinks", "appointments"].filter((m) => !gone.includes(m));
   return back.length ? await act({ action: "workspace.modules", workspaceId: wid, turnOn: back }) : saved;
 };
 const W = ws.WORKSPACE_OFF_TEXT;

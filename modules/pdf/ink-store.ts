@@ -7,7 +7,7 @@
 import type { JsonValue } from "@/modules/shared/json-value";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { audit, transaction } from "@/modules/platform/db";
+import { audit, lockFor, transaction } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { filesTable } from "@/modules/platform/db-schema/files";
@@ -36,7 +36,7 @@ async function mayAnnotate(fileId: string, workspaceId: string) {
 // Versions kept per file (the oldest go first).
 export const INK_VERSIONS_KEPT = 50;
 
-type FileRow = Pick<typeof filesTable.$inferSelect, "id" | "page_id" | "name" | "mime">;
+type FileRow = Pick<typeof filesTable.$inferSelect, "id" | "page_id" | "name" | "mime" | "version">;
 type InkRow = { data: string; version: number; updated_by: string | null; updated_at: number; recognized: string };
 export type InkState = {
   doc: InkDoc;
@@ -47,6 +47,9 @@ export type InkState = {
   // Text recognised in the handwriting on the device, per PDF page
   // (modules/notebooks/ink/recognition.ts); only ever plain text.
   recognized: Record<string, string>;
+  // The version of the file the ink was drawn on (#1659,
+  // modules/file-versions/file-versions.ts), sent back with a save; not on public pages.
+  fileVersion?: number;
 };
 
 async function userName(userId: string | null) {
@@ -54,7 +57,7 @@ async function userName(userId: string | null) {
 }
 async function readableFile(user: Identity, fileId: string): Promise<{ file: FileRow; page: Page }> {
   const [file] = await orm
-    .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name, mime: filesTable.mime })
+    .select({ id: filesTable.id, page_id: filesTable.page_id, name: filesTable.name, mime: filesTable.mime, version: filesTable.version })
     .from(filesTable)
     .where(eq(filesTable.id, fileId))
     .limit(1);
@@ -122,10 +125,24 @@ async function state(fileId: string, canEdit: boolean): Promise<InkState> {
 }
 
 export async function readFileInk(user: Identity, fileId: string): Promise<InkState> {
-  const { page } = await readableFile(user, fileId);
+  const { file, page } = await readableFile(user, fileId);
   if (await isEncryptedPage(page)) return noInk();
-  return await state(fileId, (await mayEdit(user, page)) && (await mayAnnotate(fileId, page.workspace_id)));
+  return { ...(await state(fileId, (await mayEdit(user, page)) && (await mayAnnotate(fileId, page.workspace_id)))), fileVersion: file.version };
 }
+// Of an earlier version of the file (#1659): as it was left there, read-only.
+export async function readVersionInk(user: Identity, fileId: string, versionId: string): Promise<InkState> {
+  const { versionInkData } = await import("@/modules/file-versions/file-versions");
+  const row = await versionInkData(user, fileId, versionId);
+  return {
+    doc: parseInk(row?.data),
+    version: row?.version ?? 0,
+    canEdit: false,
+    updatedAt: row?.created_at ?? null,
+    updatedBy: await userName(row?.created_by ?? null),
+    recognized: parseRecognizedMap(row?.recognized),
+  };
+}
+export const INK_OTHER_VERSION = "Die Datei hat inzwischen eine neue Version. Deine Anmerkungen gehören zur vorigen – öffne die Datei neu.";
 
 // Read-only through a share link or publication.
 export async function publicFileInk(token: string, fileId: string): Promise<InkState> {
@@ -135,7 +152,7 @@ export async function publicFileInk(token: string, fileId: string): Promise<InkS
 }
 
 export type SaveInkResult = { version: number; conflict: { by: string | null; at: number; version: number } | null };
-const inkInput = z.custom<{ base?: JsonValue; doc?: JsonValue; version?: JsonValue; recognized?: JsonValue }>((value) => z.util.isObject(value) || Array.isArray(value));
+const inkInput = z.custom<{ base?: JsonValue; doc?: JsonValue; version?: JsonValue; recognized?: JsonValue; fileVersion?: JsonValue }>((value) => z.util.isObject(value) || Array.isArray(value));
 export async function saveFileInk(user: Identity, fileId: string, input: Parameters<typeof inkInput.safeParse>[0], now = Date.now()): Promise<SaveInkResult> {
   const body = inkInput.safeParse(input).data ?? {};
   const base = Number(body.base);
@@ -148,7 +165,14 @@ export async function saveFileInk(user: Identity, fileId: string, input: Paramet
   const incoming = parseInk(body.doc);
   if (serializeInk(incoming).length > INK_LIMITS.bytes) throw new HttpError(413, "Zu viele Anmerkungen für eine Datei.");
   return await transaction(async () => {
+    // Drawn on a content that a new version replaced meanwhile (#1659): it
+    // must not land on the pages of the new one. A client that does not
+    // send the file's version is recognised by ink that is gone.
+    await lockFor(`file:${file.id}`);
     const current = await stored(file.id);
+    const [latest] = await orm.select({ version: filesTable.version }).from(filesTable).where(eq(filesTable.id, file.id)).limit(1);
+    if (!latest) throw new HttpError(404, "Datei fehlt.");
+    if (body.fileVersion !== undefined ? Number(body.fileVersion) !== latest.version : base > 0 && !current && latest.version > 1) throw new HttpError(409, INK_OTHER_VERSION);
     // Strokes saved back unchanged by a version without shapes keep theirs.
     const doc = preserveStrokeGeometry(current ? parseInk(current.data) : null, incoming);
     const data = serializeInk(doc);

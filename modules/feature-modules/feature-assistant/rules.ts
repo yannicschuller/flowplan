@@ -36,13 +36,13 @@ export type Rule = {
 };
 
 export const RULES: readonly Rule[] = [
-  { question: "purpose", answer: "personal", on: ["journal", "whiteboards"] },
-  { question: "purpose", answer: "work", on: ["views", "dashboards", "forms", "meetings"] },
-  { question: "purpose", answer: "study", on: ["flashcards", "notebooks", "pdf"] },
-  { question: "purpose", answer: "club", on: ["forms", "calendar", "publishing"] },
-  { question: "team", answer: "alone", off: ["comments", "meetings", "chat", "calls", "scheduling", "guestlinks"] },
-  { question: "team", answer: "small", on: ["comments", "meetings", "scheduling"] },
-  { question: "team", answer: "team", on: ["comments", "meetings", "views", "calendar", "chat", "calls", "scheduling", "guestlinks"] },
+  { question: "purpose", answer: "personal", on: ["journal", "whiteboards", "folders"] },
+  { question: "purpose", answer: "work", on: ["views", "dashboards", "forms", "meetings", "folders"] },
+  { question: "purpose", answer: "study", on: ["flashcards", "notebooks", "pdf", "folders"] },
+  { question: "purpose", answer: "club", on: ["forms", "calendar", "publishing", "folders"] },
+  { question: "team", answer: "alone", off: ["comments", "meetings", "chat", "calls", "scheduling", "guestlinks", "appointments"] },
+  { question: "team", answer: "small", on: ["comments", "meetings", "scheduling", "folders"] },
+  { question: "team", answer: "team", on: ["comments", "meetings", "views", "calendar", "chat", "calls", "scheduling", "guestlinks", "folders"] },
   // How a team keeps in touch: an answer that rules a block out is forced,
   // or "Mit einem Team" would keep it on whatever was said.
   { question: "talk", answer: "flowplan", on: ["chat"] },
@@ -52,10 +52,10 @@ export const RULES: readonly Rule[] = [
   { question: "video", answer: "sometimes", on: ["calls"] },
   { question: "video", answer: "never", off: ["calls"], force: true },
   { question: "guests", answer: "yes", on: ["guestlinks"] },
-  { question: "guests", answer: "no", off: ["guestlinks"], force: true },
+  { question: "guests", answer: "no", off: ["guestlinks", "appointments"], force: true },
   { question: "writing", answer: "pen", on: ["notebooks", "pdf"] },
   { question: "writing", answer: "diagrams", on: ["whiteboards", "drawio"] },
-  { question: "writing", answer: "pdfs", on: ["pdf"] },
+  { question: "writing", answer: "pdfs", on: ["pdf", "folders"] },
   { question: "planning", answer: "tasks", on: ["views"] },
   { question: "planning", answer: "projects", on: ["views", "dashboards"] },
   { question: "planning", answer: "dates", on: ["calendar"] },

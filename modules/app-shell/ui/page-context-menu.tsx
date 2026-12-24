@@ -30,6 +30,7 @@ import {
   Plus,
   Flag,
   DownloadSimple,
+  FileZip,
   Lock,
   LockKey,
   Archive,
@@ -77,6 +78,7 @@ export function PageContextMenu({
   setIconPicker,
   setMove,
   setPageExport,
+  downloadFolder,
   leaveDeleted,
 }: {
   safePadding: ReturnType<typeof safeCollisionPadding>;
@@ -109,6 +111,7 @@ export function PageContextMenu({
   notify: (s: string, error?: boolean) => void;
   notifyError: (cause: unknown, retry?: () => void) => void;
   toggleTodayFavorite: (journalId: string) => Promise<CommandAnswer | null>;
+  downloadFolder: (id: string) => Promise<void>;
   setShare: Dispatch<SetStateAction<boolean>>;
   canCreate: boolean;
   addPage: (kind?: PageKind, parentId?: string | null, sid?: string, rowId?: string | null) => void;
@@ -355,6 +358,12 @@ export function PageContextMenu({
                                 <DownloadSimple />
                                 {t("Exportieren", "Export")}
                               </Dropdown.Item>
+                              {target.kind === "folder" && (
+                                <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(downloadFolder(target.id))}>
+                                  <FileZip />
+                                  {t("Als ZIP herunterladen", "Download as ZIP")}
+                                </Dropdown.Item>
+                              )}
                               <Dropdown.Item
                                 className="dropdown-item"
                                 onSelect={() =>

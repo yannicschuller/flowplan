@@ -34,7 +34,7 @@ The pen button **Suggest** in the toolbar turns on suggestion mode. Typing then 
 ## Reactions
 
 - **Comments**: below every page and record comment, the smiley adds a reaction (👍 ❤️ 🎉 😄 👀 ✅ 🙏 🔥). A click on an existing reaction joins it or takes your own back; the tooltip shows who reacted. Everyone who may see the page can react.
-- **Paragraphs and headings**: selecting text or right-clicking in the text opens the text menu. At the top are the reactions for the paragraph, below them formatting (bold, italic, underline, strikethrough, highlight, code, link), **Comment** and **Copy**, in tasks also **Due date**. On a right click, **Cut**, **Copy** and **Paste** are in it as small icons. {since=0.15.0} The reactions sit as small pills on the block, are saved in the document and appear for everyone right away; a click on your own takes it back. Everyone who may edit can react. <kbd>Shift</kbd> + right-click brings up the browser's menu.
+- **Paragraphs and headings**: selecting text or right-clicking in the text opens the text menu. At the top are the reactions for the paragraph, below them formatting (bold, italic, underline, strikethrough, highlight, code, link), **Comment** and **Copy**, in tasks also **Due date**. On a right click, **Cut**, **Copy** and **Paste** are in it as small icons. {since=0.15.0} The reactions sit as small pills on the block, are saved in the document and appear for everyone right away; a click on your own takes it back. Everyone who may edit can react. <kbd>Shift</kbd> + right-click brings up the browser's menu. A second right-click on the same spot opens it too, with the browser's spelling suggestions for a misspelled word. {since=0.17.0}
 - Text comments have their own reactions in the thread.
 
 ## Follow pages

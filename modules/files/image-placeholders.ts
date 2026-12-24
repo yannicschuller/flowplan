@@ -12,7 +12,7 @@
 // rules as GET /api/files/<id>); everything else is left out of the answer,
 // indistinguishable from a file that does not exist.
 import { errorMessage } from "@/modules/platform/error-message";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
@@ -24,7 +24,7 @@ import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { hiddenFileIds } from "./file-containers";
 import { readableThroughLink } from "./file-links";
-import { readUpload, storageConfig } from "@/modules/platform/storage";
+import { contentKey, readUpload, storageConfig } from "@/modules/platform/storage";
 import { rgbaToThumbHash, thumbHashToBase64 } from "./thumbhash";
 import type { Identity, Page } from "@/modules/shared/types";
 
@@ -80,16 +80,29 @@ async function eligible(file: Pick<FileRow, "mime" | "page_id">) {
   return !!page && !(await encryptedSpace(page.space_id));
 }
 
-/** Stores what an upload computed (its bytes are at hand already). */
-export async function storePlaceholder(fileId: string, placeholder: Placeholder | null) {
+/** Stores what an upload computed (its bytes are at hand already). `key`: the
+ *  content it was computed from – not stored when a new version replaced it
+ *  meanwhile (#1659, modules/file-versions/file-versions.ts). */
+export async function storePlaceholder(fileId: string, placeholder: Placeholder | null, key?: string) {
   // Checked again on storing: the space may have been encrypted meanwhile.
   const [file] = await orm.select({ id: f.id, page_id: f.page_id, mime: f.mime }).from(f).where(eq(f.id, fileId)).limit(1);
   if (!file) return;
   const keep = placeholder && await eligible(file) ? placeholder : null;
+  const content = key ?? (await contentKey(fileId));
   await orm
     .update(f)
     .set({ width: keep?.width ?? null, height: keep?.height ?? null, thumbhash: keep?.hash ?? "" })
-    .where(eq(f.id, fileId));
+    .where(and(eq(f.id, fileId), eq(sql`coalesce(${f.content_key}, ${f.id})`, content)));
+}
+
+/** What an upload of a page would store (null: nothing to show); never throws. */
+export async function uploadPlaceholder(mime: string, pageId: string, data: { size: number; read: () => Uint8Array }): Promise<Placeholder | null> {
+  try {
+    return (await eligible({ mime, page_id: pageId })) && data.size <= MAX_BYTES ? await computePlaceholder(data.read()) : null;
+  } catch (error) {
+    console.error("Platzhalter konnte nicht berechnet werden:", errorMessage(error) || "Unknown error");
+    return null;
+  }
 }
 
 /** The placeholder of a new upload, computed from its bytes and stored.
@@ -127,9 +140,10 @@ async function backfillFile(fileId: string) {
   if (!file || file.thumbhash !== null) return;
   if (!(await eligible(file)) || (file.size ?? 0) > MAX_BYTES) return await storePlaceholder(file.id, null);
   // Not here: gone for good, unless the bucket may still have it (asked again later).
-  const data = await readUpload(file.id);
+  const key = await contentKey(file.id);
+  const data = await readUpload(key);
   if (!data) return storageConfig() ? undefined : (await storePlaceholder(file.id, null));
-  await storePlaceholder(file.id, await computePlaceholder(data));
+  await storePlaceholder(file.id, await computePlaceholder(data), key);
 }
 
 /** Computes the placeholder of a file without one, one file at a time;

@@ -29,12 +29,26 @@ Gäste veröffentlichen nie etwas.
 
 1. Bei der Vorlage, dem Workflow oder in den Einstellungen **Im Marketplace veröffentlichen …** wählen.
 2. Im Dialog den Titel auf Deutsch (optional) und auf Englisch {since=0.9.6}, die Kurzbeschreibung (Deutsch und Englisch), Kategorie, Schlagwörter und Sprache prüfen und bis zu **vier Vorschaubilder** hinzufügen (PNG, JPEG oder WebP, je höchstens 1 MB). Für Dokumente und Datenbanken lohnt sich ein Bildschirmfoto – Flowplan erstellt selbst keins.
-3. **Im Marketplace öffnen**: Flowplan erstellt die Datei, öffnet die Einreichungsseite des Marketplace in einem neuen Fenster und übergibt sie dort. Du meldest dich an, wählst die **Lizenz** (Standard CC BY 4.0, außerdem CC0 und MIT), bestätigst, dass du die Rechte am Inhalt hast, und reichst ein.
+3. Direkt einreichen oder **Im Marketplace öffnen**: Flowplan erstellt die Datei, öffnet die Einreichungsseite des Marketplace in einem neuen Fenster und übergibt sie dort. Du meldest dich an, wählst die **Lizenz** (Standard CC BY 4.0, außerdem CC0 und MIT), bestätigst, dass du die Rechte am Inhalt hast, und reichst ein.
 4. Alternativ **Als Datei herunterladen**: Die `.flowplan-template`-Datei lädst du dann auf der Einreichungsseite selbst hoch.
 
 :::
 
 Der Marketplace zeigt Besucher:innen den Titel in ihrer Sprache – oben rechts wechselst du zwischen **DE** und **EN**. Deshalb braucht jede Vorlage einen englischen Titel; Flowplan füllt das Feld deiner Oberflächensprache mit dem Seitentitel vor, den anderen ergänzt du. Mit der nächsten Flowplan-Version wird der englische Titel Pflicht; Pakete älterer Versionen ohne ihn nimmt der Marketplace bis dahin noch an und zeigt den deutschen Titel. {since=0.9.6}
+
+### Direkt aus Flowplan einreichen {since=0.16.1}
+
+::: steps
+
+1. Im Dialog **Verbinden …** wählen. Ein kleines Fenster des Marketplace geht auf: Dort meldest du dich an, prüfst die Adresse deines Flowplan und wählst **Erlauben**. Das ist nur einmal nötig.
+2. Zurück im Dialog die **Lizenz** wählen und bestätigen, dass du die Rechte am Inhalt hast.
+3. **Zur Prüfung einreichen**. Danach führt **Einreichung ansehen** zum Stand der Prüfung.
+
+:::
+
+Die Erlaubnis gilt nur für neue Einreichungen, 90 Tage lang und nur in diesem Browser. **Trennen** im Dialog, das Abmelden von Flowplan oder **Entfernen** im Marketplace unter **Meine Einreichungen → Verbundene Flowplans** beendet sie vorher. Neue Versionen reichst du weiter im Marketplace ein.
+
+Direkt einreichen geht aus einem Flowplan mit https-Adresse (http nur auf dem eigenen Gerät oder im privaten Netz). Nimmt der Marketplace es nicht an, öffnet Flowplan stattdessen die Einreichungsseite; in den Apps speicherst du die Datei.
 
 Was nie mitkommt: Zugangsdaten, Läufe und Webhook-Adressen eines Workflows, die Adresse deiner Instanz, Namen von Personen, hochgeladene Bilder eines Whiteboards (nur Bilder mit https-Adresse) und Datensatzkarten. Verweise eines Workflows auf Seiten und Datenbanken werden beim Übernehmen über den Namen neu zugeordnet oder bleiben leer. Bei Erscheinungsbildern mit eigenen Schriften: Veröffentliche nur Schriften, deren Lizenz das Weitergeben erlaubt.
 
@@ -116,10 +130,25 @@ Flowplan lehnt ab:
 >
 > Nimmt der Marketplace ein Flowlet zurück, gibt er es nicht mehr heraus; installierte Kopien bleiben, denn Flowplan fragt dort nicht nach. **Sperren** unter **Einstellungen → Instanz → Erweiterungen & Domains → Flowlets** schaltet es in allen Arbeitsbereichen ab und verhindert, dass es neu installiert wird.
 
+### Offizielle Flowlets
+
+Sechs Flowlets gibt es von Flowplan selbst. Du findest sie im Marketplace mit dem Filter **Nur offizielle**; keines greift aufs Netzwerk zu.
+
+| Flowlet | Wofür | Woher die Daten kommen |
+|---|---|---|
+| Entscheidungsmatrix | Optionen nach gewichteten Kriterien bewerten, mit Rangliste | steht im Block |
+| Retro-Board | Karten in Spalten sammeln und darüber abstimmen | steht im Block |
+| Gewohnheiten | Tag für Tag abhaken, mit Wochenziel und Serie | steht im Block |
+| Eisenhower-Matrix | offene Aufgaben nach wichtig und dringend; Verschieben ändert Priorität und Fälligkeit | Datenbank, passend zur Vorlage **Aufgabenliste** |
+| Budgetübersicht | Plan und Ist je Kategorie | Datenbank, passend zur Vorlage **Budgetplanung** |
+| Abwesenheitsplaner | wer in welchem Monat weg ist | Datenbank mit **Person**, **Von**, **Bis** und **Art** |
+
+Heißen die Eigenschaften deiner Datenbank wie in der Vorlage, ordnet Flowplan sie beim Verknüpfen selbst zu. Sonst wählst du sie unter **Datenquellen**.
+
 ## Datenschutz
 
 - **Deine Instanz verbindet sich nie mit dem Marketplace.** Die Übergabe läuft in deinem Browser zwischen den beiden Fenstern; Flowplan schickt nur an die eingestellte Marketplace-Adresse und nimmt nur von dort etwas an.
-- Der Marketplace-Server erfährt die Adresse deiner Instanz nicht. Flowplan hängt sie an seine Marketplace-Links nur als Teil hinter dem `#` an, den Browser nie an einen Server schicken; der Marketplace speichert sie in deinem Browser und entfernt sie sofort aus der Adresszeile. Er zählt nur anonym, wie oft eine Vorlage heruntergeladen oder in Flowplan geöffnet wurde – ohne IP-Adressen und ohne Cookies für Besucher.
+- Der Marketplace-Server erfährt die Adresse deiner Instanz nicht – außer du [reichst direkt ein](#direkt-aus-flowplan-einreichen): Mit **Verbinden …** speichert er sie zu deinem Marketplace-Konto, bis die Verbindung endet. {since=0.16.1} Flowplan hängt sie an seine Marketplace-Links nur als Teil hinter dem `#` an, den Browser nie an einen Server schicken; der Marketplace speichert sie in deinem Browser und entfernt sie sofort aus der Adresszeile. Er zählt nur anonym, wie oft eine Vorlage heruntergeladen oder in Flowplan geöffnet wurde – ohne IP-Adressen und ohne Cookies für Besucher.
 - Beim Veröffentlichen geht nur die Datei an den Marketplace, die du im Dialog gesehen hast.
 
 ## Ausschalten

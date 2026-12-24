@@ -3,8 +3,9 @@
 // "Endgültig löschen", "Papierkorb leeren" for everything this person may
 // delete, and how long things stay (Administration → Aufbewahrung, modules/documents/trash.ts).
 import { useSubscription } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { documentFailed, useDocumentScope } from "./document-action";
-import { useCallback, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
 import { ArrowCounterClockwise, Blueprint, Cube, File as FileIcon, FileAudio, FileImage, FilePdf, FileVideo, Trash } from "@phosphor-icons/react";
 import type { Bootstrap, Page, Space } from "@/modules/shared/types";
 import type { Locale } from "@/modules/i18n/i18n";
@@ -15,6 +16,8 @@ import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { relativeTime } from "@/modules/ui/ui/format";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { JsonValue } from "@/modules/shared/json-value";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
+import { liveReload } from "@/modules/ui/live-reload";
 
 type Act = (b: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
 type RowEntry = { id: string; title: string; pageId: string; pageTitle: string; deletedAt: string };
@@ -22,6 +25,8 @@ type FileEntry = { id: string; name: string; mime: string; size: number; pageId:
 type Summary = { pages: number; spaces: number; records: number; files?: number; days: number };
 
 const DAY = 86_400_000;
+// While others delete and restore, the lists are asked for at most this often.
+const LIVE_GAP_MS = 2000;
 const sqlTime = (value: string) =>
   new Date(/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : value.replace(" ", "T") + "Z").getTime();
 // Whole days until the trash period ends (null: kept until emptied).
@@ -56,6 +61,7 @@ function WorkspaceTrash({
   locale,
   onOpenRecord,
   onPurgeSpace,
+  onReload,
 }: {
   boot: Bootstrap;
   act: Act;
@@ -63,6 +69,8 @@ function WorkspaceTrash({
   locale: Locale;
   onOpenRecord: (pageId: string, rowId: string) => void;
   onPurgeSpace: (space: Space) => void;
+  // Asks for the workspace again (pages and spaces in the trash).
+  onReload: () => Promise<void>;
 }) {
   const t = useT();
   const current = useDocumentScope(boot.workspace.id);
@@ -86,6 +94,28 @@ function WorkspaceTrash({
   const [purging, setPurging] = useState<Page | null>(null),
     [emptying, setEmptying] = useState<Summary | null>(null),
     [busy, setBusy] = useState(false);
+  // Deleted or restored elsewhere (#1571): the live signal reloads the pages
+  // and spaces – the workspace's own refresh waits up to ten seconds between
+  // two – and the records and files below.
+  const [live, setLive] = useState(0);
+  const reloadAll = useEffectEvent(() => {
+    setLive((v) => v + 1);
+    onReload().catch(() => console.warn("The trash could not be refreshed"));
+  });
+  useSubscription(() => {
+    const reload = liveReload(
+      () => reloadAll(),
+      LIVE_GAP_MS,
+      { now: () => Date.now(), hidden: () => document.visibilityState === "hidden", setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (id) => window.clearTimeout(id as number) },
+    );
+    window.addEventListener("flowplan:workspace-changed", reload.signal);
+    document.addEventListener("visibilitychange", reload.shown);
+    return () => {
+      window.removeEventListener("flowplan:workspace-changed", reload.signal);
+      document.removeEventListener("visibilitychange", reload.shown);
+      reload.stop();
+    };
+  }, []);
   // Trashed sub-pages that go with a page.
   const subpages = (page: Page) => {
     const below = new Set<string>([page.id]);
@@ -189,7 +219,7 @@ function WorkspaceTrash({
       {trashed.map((p) => (
         <div className="utility-row flex items-center trash-row" key={p.id} data-page-id={p.id}>
           <span className="trash-icon">
-            <PageIcon name={p.icon} />
+            <PageIcon name={shownPageIcon(p.icon, p.kind)} />
           </span>
           <strong className="trash-title">
             {p.title || t("Ohne Titel", "Untitled")}
@@ -215,13 +245,14 @@ function WorkspaceTrash({
       ))}
       <RowTrash
         key={rowsVersion}
+        live={live}
         workspaceId={boot.workspace.id}
         act={act}
         left={left}
         onCount={setRowCount}
         onOpen={onOpenRecord}
       />
-      <FileTrash key={`files-${rowsVersion}`} workspaceId={boot.workspace.id} act={act} left={left} onCount={setFileCount} />
+      <FileTrash key={`files-${rowsVersion}`} live={live} workspaceId={boot.workspace.id} act={act} left={left} onCount={setFileCount} />
       {empty && (
         // One line, not "Alles aufgeräumt" saying the same (#586).
         <EmptyState icon={<Trash />} title={t("Dein Papierkorb ist leer.", "Your trash is empty.")} />
@@ -290,7 +321,10 @@ function RowTrash({
   left,
   onCount,
   onOpen,
+  live,
 }: {
+  // Counts up with every change elsewhere.
+  live: number;
   workspaceId: string;
   act: Act;
   left: (deletedAt: string) => string | null;
@@ -299,24 +333,24 @@ function RowTrash({
 }) {
   const t = useT();
   const [entries, setEntries] = useState<RowEntry[] | null>(null);
-  const load = useCallback((signal?: AbortSignal) => {
-    api<RowEntry[]>(`/api/trash/rows?workspace=${workspaceId}`, undefined, {}, signal)
-      .then((result) => {
-        if (signal?.aborted) return;
-        setEntries(result);
-        onCount(result.length);
-      })
-      .catch(() => {
-        if (signal?.aborted) return;
-        setEntries([]);
-        onCount(0);
-      });
-  }, [workspaceId, onCount]);
-  useSubscription(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
+  const loaded = useRef(false);
+  const [own, setOwn] = useState(0);
+  const reload = () => setOwn((v) => v + 1);
+  const load = useCallback((signal: AbortSignal) => api<RowEntry[]>(`/api/trash/rows?workspace=${workspaceId}`, undefined, {}, signal), [workspaceId]);
+  useAbortableTask(load, {
+    reload: live + own,
+    onSuccess(result) {
+      loaded.current = true;
+      setEntries(result);
+      onCount(result.length);
+    },
+    onError() {
+      // What was listed stays when a later read fails.
+      if (loaded.current) return;
+      setEntries([]);
+      onCount(0);
+    },
+  });
   if (!entries?.length) return null;
   return (
     <section className="row-trash" aria-label={t("Gelöschte Einträge", "Deleted records")}>
@@ -338,7 +372,7 @@ function RowTrash({
               className="button compact"
               onClick={async () => {
                 if (await act({ action: "row.trash.restore", trashId: e.id })) {
-                  load();
+                  reload();
                   onOpen(e.pageId, e.id);
                 }
               }}
@@ -349,7 +383,7 @@ function RowTrash({
             <button
               className="button danger compact"
               onClick={async () => {
-                if (await act({ action: "row.trash.purge", trashId: e.id })) load();
+                if (await act({ action: "row.trash.purge", trashId: e.id })) reload();
               }}
             >
               {t("Endgültig löschen", "Delete permanently")}
@@ -383,7 +417,9 @@ function FileTrash({
   act,
   left,
   onCount,
+  live,
 }: {
+  live: number;
   workspaceId: string;
   act: Act;
   left: (deletedAt: string) => string | null;
@@ -393,31 +429,31 @@ function FileTrash({
   const [entries, setEntries] = useState<FileEntry[] | null>(null),
     [purging, setPurging] = useState<FileEntry | null>(null),
     [busy, setBusy] = useState(false);
-  const load = useCallback((signal?: AbortSignal) => {
-    api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`, undefined, {}, signal)
-      .then((result) => {
-        if (signal?.aborted) return;
-        setEntries(result);
-        onCount(result.length);
-      })
-      .catch(() => {
-        if (signal?.aborted) return;
-        setEntries([]);
-        onCount(0);
-      });
-  }, [workspaceId, onCount]);
-  useSubscription(() => {
-    const controller = new AbortController();
-    load(controller.signal);
-    return () => controller.abort();
-  }, [load]);
+  const loaded = useRef(false);
+  const [own, setOwn] = useState(0);
+  const reload = () => setOwn((v) => v + 1);
+  const load = useCallback((signal: AbortSignal) => api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`, undefined, {}, signal), [workspaceId]);
+  useAbortableTask(load, {
+    reload: live + own,
+    onSuccess(result) {
+      loaded.current = true;
+      setEntries(result);
+      onCount(result.length);
+    },
+    onError() {
+      // What was listed stays when a later read fails.
+      if (loaded.current) return;
+      setEntries([]);
+      onCount(0);
+    },
+  });
   async function confirmPurge() {
     if (!purging) return;
     setBusy(true);
     const work = async () => {
       if (await act({ action: "file.purge", fileId: purging.id })) {
         setPurging(null);
-        load();
+        reload();
       }
     };
     await work().finally(() => {
@@ -446,7 +482,7 @@ function FileTrash({
               <button
                 className="button compact"
                 onClick={async () => {
-                  if (await act({ action: "file.restore", fileId: e.id })) load();
+                  if (await act({ action: "file.restore", fileId: e.id })) reload();
                 }}
               >
                 <ArrowCounterClockwise />

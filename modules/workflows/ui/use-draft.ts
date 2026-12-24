@@ -15,6 +15,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { useQuerySession } from "@/modules/ui/ui/query-boundary";
+import { accountHeaders, openPartWriter, waitingParts, type BoardPart, type PartWriter } from "@/modules/unsent/ui/unsent-store";
 import { draftGraph, writeGraph } from "@/modules/workflows/draft";
 import type { WorkflowGraph } from "@/modules/workflows/graph";
 
@@ -82,6 +83,32 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     if (latest?.pageId !== pageId || latest.generation !== generation || session?.signal.aborted || sessionEnded()) return false;
     return !editable || (latest.editable && canSave?.() !== false);
   }, [currentRef, pageId, generation, session, editable, canSave]);
+  // Changes the server does not have yet are kept on this device and sent
+  // in the background once the page is closed (#1561), as for a whiteboard.
+  const part = useRef<PartWriter<BoardPart> | null>(null);
+  const kept = useRef<Y.Snapshot | null>(null);
+  const keep = useCallback(() => {
+    const now = Y.snapshot(doc);
+    if (kept.current && Y.equalSnapshots(kept.current, now)) return;
+    kept.current = now;
+    part.current?.keep({ update: Y.encodeStateAsUpdate(doc, lastVector.current) }).catch(console.error);
+  }, [doc]);
+  useSubscription(() => {
+    part.current = null;
+    if (!editable) return () => {};
+    const name = `flowplan-workflow:${pageId}:${generation}`;
+    const writer = openPartWriter<BoardPart>({ kind: "workflow", name, pageId, generation });
+    part.current = writer;
+    waitingParts<BoardPart>(name, writer?.key)
+      .then((waiting) => {
+        if (part.current !== writer) return;
+        for (const p of waiting) Y.applyUpdate(doc, p.content.update, "remote");
+      })
+      .catch(console.error);
+    // Closed, not forgotten: the save on leaving (below) runs after this and still keeps its changes.
+    return () => writer?.close();
+  }, [doc, editable, generation, pageId]);
+
   const sync = useCallback(async () => {
     if (inflight.current || !active()) return;
     inflight.current = true;
@@ -94,22 +121,36 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     }
     const work = async () => {
       try {
-        const result = await api<{ state: string; presence: (Presence & { x: number; y: number })[] }>("/api/command", {
-          action: "workflow.sync",
-          pageId,
-          generation,
-          vector: to64(vector),
-          ...(!!update && { update: to64(update) }),
-          // Present while the page is open (the position is not used here).
-          ...(editable && { cursor: document.visibilityState === "visible" ? { x: 0, y: 0 } : null }),
-        });
+        const result = await api<{ state: string; presence: (Presence & { x: number; y: number })[] }>(
+          "/api/command",
+          {
+            action: "workflow.sync",
+            pageId,
+            generation,
+            vector: to64(vector),
+            ...(!!update && { update: to64(update) }),
+            // Present while the page is open (the position is not used here).
+            ...(editable && { cursor: document.visibilityState === "visible" ? { x: 0, y: 0 } : null }),
+          },
+          accountHeaders(),
+        );
+        // The server has them, also when the page was left meanwhile.
+        if (send) {
+          lastVector.current = vector;
+          if (!dirty.current) {
+            kept.current = null;
+            part.current?.drop().catch(console.error);
+          }
+        }
         if (!active()) return;
         Y.applyUpdate(doc, from64(result.state), "remote");
-        if (send) lastVector.current = vector;
         setPresence(result.presence.map((p) => ({ user_id: p.user_id, name: p.name })));
         setSave(dirty.current ? "pending" : "saved");
       } catch (e) {
-        if (send) dirty.current = true;
+        if (send) {
+          dirty.current = true;
+          keep();
+        }
         if (!active()) return;
         // A new generation of the draft (restored, replaced): load it again.
         if (e instanceof ApiError && e.status === 409) currentRef.current?.onReload();
@@ -122,12 +163,18 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     await work().finally(() => {
       inflight.current = false;
     });
-  }, [active, currentRef, doc, editable, generation, pageId]);
+  }, [active, currentRef, doc, editable, generation, keep, pageId]);
   const leave = useCallback(() => {
-    if (!editable || !dirty.current || session?.signal.aborted || sessionEnded() || canSave?.() === false) return;
+    if (!editable || !dirty.current) return;
+    const writer = part.current;
+    const sent = Y.snapshot(doc);
+    keep();
+    if (session?.signal.aborted || sessionEnded() || canSave?.() === false) return;
     const body = JSON.stringify({ action: "workflow.sync", pageId, generation, update: to64(Y.encodeStateAsUpdate(doc, lastVector.current)), cursor: null });
-    fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: body.length < 60000 }).catch(console.error);
-  }, [canSave, doc, editable, generation, pageId, session]);
+    fetch("/api/command", { method: "POST", headers: { "Content-Type": "application/json", ...accountHeaders() }, body, keepalive: body.length < 60000 })
+      .then((r) => (r.ok && Y.equalSnapshots(Y.snapshot(doc), sent) ? writer?.drop() : undefined))
+      .catch(console.error);
+  }, [canSave, doc, editable, generation, keep, pageId, session]);
   useAbortableTask(sync, { onError: console.error });
   useInterval(() => { sync().catch(console.error); }, 1000);
   useSubscription(() => {

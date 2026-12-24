@@ -4,9 +4,9 @@
 import { AwsClient } from "aws4fetch";
 import { statSync } from "node:fs";
 import { resolve } from "node:path";
-import { and, count, eq, gt, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, count, eq, gt, isNotNull, isNull, type SQL } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
-import { databaseBytes, tableSizes } from "@/modules/platform/db";
+import { all, databaseBytes, STORED_CONTENTS, tableSizes } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { commentsTable } from "@/modules/platform/db-schema/comments";
 import { filesTable } from "@/modules/platform/db-schema/files";
@@ -23,6 +23,7 @@ import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { templatesTable } from "@/modules/platform/db-schema/templates";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
+import { fileVersionUsage } from "./instance-ops";
 import { storageConfig, storageStatus, uploadCacheStatus } from "@/modules/platform/storage";
 
 const dataDir = () => resolve(/*turbopackIgnore: true*/ process.env.FLOWPLAN_DATA_DIR || "./data");
@@ -166,9 +167,11 @@ async function bucketContents() {
 type BackupStorage = { objects: number; bytes: number; lastModified: string | null };
 export async function storageOverview() {
   const dir = dataDir();
-  const files = await orm
-    .select({ id: filesTable.id, mime: filesTable.mime, size: sql<number>`coalesce(${filesTable.size}, 0)` })
-    .from(filesTable);
+  const files = await all<{ id: string; mime: string; size: number }>(
+    // Every stored content by its key: the files and their earlier
+    // versions (#1659, modules/file-versions/file-versions.ts).
+    `SELECT id,mime,size FROM ${STORED_CONTENTS} c`,
+  );
   const mimeById = new Map(files.map((f) => [f.id, f.mime || ""]));
   const local = emptyMedia();
   for (const f of files) {
@@ -190,7 +193,7 @@ export async function storageOverview() {
     journalDays: await countOf(p, and(isNull(p.deleted_at), isNotNull(p.journal_date))),
     trashedPages: await countOf(p, isNotNull(p.deleted_at)),
     rows: await countOf(rowsTable),
-    files: files.length,
+    files: await countOf(filesTable),
     comments: (await countOf(commentsTable)) + (await countOf(inlineMessagesTable, eq(inlineMessagesTable.deleted, 0))),
     versions: (await countOf(snapshotsTable)) + (await countOf(rowSnapshotsTable)),
     templates: await countOf(templatesTable),
@@ -307,6 +310,8 @@ export async function storageOverview() {
         files: files.length,
         bytes: files.reduce((sum, f) => sum + Number(f.size), 0),
         byType: local,
+        // Of those, the earlier versions of files (#1659).
+        versions: await fileVersionUsage(),
       },
     },
     objectStorage,

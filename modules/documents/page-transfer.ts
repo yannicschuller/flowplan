@@ -11,6 +11,7 @@ import { aiEmbeddingsTable } from "@/modules/platform/db-schema/ai-embeddings";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { docTasksTable } from "@/modules/platform/db-schema/doc-tasks";
 import { favoritesTable } from "@/modules/platform/db-schema/favorites";
+import { fileVersionsTable } from "@/modules/platform/db-schema/file-versions";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { grantsTable } from "@/modules/platform/db-schema/grants";
 import { groupsTable } from "@/modules/platform/db-schema/groups";
@@ -51,14 +52,22 @@ export async function transferPages(
       }
     }
   }
-  // The files come along into the other workspace's quota.
+  // The files come along into the other workspace's quota, with their
+  // earlier versions (#1659).
+  const versionBytes = Number(
+    (await orm
+      .select({ n: sql<number>`coalesce(sum(${fileVersionsTable.size}),0)` })
+      .from(fileVersionsTable)
+      .innerJoin(filesTable, eq(filesTable.id, fileVersionsTable.file_id))
+      .where(inArray(filesTable.page_id, ids)))[0]?.n || 0,
+  );
   const bytes = Number(
     (await orm
       .select({ n: sql<number>`coalesce(sum(${filesTable.size}),0)` })
       .from(filesTable)
       .where(inArray(filesTable.page_id, ids)))[0]?.n || 0,
   );
-  await enforceQuota(toWorkspace, bytes);
+  await enforceQuota(toWorkspace, bytes + versionBytes);
 
   const member = () => orm.select({ user_id: membersTable.user_id }).from(membersTable).where(eq(membersTable.workspace_id, toWorkspace));
   const group = () => orm.select({ id: groupsTable.id }).from(groupsTable).where(eq(groupsTable.workspace_id, toWorkspace));

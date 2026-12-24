@@ -1,40 +1,31 @@
 "use client";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { displayDate } from "@/modules/shared/display-date";
-import { haptic } from "@/modules/ui/haptics";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { PdfThumbnail, openPdfPanel } from "@/modules/ui/ui/pdf-loader";
-import { isDrawingFormat, isModelName, modelFormatOf } from "@/modules/files/model-formats";
-import { isHtmlName } from "@/modules/files/html-files";
-import { isPreviewableSheet, isSheetName, sheetKindOf } from "@/modules/files/sheet-files";
-import { isOfficeName, isPresentationKind, isPreviewableOffice, officeKindOf } from "@/modules/files/office-files";
+import { openPdfPanel } from "@/modules/ui/ui/pdf-loader";
+import { FileThumb, fileViewerProps } from "./file-thumb";
+import { useItemMenu } from "@/modules/ui/ui/item-menu";
 import { Modal } from "@/modules/ui/ui/ui";
 import { Button, EmptyState } from "@/modules/ui/ui/ui-kit";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { sheetAsDatabase } from "./sheet-as-database";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { FILE_REPLACED_EVENT } from "@/modules/ui/ui/file-content";
+import { openFileVersions, uploadFileVersion } from "./file-version-requests";
 import { MediaDuplicates, type MergeFiles } from "./media-duplicates";
 import { FileNameField } from "./file-name-field";
-import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type ReactNode, type TouchEvent } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   ArrowSquareIn,
   ArrowSquareOut,
   ArrowsMerge,
-  Blueprint,
-  Cube,
   Database,
-  File as FileIcon,
-  FileAudio,
-  FileCsv,
-  FileDoc,
-  FileHtml,
-  FilePpt,
+  CopySimple,
   FileText,
-  FileVideo,
-  FileXls,
+  FolderSimple,
   Images,
   SidebarSimple,
   LockSimple,
@@ -42,6 +33,7 @@ import {
   Rows,
   Trash,
   UploadSimple,
+  ClockCounterClockwise,
 } from "@phosphor-icons/react";
 import type { MediaItem, MediaKind, MediaUsage } from "@/modules/files/media-library";
 
@@ -80,11 +72,23 @@ export type MediaTargetMode = "record" | "page";
 // What the shell's dialog gets (modules/app-shell/ui/media-target-dialog.tsx).
 export type MediaTargetProps = {
   mode: MediaTargetMode;
-  file: MediaItem;
+  file: Pick<MediaItem, "id" | "name">;
   workspaceId: string;
   onClose: () => void;
   // Done: what to say, and the page to open from the message.
   onDone: (message: string, pageId: string) => void;
+};
+
+// What the shell's dialog for moving and copying into a folder gets (#1658,
+// modules/folders/ui/folder-target-dialog.tsx).
+export type FolderTargetProps = {
+  mode: "move" | "copy";
+  files: MediaItem[];
+  // The folder the files are in (null: a file of another page).
+  fromId: string | null;
+  workspaceId: string;
+  onClose: () => void;
+  onDone: (message: string, folderId: string) => void;
 };
 
 export function MediaLibrary({
@@ -94,6 +98,7 @@ export function MediaLibrary({
   onOpenTrash,
   onUpload,
   renderTarget,
+  renderFolderTarget,
 }: {
   workspaceId: string;
   act: Act;
@@ -102,6 +107,9 @@ export function MediaLibrary({
   // shell (modules/app-shell/ui/media-target-dialog.tsx); without it those
   // are not offered.
   renderTarget?: (props: MediaTargetProps) => ReactNode;
+  // The same for "In Ordner kopieren" and "Verschieben"; left out while the
+  // workspace has no folder.
+  renderFolderTarget?: (props: FolderTargetProps) => ReactNode;
   onOpen: (pageId: string) => void;
   onOpenTrash: () => void;
   // "Hochladen …" (#569): files as pages of their own in a chosen space.
@@ -116,6 +124,7 @@ export function MediaLibrary({
     [usage, setUsage] = useState<MediaUsage | "duplicates">("all"),
     [duplicates, setDuplicates] = useState(0),
     [target, setTarget] = useState<{ mode: MediaTargetMode; item: MediaItem } | null>(null),
+    [folderTarget, setFolderTarget] = useState<{ mode: "move" | "copy"; item: MediaItem } | null>(null),
     [placed, setPlaced] = useState<{ text: string; pageId: string } | null>(null),
     [query, setQuery] = useState(""),
     [items, setItems] = useState<MediaItem[]>([]),
@@ -135,69 +144,7 @@ export function MediaLibrary({
   const requested = useRef(0);
   // A file's menu (#796): right click, a long press on touch screens or
   // Shift+F10 / the context menu key.
-  const [menu, setMenu] = useState<{ x: number; y: number; item: MediaItem; element: HTMLElement } | null>(null);
-  const press = useRef<{ x: number; y: number; timer: number; opened: boolean } | null>(null);
-  const menuHandlers = (item: MediaItem) => ({
-    onContextMenu: (e: MouseEvent<HTMLElement>) => {
-      if (e.shiftKey || (e.target instanceof Element && e.target.closest("input"))) return;
-      e.preventDefault();
-      // A long press already opened it (Android sends contextmenu too).
-      if (!press.current?.opened) setMenu({ x: e.clientX, y: e.clientY, item, element: e.currentTarget });
-    },
-    onKeyDown: (e: KeyboardEvent<HTMLElement>) => {
-      if (e.key !== "ContextMenu" && !(e.shiftKey && e.key === "F10")) return;
-      e.preventDefault();
-      const box = (e.target instanceof Element ? e.target : e.currentTarget).getBoundingClientRect();
-      setMenu({ x: box.left + 8, y: box.bottom, item, element: e.currentTarget });
-    },
-    onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (press.current) clearTimeout(press.current.timer);
-      press.current = null;
-      if (e.pointerType !== "touch" || (e.target instanceof Element && e.target.closest("input"))) return;
-      const { clientX: x, clientY: y } = e,
-        element = e.currentTarget;
-      const held: { x: number; y: number; timer: number; opened: boolean } = (press.current = {
-        x,
-        y,
-        opened: false,
-        timer: window.setTimeout(() => {
-          held.opened = true;
-          haptic("light");
-          setMenu({ x, y, item, element });
-        }, 500),
-      });
-    },
-    onPointerMove: (e: PointerEvent<HTMLElement>) => {
-      const held = press.current;
-      if (held && !held.opened && Math.hypot(e.clientX - held.x, e.clientY - held.y) > 10) {
-        clearTimeout(held.timer);
-        press.current = null;
-      }
-    },
-    onPointerUp: () => {
-      if (press.current && !press.current.opened) {
-        clearTimeout(press.current.timer);
-        press.current = null;
-      }
-    },
-    onPointerCancel: () => {
-      if (press.current) clearTimeout(press.current.timer);
-      press.current = null;
-    },
-    // The tap that ends a long press does not also open the file (or, as
-    // a mousedown, close the menu again).
-    onTouchEnd: (e: TouchEvent<HTMLElement>) => {
-      if (press.current?.opened && e.cancelable) e.preventDefault();
-    },
-    onClickCapture: (e: MouseEvent<HTMLElement>) => {
-      // Not "Öffnen" in the menu, which clicks the file.
-      if (press.current?.opened && e.isTrusted) {
-        e.preventDefault();
-        e.stopPropagation();
-      }
-      press.current = null;
-    },
-  });
+  const { menu, setMenu, menuHandlers } = useItemMenu<MediaItem>();
   const chatPlace = (item: MediaItem) =>
     item.chat?.kind === "direct"
       ? t("Direktnachricht", "Direct message")
@@ -211,7 +158,9 @@ export function MediaLibrary({
       { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".media-thumb")?.click() },
       item.chat
         ? { icon: <FileText />, label: t("Im Chat öffnen", "Open in the chat"), run: () => openChat(item) }
-        : { icon: <FileText />, label: t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`), run: () => onOpen(item.pageId) },
+        : item.folder
+          ? { icon: <FolderSimple />, label: t(`Ordner „${item.pageTitle}“ öffnen`, `Open folder “${item.pageTitle}”`), run: () => onOpen(item.pageId) }
+          : { icon: <FileText />, label: t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`), run: () => onOpen(item.pageId) },
     ];
     if (item.kind === "pdf") items.push({ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(item.url, item.name) });
     if (item.asDatabase) items.push({ icon: <Database />, label: t("Als Datenbank", "As database"), run: () => sheetAsDatabase(item.url, t).catch(console.error) });
@@ -220,7 +169,16 @@ export function MediaLibrary({
         { icon: <Rows />, label: t("Als Eintrag in Datenbank …", "As a record in a database …"), run: () => setTarget({ mode: "record", item }) },
         { icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page …"), run: () => setTarget({ mode: "page", item }) },
       );
+    if (renderFolderTarget && !item.chat) {
+      if (item.folder && item.canDelete) items.push({ icon: <FolderSimple />, label: t("Verschieben …", "Move …"), run: () => setFolderTarget({ mode: "move", item }) });
+      items.push({ icon: <CopySimple />, label: t("In Ordner kopieren …", "Copy to folder …"), run: () => setFolderTarget({ mode: "copy", item }) });
+    }
     if (item.canRename) items.push({ icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(item.id) });
+    if (item.canVersion)
+      items.push(
+        { icon: <UploadSimple />, label: t("Neue Version hochladen …", "Upload new version …"), run: () => uploadFileVersion(item) },
+        { icon: <ClockCounterClockwise />, label: t("Versionen …", "Versions …"), run: () => openFileVersions(item) },
+      );
     if (item.canDelete) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => trash([item.id]).catch(console.error) });
     return items;
   }
@@ -277,6 +235,8 @@ export function MediaLibrary({
   }
   // Files uploaded as pages meanwhile (#569) show up here too.
   useWindowListener("flowplan:pages-changed", () => setReload((n) => n + 1));
+  // A new version (#1659): its size and picture.
+  useWindowListener(FILE_REPLACED_EVENT, () => setReload((n) => n + 1));
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current);
@@ -334,10 +294,12 @@ export function MediaLibrary({
           )}
         </p>
         {onUpload && (
-          <button type="button" className="button compact media-upload" onClick={onUpload}>
-            <UploadSimple size={15} aria-hidden="true" />
-            {t("Hochladen …", "Upload …")}
-          </button>
+          <div className="utility-title-actions">
+            <button type="button" className="button compact" onClick={onUpload}>
+              <UploadSimple size={15} aria-hidden="true" />
+              {t("Hochladen …", "Upload …")}
+            </button>
+          </div>
         )}
       </div>
       <div className="media-filters flex flex-wrap items-center justify-between gap-fixed-8 mb-fixed-16">
@@ -471,33 +433,9 @@ export function MediaLibrary({
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label={t(`${item.name} öffnen`, `Open ${item.name}`)}
-                data-pdf={item.kind === "pdf" ? item.name : undefined}
-                data-model={item.kind === "model" || isModelName(item.name) ? item.name : undefined}
-                data-html={isHtmlName(item.name) ? item.name : undefined}
-                data-sheet={isPreviewableSheet(item.name) ? item.name : undefined}
-                data-office={isPreviewableOffice(item.name) ? item.name : undefined}
+                {...fileViewerProps(item)}
               >
-                {item.kind === "image" ? (
-                  <img src={item.url} alt="" loading="lazy" />
-                ) : item.kind === "video" ? (
-                  <FileVideo size={36} />
-                ) : item.kind === "audio" ? (
-                  <FileAudio size={36} />
-                ) : item.kind === "pdf" ? (
-                  <PdfThumbnail src={item.url} width={180} />
-                ) : isDrawingFormat(modelFormatOf(item.name)) ? (
-                  <Blueprint size={36} weight="duotone" />
-                ) : item.kind === "model" || isModelName(item.name) ? (
-                  <Cube size={36} weight="duotone" />
-                ) : isHtmlName(item.name) ? (
-                  <FileHtml size={36} weight="duotone" />
-                ) : isSheetName(item.name) ? (
-                  sheetKindOf(item.name) === "csv" ? <FileCsv size={36} weight="duotone" /> : <FileXls size={36} weight="duotone" />
-                ) : isOfficeName(item.name) ? (
-                  isPresentationKind(officeKindOf(item.name)) ? <FilePpt size={36} weight="duotone" /> : <FileDoc size={36} weight="duotone" />
-                ) : (
-                  <FileIcon size={36} />
-                )}
+                <FileThumb file={item} />
               </a>
               {item.canDelete && (
                 <label className="media-select absolute top-fixed-6 left-fixed-6 inline-flex p-fixed-3" title={t("Auswählen", "Select")}>
@@ -537,8 +475,17 @@ export function MediaLibrary({
                   <button
                     className="text-button media-page"
                     onClick={() => onOpen(item.pageId)}
-                    title={t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`)}
+                    title={
+                      item.folder
+                        ? t(`Ordner „${item.pageTitle}“ öffnen`, `Open folder “${item.pageTitle}”`)
+                        : t(`Seite „${item.pageTitle}“ öffnen`, `Open page “${item.pageTitle}”`)
+                    }
                   >
+                    {item.folder && (
+                      <>
+                        <FolderSimple size={13} aria-hidden="true" /> <span className="sr-only">{t("Ordner:", "Folder:")} </span>
+                      </>
+                    )}
                     {item.pageTitle}
                   </button>
                 )}
@@ -635,6 +582,19 @@ export function MediaLibrary({
           onDone: (text, pageId) => {
             setTarget(null);
             setPlaced({ text, pageId });
+          },
+        })}
+      {folderTarget &&
+        renderFolderTarget?.({
+          mode: folderTarget.mode,
+          files: [folderTarget.item],
+          fromId: folderTarget.item.folder ? folderTarget.item.pageId : null,
+          workspaceId,
+          onClose: () => setFolderTarget(null),
+          onDone: (text, pageId) => {
+            setFolderTarget(null);
+            setPlaced({ text, pageId });
+            setReload((n) => n + 1);
           },
         })}
       {menu && (

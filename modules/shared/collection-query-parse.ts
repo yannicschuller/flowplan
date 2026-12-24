@@ -14,7 +14,9 @@ export type Cond = {
   // prop: the property's name.
   name?: string;
   // prop: the value was written in quotes and that changes its meaning
-  // (`Name:""` is empty, `Name:"*"` the text *).
+  // (`Name:""` is empty, `Name:"*"` the text *). text: several words in
+  // quotes, an exact expression; without quotes every word must occur, in
+  // any order (#1608).
   quoted?: boolean;
   not?: boolean;
 };
@@ -39,10 +41,10 @@ const KEYS = {
 export const KEY_OF = { creator: "created_by", editor: "updated_by", created: "created", updated: "updated", type: "type", in: "in", title: "title" } satisfies Record<string, string>;
 export const isReservedKey = (name: string) => Object.hasOwn(KEYS, name.toLowerCase());
 
-export const ITEM_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal", "dashboard"] as const;
+export const ITEM_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal", "dashboard", "folder"] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 // Other spellings of type: values.
-const TYPE_ALIASES = { row: "record", records: "record", page: "document", doc: "document", documents: "document", board: "whiteboard" } satisfies Record<string, ItemType>;
+const TYPE_ALIASES = { row: "record", records: "record", page: "document", doc: "document", documents: "document", board: "whiteboard", folders: "folder" } satisfies Record<string, ItemType>;
 export function queryLookup<T>(entries: Readonly<Record<string, T>>, key: string): T | undefined {
   return entries[key];
 }
@@ -55,7 +57,7 @@ export const itemTypeOf = (value: string): ItemType | null => {
 
 type Token =
   | { k: "(" | ")" | "or" | "and" | "not" }
-  // A term; `word` marks a bare word (joins its neighbours into a phrase).
+  // A term; `word` marks a bare word (joins its neighbours into one text).
   | { k: "term"; node: QueryNode; word?: boolean };
 
 export const KEY = /^([\p{L}\p{N}_][\p{L}\p{N}_.-]*):/u;
@@ -150,7 +152,7 @@ function tokenize(input: string): Token[] {
         continue;
       }
       const text = q.text.replace(/\s+/g, " ").trim();
-      if (text) out.push({ k: "term", node: { type: "text", value: text } });
+      if (text) out.push({ k: "term", node: { type: "text", value: text, ...(text.includes(" ") && { quoted: true }) } });
       continue;
     }
     const key = KEY.exec(s.slice(i));
@@ -235,7 +237,8 @@ export function parseQuery(input: string): ParsedQuery {
   }
   function and(): QueryNode | null {
     const items: QueryNode[] = [];
-    // Bare words directly after each other form one phrase.
+    // Bare words directly after each other form one text (all of them must
+    // occur, in any order).
     let lastWord: Cond | null = null;
     while (at < tokens.length) {
       const t = peek();

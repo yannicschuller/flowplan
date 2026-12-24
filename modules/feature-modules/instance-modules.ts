@@ -49,8 +49,10 @@ export const MODULE_OFF_TEXT = {
   chat: "Der Chat ist auf dieser Instanz ausgeschaltet.",
   scheduling: "Meetings sind auf dieser Instanz ausgeschaltet.",
   guestlinks: "Gastlinks sind auf dieser Instanz ausgeschaltet.",
+  appointments: "Die Terminbuchung ist auf dieser Instanz ausgeschaltet.",
   calls: "Anrufe sind auf dieser Instanz ausgeschaltet.",
   mail: "Der Mail-Client ist auf dieser Instanz ausgeschaltet.",
+  folders: "Ordner sind auf dieser Instanz ausgeschaltet.",
 } satisfies Record<FeatureModule, string>;
 export const moduleOffError = (module: FeatureModule) => new HttpError(403, MODULE_OFF_TEXT[module]);
 
@@ -88,6 +90,8 @@ const COMMAND_PREFIXES: [string, FeatureModule][] = [
   // Scheduled meetings (#953, modules/scheduling/): every command; guest links
   // have their own switch, checked where they are made.
   ["scheduling.", "scheduling"],
+  // Booking pages (#1655, modules/appointments/manage.ts).
+  ["appointments.", "appointments"],
 ];
 const COMMANDS = {
   "whiteboard.sync": "whiteboards",
@@ -148,6 +152,7 @@ export function addedOffFields(off: readonly FeatureModule[], before: readonly P
 export function toolModule(name: string): FeatureModule | undefined {
   if (name === "study_decks" || name.endsWith("_flashcard_parameters")) return "flashcards";
   if (/(^|_)scheduled_meetings?(_|$)/.test(name)) return "scheduling";
+  if (/(^|_)(appointment_types?|bookings?)(_|$)/.test(name)) return "appointments";
   if (name.endsWith("_meeting_note")) return "meetings";
   if (/(^|_)workflows?(_|$)/.test(name)) return "workflows";
   if (/(^|_)chat(_|$)/.test(name)) return "chat";

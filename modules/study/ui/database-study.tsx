@@ -233,7 +233,7 @@ export default function DatabaseStudy<Result>({
             <strong className={`${COUNT_NUMBER} text-study-learning`}>{counts?.learning ?? "–"}</strong> {t("in der Lernphase", "learning")}
           </li>
           <li className={`study-count review ${COUNT}`}>
-            <strong className={`${COUNT_NUMBER} text-study-review`}>{counts?.review ?? "–"}</strong> {t("fällig", "due")}
+            <strong className={`${COUNT_NUMBER} text-study-review`}>{counts?.review ?? "–"}</strong> {t("fällig", "due||cards")}
           </li>
         </ul>
         <div className="study-actions flex flex-wrap gap-2.25">

@@ -24,6 +24,8 @@ import { useSubscription } from "@/modules/ui/ui/effects";
 import { CaretLeft, CaretRight, FilePdf, Highlighter } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PDF_INK_EVENT, loadPdf, renderPage, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
+import { onFileContent, useFileContent } from "@/modules/ui/ui/file-content";
+import { fileIdOf } from "@/modules/shared/file-cells";
 import { useBoard } from "./board-context";
 import { currentPage, pdfRenderWidth, shownPages } from "@/modules/whiteboards/whiteboard-pdf-pages";
 import type { WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
@@ -42,7 +44,8 @@ export const pdfPageCount = (src: string) => pageCounts.get(src) || 0;
 
 type Ink = { doc: InkDoc; version: number };
 const inks = new Map<string, Promise<Ink | null>>();
-const inkListeners = new Set<(src: string) => void>();
+// Told the address or the id of the file whose ink or content changed.
+const inkListeners = new Set<(changed: string) => void>();
 if (globalThis.window)
   window.addEventListener(PDF_INK_EVENT, (e) => {
     const src = e instanceof CustomEvent && e.detail?.src;
@@ -50,6 +53,16 @@ if (globalThis.window)
     inks.delete(src);
     inkListeners.forEach((l) => l(src));
   });
+onFileContent((id) => {
+  const same = (src: string) => fileIdOf(src)?.toLowerCase() === id;
+  for (const map of [pageCounts, inks, pictureData]) for (const src of map.keys()) if (same(src)) map.delete(src);
+  for (const [key, picture] of kept)
+    if (same(key.split("|")[0])) {
+      kept.delete(key);
+      keptPixels -= pixels(picture);
+    }
+  for (const listener of inkListeners) listener(id);
+});
 function loadInk(src: string): Promise<Ink | null> {
   let ink = inks.get(src);
   if (!ink) {
@@ -215,6 +228,8 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
   const [failed, setFailed] = useState(false);
   const [aspect, setAspect] = useState(0);
   const [ink, setInk] = useState<Ink | null>(null);
+  // Another version of the file (#1659): drawn anew.
+  const content = useFileContent(src);
   const page = currentPage(item, count);
   const pages = shownPages(item, count);
   const at = pages.indexOf(page);
@@ -227,7 +242,7 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
   useSubscription(() => {
     let version = 0;
     const listener = (changed: string) => {
-      if (changed !== src) return;
+      if (changed !== src && changed !== fileIdOf(src)?.toLowerCase()) return;
       const request = ++version;
       loadInk(src).then((loaded) => {
         if (version === request) setInk(loaded);
@@ -247,7 +262,7 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
   const width = pdfRenderWidth({ box, pageAspect: aspect, zoom: near ? zoom : Math.min(zoom, 1), dpr });
   const items = showInk && ink ? ink.doc.pages[String(page)] || [] : null;
   const inkKey = items?.length ? `ink${ink!.version}` : "plain";
-  const key = `${page}|${inkKey}`;
+  const key = `${page}|${inkKey}|${content}`;
   const drawingInputs = useEffectEvent(() => ({ page, box, zoom, dpr, items, inkKey, aspect }));
   useSubscription(() => {
     // Off screen with a drawing of this page already: kept as it is.

@@ -1,5 +1,5 @@
 ---
-keywords: operations, healthcheck, troubleshooting, logs, desktop apps, prometheus
+keywords: operations, healthcheck, warnings, thresholds, troubleshooting, logs, desktop apps, prometheus
 ---
 
 # Operations and troubleshooting
@@ -35,6 +35,37 @@ curl -H "Authorization: Bearer $FLOWPLAN_METRICS_TOKEN" https://flowplan.example
 Personal API tokens do not unlock the details.
 
 For Kubernetes and load balancers there are also `/api/health/live` (the process answers) and `/api/health/ready` (database and, in a cluster, Redis and the bucket reachable; `503` while shutting down), see [Cluster mode](/cluster#health-readiness-and-shutdown).
+
+## Server warnings {since=0.16.1}
+
+Flowplan tells all administrators before the server gets into trouble. It checks every minute; the warnings are on after the update. These are the default thresholds:
+
+| Trigger | Warning | Critical |
+| --- | --- | --- |
+| Memory | above 90 % of the limit for 5 minutes, or up by half within 30 minutes and above 70 % | above 95 % for 5 minutes |
+| Disk space | less than 10 % or 2 GB free, or full within 24 hours at the current pace | less than 5 % free, or full within 6 hours |
+| CPU | above 90 % for 15 minutes | – |
+| Server errors | at least 20 within 10 minutes and more than 5 % of requests | – |
+| Queues | nothing gets through for 30 minutes in e-mail, push, webhooks or AI fields | – |
+| Services | – | S3 storage or database not reachable for 3 minutes |
+
+**When a message comes:** one at the start, one more only when it becomes critical, a reminder after 24 hours if it still lasts, and a short all-clear at the end. The all-clear waits until the values have been well below the threshold for a while. Every message holds numbers only, says what you can do and leads to [monitoring](/monitoring); in a cluster it names the instance.
+
+**Where:** inbox and push for every warning, e-mail only for critical ones, plus connected chat apps. Each administrator changes this for themselves under **Settings → Notifications** in the rows **Server warnings** and **Critical server warnings**. The [webhook](/monitoring#alerts-by-webhook) gets them as `ops.server_warning`.
+
+**Settings:** under **Settings → Instance → Monitoring → Operations → Server warnings** you switch off each trigger on its own and change its thresholds; what is going on right now is shown there too. Changes are recorded in the activity log.
+
+How it measures:
+
+- **Memory:** against the container's limit, without one against the whole server. File cache that the system gives back when needed does not count. The first 10 minutes after a start do not count.
+- **Disk space:** the disk of the data folder. The pace comes from the last three hours and has to show in most of their half hours – a single large upload triggers nothing.
+- **CPU:** what Flowplan uses of its limit, not other programs on the server. Without a limit all cores count: a single process hardly ever fills a server with many cores.
+- **Server errors:** counted by the [statistics](/monitoring#statistics). While they are off, this warning does not exist.
+- **Queues:** a long queue that moves is not stuck. A single webhook receiver that does not answer triggers nothing, two do. AI fields waiting for a new quota do not count.
+- **When measurements are missing**, no warning starts or ends. After an hour without any, for example because an instance left the cluster, it lapses without an all-clear.
+
+> [!WARNING]
+> **When the database is away**, Flowplan can store nothing and deliver no notification. What remains is the server log and the webhook whose address Flowplan has kept in memory – in a cluster every instance reports for itself. As soon as the database answers again, the inbox says how long it was away. If Flowplan restarts during the outage, it does not know the address and stays silent. A server that is off cannot report at all, so also check [`/api/health`](#health-check) from outside.
 
 ## Check after the first start
 

@@ -26,7 +26,8 @@ import Highlight from "@tiptap/extension-highlight";
 import { FlowCode } from "@/modules/document-model/text-marks";
 import Collaboration from "@tiptap/extension-collaboration";
 import { RemoteSelection } from "@/modules/editor-kit/remote-selection";
-import { Table, TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
+import { SharedTable } from "@/modules/document-model/table-repair";
 import { Extension, Node, mergeAttributes } from "@tiptap/core";
 import * as Y from "yjs";
 import {
@@ -53,6 +54,8 @@ import { exportName } from "@/modules/shared/export-name";
 import type { SaveStatus } from "@/modules/document-model/save-status";
 import { AuthNotice, authAction, authMessage } from "@/modules/auth/ui/auth-action";
 import { beforeLock, openSpace, spaceKey } from "@/modules/auth/ui/e2ee-store";
+import { ACCOUNT_HEADER } from "@/modules/shared/account-header";
+import { accountHeaders, openPartWriter, waitingParts, type PartWriter, type SealedPart } from "@/modules/unsent/ui/unsent-store";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 import { aiTargetPlugin } from "@/modules/editor-kit/target";
 import { aiInsertedPlugin, selectionText } from "@/modules/ai/insert";
@@ -151,6 +154,8 @@ function encryptedSession(spaceId: string, pageId: string) {
   return {
     doc: new Y.Doc(),
     liveId: crypto.randomUUID(),
+    // The account that writes here, also for what is sent while closing.
+    account: accountHeaders(),
     fileNode: encryptedFileNode(spaceId, pageId),
     async decrypt(purpose: e2ee.Purpose, version: number, data: string, t: ReturnType<typeof useT>) {
       const key = spaceKey(spaceId, version) || (await openSpace(spaceId, true), spaceKey(spaceId, version));
@@ -165,18 +170,17 @@ function encryptedSession(spaceId: string, pageId: string) {
   };
 }
 
-async function appendBatch(batch: Uint8Array[], spaceId: string, pageId: string, liveId: string, t: ReturnType<typeof useT>) {
+// `keep` gets the ciphertext before it is sent; `again`: under a new key.
+type KeepSealed = (sealed: SealedPart, again: boolean) => Promise<void>;
+async function appendBatch(batch: Uint8Array[], spaceId: string, pageId: string, liveId: string, account: Record<string, string>, t: ReturnType<typeof useT>, keep: KeepSealed) {
   const key = spaceKey(spaceId);
   if (!key) throw new AuthNotice(t("Bitte zuerst entsperren.", "Please unlock first."));
   const update = Y.mergeUpdates(batch);
-  const append = async (k: e2ee.SpaceKey) =>
-    api<{ seq: number }>("/api/command", {
-      action: "e2ee.append",
-      pageId,
-      version: k.version,
-      client: liveId,
-      data: e2ee.toBase64(await e2ee.encryptContent(k, update, e2ee.contentContext("update", pageId, k.version))),
-    });
+  const append = async (k: e2ee.SpaceKey, again = false) => {
+    const data = e2ee.toBase64(await e2ee.encryptContent(k, update, e2ee.contentContext("update", pageId, k.version)));
+    await keep({ version: k.version, data }, again);
+    return api<{ seq: number }>("/api/command", { action: "e2ee.append", pageId, version: k.version, client: liveId, data }, account);
+  };
   try {
     return await append(key);
   } catch (error) {
@@ -185,7 +189,7 @@ async function appendBatch(batch: Uint8Array[], spaceId: string, pageId: string,
     await openSpace(spaceId, true);
     const nextKey = spaceKey(spaceId);
     if (!nextKey) throw error;
-    return append(nextKey);
+    return append(nextKey, true);
   }
 }
 
@@ -210,7 +214,7 @@ export default function EncryptedEditor({
   const report = useLiveRef({ onStatus, onError });
   const status = (value: SaveStatus) => report.current?.onStatus(value);
   const fail = (message: string) => report.current?.onError(message);
-  const { doc, liveId, fileNode, decrypt, copyBlockLink, bindCopyLink } = useMemo(
+  const { doc, liveId, account, fileNode, decrypt, copyBlockLink, bindCopyLink } = useMemo(
     () => encryptedSession(spaceId, pageId),
     [spaceId, pageId],
   );
@@ -237,7 +241,7 @@ export default function EncryptedEditor({
         // The states of a task and Ctrl/Cmd+L (#201), as in other documents.
         FlowTaskItem.configure({ nested: true, translate: t, onStatusMenu: (pos, anchor) => setStatusMenu({ pos, anchor }) }),
         Highlight,
-        Table.configure({ resizable: false }),
+        SharedTable.configure({ resizable: false }),
         TableRow,
         TableHeader,
         TableCell,
@@ -296,12 +300,33 @@ export default function EncryptedEditor({
     return () => unregister?.();
   }, [editor, pageId]);
 
+  // Changes not on the server yet, kept on this device only as ciphertext
+  // (#1561): encrypted with the space key before they are stored, sent in
+  // the background once the page is closed (modules/unsent/ui/unsent-sync.ts).
+  const partName = `flowplan-e2ee:${pageId}`;
+  const part = useRef<PartWriter<SealedPart> | null>(null);
+  // The last change the device holds, and whether the editor is gone.
+  const kept = useRef<Uint8Array | undefined>(undefined);
+  const gone = useRef(false);
+  const release = () => {
+    part.current?.close();
+    part.current = null;
+  };
+
   // Local changes: merged, encrypted, appended.
   const saveBatch = async () => {
     const batch = pending.current.splice(0);
     status("saving");
     try {
-      const result = await appendBatch(batch, spaceId, pageId, liveId, t);
+      const result = await appendBatch(batch, spaceId, pageId, liveId, account, t, async (sealed, again) => {
+        if (!again && kept.current === batch.at(-1)) return;
+        // Someone else signed in meanwhile: nothing goes under their name.
+        if (accountHeaders()[ACCOUNT_HEADER] !== account[ACCOUNT_HEADER]) return;
+        const writer = part.current ?? openPartWriter<SealedPart>({ kind: "e2ee", name: partName, pageId, spaceId });
+        part.current = writer;
+        if (await writer?.keep(sealed)) kept.current = batch.at(-1);
+      });
+      if (!pending.current.length) part.current?.drop().catch(() => console.warn("Kept changes could not be cleared"));
       if (result.seq === complete.current + 1) complete.current = result.seq;
       status(pending.current.length ? "unsaved" : "saved");
       return true;
@@ -319,9 +344,13 @@ export default function EncryptedEditor({
     clearTimeout(timer.current);
     sending.current = saveBatch().finally(() => {
       sending.current = null;
-      if (pending.current.length) {
+      // Closed: what the device holds is the background sender's now.
+      if (pending.current.length && !(gone.current && kept.current === pending.current.at(-1))) {
         clearTimeout(timer.current);
-        timer.current = setTimeout(authAction(sendBatch, fail), 2000);
+        timer.current = setTimeout(authAction(async () => {
+          await sendBatch();
+          if (gone.current) release();
+        }, fail), 2000);
       }
     });
     return sending.current;
@@ -331,7 +360,9 @@ export default function EncryptedEditor({
   const flush = useEffectEvent(async () => {
     clearTimeout(timer.current);
     while (sending.current || pending.current.length) {
-      if (!(await send())) break;
+      // A save already running does not hold what was written since.
+      const running = !!sending.current;
+      if (!(await send()) && !running) break;
     }
   });
   useSubscription(() => beforeLock(() => flush()), []);
@@ -343,9 +374,13 @@ export default function EncryptedEditor({
     timer.current = setTimeout(authAction(send, fail), 250);
   });
   const finish = useEffectEvent(() => {
-    flush().catch((error) => fail(authMessage(error)));
+    gone.current = true;
+    flush().catch((error) => fail(authMessage(error))).finally(() => {
+      if (gone.current) release();
+    });
   });
   useSubscription(() => {
+    gone.current = false;
     const listener = (update: Uint8Array, origin: Y.Transaction["origin"]) => {
       if (origin !== "remote") localChange(update);
     };
@@ -378,6 +413,14 @@ export default function EncryptedEditor({
         }
       } while (log.more);
       if (!ready.current) {
+        // Written here earlier and not sent yet (#1561): shown again; the
+        // sender in the background sends the ciphertext as it is.
+        for (const { content } of await waitingParts<SealedPart>(partName))
+          await decrypt("update", content.version, content.data, t).then(
+            (update) => Y.applyUpdate(doc, update, "remote"),
+            () => console.warn("Kept changes could not be opened"),
+          );
+        if (signal.aborted) return;
         ready.current = true;
         setLoaded(true);
         if (pending.current.length) await send();

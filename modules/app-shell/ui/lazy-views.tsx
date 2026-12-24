@@ -73,6 +73,11 @@ export const CommandPalette = dynamic(() => import("./command-palette").then((m)
 export const InboxSort = dynamic(() => loadView(() => import("@/modules/capture/ui/inbox-sort")), { ssr: false });
 // "Erinnern …" of a page or record (#810), loaded when opened.
 export const PageReminderDialog = dynamic(() => loadView(() => import("@/modules/notifications/ui/page-reminder")), { ssr: false });
+// Folders (#1658): their view, and the question before a move changes who may open the files.
+export const loadFolderView = () => import("@/modules/folders/ui/folder-view");
+export const FolderView = dynamic(() => loadView(loadFolderView), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
+export const FolderTargetDialog = dynamic(() => loadView(() => import("@/modules/folders/ui/folder-target-dialog").then((m) => ({ default: m.FolderTargetDialog }))), { ssr: false });
+export const FolderDrop = dynamic(() => import("@/modules/folders/ui/folder-target-dialog").then((m) => m.FolderDrop), { ssr: false });
 export const DashboardView = dynamic(() => loadView(() => import("@/modules/home/ui/dashboard-view")), { ssr: false });
 // The media library (#164): loaded when opened (#796: with its menus, not
 // with every page).

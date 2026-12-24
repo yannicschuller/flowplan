@@ -12,6 +12,7 @@ type DocumentData = Pick<DatabaseData, "comments" | "images" | "rowsWindow"> & {
 };
 export type PageData = (DatabaseData | DocumentData) & {
   whiteboard?: { state: string; generation: string };
+  folder?: { revision: string };
   workflow?: import("@/modules/workflows/ui/model").WorkflowState;
   dashboard?: import("@/modules/home/ui/dashboard-view").DashboardPayload;
   notebook?: import("@/modules/notebooks/notebook").NotebookPayload;

@@ -643,7 +643,9 @@ test("English: the person's step in English", async ({ browser }, info) => {
     await shot(page, info, "838-en-cards");
     await intro.getByRole("button", { name: "Apply" }).click();
     await expect(intro.getByRole("heading", { name: "What makes K-Note different" })).toBeVisible();
-    await expect.poll(() => modulesOf(page)).toEqual(expect.objectContaining({ own: true, hidden: off }));
+    // What the workspace has off (appointments) is not saved as hidden, too.
+    const expected = personChange({ chosenOff: off, hidden: [], workspaceOff: [...OPT_IN_MODULES] }).hidden;
+    await expect.poll(() => modulesOf(page)).toEqual(expect.objectContaining({ own: true, hidden: expected }));
     expect(errors).toEqual([]);
   } finally {
     await context.close();

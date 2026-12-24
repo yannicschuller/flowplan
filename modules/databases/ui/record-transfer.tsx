@@ -12,6 +12,7 @@ import { openAsItems } from "@/modules/databases/ui/open-as-menu";
 import type { PageOpenPref } from "@/modules/database-model/page-open-pref";
 import { useDatabaseEntries } from "@/modules/database-model/ui/database-picker";
 import { ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 
 type Target = { id: string; title: string; icon: string };
 const NONE: Target[] = [];
@@ -238,7 +239,7 @@ function TransferDialogBody({
             shown.map((x) => (
               <label key={x.id} className="transfer-target" data-active={target === x.id}>
                 <input disabled={busy} type="radio" name="transfer-target" aria-describedby={x.space ? descriptionId + x.id : undefined} checked={target === x.id} onChange={() => setTarget(x.id)} />
-                <PageIcon name={icons.get(x.id) || ""} size={16} />
+                <PageIcon name={shownPageIcon(icons.get(x.id), "database")} size={16} />
                 <span className="transfer-target-name display-grid min-w-[0]">
                   <span>{x.label}</span>
                   {x.space && <small id={descriptionId + x.id} aria-hidden="true">{x.space}</small>}

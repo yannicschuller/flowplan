@@ -2,6 +2,7 @@ import { parsedJson } from "../../modules/shared/json-value";
 import { z } from "zod";
 import { test, expect, type CDPSession, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { phoneNewRecord } from "./database-controls";
 import { nextFrame } from "./frame-signals";
 import type { JsonValue } from "../../modules/shared/json-value";
 
@@ -30,7 +31,7 @@ async function fixture(page: Page) {
     return response.json();
   };
   const read = async (id: string) => (await page.request.get(`/api/pages/${id}`)).json();
-  const database = async (view: Record<string, JsonValue | undefined> = {}) => {
+  const database = async (view: Record<string, JsonValue | undefined> = {}, more: Record<string, JsonValue | undefined>[] = []) => {
     const p = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Aufgaben ${Date.now()}`, kind: "database" });
     const { database } = await read(p.id);
     await command({
@@ -44,7 +45,7 @@ async function fixture(page: Page) {
         { id: "done", name: "Erledigt", type: "checkbox" },
         { id: "notes", name: "Notiz", type: "text" },
       ],
-      views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], ...view }],
+      views: [{ id: "table", name: "Tabelle", type: "table", filters: [], sorts: [], ...view }, ...more],
     });
     const ids: string[] = [];
     for (const [title, status] of [
@@ -87,7 +88,7 @@ test("desktop keeps the table", async ({ page }, info) => {
   const db = await database();
   await page.goto(`/#page=${db.id}`);
   await expect(page.getByRole("grid")).toBeVisible();
-  await expect(page.locator(".phone-cards, .phone-tools, .phone-fab")).toHaveCount(0);
+  await expect(page.locator(".phone-cards, .phone-tools")).toHaveCount(0);
 });
 
 test("cards with their chips; 'Tabelle' shows the real table and back", async ({ page }, info) => {
@@ -108,6 +109,89 @@ test("cards with their chips; 'Tabelle' shows the real table and back", async ({
   await page.getByRole("button", { name: "Als Karten zeigen" }).tap();
   await expect(page.locator(".phone-card")).toHaveCount(3);
   expect(errors).toEqual([]);
+});
+
+// #1605, #1606: the other views have the table's tools too, and the bottom
+// bar's "+" is the only one: a record on a database, a page elsewhere.
+test("every view has the compact tools; one + that makes a record", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database, read } = await fixture(page);
+  const others = [
+    { id: "board", name: "Brett", type: "board", groupBy: "status", filters: [], sorts: [] },
+    { id: "list", name: "Liste", type: "list", filters: [], sorts: [] },
+    { id: "calendar", name: "Kalender", type: "calendar", dateField: "due", filters: [], sorts: [] },
+    { id: "timeline", name: "Zeitstrahl", type: "timeline", dateField: "due", filters: [], sorts: [] },
+    { id: "gallery", name: "Galerie", type: "gallery", filters: [], sorts: [] },
+  ];
+  const db = await database({}, others);
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+  const row = page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" });
+  const height = Math.round((await row.boundingBox())!.height);
+  for (const view of others) {
+    const chip = page.locator(".phone-view-chips").getByRole("button", { name: view.name, exact: true });
+    await chip.tap();
+    await expect(chip).toHaveAttribute("aria-current", "true");
+    await expect(row.locator(".phone-tool").first()).toHaveText("Suchen");
+    expect(Math.round((await row.boundingBox())!.height), view.name).toBe(height);
+    await expect(row.getByRole("button", { name: /^Als (Tabelle|Karten) zeigen$/ })).toHaveCount(0);
+    await expect(page.locator(".database-tabs, .database-toolbar")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Neu", exact: true })).toHaveCount(0);
+    await expect(phoneNewRecord(page), view.name).toHaveCount(1);
+  }
+  await phoneNewRecord(page).tap();
+  const sheet = page.getByRole("dialog", { name: "Neuer Eintrag" });
+  await sheet.getByLabel("Name", { exact: true }).fill("Aus einer anderen Ansicht");
+  await sheet.getByRole("button", { name: "Speichern", exact: true }).tap();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(async () => ((await read(db.id)).rows as { cells: Record<string, unknown> }[]).some((r) => r.cells.title === "Aus einer anderen Ansicht")).toBe(true);
+  // Away from the database the same "+" makes a page again.
+  const bar = page.locator(".mobile-tab-bar");
+  await bar.getByRole("button", { name: "Startseite", exact: true }).tap();
+  await expect(bar.getByRole("button", { name: "Neue Seite", exact: true })).toBeVisible();
+  await expect(phoneNewRecord(page)).toHaveCount(0);
+});
+
+// #1601: the cards had an empty state of their own above the shared one.
+test("an empty table shows one empty state", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database } = await fixture(page);
+  const db = await database({ filters: [{ field: "title", op: "eq", value: "Gibt es nicht" }] });
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".database-empty")).toHaveCount(1);
+  await expect(page.locator(".phone-cards p")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Filter entfernen", exact: true })).toHaveCount(1);
+});
+
+// #1602: a title of several lines was centred by the button's own rules,
+// and the checklist's box sat above the middle of its line.
+test("titles of the list and the checklist start on the left", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database, command } = await fixture(page);
+  const db = await database({}, [
+    { id: "list", name: "Liste", type: "list", filters: [], sorts: [] },
+    { id: "check", name: "Haken", type: "checklist", filters: [], sorts: [] },
+  ]);
+  await command({ action: "row.create", pageId: db.id, cells: { title: "Ein langer Titel, der auf dem Handy mehr als eine Zeile braucht, damit man die Ausrichtung sieht" } });
+  await page.goto(`/#page=${db.id}`);
+  const lefts = (selector: string) => page.locator(selector).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
+  await page.locator(".phone-view-chips").getByRole("button", { name: "Liste", exact: true }).tap();
+  await expect(page.locator(".record-list-item")).toHaveCount(4);
+  const list = await lefts(".record-list-title");
+  expect(list).toHaveLength(4);
+  expect(new Set(list).size).toBe(1);
+  await page.locator(".phone-view-chips").getByRole("button", { name: "Haken", exact: true }).tap();
+  await expect(page.locator(".checklist-title-text")).toHaveCount(4);
+  expect(new Set(await lefts(".checklist-title-text")).size).toBe(1);
+  // The box and the title share their middle.
+  const off = await page.locator(".checklist-item").first().evaluate((li) => {
+    const middle = (s: string) => {
+      const r = li.querySelector(s)!.getBoundingClientRect();
+      return r.top + r.height / 2;
+    };
+    return Math.abs(middle("input") - middle(".checklist-title"));
+  });
+  expect(off).toBeLessThanOrEqual(2);
 });
 
 // #1013: one look on the phone – the table keeps the cards' view chips and
@@ -133,7 +217,7 @@ test("cards and table show the same view chips and tools; the phone fields as on
   expect(await tools()).toEqual(cards);
   await expect(page.locator(".database-tabs, .database-toolbar, .phone-layout-switch")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Neu", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Schnell hinzufügen" })).toBeVisible();
+  await expect(phoneNewRecord(page)).toBeVisible();
   await expect(row.getByRole("button", { name: "Als Tabelle zeigen" })).toHaveCount(0);
   await expect(row.getByRole("button", { name: "Als Karten zeigen" })).toBeVisible();
   // "Auf dem Handy zeigen": box, icon and name on one line, each row a target.
@@ -282,7 +366,7 @@ test("quick add: save and next, with the view's filter", async ({ page }, info) 
   await page.goto(`/#page=${db.id}`);
   await expect(page.locator(".phone-card")).toHaveCount(2);
   await expect(page.locator(".phone-filter-chip")).toContainText("Status: Offen");
-  await page.getByRole("button", { name: "Schnell hinzufügen" }).tap();
+  await phoneNewRecord(page).tap();
   const sheet = page.getByRole("dialog", { name: "Neuer Eintrag" });
   // The title first and focused; the properties as rows with their own sheet.
   await expect(sheet.getByLabel("Name", { exact: true })).toBeFocused();

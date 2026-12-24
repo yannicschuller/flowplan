@@ -11,6 +11,7 @@ import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { JsonValue } from "@/modules/shared/json-value";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal, PageIcon } from "@/modules/ui/ui/ui";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { useEscapeLayer } from "@/modules/ui/ui/escape-layers";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 
@@ -140,7 +141,7 @@ export function TrashPopover({
                   return (
                     <div className="trash-pop-row" role="listitem" key={p.id} data-page-id={p.id}>
                       <span className="trash-pop-icon">
-                        <PageIcon name={p.icon} />
+                        <PageIcon name={shownPageIcon(p.icon, p.kind)} />
                       </span>
                       <span className="trash-pop-text">
                         <strong>{name}</strong>

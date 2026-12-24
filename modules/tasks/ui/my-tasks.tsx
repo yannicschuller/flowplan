@@ -195,6 +195,7 @@ import { Button, EmptyState } from "@/modules/ui/ui/ui-kit";
 import { PullToRefresh } from "@/modules/ui/ui/pull-to-refresh-lazy";
 import { PAGE_REMINDERS_CHANGED } from "@/modules/notifications/ui/page-reminder-open";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import type { TaskStatus } from "@/modules/document-model/task-status";
 import { parseTaskRepeat, type TaskRepeat } from "@/modules/document-model/task-repeat";
 import { FOLDABLE_GROUPS, isFoldableGroup, shownFolded, withGroupFolded, type FoldableGroup } from "@/modules/shared/my-tasks-folded";
@@ -222,7 +223,7 @@ import { MyTaskRepeatDialog } from "./my-task-repeat-dialog";
 import { MyTaskAssignDialog, type AssignItem } from "./my-task-assign-dialog";
 import { MyReminders, usePageReminders } from "./my-reminders";
 import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
-import { recordKey, searchTexts, taskKey, today, useMyTasksData, type Entry, type Mover, type Task, type WorkspaceChoice } from "./my-tasks-data";
+import { recordKey, searchTexts, taskKey, taskSourceIcon, today, useMyTasksData, type Entry, type Mover, type Task, type WorkspaceChoice } from "./my-tasks-data";
 import { useDeviceChoices, type Scope } from "./my-tasks-prefs";
 import { useTaskActions } from "./my-tasks-actions";
 import { MyTasksAdd, intoTarget, targetLinkName, type AddResult } from "./my-tasks-add";
@@ -1104,7 +1105,7 @@ export function MyTasks({
         ...mover(entry),
         flash: flash === entry.key,
         title: task.text,
-        source: { title: task.title, icon: task.icon, ...(!!task.rowId && !!task.record && { record: task.record }) },
+        source: { title: task.title, icon: taskSourceIcon(task), ...(!!task.rowId && !!task.record && { record: task.record }) },
         workspace: workspaceLabel(task.workspaceId, "card"),
         people: [],
         menu: menuOf(entry),
@@ -1118,7 +1119,7 @@ export function MyTasks({
       ...mover(entry),
       flash: flash === entry.key,
       title: record.title || t("Ohne Titel", "Untitled"),
-      source: { title: record.database, icon: record.icon },
+      source: { title: record.database, icon: shownPageIcon(record.icon, "database") },
       workspace: workspaceLabel(record.workspaceId, "card"),
       people: record.people,
       onAssign: assignChip(record),

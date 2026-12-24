@@ -39,6 +39,7 @@ import { useLive } from "./use-live";
 import { ago, bytes, dateTime, ms, num, percent, uptime } from "./monitoring-format";
 import { pushTile, relayHost } from "./push-format";
 import { Kpis } from "./monitoring-kpis";
+import { ActiveWarnings } from "./monitoring-warnings";
 import { Recommendations } from "./monitoring-advice";
 import { useDocs } from "./parts";
 import { EventList } from "./monitoring-event-list";
@@ -62,6 +63,7 @@ export default function OverviewTab() {
           )}
           <SecondInstanceWarning s={d.system} />
           {litestreamNeedsWarning(d.system) && <LitestreamWarning s={d.system} reload={reload} />}
+          {d.warnings.length > 0 && <ActiveWarnings active={d.warnings} />}
           <Health d={d} />
           <Kpis d={d} />
           <Grid>

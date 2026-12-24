@@ -86,7 +86,7 @@ Details: [Moving an instance](/move-instance).
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `PUBLIC_PAGES_URL` | *empty* | Optional: a second address for public pages, e.g. `https://share.example.org` – published pages, links from **Advanced**, public forms and **Report content**. `APP_URL` stays the address of the app. |
+| `PUBLIC_PAGES_URL` | *empty* | Optional: a second address for public pages, e.g. `https://share.example.org` – published pages, links from **Advanced**, public forms, [booking pages](/appointments) {since=0.17.0} and **Report content**. `APP_URL` stays the address of the app. |
 | `APP_ALIASES` | *empty* | Optional: further addresses the whole app is reachable under, separated by commas, e.g. `https://team-a.example.org,https://team-b.example.org` – for [domain profiles](/workspace-appearance#instance-branding). Flowplan accepts changes from there only when they go to exactly that address; passkeys and SSO work only on `APP_URL`, links in e-mails lead to `APP_URL`. {since=0.15.0} |
 
 If someone puts a phishing page on a public page, browsers and filters block the host it is on. With an address of its own for public pages that is this host – not the app your people sign in to. Both addresses reach the same container; Flowplan tells them apart by the host name. Once it is set:

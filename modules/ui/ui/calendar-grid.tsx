@@ -14,6 +14,7 @@ import { useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, typ
 import { useLayoutSync } from "./effects";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { shortWeekdays } from "@/modules/i18n/i18n";
 import { LOCALE_TAG, WEEK_START } from "@/modules/i18n/locale-tag";
 import { addMonths, clampDay, inBounds, isDay, monthOf, monthWeeks, moveFocus, rangePart, weekdayOrder, type DayRange, type WeekStart } from "@/modules/shared/date-grid";
 import "@/modules/ui/ui/date-picker.css";
@@ -114,7 +115,7 @@ export function CalendarGrid({
     () => ({
       month: new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }),
       day: new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
-      short: new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }),
+      short: shortWeekdays(locale),
       long: new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }),
     }),
     [locale],
@@ -168,7 +169,7 @@ export function CalendarGrid({
           <tr>
             {weekdayOrder(weekStart).map((n) => (
               <th key={n} scope="col" abbr={formats.long.format(weekday(n))}>
-                {formats.short.format(weekday(n)).replace(/\.$/, "")}
+                {formats.short[(n + 6) % 7]}
               </th>
             ))}
           </tr>

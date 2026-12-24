@@ -8,7 +8,7 @@ import { elementOf, nodeOf } from "@/modules/ui/dom-target";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { SpaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { libraryHash } from "@/modules/document-model/library";
-import { CaretRight, ArrowUp, ArrowUpRight, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey, SlidersHorizontal, Globe, ListDashes } from "@phosphor-icons/react";
+import { CaretRight, ArrowUp, ArrowUpRight, ArrowDown, CheckSquare, Plus, GearSix, DotsThree, Lock, DownloadSimple, FolderSimplePlus, FunnelSimple, ArrowsInSimple, ArrowsOutSimple, UploadSimple, Archive, Books, Broom, CloudCheck, LockKey, SlidersHorizontal, Globe, ListDashes } from "@phosphor-icons/react";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { Collapse } from "@/modules/ui/ui/motion";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
@@ -16,6 +16,7 @@ import { MenuContent } from "@/modules/ui/ui/menu-sheet";
 import { childSpaces, rootSpaces } from "@/modules/workspaces/subspace-tree";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { takeDropped } from "@/modules/files/dropped-files";
+import { canPickFolders } from "@/modules/folders/folder-client";
 import { shownLimit } from "@/modules/shared/sidebar-layout";
 import { browseHash } from "@/modules/ui/browse-location";
 import { SectionMenuContext, ViewAllRow } from "./section-parts";
@@ -88,7 +89,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
   "use no memo";
   const openSectionMenu = useContext(SectionMenuContext);
   const { addPageFlow, core, dialogs, docListPlace, env, frames, offlineSetup, pageSelection, places, selection, spaceOrder: spaceOrderState, spaceTree, treeBranchState, treeFolds, treeUi, view } = shell;
-  const { addPage, createLibraryPage, fileDrop, pickFilePages, setFileDrop, subPageCreator, uploadFilePages } = addPageFlow;
+  const { addPage, createLibraryPage, fileDrop, pickFilePages, pickFolderTree, setFileDrop, subPageCreator, uploadFilePages } = addPageFlow;
   const { boot, screen } = core;
   const { setContentManager, setNewSpace, setSpaceExport, setSpacePublish, setSpaceKeys, setSpaceManager } = dialogs;
   const { showDocList } = docListPlace;
@@ -186,6 +187,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
       >
         <div
           className="nav-section-title"
+          data-drop-space={space.id}
           draggable={reorderable}
           onDragStart={(e) => {
             if (!reorderable || elementOf(e.target)?.closest(".nav-section-tools")) {
@@ -342,6 +344,13 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                           <UploadSimple />
                           {t("Datei hochladen …", "Upload file …")}
                         </Dropdown.Item>
+                        {/* With its subfolders, as folders (#1660). */}
+                        {canPickFolders() && featureShown("folders") && !space.encrypted && !space.encrypt_titles && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => pickFolderTree(space.id)}>
+                            <FolderSimplePlus />
+                            {t("Ordner hochladen …", "Upload folder …")}
+                          </Dropdown.Item>
+                        )}
                       </>
                     )}
                     {/* Its record contents and files on this device too (#417). */}
@@ -442,7 +451,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                 />
               )}
               {!activePages.some((p) => p.space_id === space.id) && !childSpaces(boot.spaces, space.id).length && (
-                <span className="sidebar-empty pl-fixed-25">{t("Noch keine Seiten", "No pages yet")}</span>
+                <span className="sidebar-empty pl-fixed-25" data-drop-space={space.id}>{t("Noch keine Seiten", "No pages yet")}</span>
               )}
             </div>
           ) : null}

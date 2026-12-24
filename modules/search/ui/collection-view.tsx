@@ -15,6 +15,7 @@ import { TagChip } from "@/modules/documents/ui/tag-picker";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import { typeName } from "@/modules/database-model/ui/collection-type-name";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import type { PageTag } from "@/modules/document-model/page-properties";
 import type { CollectionInfo, CollectionItem } from "@/modules/search/collections";
 import type { Bootstrap } from "@/modules/shared/types";
@@ -274,7 +275,7 @@ export function CollectionView({
                   onOpen(i.pageId);
                 }}
               >
-                {i.type === "record" ? i.icon ? <PageIcon name={i.icon} /> : <Rows size={18} aria-hidden /> : <PageIcon name={i.type === "database" ? "table" : i.icon} />}
+                {i.type === "record" ? i.icon ? <PageIcon name={i.icon} /> : <Rows size={18} aria-hidden /> : <PageIcon name={shownPageIcon(i.icon, i.type)} />}
                 <strong>
                   {i.title || t("Ohne Titel", "Untitled")}
                   <small>

@@ -90,8 +90,8 @@ type WidgetData = {
   };
   database: WidgetAccess & { view?: string; total?: number; properties?: string[]; items?: { id: string; title: string; values: string[]; url: string }[] };
   pinned: { unconfigured: true } | (WidgetAccess & {
-    id: string; icon?: string; excerpt?: string; updatedAt?: string;
-    items?: { id: string; title: string; icon?: string; url: string; values?: string[] }[];
+    id: string; kind?: string; icon?: string; excerpt?: string; updatedAt?: string;
+    items?: { id: string; kind?: string; title: string; icon?: string; url: string; values?: string[] }[];
   });
   focus: {
     phase: "idle" | "focus" | "break"; focusEndsAt: number | null; breakEndsAt: number | null;
@@ -442,7 +442,7 @@ function RecentWidget({ widget, config }: Props<"recent">) {
         <div className="visited-list flex flex-wrap">
           {shown.map(({ page: p, at }) => (
             <button key={p.id} type="button" disabled={env.clock === null} data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
-              <PageIcon name={p.icon} size={16} />
+              <PageIcon name={shownPageIcon(p.icon, p.kind)} size={16} />
               <span>{p.title || t("Ohne Titel", "Untitled")}</span>
               <small>{when(at)}</small>
             </button>
@@ -587,7 +587,7 @@ function PagesWidget({ widget, config }: Props<"pages">) {
       {top.slice(0, shown).map((p) => (
         <button key={p.id} type="button" className="home-page-row" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
           <span className="page-row-icon items-center justify-center [background:var(--surface)]">
-            <PageIcon name={p.icon} size={20} />
+            <PageIcon name={shownPageIcon(p.icon, p.kind)} size={20} />
           </span>
           <strong>{p.title || t("Ohne Titel", "Untitled")}</strong>
           <span>{kindLabel(p.kind, t)}</span>
@@ -618,7 +618,7 @@ function FavoritesWidget({ widget, config }: Props<"favorites">) {
         {pages.slice(0, config.max).map((p) => (
           <li key={p.id}>
             <button type="button" data-prefetch-page={p.id} onClick={() => env.openPage(p.id)}>
-              <PageIcon name={p.icon} size={16} />
+              <PageIcon name={shownPageIcon(p.icon, p.kind)} size={16} />
               <span>{p.title || t("Ohne Titel", "Untitled")}</span>
             </button>
           </li>
@@ -1550,7 +1550,7 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
     );
   const page = env.pages.find((p) => p.id === data.id);
   const title = config.title || page?.title || data.title || t("Ohne Titel", "Untitled");
-  const icon = page?.icon || data.icon || "file";
+  const icon = shownPageIcon(page?.icon || data.icon, page?.kind || data.kind);
   const items = data.items || [];
   return (
     <>
@@ -1571,7 +1571,7 @@ function PinnedWidget({ widget, config, data }: DataProps<"pinned">) {
               {items.map((item) => (
                 <li key={item.id}>
                   <button type="button" onClick={() => open(item.url)}>
-                    <PageIcon name={item.icon || "file"} size={16} />
+                    <PageIcon name={shownPageIcon(item.icon, item.kind)} size={16} />
                     <span>{item.title}</span>
                     {item.values && item.values.filter(Boolean).length > 0 && <small>{item.values.filter(Boolean).join(" · ")}</small>}
                   </button>

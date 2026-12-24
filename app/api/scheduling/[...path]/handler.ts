@@ -13,6 +13,12 @@
 //                                    and free times for everyone
 //   GET /api/scheduling/status?user=                     whether that member
 //                                    is in a running meeting now (presence)
+//   GET /api/scheduling/appointments?workspace=          one's own booking page,
+//                                    its types and upcoming bookings (#1655)
+//   GET /api/scheduling/appointments?team=               a team's page, for who
+//                                    manages it (#1656)
+//   GET /api/scheduling/bookings?workspace=&from=&to=    bookings one has or
+//                                    manages, with who booked (#1657)
 //   GET /api/scheduling/settings                         one's own switch
 //                                    "in finding a time"
 import { serverError } from "@/modules/platform/request-context";
@@ -20,6 +26,9 @@ import { z } from "zod";
 import { requireUser } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { withRequestLocale } from "@/modules/platform/content-locale";
+import { listBookings } from "@/modules/appointments/bookings";
+import { ownAppointments } from "@/modules/appointments/manage";
+import { teamAppointments } from "@/modules/appointments/team";
 import { withReadMemo } from "@/modules/platform/read-memo";
 import { one } from "@/modules/platform/db";
 import { fullMember, listMeetings, meetingStatusFor, meetingView, requireMeeting } from "@/modules/calls/meetings";
@@ -71,6 +80,13 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
           const status = await meetingStatusFor(target);
           return { status: status ? "meeting" : null, until: status?.until ?? null };
         }
+        // One's own booking page, its types and upcoming bookings (#1655).
+        case "appointments":
+          // A team's, for who manages it (#1656).
+          return q("team") ? await teamAppointments(user, q("team")) : await ownAppointments(user, q("workspace"));
+        // Bookings of a time span, for the API (#1657).
+        case "bookings":
+          return await listBookings(user, { workspaceId: q("workspace"), from: q("from") ?? undefined, to: q("to") ?? undefined });
         case "settings":
           return { freebusyOff: !!(await one<{ freebusy_off: number }>("SELECT freebusy_off FROM users WHERE id=?", user.id))?.freebusy_off };
         default:

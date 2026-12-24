@@ -6,6 +6,7 @@ body:
     attributes:
       value: |
         Thanks for the idea! The best requests start with the problem: what you want to get done and what gets in the way today.
+        Using Claude Code? Type `/fr` in a clone of this repository: it checks the docs and existing issues, drafts this request and creates it once you agree ([how it works](https://github.com/yannicschuller/flowplan/blob/main/CONTRIBUTING.md#reporting-with-claude-code)).
   - type: checkboxes
     id: searched
     attributes:

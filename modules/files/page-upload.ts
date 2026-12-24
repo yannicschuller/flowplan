@@ -6,7 +6,7 @@
 // refused upload leaves no file behind.
 // Large uploads (modules/files/multipart-stream.ts) arrive as a temporary file:
 // storeUploadFile moves it into place instead of writing bytes.
-import { linkSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, linkSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { audit, onTransactionRollback, transaction } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
@@ -15,6 +15,7 @@ import { enforceQuota } from "@/modules/instance/workspace-quota";
 import { enforceUserStorage } from "@/modules/admin/user-limits";
 import type { Identity, Page } from "@/modules/shared/types";
 import { publishUpload, unpublishUpload, uploadPath, uploadsDir } from "@/modules/platform/storage";
+import { fileContainers } from "./file-containers";
 import { sha256Buffer, sha256File } from "./file-hashes";
 
 // The page a file belongs to: an existing one, or one made for it in the
@@ -45,8 +46,10 @@ export async function storeUpload(
 export async function storeUploadFile(
   user: Identity,
   page: UploadOwner,
-  // sha256: the content hash when the caller has it already.
-  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null },
+  // sha256: the content hash when the caller has it already. folder: an
+  // entry of the folder page (#1658, modules/folders/folders.ts). sourceSha256: the hash
+  // as it was sent, when the server changed it (#1660).
+  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null; sourceSha256?: string | null; folder?: boolean },
 ) {
   const sha256 = file.sha256 ?? (await sha256File(file.path));
   const path = uploadPath(file.id);
@@ -64,10 +67,21 @@ export async function storeUploadFile(
   }
 }
 
+// A copy of a stored file (`from`: its local path) as an entry of a folder
+// (#1658, modules/folders/folders.ts copyFiles), with the checks of an upload. Inside
+// the caller's transaction: copied synchronously, like the bytes above.
+export async function storeFolderCopy(
+  user: Identity,
+  page: UploadOwner,
+  file: { id: string; name: string; mime: string; size: number; sha256: string | null; from: string },
+) {
+  return await store(user, page, { ...file, folder: true }, (path) => copyFileSync(file.from, path));
+}
+
 async function store(
   user: Identity,
   page: UploadOwner,
-  file: { id: string; name: string; mime: string; size: number; sha256?: string | null },
+  file: { id: string; name: string; mime: string; size: number; sha256?: string | null; sourceSha256?: string | null; folder?: boolean },
   // Writes the file inside the transaction (null: it is in place already).
   write: ((path: string) => void) | null,
 ) {
@@ -93,16 +107,22 @@ async function store(
       // Cluster mode: into the bucket before the answer (modules/platform/storage.ts).
       await publishUpload(file.id);
     }
+    // Names in a folder are unique: a taken one gets a number
+    // (modules/folders/folders.ts, which stores its copies through this module).
+    const name = file.folder ? await fileContainers().nameInFolder(pageId, file.name) : file.name;
     await orm.insert(filesTable).values({
       id: file.id,
       page_id: pageId,
-      name: file.name,
+      name,
       mime: file.mime,
       size: file.size,
       created_by: user.id,
       sha256: file.sha256 ?? null,
+      source_sha256: file.sourceSha256 ?? null,
+      in_folder: file.folder ? 1 : 0,
     });
-    await audit(user.id, "file.upload", pageId, file.name);
+    if (file.folder) await fileContainers().folderEdited(user, pageId);
+    await audit(user.id, "file.upload", pageId, name);
     return pageId;
   }, user);
 }

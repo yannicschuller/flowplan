@@ -40,6 +40,10 @@ export type AuthHooks = {
   removeWatchAudio: (userId: string) => Promise<void>;
   // Account deletion: the person's drafts of Flowlets go; published versions stay (#1318).
   deleteFlowletDrafts: (userId: string) => Promise<void>;
+  // Account deletion: the person's booking pages end, visitors of upcoming appointments are told (#1655).
+  endAppointments: (userId: string) => Promise<void>;
+  // Account merge: the source's booking pages, team places and calendars join the target's (#1655).
+  mergeAppointments: (from: string, to: string) => Promise<void>;
   // Account merge: the direct conversations of the target get the key of their members again.
   rekeyMergedConversations: (userId: string) => Promise<void>;
   // Encrypted documents (e2ee-server.ts): an appended update reaches the open editors.

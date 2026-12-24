@@ -4,6 +4,7 @@
 // /api/files/<id> – with the same rights as the Markdown export
 // (modules/import-export/markdown-export.ts): readable pages only, PIN-locked journals and
 // hidden records stay out.
+import { folderExportHtml } from "@/modules/folders/folder-export";
 import { linksFromChips } from "@/modules/document-model/page-chip";
 import { withLookups, type Awaitable } from "@/modules/shared/resolve-ahead";
 import { readableDatabase } from "@/modules/record-access/visible-fields";
@@ -462,6 +463,8 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
         svg: null,
         cover,
       };
+    // A folder (#1658): its files as links.
+    if (page.kind === "folder") return { page, depth, title: page.title, html: await folderExportHtml(page.id, ct("Dieser Ordner ist leer.", "This folder is empty.")), svg: null, cover };
     // A notebook: its sheets as pictures (drawing blocks the exporters draw).
     if (page.kind === "notebook") return { page, depth, title: page.title, html: await notebookExportHtml(page), svg: null, cover };
     // Query blocks (#808) as their results for this person, at export time.

@@ -18,7 +18,9 @@ import { clientAddress } from "@/modules/platform/client-address";
 
 // "call": the guest link of a running call (#974) – `meeting` holds the
 // link's id (call_guest_links), `nonce` its nonce.
-export const TOKEN_SCOPES = ["respond", "guest", "call"] as const;
+// "booking": the visitor's link to a booked appointment (#1655) – `meeting`
+// holds the booking's id (appt_bookings), `nonce` its nonce.
+export const TOKEN_SCOPES = ["respond", "guest", "call", "booking"] as const;
 export type TokenScope = (typeof TOKEN_SCOPES)[number];
 export type MeetingToken = { scope: TokenScope; meeting: string; attendee: string | null; nonce: string; expires: number };
 

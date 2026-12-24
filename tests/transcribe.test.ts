@@ -31,6 +31,17 @@ test("voice notes go to the configured Whisper service", async () => {
     assert.match(received, /name="model"\r\n\r\ntiny/);
     assert.match(received, /name="language"\r\n\r\nde/);
     assert.match(received, /filename="notiz.webm"/);
+    // A call without a set language (#1632): none is sent, the service detects it; a hint or the instance's setting is.
+    const audio = new Blob(["audio"], { type: "audio/webm" });
+    const endpoint = { url: `http://127.0.0.1:${port}`, model: "tiny" };
+    await transcribe(audio, "call.ogg", { endpoint, detect: true });
+    assert.doesNotMatch(received, /name="language"/);
+    await transcribe(audio, "call.ogg", { endpoint, detect: true, language: "en" });
+    assert.match(received, /name="language"\r\n\r\nen/);
+    process.env.WHISPER_LANGUAGE = "nl";
+    await transcribe(audio, "call.ogg", { endpoint, detect: true });
+    delete process.env.WHISPER_LANGUAGE;
+    assert.match(received, /name="language"\r\n\r\nnl/);
   } finally {
     server.close();
     delete process.env.WHISPER_URL;

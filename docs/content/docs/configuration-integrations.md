@@ -94,12 +94,12 @@ Schlüssel werden verschlüsselt gespeichert wie die der KI-Anbieter und nie an 
 
 ## Kalender-Sync
 
-Zwei-Wege-Synchronisierung von Datenbankansichten mit [Google Kalender und Microsoft Outlook / 365](/views#mit-google-kalender-oder-outlook-synchronisieren). Jede Person verbindet ihr eigenes Konto; ohne Client-ID bleibt der jeweilige Anbieter ausgeblendet. Flowplan fragt alle zehn Minuten nach Änderungen (Push-Benachrichtigungen der Anbieter werden nicht genutzt – sie bräuchten eine öffentlich erreichbare, beim Anbieter bestätigte HTTPS-Adresse).
+Zwei-Wege-Synchronisierung von Datenbankansichten mit [Google Kalender und Microsoft Outlook / 365](/views#mit-google-kalender-oder-outlook-synchronisieren). Gilt auch für die [Terminbuchung](/appointments#deine-kalender). Jede Person verbindet ihr eigenes Konto; ohne Client-ID bleibt der jeweilige Anbieter ausgeblendet. Flowplan fragt alle zehn Minuten nach Änderungen (Push-Benachrichtigungen der Anbieter werden nicht genutzt – sie bräuchten eine öffentlich erreichbare, beim Anbieter bestätigte HTTPS-Adresse).
 
 | Variable | Standard | Bedeutung |
 | --- | --- | --- |
-| `GOOGLE_CALENDAR_CLIENT_ID` / `GOOGLE_CALENDAR_CLIENT_SECRET` | *leer* | OAuth-Client (Typ „Webanwendung“) aus der Google Cloud Console, mit aktivierter Google Calendar API und dem Bereich `…/auth/calendar`. Weiterleitungs-URI: `<APP_URL>/api/calendar-sync/callback/google`. |
-| `MS_CALENDAR_CLIENT_ID` / `MS_CALENDAR_CLIENT_SECRET` | *leer* | App-Registrierung in Microsoft Entra ID (Web-Plattform) mit den delegierten Berechtigungen `Calendars.ReadWrite` und `offline_access`. Weiterleitungs-URI: `<APP_URL>/api/calendar-sync/callback/microsoft`. |
+| `GOOGLE_CALENDAR_CLIENT_ID` / `GOOGLE_CALENDAR_CLIENT_SECRET` | *leer* | OAuth-Client (Typ „Webanwendung“) aus der Google Cloud Console, mit aktivierter Google Calendar API und den [Bereichen, die ihr nutzt](/appointments#berechtigungen-bei-google-und-microsoft). Weiterleitungs-URI: `<APP_URL>/api/calendar-sync/callback/google`. |
+| `MS_CALENDAR_CLIENT_ID` / `MS_CALENDAR_CLIENT_SECRET` | *leer* | App-Registrierung in Microsoft Entra ID (Web-Plattform) mit den [delegierten Berechtigungen, die ihr nutzt](/appointments#berechtigungen-bei-google-und-microsoft), und `offline_access`. Weiterleitungs-URI: `<APP_URL>/api/calendar-sync/callback/microsoft`. |
 | `FLOWPLAN_CALDAV_SYNC` | *an* | `off` blendet den Kalender-Sync mit CalDAV-Servern aus (er braucht keine App-Registrierung). {since=0.11.5} |
 | `FLOWPLAN_CALDAV_ALLOW_PRIVATE` | *leer* | `true` erlaubt CalDAV-Server (ab 0.16.0 auch iCal-Links von [Räumen](/rooms#externe-kalender)) im eigenen Netz und dorthin auch `http://`; leer folgt `FLOWPLAN_WEBHOOK_ALLOW_PRIVATE`. {since=0.11.5} |
 | `FLOWPLAN_CALDAV_ALLOWED_HOSTS` | *leer* | Nur diese CalDAV-Server dürfen verbunden werden, mit Komma getrennt; `*.example.org` erlaubt alle Unteradressen (für iCloud `*.icloud.com`). Leer: jeder öffentliche Server. Gilt auch für bestehende Verbindungen. {since=0.11.5} |

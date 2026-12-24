@@ -368,7 +368,7 @@ function WindowFields({ value, label, onChange }: { value: DisplayWindow; label:
       <span className="display-window-times">
         <input type="time" aria-label={t("Von", "From")} value={value.from} onChange={(e) => e.target.value && onChange({ from: e.target.value })} />
         <span aria-hidden>–</span>
-        <input type="time" aria-label={t("Bis", "To")} value={value.to} onChange={(e) => e.target.value && onChange({ to: e.target.value })} />
+        <input type="time" aria-label={t("Bis", "To||range")} value={value.to} onChange={(e) => e.target.value && onChange({ to: e.target.value })} />
         {value.to <= value.from && <small>{t("bis zum nächsten Tag", "until the next day")}</small>}
       </span>
     </div>

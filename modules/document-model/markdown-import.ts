@@ -1,10 +1,11 @@
 import { withLookups, type Awaitable } from "@/modules/shared/resolve-ahead";
 import { parseDocument, DomUtils } from "htmlparser2";
 import type { ChildNode, Element } from "domhandler";
-import { cleanHtml } from "@/modules/document-model/document-server";
+import { cleanHtml, escaped } from "@/modules/document-model/document-server";
 import { shallowHtml } from "@/modules/shared/html-nesting";
 import { markdownToRawHtml, type MarkdownImportOptions } from "./markdown-html";
 import { withToggleIds } from "@/modules/document-model/block-ids";
+import { splitFrontmatter } from "@/modules/shared/frontmatter";
 
 export type { MarkdownImportOptions } from "./markdown-html";
 
@@ -16,6 +17,67 @@ export type { MarkdownImportOptions } from "./markdown-html";
 export function markdownToHtml(...args: Parameters<typeof markdownToRawHtml>) {
   const html = blockMarkers(markdownToRawHtml(...args));
   return cleanHtml(args[2]?.source ? html : withToggleIds(html));
+}
+// A Markdown text without files next to it (a file imported as a page, the
+// notes of a call): web links and pictures stay, any other target is
+// dropped. The same conversion as everywhere else, so numbered lists, tasks
+// and tables arrive as such (#1636). Lines with nothing but `&nbsp;` or
+// `<br>`, which AI answers use as spacing, make no empty paragraphs (#1683).
+export function markdownHtml(text: string) {
+  const parts = longLinesApart(readableFrontmatter(text.replace(/\r\n?/g, "\n")));
+  return parts
+    .map((part) => (part.plain ? `<p>${escaped(part.text)}</p>` : markdownToHtml(part.text, webTarget).replace(EMPTY_PARAGRAPH, "").replace(LOOSE_BREAKS, "$1")))
+    .join("")
+    .trim();
+}
+const EMPTY_PARAGRAPH = /<p>(?:\s|&nbsp;|<br\s?\/?>)*<\/p>/g;
+// A `<br>` on a line of its own between two blocks.
+const LOOSE_BREAKS = /(^|<\/(?:p|h[1-6]|ul|ol|table|pre|blockquote|details|aside|div|figure)>|<hr\s?\/?>)\s*(?:<br\s?\/?>\s*)+/g;
+// Frontmatter still at the top was not taken over (unknown keys): a code
+// block, as Markdown would read it as a line and a heading.
+function readableFrontmatter(text: string) {
+  const { data, body } = splitFrontmatter(text);
+  if (!Object.keys(data).length) return text;
+  const lines = text.replace(/^\uFEFF/, "").split("\n");
+  const end = lines.findIndex((line, i) => i > 0 && /^(?:---|\.\.\.)[ \t]*$/.test(line));
+  const yaml = lines.slice(1, end).join("\n");
+  const fence = "`".repeat(Math.max(3, ...[...yaml.matchAll(/`+/g)].map((m) => m[0].length + 1)));
+  return `${fence}yaml\n${yaml}\n${fence}\n\n${body}`;
+}
+const webTarget = (href: string, kind: "link" | "image") => ((kind === "image" ? /^https?:/i : /^(https?:|mailto:)/i).test(href.trim()) ? href.trim() : null);
+// Reading emphasis and links takes marked much longer than linear time in a
+// line without end (a file of 2 MB "[" kept a worker busy for seconds). A
+// line this long is no prose: it stays plain text, outside of code blocks.
+// Pictures written into the text as data: addresses are dropped anyway and
+// do not count.
+const LONG_LINE = 20_000;
+function longLinesApart(text: string): { text: string; plain?: boolean }[] {
+  const lines = text.split("\n");
+  if (!lines.some((line) => line.length > LONG_LINE)) return [{ text }];
+  const parts: { text: string; plain?: boolean }[] = [];
+  let open: string[] = [],
+    fence = "";
+  const close = () => {
+    if (open.length) parts.push({ text: open.join("\n") });
+    open = [];
+  };
+  for (const line of lines) {
+    const marker = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+    if (fence) {
+      if (marker && marker[0] === fence[0] && marker.length >= fence.length && /^ {0,3}[`~]+\s*$/.test(line)) fence = "";
+      open.push(line);
+      continue;
+    }
+    if (marker && line.length <= LONG_LINE) fence = marker;
+    const short = line.length > LONG_LINE ? line.replace(/data:[\w.+-]{1,64}\/[\w.+-]{1,64};base64,[\w+/=]*/g, "data:,") : line;
+    if (short.length <= LONG_LINE) open.push(short);
+    else {
+      close();
+      parts.push({ text: short, plain: true });
+    }
+  }
+  close();
+  return parts;
 }
 // The same with a link resolver and whiteboard lookup that read the
 // database (#127): answered ahead (modules/shared/resolve-ahead.ts), the conversion

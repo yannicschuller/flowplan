@@ -237,7 +237,9 @@ export async function mcpMarkdownHtml(
   try {
     html = await markdownToHtmlAsync(markdown, resolve, { directive });
   } catch (error) {
-    if (error instanceof DirectiveError) throw refused(error.message);
+    // marked adds a line of its own to the message ("Please report this to
+    // …"), which hid it from the translation (#1597).
+    if (error instanceof DirectiveError) throw refused(error.message.replace(/\nPlease report this to [\s\S]*$/, ""));
     throw error;
   }
   // Each linked database once: two blocks with one id break its views.

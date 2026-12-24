@@ -25,7 +25,7 @@ const { completedOn } = await import("../modules/journal/journal-completed");
 const { completedLine } = await import("../modules/ai/journal-completed");
 const { homeData } = await import("../modules/home/home-widgets");
 const { htmlState } = await import("../modules/document-model/document-server");
-const { studyDay } = await import("../modules/study/study-day");
+const { studyClock, studyDay } = await import("../modules/study/study-day");
 const { enterContentLocale } = await import("../modules/platform/content-locale");
 // German texts expected: content outside of a request in German, not in the default language.
 enterContentLocale("de");
@@ -217,6 +217,20 @@ test("due counts of all decks come from one aggregated query and match the queue
   // MCP's deck list follows the same path.
   const { studyDecks } = await import("../modules/study/study-stats");
   assert.equal((await studyDecks(owner, workspace, zone))[0].pageId, a);
+});
+
+test("just before the day's end a card begun again still counts in the overview, as in the queue", async (t) => {
+  const pageId = await deck("Kurz vor vier");
+  await card(pageId, "uno", "UNO");
+  // 03:59:30 in Berlin; the study day ends at 04:00.
+  const end = studyClock(Date.now(), zone).end;
+  t.mock.timers.enable({ apis: ["Date"], now: end - 30_000 });
+  await rate(owner, pageId, (await queue(owner, pageId)).cards[0], 1);
+  const { counts } = await queue(owner, pageId);
+  assert.equal(counts.learning, 1);
+  const page = (await one<{ workspace_id: string }>("SELECT workspace_id FROM pages WHERE id=?", pageId))!;
+  const due = (await studyDue(owner, { workspaceId: page.workspace_id, zone, pageIds: [pageId] })).decks[0];
+  assert.deepEqual({ new: due.new, learning: due.learning, review: due.review }, counts);
 });
 
 test("statistics: streak, ratings per day, forecast, true retention, states – the person's own", async () => {

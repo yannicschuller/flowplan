@@ -174,7 +174,7 @@ function PageQuery({
           {config.mode === "tasks" ? <CheckSquare size={16} /> : <FunnelSimple size={16} />}
         </span>
         <span className="query-block-title [font-weight:600] text-foreground wrap-anywhere">{heading}</span>
-        {total !== null && <span className="query-block-count text-muted-foreground [font-size:var(--text-md)] whitespace-nowrap">{total === 1 ? t("1 Treffer", "1 match") : t(`${total} Treffer`, `${total} matches`)}</span>}
+        {total !== null && result?.configured && <span className="query-block-count text-muted-foreground [font-size:var(--text-md)] whitespace-nowrap">{total === 1 ? t("1 Treffer", "1 match") : t(`${total} Treffer`, `${total} matches`)}</span>}
         <button type="button" className="icon-button query-block-refresh" aria-label={t("Neu laden", "Reload")} title={t("Neu laden", "Reload")} disabled={loading} onClick={refresh}>
           <ArrowsClockwise size={15} />
         </button>
@@ -603,7 +603,7 @@ function ItemSettings({ config, options, set, t }: { config: QueryBlockConfig; o
       ) : (
         <div className="query-filter display-grid gap-fixed-6 justify-items-start min-w-[0]">
           {!asText && options ? (
-            <GroupEditor boot={options} group={tree} depth={0} onChange={editTree} t={t} />
+            <GroupEditor boot={options} group={tree} depth={0} onChange={editTree} empty={t("Noch keine Bedingung: Füge mindestens eine hinzu, dann zeigt der Block Treffer.", "No condition yet: add at least one and the block shows matches.")} t={t} />
           ) : (
             <label className="query-settings-row flex flex-row flex-wrap items-center mb-0 w-full gap-[theme(--spacing-fixed-8)_theme(--spacing-fixed-12)] min-w-[0]">
               <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Abfrage", "Query")}</span>
@@ -776,7 +776,7 @@ function TaskSettings({ config, options, setTasks, t }: { config: QueryBlockConf
         </Select>
       </label>
       <label className="query-settings-field display-grid gap-fixed-3 min-w-[0]">
-        <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Aus", "From")}</span>
+        <span className="query-settings-label [font-size:var(--text-sm)] [font-weight:600] text-secondary-text">{t("Aus", "From||source")}</span>
         <Select value={f.sources} onChange={(e) => setTasks({ sources: z.enum(["all", "databases", "documents"]).parse(e.target.value) })}>
           <option value="all">{t("Dokumenten und Datenbanken", "Documents and databases")}</option>
           <option value="documents">{t("Nur Dokumenten", "Documents only")}</option>

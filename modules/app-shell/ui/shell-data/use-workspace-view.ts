@@ -146,6 +146,7 @@ export function useWorkspaceView({ core, dialogs, env, pageView, places }: { cor
       (data.page.kind === "notebook" && !!data.notebook) ||
       (data.page.kind === "dashboard" && !!data.dashboard) ||
       (data.page.kind === "workflow" && !!data.workflow) ||
+      (data.page.kind === "folder" && !!data.folder) ||
       (data.page.kind === "whiteboard" && !!data.whiteboard)
     );
   const canCreate = boot.workspace.role !== "viewer" && !boot.workspace.guest;

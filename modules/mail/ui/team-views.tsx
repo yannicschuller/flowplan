@@ -48,7 +48,7 @@ export const viewName = (view: TeamView, t: T) =>
     all: t("Alle", "All"),
     mine: t("Meine", "Mine"),
     unassigned: t("Nicht zugewiesen", "Unassigned"),
-    open: t("Offen", "Open"),
+    open: t("Offen", "Open||status"),
     waiting: t("Wartet", "Waiting"),
     done: t("Erledigt", "Done"),
   })[view];

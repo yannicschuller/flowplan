@@ -23,6 +23,7 @@ import { parseGraph, type WorkflowGraph } from "./graph";
 import { recordEventKinds, type RecordEventKind } from "./hooks";
 import { noteWorkflow } from "./monitoring";
 import { triggerMatches, type WorkflowEvent } from "./nodes/triggers";
+import { runnerIdentity } from "./runner";
 
 const EVENT_LEASE_MS = 2 * 60_000;
 type Cells = Row["cells"];
@@ -102,7 +103,9 @@ async function dispatchOne(event: WorkflowEvent) {
         const mentionRunner = node.type === "trigger.mention" && node.config.who === "me";
         if (mentionRunner && payload.userId !== (workflow.runner_id || undefined)) return;
         const config = mentionRunner ? { ...node.config, who: "any" } : node.config;
-        if (!(await triggerMatches(node.type, config, event, payload, null))) return;
+        // Whose bookings a trigger hears depends on the person it runs as.
+        const runner = node.type.startsWith("trigger.booking.") ? await runnerIdentity(workflow.runner_id) : null;
+        if (!(await triggerMatches(node.type, config, event, payload, runner))) return;
         await startLiveRun({ workflow, page, graph, node, event, payload });
       });
     } catch (error) {

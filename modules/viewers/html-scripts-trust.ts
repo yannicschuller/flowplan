@@ -20,8 +20,8 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { filesTable } from "@/modules/platform/db-schema/files";
 import { HttpError } from "@/modules/platform/http-error";
 import { readableFile, type StoredFile } from "@/modules/files/file-access";
+import { uploadSource } from "@/modules/platform/storage";
 import { htmlPreviewLimit, htmlPreviewScriptsAllowed, requireHtmlFile } from "./html-preview";
-import { storedPath } from "./stored-preview";
 import { ct } from "@/modules/platform/content-locale";
 import type { Identity } from "@/modules/shared/types";
 import type { RememberedHtmlFile } from "@/modules/auth/my-security";
@@ -56,7 +56,7 @@ async function save(userId: string, entries: Entry[]) {
 
 // The content's hash, as stored on this server (null: the bytes are gone).
 export async function htmlFileHash(fileId: string): Promise<string | null> {
-  const path = await storedPath(fileId);
+  const path = await uploadSource(fileId);
   try {
     const hash = createHash("sha256");
     for await (const chunk of createReadStream(path)) hash.update(chunk);

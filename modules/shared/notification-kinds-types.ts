@@ -34,6 +34,11 @@ export const notificationKinds = {
   // The instance's AI quota (#382, modules/ai/quota.ts): the warning and the
   // ceiling reached – only for administrators.
   ai_quota: "KI-Kontingent der Instanz",
+  // Proactive warnings about the server (#1558, modules/admin-console/ops-warnings-server.ts):
+  // two kinds, so each administrator chooses the channels of warnings and
+  // of critical ones apart – only for administrators.
+  ops_warning: "Warnungen zum Server",
+  ops_critical: "Kritische Warnungen zum Server",
   // The weekly summary of new and returning server errors (modules/admin/error-digest.ts):
   // only for administrators, in the inbox by default.
   error_digest: "Wöchentliche Fehlerübersicht",

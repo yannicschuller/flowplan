@@ -69,6 +69,8 @@ In jedem Textfeld fügt **{}** (oder `{{` tippen) Werte früherer Knoten ein, et
 
 Eingebaute Werte: `$heute`, `$jetzt`, `$lauf`, `$workflow`, `$ausführende`, in „Für jedes“ `$element` und `$index`. Platzhalterwerte werden immer als Text eingefügt, nie als HTML.
 
+**Ins Leere:** Zeigt ein Platzhalter auf einen Knoten, den es nicht gibt, oder auf einen Wert, den der Knoten nicht liefert, warnt die Prüfung auf der Fläche und beim Aktivieren – auch über [API](/api-and-webhooks#workflows) und MCP. Aktivieren lässt sich der Workflow trotzdem; der Platzhalter bleibt dann leer. In API und MCP steht am Anfang die Kennung des Knotens (`{{n_start01.page.id}}`), nicht sein Name. Werte, die erst der Lauf kennt, etwa der Inhalt eines Webhooks, werden nicht gemeldet. {since=0.16.1}
+
 ## Testen
 
 - **Probelauf**: Schreibende Knoten berichten nur, was sie täten („würde Eintrag erstellen …“); E-Mail, Chat und Push gehen nicht raus, Warten wird übersprungen, Freigaben gelten als genehmigt oder abgelehnt (wählbar). KI-Knoten laufen und kosten Tokens. Ein Probelauf prüft dieselben Rechte wie Test- und Live-Läufe: An privaten Einträgen, geschützten Eigenschaften, Journalen mit PIN und verschlüsselten Bereichen scheitert er genauso. {since=0.11.5}

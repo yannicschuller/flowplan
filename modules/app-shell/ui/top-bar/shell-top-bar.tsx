@@ -3,13 +3,14 @@ import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, offerDesktopApp, 
 import { currentOS } from "@/modules/shared/device-os";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { OfflineStatus } from "@/modules/offline/ui/offline-status";
+import { UnsentNote } from "@/modules/unsent/ui/unsent-note";
 import { SaveStatusBadge } from "@/modules/documents/ui/save-status-badge";
 import { isPendingPage } from "@/modules/ui/offline-pending";
 import { OfflineMark } from "@/modules/offline/ui/offline-mark";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { preferredCombo, shortcutHint, type ShortcutAction } from "@/modules/ui/keymap";
 import { openPageReview } from "@/modules/documents/ui/page-review";
-import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowsDownUp, ArrowRight, FileText, FilePdf, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, Screencast, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey } from "@phosphor-icons/react";
+import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowsDownUp, ArrowRight, FileText, FilePdf, FileZip, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, Screencast, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey } from "@phosphor-icons/react";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
 import { requestPrint } from "@/modules/import-export/ui/print-dialog";
 import { downloadPdf } from "@/modules/import-export/ui/export-download";
@@ -95,9 +96,10 @@ function PageEdited({ updatedAt, words }: { updatedAt: string; words: (() => str
 }
 export function ShellTopBar({ shell }: { shell: ShellModel }) {
   "use no memo";
-  const { atRender, addressNav, core, dialogs, docListPlace, env, frames, journalOpeners, offlineSetup, pageOpening, pageView, places, prefs, protectedPages, shortcutActions, shortcutState, sidePanels, spaceTree, treeBranchState, view } = shell;
+  const { addPageFlow, atRender, addressNav, core, dialogs, docListPlace, env, frames, journalOpeners, offlineSetup, pageOpening, pageView, places, prefs, protectedPages, shortcutActions, shortcutState, sidePanels, spaceTree, treeBranchState, view } = shell;
+  const { downloadFolder } = addPageFlow;
   const { leaveDeleted } = addressNav;
-  const { act, boot, busy, data, localOpen, missingPage, notify, notifyError, offlineQueue, online, pageId, readHtml, screen, signedOut } = core;
+  const { act, boot, busy, data, localOpen, missingPage, notify, notifyError, offlineQueue, online, pageId, readHtml, screen, signedOut, titleOf, unsent } = core;
   const { comments, share, setAiSummary, setComments, setCoverPicker, setHistory, setIconPicker, setMove, setPageExport, setPageQr, setShare, setSourcePage, setSpaceKeys, setTasksToDatabase, setTemplateName, setToRecord } = dialogs;
   const { docIndex, setDocListScreen, showDocList, toggleDocList } = docListPlace;
   const { hydrated, phone, saveStatus, sheetMenus, t } = env;
@@ -176,6 +178,16 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
         {/* Offline: a small icon instead of a banner over the page (#296),
             after a few seconds offline (#1354). */}
         <OfflineStatus online={online} />
+        {/* What is only on this device (#1561), on every screen. */}
+        <UnsentNote
+          userId={boot.user.id}
+          waiting={unsent}
+          online={online}
+          titleOf={titleOf}
+          onOpen={(id, rowId) => {
+            location.hash = pageLocationHash({ pageId: id, rowId });
+          }}
+        />
         {screen === "page" && data?.offlineNew && localOpen ? (
           <span className="topbar-note items-center gap-fixed-7 text-muted-foreground [font-size:var(--text-xs)] journal-draft-note">
             <OfflineMark state={localOpen.state} />
@@ -544,6 +556,12 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                   <PageMenu.Item className="dropdown-item" onSelect={() => setPageExport(true)}>
                     <DownloadSimple />
                     {t("Exportieren", "Export")}
+                  </PageMenu.Item>
+                )}
+                {data.page.kind === "folder" && (
+                  <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(downloadFolder(data.page.id))}>
+                    <FileZip />
+                    {t("Als ZIP herunterladen", "Download as ZIP")}
                   </PageMenu.Item>
                 )}
                 {!data.encrypted && (

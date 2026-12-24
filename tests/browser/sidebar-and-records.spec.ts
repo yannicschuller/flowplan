@@ -214,3 +214,26 @@ test("text and links shared from another app become a page", async ({ page }) =>
   const manifest = await (await page.request.get("/manifest.webmanifest")).json();
   expect(manifest.share_target.action).toBe("/share-target");
 });
+
+test("sub-pages on deeper levels unfold with a click on their caret (#1630)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "Phones have the tree in the drawer; their caret was never covered.");
+  const stamp = Date.now();
+  const { origin, host } = await setup(page, "document", `Ebene 1 ${stamp}`);
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const ids = [host.id];
+  for (const level of [2, 3, 4]) {
+    const made = await page.request.post("/api/command", {
+      headers: { origin },
+      data: { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: ids.at(-1), kind: "document", title: `Ebene ${level} ${stamp}` },
+    });
+    expect(made.ok(), await made.text()).toBe(true);
+    ids.push(((await made.json()) as { id: string }).id);
+  }
+  await page.goto("/#home");
+  // Each caret takes the click in its middle, where people aim: the guide
+  // lines of the deeper levels lay over it.
+  for (const [i, id] of ids.slice(0, -1).entries()) {
+    await page.locator(`.page-nav[data-page-id="${id}"]`).getByRole("button", { name: "Unterseiten öffnen", exact: true }).locator("svg").click();
+    await expect(page.locator(`.page-nav[data-page-id="${ids[i + 1]}"]`)).toBeVisible();
+  }
+});

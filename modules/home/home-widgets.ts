@@ -39,6 +39,7 @@ import { doneRule } from "@/modules/database-model/database-settings-schema";
 import { lockedPageIds, requireUnlocked } from "@/modules/page-locks/page-locks";
 import { recordPageEdit } from "@/modules/documents/page-activity";
 import { myActivity as myActivityData } from "./my-activity";
+import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { pagePreview } from "@/modules/documents/page-preview";
 import { pageRole, requireMember, requirePage } from "@/modules/workspaces/permissions";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
@@ -392,7 +393,7 @@ const activity = async (ctx: Context, scope: Scope, config: WidgetConfig<"activi
     .limit(200)) {
     const p = await page(e.page_id);
     if (!p) continue;
-    items.push({ type: "page", pageId: p.id, title: clip(p.title || untitled(), 80), icon: p.icon, by: await nameOf(e.user_id), mine: e.user_id === user.id, at: e.at });
+    items.push({ type: "page", pageId: p.id, title: clip(p.title || untitled(), 80), icon: shownPageIcon(p.icon, p.kind), by: await nameOf(e.user_id), mine: e.user_id === user.id, at: e.at });
     if (items.length >= config.max * 2) break;
   }
   if (config.records) {

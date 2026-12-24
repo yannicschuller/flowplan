@@ -48,6 +48,7 @@ import { translate, type Locale } from "@/modules/i18n/i18n";
 import { userLocale } from "@/modules/platform/user-locale";
 import { userClockHours } from "@/modules/notifications/user-clock";
 import { recurrenceSchema, recurrenceText, type Recurrence } from "@/modules/shared/recurrence";
+import type { CalendarQuestion } from "@/modules/appointments/shared";
 import type { Field, Identity, Space, View } from "@/modules/shared/types";
 import { leaveRoom, meetingRoom, meetingRoomName, roomInput, setMeetingRoom } from "@/modules/rooms/book";
 import type { EventRoom } from "@/modules/rooms/types";
@@ -96,7 +97,15 @@ function ruleText(rule: Recurrence | null, tr: (de: string, en: string) => strin
 // ---- Invitations ----
 
 type Kind = "invite" | "update" | "cancel" | "poll";
-type Change = { kind: Kind; occurrence?: number; by: Identity | null };
+// `visitor`: the visitor of a booked appointment did it, with the member's
+// rights (#1655); `sameTime`: a change that leaves the time as it is.
+type Change = { kind: Kind; occurrence?: number; by: Identity | null; visitor?: boolean; sameTime?: boolean };
+// A booked appointment (#1655, modules/appointments/book.ts) as a meeting:
+// `attach` ties the booking to it before anyone is told; `call`: it takes
+// place in Flowplan and gets a guest link.
+export type BookingMeeting = { attach: (m: MeetingRow) => Promise<void>; call: boolean };
+// The visitor changes it through their link.
+export type ByVisitor = { reason: string };
 
 function icsFor(m: MeetingRow, to: IcsAttendee, change: Change, organizer: string, room: string | null) {
   const config = mailConfig();
@@ -189,8 +198,25 @@ export async function announceMeeting(m: MeetingRow, change: Change, only?: Atte
   const { guestUrl } = await import("./guests");
   const guest = change.kind === "cancel" || change.kind === "poll" ? null : await guestUrl(m);
   const room = await meetingRoomName(m.id);
+  const { bookingOfMeeting, hostsOf } = await import("@/modules/appointments/store");
+  const booking = attendees.length ? await bookingOfMeeting(m.id) : null;
+  const hosts = booking ? await hostsOf(booking) : [];
+  const visited = !!booking && !(change.kind === "update" && change.sameTime) && attendees.some((a) => a.email === booking.visitor.email);
   let mailed = 0;
   for (const a of attendees) {
+    // Who booked it gets the booking's mails, in their language and zone;
+    // what the member writes into the meeting stays theirs.
+    if (booking && a.email === booking.visitor.email) {
+      if (change.kind === "update" && change.sameTime) continue;
+      const { mailVisitor, tellHost } = await import("@/modules/appointments/mails");
+      const news = change.kind === "cancel" ? "cancelled" : change.kind === "update" ? "moved" : "confirmed";
+      const by = { visitor: news === "confirmed" || !!change.visitor };
+      if (await mailVisitor(booking, m, news, by)) mailed++;
+      // Everyone it is with, a team's further members too.
+      for (const id of hosts) await tellHost(booking, m, id, news, { ...by, actor: change.by });
+      continue;
+    }
+    if (visited && a.user_id && hosts.includes(a.user_id)) continue;
     if (a.user_id && a.user_id !== change.by?.id) await notifyMember(m, a.user_id, change, change.occurrence);
     if (await mailTo(m, a, change, organizer, guest, room)) mailed++;
   }
@@ -294,7 +320,7 @@ async function insertAttendees(meetingId: string, people: { id: string; name: st
 }
 const startsAndEnds = (t: MeetingTime) => ({ starts_at: localToMs(t.start_local, t.time_zone), ends_at: seriesEndMs(t) });
 
-export async function createMeeting(user: Identity, input: Parameters<typeof createInput.parse>[0], now = Date.now()) {
+export async function createMeeting(user: Identity, input: Parameters<typeof createInput.parse>[0], now = Date.now(), booking?: BookingMeeting) {
   const b = createInput.parse(input);
   if (user.apiScope === "read") fail(403, "Dieses API-Token darf nur lesen.");
   if (!(await fullMember(user, b.workspaceId))) fail(403, "Keine Berechtigung für diesen Arbeitsbereich.");
@@ -305,7 +331,7 @@ export async function createMeeting(user: Identity, input: Parameters<typeof cre
   const people = (await checkMembers(b.workspaceId, b.members ?? [])).filter((p) => p.id !== user.id);
   const emails = [...new Map((b.emails ?? []).map((e) => [e.email, e])).values()];
   if (emails.length && !mailConfig()) fail(400, TEXTS.smtp);
-  if (people.length + emails.length) requireAllowed(`meeting-invites:${user.id}`, 200, 3_600_000);
+  if (people.length + emails.length && !booking) requireAllowed(`meeting-invites:${user.id}`, 200, 3_600_000);
   if (b.spaceId) {
     const space = await one<Space>("SELECT * FROM spaces WHERE id=? AND workspace_id=?", b.spaceId, b.workspaceId);
     const role = space ? await spaceRole(user, space) : null;
@@ -345,13 +371,18 @@ export async function createMeeting(user: Identity, input: Parameters<typeof cre
   if (b.room) await setMeetingRoom(user, m, b.room, now);
   if (b.spaceId) await createMinutes(user, m);
   if (b.calendar) await calendarRecord(user, m, b.calendar).catch(() => console.error("Failed to create the meeting calendar record"));
-  if (b.guestLink || emails.length) {
+  if (booking) {
+    await booking.attach(m);
+    await orm.update(schedAttendeesTable).set({ response: "accepted", responded_at: now }).where(eq(schedAttendeesTable.meeting_id, id));
+  }
+  if (booking ? booking.call : b.guestLink || emails.length) {
     const { enableGuestLink } = await import("./guests");
     if (!(await moduleOffIn("guestlinks", b.workspaceId)) && !(await moduleOffIn("calls", b.workspaceId))) await enableGuestLink(user, (await meetingRow(id))!, now);
   }
   m = (await meetingRow(id))!;
   await announceMeeting(m, { kind: b.poll ? "poll" : "invite", by: user });
-  await audit(user.id, "scheduling.create", id, b.title.slice(0, 120));
+  // A booking's title has the visitor's name: not for the log, which stays.
+  await audit(user.id, "scheduling.create", id, booking ? "" : b.title.slice(0, 120));
   return await meetingView(user, m, now);
 }
 
@@ -401,7 +432,7 @@ async function moveCalendarRecord(user: Identity, m: MeetingRow) {
   } catch {}
 }
 
-export async function updateMeeting(user: Identity, input: Parameters<typeof updateInput.parse>[0], now = Date.now()) {
+export async function updateMeeting(user: Identity, input: Parameters<typeof updateInput.parse>[0], now = Date.now(), visitor?: ByVisitor) {
   const b = updateInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
   await requireModuleIn("scheduling", m.workspace_id);
@@ -449,13 +480,24 @@ export async function updateMeeting(user: Identity, input: Parameters<typeof upd
   if (timeChanged) await orm.update(schedAttendeesTable).set({ response: "needs", responded_at: null }).where(eq(schedAttendeesTable.meeting_id, m.id));
   const next = (await meetingRow(m.id))!;
   if (b.room !== undefined || timeChanged) await setMeetingRoom(user, next, b.room, now);
+  const { bookingOfMeeting } = await import("@/modules/appointments/store");
+  const booked = await bookingOfMeeting(m.id);
+  const events = await import("@/modules/appointments/events");
+  if (timeChanged) {
+    await events.bookingMoved(m.id, starts_at, starts_at + time.duration_min * 60_000, now, visitor?.reason ?? "");
+    // Who booked it is not asked again: they move or cancel it themselves.
+    if (booked) await orm.update(schedAttendeesTable).set({ response: "accepted" }).where(and(eq(schedAttendeesTable.meeting_id, m.id), eq(schedAttendeesTable.email, booked.visitor.email)));
+  }
   if (removed.length) {
     await announceMeeting(next, { kind: "cancel", by: user }, removed);
+    // One of several members of a team taken off it (#1656).
+    if (booked) for (const a of removed) if (a.user_id) await events.bookingLeft(booked.id, a.user_id);
+    if (booked && removed.some((a) => a.email === booked.visitor.email)) await events.bookingCancelled(m.id, now, "");
     for (const a of removed) await orm.delete(schedAttendeesTable).where(eq(schedAttendeesTable.id, a.id));
   }
   if (next.status === "scheduled") {
     if (added.length) await announceMeeting(next, { kind: "invite", by: user }, added);
-    if (shown) await announceMeeting(next, { kind: "update", by: user }, (await attendeesOf(m.id)).filter((a) => !added.some((x) => x.id === a.id)));
+    if (shown) await announceMeeting(next, { kind: "update", by: user, visitor: !!visitor, sameTime: !timeChanged }, (await attendeesOf(m.id)).filter((a) => !added.some((x) => x.id === a.id)));
     if (timeChanged || b.title !== undefined) await moveCalendarRecord(user, next);
   } else if (added.length) await announceMeeting(next, { kind: "poll", by: user }, added);
   await audit(user.id, "scheduling.update", m.id, [timeChanged ? "time" : "", added.length ? `+${added.length}` : "", removed.length ? `-${removed.length}` : ""].filter(Boolean).join(" "));
@@ -466,7 +508,7 @@ export const cancelInput = z.object({ meetingId: uuid, occurrence: z.number().in
 // The whole meeting (CANCEL to everyone, then it is deleted with its
 // invited addresses), or one occurrence of a series (skipped in the rule,
 // CANCEL with its RECURRENCE-ID). Minutes pages stay.
-export async function cancelMeeting(user: Identity, input: Parameters<typeof cancelInput.parse>[0], now = Date.now()) {
+export async function cancelMeeting(user: Identity, input: Parameters<typeof cancelInput.parse>[0], now = Date.now(), visitor?: ByVisitor) {
   const b = cancelInput.parse(input);
   const { m } = await requireMeeting(user, b.meetingId, true);
   if (b.occurrence !== undefined) {
@@ -492,7 +534,8 @@ export async function cancelMeeting(user: Identity, input: Parameters<typeof can
   }
   await orm.update(schedMeetingsTable).set({ sequence: sql`${schedMeetingsTable.sequence} + 1` }).where(eq(schedMeetingsTable.id, m.id));
   const last = (await meetingRow(m.id))!;
-  if (last.status === "scheduled") await announceMeeting(last, { kind: "cancel", by: user });
+  if (visitor) await run("UPDATE appt_visitors SET reason=? WHERE booking_id=(SELECT id FROM appt_bookings WHERE meeting_id=?)", visitor.reason, m.id);
+  if (last.status === "scheduled") await announceMeeting(last, { kind: "cancel", by: user, visitor: !!visitor });
   else for (const a of await attendeesOf(m.id)) if (a.user_id && a.user_id !== user.id) await notifyMember(last, a.user_id, { kind: "cancel", by: user });
   if (m.db_page_id && m.row_id) {
     const command = registeredCommandRunner();
@@ -504,6 +547,7 @@ export async function cancelMeeting(user: Identity, input: Parameters<typeof can
   const { dropGuests } = await import("./guests");
   await dropGuests(m.id);
   await leaveRoom(m.id);
+  await (await import("@/modules/appointments/events")).bookingCancelled(m.id, now, visitor?.reason ?? "");
   await orm.delete(schedMeetingsTable).where(eq(schedMeetingsTable.id, m.id));
   await audit(user.id, "scheduling.cancel", m.id, "all");
   return { ok: true };
@@ -612,6 +656,9 @@ export type MeetingView = {
   waiting: { id: string; name: string; since: number; state: string }[];
   // Its meeting room (#1472, modules/rooms/).
   room: EventRoom | null;
+  // Booked on a booking page (#1655): what the visitor told, for the member
+  // or members it was booked with only.
+  booking: BookingInfo | null;
 };
 export async function meetingView(user: Identity, m: MeetingRow, now = Date.now()): Promise<MeetingView> {
   const access = (await meetingAccess(user, m)) ?? { organizer: false, moderator: false, attendee: undefined };
@@ -680,7 +727,19 @@ export async function meetingView(user: Identity, m: MeetingRow, now = Date.now(
     poll,
     waiting: access.moderator ? await waitingGuests(m.id) : [],
     room: await meetingRoom(user, m.id, now),
+    booking: await bookingInfo(user, m.id),
   };
+}
+export type BookingInfo = { type: string; name: string; email: string; timeZone: string; answers: { label: string; value: string }[]; reason: string; id: string; question: CalendarQuestion | null; team?: BookingTeam };
+// A team's booking (#1656): who has it, and whom it could be handed to.
+export type BookingTeam = { name: string; hosts: { id: string; name: string }[]; others: { id: string; name: string }[] };
+async function bookingInfo(user: Identity, meetingId: string): Promise<BookingInfo | null> {
+  const { answersOf, bookingOfMeeting, hostsOf } = await import("@/modules/appointments/store");
+  const b = await bookingOfMeeting(meetingId);
+  if (!b || !(await hostsOf(b)).includes(user.id)) return null;
+  // Its event in the member's calendar was deleted or moved there (#1666).
+  const { questionOf } = await import("@/modules/appointments/calendar-events");
+  return { type: b.type_name, name: b.visitor.name, email: b.visitor.email, timeZone: b.visitor.time_zone, answers: answersOf(b.visitor).map(({ label, value }) => ({ label, value })), reason: b.visitor.reason, id: b.id, question: await questionOf(b.id, user.id), ...(b.team_id && { team: (await (await import("@/modules/appointments/hosts")).teamOf(b))! }) };
 }
 
 // `people`: who takes part – the organiser and everyone invited who did

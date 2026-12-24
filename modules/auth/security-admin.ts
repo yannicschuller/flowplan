@@ -38,7 +38,7 @@ import {
   securityLogMode,
   securityRetentionDays,
 } from "./security-events";
-import { SECURITY_THRESHOLDS, type ProbeEvidence } from "./security-detect";
+import { SECURITY_THRESHOLDS, withAccountNames, type ProbeEvidence } from "./security-detect";
 import { isSecurityKind, securityRules, type SecurityRule } from "@/modules/i18n/security-kinds";
 import { incidentThreshold, notificationPrefs } from "@/modules/notifications/notification-prefs";
 import type { Identity } from "@/modules/shared/types";
@@ -221,15 +221,16 @@ export async function securityIncidents(input: Parameters<typeof incidentFilterS
   );
   const total = f.status === "open" ? open : f.status === "done" ? done : open + done;
   const blocks = await blockList(now);
+  const details = await withAccountNames(rows.map((i) => i.detail));
   return {
-    items: rows.map((i) => ({
+    items: rows.map((i, at) => ({
       id: i.id,
       rule: i.rule,
       severity: i.severity,
       actor: i.actor_id ? { id: i.actor_id, name: i.name || "", email: i.email || "" } : null,
       network: i.network,
       address: i.address_key ? i.address_key.slice(0, 12) : "",
-      detail: i.detail,
+      detail: details[at],
       firstAt: i.first_at,
       lastAt: i.last_at,
       count: i.count,
@@ -400,7 +401,7 @@ export async function securityIncident(incidentId: string) {
       actor: i.actor_id ? { id: i.actor_id, name: i.name || "", email: i.email || "" } : null,
       network: i.network,
       address: i.address_key ? i.address_key.slice(0, 12) : "",
-      detail: i.detail,
+      detail: (await withAccountNames([i.detail]))[0],
       firstAt: i.first_at,
       lastAt: i.last_at,
       count: i.count,

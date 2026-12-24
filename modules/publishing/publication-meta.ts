@@ -17,6 +17,7 @@ import { htmlText } from "@/modules/search/search-index";
 import { publicBase } from "./public-pages";
 import { requestBrand, workspaceBrand } from "./branding";
 import { DEFAULT_APP_NAME } from "./web-manifest";
+import { publicationShareImage, shareImagePath } from "./publication-share-image";
 
 // How long the excerpt of a link preview may be (#531): about what
 // messengers and social networks show under the title.
@@ -72,10 +73,30 @@ export type PublicationMetadata = {
   referrer: "no-referrer";
   icons?: { icon: string; apple?: string };
   alternates?: { canonical: string };
-  openGraph?: { type: string; siteName: string; title: string; description?: string; url?: string; images?: { url: string; alt: string }[] };
+  openGraph?: { type: string; siteName: string; title: string; description?: string; url?: string; images?: { url: string; width?: number; height?: number; alt: string }[] };
   twitter?: { card: string; title: string; description?: string; images?: string[] };
   metadataBase?: URL;
 };
+
+// What the drawn preview image of a published page shows (#1547); null: it
+// has none. For the page's metadata and for the image's own address, which
+// asks again on every request. A page a visitor may not open throws.
+async function drawnImage(token: string, context: Awaited<ReturnType<typeof publicPage>>, given: { preview: { description?: string; image?: string }; branding: Awaited<ReturnType<typeof publicBranding>>; host: string }) {
+  return await publicationShareImage(token, context, {
+    description: given.preview.description,
+    cover: given.preview.image,
+    branded: given.branding.branded,
+    siteName: given.branding.siteName,
+    host: given.host,
+  });
+}
+export async function drawnPublicationImage(token: string, pageId: string) {
+  const context = await publicPage(token, pageId);
+  // Only a publication, never a private share link or a shared record.
+  if (context.root.public_token !== token) return null;
+  const [preview, branding, customHost] = await Promise.all([publicationPreview(token, context), publicBranding(context.root.workspace_id), requestCustomHost(token)]);
+  return await drawnImage(token, context, { preview, branding, host: customHost ?? new URL(publicBase()).host });
+}
 
 export async function publicationMetadata(token: string, pageId?: string): Promise<PublicationMetadata> {
   const base: PublicationMetadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -121,10 +142,21 @@ export async function publicationMetadata(token: string, pageId?: string): Promi
   // The page's own preview for messengers and social networks (#531); a
   // private share link keeps the general one of the layout.
   const preview = isPublication ? await publicationPreview(token, context).catch(() => ({ description: undefined, image: undefined })) : null;
-  // Without a cover: the workspace's (or the host's, the instance's) icon.
+  // Without a cover: the workspace's (or the host's, the instance's) icon;
+  // without an own branding the drawn image (#1547).
   const origin = customHost ? `https://${customHost}` : publicBase();
+  const drawn = preview
+    ? await drawnImage(token, context, { preview, branding, host: new URL(origin).host }).catch((cause: unknown) => {
+        console.warn("Drawn preview image failed", cause);
+        return null;
+      })
+    : null;
   const image = preview?.image ?? (branding.previewImage ? `${origin}${branding.previewImage}` : undefined);
-  const images = image ? [{ url: image, alt: title }] : undefined;
+  const images = image
+    ? [{ url: image, alt: title }]
+    : drawn
+      ? [{ url: `${origin}${shareImagePath(token, page.id, drawn)}`, width: 1200, height: 630, alt: title }]
+      : undefined;
   return {
     ...base,
     title,
@@ -141,7 +173,7 @@ export async function publicationMetadata(token: string, pageId?: string): Promi
         ...(!!images && { images }),
       },
       twitter: {
-        card: preview.image ? "summary_large_image" : "summary",
+        card: preview.image || (drawn && !image) ? "summary_large_image" : "summary",
         title,
         ...(!!preview.description && { description: preview.description }),
         ...(!!images && { images: images.map((i) => i.url) }),
@@ -183,5 +215,7 @@ export async function publicBranding(workspaceId: string) {
     siteName: (own && workspace?.name) || host?.name || host?.appName || DEFAULT_APP_NAME,
     workspaceName: workspace?.name ?? "",
     own: !!own,
+    // Any look but Flowplan's own; an instance that only has a name is not one.
+    branded: !!own || !!host?.logo || !!host?.icons || !!host?.host || (host?.appName ?? DEFAULT_APP_NAME) !== DEFAULT_APP_NAME,
   };
 }

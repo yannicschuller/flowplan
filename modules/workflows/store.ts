@@ -708,6 +708,7 @@ export async function startTestRun(user: Identity, raw: Parameters<CommandRunner
     triggerValue = sampleOutput(spec.outputs);
     // The webhook's expected fields (for the picker) fill the sample body,
     // a Flowlet event's its values.
+    if (node.type.startsWith("trigger.booking.")) triggerValue.answers = Object.fromEntries(z.array(z.object({ name: z.string() })).parse(node.config.fields || []).map((f) => [f.name, "…"]));
     if (node.type === "trigger.webhook" || node.type === "trigger.flowlet.event") {
       const fields = z.array(z.object({ name: z.string(), type: z.string().optional() })).parse(node.config.fields || []);
       triggerValue[node.type === "trigger.webhook" ? "body" : "values"] = Object.fromEntries(

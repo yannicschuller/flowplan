@@ -22,4 +22,5 @@ export const mailQueueTable = pgTable("mail_queue", {
   failed_at: bigint({ mode: "number" }),
   acked_at: bigint({ mode: "number" }),
   acked_by: text(),
+  queued_at: bigint({ mode: "number" }),
 });

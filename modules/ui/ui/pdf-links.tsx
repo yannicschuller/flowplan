@@ -12,6 +12,7 @@ import { useCallback, useRef, useState } from "react";
 import { useAbortableTask } from "./use-abortable-task";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { cn } from "@/modules/ui/cn";
+import { useFileContent } from "./file-content";
 import { loadPdf, type PdfDocument } from "@/modules/ui/ui/pdf-loader";
 import { LinkQuestion } from "@/modules/ui/ui/link-question";
 import { isPlace, linkLabel, pageLinks, pdfOutline, type PdfLink, type PdfOutlineItem, type PdfPlace } from "@/modules/shared/pdf-links";
@@ -148,6 +149,7 @@ export function SheetPdfLinks({ src, ...props }: { src: string } & Omit<Paramete
   const near = useNearOnce(anchor, { rootMargin: "600px 0px", fallback: "skip", entries: "first" });
   const load = useCallback(async () => (near ? loadPdf(src) : null), [near, src]);
   useAbortableTask(load, {
+    revision: useFileContent(src),
     onSuccess: (loaded) => {
       if (loaded) setDoc(loaded);
     },

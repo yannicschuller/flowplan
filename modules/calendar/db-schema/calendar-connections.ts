@@ -12,4 +12,5 @@ export const calendarConnectionsTable = pgTable("calendar_connections", {
   access_expires: bigint({ mode: "number" }).notNull().default(sql`0`),
   last_error: text(),
   created_at: bigint({ mode: "number" }).notNull(),
+  scope: text(),
 });

@@ -33,6 +33,7 @@ import { studyStreak } from "./study-state";
 import { clockOf, dailyLimits, zoneInput } from "./study-personal";
 import { studyFieldIds } from "./study-content";
 import { addDays, studyClock } from "./study-day";
+import { learningDayEnd } from "./study-queue";
 import { STUDY_DEFAULTS, type StudySettings } from "@/modules/shared/study-schema";
 import { personalWeights } from "./study-params";
 import { cardStatesTable } from "./db-schema/card-states";
@@ -100,7 +101,7 @@ export async function readableDecks(user: Identity, workspaceId: string, only?: 
 
 // Counts per deck of cards in records the person may not see (private
 // records of others), to take off the totals.
-async function hiddenCounts(user: Identity, decks: Deck[], dayEnd: number, day: string) {
+async function hiddenCounts(user: Identity, decks: Deck[], dayEnd: number, learningEnd: number, day: string) {
   const out = new Map<string, { new: number; learning: number; review: number; total: number }>();
   for (const deck of decks) {
     const ids = [...deck.hidden];
@@ -120,7 +121,7 @@ async function hiddenCounts(user: Identity, decks: Deck[], dayEnd: number, day: 
         if (r.state === null || r.state === undefined) sum.new++;
         else if (Number(r.state) === 0) {
           if (!waiting) sum.new++;
-        } else if (!waiting && r.orphaned_at === null && Number(r.due) < dayEnd) sum[Number(r.state) === 2 ? "review" : "learning"]++;
+        } else if (!waiting && r.orphaned_at === null && Number(r.due) < (Number(r.state) === 2 ? dayEnd : learningEnd)) sum[Number(r.state) === 2 ? "review" : "learning"]++;
       }
     }
     out.set(deck.page.id, sum);
@@ -137,6 +138,7 @@ export async function studyDue(user: Identity, raw: Parameters<typeof dueInput.p
   const clock = await clockOf(user.id, input.zone);
   const now = Date.now();
   const today = studyClock(now, clock.zone, clock.dayStart);
+  const learningEnd = learningDayEnd(now, today.end);
   const decks = await readableDecks(user, input.workspaceId, input.pageIds);
   const ids = decks.map((d) => d.page.id);
   const counts = new Map<string, { new: number; learning: number; review: number; total: number; doneNew: number; doneReview: number }>();
@@ -157,7 +159,8 @@ export async function studyDue(user: Identity, raw: Parameters<typeof dueInput.p
           activeCardStates(),
           gt(cardStatesTable.state, 0),
           or(isNull(cardStatesTable.buried_day), lt(cardStatesTable.buried_day, today.day)),
-          lt(cardStatesTable.due, today.end),
+          lt(cardStatesTable.due, learningEnd),
+          or(ne(cardStatesTable.state, 2), lt(cardStatesTable.due, today.end)),
         ),
       )
       .groupBy(cardStatesTable.page_id, cardStatesTable.state))
@@ -197,7 +200,7 @@ export async function studyDue(user: Identity, raw: Parameters<typeof dueInput.p
       e.doneReview = Number(r.reviewed || 0);
     }
   }
-  const hidden = await hiddenCounts(user, decks, today.end, today.day);
+  const hidden = await hiddenCounts(user, decks, today.end, learningEnd, today.day);
   const prefs = new Map(
     (
       await orm

@@ -15,6 +15,7 @@
 // the format version), every mapped id is checked against what the
 // importing person may read, and nothing in it runs before a person
 // activates the draft.
+import { followablePages } from "@/modules/appointments/follow";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
@@ -93,12 +94,31 @@ function mapStrings(graph: WorkflowGraph, fn: Walk): WorkflowGraph {
 }
 const idsIn = (graph: WorkflowGraph) => {
   const out = new Set<string>();
-  mapStrings(graph, (s) => {
+  mapStrings(graph, (s, at) => {
+    // Booking pages and appointment types: ownBookings.
+    if (at.type.startsWith("trigger.booking.")) return s;
     for (const m of s.matchAll(UUID)) out.add(m[0].toLowerCase());
     return s;
   });
   return out;
 };
+// A booking trigger (#1657) follows a page the person manages here, else their
+// own; of the types only those of that page.
+async function ownBookings(user: Identity, workspaceId: string, graph: WorkflowGraph): Promise<WorkflowGraph> {
+  if (!graph.nodes.some((n) => n.type.startsWith("trigger.booking."))) return graph;
+  const pages = await followablePages(user, workspaceId);
+  return {
+    ...graph,
+    nodes: graph.nodes.map((n) => {
+      if (!n.type.startsWith("trigger.booking.")) return n;
+      const wanted = isText(n.config.team) ? n.config.team : "";
+      const team = pages.some((p) => p.id === wanted) ? wanted : "";
+      const known = wanted === team ? (pages.find((p) => p.id === team)?.types ?? []) : [];
+      const types = Array.isArray(n.config.types) ? n.config.types : [];
+      return { ...n, config: { ...n.config, team, types: types.filter((id) => known.some((t) => t.id === id)) } };
+    }),
+  };
+}
 // Ids of chat webhooks, credentials and inbound addresses (not always UUIDs).
 // `flowlet`: a Flowlet of the workspace (#1318).
 const KEYED = { webhook: "chatHook", credential: "credential", address: "address", flowlet: "flowlet" } as const;
@@ -256,7 +276,7 @@ export type Unresolved = { id: string; kind: WorkflowReference["kind"] | "field"
 // The references of an export matched in `workspaceId` for `user`: the
 // person's choice (`mapping`) first, then the same id, then the title.
 export async function resolveReferences(user: Identity, workspaceId: string, data: WorkflowExport, mapping: Record<string, string> = {}) {
-  const graph = parseGraph(data.graph);
+  const graph = await ownBookings(user, workspaceId, parseGraph(data.graph));
   const map = new Map<string, string>();
   const unresolved: Unresolved[] = [];
   // raw: a whole-row read of the pages (Page), as other modules read them

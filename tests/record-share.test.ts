@@ -23,7 +23,7 @@ const { shareAccess, sharePresence } = await import("../modules/publishing/share
 const { guestUpload } = await import("../modules/publishing/shared-uploads");
 const { shareState, unlockShare, withShareCookie } = await import("../modules/publishing/share-access");
 const { publicPlugin } = await import("../modules/marketplace/plugins");
-const { publicationMetadata } = await import("../modules/publishing/publication-meta");
+const { drawnPublicationImage, publicationMetadata } = await import("../modules/publishing/publication-meta");
 
 async function user(name: string): Promise<Identity> {
   const uid = id();
@@ -252,6 +252,9 @@ test("publishing a record: read only, no guest comments, ends with unpublishing"
   const meta = await publicationMetadata(token);
   assert.deepEqual(meta.robots, { index: false, follow: false });
   assert.equal(meta.title, "U3a Interface X");
+  // No drawn preview image of a record (#1547).
+  assert.equal(meta.openGraph, undefined);
+  await fails(() => drawnPublicationImage(token, f.db), 404);
   await command(owner, { action: "record.publish", pageId: f.db, rowId: f.record, enabled: false });
   assert.equal(await recordScope(token), null);
   await fails(() => sharedContent(token, f.db, f.record), 404);

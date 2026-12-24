@@ -12,9 +12,10 @@ import { useMailUnread } from "@/modules/mail/mail-unread";
 import { HideKeyboardButton } from "../hide-keyboard-button";
 import { MetaResolveDialog, moveIntro } from "@/modules/documents/ui/meta-scope";
 import { FilePageUploadDialog } from "@/modules/files/ui/file-page-uploads";
+import { FileVersionsHost } from "@/modules/file-versions/ui/file-versions";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers } from "@/modules/auth/ui/e2ee";
 import { formatDateTime } from "@/modules/ui/clock";
-import { MovePageDialog, PageExportDialog, CollectionEditor, WorkspaceWizard, ImportWizard, StudyAnkiImport, ItemQrDialog, InboxSort, PageReminderDialog, SheetDatabaseUpload, CoverPicker, ShareDialog } from "../lazy-views";
+import { MovePageDialog, PageExportDialog, CollectionEditor, WorkspaceWizard, ImportWizard, StudyAnkiImport, ItemQrDialog, InboxSort, PageReminderDialog, SheetDatabaseUpload, CoverPicker, FolderDrop, ShareDialog } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
 import { SaveTemplateDialog } from "../templates/save-template-dialog";
 import { TemplateGallery } from "../templates/template-gallery";
@@ -25,7 +26,7 @@ import type { ShellModel } from "../shell-model";
 export function PageDialogs({ shell }: { shell: ShellModel }) {
   "use no memo";
   const { atRender, addPageFlow, addressNav, core, dialogs, env, frames, journalOpeners, navigation, newPageDraft, newPageFlow, pageOpening, pageSelection, pageView, paletteHandle, paneChrome, places, prefs, selection, sidebarModel, sidebarTabState, spaceTree, treeBranchState, treeUi, view } = shell;
-  const { addPage, currentSpaceId, filePages, filePagesCreated, fileUploadDialog, liveSpaces, newPageFromNavigation, pickFilePages, setFileUploadDialog, setSheetDatabases, sheetDatabases } = addPageFlow;
+  const { addPage, currentSpaceId, downloadFolder, filePages, filePagesCreated, fileUploadDialog, folderDrop, folderTrees, liveSpaces, newPageFromNavigation, pickFilePages, setFileUploadDialog, setFolderDrop, setSheetDatabases, sheetDatabases } = addPageFlow;
   const { leaveDeleted, switchWorkspace } = addressNav;
   const { act, boot, data, html, mutate, notify, notifyError, offlineQueue, online, pageId, refresh, refreshInBackground, screen } = core;
   const { ankiImport, coverPicker, e2eeDialog, encryptTitles, encryptedSpace, focusMode, history, iconPicker, importWizard, inboxSort, move, newSpace, newWorkspace, pageExport, pageQr, privateSpace, reminderFor, setAnkiImport, setCoverPicker, setE2eeDialog, setEncryptTitles, setEncryptedSpace, setEpoch, setHistory, setIconPicker, setImportWizard, setInboxSort, setMove, setNewSpace, setNewWorkspace, setPageExport, setPageQr, setPrivateSpace, setReminderFor, setShare, setSpaceColor, setSpaceIcon, setSpaceKeys, setSpaceManager, setSpaceName, setTemplateName, setTemplateTitle, setVersionChanges, share, shareMounted, spaceColor, spaceIcon, spaceKeys, spaceName, templateName, templateTitle, versionChanges } = dialogs;
@@ -309,6 +310,7 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
         setIconPicker={setIconPicker}
         setMove={setMove}
         setPageExport={setPageExport}
+        downloadFolder={downloadFolder}
         leaveDeleted={leaveDeleted}
       />
       {metaMove && (
@@ -413,7 +415,22 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
         onMenu={() => setMobile((open) => !open)}
       />
       <Toaster />
-      {filePages.panel}
+      <div className="upload-panels">
+        {folderTrees.panel}
+        {filePages.panel}
+      </div>
+      <FileVersionsHost />
+      {folderDrop && (
+        <FolderDrop
+          key={`${folderDrop.targetId}/${folderDrop.files.files[0].id}`}
+          drop={folderDrop.files}
+          targetId={folderDrop.targetId}
+          workspaceId={boot.workspace.id}
+          spaces={boot.spaces}
+          pages={activePages}
+          onDone={() => setFolderDrop(null)}
+        />
+      )}
       {sheetDatabases && (
         <SheetDatabaseUpload
           {...sheetDatabases}

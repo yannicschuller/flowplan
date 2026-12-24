@@ -28,5 +28,5 @@ export const requestHost = (host: string | null | undefined) => (host || "").toL
 
 // Their APIs: reading and guest editing of shares, form submission and
 // drafts, report sending.
-export const PUBLIC_API = /^\/api\/(share|forms)\/[^/]+(\/.*)?$|^\/api\/report$/;
+export const PUBLIC_API = /^\/api\/(share|forms|book)\/[^/]+(\/.*)?$|^\/api\/report$/;
 export const isPublicApiPath = (path: string) => PUBLIC_API.test(path) && !path.includes("..");

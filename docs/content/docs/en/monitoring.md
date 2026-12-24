@@ -19,7 +19,7 @@ The memory figure above it covers the whole container once (with its file cache)
 - **Usage**: **Requests & errors** (5xx) with requests per minute and p95 response time, **Active people** per hour (7 days), **Sign-ins** successful and failed per day (14 days), **AI usage** (tokens per day and per feature) and **Storage** by kind with the largest workspaces.
 - **Errors & security**: **Errors in detail**, **Errors from external services**, **Refused requests**, **Restarts** and all **Events** of the last 14 days, filterable.
 - **Chat & calls**: see below.
-- **Operations**: **Server** (CPU, memory, disk), **System** (one container or a cluster), the Litestream replica, **Queues** (search index, mail, push, AI, S3, webhooks), **Background workers**, **Deliveries** per day, **Instance in numbers**, **Alerts by webhook** and **Statistics**.
+- **Operations**: **Server** (CPU, memory, disk), **System** (one container or a cluster), the Litestream replica, **Queues** (search index, mail, push, AI, S3, webhooks), **Background workers**, **Deliveries** per day, **Instance in numbers**, [**Server warnings**](/operations#server-warnings) {since=0.16.1}, **Alerts by webhook** and **Statistics**.
 
 Every chart shows its values on hover, tap or with the arrow keys and has **As a table**.
 
@@ -104,8 +104,9 @@ Under **Settings → Instance → Monitoring → Operations → Alerts by webhoo
 | Security incidents | Right away for every new incident of the [detection rules](/security-monitoring#detection-rules) (`ops.security`, with `rule` and `severity`). |
 | Litestream replica stuck | Right away, once per incident: the [Litestream replica in the bucket is stuck](/restore#repair-the-litestream-state) (`ops.litestream_stuck`). {since=0.10.0} |
 | Unexpected restarts | Right away, once per incident: a crash or two unexpected [restarts](#restarts) within an hour (`ops.unexpected_restart`). {since=0.10.0} |
+| Server warnings | Right away, at every step of a [warning](/operations#server-warnings) (`ops.server_warning`, with `trigger`, `level` and `state`: `start`, `critical`, `reminder`, `end`). {since=0.16.1} |
 
-Flowplan checks every ten minutes and sends at most **one message per event and day** as a `POST` with JSON:
+Flowplan checks every ten minutes and sends at most **one message per event and day** (except those sent right away) as a `POST` with JSON:
 
 ```json
 { "event": "ops.storage_high", "title": "Speicher > 90 %", "detail": "Agency: 93 %", "instance": "Flowplan", "url": "https://flowplan.example.org", "at": "2026-10-22T08:10:00.000Z" }

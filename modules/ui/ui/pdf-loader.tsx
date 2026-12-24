@@ -10,6 +10,8 @@ import { ArrowsOut, CaretLeft, CaretRight, FilePdf } from "@phosphor-icons/react
 import { useNearOnce, useResizeMeasure } from "@/modules/ui/ui/observer-effects";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { sizeText } from "@/modules/shared/size-text";
+import { fileIdOf } from "@/modules/shared/file-cells";
+import { onFileContent, useFileContent } from "./file-content";
 import { canvasSize } from "@/modules/shared/ink/coords";
 import { SIDE_DOCK_ROOT } from "@/modules/ui/side-panel";
 
@@ -50,6 +52,10 @@ function pdfjs() {
 }
 // One loaded document per file, shared by previews and the viewer.
 const documents = new Map<string, Promise<PdfDocument>>();
+// A new version of the file (#1659): read again.
+onFileContent((id) => {
+  for (const src of documents.keys()) if (fileIdOf(src)?.toLowerCase() === id) documents.delete(src);
+});
 export function loadPdf(src: string) {
   let doc = documents.get(src);
   if (!doc) {
@@ -142,7 +148,7 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
     const doc = await loadPdf(src);
     if (!signal.aborted && canvas.current) await renderPage(doc, 1, canvas.current, width);
   }, [src, width]);
-  useAbortableTask(draw, { onError: () => setFailed(true) });
+  useAbortableTask(draw, { revision: useFileContent(src), onStart: () => setFailed(false), onError: () => setFailed(true) });
   return failed ? <FilePdf size={40} className="pdf-thumb-fallback" /> : <canvas ref={canvas} className="pdf-thumb" />;
 }
 
@@ -171,6 +177,7 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
     if (!near) return;
     const loaded = await loadPdf(src);
     if (signal.aborted) return;
+    setFailed(false);
     setDoc(loaded);
     // The size of the data pdf.js was given: known without a request.
     loaded.getDownloadInfo().then(
@@ -178,7 +185,7 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
       () => !signal.aborted && setBytes(null),
     );
   }, [near, src]);
-  useAbortableTask(load, { onError: () => setFailed(true) });
+  useAbortableTask(load, { revision: useFileContent(src), onError: () => setFailed(true) });
   const total = doc?.numPages ?? 0;
   const current = total ? Math.min(Math.max(1, page), total) : 1;
   const drawPage = useCallback(async () => {

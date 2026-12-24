@@ -6,6 +6,7 @@
 import { and, count, eq, gt, inArray, sql as q } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
+import { keptOutput } from "@/modules/appointments/follow";
 import { workflowRunsTable } from "@/modules/platform/db-schema/workflow-runs";
 import { workflowsTable } from "@/modules/platform/db-schema/workflows";
 import type { Page } from "@/modules/shared/types";
@@ -111,10 +112,12 @@ export async function createRun(s: StartRun): Promise<string> {
   noteWorkflow("started");
   if (!s.noSuccessors && !(await enqueueSuccessors(runId, s.graph, s.triggerNode.id, "out", stepId, ""))) await finishIfDone(runId, s.mode === "live" ? { pageId: s.page.id } : null);
   if (s.mode === "live") {
-    // The last real event of each trigger, shortened, for test runs (§4.1).
+    // The last real event of each trigger, shortened, for test runs (§4.1);
+    // of a booking not who the visitor is.
     const [wf] = await orm.select({ last_events: workflows_.last_events }).from(workflows_).where(eq(workflows_.page_id, s.page.id)).limit(1);
     const last: Record<string, { at: number; runId: string; output: StartRun["triggerValue"] }> = JSON.parse(wf?.last_events || "{}");
-    last[s.triggerNode.id] = { at: now, runId, output: output.length > 20_000 ? null : s.triggerValue };
+    const shortened = output.length > 20_000 ? null : s.triggerValue;
+    last[s.triggerNode.id] = { at: now, runId, output: s.triggerNode.type.startsWith("trigger.booking.") ? keptOutput(s.triggerValue) : shortened };
     await orm.update(workflows_).set({ last_events: JSON.stringify(last) }).where(eq(workflows_.page_id, s.page.id));
   }
   return runId;

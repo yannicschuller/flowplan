@@ -1,3 +1,6 @@
+import "@/modules/folders/ui/folder.css"
+import { DownloadSimple, FileZip } from "@phosphor-icons/react"
+import { FileThumb } from "@/modules/files/ui/file-thumb"
 import { useSubscription } from "@/modules/ui/ui/effects"
 import { createElement, Fragment, type JSXElementConstructor, type ReactNode } from "react"
 import { useRouter } from "@tanstack/react-router"
@@ -65,6 +68,9 @@ export const shareWidgets = {
   PublicTimelineGrid: widget(publicProps.PublicTimelineGrid, PublicTimelineGrid),
   LegalFooter: widget(publicProps.LegalFooter, LegalFooter),
   EmbedPolicy: widget(publicProps.EmbedPolicy, EmbedPolicy),
+  FileThumb: widget(publicProps.FileThumb, FileThumb),
+  FileZip: widget(publicProps.Icon, FileZip),
+  DownloadSimple: widget(publicProps.Icon, DownloadSimple),
 }
 
 const widgetsByName = new Map(Object.entries(shareWidgets))

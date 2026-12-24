@@ -106,12 +106,14 @@ test("#1014: tinted columns, card lines, grey relations, neutral chips", async (
   expect(colors.link).not.toBe(colors.accent);
   await expect(link).toHaveAttribute("href", /#page=/);
 
+  // The group setting is active ("Status") but not in the accent colour: in
+  // the desktop's view settings, on a phone the Group tool (#1605).
   const panel = info.project.name === "desktop" ? await openViewSettings(page, "root") : null;
   const group = panel
     ? panel.getByRole("button", { name: /^Gruppieren/ }).locator(".panel-row-value")
-    : page.locator(".database-toolbar .toolbar-chip.active").filter({ hasText: "Status" });
+    : page.locator(".phone-tool.active").filter({ hasText: "Gruppieren" });
   await expect(group).toBeVisible();
-  await expect(group).toContainText("Status");
+  if (panel) await expect(group).toContainText("Status");
   expect(await group.evaluate((el) => getComputedStyle(el).color)).not.toBe(colors.accent);
   if (panel) await closeViewSettings(panel);
 

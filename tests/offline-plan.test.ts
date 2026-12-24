@@ -72,8 +72,13 @@ test("files: unreferenced dropped, referenced added on request", () => {
   assert.deepEqual(plan.pageRows({ html: "" }), []);
 });
 
+const replacedInput = { keys: [`/api/files/${f1}`, `/api/files/${f1}?crop=0,0,1,1`, `/api/files/${f2}`, `/api/pages/${a}`], replaced: [f1.toUpperCase(), f3] };
+test("files with a new version (#1659): the stored ones again, what was made from the old content dropped", () => {
+  assert.deepEqual(plan.planReplaced(replacedInput), { refresh: [`/api/files/${f1}`], drop: [`/api/files/${f1}?crop=0,0,1,1`] });
+});
+
 function workerPlan() {
-  type WorkerPlan = Pick<typeof plan, "planPages" | "planRecords" | "planFiles" | "fileRefs" | "planStudy">;
+  type WorkerPlan = Pick<typeof plan, "planPages" | "planRecords" | "planFiles" | "fileRefs" | "planStudy" | "planReplaced">;
   const self: EventTarget & { location: { origin: string }; offlinePlan?: WorkerPlan } =
     Object.assign(new EventTarget(), { location: { origin: "https://example.test" } });
   runInNewContext(`${readFileSync("public/sw.js", "utf8")}\nself.offlinePlan = offlinePlan;`, { self });
@@ -91,6 +96,7 @@ test("the service worker plans the same way", () => {
   same(worker.planFiles({ ...fileInput, includeRecords: false, cards: [f3] }), plan.planFiles({ ...fileInput, includeRecords: false, cards: [f3] }));
   same(worker.fileRefs(`/api/files/${f1} /api/files/${f1}`), plan.fileRefs(`/api/files/${f1} /api/files/${f1}`));
   same(worker.planStudy(studyInput), plan.planStudy(studyInput));
+  same(worker.planReplaced(replacedInput), plan.planReplaced(replacedInput));
 });
 
 test("study: recent decks fetched every time, others dropped", () => {

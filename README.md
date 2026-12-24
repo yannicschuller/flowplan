@@ -45,12 +45,12 @@
 
 ## At a glance
 
-- **Everything in one page tree** – documents, databases with eleven views, whiteboards, notebooks for handwriting, a daily journal, projects with tickets and sprints, surveys, workflows and flashcards.
+- **Everything in one page tree** – documents, databases with 13 views, whiteboards, notebooks for handwriting, a daily journal, projects with tickets and sprints, surveys, workflows, flashcards, chat, calls and meetings.
 - **Completely open source** under the AGPL-3.0 – no closed enterprise edition, no features behind a licence key.
 - **One container with SQLite** – nothing else to run, no external search service. For larger teams optionally [PostgreSQL](https://docs.flowplan.org/en/postgresql) and a [cluster](https://docs.flowplan.org/en/cluster) of several instances. Or hosted in Germany at [app.flowplan.org](https://app.flowplan.org).
 - **Optional AI** – off by default; admins switch it on per feature and per person, completely local with [Ollama](https://ollama.com) or with a key for OpenAI, Anthropic, Gemini or any OpenAI-compatible service. You decide which pages it may read.
 - **Private by design** – no tracking, permissions down to a single record, two-factor sign-in, encryption of files and backups with your own key.
-- **Your data stays portable** – Markdown with frontmatter, CSV and ZIP, scheduled exports to S3 or Git, import from Notion, AppFlowy, Obsidian, Jira and Trello.
+- **Your data stays portable** – Markdown with frontmatter, CSV and ZIP, scheduled exports to S3 or Git, import from Notion, Confluence, AFFiNE, AppFlowy, Obsidian, Jira and Trello.
 
 This fork offers Japanese by default and English (UK and US). It retains the upstream translation catalogues, including Traditional Chinese, for future syncs.
 
@@ -128,7 +128,7 @@ ghcr.io/anhdd-kuro/flowplan:1.2.3      # a fixed release (also :1.2 and :1)
 ghcr.io/anhdd-kuro/flowplan:beta       # the latest manual build, not for production
 ```
 
-Images are built only for a release or by hand: **Actions → Docker image → Run workflow** builds `:beta` from the chosen branch (with a version, it rebuilds that release instead). Two Coolify resources can follow the images automatically, with the secrets of the environment `production` and `COOLIFY_TOKEN` (an API token with deploy permission): a beta instance on the `:beta` image (`COOLIFY_BETA_WEBHOOK`, its deploy webhook) is rolled out with every beta build, a production instance on `:latest` (`COOLIFY_WEBHOOK`) with every release. A release that is newer than the current `:beta` (its commit not yet contained in it) is tagged `:beta` as well, so the beta instance runs it from its next rollout on; an older release leaves `:beta` alone. See [Coolify and reverse proxies](https://docs.flowplan.org/en/coolify-and-proxy).
+Images are built for a release, and `:beta` up to three times a day (08:00, 13:00 and 21:00 Berlin time) when `main` has changed and its checks are green. By hand: **Actions → Docker image → Run workflow** builds `:beta` from the chosen branch (with a version, it rebuilds that release instead). Two Coolify resources can follow the images automatically, with the secrets of the environment `production` and `COOLIFY_TOKEN` (an API token with deploy permission): a beta instance on the `:beta` image (`COOLIFY_BETA_WEBHOOK`, its deploy webhook) is rolled out with every beta build, a production instance on `:latest` (`COOLIFY_WEBHOOK`) with every release. A release that is newer than the current `:beta` (its commit not yet contained in it) is tagged `:beta` as well, so the beta instance runs it from its next rollout on; an older release leaves `:beta` alone. See [Coolify and reverse proxies](https://docs.flowplan.org/en/coolify-and-proxy).
 
 </details>
 
@@ -156,7 +156,7 @@ Step by step: [Deploy in one click](https://docs.flowplan.org/en/one-click-deplo
 <table>
   <tr>
     <td width="33%" valign="top">📝 <b><a href="https://docs.flowplan.org/en/documents">Documents</a></b><br>A block editor with the <code>/</code> menu, Markdown shortcuts, formulas, Mermaid, footnotes and version history.</td>
-    <td width="33%" valign="top">🗂️ <b><a href="https://docs.flowplan.org/en/databases">Databases and views</a></b><br>23 property types with relations and formulas – as table, board, calendar, timeline, gallery, chart and more.</td>
+    <td width="33%" valign="top">🗂️ <b><a href="https://docs.flowplan.org/en/databases">Databases and views</a></b><br>27 property types with relations and formulas – as table, board, calendar, timeline, gallery, chart and more.</td>
     <td width="33%" valign="top">🧩 <b><a href="https://docs.flowplan.org/en/whiteboards">Whiteboards</a></b><br>Sticky notes, connectors, mind maps and shape libraries – and server <a href="https://docs.flowplan.org/en/whiteboard-racks">racks with cabling</a>.</td>
   </tr>
   <tr>
@@ -183,6 +183,11 @@ Step by step: [Deploy in one click](https://docs.flowplan.org/en/one-click-deplo
     <td valign="top">📬 <b><a href="https://docs.flowplan.org/en/mail-client">Mail client</a></b><br>Your own mailboxes over IMAP and SMTP, encrypted between your browser and the mail server; an admin switches it on.</td>
     <td valign="top">🎨 <b><a href="https://docs.flowplan.org/en/workspace-appearance">Themes</a></b><br>Colours, fonts, corners and layout for light and dark, with an editor and a live preview.</td>
     <td valign="top">🌐 <b><a href="https://docs.flowplan.org/en/publishing">Publishing</a></b><br>Put a page or a whole space on the web, with a sidebar and search.</td>
+  </tr>
+  <tr>
+    <td valign="top">💬 <b><a href="https://docs.flowplan.org/en/chat">Chat and calls</a></b><br>Channels, direct messages and threads, audio and video calls with screen sharing and captions – with a media server also large meetings, webinars and recordings.</td>
+    <td valign="top">📅 <b><a href="https://docs.flowplan.org/en/scheduled-meetings">Meetings and calendars</a></b><br>Invitations with an agenda and minutes, a grid to find a time, guest links, and your own calendars from Google, Microsoft 365, CalDAV or the device.</td>
+    <td valign="top">📊 <b><a href="https://docs.flowplan.org/en/dashboards">Dashboards</a></b><br>Metrics, charts, database views and Flowlets as tiles – arranged by hand or proposed by the AI from a description.</td>
   </tr>
   <tr>
     <td colspan="3" valign="top">🔀 <b><a href="https://docs.flowplan.org/en/workflows">Workflows</a></b><br>Flows of nodes on a canvas, without code: a trigger – a record, page, form, schedule, mention, webhook or e-mail – then conditions, loops, waits and approvals, and actions on records and pages, PDFs, notifications, AI and HTTP. Test runs, run history, versions, templates and an AI builder; a workflow never does more than the person who activated it.</td>
@@ -245,7 +250,7 @@ A fair comparison is hard – every tool here is good at something. This is our 
 | **Open source** | ✅ | ❌ | ❌ | ✅ | ✅ | ⚠️ source-available |
 | **Licence** | AGPL-3.0 | proprietary | proprietary | MIT (Community Edition)² | AGPL-3.0 | BSL 1.1 |
 | **Works offline** | ✅³ | ⚠️ pages saved for offline | ❌ | ✅ local-first | ✅ local-first | ❌ |
-| **Databases** | ✅ 11 views | ✅ | ⚠️ newer, Cloud only | ⚠️ database blocks | ✅ | ❌ |
+| **Databases** | ✅ 13 views | ✅ | ⚠️ newer, Cloud only | ⚠️ database blocks | ✅ | ❌ |
 | **Whiteboards** | ✅ | ❌ embeds only | ✅ Cloud | ✅ edgeless mode | ⚠️ not built in, as far as we know | ❌ |
 | **Journal** | ✅ | ⚠️ templates | ⚠️ templates | ✅ | ⚠️ templates | ⚠️ templates |
 | **End-to-end encryption** | ⚠️ encrypted spaces, documents only⁴ | ❌ | ❌ | ⚠️ local data only, as far as we know | ⚠️ status unclear | ❌ |
@@ -275,7 +280,7 @@ A block editor that stays out of the way. Type `/` for the block menu or use Mar
 <summary><b>Everything in the editor</b></summary>
 
 - Headings, lists, tasks with assignee and due date, tables, code with highlighting, Mermaid diagrams, KaTeX formulas
-- Callouts like GitHub alerts, toggles, up to three columns, embeds and link cards, synced blocks
+- Callouts like GitHub alerts, toggles, up to three columns, synced blocks, embeds and link cards – also Google Maps and files from your Nextcloud
 - **Footnotes**, **citations with a bibliography** (DOI, BibTeX, Zotero), Pandoc-style in the Markdown export
 - **Edit a page as Markdown** and apply it back in one step
 - **Show authors** – who wrote what, in colour
@@ -288,7 +293,7 @@ A block editor that stays out of the way. Type `/` for the block menu or use Mar
 
 ## Organise with databases
 
-Table, board, calendar, timeline, gallery, list, feed, chart, form and sprint views on the same records – with relations, rollups and formulas.
+Table, board, calendar, timeline, gallery, list, checklist, feed, chart, form, sprint, study and Flowlet views on the same records – with relations, rollups and formulas.
 
 <p align="center"><img src=".github/assets/readme/board-drag.webp" alt="Dragging a card on a board from the Idea column into In progress; the other cards glide into place" width="100%"></p>
 
@@ -306,7 +311,7 @@ Table, board, calendar, timeline, gallery, list, feed, chart, form and sprint vi
 <details>
 <summary><b>Everything in databases</b></summary>
 
-- 23 property types including formula, relation, rollup and **AI property**
+- 27 property types including formula, relation, rollup and **AI property**
 - Filter groups, sorting, grouping in three levels, swimlanes, calculations per column
 - **Large databases stay fast**: a search index answers in milliseconds even in 65,000 records, a quick search per view (all columns or one), frozen columns that stay editable, pages of 20 to 200 records instead of endless scrolling, and arrows to step through a view's records
 - Recurring dates and reminders, record templates, record pages with their own layout, permissions per record
@@ -362,8 +367,11 @@ AI in Flowplan is **off until an admin switches it on** – and then only for th
 
 - **Writing assistant** – improve, rephrase, shorten, expand, translate, change the tone, or write from a prompt (<kbd>⌘</kbd> <kbd>J</kbd>, `/ai`).
 - **Summaries** of pages, database views, records and voice notes – with key points and open tasks.
+- **Pictures and sketches** – recognise the text in an image, a handwritten note or part of a whiteboard, or turn a sketch into a diagram; you check the result before it is inserted.
+- **Results from meetings, recordings and pages** – tasks, decisions and records as cards to edit and accept.
 - **Ask your workspace** – full-text and, optionally, semantic search with embeddings.
-- **AI in databases** – AI properties that fill themselves, fill in fields, create a database from a description.
+- **AI in databases** – AI properties that fill themselves, fill in fields, create a database or a dashboard from a description.
+- **Your own instructions** – for the whole instance and per person.
 - **You decide what it reads** – exclude workspaces, spaces or pages for yourself; managers can close pages to AI for everyone. PIN-locked journals and private records are never read.
 - **Keys stay secret** – stored encrypted, never shown again, bound to the provider address.
 
@@ -409,7 +417,7 @@ Write with the Apple Pencil, another tablet pen, a mouse or a finger – in note
 - Pen with pressure, highlighter, erasers for whole strokes or parts, lasso to move, resize and recolour, text and a laser pointer; three favourite pens
 - Hold the pen still at the end of a stroke and it snaps into a straight line, rectangle, ellipse, triangle or diamond
 - Once you write with a pen, only the pen draws: fingers scroll and zoom, a resting hand leaves no marks
-- In the iPhone and iPad app, handwriting is recognised on the device: search finds it, and **Convert to text** turns selected strokes into typed text
+- In the apps for iPhone, iPad and Android, handwriting is recognised on the device: search finds it, and **Convert to text** turns selected strokes into typed text
 
 See [Notebooks and handwriting](https://docs.flowplan.org/en/notebooks).
 
@@ -417,11 +425,11 @@ See [Notebooks and handwriting](https://docs.flowplan.org/en/notebooks).
 
 <p align="center"><img src=".github/assets/readme/home-customize.webp" alt="Customizing the home page: a forest gradient is chosen for the header, the scratchpad is dragged in front of the tasks and the agenda is set to full width" width="100%"></p>
 
-Arrange the home page from 20 widgets – tasks to tick off, agenda, journal today, focus timer, habits, counters, a scratchpad, a database view, links and more. Drag, resize and set them up per workspace, give the page a header colour, gradient or cover, an emoji, spacing and a background; workspace owners set the default for their members. See [Customize your home page](https://docs.flowplan.org/en/first-steps#customize-your-home-page).
+Arrange the home page from more than 20 widgets – tasks to tick off, agenda, journal today, focus timer, habits, counters, a scratchpad, a database view, links, Flowlets and more. Drag, resize and set them up per workspace, give the page a header colour, gradient or cover, an emoji, spacing and a background; workspace owners set the default for their members. See [Customize your home page](https://docs.flowplan.org/en/first-steps#customize-your-home-page).
 
 ## Together, everywhere
 
-Live editing with cursors (Yjs/CRDT), comments and inline threads, mentions, reactions, suggested changes, an inbox, e-mail digests and Web Push. Chat channels and direct messages with calls, and **Slack-compatible incoming webhooks** for monitoring, CI and backup tools. Share a page with one person, with guests through links (optionally with **password and expiry date**), publish it on the web, or turn it into a form; **Settings → Sharing** lists everything you shared in one place. Flowplan installs as an app and works offline; desktop apps for macOS, Windows and Linux are at [flowplan.org/download](https://flowplan.org/download) – with quick capture from any app (shorthand like `morgen 15 Uhr #kunde @anna !hoch`, links, files, screen regions and voice notes, an offline queue; [docs](https://docs.flowplan.org/en/desktop-capture)). For **iPhone and iPad the app is on the [App Store](https://apps.apple.com/app/id6825801344)**, for **Android an app to [download](https://flowplan.org/download/android.apk)** without the Play Store (it updates itself) – with widgets, notification buttons, Siri and Shortcuts, sharing from other apps, the Apple Pencil and windows on the iPad ([Apps](https://docs.flowplan.org/en/mobile-apps)). Their notifications travel through the open-source [Flowplan push relay](https://github.com/yannicschuller/flowplan-push), end-to-end encrypted: they show their text, while the relay, Apple and Google only handle ciphertext.
+Live editing with cursors (Yjs/CRDT), comments and inline threads, mentions, reactions, suggested changes, an inbox, e-mail digests and Web Push. Chat channels and direct messages with calls, and **Slack-compatible incoming webhooks** for monitoring, CI and backup tools. Share a page with one person, with guests through links (optionally with **password and expiry date**), publish it or a whole space on the web, or turn it into a form; **Settings → Sharing** lists everything you shared in one place. Flowplan installs as an app and works offline; desktop apps for macOS, Windows and Linux are at [flowplan.org/download](https://flowplan.org/download) – with quick capture from any app (shorthand like `morgen 15 Uhr #kunde @anna !hoch`, links, files, screen regions and voice notes, an offline queue; [docs](https://docs.flowplan.org/en/desktop-capture)). For **iPhone and iPad the app is on the [App Store](https://apps.apple.com/app/id6825801344)**, for **Android an app to [download](https://flowplan.org/download/android.apk)** without the Play Store (it updates itself) – with widgets, notification buttons, Siri and Shortcuts, sharing from other apps, the Apple Pencil and windows on the iPad ([Apps](https://docs.flowplan.org/en/mobile-apps)). Their notifications travel through the open-source [Flowplan push relay](https://github.com/yannicschuller/flowplan-push), end-to-end encrypted: they show their text, while the relay, Apple and Google only handle ciphertext.
 
 <p align="center">
   <img src=".github/assets/readme/mobile-board.webp" alt="The board on a phone" width="32%">
@@ -493,6 +501,7 @@ Please report vulnerabilities privately – see [SECURITY.md](SECURITY.md) for h
 - Continuous backup to S3 with Litestream, scheduled backups and Markdown exports to S3 or Git
 - Optionally [PostgreSQL](https://docs.flowplan.org/en/postgresql) instead of SQLite, [switching](https://docs.flowplan.org/en/database-migration) in both directions, and [cluster mode](https://docs.flowplan.org/en/cluster) with several instances, Redis and S3 – updates without downtime
 - Full-text search including OCR for scanned PDFs and Office files
+- **Warnings before something fails**: administrators hear when memory, disk space or CPU run low, a queue is stuck or the storage or database fails ([Monitoring](https://docs.flowplan.org/en/monitoring))
 - Prometheus metrics and a health endpoint; **Settings → About Flowplan** shows the running version, commit and build date, and tells admins about a newer release
 - Move a whole instance to another server from **Settings → Instance → Storage & backup**: the new server pulls the database, files and keys directly from the old one, with a short read-only final sync
 - `FLOWPLAN_SOURCE_URL` points the source links to your modified code (AGPL §13); **Copy for bug report** there puts version, build and device (for admins also Node.js, database, storage and the install method, `FLOWPLAN_INSTALL_METHOD`) into one line
@@ -508,7 +517,8 @@ Please report vulnerabilities privately – see [SECURITY.md](SECURITY.md) for h
 - **n8n community node** (`n8n-nodes-flowplan`)
 - [MCP server](https://docs.flowplan.org/en/mcp) for Claude, ChatGPT and other assistants – with the person's own permissions only
 - Calendar subscriptions and two-way CalDAV, Git connection, web clipper ([Chrome Web Store](https://chromewebstore.google.com/detail/flowplan-web-clipper/nfbdggkpnbofffgknafclhiiopjdgkfc))
-- Import from Notion, AppFlowy, Obsidian, Markdown, HTML, CSV, Jira and Trello ([moving guide](https://docs.flowplan.org/en/migrate))
+- [Marketplace](https://marketplace.flowplan.org) for templates, themes, workflows and Flowlets – take them over or [publish your own](https://docs.flowplan.org/en/marketplace) straight from Flowplan
+- Import from Notion, Confluence, AFFiNE, AppFlowy, Obsidian, Evernote, Markdown, HTML, CSV, Jira and Trello ([moving guide](https://docs.flowplan.org/en/migrate))
 
 </details>
 

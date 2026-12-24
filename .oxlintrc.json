@@ -1092,7 +1092,7 @@
       }
     },
     {
-      "files": ["modules/editor-kit/ui/slash-menu.tsx", "modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/flow-diagram-view.ts", "modules/editor-kit/ui/metric-view.ts", "modules/editor-kit/ui/workflow-button.ts", "modules/editor-kit/ui/plugin-block.ts", "modules/flowlets/ui/flowlet-block.ts"],
+      "files": ["modules/editor-kit/ui/slash-menu.tsx", "modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/marketplace-direct.tsx", "modules/editor-kit/ui/flow-diagram-view.ts", "modules/editor-kit/ui/metric-view.ts", "modules/editor-kit/ui/workflow-button.ts", "modules/editor-kit/ui/plugin-block.ts", "modules/flowlets/ui/flowlet-block.ts"],
       "rules": {
         "shadcn/no-unknown-classes": [
           "error",
@@ -1722,6 +1722,16 @@
       }
     },
     {
+      "files": ["modules/settings/ui/admin/monitoring-warnings.tsx"],
+      "rules": {
+        "shadcn/no-unknown-classes": ["error", { "allow": ["mon-warnings", "sr-only", "mon-warnings-active", "critical", "warn", "muted", "button", "compact", "primary"] }],
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": ["error", { "allow": ["*-[*rem]", "grid-cols-[repeat(auto-fill,minmax(min(100%,11.875rem),1fr))]"] }],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": ["error", { "allow": ["layout"] }]
+      }
+    },
+    {
       "files": ["modules/settings/ui/admin/monitoring-advice.tsx"],
       "rules": {
         "shadcn/no-unknown-classes": ["error", { "allow": ["setting-group", "mon-card", "mon-card-body", "muted", "button", "compact", "primary"] }],
@@ -1877,7 +1887,7 @@
               "*-[*rem]", "*-[*rem*]", "*-[*em]", "*-[*%]", "*-[*vh]", "*:*-[*rem]", "*:*-[*rem*]", "leading-[1.*]", "*:leading-[1.*]",
               "*-[min(*", "*:*-[min(*", "*-[calc(*", "*:*-[calc(*", "flex-[1_1_*", "flex-[1_0_100%]",
               "[border:0]", "*:[border:0]", "[background:*", "*:[background:*", "[align-items:end]", "[transform:*", "[transition:*",
-              "[&_span]:truncate", "*:[&_span]:*", "[&>span]:min-w-0", "[&>span]:truncate", "*:[border-left:0]", "has-[[data-state=open]]:flex", "*:[&_.avatar.small]:*", "[&_.avatar.small]:*", "[&[hidden]]:hidden"
+              "[&_span]:truncate", "*:[&_span]:*", "[&>span]:min-w-0", "[&>span]:truncate", "*:[border-left:0]", "has-[[data-state=open]]:flex", "*:[&_.avatar.small]:*", "[&_.avatar.small]:*", "[&[hidden]]:hidden", "*:[scrollbar-width:none]"
             ]
           }
         ],

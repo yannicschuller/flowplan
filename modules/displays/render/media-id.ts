@@ -16,8 +16,9 @@ export type MediaRef = {
   host: string;
 } & (
   | // An uploaded picture, shown by the page `source`; `view`: its crop and
-    // turn (modules/shared/image-view.ts viewQuery).
-    { kind: "file"; source: string; file: string; view: string }
+    // turn (modules/shared/image-view.ts viewQuery); `content`: of a file with a new
+    // version (#1659) which one, so that its address changes with it.
+    { kind: "file"; source: string; file: string; view: string; content?: string }
   // A whiteboard, or one of its frames (a slide); `stamp` changes with what
   // it shows.
   | { kind: "board"; board: string; stamp: string; frame?: string }
@@ -31,7 +32,7 @@ const MAX_ID = 1200;
 const seal = (text: string) => createHmac("sha256", signingKey("display-media-mac")).update(text).digest().subarray(0, MAC_BYTES);
 
 function fields(ref: MediaRef): string[] {
-  if (ref.kind === "file") return ["f", ref.host, ref.source, ref.file, ref.view];
+  if (ref.kind === "file") return ["f", ref.host, ref.source, ref.file, ref.view, ...(ref.content ? [ref.content] : [])];
   if (ref.kind === "board") return ["b", ref.host, ref.board, ref.stamp, ...(ref.frame ? [ref.frame] : [])];
   return ["k", ref.host, ref.source, ref.row, ref.block, ref.stamp];
 }
@@ -53,7 +54,7 @@ export function readMediaId(id: string): MediaRef | null {
   const text = Buffer.concat([decipher.update(bytes.subarray(MAC_BYTES)), decipher.final()]).toString("utf8");
   if (!timingSafeEqual(seal(text), mac)) return null;
   const [kind, host, ...rest]: string[] = JSON.parse(text);
-  if (kind === "f") return { kind: "file", host, source: rest[0], file: rest[1], view: rest[2] };
+  if (kind === "f") return { kind: "file", host, source: rest[0], file: rest[1], view: rest[2], ...(!!rest[3] && { content: rest[3] }) };
   if (kind === "b") return { kind: "board", host, board: rest[0], stamp: rest[1], ...(!!rest[2] && { frame: rest[2] }) };
   return { kind: "block", host, source: rest[0], row: rest[1], block: rest[2], stamp: rest[3] };
 }

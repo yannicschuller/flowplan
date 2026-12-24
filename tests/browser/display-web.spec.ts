@@ -73,6 +73,14 @@ test("displays switched off on the instance", async ({ page }) => {
   await open(page);
   await page.clock.runFor(1500);
   await expect(page.getByText("Displays are switched off on this instance.")).toBeVisible();
+  // Nothing asks for a code that is not there (#1588).
+  await expect(page.getByText("Scan the QR code")).toHaveCount(0);
+  await expect(page.getByText("Connect this display")).toHaveCount(0);
+  // Switched on again: a code comes by itself.
+  server.answer = () => null;
+  await pass(page, 65_000, 5000);
+  await expect(page.getByText("K7QM 2WPD")).toBeVisible();
+  await expect(page.getByText("Scan the QR code")).toBeVisible();
 });
 
 test("switched off while paired: nothing of the old content, and back without a new code", async ({ page }) => {

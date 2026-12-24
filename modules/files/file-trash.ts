@@ -11,7 +11,8 @@
 // Removing an image from a document never deletes the file by itself.
 //
 // Rights: those who may edit the file's page, full members only
-// (mayDeleteFiles in modules/files/media-library.ts); private pages and records,
+// (mayDeleteFiles in modules/files/media-library.ts; a folder's files also guests who
+// may edit it, #1658); private pages and records,
 // journals behind a PIN and guests keep their protections.
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import { z } from "zod";
@@ -26,16 +27,17 @@ import { removeEntry } from "@/modules/platform/search-store";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole, requireMember } from "@/modules/workspaces/permissions";
 import { journalLocked, lockedPageIds } from "@/modules/page-locks/page-locks";
-import { hiddenFileIds, hiddenRowFileIds } from "./file-containers";
+import { fileContainers, hiddenFileIds, hiddenRowFileIds } from "./file-containers";
 import { mayDeleteFiles, mediaEntries } from "./media-library";
 import { usedFileIds } from "@/modules/workspaces/file-usage";
 import type { Identity, Page } from "@/modules/shared/types";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
+import { pagesChanged } from "@/modules/workspaces/workspace-live";
 
 type FileCommand = Parameters<CommandRunner>[1];
 const uuid = z.string().uuid();
 export const MAX_FILES_PER_DELETE = FILES_BULK_MAX;
-type FileRow = { id: string; page_id: string; name: string; mime: string; size: number; deleted_at: string | null };
+type FileRow = { id: string; page_id: string; name: string; mime: string; size: number; deleted_at: string | null; in_folder: number };
 const f = filesTable;
 
 // The file with its page, if this person may see it. Hidden files (other
@@ -43,7 +45,7 @@ const f = filesTable;
 // simply missing.
 async function visibleFile(user: Identity, fileId: string, trashed: boolean) {
   const [row] = await orm
-    .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, size: f.size, deleted_at: f.deleted_at })
+    .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, size: f.size, deleted_at: f.deleted_at, in_folder: f.in_folder })
     .from(f)
     .where(eq(f.id, fileId))
     .limit(1);
@@ -60,6 +62,16 @@ async function visibleFile(user: Identity, fileId: string, trashed: boolean) {
 async function requireDeletable(user: Identity, page: Page) {
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   if (!(await mayDeleteFiles(user, page))) throw new HttpError(403, "Keine Berechtigung für diese Seite.");
+}
+// The folders among the pages (#1658, modules/folders/folders.ts) changed: their time,
+// and open views look again once the command is done.
+async function foldersEdited(user: Identity, pages: Page[], after?: (() => void)[]) {
+  const folders = [...new Set(pages.filter((p) => p.kind === "folder").map((p) => p.id))];
+  if (!folders.length) return;
+  const { folderEdited } = fileContainers();
+  for (const pageId of folders) await folderEdited(user, pageId);
+  if (after) after.push(() => pagesChanged(folders));
+  else pagesChanged(folders);
 }
 const reindex = (file: Pick<FileRow, "id" | "page_id">) =>
   orm.insert(searchDirtyTable).values({ page_id: file.page_id, row_id: `f:${file.id}` }).onConflictDoNothing();
@@ -89,7 +101,7 @@ async function requireUnused(found: { file: FileRow; page: Page }[]) {
 
 // file.delete: files into the trash, all or none. With `unusedOnly` (the
 // cover dialog's "Entfernen", #396) only while nothing refers to them.
-export async function trashFiles(user: Identity, input: FileCommand) {
+export async function trashFiles(user: Identity, input: FileCommand, after?: (() => void)[]) {
   // Up to MAX_FILES_PER_DELETE files in one go (#675), with a message that says so.
   if (Array.isArray(input.fileIds) && input.fileIds.length > MAX_FILES_PER_DELETE)
     throw new HttpError(400, "Höchstens 500 Dateien auf einmal.");
@@ -101,6 +113,7 @@ export async function trashFiles(user: Identity, input: FileCommand) {
     for (const { page } of found) await requireDeletable(user, page);
     if (unusedOnly) await requireUnused(found);
     for (const { file } of found) await trash(user, file);
+    await foldersEdited(user, found.map((f) => f.page), after);
     return { ok: true, files: found.length };
   });
 }
@@ -122,11 +135,17 @@ export async function trashUnusedFiles(user: Identity, input: FileCommand) {
 }
 
 // file.restore: back from the trash, unchanged.
-export async function restoreFile(user: Identity, input: FileCommand) {
+export async function restoreFile(user: Identity, input: FileCommand, after?: (() => void)[]) {
   const { file, page } = await visibleFile(user, uuid.parse(input.fileId), true);
   await requireDeletable(user, page);
-  await orm.update(f).set({ deleted_at: null, deleted_by: null }).where(eq(f.id, file.id));
-  await reindex(file);
+  await transaction(async () => {
+    const restored = { deleted_at: null, deleted_by: null };
+    // Its name may be taken in the folder meanwhile (#1658).
+    const name = file.in_folder ? await fileContainers().nameInFolder(page.id, file.name || "Datei", file.id) : null;
+    await orm.update(f).set(name === null ? restored : { ...restored, name }).where(eq(f.id, file.id));
+    await reindex(file);
+    await foldersEdited(user, [page], after);
+  }, user);
   await audit(user.id, "file.restored", file.id, file.name);
   return { ok: true };
 }
