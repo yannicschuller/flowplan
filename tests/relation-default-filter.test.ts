@@ -195,8 +195,8 @@ test("a duplicate filters by its own records", async () => {
 });
 
 // A database that relates to itself: "Follows" offers talks of one series.
-async function sessions() {
-  const pid = await database("Sessions", [title, { id: "kind", name: "Kind", type: "select", options: ["Workshop", "Talk"] }]);
+async function sessions(name = "Sessions") {
+  const pid = await database(name, [title, { id: "kind", name: "Kind", type: "select", options: ["Workshop", "Talk"] }]);
   const first = ((await command(owner, { action: "row.create", pageId: pid, cells: { title: "Opening" } })) as { id: string }).id;
   await save(owner, pid, (fields) => [...fields, { id: "follows", name: "Follows", type: "relation", relationPage: pid, pickerFilter: filter(kind) }]);
   await save(owner, pid, relationWith(filter(kind, { field: "follows", op: "eq", value: first })));
@@ -215,7 +215,7 @@ test("a relation to the database itself follows the schema being saved", async (
 });
 
 test("templates and imports keep the filter with their own records", async () => {
-  const { pid, first } = await sessions();
+  const { pid, first } = await sessions("Copied sessions");
   const check = async (copy: string) => {
     const record = await recordOf(copy);
     assert.notEqual(record, first);
@@ -227,7 +227,7 @@ test("templates and imports keep the filter with their own records", async () =>
   // The ZIP archive, with the template in it, and the plain JSON export.
   const target = await createWorkspace(owner.id, "Restored");
   await importArchive(owner, target, await exportArchive(owner, wid));
-  const imported = async (workspace: string) => (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Sessions' AND id IN (SELECT page_id FROM rows) ORDER BY id DESC", workspace))!.id;
+  const imported = async (workspace: string) => (await one<{ id: string }>("SELECT id FROM pages WHERE workspace_id=? AND title='Copied sessions' AND id IN (SELECT page_id FROM rows)", workspace))!.id;
   await check(await imported(target));
   const again = (await one<{ id: string }>("SELECT id FROM templates WHERE workspace_id=?", target))!.id;
   const place = (await bootstrap(owner, target)).spaces[0].id;
