@@ -4357,6 +4357,29 @@ export default function WorkspaceApp({
     setNewTitle("");
     setCreate(true);
   }
+  // "Seite „…“ erstellen" in the quick search, where nothing was found: the
+  // page at once, in the space of the open page when the reader may write
+  // there, else where "Neue Seite" puts it – never one they cannot write in.
+  const namedPageSpaces = boot.spaces.filter((s) => !s.deleted_at && writesIn(s.id));
+  const namedPageSpace =
+    (screen === "page" && data && ["editor", "owner"].includes(data.role) ? namedPageSpaces.find((s) => s.id === data.page.space_id) : undefined) ??
+    namedPageSpaces.find((s) => s.visibility === "team") ??
+    namedPageSpaces[0];
+  const createNamedPage = async (title: string) => {
+    if (!namedPageSpace) return;
+    // Offline and in an encrypted space the dialog knows the way.
+    if (deviceOffline() || isSecretSpace(namedPageSpace.id)) {
+      addPage("document", null, namedPageSpace.id);
+      setNewTitle(title);
+      return;
+    }
+    const typing = typeAhead();
+    const result = await act({ action: "page.create", workspaceId: boot.workspace.id, spaceId: namedPageSpace.id, title, kind: "document" }, () => void createNamedPage(title));
+    if (!result?.id) return void typing.cancel();
+    const id = String(result.id);
+    void openPage(id);
+    typing.into("text", newPageShown(id));
+  };
   // Files uploaded straight into a space (#569, components/file-page-uploads.tsx):
   // each file a page of its own, at the top level of the space or below a
   // page – dropped on the tree, "Datei hochladen …" ("Neue Seite", a
@@ -9868,6 +9891,7 @@ export default function WorkspaceApp({
         onCommand={runPaletteCommand}
         onOpen={openPaletteHit}
         onAsk={openAsk}
+        newPage={namedPageSpace ? { place: namedPageSpace.name, create: (title) => void createNamedPage(title) } : null}
         onSaveCollection={(query, name) => {
           newCollection(query);
           setCollectionDraft((d) => d && { ...d, name });

@@ -130,13 +130,14 @@ test("skipped: the calm start stays, the search switches a hidden feature on, no
       await expect(page.getByRole("region", { name: "Erste Schritte" })).toBeVisible();
       await expect(page.getByRole("complementary", { name: "App installieren" })).toHaveCount(0);
       await expect(page.getByRole("region", { name: "Sammlungen" })).toHaveCount(0);
-      await page.keyboard.press("ControlOrMeta+k");
-      const search = page.getByRole("dialog", { name: "Schnellsuche", exact: true });
-      await search.getByLabel("Suchen oder Befehl").fill("karteikarten");
-      await search.getByText("„Lernkarten“ einschalten").click();
-      await expect(page.getByText("„Lernkarten“ ist eingeschaltet.")).toBeVisible();
-      await expect.poll(() => hiddenOf(page)).toEqual(without("flashcards"));
     }
+    // On phones as well.
+    await page.keyboard.press("ControlOrMeta+k");
+    const search = page.getByRole("dialog", { name: "Schnellsuche", exact: true });
+    await search.getByLabel("Suchen oder Befehl").fill("karteikarten");
+    await search.getByText("„Lernkarten“ einschalten").click();
+    await expect(page.getByText("„Lernkarten“ ist eingeschaltet.")).toBeVisible();
+    await expect.poll(() => hiddenOf(page)).toEqual(without("flashcards"));
     expect(errors).toEqual([]);
   } finally {
     await context.close();

@@ -26,6 +26,10 @@ It searches:
 
 Hits can be filtered by type and space. [Journal days](/journal#days-in-lists-search-graph-and-export) come after all other hits; **Without journal days** leaves them out completely and stays on for the next search. File text is indexed in the background and can be found after a few seconds. The search only shows what you may read. <kbd>Enter</kbd> opens the first hit.
 
+**Nothing found?** If only a filter hides the hits, the quick search says how many there are without it; a click on that drops type, space and **Without journal days**. **Create page “…”** makes a page with the name you searched for and opens it: in the space of the open page, otherwise in the first team space you may write in. {since=0.17.0}
+
+**On a phone** the search fills the screen, with the pages you opened last before you type. Space, order, tag, **Without journal days**, **Ask AI** and **Save as collection** are behind the **Search options** icon next to the search field. {since=0.17.0}
+
 Aliases of pages and records weigh as much as the title. When the search only matches an alias, the hit shows the real title with the alias in grey, e.g. "Chauffage · PAC". The same applies in the @ mention dialog.
 
 ### Order, path and recently viewed

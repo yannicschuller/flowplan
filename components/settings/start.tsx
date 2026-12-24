@@ -162,7 +162,7 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
       {results ? (
         <section className="settings-results" aria-label={t("Suchergebnisse", "Search results")}>
           <p className="settings-results-count" role="status">
-            {results.length ? t(`${results.length} Treffer`, `${results.length} results`) : t("Nichts gefunden. Versuche ein anderes Wort.", "Nothing found. Try another word.")}
+            {results.length === 1 ? t("1 Treffer", "1 result") : results.length ? t(`${results.length} Treffer`, `${results.length} results`) : t("Nichts gefunden. Versuche ein anderes Wort.", "Nothing found. Try another word.")}
           </p>
           <ul className="settings-tiles list">
             {results.map((r, i) => (
