@@ -10630,7 +10630,7 @@ const secretScenes: Scene[] = [
       const target = `Shared papers (${ctx.variant.id})`;
       await ctx.fixture({ kind: "folder", title: target });
       await openSecretFolder(page, ctx, "list");
-      await button(page, "Actions for Tax return 2025.pdf").click();
+      await button(page, "Actions for Living will and power of attorney, signed copy of March.pdf").click();
       await page.getByRole("menuitem", { name: "Copy to folder …" }).click();
       await waitDialog(page, "Copy to a folder");
       await page.getByLabel("Search folder").fill(target);
