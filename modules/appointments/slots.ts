@@ -40,8 +40,8 @@ export function offeredStarts(c: TypeConfig, from: number, to: number, now: numb
   const until = dayOf(to, zone);
   for (; Temporal.PlainDate.compare(day, until) <= 0 && Temporal.PlainDate.compare(day, last) <= 0; day = day.add({ days: 1 }))
     for (const [open, close] of rangesOf(c, day)) {
-      const end = close === "24:00" ? dayStart(day.add({ days: 1 }), zone) : localToMs(`${day}T${close}`, zone);
-      for (let start = localToMs(`${day}T${open}`, zone); start + length <= end; start += step) if (start >= earliest && start < to) out.push(start);
+      const end = close === "24:00" ? dayStart(day.add({ days: 1 }), zone) : localToMs(`${day.toString()}T${close}`, zone);
+      for (let start = localToMs(`${day.toString()}T${open}`, zone); start + length <= end; start += step) if (start >= earliest && start < to) out.push(start);
     }
   return out;
 }

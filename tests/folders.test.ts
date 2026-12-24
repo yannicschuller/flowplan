@@ -141,7 +141,7 @@ test("the listing sorts, filters and pages on the server; pages below come once,
 test("the order by name, date and size uses its index", { skip: sqliteOnly }, async () => {
   for (const [order, index] of [["lower(f.name),f.id", "files_folder_name"], ["f.created_at,f.id", "files_folder_date"], ["f.size,f.id", "files_folder_size"], ["f.mime,lower(f.name),f.id", "files_folder_kind"]]) {
     const plan = await all<{ detail: string }>(`EXPLAIN QUERY PLAN SELECT f.id FROM files f WHERE f.page_id=? AND f.in_folder=1 AND f.deleted_at IS NULL ORDER BY ${order} LIMIT 100`, "x");
-    assert.ok(plan.some((p) => p.detail.includes(index)), `${order}: ${plan.map((p) => p.detail)}`);
+    assert.ok(plan.some((p) => p.detail.includes(index)), `${order}: ${plan.map((p) => p.detail).join()}`);
     assert.ok(!plan.some((p) => p.detail.includes("TEMP B-TREE")), order);
   }
 });

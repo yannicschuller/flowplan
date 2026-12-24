@@ -16,7 +16,7 @@
 //   - Encrypted databases and those behind a PIN are never a target: the
 //     server cannot, or must not, write there without a person.
 import { z } from "zod";
-import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
+import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { all, lockFor, one, run, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { writable } from "@/modules/capture/capture";
@@ -36,8 +36,8 @@ import { answersOf, bookingById, hostsOf, type Booking } from "./store";
 const TRIES = 5;
 const storedEntry = z.object({ pageId: z.string(), confirmed: z.boolean(), tries: z.number() });
 type Entry = z.infer<typeof storedEntry>;
-// The commands' work for after the commit.
-type After = NonNullable<Parameters<CommandRunner>[4]>;
+// The commands' work for after the commit; some of it is awaited (webhooks).
+type After = (() => void | Promise<void>)[];
 type Target = { page: Page; fields: Field[]; address: Field; unwritable: Set<string> };
 
 // A database `user` may enter visitors in: they may add records, the

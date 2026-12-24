@@ -10,7 +10,7 @@ import { ZipFile } from "yazl";
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const command = async (page: Page, data: Record<string, unknown>) => {
   const response = await page.request.post("/api/command", { headers: { origin }, data });
-  expect(response.ok(), `${data.action}: ${await response.text()}`).toBe(true);
+  expect(response.ok(), `${String(data.action)}: ${await response.text()}`).toBe(true);
   return await response.json();
 };
 function account() {

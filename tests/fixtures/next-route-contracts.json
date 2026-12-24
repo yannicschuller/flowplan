@@ -135,13 +135,13 @@
     "robots": "noindex"
   },
   "/forms/invalid": {
-    "status": 200,
+    "status": 404,
     "type": "text/html",
     "location": null,
-    "title": "K-Note",
+    "title": "Page not found · K-Note",
     "canonical": null,
     "lang": "en",
-    "robots": "noindex,nofollow"
+    "robots": "noindex"
   },
   "/share/invalid": {
     "status": 404,
