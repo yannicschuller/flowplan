@@ -62,6 +62,15 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   // For all spaces, each with its space's name as a hint (#136).
   await expect(list.locator(".tag-suggest-hint").first()).toHaveText(`, ${home.name}`);
   if (shots) await page.screenshot({ path: `${shots}/filter-${info.project.name}-${scheme}.png` });
+  // Next to its field, also in a phone's sheet once that has slid in and
+  // made room for "Tastatur ausblenden".
+  await expect
+    .poll(async () => {
+      const field = (await filter.boundingBox())!,
+        box = (await list.boundingBox())!;
+      return Math.round(Math.min(Math.abs(box.y - field.y - field.height), Math.abs(field.y - box.y - box.height)));
+    })
+    .toBeLessThan(12);
   await filter.press("ArrowDown");
   await filter.press("ArrowDown");
   await expect(list.getByRole("option", { name: `#Alt ${s}prozess` })).toHaveAttribute("aria-selected", "true");
