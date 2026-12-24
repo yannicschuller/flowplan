@@ -38,17 +38,17 @@ The `…` menu at the top right of every page starts like the page tree's own me
 
 | Action | Effect |
 | --- | --- |
-| Change icon, change cover | The tabs **Emoji**, **Icons** (the icon library in ten colours) and **Image**, or **Remove icon** {since=0.12.4}; upload, choose or **Draw** a cover (**Edit drawing** reopens it {since=0.11.3}), position, [crop or rotate it](/media-and-files#images-files-and-embeds) {since=0.13.0}. |
-| Full width | The content uses the whole window width – for everyone who opens the page. If you turned on [Show pages at full width](/offline-and-apps#light-and-dark) under **Settings → Appearance & language → Editor**, you see every page this way; the entry then says "Your setting". {since=0.9.6} |
+| Change icon, change cover | **Emoji**, **Icons** (in ten colours), **Image** or **Remove icon** {since=0.12.4}; upload, choose or **Draw** a cover (**Edit drawing** reopens it {since=0.11.3}), position, [crop or rotate it](/media-and-files#images-files-and-embeds) {since=0.13.0}. |
+| Full width | The content uses the whole window width – for everyone. With [Show pages at full width](/offline-and-apps#light-and-dark) under **Settings → Appearance & language → Editor** you see every page this way; it then says "Your setting". {since=0.9.6} |
 | Change font | Default, serif or mono for this page. |
-| Lock page | Protects against accidental changes until someone unlocks it ([details](/workspaces-and-permissions#locking-and-protecting-pages)). |
-| Duplicate | A copy including sub-pages, databases and files; internal links point to the copies. |
+| Lock page | No accidental changes until someone unlocks it ([details](/workspaces-and-permissions#locking-and-protecting-pages)). |
+| Duplicate | A copy with sub-pages, databases and files; internal links point to the copies. |
 | Move | Below another page, into another space or workspace. |
 | Save as template | See [Templates](/templates). |
 | Export, print / PDF | See [Import, export and versions](/import-export-versions). |
-| Present | Show a document as full-screen slides, see [Present](/reading-and-presenting#present). |
-| Open a page beside it … | Open a second page on the right in the [split view](/tabs-and-split-view#split-view). |
-| Owner and review … | Who looks after the page and when it should be checked again, see [Owner and review date](/page-tags#owner-and-review-date). |
+| Present | Full-screen slides, see [Present](/reading-and-presenting#present). |
+| Open a page beside it … | A second page in the [split view](/tabs-and-split-view#split-view). |
+| Owner and review … | Who looks after the page and when to check it, see [Owner and review date](/page-tags#owner-and-review-date). |
 | Version history | Compare and restore earlier states. |
 | Archive | See [Archive](/archive-and-upkeep#archiving-pages). |
 | Move to trash | Removes the page with its sub-pages; restorable. |
