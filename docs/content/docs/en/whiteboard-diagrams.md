@@ -14,7 +14,7 @@ Select a sticky note, shape or text and press <kbd>Tab</kbd>: a connected branch
 
 **Mind map** under **+** starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, **Shortcuts** at the bottom right every key.
 
-#### Drag topics to another place {since=0.17.0}
+#### Drag branches to another place {since=0.17.0}
 
 Drag a topic with the mouse or a pen: its subtopics come along. Onto another topic, it becomes a subtopic there; between two topics, it changes the order; on the other side of the central topic, the side. The map makes room while you drag and shows the result before you let go. <kbd>Esc</kbd> cancels. The central topic moves the whole map.
 
