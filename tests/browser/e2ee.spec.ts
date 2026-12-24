@@ -222,3 +222,130 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
   await bob.context.close();
   expect(errors).toEqual([]);
 });
+
+// Folders in encrypted spaces (#1662): files are encrypted in the browser,
+// named, opened, moved and versioned there; the server holds no name and no
+// content, and a copy into a normal space says what it means first.
+test("a folder of an encrypted space holds files the server cannot read", async ({ browser }, info) => {
+  test.skip(info.project.name !== "desktop", "One run covers it.");
+  test.setTimeout(120000);
+  const dir = dataDir();
+  await (await browser.newContext()).request.get(`${origin}/api/bootstrap`);
+  const db = new DatabaseSync(join(dir, "flowplan.sqlite"));
+  db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;");
+  const workspace = randomUUID(),
+    open = randomUUID();
+  db.prepare("INSERT INTO workspaces(id,name) VALUES(?,?)").run(workspace, "Ordner");
+  const { id: userId, page } = await person(browser, db, "Carla Tresor", workspace, "owner");
+  db.prepare("UPDATE workspaces SET created_by=? WHERE id=?").run(userId, workspace);
+  db.prepare("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id) VALUES(?,?,?,?,?)").run(open, workspace, "Allgemein", "team", userId);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  await page.goto(`${origin}/`);
+  await page.locator(".add-space").click();
+  const create = page.getByRole("dialog", { name: "Bereich hinzufügen" });
+  await create.getByLabel("Name").fill("Safe");
+  await create.getByRole("checkbox", { name: "Verschlüsselter Bereich" }).check();
+  await create.getByRole("button", { name: "Bereich erstellen" }).click();
+  await setUpKeys(page, "carla ihr langer satz");
+  await create.getByRole("button", { name: "Bereich erstellen" }).click();
+  await expect(create).toBeHidden();
+  const { id: safe } = db.prepare("SELECT id FROM spaces WHERE workspace_id=? AND name='Safe'").get(workspace) as { id: string };
+  const folder = async (spaceId: string, title: string, parentId: string | null = null) => {
+    const made = await page.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "page.create", workspaceId: workspace, spaceId, parentId, kind: "folder", title } });
+    expect(made.ok(), await made.text()).toBe(true);
+    return (await made.json()).id as string;
+  };
+  const papers = await folder(safe, "Papiere"),
+    inner = await folder(safe, "Verträge", papers),
+    shared = await folder(open, "Für alle");
+
+  await page.goto(`${origin}/#page=${papers}`);
+  await expect(page.getByText("Dateien, Namen und Vorschaubilder sind Ende-zu-Ende-verschlüsselt.")).toBeVisible({ timeout: 20000 });
+  const name = `Konto-${MARKER}.txt`;
+  await page.getByTestId("folder-upload-input").setInputFiles([
+    { name, mimeType: "text/plain", buffer: Buffer.from(`Inhalt ${MARKER}`) },
+    { name: "Scan.png", mimeType: "image/png", buffer: readFileSync(join(process.cwd(), "tests/fixtures/scan.png")) },
+  ]);
+  const list = page.getByRole("list", { name: "Unterordner, Seiten und Dateien" });
+  const entry = (text: string) => list.getByRole("listitem").filter({ hasText: text });
+  await expect(entry(name)).toBeVisible({ timeout: 20000 });
+  await expect(entry("Scan.png")).toBeVisible({ timeout: 20000 });
+  const stored = db.prepare("SELECT name,mime,cipher FROM files WHERE page_id=?").all(papers) as { name: string; mime: string; cipher: string }[];
+  expect(stored).toHaveLength(2);
+  for (const row of stored) expect(row).toMatchObject({ name: "encrypted.bin", mime: "application/octet-stream" });
+  await page.screenshot({ path: "test-results/e2ee-folder-list.png" });
+
+  // Opened: decrypted here.
+  await entry(name).getByRole("button", { name, exact: true }).click();
+  await expect(page.getByRole("dialog", { name })).toContainText(`Inhalt ${MARKER}`);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Kacheln" }).click();
+  await expect(entry("Scan.png").locator(".folder-picture img")).toHaveAttribute("src", /^blob:/, { timeout: 15000 });
+  await page.getByRole("button", { name: "Liste", exact: true }).click();
+
+  // Renamed, a new version, and the earlier one restored.
+  const actions = async (file: string, item: string) => {
+    await entry(file).getByRole("button", { name: `Aktionen für ${file}` }).click();
+    await page.getByRole("menuitem", { name: item }).click();
+  };
+  await actions(name, "Umbenennen");
+  const rename = page.getByRole("dialog", { name: "Wie soll die Datei heißen?" });
+  await rename.getByRole("textbox").fill(`Bank-${MARKER}`);
+  await rename.getByRole("button", { name: "Umbenennen" }).click();
+  const renamed = `Bank-${MARKER}.txt`;
+  await expect(entry(renamed)).toBeVisible();
+  await page.getByTestId("encrypted-version-input").evaluate((input) => input.addEventListener("click", (e) => e.preventDefault()));
+  await actions(renamed, "Neue Version hochladen …");
+  await page.getByTestId("encrypted-version-input").setInputFiles({ name: "neu.txt", mimeType: "text/plain", buffer: Buffer.from("Zweiter Stand") });
+  await expect.poll(() => (db.prepare("SELECT max(version) v FROM files WHERE page_id=?").get(papers) as { v: number }).v, { timeout: 15000 }).toBe(2);
+  await actions(renamed, "Versionen …");
+  const versions = page.getByRole("dialog", { name: "Versionen" });
+  await expect(versions.getByRole("listitem")).toHaveCount(2);
+  await versions.getByRole("button", { name: "Version 1 wiederherstellen" }).click();
+  await expect(versions.getByRole("listitem")).toHaveCount(3, { timeout: 15000 });
+  await page.keyboard.press("Escape");
+  await expect(versions).toBeHidden();
+  await entry(renamed).getByRole("button", { name: renamed, exact: true }).click();
+  await expect(page.getByRole("dialog", { name: renamed })).toContainText(`Inhalt ${MARKER}`);
+  await page.keyboard.press("Escape");
+
+  // Within the space nothing is asked; out of it the dialog says it.
+  const choose = async (title: string) => {
+    await page.getByLabel("Ordner suchen").fill(title);
+    await page.getByRole("option").filter({ hasText: title }).first().click();
+  };
+  await actions("Scan.png", "Verschieben …");
+  await choose("Verträge");
+  await page.getByRole("dialog").getByRole("button", { name: "Verschieben", exact: true }).click();
+  await expect(entry("Scan.png")).toBeHidden();
+  expect(db.prepare("SELECT count(*) n FROM files WHERE page_id=?").get(inner)).toEqual({ n: 1 });
+  expect(readFilesWith(dir, MARKER)).toEqual([]);
+  await actions(renamed, "In Ordner kopieren …");
+  await choose("Für alle");
+  await expect(page.getByRole("dialog")).toContainText("danach lesbar gespeichert");
+  await page.screenshot({ path: "test-results/e2ee-folder-copy.png" });
+  await page.getByRole("dialog").getByRole("button", { name: "Kopieren", exact: true }).click();
+  await expect.poll(() => db.prepare("SELECT name FROM files WHERE page_id=?").get(shared), { timeout: 15000 }).toEqual({ name: renamed });
+
+  // Into the trash, named there while unlocked, and back.
+  await actions(renamed, "In den Papierkorb");
+  await expect(entry(renamed)).toBeHidden();
+  await page.goto(`${origin}/#trash`);
+  await expect(page.getByRole("region", { name: "Gelöschte Dateien" })).toContainText(renamed);
+  await page.getByRole("region", { name: "Gelöschte Dateien" }).getByRole("button", { name: "Wiederherstellen" }).click();
+  await page.goto(`${origin}/#page=${papers}`);
+  await expect(entry(renamed)).toBeVisible({ timeout: 15000 });
+
+  // The server's own ways refuse the folder.
+  expect((await page.request.get(`${origin}/api/pages/${papers}/zip`)).status()).toBe(409);
+  const plain = await page.request.post(`${origin}/api/upload`, { headers: { origin }, multipart: { pageId: papers, file: { name: "klartext.txt", mimeType: "text/plain", buffer: Buffer.from("x") } } });
+  expect(plain.status()).toBe(409);
+  expect(errors).toEqual([]);
+  db.close();
+});
+// The database files that hold a text in the clear.
+function readFilesWith(dir: string, text: string) {
+  return readdirSync(dir).filter((n) => n.startsWith("flowplan.sqlite") && readFileSync(join(dir, n)).includes(text));
+}

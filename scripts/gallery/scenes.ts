@@ -10527,6 +10527,119 @@ const themeScenes: Scene[] = [
   },
 ];
 
+// An encrypted space with a folder (#1662), made once with keys of the
+// seeded account. Last of all (instanceSettings), so that no other
+// screenshot shows the space or an account with keys.
+const SECRET_PASSPHRASE = "gallery secret passphrase";
+let secretFolder: Promise<{ id: string; contracts: string }> | null = null;
+function secretFolderFixture(ctx: SceneContext) {
+  return (secretFolder ??= (async () => {
+    const e2ee = await import("../../lib/e2ee");
+    const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
+    const { samplePdf } = await import("../../tests/helpers/pdf");
+    const { user } = (await (await ctx.api.get("/api/bootstrap")).json()) as { user: { id: string } };
+    const made = await e2ee.createIdentity(SECRET_PASSPHRASE);
+    await ctx.command({ action: "e2ee.identity.setup", ...made.identity });
+    const spaceId = crypto.randomUUID();
+    const key = await e2ee.newSpaceKey(1);
+    await ctx.command({
+      action: "space.create",
+      workspaceId: ctx.ids.workspaceId,
+      id: spaceId,
+      name: "Vault",
+      private: true,
+      encrypted: { key: await e2ee.sealKey(key.raw, made.identity.publicKey, e2ee.spaceKeyContext(spaceId, 1, user.id)), encryptTitles: false },
+    });
+    const folder = async (title: string, parentId: string | null) => (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, parentId, kind: "folder", title })).id as string;
+    const id = await folder("Family documents", null);
+    const contracts = await folder("Contracts", id);
+    const files: [string, string, Uint8Array][] = [
+      ["Passport Anna.png", "image/png", diagramPng(480, 360, DIAGRAM_REGIONS)],
+      ["Tax return 2025.pdf", "application/pdf", samplePdf(["Tax return"])],
+      ["Account numbers.txt", "text/plain", Buffer.from("Savings: DE00 0000 0000\n")],
+      ["Living will and power of attorney, signed copy of March.pdf", "application/pdf", samplePdf(["Living will"])],
+    ];
+    for (const [name, mimeType, bytes] of files) {
+      const fileId = crypto.randomUUID();
+      const response = await ctx.api.post("/api/upload", {
+        headers: { origin: ctx.origin },
+        multipart: {
+          pageId: id,
+          purpose: "e2ee",
+          fileId,
+          cipher: await e2ee.encryptFileMeta(key, spaceId, fileId, { name, mime: mimeType, size: bytes.length }),
+          file: { name: "encrypted.bin", mimeType: "application/octet-stream", buffer: Buffer.from(await e2ee.encryptFolderFile(key, spaceId, fileId, new Uint8Array(bytes))) },
+        },
+      });
+      if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+    }
+    return { id, contracts };
+  })());
+}
+async function openSecretFolder(page: Page, ctx: SceneContext, view: "list" | "tiles") {
+  const { id } = await secretFolderFixture(ctx);
+  await folderLook(page, view);
+  await ctx.open(`#page=${id}`);
+  await page.locator(".e2ee-gate").getByRole("button", { name: "Unlock" }).click();
+  const dialog = page.getByRole("dialog", { name: "Unlock encrypted spaces" });
+  await dialog.getByLabel("Passphrase").fill(SECRET_PASSPHRASE);
+  await dialog.getByRole("button", { name: "Unlock", exact: true }).click();
+  await page.getByText("Passport Anna.png").waitFor({ timeout: 20_000 });
+  await folderDates(page);
+}
+const secretCovers = ["components/encrypted-folder.tsx", "components/encrypted-files.ts", "app/folder.css"];
+const secretScenes: Scene[] = [
+  {
+    id: "encrypted-folder",
+    group: "Pages",
+    title: "Folder in an encrypted space",
+    covers: [...secretCovers, "components/e2ee.tsx"],
+    instanceSettings: {},
+    steps: (page, ctx) => openSecretFolder(page, ctx, "list"),
+  },
+  {
+    id: "encrypted-folder-tiles",
+    group: "Pages",
+    title: "Folder in an encrypted space as tiles",
+    covers: secretCovers,
+    instanceSettings: {},
+    steps: (page, ctx) => openSecretFolder(page, ctx, "tiles"),
+  },
+  {
+    id: "encrypted-folder-versions",
+    group: "Dialogs",
+    title: "Versions of a file in an encrypted folder",
+    covers: ["components/encrypted-folder-dialogs.tsx", "app/file-versions.css"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      await openSecretFolder(page, ctx, "list");
+      await button(page, "Actions for Tax return 2025.pdf").click();
+      await page.getByRole("menuitem", { name: "Versions …" }).click();
+      await waitDialog(page, "Versions");
+      await page.locator(".file-version").first().waitFor();
+    },
+  },
+  {
+    // Out of the encrypted space: what that means is said first.
+    id: "encrypted-folder-move",
+    group: "Dialogs",
+    title: "Copy a file out of an encrypted folder",
+    covers: ["components/folder-target-dialog.tsx"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      const target = `Shared papers (${ctx.variant.id})`;
+      await ctx.fixture({ kind: "folder", title: target });
+      await openSecretFolder(page, ctx, "list");
+      await button(page, "Actions for Tax return 2025.pdf").click();
+      await page.getByRole("menuitem", { name: "Copy to folder …" }).click();
+      await waitDialog(page, "Copy to a folder");
+      await page.getByLabel("Search folder").fill(target);
+      await page.getByRole("option").filter({ hasText: target }).first().click();
+      await page.getByText("stored readable").waitFor();
+    },
+  },
+];
+
 export const SCENES: Scene[] = [
   ...pages,
   ...folderScenes,
@@ -10553,4 +10666,5 @@ export const SCENES: Scene[] = [
   ...displayScenes,
   ...presentScenes,
   ...themeScenes,
+  ...secretScenes,
 ];

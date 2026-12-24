@@ -1301,6 +1301,20 @@ export const commandActions: ActionDoc[] = [
     result: z.object({ seq: z.number().int() }),
   },
   {
+    action: "e2ee.file.meta",
+    summary: "Rename a file of a folder in an encrypted space",
+    description: "Name, type and size of the file, encrypted anew by the client (lib/e2ee.ts, `encryptFileMeta`); the server cannot read them. Needs edit rights on the folder and the space's current key.",
+    input: z.object({ action: z.literal("e2ee.file.meta"), pageId: uuid.describe("The folder"), fileId: uuid, cipher: z.string().max(4000) }),
+    result: okResult,
+  },
+  {
+    action: "e2ee.file.move",
+    summary: "Move files between folders of one encrypted space",
+    description: "All or none. Needs edit rights on both folders. Into or out of an encrypted space files go only through a client that decrypts and encrypts them.",
+    input: z.object({ action: z.literal("e2ee.file.move"), fileIds: z.array(uuid).min(1).max(500), pageId: uuid.describe("The target folder") }),
+    result: okResult,
+  },
+  {
     action: "page.owner",
     summary: "Set or remove the owner of a page",
     description: "Needs editor rights. The owner must be a member (not a guest) of the workspace who can read the page; they get the review reminders.",
@@ -4380,6 +4394,8 @@ const operations: { path: string; method: "get" | "post" | "put" | "delete"; op:
   { path: "/api/e2ee/identity", method: "get", op: { id: "e2eeIdentity", tag: "Encryption", summary: "My key pair as stored on the server", description: "The public key and the private key wrapped with the passphrase and with the recovery key (opaque to the server); null before setup.", ok: { schema: { type: "object", additionalProperties: true }, description: "Identity" }, errors: [401] } },
   { path: "/api/e2ee/spaces/{spaceId}", method: "get", op: { id: "e2eeSpaceKeys", tag: "Encryption", summary: "Sealed keys and key holders of an encrypted space", params: [p("spaceId", "Space ID")], ok: { schema: { type: "object", additionalProperties: true }, description: "Key version, my sealed keys, members holding the key" }, errors: [401, 403, 404] } },
   { path: "/api/e2ee/spaces/{spaceId}/archive", method: "get", op: { id: "e2eeArchive", tag: "Encryption", summary: "Encrypted archive of a space", description: "Every document as encrypted snapshot and updates, encrypted titles, my sealed space keys and my wrapped private key. Decryptable with the passphrase or the recovery key only.", params: [p("spaceId", "Space ID")], ok: { schema: { type: "object", additionalProperties: true }, description: "The archive (Content-Disposition: attachment)" }, errors: [401, 403, 404] } },
+  { path: "/api/e2ee/pages/{pageId}/folder", method: "get", op: { id: "e2eeFolder", tag: "Encryption", summary: "Files of a folder in an encrypted space", description: "The newest 5,000 files with their encrypted name, type and size (`cipher`); the client decrypts, sorts and filters. Upload with POST /api/upload, `purpose=e2ee`, `fileId` and `cipher`.", params: [p("pageId", "Page ID of the folder")], ok: { schema: { type: "object", additionalProperties: true }, description: "Files, their number and whether you may change them" }, errors: [400, 401, 403, 404, 409] } },
+  { path: "/api/e2ee/pages/{pageId}/thumbs", method: "get", op: { id: "e2eeThumbs", tag: "Encryption", summary: "Encrypted small pictures of a folder's files", params: [p("pageId", "Page ID of the folder"), q("ids", "File IDs, separated by commas, at most 60")], ok: { schema: { type: "object", additionalProperties: true }, description: "Ciphertexts by file" }, errors: [400, 401, 403, 404] } },
   { path: "/api/e2ee/pages/{pageId}/log", method: "get", op: { id: "e2eeLog", tag: "Encryption", summary: "Encrypted updates of a document", description: "The encrypted snapshot (when `after` is before it) and every encrypted update after `after`.", params: [p("pageId", "Page ID"), q("after", "Last sequence number already known", { type: "integer", minimum: 0 })], ok: { schema: { type: "object", additionalProperties: true }, description: "Snapshot and updates" }, errors: [400, 401, 403, 404] } },
   // Files
   { path: "/api/files/{fileId}", method: "get", op: { id: "getFile", tag: "Files", summary: "Download a file", description: "Needs read access to the page the file belongs to. Supports `Range` requests. The address always gives the current version; it is answered with a tag (`ETag`), so a copy is asked for again after a change.", params: [p("fileId", "File ID"), q("fileVersion", "An earlier version of the file (`id` of GET /api/files/{fileId}/versions) instead of the current one; only for those who may see the versions", { type: "string", format: "uuid" })], ok: { content: "application/octet-stream", description: "The file with its own content type" }, errors: [401, 403, 404] } },
