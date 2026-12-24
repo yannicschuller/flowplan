@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Export eines Bereichs (Markdown-ZIP, PDF, E-Book) enthält jetzt alle Unterbereiche, die du lesen darfst; der Git-Export hat dafür den Schalter „Unterbereiche einschließen“, bei schon eingerichteten Exporten bleibt er aus, bis du ihn einschaltest",
+  "en": "Exporting a space (Markdown ZIP, PDF, e-book) now includes all sub-spaces you may read; the Git export has the switch “Include sub-spaces”, which stays off for exports already set up until you turn it on",
+  "fr": "L’export d’un espace (ZIP Markdown, PDF, e-book) inclut désormais tous les sous-espaces que vous pouvez lire ; l’export Git a l’option « Inclure les sous-espaces », qui reste désactivée pour les exports déjà configurés jusqu’à ce que vous l’activiez",
+  "zh": "导出空间（Markdown ZIP、PDF、电子书）现在包括你可以阅读的所有子空间；Git 导出新增“包括子空间”开关，已设置的导出默认保持关闭，直到你将其打开",
+  "issues": [
+    1708
+  ]
+}
