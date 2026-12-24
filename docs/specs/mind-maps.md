@@ -1,6 +1,6 @@
 # Mind maps on the whiteboard: specification
 
-Status: **agreed; phase 1 built**.
+Status: **agreed; phase 1 and dragging (phase 2) built**.
 Reference code: version 0.15.0. Line numbers are approximate.
 
 ## 1. Goal
@@ -115,8 +115,11 @@ composed (IME, accents) Enter and Tab belong to the keyboard, not the map.
 - With a topic selected there is a "+" outwards (subtopic) and one below
   (sibling).
 - Dragging a topic onto another changes its parent; between two topics, its
-  order. The drop place is shown. A topic cannot be dropped into its own
-  branch. (Phase 2.)
+  order. A topic cannot be dropped into its own branch. The map makes room at
+  the drop place while the topic is dragged, so what is shown is what the drop
+  gives; nothing is written before it. The branch is dragged as its topic with
+  the number of its subtopics. Away from the map, or with Escape, it goes back.
+- With the mouse or a pen; a finger pans the board (4.9).
 - Dragging the central topic moves the whole map.
 - Topics are not placed by hand: their position is always automatic.
 - The map's bar has only the essentials: add subtopic, add topic below,
@@ -274,7 +277,7 @@ tried out before the next one starts.
    deleting, context menu, shortcut help and the "+" entry.
    *Done when* the goal of section 1 is met and two browsers editing at the
    same time lose no topics.
-2. **Visual handling**: dragging, the other two layouts, visual themes and
+2. **Visual handling**: dragging (built), the other two layouts, visual themes and
    colour per branch.
    *Done when* every reorganisation can be done with the mouse alone.
 3. **Connections**: conversion, template, AI, Mermaid/PlantUML, MCP, pasting
