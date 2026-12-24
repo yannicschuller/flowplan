@@ -126,28 +126,28 @@ html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
    are no drag area: the top bar below them still is one, whatever lies
    over it, and would take the clicks on their buttons. */
 html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
-  :is(.expand-viewer, .viewer3d, .viewer-state, .pdf-viewer, .study-focus, .wb-player, .wb-fullscreen, .presentation, .notebook-presentation, .present-remote-overlay, .meeting-expanded, .call-full, .modal) {
+  :is(.expand-viewer, .viewer3d, .viewer-state, .pdf-viewer, .office-page-view, .study-focus, .wb-player, .wb-fullscreen, .presentation, .notebook-presentation, .present-remote-overlay, .meeting-expanded, .call-full, .modal) {
   -webkit-app-region: no-drag;
 }
 html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
-  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading) {
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .office-page-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading) {
   -webkit-app-region: drag;
 }
 html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
-  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading)
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .office-page-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading)
   :is(button, a, input, select, textarea, label, summary, [role], [tabindex], [contenteditable], .fp-select) {
   -webkit-app-region: no-drag;
 }
 html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
-  :is(.expand-viewer, .viewer3d, .viewer-state, .pdf-viewer, .study-focus, .wb-player, .wb-fullscreen, .presentation, .notebook-presentation, .present-remote-overlay, .meeting-expanded, .call-full, .modal) {
+  :is(.expand-viewer, .viewer3d, .viewer-state, .pdf-viewer, .office-page-view, .study-focus, .wb-player, .wb-fullscreen, .presentation, .notebook-presentation, .present-remote-overlay, .meeting-expanded, .call-full, .modal) {
   -webkit-app-region: no-drag;
 }
 html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
-  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading) {
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .office-page-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading) {
   -webkit-app-region: drag;
 }
 html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
-  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading)
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .office-page-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading)
   :is(button, a, input, select, textarea, label, summary, [role], [tabindex], [contenteditable], .fp-select) {
   -webkit-app-region: no-drag;
 }
@@ -155,11 +155,15 @@ html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) {
   --desktop-room-right: calc(var(--desktop-titlebar-controls) + var(--desktop-titlebar-inset-right));
 }
 html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
-  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar) {
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .office-page-bar) {
   padding-right: max(12px, var(--desktop-room-right));
 }
 html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .call-full .side-panel-head {
   padding-right: max(10px, var(--desktop-room-right));
+}
+/* The office editor below its bar has buttons of its own in the corner. */
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .office-page-bar {
+  min-height: var(--desktop-room-top);
 }
 /* A record as a page is centred: only what reaches under the buttons. */
 html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .modal-full > .modal-heading {
@@ -171,7 +175,7 @@ html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
 }
 /* The traffic lights at the left (macOS). */
 html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
-  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar) {
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .office-page-bar) {
   padding-left: max(16px, var(--desktop-inset));
 }
 html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .call-full .side-panel-head {
