@@ -1594,11 +1594,15 @@ async function boardInsert(page: Page, name?: string) {
 
 // A whiteboard of its own with a table on it, selected (#455).
 async function boardTable(page: Page, ctx: SceneContext) {
-  const id = await ctx.fixture({ kind: "whiteboard", title: "Table" });
+  // Not called "Table": the sidebar shows the open page under its name.
+  const id = await ctx.fixture({ kind: "whiteboard", title: "Prices" });
   await ctx.open(`#page=${id}`);
   await loaded(page);
   const canvas = page.locator(".wb-canvas");
-  await button(page, "Table").first().click();
+  // On the desktop's rail, in the sheet "More tools" on phones.
+  const phone = page.getByRole("button", { name: "More tools", exact: true });
+  if (await phone.isVisible()) await boardInsert(page, "Table");
+  else await button(page, "Table").first().click();
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const table = page.locator("[data-item] .wb-table-grid").first();
@@ -3262,7 +3266,8 @@ const pages: Scene[] = [
       const trip = await ctx.fixture({ title: "Trip to Lisbon with the whole family", html: "<p>Eight days in May, by train and with the children.</p>" });
       await ctx.open(`#page=${trip}`);
       const list = page.locator(".related-pages");
-      await list.getByText("Lisbon: hotels and restaurants").first().waitFor();
+      // Earlier variants left pages of the same names: any of them will do.
+      await list.getByText(/Lisbon/).first().waitFor();
       await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
     },
   },
