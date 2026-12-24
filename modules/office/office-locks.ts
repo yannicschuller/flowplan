@@ -9,10 +9,11 @@
 // the file's version the office server works on.
 //
 // A file somebody has locked over WebDAV (#1663, modules/webdav/webdav-locks.ts) takes no
-// lock here, and one locked here none there.
+// lock here, and one locked here none there (modules/files/file-locks.ts).
 //
 // Every operation runs in a transaction that takes turns per file.
-import { one, id, lockFor, run, transaction } from "@/modules/platform/db";
+import { one, id, run, transaction } from "@/modules/platform/db";
+import { fileLockTurn, heldOverWebdav } from "@/modules/files/file-locks";
 
 export const LOCK_MS = 30 * 60_000;
 export type OfficeLock = { lock_id: string; session: string; version: number };
@@ -28,14 +29,12 @@ export async function currentLock(fileId: string, now = Date.now()): Promise<Off
   const row = await one<OfficeLock>("SELECT lock_id,session,version FROM office_locks WHERE file_id=? AND expires_at>?", fileId, now);
   return row ? { ...row, version: Number(row.version) } : null;
 }
-// Locked over WebDAV, itself or with its folder. What the office server is
-// told holds it (never the lock's token).
+// What the office server is told holds a file locked over WebDAV (never the
+// lock's token).
 export const WEBDAV_LOCK = "flowplan-webdav";
-export const heldOverWebdav = async (fileId: string, now = Date.now()) =>
-  !!(await one("SELECT 1 FROM webdav_locks WHERE expires_at>? AND (resource=? OR (deep=1 AND resource=(SELECT 'p:'||page_id FROM files WHERE id=?))) LIMIT 1", now, `f:${fileId}`, fileId));
 const inTurn = (fileId: string, work: () => Promise<LockAnswer>) =>
   transaction(async () => {
-    await lockFor(`office:${fileId}`);
+    await fileLockTurn(fileId);
     return await work();
   });
 const refused = (lock: OfficeLock | null): LockAnswer => ({ ok: false, current: lock?.lock_id ?? "" });

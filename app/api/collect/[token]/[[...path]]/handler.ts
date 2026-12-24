@@ -17,7 +17,7 @@ import { z } from "zod";
 import { checkOrigin } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { clientAddress } from "@/modules/platform/client-address";
-import { COLLECT_TEXTS } from "@/modules/collect/collect-config";
+import { COLLECT_TEXTS, COLLECT_VISIT_HEADER } from "@/modules/collect/collect-config";
 import { closed, collectProtection } from "@/modules/collect/collect-links";
 import { cancelFile, COLLECT_LIMIT, collectChallenge, completeFile, endVisit, filePart, limitCollect, sentFiles, startFile, startVisit, visitOf, visitorError, visitorLink } from "@/modules/collect/collect-visits";
 import { withRequestLocale } from "@/modules/platform/content-locale";
@@ -66,7 +66,7 @@ const run = (method: string) =>
       const unlock = shareCookieOf(req.headers);
       const visiting = async () => {
         const open = await visitorLink(token, unlock, Date.now(), { full: true });
-        return { open, visit: await visitOf(open, req.headers.get("x-collect-visit")) };
+        return { open, visit: await visitOf(open, req.headers.get(COLLECT_VISIT_HEADER)) };
       };
       switch (`${method} ${what ?? ""}${fileId ? "/{id}" : ""}`) {
         case "GET challenge":

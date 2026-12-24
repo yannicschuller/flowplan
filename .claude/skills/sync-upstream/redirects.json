@@ -6152,6 +6152,22 @@
       "names": [
         "Place"
       ]
+    },
+    {
+      "from": "modules/webdav/webdav-locks.ts",
+      "to": "modules/files/file-locks.ts",
+      "names": [
+        "fileKey",
+        "folderLockKey",
+        "officeLocked"
+      ]
+    },
+    {
+      "from": "modules/office/office-locks.ts",
+      "to": "modules/files/file-locks.ts",
+      "names": [
+        "heldOverWebdav"
+      ]
     }
   ],
   "packages": [

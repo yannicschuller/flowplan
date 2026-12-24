@@ -5,6 +5,9 @@
 import { z } from "zod";
 import { jsonMembers } from "@/modules/shared/json-value";
 
+// The header with the visit's key, from the upload page to app/api/collect.
+export const COLLECT_VISIT_HEADER = "x-collect-visit";
+
 export const COLLECT_TYPES = ["image", "pdf", "document", "table", "audio", "video", "archive"] as const;
 export type CollectType = (typeof COLLECT_TYPES)[number];
 // i18n-table: 2 – [kind, German, English]

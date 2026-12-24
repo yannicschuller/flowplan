@@ -3,6 +3,7 @@
 // connection drops, and cancelled. No React here (modules/collect/ui/collect-client.tsx).
 import { z } from "zod";
 import type { JsonMembers } from "@/modules/shared/json-value";
+import { COLLECT_VISIT_HEADER } from "./collect-config";
 
 export class CollectError extends Error {
   constructor(
@@ -22,7 +23,7 @@ export function collectApi(token: string, options: { fetch?: Fetch; visit?: () =
   const base = `/api/collect/${encodeURIComponent(token)}`;
   const headers = (more: Record<string, string> = {}) => {
     const visit = options.visit?.();
-    return { ...(!!visit && { "x-collect-visit": visit }), ...more };
+    return { ...(!!visit && { [COLLECT_VISIT_HEADER]: visit }), ...more };
   };
   async function call<T>(method: string, path: string, body?: JsonMembers, signal?: AbortSignal): Promise<T> {
     let response: Response;

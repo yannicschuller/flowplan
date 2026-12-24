@@ -7,16 +7,15 @@
 // meanwhile is a version of its own, as with an office session. Only the two
 // kinds of lock know each other: a file open in the office editor
 // (modules/office/office-locks.ts) is locked here, and one locked here does not open for
-// editing there. Both take turns per file (lockFor).
+// editing there. Both take turns per file (modules/files/file-locks.ts).
 import { randomUUID } from "node:crypto";
 import { all, lockFor, one, run, sql, transaction } from "@/modules/platform/db";
-import { currentLock } from "@/modules/office/office-locks";
+import { fileLockTurn, officeLocked } from "@/modules/files/file-locks";
 
 export const LOCK_SECONDS = 3600;
 export const TOKEN_PREFIX = "opaquelocktoken:";
 export type DavLock = { token: string; password_id: string; user_id: string; resource: string; shared: number; deep: number; owner: string; href: string; expires_at: number };
-export const fileKey = (id: string) => `f:${id}`;
-export const folderLockKey = (id: string) => `p:${id}`;
+// Files and folders: fileKey and folderLockKey (modules/files/file-locks.ts).
 export const scratchKey = (userId: string, path: string) => `s:${userId}:${path}`;
 
 const SELECT = "SELECT l.*,w.user_id FROM webdav_locks l JOIN webdav_passwords w ON w.id=l.password_id WHERE l.expires_at>?";
@@ -28,19 +27,17 @@ export async function locksOver(resource: string, above: string[], now = Date.no
 // Every lock on one of these.
 export const locksOn = async (resources: string[], now = Date.now()) =>
   resources.length ? await all<DavLock>(`${SELECT} AND l.resource IN ${sql.jsonValues()} ORDER BY l.token`, now, JSON.stringify(resources)) : [];
-// The files among these the office editor has open.
-export const officeLocked = async (fileIds: string[], now = Date.now()) =>
-  fileIds.length ? new Set((await all<{ file_id: string }>(`SELECT file_id FROM office_locks WHERE expires_at>? AND file_id IN ${sql.jsonValues()}`, now, JSON.stringify(fileIds))).map((r) => r.file_id)) : new Set<string>();
 
 export type LockWish = { resource: string; above: string[]; below: string[]; fileId: string | null; passwordId: string; shared: boolean; deep: boolean; owner: string; href: string; seconds: number };
 // Takes a lock; null: something stands in the way. `below`: what a folder's
 // lock would reach.
 export const takeLock = (wish: LockWish, now = Date.now()): Promise<string | null> =>
   transaction(async () => {
-    await lockFor(wish.fileId ? `office:${wish.fileId}` : `webdav-lock:${wish.resource}`);
+    if (wish.fileId) await fileLockTurn(wish.fileId);
+    else await lockFor(`webdav-lock:${wish.resource}`);
     const held = [...(await locksOver(wish.resource, wish.above, now)), ...(wish.deep ? await locksOn(wish.below, now) : [])];
     if (held.some((l) => !wish.shared || !l.shared)) return null;
-    if (wish.fileId && (await currentLock(wish.fileId, now))) return null;
+    if (wish.fileId && (await officeLocked([wish.fileId], now)).size) return null;
     const token = randomUUID();
     await run(
       "INSERT INTO webdav_locks(token,password_id,resource,shared,deep,owner,href,expires_at) VALUES(?,?,?,?,?,?,?,?)",

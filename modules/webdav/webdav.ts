@@ -38,6 +38,7 @@ import { all, id, one, run, transaction } from "@/modules/platform/db";
 import { sanitizeDriveName } from "@/modules/shared/file-name";
 import { fileResponse } from "@/modules/files/file-response";
 import { extensionOf } from "@/modules/files/file-kinds";
+import { fileKey, folderLockKey, officeLocked } from "@/modules/files/file-locks";
 import { NAME_TAKEN, renameFile } from "@/modules/databases/file-rename-server";
 import { purgeTrashedFile, trashFiles } from "@/modules/files/file-trash";
 import { replaceFileContent } from "@/modules/file-versions/file-versions";
@@ -62,14 +63,11 @@ import { WEBDAV_METHOD_HEADER } from "./webdav-install";
 import {
   dropLock,
   dropLocksOf,
-  fileKey,
-  folderLockKey,
   lockSeconds,
   locksOn,
   locksOver,
   lockTokens,
   lockWithToken,
-  officeLocked,
   parseIf,
   renewLock,
   scratchKey,
