@@ -61015,7 +61015,7 @@
         "shownPageIcon"
       ],
       "to": [
-        "modules/document-model/page-link-icons.ts"
+        "modules/shared/page-kind-icon.ts"
       ],
       "note": "Use a map for icon defaults so inherited object names fall back to the file icon. Preserve custom icons."
     },

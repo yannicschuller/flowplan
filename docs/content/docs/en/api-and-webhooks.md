@@ -110,7 +110,7 @@ curl -X POST https://flowplan.example.com/api/command \
 
 Mapping another tool's export: subject → the title, `status` → the Status property, `member` → a Person property (member ID), `requested_by` → a text or e-mail property, `created_at` → `createdAt`; per note `id` → `externalId`, `person.name` → `authorName`, `medium: "system"` → `system: true`, `internal` → `internal`.
 
-{since=0.15.1} **Notion below a page:** the [Notion import](/en/migrate#through-the-notion-api) at `POST /api/import/notion` takes `parentId`, checked again while writing.
+{since=0.15.1} [`/api/import/notion`](/en/migrate#through-the-notion-api) takes `parentId`.
 
 ## Webhooks
 
