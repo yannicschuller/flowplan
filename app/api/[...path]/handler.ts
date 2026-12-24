@@ -365,6 +365,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
   try {
     if (path.length === 1 && path[0] === "tokens")
       return NextResponse.json(await listApiTokens(user));
+    // App passwords for folders over WebDAV (#1663, lib/webdav-passwords.ts).
+    if (path.length === 1 && path[0] === "webdav-passwords") {
+      if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
+      return NextResponse.json(await (await import("@/lib/webdav-passwords")).webdavSettings(user), { headers: { "Cache-Control": "no-store" } });
+    }
     // Installation details for bug reports (#630, lib/diagnostics.ts): the
     // backend part, the instance details only for administrators.
     if (path.length === 1 && path[0] === "diagnostics")

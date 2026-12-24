@@ -8,6 +8,12 @@ export async function register() {
       const [{ installMailRelay }, http] = await Promise.all([import("./lib/mail-relay-install"), import("node:http")]);
       installMailRelay(http.Server);
     }
+    // WebDAV (#1663): PROPFIND, LOCK … below /api/webdav reach their route
+    // handler as POST (lib/webdav-install.ts).
+    {
+      const [{ installWebdavMethods }, http] = await Promise.all([import("./lib/webdav-install"), import("node:http")]);
+      installWebdavMethods(http.Server);
+    }
     // Sign-in through a reverse proxy (AUTH_PROXY_USER_HEADER): the address
     // of each request's connection, which Next.js does not pass on, is
     // stamped into the request (lib/proxy-auth-config.ts). As early as

@@ -206,7 +206,7 @@ export const commandActionNames = [
   "workflow.run.retry", "workflow.approve", "workflow.hook", "workflow.credential.set", "workflow.credential.remove", "workflow.import",
 ] as const;
 // Prefixes command() refuses for every API token.
-export const tokenRefusedActionPrefixes = ["admin.", "token.", "ai.", "emergency.", "deadman.", "protection."] as const;
+export const tokenRefusedActionPrefixes = ["admin.", "token.", "ai.", "emergency.", "deadman.", "protection.", "webdav."] as const;
 
 // A choice per tag or property (by id, or `tag:<name>` for templates), or
 // one word for all: auto (the same-named one there, else a copy), copy, remove.
@@ -4556,6 +4556,7 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/health/live/handler.ts": "Liveness probe for orchestrators (Kubernetes, load balancers); /api/health is the documented check",
   "app/api/health/ready/handler.ts": "Readiness probe for orchestrators (database, and in cluster mode Redis and object storage); /api/health is the documented check",
   "app/api/office/[action]/handler.ts": "The office editor of the browser app (#1664): its tokens are tied to a browser session, never to an API token; the connection test is administration",
+  "app/api/webdav/[[...path]]/handler.ts": "WebDAV (#1663): folders as a network drive, with app passwords of its own; never API tokens",
   "app/api/wopi/files/[id]/[[...path]]/handler.ts": "WOPI (#1664): the instance's office server only, with a token for one file and its signature; never API tokens",
   "app/api/issue-sync/hook/[token]/handler.ts": "GitHub/GitLab/Forgejo issue webhooks, verified by their own token and signature",
   "app/api/issue-sync/preview/handler.ts": "Hover cards of issue links in the browser app; signed-in browser sessions only, never API tokens (no proxy to the providers' APIs)",

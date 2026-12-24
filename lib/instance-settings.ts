@@ -118,6 +118,9 @@ export const instanceSettingsSchema = z.object({
   officeServerUrl: z.string().max(500).default(""),
   // What a new text document, spreadsheet or presentation is made as.
   officeNewFormat: z.enum(OFFICE_FORMATS).default("ooxml"),
+  // "Ordner über WebDAV" (#1663, lib/webdav.ts): folders as a network drive
+  // with app passwords. Off, the address answers 404.
+  webdav: z.boolean().default(false),
   // Asking GitHub once a day for a newer release, shown to administrators
   // (lib/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
   updateCheck: z.boolean().default(true),
@@ -300,6 +303,7 @@ const defaults: InstanceSettings = {
   nextcloudServers: [],
   officeServerUrl: "",
   officeNewFormat: "ooxml",
+  webdav: false,
   updateCheck: true,
   sessionHours: null,
   sessionRemember: null,

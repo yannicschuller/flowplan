@@ -8,6 +8,9 @@
 // replaceFileContent(), so all saves under it are one version. `version` is
 // the file's version the office server works on.
 //
+// A file somebody has locked over WebDAV (#1663, lib/webdav-locks.ts) takes no
+// lock here, and one locked here none there.
+//
 // Every operation runs in a transaction that takes turns per file.
 import { one, id, lockFor, run, transaction } from "./db";
 
@@ -25,6 +28,11 @@ export async function currentLock(fileId: string, now = Date.now()): Promise<Off
   const row = await one<OfficeLock>("SELECT lock_id,session,version FROM office_locks WHERE file_id=? AND expires_at>?", fileId, now);
   return row ? { ...row, version: Number(row.version) } : null;
 }
+// Locked over WebDAV, itself or with its folder. What the office server is
+// told holds it (never the lock's token).
+export const WEBDAV_LOCK = "flowplan-webdav";
+export const heldOverWebdav = async (fileId: string, now = Date.now()) =>
+  !!(await one("SELECT 1 FROM webdav_locks WHERE expires_at>? AND (resource=? OR (deep=1 AND resource=(SELECT 'p:'||page_id FROM files WHERE id=?))) LIMIT 1", now, `f:${fileId}`, fileId));
 const inTurn = (fileId: string, work: () => Promise<LockAnswer>) =>
   transaction(async () => {
     await lockFor(`office:${fileId}`);
@@ -41,6 +49,7 @@ export const lockFile = (fileId: string, lockId: string, now = Date.now()) =>
   inTurn(fileId, async () => {
     const held = await currentLock(fileId, now);
     if (held) return held.lock_id === lockId ? await extend(fileId, now) : refused(held);
+    if (await heldOverWebdav(fileId, now)) return { ok: false, current: WEBDAV_LOCK };
     const file = await one<{ version: number; version_session: string | null }>("SELECT version,version_session FROM files WHERE id=?", fileId);
     const untouched = Number(file?.version) === 1 && file?.version_session?.startsWith(NEW_FILE_SESSION);
     const session = untouched ? file!.version_session! : id();
