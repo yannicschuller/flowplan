@@ -1470,14 +1470,16 @@ async function sidebarTool(page: Page, ctx: SceneContext, name: string) {
 }
 
 // An entry of the page's ⋯ menu.
-// The appearance entries sit in a submenu of the dropdown (a section of
-// the phone sheet).
+// The appearance entries sit in a submenu of the dropdown; the phone sheet
+// keeps them behind "Appearance …" and what is rarer behind "More …".
 const APPEARANCE = ["Change icon", "Change cover", "Full width", "Number captions", "Change font"];
 async function pageAction(page: Page, item: string) {
   await button(page, "Page actions").click();
   const sub = menu(page).getByRole("menuitem", { name: "Appearance", exact: true });
   const entry = () => menu(page).getByRole("menuitem", { name: item, exact: true });
-  if (APPEARANCE.includes(item) && (await sub.count())) {
+  const level = menu(page).getByRole("menuitem", { name: APPEARANCE.includes(item) ? "Appearance …" : "More …", exact: true });
+  if (!(await entry().count()) && (await level.count())) await level.click();
+  else if (APPEARANCE.includes(item) && (await sub.count())) {
     await sub.click();
     // Over to the submenu the way a hand moves (a jump past its edge
     // closes it, as in every Radix menu).
@@ -9453,6 +9455,19 @@ const mobileScenes: Scene[] = [
     },
   },
   {
+    id: "phone-page-menu-more",
+    group: "Mobile-only",
+    title: "Page menu sheet: More",
+    path: docPath,
+    covers: ["components/page-menu.tsx"],
+    devices: ["phone"],
+    steps: async (page) => {
+      await button(page, "Page actions").click();
+      await menu(page).getByRole("menuitem", { name: "More …", exact: true }).click();
+      await menu(page).getByRole("menuitem", { name: "Copy link", exact: true }).waitFor();
+    },
+  },
+  {
     id: "phone-slash-menu-sheet",
     group: "Mobile-only",
     title: "Block insert on phones",
@@ -9466,8 +9481,8 @@ const mobileScenes: Scene[] = [
       await page.locator(".slash-menu").waitFor();
     },
   },
-  // Editing on phones (#1354): the toolbar on the keyboard starts with what
-  // is used most there (undo, bold, italic, link, text style, task list, list).
+  // Editing on phones: the toolbar on the keyboard holds what fits what one
+  // is doing; the rest is behind "More formatting", a sheet.
   {
     id: "phone-editor-toolbar",
     group: "Mobile-only",
@@ -9477,7 +9492,20 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML, "Toolbar");
       await editor(page).getByText("Bravo", { exact: true }).tap();
-      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: /^Task list/ }).waitFor();
+      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "More formatting" }).waitFor();
+    },
+  },
+  {
+    id: "phone-editor-more",
+    group: "Mobile-only",
+    title: "Formatting toolbar on a phone: More",
+    devices: ["phone"],
+    covers: ["components/format-menus.tsx", "components/menu-sheet-chrome.tsx", "app/mobile-ux.css"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Toolbar");
+      await editor(page).getByText("Bravo", { exact: true }).tap();
+      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "More formatting" }).tap();
+      await menu(page).waitFor();
     },
   },
   // A table cell's date on a phone (#1354): a sheet along the bottom edge,

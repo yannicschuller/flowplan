@@ -32,7 +32,7 @@ Sub-pages listed below a page or record: **Settings → Appearance & language �
 
 ## Page actions
 
-The `…` menu at the top right of every page is grouped in sections – **Appearance** (a submenu; on a phone a section of its own), **Edit**, **Share & export**, **View** and **Manage** – and offers: {since=0.11.3}
+The `…` menu at the top right of every page starts like the page tree's own menu (right click, long press): favourite, share, rename, move, duplicate, export {since=0.17.0}. Below come **Appearance** (a submenu), **Edit**, **Share & export**, **View** and **Manage**, {since=0.11.3} on a phone behind **Appearance …** and **More …** {since=0.17.0}:
 
 {{screenshot:page-menu-desktop}}
 

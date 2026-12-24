@@ -32,7 +32,7 @@ Unterseiten unter Seite oder Eintrag: **Einstellungen → Darstellung & Sprache 
 
 ## Seitenaktionen
 
-Das Menü `…` oben rechts auf jeder Seite ist in Abschnitte gegliedert – **Darstellung** (ein Untermenü, auf dem Handy ein eigener Abschnitt), **Bearbeiten**, **Teilen & Export**, **Ansicht** und **Verwaltung** – und bietet: {since=0.11.3}
+Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum (Rechtsklick, langes Drücken): Favorit, Teilen, Umbenennen, Verschieben, Duplizieren, Exportieren {since=0.17.0}. Darunter stehen **Darstellung** (ein Untermenü), **Bearbeiten**, **Teilen & Export**, **Ansicht** und **Verwaltung**, {since=0.11.3} am Handy hinter **Darstellung …** und **Mehr …** {since=0.17.0}:
 
 {{screenshot:page-menu-desktop}}
 
