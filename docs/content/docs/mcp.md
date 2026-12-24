@@ -84,6 +84,7 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `run_collection` | Die Seiten und Datensätze, die jetzt zu einer Sammlung passen, mit deinen Rechten | Lesen |
 | `read_page` | Eine Seite als Markdown; Datenbanken mit ihren Datensätzen, Whiteboards mit ihren Racks, Geräten, Ports und Kabeln; Erwähnungen, Status, Linkkarten, Spalten und Einbettungen als [Direktiven](/mcp-blocks) {since=0.13.3}; lange Texte in Teilen von 100.000 Zeichen (`offset`), Datenbanken 50 Datensätze je Aufruf (`recordOffset`, `recordLimit`) {since=0.16.0} | Lesen |
 | `read_whiteboard` | Die [Elemente eines Whiteboards](/mcp-blocks#whiteboards) mit ihren IDs {since=0.13.3} | Lesen |
+| `render_whiteboard` | Ein [Whiteboard](/mcp-blocks#whiteboards) als Bild {since=0.17.0} | Lesen |
 | `query_database` | Datensätze mit Eigenschaften nach Namen, Eigenschaftsdefinitionen, Ansichten; Textfilter, eine gespeicherte Ansicht, Blättern | Lesen |
 | `get_record` | Ein Datensatz mit allen Eigenschaften und seinem Datensatzdokument | Lesen |
 | `record_activity` | Wer welche Eigenschaft eines Datensatzes wann geändert hat (alt → neu), wie im Reiter [**Aktivität**](/databases) {since=0.14.3} | Lesen |

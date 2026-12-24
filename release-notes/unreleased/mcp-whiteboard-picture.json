@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "KI-Assistenten (MCP) sehen Whiteboards jetzt als Bild und können Verbinder an einer Seite befestigen, Elemente nach vorne oder hinten legen, sperren und Bilder einsetzen.",
+  "en": "AI assistants (MCP) can now see whiteboards as an image, fix connectors to a side, move elements to the front or back, lock them and add pictures.",
+  "issues": [
+    1722
+  ]
+}
