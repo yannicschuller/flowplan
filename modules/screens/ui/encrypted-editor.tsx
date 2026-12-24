@@ -270,9 +270,16 @@ export default function EncryptedEditor({
     },
     [doc, editable],
   );
+  // Mounted anew, the text is another element.
   useSubscription(() => {
-    if (editor && loaded) textLoaded(editor.view.dom);
-    return () => {};
+    const mark = () => {
+      if (editor && loaded) textLoaded(editor.view.dom);
+    };
+    mark();
+    editor?.on("mount", mark);
+    return () => {
+      editor?.off("mount", mark);
+    };
   }, [editor, loaded]);
   useSubscription(() => bindCopyLink((pos) => {
     if (!editor) return;

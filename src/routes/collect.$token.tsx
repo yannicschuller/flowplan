@@ -4,6 +4,7 @@ import { createServerOnlyFn } from "@tanstack/react-start"
 import { CollectClient } from "@/modules/collect/ui/collect-client"
 import { CollectFrame } from "@/modules/collect/ui/collect-frame"
 import { CollectNotFound } from "@/modules/collect/ui/collect-not-found"
+import { COLLECT_TEXT, COLLECT_TITLE } from "@/modules/collect/ui/styles"
 import { useT } from "@/modules/i18n/ui/i18n"
 import { SharePasswordForm } from "@/modules/publishing/ui/share-password-form"
 import { LegalFooter } from "@/modules/ui/ui/legal-footer"
@@ -33,8 +34,8 @@ function Page() {
   if (data.state === "password")
     return (
       <CollectFrame footer={<LegalFooter {...data.footer} />}>
-        <h1>{data.title}</h1>
-        <p>{t("Gib das Passwort ein, das du mit dem Link bekommen hast.", "Enter the password you got with the link.")}</p>
+        <h1 className={COLLECT_TITLE}>{data.title}</h1>
+        <p className={COLLECT_TEXT}>{t("Gib das Passwort ein, das du mit dem Link bekommen hast.", "Enter the password you got with the link.")}</p>
         <SharePasswordForm token={token} base="collect" />
       </CollectFrame>
     )

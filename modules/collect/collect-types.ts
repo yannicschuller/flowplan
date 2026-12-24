@@ -4,7 +4,7 @@
 // agree: a program called "photo.jpg" is no picture, and a picture called
 // "photo.exe" is not taken either.
 import { closeSync, openSync, readSync } from "node:fs";
-import { open as openZip } from "yauzl";
+import { open as openZip, type Entry } from "yauzl";
 import { extensionOf, typeOfName, type CollectType } from "./collect-config";
 
 const text = (b: Buffer, from: number, to: number) => b.subarray(from, to).toString("latin1");
@@ -73,16 +73,16 @@ async function zipTypes(path: string): Promise<CollectType[]> {
       };
       zip.on("error", () => finish([]));
       zip.on("end", () => finish(names.has("META-INF/container.xml") ? ["document"] : ["archive"]));
-      zip.on("entry", (entry: { fileName: string; uncompressedSize: number }) => {
+      zip.on("entry", (entry: Entry) => {
         const name = entry.fileName;
         first ||= name;
         names.add(name);
-        if (names.has("[Content_Types].xml") && /^xl\//.test(name)) return finish(["table"]);
+        if (names.has("[Content_Types].xml") && name.startsWith("xl/")) return finish(["table"]);
         if (names.has("[Content_Types].xml") && /^(word|ppt)\//.test(name)) return finish(["document"]);
         // iWork: three programs, one structure; the name tells which.
         if (name === "Index/Document.iwa" || name === "Index.zip") return finish(["document", "table"]);
         if (first === "mimetype" && name === "mimetype" && entry.uncompressedSize < 200)
-          return zip.openReadStream(entry as never, (failed, stream) => {
+          return zip.openReadStream(entry, (failed, stream) => {
             if (failed) return finish([]);
             let value = "";
             stream.on("data", (chunk: Buffer) => (value += chunk.toString("latin1")));

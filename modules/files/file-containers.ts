@@ -11,6 +11,7 @@
 // Asking with nothing registered throws (FileContainersNotRegisteredError, an
 // HTTP 500), never allows a read or a change or skips a hidden file. On
 // globalThis because bundles may hold this module more than once.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { all } from "@/modules/platform/db";
 import type { Identity, Page } from "@/modules/shared/types";
 import type { OfficeMode } from "./office-edit";
@@ -61,7 +62,7 @@ export type FileContainers = {
   // name over WebDAV, `cipher`: what goes with the content in an encrypted folder.
   replaceFileContent(user: Identity, fileId: string, next: NewContent, options: { expected: number | null; session?: string | null; sameName?: boolean; cipher?: string }): Promise<Replaced>;
   // The encrypted name of a file of an encrypted folder, checked (#1662).
-  fileCipher(user: Identity, page: Pick<Page, "space_id">, value: unknown): Promise<string>;
+  fileCipher(user: Identity, page: Pick<Page, "space_id">, value: Parameters<CommandRunner>[1][string]): Promise<string>;
   // Whether the office server edits the file for this person or only shows it (#1664).
   officeModeOf(user: Identity, fileId: string, name: string): Promise<OfficeMode | null>;
 };

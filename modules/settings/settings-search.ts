@@ -8,7 +8,7 @@ import type { SectionMeta, SettingsEntry, Text } from "@/modules/settings-kit/se
 // key") where its title and keywords do not have them, by "area/section" or
 // "area/section/English title". A new setting gets them when its title is not
 // what one would look for (tests/settings-search.test.ts).
-export const SEARCH_WORDS: Record<string, Text | undefined> = {
+const searchWords = {
   "settings/account/Display name": { de: "profilbild avatar foto benutzername namen ändern", en: "profile picture avatar photo username change name" },
   "settings/account/Change e-mail address": { de: "mailadresse e-mail wechseln", en: "new email switch email" },
   "settings/account/Change password": { de: "kennwort neues passwort passwort vergessen zurücksetzen login", en: "new password reset password forgot password login" },
@@ -53,7 +53,8 @@ export const SEARCH_WORDS: Record<string, Text | undefined> = {
   "admin/users": { de: "nutzer mitarbeiter accounts verwalten", en: "staff manage accounts" },
   "admin/signin/Sign-up with e-mail and password": { de: "registrieren neue nutzer konto erstellen", en: "register signup new users create an account" },
   "admin/mail": { de: "mailserver absender postausgang", en: "mail server sender outgoing mail" },
-};
+} satisfies Record<string, Text>;
+export const SEARCH_WORDS = new Map<string, Text>(Object.entries(searchWords));
 
 // Lower case, without accents and hyphens: "email" finds "E-Mail", "two
 // factor" finds "two-factor".
@@ -112,12 +113,12 @@ export function searchSettings<S extends SectionMeta>(sections: S[], query: stri
   const all = (text?: Text) => (text ? [pick(text), text.de, text.en] : []);
   for (const s of sections) {
     const levelled = s.area === "settings";
-    const keywords = [...all(s.keywords), ...all(SEARCH_WORDS[`${s.area}/${s.id}`])];
+    const keywords = [...all(s.keywords), ...all(SEARCH_WORDS.get(`${s.area}/${s.id}`))];
     if (matchesQuery([...all(s.title), pick(s.description), ...keywords], query))
       out.push({ rank: matchRank(all(s.title), keywords, query), result: { section: s, level: levelled ? sectionMinLevel(s) : undefined } });
     for (const e of s.entries || []) {
       if ((e.desktop || e.desktopOnly) && !options.desktop) continue;
-      const words = [...all(e.keywords), ...all(SEARCH_WORDS[`${s.area}/${s.id}/${e.title.en}`])];
+      const words = [...all(e.keywords), ...all(SEARCH_WORDS.get(`${s.area}/${s.id}/${e.title.en}`))];
       if (matchesQuery([...all(e.title), ...words], query))
         out.push({ rank: matchRank(all(e.title), words, query), result: { section: s, entry: e, anchor: e.anchor, level: levelled ? entryLevel(s, e) : undefined } });
     }

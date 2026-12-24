@@ -2,6 +2,7 @@
 // (modules/instance/instance-settings.ts) and read from the environment. What the
 // server can do is in modules/office/office-server.ts, which lists the variables.
 import { isIP } from "node:net";
+import { z } from "zod";
 import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { privateAddress } from "@/modules/platform/ip-address";
@@ -39,10 +40,12 @@ export function officeAddress(raw: string): string | null {
 // The setting as it is saved, or a 400 that says what is wrong with it. An
 // internal address only with OFFICE_ALLOW_PRIVATE=true (a name that resolves
 // to one is refused when it is asked).
-export function checkedOfficeServer(input: unknown, allowPrivate = officeAllowPrivate()): string {
-  if (typeof input !== "string" || input.length > 500) throw new HttpError(400, OFFICE_TEXTS.address);
-  if (!input.trim()) return "";
-  const address = officeAddress(input);
+const addressInput = z.string().max(500);
+export function checkedOfficeServer(input: Parameters<typeof addressInput.safeParse>[0], allowPrivate = officeAllowPrivate()): string {
+  const entered = addressInput.safeParse(input);
+  if (!entered.success) throw new HttpError(400, OFFICE_TEXTS.address);
+  if (!entered.data.trim()) return "";
+  const address = officeAddress(entered.data);
   if (!address) throw new HttpError(400, OFFICE_TEXTS.address);
   const url = new URL(address),
     host = url.hostname.replace(/^\[|\]$/g, "");

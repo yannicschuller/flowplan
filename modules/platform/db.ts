@@ -4602,10 +4602,10 @@ export function migrateWebdav(d: DatabaseSync) {
 // e2ee_file_thumbs: the small picture the device drew of a file, encrypted.
 export function migrateEncryptedFolders(d: DatabaseSync) {
   for (const table of ["files", "file_versions"])
-    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "cipher")) d.exec(`ALTER TABLE ${table} ADD COLUMN cipher TEXT`);
+    if (!pragmaColumnNames(d, `PRAGMA table_info(${table})`).includes("cipher")) d.exec(`ALTER TABLE ${table} ADD COLUMN cipher TEXT`);
   d.exec("CREATE TABLE IF NOT EXISTS e2ee_file_thumbs(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,data BLOB NOT NULL)");
-  const kind = d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='e2ee_page_kind'").get() as { sql: string } | undefined;
-  if (!kind?.sql.includes("'folder'"))
+  const kind: { sql?: string } | undefined = d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='e2ee_page_kind'").get();
+  if (!kind?.sql?.includes("'folder'"))
     d.exec(`DROP TRIGGER IF EXISTS e2ee_page_kind;
       CREATE TRIGGER e2ee_page_kind BEFORE INSERT ON pages WHEN NEW.kind NOT IN ('document','folder') AND EXISTS(SELECT 1 FROM spaces s WHERE s.id=NEW.space_id AND s.encrypted=1) BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;`);
   // An entry of a folder there has its encrypted facts and no name.
@@ -4614,7 +4614,7 @@ export function migrateEncryptedFolders(d: DatabaseSync) {
     CREATE TRIGGER IF NOT EXISTS e2ee_files_update BEFORE UPDATE OF page_id,name,in_folder,cipher ON files WHEN ${bare} BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;`);
 }
 export function migrateSpaceGitSubspaces(d: DatabaseSync) {
-  if (!(d.prepare("PRAGMA table_info(space_git_exports)").all() as { name: string }[]).some((c) => c.name === "subspaces"))
+  if (!pragmaColumnNames(d, "PRAGMA table_info(space_git_exports)").includes("subspaces"))
     d.exec("ALTER TABLE space_git_exports ADD COLUMN subspaces INTEGER NOT NULL DEFAULT 0");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {

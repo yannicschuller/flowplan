@@ -25,7 +25,7 @@ async function prepareNode() {
   // handler as POST (modules/webdav/webdav-install.ts).
   {
     const [{ installWebdavMethods }, http] = await Promise.all([import("./modules/webdav/webdav-install"), import("node:http")]);
-    installWebdavMethods(http.Server);
+    installWebdavMethods(http);
   }
   // Sign-in through a reverse proxy (AUTH_PROXY_USER_HEADER): the address
   // of each request's connection is

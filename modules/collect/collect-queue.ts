@@ -1,6 +1,9 @@
 // The upload page of a link to collect files (#1661) in the browser: the
 // visit, and each file in parts with its progress, tried again when the
 // connection drops, and cancelled. No React here (modules/collect/ui/collect-client.tsx).
+import { z } from "zod";
+import type { JsonMembers } from "@/modules/shared/json-value";
+
 export class CollectError extends Error {
   constructor(
     public status: number,
@@ -10,36 +13,68 @@ export class CollectError extends Error {
   }
 }
 // Nothing came back: the line is down, not the server's answer.
-export const isOffline = (e: unknown) => e instanceof CollectError && e.status === 0;
+export const isOffline = (cause: unknown) => cause instanceof CollectError && cause.status === 0;
+const isAbort = (cause: unknown) => cause instanceof Error && cause.name === "AbortError";
+const refused = z.object({ error: z.string().optional() });
 
 type Fetch = typeof fetch;
 export function collectApi(token: string, options: { fetch?: Fetch; visit?: () => string | null } = {}) {
   const base = `/api/collect/${encodeURIComponent(token)}`;
   const headers = (more: Record<string, string> = {}) => {
     const visit = options.visit?.();
-    return { ...(visit ? { "x-collect-visit": visit } : {}), ...more };
+    return { ...(!!visit && { "x-collect-visit": visit }), ...more };
   };
-  async function call<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  async function call<T>(method: string, path: string, body?: JsonMembers, signal?: AbortSignal): Promise<T> {
     let response: Response;
     try {
       response = await (options.fetch ?? fetch)(`${base}/${path}`, {
         method,
         cache: "no-store",
         signal,
-        headers: headers(body === undefined ? {} : { "Content-Type": "application/json" }),
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        headers: headers(body && { "Content-Type": "application/json" }),
+        body: body && JSON.stringify(body),
       });
     } catch (e) {
-      if ((e as Error).name === "AbortError") throw e;
+      if (isAbort(e)) throw e;
       throw new CollectError(0, "");
     }
-    const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+    const data: T & { error?: string } = await response.json().catch(() => ({}));
     if (!response.ok) throw new CollectError(response.status, data.error || "");
     return data;
   }
   return { base, headers, call };
 }
 export type CollectApi = ReturnType<typeof collectApi>;
+
+// The visit of this tab: its key goes with every request, and stays in
+// sessionStorage where the browser lets it, so a reload goes on where it was.
+export function collectVisit(token: string) {
+  const store = `flowplan-collect:${token}`;
+  let key: string | null = null;
+  const storage = (work: () => void) => {
+    try {
+      work();
+    } catch (error) {
+      console.debug("The visit is not kept:", error);
+    }
+  };
+  return {
+    api: collectApi(token, { visit: () => key }),
+    key: () => key,
+    restore() {
+      storage(() => (key = sessionStorage.getItem(store)));
+      return key;
+    },
+    keep(next: string) {
+      key = next;
+      storage(() => sessionStorage.setItem(store, next));
+    },
+    forget() {
+      key = null;
+      storage(() => sessionStorage.removeItem(store));
+    },
+  };
+}
 
 // One part with its progress: XMLHttpRequest, as fetch tells nothing about
 // what has been sent.
@@ -60,8 +95,10 @@ export const sendPart: SendPart = (url, headers, part, progress, signal) =>
       if (request.status >= 200 && request.status < 300) return resolve();
       let message = "";
       try {
-        message = (JSON.parse(request.responseText) as { error?: string }).error || "";
-      } catch {}
+        message = refused.safeParse(JSON.parse(request.responseText)).data?.error || "";
+      } catch (error) {
+        console.debug("The answer is no JSON:", error);
+      }
       reject(new CollectError(request.status, message));
     };
     request.onloadend = () => signal.removeEventListener("abort", abort);
@@ -99,7 +136,7 @@ export async function sendFile(api: CollectApi, file: File, { signal, progress, 
     progress(file.size);
     return await again(() => api.call<{ id: string; name: string; size: number }>("POST", path, {}, signal));
   } catch (e) {
-    void api.call("DELETE", path).catch(() => {});
+    api.call("DELETE", path).catch((error) => console.debug("The place is not given back yet:", error));
     throw e;
   }
 }

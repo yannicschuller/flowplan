@@ -11,7 +11,9 @@ import type { Editor } from "@tiptap/core";
 // The texts that have loaded (modules/screens/ui/editor.tsx, modules/screens/ui/encrypted-
 // editor.tsx): typed earlier, the words would meet the loading document.
 const loaded = new WeakSet<Element>();
-export const textLoaded = (dom: Element) => void loaded.add(dom);
+export const textLoaded = (dom: Element) => {
+  loaded.add(dom);
+};
 
 const TITLE = "textarea.page-title";
 const FIELD = "input, textarea, select, [contenteditable='true']";
@@ -115,7 +117,10 @@ export function typeAhead(): TypedAhead {
         if (waited > WAIT_MS && !moved) press();
         const place = target === "text" ? shownText() : document.querySelector<HTMLTextAreaElement>(TITLE);
         // The dialog gives the focus back as it leaves: only after that.
-        if (!here || !place || document.querySelector(".np-dialog")) return void setTimeout(step, 30);
+        if (!here || !place || document.querySelector(".np-dialog")) {
+          setTimeout(step, 30);
+          return;
+        }
         const stay = elsewhere();
         finish();
         if (place instanceof HTMLTextAreaElement) {

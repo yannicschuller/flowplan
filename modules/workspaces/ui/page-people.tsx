@@ -15,7 +15,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { Hint } from "./share-hint";
 import { ShareRequestForm, ShareRequests, type MyShareRequest, type ShareRequestCommand, type ShareRequestEntry } from "./share-request";
 import { showToast } from "@/modules/ui/ui/toast";
-import { Avatar, api } from "@/modules/ui/ui/ui";
+import { Avatar, api, reportError } from "@/modules/ui/ui/ui";
 
 export type Shares = {
   manage: boolean;
@@ -92,8 +92,11 @@ export function PagePeople({
   };
   const copyInvite = async (token: string) => {
     const link = `${location.origin}/?invite=${token}`;
-    if (await copyToClipboard(link)) showToast({ text: t("Einladungslink kopiert.", "Invitation link copied.") });
-    else onError(link);
+    if (!(await copyToClipboard(link))) return onError(link);
+    const copied = t("Einladungslink kopiert.", "Invitation link copied.");
+    // Whoever has the link has the invitation.
+    const warning = t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.");
+    showToast({ text: `${copied} ${warning}` });
   };
   const roleLabel = (value: Role) =>
     value === "owner" ? t("Eigentümer", "Owner") : value === "editor" ? t("Bearbeiten", "Edit") : t("Ansehen", "View||role");
@@ -206,22 +209,24 @@ export function PagePeople({
             )}
           </li>
         ))}
-        {shares?.pending.map((p) => (
+        {shares?.pending.map(({ inviteToken, ...p }) => (
           <li className="sh-row flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1*theme(--spacing-fixed-6))] rounded-control" key={p.email}>
             <Avatar name={p.email} userId={null} />
             <span className="sh-who flex min-w-[0]">
               <strong>{p.email}</strong>
               <small>{t("Eingeladen, noch kein Konto", "Invited, no account yet")}</small>
             </span>
-            {p.inviteToken && (
+            {inviteToken && (
               <button
                 type="button"
-                className="button compact"
-                title={t("Wer den Link angemeldet öffnet, nimmt die Einladung an – gib ihn nur der eingeladenen Person.", "Whoever opens the link signed in takes the invitation – give it only to the invited person.")}
+                className="icon-button"
+                title={t("Einladungslink kopieren", "Copy invitation link")}
                 aria-label={t(`Einladungslink für ${p.email} kopieren`, `Copy the invitation link for ${p.email}`)}
-                onClick={() => void copyInvite(p.inviteToken!)}
+                onClick={() => {
+                  copyInvite(inviteToken).catch(reportError);
+                }}
               >
-                <LinkSimple size={14} aria-hidden /> {t("Einladungslink kopieren", "Copy invitation link")}
+                <LinkSimple size={16} aria-hidden />
               </button>
             )}
             {roleSelect(p.role, t(`Seitenrechte für ${p.email}`, `Page permissions for ${p.email}`), (value) => command({ action: "page.shareUpdate", email: p.email, role: value }))}

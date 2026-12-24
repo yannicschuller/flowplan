@@ -32,6 +32,7 @@ const REFUSED_WINDOW = 15 * 60_000;
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 export const webdavOn = async () => (await instanceSettings()).webdav;
 
+const spaceIds = z.array(z.string());
 const input = z.object({
   name: z.string().trim().min(1).max(WEBDAV_NAME_MAX),
   scope: z.enum(["read", "write"]),
@@ -40,7 +41,7 @@ const input = z.object({
   days: z.number().int().min(1).max(3650).nullable().optional(),
 });
 // The command webdav.create, in its transaction.
-export async function createWebdavPassword(user: Identity, raw: unknown) {
+export async function createWebdavPassword(user: Identity, raw: Parameters<typeof input.parse>[0]) {
   if (user.demo) throw new HttpError(403, "In der Demo nicht verfügbar.");
   // A credential of its own would outlive the API token (as for CalDAV).
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
@@ -68,13 +69,14 @@ export async function createWebdavPassword(user: Identity, raw: unknown) {
   return { id: row, password, username: user.email || user.name, address: webdavAddress(appUrl()) };
 }
 // webdav.revoke: at once, with its locks.
-export async function revokeWebdavPassword(user: Identity, passwordId: unknown) {
+const passwordKey = z.string();
+export async function revokeWebdavPassword(user: Identity, passwordId: Parameters<typeof passwordKey.parse>[0]) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
-  if ((await run("DELETE FROM webdav_passwords WHERE id=? AND user_id=?", z.string().parse(passwordId), user.id)).changes) securityEvent("account.webdav_revoked", { actorId: user.id });
+  if ((await run("DELETE FROM webdav_passwords WHERE id=? AND user_id=?", passwordKey.parse(passwordId), user.id)).changes) securityEvent("account.webdav_revoked", { actorId: user.id });
 }
 
 type Row = { id: string; name: string; scope: WebdavScope; spaces: string | null; created_at: number; expires_at: number | null; last_used_at: number | null };
-const chosen = (row: { spaces: string | null }) => (row.spaces === null ? null : (JSON.parse(row.spaces) as string[]));
+const chosen = (row: { spaces: string | null }) => (row.spaces === null ? null : spaceIds.parse(JSON.parse(row.spaces)));
 export async function webdavSettings(user: Identity): Promise<WebdavSettings> {
   const spaces = user.demo ? [] : await webdavSpaces(user);
   const names = new Map(spaces.map((s) => [s.id, s.name]));

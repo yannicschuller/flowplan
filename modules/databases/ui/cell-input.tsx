@@ -1043,7 +1043,7 @@ function FilesInput({
               )}
               {/* An office server edits it (#1664), or shows what has no preview here. */}
               {fileIdOf(url) && (
-                <OfficeEditLink src={url} name={fileLabel(url, names)} className="file-preview-button" view={!isPreviewableOffice(fileLabel(url, names)) && !isPreviewableSheet(fileLabel(url, names))} />
+                <OfficeEditLink src={url} name={fileLabel(url, names)} view={!isPreviewableOffice(fileLabel(url, names)) && !isPreviewableSheet(fileLabel(url, names))} />
               )}
               {/* Its stored name (#1138): an uploaded file of this database. */}
               {!disabled && renaming !== url && fileIdOf(url) && names.has(url) && (

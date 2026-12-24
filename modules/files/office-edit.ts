@@ -7,7 +7,8 @@
 import { isOfficeExtension, type OfficeExtension, type OfficeFormat, type OfficeOffer } from "@/modules/shared/office-formats";
 import { extensionOf } from "./file-kinds";
 
-export type OfficeMode = "edit" | "view";
+export const OFFICE_MODES = ["edit", "view"] as const;
+export type OfficeMode = (typeof OFFICE_MODES)[number];
 
 // Whether the office server edits a file of this name, only shows it, or
 // does not know it. `may`: the person may change the file.
@@ -21,13 +22,13 @@ export function officeModeFor(offer: OfficeOffer | null | undefined, name: strin
 // New files in a folder.
 export const OFFICE_KINDS = ["document", "sheet", "slides"] as const;
 export type OfficeKind = (typeof OFFICE_KINDS)[number];
-const NEW: Record<OfficeFormat, Record<OfficeKind, OfficeExtension>> = {
+const NEW = {
   ooxml: { document: "docx", sheet: "xlsx", slides: "pptx" },
   odf: { document: "odt", sheet: "ods", slides: "odp" },
-};
-export const newOfficeExtension = (format: OfficeFormat, kind: OfficeKind) => NEW[format][kind];
+} satisfies Record<OfficeFormat, Record<OfficeKind, OfficeExtension>>;
+export const newOfficeExtension = (format: OfficeFormat, kind: OfficeKind): OfficeExtension => NEW[format][kind];
 // What can be made new: only what the office server can also edit.
 export const newOfficeKinds = (offer: OfficeOffer | null | undefined) => (offer ? OFFICE_KINDS.filter((kind) => offer.edit.includes(newOfficeExtension(offer.newFormat, kind))) : []);
 
-// The page with the editor (app/office/[id]/page.tsx).
+// The page with the editor (src/routes/office.$id.tsx).
 export const officePageUrl = (fileId: string) => `/office/${fileId}`;

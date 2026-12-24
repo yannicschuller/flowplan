@@ -10860,86 +10860,12 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* The filter below the search (#1694, modules/databases/ui/relation-filter-bar.tsx):
-   chips with the conditions, and the open one's controls in the picker. */
 .relation-picker:focus {
   outline: none;
-}
-.relation-filter {
-  margin-top: var(--space-1);
-  font-size: var(--text-sm);
-}
-.relation-filter-chips {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-.relation-filter .toolbar-chip {
-  min-width: 0;
-  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
-  background: var(--bg);
-  color: var(--text);
-}
-.relation-filter .toolbar-chip:is(:hover, .open) {
-  background: var(--hover);
-}
-/* As many controls side by side as fit: a table cell is narrow. */
-.relation-filter-panel {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  padding: var(--space-2);
-  border-radius: var(--radius-sm);
-  background: var(--surface);
-}
-.relation-filter-panel .filter-field {
-  display: block;
-  min-width: 0;
-}
-.relation-filter-panel :is(.fp-select, input:not([type="checkbox"])) {
-  width: 100%;
-  min-width: 0;
-}
-.relation-filter-panel .filter-values {
-  max-height: 120px;
-}
-.relation-filter-panel .relative-filter-options {
-  padding: 0;
-}
-.relation-filter-panel .relative-filter-options label,
-.relation-filter-panel .filter-values label {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-.relation-filter-panel > p {
-  grid-column: 1 / -1;
-  margin: 0;
 }
 .relation-options .relation-outside {
   margin: var(--space-2) 0 var(--space-1);
   font-size: var(--text-xs);
-}
-@media (pointer: coarse) {
-  .relation-filter :is(.toolbar-chip, .personal-filter-add) {
-    min-height: var(--control-touch);
-  }
-  .relation-filter .personal-filter-remove {
-    width: var(--control-touch);
-    height: var(--control-touch);
-  }
-}
-/* The same bar in a relation's settings (#1709). */
-.relation-default-filter {
-  margin-bottom: var(--space-4);
-}
-.relation-default-filter-title {
-  font-weight: 500;
-}
-.relation-default-filter > small {
-  display: block;
-  margin-top: var(--space-2);
 }
 .rollup-error {
   color: var(--secondary);
@@ -12147,19 +12073,6 @@ tr.order-drop-after > td {
 }
 .linked-database-header a {
   color: var(--blue);
-}
-/* The title of a database just made in the page, written in the header. */
-.linked-database-title {
-  flex: 1 1 200px;
-  width: auto;
-  min-width: 0;
-  min-height: 0;
-  padding: 4px 8px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: var(--text-lg);
-  font-weight: 600;
 }
 .linked-database-header > button {
   margin-left: auto;

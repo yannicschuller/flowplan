@@ -760,7 +760,7 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
       // modules/office/office-server.ts); left out without one.
       ...(await officeOffer().then((office) => (office ? { office } : {}))),
       // Folders over WebDAV (#1663): without it its settings are not there.
-      ...((await instanceSettings()).webdav && !user.demo ? { webdav: true } : {}),
+      ...((await instanceSettings()).webdav && !user.demo && { webdav: true }),
       legal: legalLinks(),
       // The marketplace's origin and this version (modules/marketplace/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),

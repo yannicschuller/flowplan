@@ -145,7 +145,7 @@ export function requestSessionHash(req: Request): string | null {
 export async function identityOfSession(sessionHash: string): Promise<Identity | null> {
   const s = await db.one<User & { groups_json: string }>("SELECT u.*,s.groups_json FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.disabled=0", sessionHash, Date.now());
   if (!s) return null;
-  const groups = JSON.parse(s.groups_json) as string[];
+  const groups = z.array(z.string()).parse(JSON.parse(s.groups_json));
   return {
     id: s.id,
     name: s.name,
@@ -157,7 +157,7 @@ export async function identityOfSession(sessionHash: string): Promise<Identity |
     demo: !!s.demo_until,
     groups,
     isAdmin: !s.demo_until && groups.includes(adminGroup()),
-    ...(!s.demo_until && (await needsTwoFactorSetup(s.id)) ? { twoFactorSetup: true } : {}),
+    ...(!s.demo_until && (await needsTwoFactorSetup(s.id)) && { twoFactorSetup: true }),
     unlockKey: sessionUnlockKey(sessionHash),
   };
 }

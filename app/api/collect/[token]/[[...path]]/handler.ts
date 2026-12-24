@@ -31,13 +31,13 @@ const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-r
 const bodySchema = z.record(z.string(), z.json());
 const refuse = (e: HttpError) => Response.json({ error: e.message }, { status: e.status, headers });
 
-function error(e: unknown) {
-  if (e instanceof z.ZodError || e instanceof SyntaxError) return refuse(new HttpError(400, COLLECT_TEXTS.again));
-  if (!(e instanceof HttpError)) {
-    console.error(e);
-    return Response.json({ error: COLLECT_TEXTS.again }, { status: serverError(e), headers });
+function error(cause: unknown) {
+  if (cause instanceof z.ZodError || cause instanceof SyntaxError) return refuse(new HttpError(400, COLLECT_TEXTS.again));
+  if (!(cause instanceof HttpError)) {
+    console.error(cause);
+    return Response.json({ error: COLLECT_TEXTS.again }, { status: serverError(cause), headers });
   }
-  return refuse(visitorError(e));
+  return refuse(visitorError(cause));
 }
 
 const run = (method: string) =>

@@ -394,7 +394,7 @@ export async function decryptFolderFile(keys: (version: number) => SpaceKey | un
   const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(FOLDER_MAGIC.length);
   let header: FileHeader;
   try {
-    header = JSON.parse(decoder.decode(bytes.subarray(start, start + length))) as FileHeader;
+    header = JSON.parse(decoder.decode(bytes.subarray(start, start + length)));
   } catch {
     throw new DecryptError();
   }
@@ -408,16 +408,17 @@ export async function encryptFileMeta(key: SpaceKey, spaceId: string, fileId: st
   return JSON.stringify({ v: key.version, d: toBase64(await encryptContent(key, utf8(JSON.stringify(meta)), metaContext(spaceId, fileId, key.version))) });
 }
 export async function decryptFileMeta(keys: (version: number) => SpaceKey | undefined, spaceId: string, fileId: string, cipher: string): Promise<FileMeta> {
-  const parsed = JSON.parse(cipher) as { v: number; d: string };
+  const parsed: TextCipher = JSON.parse(cipher);
   const key = keys(parsed.v);
   if (!key) throw new DecryptError();
-  return JSON.parse(decoder.decode(await decryptContent(key, fromBase64(parsed.d), metaContext(spaceId, fileId, parsed.v)))) as FileMeta;
+  const meta: FileMeta = JSON.parse(decoder.decode(await decryptContent(key, fromBase64(parsed.d), metaContext(spaceId, fileId, parsed.v))));
+  return meta;
 }
 export async function encryptThumb(key: SpaceKey, spaceId: string, fileId: string, bytes: Uint8Array) {
   return JSON.stringify({ v: key.version, d: toBase64(await encryptContent(key, bytes, thumbContext(spaceId, fileId, key.version))) });
 }
 export async function decryptThumb(keys: (version: number) => SpaceKey | undefined, spaceId: string, fileId: string, cipher: string) {
-  const parsed = JSON.parse(cipher) as { v: number; d: string };
+  const parsed: TextCipher = JSON.parse(cipher);
   const key = keys(parsed.v);
   if (!key) throw new DecryptError();
   return await decryptContent(key, fromBase64(parsed.d), thumbContext(spaceId, fileId, parsed.v));

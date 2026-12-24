@@ -12,7 +12,10 @@
 // merged without them would lose data. Each caller asks before it changes
 // anything, so a missing registration stops the operation at the start.
 // On globalThis because bundles may hold this module more than once.
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import type { Identity, Page } from "@/modules/shared/types";
+
+type CommandInput = Parameters<CommandRunner>[1];
 
 export type EmergencyMarkdownInput = {
   pageId?: string;
@@ -51,8 +54,8 @@ export type AuthHooks = {
   // Encrypted folders (#1662, modules/encrypted-folders/e2ee-folders.ts): the names and
   // thumbnails of their files, moving files between encrypted spaces, and
   // what says that a folder's content changed.
-  setEncryptedFileMeta: (user: Identity, input: Record<string, unknown>, after: (() => void)[]) => Promise<unknown>;
-  moveEncryptedFiles: (user: Identity, input: Record<string, unknown>, after: (() => void)[]) => Promise<unknown>;
+  setEncryptedFileMeta: (user: Identity, input: CommandInput, after: (() => void)[]) => Promise<{ ok: boolean }>;
+  moveEncryptedFiles: (user: Identity, input: CommandInput, after: (() => void)[]) => Promise<{ ok: boolean; targetId: string; files: number }>;
   folderRevision: (page: Pick<Page, "id" | "updated_at">) => Promise<string>;
   // Revoking a share link or record share (security-admin.ts): its projections go with it.
   dropLiveProjections: (tokens: string[]) => Promise<void>;

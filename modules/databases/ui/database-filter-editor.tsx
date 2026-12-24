@@ -89,7 +89,7 @@ export function FilterConditionFields({
 }: {
   node: Filter;
   fields: Field[];
-  related: Record<string, Row[]>;
+  related: Record<string, Pick<Row, "id" | "cells">[]>;
   members: Pick<MemberProfile, "id" | "name">[];
   zones: string[];
   filterNow: number;

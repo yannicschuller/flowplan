@@ -55,10 +55,16 @@ export type Discovery = {
   proof: ProofKeys | null;
 };
 const MAX_DISCOVERY_BYTES = 4 * 1024 * 1024;
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+]);
 const unescape = (text: string) =>
   text.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(amp|lt|gt|quot|apos));/gi, (whole, hex, dec, name) => {
-    if (name) return ENTITIES[name.toLowerCase()];
+    if (name) return ENTITIES.get(name.toLowerCase()) ?? whole;
     const code = parseInt(hex || dec, hex ? 16 : 10);
     return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
   });
@@ -110,7 +116,8 @@ const FRESH_MS = 60 * 60_000,
   RETRY_MS = 30_000,
   FORCED_MS = 60_000;
 type Kept = { data: Discovery | null; at: number; failedAt: number; loading: Promise<Discovery | null> | null };
-const kept = ((globalThis as { flowplanOffice?: Map<string, Kept> }).flowplanOffice ??= new Map());
+const holder: typeof globalThis & { flowplanOffice?: Map<string, Kept> } = globalThis;
+const kept = (holder.flowplanOffice ??= new Map());
 export const forgetDiscovery = () => kept.clear();
 function reload(server: OfficeServer, entry: Kept) {
   return (entry.loading ??= readDiscovery(server.internal, server.allowPrivate)
@@ -184,8 +191,16 @@ export async function checkOfficeServer(input?: string): Promise<OfficeCheck> {
 
 // Placeholders the discovery may hold in an address: "<ui=UI_LLCC&>".
 export function editorUrl(server: Pick<OfficeServer, "url" | "origin">, urlsrc: string, values: { source: string; language: string; dark: boolean }): string {
-  const known: Record<string, string> = { UI_LLCC: values.language, DC_LLCC: values.language, THEME_ID: values.dark ? "2" : "1", WOPI_SOURCE: values.source };
-  const filled = urlsrc.replace(/<([A-Za-z_]+)=([A-Z_]+)&?>/g, (_, name: string, value: string) => (Object.hasOwn(known, value) ? `${name}=${encodeURIComponent(known[value])}&` : ""));
+  const known = new Map([
+    ["UI_LLCC", values.language],
+    ["DC_LLCC", values.language],
+    ["THEME_ID", values.dark ? "2" : "1"],
+    ["WOPI_SOURCE", values.source],
+  ]);
+  const filled = urlsrc.replace(/<([A-Za-z_]+)=([A-Z_]+)&?>/g, (_, name: string, value: string) => {
+    const placed = known.get(value);
+    return placed === undefined ? "" : `${name}=${encodeURIComponent(placed)}&`;
+  });
   const given = new URL(filled, `${server.url}/`);
   // Always the entered server, under the path it was entered with (an
   // address without a host has a path without a slash).

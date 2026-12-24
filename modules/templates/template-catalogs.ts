@@ -25,16 +25,10 @@ const withColors = (catalog: Record<string, CatalogTemplate>) =>
 // through the same rule, so an option and the records that use it stay in
 // step (optionColors is keyed by the option); ids (one word in lower case)
 // stay as they are.
-const american = <T>(value: T): T =>
-  (typeof value === "string"
-    ? /^[a-z0-9_:@+-]*$/.test(value)
-      ? value
-      : americanEnglish(value)
-    : Array.isArray(value)
-      ? value.map(american)
-      : value && typeof value === "object"
-        ? Object.fromEntries(Object.entries(value).map(([key, inner]) => [american(key), american(inner)]))
-        : value) as T;
+const americanText = (text: string) => (/^[a-z0-9_:@+-]*$/.test(text) ? text : americanEnglish(text));
+// Every string of the catalog's JSON, the keys as well.
+const american = (catalog: Record<string, CatalogTemplate>): Record<string, CatalogTemplate> =>
+  JSON.parse(JSON.stringify(catalog).replace(/"(?:[^"\\]|\\.)*"/g, (quoted) => JSON.stringify(americanText(JSON.parse(quoted)))));
 
 export const catalogFor = (locale: Locale): Record<string, CatalogTemplate> => {
   let catalog = colored.get(locale);

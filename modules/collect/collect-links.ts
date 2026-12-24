@@ -22,6 +22,7 @@ import { z } from "zod";
 import { adminUserIds } from "@/modules/auth/auth";
 import { HttpError } from "@/modules/platform/http-error";
 import { COLLECT_DEFAULT_DAYS, COLLECT_DEFAULTS, COLLECT_LIMITS, COLLECT_TEXTS, collectOptions, readCollectOptions, type CollectLink, type CollectOptions, type CollectState } from "./collect-config";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { all, id, lockFor, one, run } from "@/modules/platform/db";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { NOT_A_FOLDER } from "@/modules/folders/folders";
@@ -90,12 +91,12 @@ export async function stateOf(link: CollectRow, now = Date.now()): Promise<Stand
   return { state: full ? "full" : "open", open: { link, options, page, owner: { ...who, isAdmin: (await adminUserIds()).includes(who.id) } } };
 }
 
-export const linkByToken = async (token: unknown) =>
-  typeof token === "string" && TOKEN.test(token) ? ((await one<CollectRow>("SELECT * FROM collect_links WHERE token=?", token)) ?? null) : null;
+export const linkByToken = async (token: string | undefined) =>
+  token !== undefined && TOKEN.test(token) ? ((await one<CollectRow>("SELECT * FROM collect_links WHERE token=?", token)) ?? null) : null;
 
 // For a visitor: the open link, or the one refusal there is.
 export const closed = () => new HttpError(410, COLLECT_TEXTS.closed);
-export async function openLink(token: unknown, now = Date.now(), { full = false } = {}): Promise<OpenLink> {
+export async function openLink(token: string | undefined, now = Date.now(), { full = false } = {}): Promise<OpenLink> {
   const link = await linkByToken(token);
   const standing = link && (await stateOf(link, now));
   if (!standing || !("open" in standing) || (standing.state === "full" && !full)) throw closed();
@@ -118,8 +119,9 @@ export const collectUrl = (token: string) => publicUrl(`/collect/${token}`);
 
 // A folder this person may share (as for a share link), opened if it lies
 // behind a lock.
-async function sharedFolder(user: Identity, pageId: unknown) {
-  const page = await requirePageSharer(user, z.uuid().parse(pageId));
+const folderId = z.uuid();
+async function sharedFolder(user: Identity, pageId: Parameters<typeof folderId.parse>[0]) {
+  const page = await requirePageSharer(user, folderId.parse(pageId));
   await requireUnlocked(user, page);
   if (page.kind !== "folder") throw new HttpError(400, NOT_A_FOLDER);
   return page;
@@ -145,7 +147,7 @@ async function present(link: CollectRow): Promise<CollectLink> {
 }
 
 // GET /api/pages/<id>/collect-links.
-export async function listCollectLinks(user: Identity, pageId: unknown): Promise<{ links: CollectLink[] }> {
+export async function listCollectLinks(user: Identity, pageId: string): Promise<{ links: CollectLink[] }> {
   const page = await sharedFolder(user, pageId);
   const links: CollectLink[] = [];
   for (const link of await all<CollectRow>("SELECT * FROM collect_links WHERE page_id=? ORDER BY created_at,id", page.id)) links.push(await present(link));
@@ -166,7 +168,7 @@ const fitting = (options: CollectOptions): CollectOptions => ({ ...options, visi
 
 // collect.create, collect.update, collect.renew, collect.delete – inside the
 // command's transaction.
-export async function collectCommand(user: Identity, action: string, b: Record<string, unknown>) {
+export async function collectCommand(user: Identity, action: string, b: Parameters<CommandRunner>[1]) {
   const page = await sharedFolder(user, b.pageId);
   const now = Date.now();
   if (action === "collect.create") {

@@ -78,7 +78,7 @@ export async function discardBody(reader: ReadableStreamDefaultReader<Uint8Array
 // Content-Length. null: larger than maxBytes. The caller moves or removes it.
 export async function receiveBody(req: Request, { uploads, prefix, maxBytes }: { uploads: string; prefix: string; maxBytes: number }): Promise<{ path: string; size: number; head: Buffer } | null> {
   if (Number(req.headers.get("content-length") || 0) > maxBytes) {
-    if (req.body) void discardBody(req.body.getReader());
+    if (req.body) discardBody(req.body.getReader()).catch(console.error);
     return null;
   }
   sweepIncoming(uploads);
@@ -96,7 +96,7 @@ export async function receiveBody(req: Request, { uploads, prefix, maxBytes }: {
       if (size < HEAD_BYTES) head.push(Buffer.from(part.value.subarray(0, HEAD_BYTES - size)));
       size += part.value.length;
       if (size > maxBytes) {
-        void discardBody(reader);
+        discardBody(reader).catch(console.error);
         return null;
       }
       for (let at = 0; at < part.value.length; ) at += (await handle.write(part.value, at)).bytesWritten;

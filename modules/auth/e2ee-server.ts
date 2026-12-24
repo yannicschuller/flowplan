@@ -621,7 +621,7 @@ export async function encryptedPageData(user: Identity, page: Page) {
       keyVersion: space.key_version,
       encryptTitles: !!space.encrypt_titles,
     },
-    ...(page.kind === "folder" ? { folder: { revision: await authHooks().folderRevision(page) } } : {}),
+    ...(page.kind === "folder" && { folder: { revision: await authHooks().folderRevision(page) } }),
     images: [],
     files: [],
     publication: null,

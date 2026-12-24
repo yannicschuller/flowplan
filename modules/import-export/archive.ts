@@ -499,7 +499,7 @@ async function addDatabaseVersions(
     const version = archivedVersion(stored);
     // Picker filters (#1709) as in the current schema: only what they see.
     if (version.html.includes('"pickerFilter"')) {
-      const payload = JSON.parse(version.html) as { database?: { fields?: Field[] } };
+      const payload: { database?: { fields?: Field[] } } = JSON.parse(version.html);
       if (payload.database?.fields) payload.database.fields = await readablePickerFilters(user, payload.database.fields);
       version.html = JSON.stringify(payload);
     }
@@ -906,7 +906,7 @@ async function snapshotFor(user: Identity, wid: string) {
         // Only for those who see it in the folder too.
         const sender = await one<{ visit: string; name: string; email: string; file: string; at: number }>("SELECT v.id visit,v.name,v.email,c.name file,c.at FROM collect_files c JOIN collect_visits v ON v.id=c.visit_id WHERE c.file_id=?", f.id);
         const collected = sender && ["editor", "owner"].includes((await pageRole(user, p)) ?? "") ? sender : null;
-        return { ...file, size: data.size, sha256: data.sha256, ...(!!in_folder && { in_folder: 1 as const, ...(!!created_at && { created_at: created_at.slice(0, 19) }) }), ...(former.length > 0 && { former_names: former }), ...(collected ? { collected: { ...collected, at: Number(collected.at) } } : {}), ...(await exportFileInk(f.id)) };
+        return { ...file, size: data.size, sha256: data.sha256, ...(!!in_folder && { in_folder: 1 as const, ...(!!created_at && { created_at: created_at.slice(0, 19) }) }), ...(former.length > 0 && { former_names: former }), ...(!!collected && { collected: { ...collected, at: Number(collected.at) } }), ...(await exportFileInk(f.id)) };
       }),
     ),
   };

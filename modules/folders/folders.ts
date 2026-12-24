@@ -132,7 +132,7 @@ const present = (f: FileRow, senders: boolean): FolderFile => ({
   kind: kindOf(f.mime || ""),
   createdAt: f.created_at,
   createdBy: f.created_by && !f.sent ? { id: f.created_by, name: f.person || "" } : null,
-  ...(f.sent ? { sentBy: { name: (senders && f.sender) || "", email: (senders && f.email) || "" } } : {}),
+  ...(!!f.sent && { sentBy: { name: (senders && f.sender) || "", email: (senders && f.email) || "" } }),
 });
 
 // One window of a folder's files, for anyone who has checked the page
@@ -180,7 +180,7 @@ export async function listFolder(user: Identity, pageId: string, query: FolderQu
   const pages = options.offset || options.kind !== "all" || options.person ? [] : await subPages(user, page, options);
   // The office server opens files from here (#1664, modules/office/office-sessions.ts).
   const office = !user.apiScope && !!(await officeOffer(300)) && !(await pageShielded(page.id));
-  return { pageId: page.id, pages, files, total, bytes, offset: options.offset, people, ...(sent ? { sent } : {}), canEdit: !blocked, ...(!!blocked && { blocked }), ...(office ? { office: true } : {}) };
+  return { pageId: page.id, pages, files, total, bytes, offset: options.offset, people, ...(sent && { sent }), canEdit: !blocked, ...(!!blocked && { blocked }), ...(office && { office: true }) };
 }
 
 type SubPageRow = Page & { created_at?: string };

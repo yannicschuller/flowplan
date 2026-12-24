@@ -19,6 +19,7 @@ import { folderKey, zipNames } from "@/modules/folders/folder-paths";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 import { tr as t } from "@/modules/i18n/locale-tag";
 import { serverMessage } from "@/modules/i18n/server-message";
+import { errorMessage } from "@/modules/platform/error-message";
 import type { TreeFile } from "@/modules/folders/tree-files";
 import { ensureReadable } from "@/modules/ui/unreadable-file";
 import { sendWithProgress } from "@/modules/ui/upload-progress";
@@ -72,7 +73,7 @@ export async function readSecretFile(spaceId: string, fileId: string, options: {
   const answer = await fetch(`/api/files/${fileId}${options.versionId ? `?fileVersion=${options.versionId}` : ""}`, { cache: "no-store", signal: options.signal });
   if (!answer.ok) throw new ApiError(answer.status === 404 ? t("Die Datei gibt es nicht mehr.", "The file no longer exists.") : t("Die Datei konnte nicht geladen werden.", "The file could not be loaded."), answer.status);
   try {
-    return (await e2ee.decryptFolderFile(keysOf(spaceId), spaceId, fileId, new Uint8Array(await answer.arrayBuffer()))) as Bytes;
+    return await e2ee.decryptFolderFile(keysOf(spaceId), spaceId, fileId, new Uint8Array(await answer.arrayBuffer()));
   } catch {
     throw new Error(t("Die Datei lässt sich mit deinen Schlüsseln nicht öffnen.", "The file can't be opened with your keys."));
   }
@@ -102,7 +103,7 @@ async function drawThumb(bytes: Bytes, mime: string): Promise<Bytes | null> {
     try {
       await renderPage(doc, 1, canvas, THUMB_WIDTH, 1);
     } finally {
-      void doc.loadingTask?.destroy();
+      doc.loadingTask?.destroy().catch(console.error);
     }
   } else if (drawable(mime)) {
     const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
@@ -154,7 +155,7 @@ export async function loadPictures(folderId: string, spaceId: string, files: rea
       try {
         const bytes = await e2ee.decryptThumb(keysOf(spaceId), spaceId, file.id, thumbs[file.id]);
         if (signal.aborted) return;
-        pictures.set(pictureKey(file), URL.createObjectURL(new Blob([bytes as Bytes])));
+        pictures.set(pictureKey(file), URL.createObjectURL(new Blob([bytes])));
       } catch {}
     }
     onLoaded();
@@ -183,11 +184,11 @@ async function send(form: FormData, size: number, signal?: AbortSignal, onShare?
     signal?.removeEventListener("abort", stop);
   }
 }
-const sealedForm = (sealed: Uint8Array, fields: Record<string, string>) => {
+const sealedForm = (sealed: Bytes, fields: Record<string, string>) => {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.set(name, value);
   form.set("purpose", fields.purpose ?? "e2ee");
-  form.set("file", new Blob([sealed as Bytes], { type: "application/octet-stream" }), "encrypted.bin");
+  form.set("file", new Blob([sealed], { type: "application/octet-stream" }), "encrypted.bin");
   return form;
 };
 const checkSize = (size: number) => {
@@ -221,11 +222,15 @@ export async function putSecretVersion(spaceId: string, folderId: string, file: 
 export async function versionMeta(spaceId: string, fileId: string, cipher: string) {
   return await e2ee.decryptFileMeta(keysOf(spaceId), spaceId, fileId, cipher);
 }
-// The name of a file in the trash; null while this tab is locked.
+// The name of a file in the trash; null while this tab is locked or without its key.
 export async function trashedName(spaceId: string, fileId: string, cipher: string) {
-  if (!(await openSpace(spaceId).catch(() => null))) return null;
-  const { name, mime } = await versionMeta(spaceId, fileId, cipher);
-  return { name, mime };
+  try {
+    if (!(await openSpace(spaceId))) return null;
+    const { name, mime } = await versionMeta(spaceId, fileId, cipher);
+    return { name, mime };
+  } catch {
+    return null;
+  }
 }
 export async function restoreSecretVersion(spaceId: string, folderId: string, file: Pick<SecretFile, "id" | "name">, version: { id: string; cipher: string }, expectedVersion: number) {
   const meta = await versionMeta(spaceId, file.id, version.cipher);
@@ -283,7 +288,7 @@ export function closeJob(id: number) {
   for (const listener of listeners) listener();
 }
 const AT_ONCE = 3;
-const errorText = (error: unknown) => serverMessage((error as Error).message) || t("Das hat nicht geklappt.", "That didn't work.");
+const errorText = (message: string | undefined) => serverMessage(message) || t("Das hat nicht geklappt.", "That didn't work.");
 
 // `prepare` finds out what there is to do; `after` runs once everything has
 // arrived. The space stays unlocked while a job runs.
@@ -319,7 +324,7 @@ function startJob(label: string, prepare: (signal: AbortSignal) => Promise<Item[
             done++;
           } catch (error) {
             if (signal.aborted) return;
-            failed.push({ item: mine, name: mine.name, error: errorText(error) });
+            failed.push({ item: mine, name: mine.name, error: errorText(errorMessage(error)) });
           }
           shares.set(mine, 1);
           change(id, { done });
@@ -329,15 +334,17 @@ function startJob(label: string, prepare: (signal: AbortSignal) => Promise<Item[
       await Promise.all(Array.from({ length: AT_ONCE }, worker));
       if (!signal.aborted && !failed.length) await after?.();
     } catch (error) {
-      if (!signal.aborted) failed.push({ item: null, name: label, error: errorText(error) });
+      if (!signal.aborted) failed.push({ item: null, name: label, error: errorText(errorMessage(error)) });
     } finally {
       release();
     }
     const again = failed.flatMap((f) => (f.item ? [f.item] : []));
-    retries.set(id, () => void work(failed.some((f) => !f.item) && !again.length ? find : async () => again));
+    retries.set(id, () => {
+      work(failed.some((f) => !f.item) && !again.length ? find : async () => again).catch(console.error);
+    });
     change(id, { state: signal.aborted ? "cancelled" : "done", current: "", failed: failed.map(({ name, error }) => ({ name, error })), finished: finished(done, failed.length > 0) });
   };
-  void work(prepare);
+  work(prepare).catch(console.error);
   return id;
 }
 
@@ -465,7 +472,7 @@ export function transferFiles({ mode, files, from, to, title, purge }: Transfer)
                 const answer = await fetch(`/api/files/${file.id}`, { cache: "no-store", signal });
                 if (!answer.ok) throw new Error(t("Die Datei konnte nicht geladen werden.", "The file could not be loaded."));
                 if (Number(answer.headers.get("Content-Length")) > SECRET_FILE_MAX) {
-                  void answer.body?.cancel();
+                  answer.body?.cancel().catch(console.error);
                   throw new Error(tooLargeText());
                 }
                 bytes = new Uint8Array(await answer.arrayBuffer());
@@ -499,7 +506,7 @@ export function transferFiles({ mode, files, from, to, title, purge }: Transfer)
 // A folder with its subfolders, or files chosen in it, decrypted and packed
 // here: the server could only pack ciphertext.
 export function zipSecretFolder({ folderId, spaceId, title, pages, only }: { folderId: string; spaceId: string; title: string; pages: readonly FolderNode[]; only?: readonly SecretFile[] }) {
-  const packed: { name: string; data: Uint8Array }[] = [];
+  const packed: { name: string; data: Bytes }[] = [];
   startJob(
     t("ZIP erstellen", "Creating the ZIP"),
     async (signal) => {
@@ -531,7 +538,9 @@ export function zipSecretFolder({ folderId, spaceId, title, pages, only }: { fol
       after: async () => {
         const [{ storedZipParts }, { zipSafeName }] = await Promise.all([import("@/modules/shared/stored-zip"), import("@/modules/folders/folder-paths")]);
         packed.sort((a, b) => a.name.localeCompare(b.name));
-        saveBlob(new Blob(storedZipParts(packed, { paths: true }) as Bytes[], { type: "application/zip" }), `${zipSafeName(title, t("Ordner", "Folder"))}.zip`);
+        // As they are, not copied once more.
+        const parts = storedZipParts(packed, { paths: true }).map((part) => (part.buffer instanceof ArrayBuffer && part.byteLength === part.buffer.byteLength ? part.buffer : part.slice()));
+        saveBlob(new Blob(parts, { type: "application/zip" }), `${zipSafeName(title, t("Ordner", "Folder"))}.zip`);
         packed.length = 0;
       },
     },

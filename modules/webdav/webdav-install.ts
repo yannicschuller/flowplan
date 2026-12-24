@@ -1,4 +1,4 @@
-import type { IncomingMessage } from "node:http";
+import type * as http from "node:http";
 
 // The methods of WebDAV (#1663, modules/webdav/webdav.ts) on their way into a route
 // handler. Next.js hands only the standard methods to one, and proxy.ts,
@@ -13,19 +13,22 @@ export const WEBDAV_METHOD_HEADER = "x-flowplan-dav-method";
 export const isWebdavRequest = (url: string | undefined) => !!url && /^\/api\/webdav(?:[/?]|$)/.test(url);
 
 const INSTALLED = Symbol.for("flowplan.webdavMethods");
-type EmitterPrototype = { emit: (this: unknown, event: string | symbol, ...args: unknown[]) => boolean };
-export function installWebdavMethods(server: { prototype: unknown }) {
-  const g = globalThis as { [INSTALLED]?: boolean };
+type EmitterPrototype = { emit(event: string | symbol, ...args: unknown[]): boolean };
+type InstallGlobal = { [INSTALLED]?: boolean };
+// node:http itself is passed in: this file imports only types.
+export function installWebdavMethods({ Server, IncomingMessage }: Pick<typeof http, "Server" | "IncomingMessage">) {
+  const g: typeof globalThis & InstallGlobal = globalThis;
   if (g[INSTALLED]) return;
-  const proto = server.prototype as EmitterPrototype;
+  const proto: EmitterPrototype = Server.prototype;
   const emit = proto.emit;
-  proto.emit = function (this: unknown, event: string | symbol, ...args: unknown[]) {
+  proto.emit = function (event, ...args) {
     if (event === "request" || event === "checkContinue" || event === "checkExpectation") {
-      const req = args[0] as IncomingMessage | undefined;
+      const [req] = args;
+      if (!(req instanceof IncomingMessage)) return emit.call(this, event, ...args);
       // Windows asks the top of the server what it can do before it goes to a
       // folder below: only with this answer it connects the address at all.
-      if (req?.method === "OPTIONS" && req.url === "/" && /^Microsoft-WebDAV-MiniRedir/.test(req.headers["user-agent"] || "")) req.url = "/api/webdav/";
-      if (req?.headers && isWebdavRequest(req.url)) {
+      if (req.method === "OPTIONS" && req.url === "/" && (req.headers["user-agent"] || "").startsWith("Microsoft-WebDAV-MiniRedir")) req.url = "/api/webdav/";
+      if (isWebdavRequest(req.url)) {
         // Set here only: nobody brings their own.
         delete req.headers[WEBDAV_METHOD_HEADER];
         if (WEBDAV_METHODS.includes(req.method || "")) {

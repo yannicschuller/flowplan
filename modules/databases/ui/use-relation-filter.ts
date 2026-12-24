@@ -4,8 +4,11 @@
 // nowhere – and the records that match them, asked of the server
 // (modules/databases/relation-matching.ts), since the browser only has the linked records'
 // titles.
-import { useEffect, useState, type ComponentType, type RefObject } from "react";
+import { useCallback, useState, type ComponentType, type RefObject } from "react";
 import { api } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { waitForInput } from "@/modules/ui/ui/query-boundary";
 import { EMPTY_PERSONAL, readyPersonal } from "@/modules/database-model/personal-filters";
 import type { MatchingAnswer } from "@/modules/database-model/relation-matching-schema";
 import type { Field, FilterGroup, User } from "@/modules/shared/types";
@@ -48,35 +51,37 @@ export function useRelationFilter(source: RelationFilterSource | undefined, reco
   const key = ready.rules.length ? JSON.stringify(ready) : "";
   const pageId = source?.pageId;
   const untouched = changed === null;
-  useEffect(() => {
-    if (!key || !pageId) {
-      setResult(NONE);
-      setLoading(false);
-      return;
-    }
+  // Only shortens the pause: nobody is typing yet when the picker opens with
+  // conditions.
+  const pause = useLiveRef(untouched ? 0 : PAUSE);
+  const match = useCallback(
+    async (signal: AbortSignal) => {
+      if (!key || !pageId) return null;
+      await waitForInput(signal, pause.current ?? PAUSE);
+      const { ids } = await api<MatchingAnswer>(`/api/pages/${pageId}/matching`, { filter: JSON.parse(key) }, {}, signal);
+      return new Set(ids);
+    },
+    [key, pageId, pause],
+  );
+  const answer = (next: Result) => {
+    setResult(next);
+    setAnswered(true);
+    setLoading(false);
+  };
+  useAbortableTask(match, {
+    reload: attempt,
+    revision: String(records),
     // The last answer stays until the new one is there.
-    const request = new AbortController();
-    setLoading(true);
-    const timer = setTimeout(async () => {
-      let next: Result;
-      try {
-        const { ids } = await api<MatchingAnswer>(`/api/pages/${pageId}/matching`, { filter: JSON.parse(key) }, {}, request.signal);
-        next = { within: new Set(ids), error: "" };
-      } catch (e) {
-        next = { within: null, error: (e as Error).message };
-      }
-      if (request.signal.aborted) return;
-      setResult(next);
-      setAnswered(true);
-      setLoading(false);
-      // Nobody is typing yet when the picker opens with conditions.
-    }, untouched ? 0 : PAUSE);
-    return () => {
-      clearTimeout(timer);
-      request.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `untouched` only shortens the pause
-  }, [key, pageId, records, attempt]);
+    onStart: () => {
+      const asks = !!key && !!pageId;
+      if (!asks) setResult(NONE);
+      setLoading(asks);
+    },
+    onSuccess: (within) => {
+      if (within) answer({ within, error: "" });
+    },
+    onError: (error) => answer({ within: null, error: error.message }),
+  });
   // The picker opened with conditions whose records are not known yet: the
   // list waits instead of showing every record for a moment.
   const opening = untouched && !!key && !!pageId && !answered;

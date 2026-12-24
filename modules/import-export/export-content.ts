@@ -602,7 +602,7 @@ const partPage = (space: Space): Page => ({
   public_token: null,
   full_width: 0,
   font: "",
-} as Page);
+});
 
 // A property as data (#1206): what propertyText() shows, as JSON values.
 async function propertyValue(

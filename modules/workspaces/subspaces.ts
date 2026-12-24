@@ -72,7 +72,7 @@ export async function exportedSubspaces(user: Identity, space: Pick<Space, "id" 
       if (child.parent_id !== storedParent || seen.has(child.id)) continue;
       seen.add(child.id);
       const readable = !!(await spaceRole(user, child));
-      const encrypted = !!(child as { encrypted?: number }).encrypted;
+      const encrypted = !!child.encrypted;
       if (readable) out.push({ space: child, parentId, encrypted });
       await walk(child.id, readable && !encrypted ? child.id : parentId);
     }

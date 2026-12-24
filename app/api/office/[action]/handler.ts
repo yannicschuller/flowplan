@@ -35,7 +35,7 @@ export const POST = withRequestLocale(async (req: Request, { params }: Context) 
       const origin = req.headers.get("origin") || new URL(appUrl()).origin;
       return Response.json(await openOfficeFile(user, requestSessionHash(req), fileId, { origin, language: localeTag(contentLocale()), dark, view }), { headers });
     }
-    if (action === "new") return Response.json(await newOfficeFile(user, body), { headers });
+    if (action === "new") return Response.json(await newOfficeFile(user, z.looseObject({}).parse(body)), { headers });
     if (action === "test") {
       requireAdmin(user);
       if (user.apiScope) throw new HttpError(403, "Administrator-Gruppe erforderlich.");

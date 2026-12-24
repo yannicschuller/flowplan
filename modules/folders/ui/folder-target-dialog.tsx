@@ -8,7 +8,6 @@ import { Info, LockKey, LockKeyOpen } from "@phosphor-icons/react";
 import { E2eeSetupDialog, E2eeUnlockDialog } from "@/modules/auth/ui/e2ee";
 import { useE2ee } from "@/modules/auth/ui/e2ee-store";
 import { slot } from "@/modules/ui/host-slots";
-import type { Place } from "@/modules/folders/folder-client";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, reportError } from "@/modules/ui/ui/ui";
 import { errorMessage } from "@/modules/platform/error-message";
@@ -19,13 +18,20 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { MoveTargetPicker, searchHoldsEscape } from "@/modules/database-model/ui/move-target-picker";
 import { moveTargets, parseTargetValue, rememberMoveTarget } from "@/modules/database-model/move-targets";
 import { serverMessage } from "@/modules/i18n/server-message";
-import { folderChanged, folderTargets, moveNeedsAsking, type DraggedFiles } from "@/modules/folders/folder-client";
+import { folderChanged, folderTargets, moveNeedsAsking, type DraggedFiles, type Place } from "@/modules/folders/folder-client";
 import type { MoveCheck } from "@/modules/folders/folders";
+import type { Space } from "@/modules/shared/types";
 
-type Spaces = Parameters<typeof moveTargets>[0]["spaces"];
+type Spaces = readonly (Parameters<typeof moveTargets>[0]["spaces"][number] & Pick<Space, "encrypted">)[];
 type Pages = Parameters<typeof moveTargets>[0]["pages"];
 type Named = { id: string; name: string };
 type T = (de: string, en: string) => string;
+
+// What a move or copy changes, below the folders to choose from.
+const EFFECTS_BOX = "display-grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-md text-secondary-text";
+const EFFECTS = "folder-effects m-0 display-grid gap-1 p-0 list-none";
+// A row, not the global column of a form's label.
+const PURGE = "m-0 mt-2 flex min-h-7 flex-row items-center gap-2 text-md text-foreground pointer-coarse:min-h-11";
 
 const what = (files: readonly Named[], t: T) => (files.length === 1 ? files[0].name : t(`${files.length} Dateien`, `${files.length} files`));
 const movedText = (files: readonly Named[], title: string, t: T) =>
@@ -38,7 +44,7 @@ const movedText = (files: readonly Named[], title: string, t: T) =>
 function routeOf({ spaces, pages }: { spaces: Spaces; pages: Pages }, mode: "move" | "copy", fromId: string | null, targetId: string) {
   const place = (id: string | null): Place => {
     const spaceId = pages.find((p) => p.id === id)?.space_id ?? "";
-    return { folderId: id, spaceId, encrypted: !!(spaces.find((s) => s.id === spaceId) as { encrypted?: number } | undefined)?.encrypted };
+    return { folderId: id, spaceId, encrypted: !!spaces.find((s) => s.id === spaceId)?.encrypted };
   };
   const from = place(fromId),
     to = { ...place(targetId), folderId: targetId };
@@ -96,7 +102,7 @@ function MoveEffects({ check }: { check: MoveCheck }) {
     );
   lines.push(t("Links zu den Dateien bleiben gleich.", "Links to the files stay the same."));
   return (
-    <ul className="folder-effects m-0 display-grid gap-1 p-0 list-none">
+    <ul className={EFFECTS}>
       {lines.map((line) => (
         <li key={line}>{line}</li>
       ))}
@@ -119,14 +125,14 @@ function DeviceEffects({ mode, from, to, purge, onPurge }: { mode: "move" | "cop
   lines.push(t("Höchstens 50 MB pro Datei.", "At most 50 MB per file."));
   return (
     <>
-      <ul className="folder-effects">
+      <ul className={EFFECTS}>
         {lines.map((line) => (
           <li key={line}>{line}</li>
         ))}
       </ul>
       {mode === "move" && !from.encrypted && (
-        <label className="folder-purge">
-          <input type="checkbox" checked={purge} onChange={(e) => onPurge(e.target.checked)} />
+        <label className={PURGE}>
+          <input type="checkbox" className="m-0 size-4" checked={purge} onChange={(e) => onPurge(e.target.checked)} />
           {t("Original sofort endgültig löschen", "Delete the original for good right away")}
         </label>
       )}
@@ -238,14 +244,14 @@ export function FolderTargetDialog({
           <MoveTargetPicker options={options} value={value} onChange={setValue} onConfirm={(chosen) => setValue(chosen)} workspaceId={workspaceId} label={t("Ordner suchen", "Search folder")} disabled={busy} />
         )}
         {route?.device && (
-          <div role="status" className="folder-effects-box">
-            {route.to.encrypted ? <LockKey size={16} aria-hidden="true" /> : <LockKeyOpen size={16} aria-hidden="true" />}
+          <div role="status" className={EFFECTS_BOX}>
+            {route.to.encrypted ? <LockKey size={16} className="mt-0.5" aria-hidden="true" /> : <LockKeyOpen size={16} className="mt-0.5" aria-hidden="true" />}
             <div>
               <DeviceEffects mode={mode} from={route.from} to={route.to} purge={purge} onPurge={setPurge} />
             </div>
           </div>
         )}
-        <div role="status" className={check ? "display-grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-md text-secondary-text" : "hidden"}>
+        <div role="status" className={check ? EFFECTS_BOX : "hidden"}>
           {check && (
             <>
               <Info size={16} className="mt-0.5" aria-hidden="true" />

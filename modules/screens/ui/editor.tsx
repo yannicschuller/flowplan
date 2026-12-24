@@ -2824,24 +2824,22 @@ function TiptapSession({
     ? t("Eine Vorlage kann keine eigene Datenbank enthalten.", "A template cannot hold a database of its own.")
     : deviceOffline() || isPendingPage(pageId) ? t("Eine neue Datenbank braucht eine Verbindung.", "A new database needs a connection.") : "";
   const canAddDatabase = editable && canCreatePages && !embedded && !draft?.journal && !!subPageCreator();
-  async function addDatabase(type: NewDatabaseView) {
+  function addDatabase(type: NewDatabaseView) {
     if (!editor || addingDatabase.current) return;
     addingDatabase.current = true;
-    try {
-      await insertNewDatabase({
-        editor,
-        pageId,
-        rowId: rowId ?? null,
-        type,
-        save: flushOpenDocuments,
-        onNoRoom: () =>
-          onError(t("Hier passt keine Datenbank hinein. Sie liegt als Unterseite bereit.", "A database does not fit here. It is ready as a sub-page.")),
+    insertNewDatabase({
+      editor,
+      pageId,
+      rowId: rowId ?? null,
+      type,
+      save: flushOpenDocuments,
+      onNoRoom: () =>
+        onError(t("Hier passt keine Datenbank hinein. Sie liegt als Unterseite bereit.", "A database does not fit here. It is ready as a sub-page.")),
+    })
+      .catch((error) => onError(errorMessage(error) ?? ""))
+      .finally(() => {
+        addingDatabase.current = false;
       });
-    } catch (error) {
-      onError(errorMessage(error) ?? "");
-    } finally {
-      addingDatabase.current = false;
-    }
   }
   // Flowlets (#1318): below one "Flowlet" entry of the block menu.
   // Only the blocks made for pages (`surfaces`).
@@ -3320,7 +3318,7 @@ function TiptapSession({
               description: databaseBlocked || t("Neue Datenbank in dieser Seite", "New database in this page"),
               icon,
               disabled: !!databaseBlocked,
-              run: () => void addDatabase(type),
+              run: () => addDatabase(type),
             })),
           } satisfies SlashItem,
         ]
@@ -5157,7 +5155,7 @@ function TiptapSession({
                 title={databaseBlocked || undefined}
                 onClick={() => {
                   setLinkedPicker(false);
-                  void addDatabase(type);
+                  addDatabase(type);
                 }}
               >
                 <Icon size={15} aria-hidden />

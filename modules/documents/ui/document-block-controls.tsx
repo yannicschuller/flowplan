@@ -1366,7 +1366,7 @@ export function DocumentBlockControls({
     const dom = editor.view.dom;
     floatingMenuOpened(dom, "block");
     return onOtherFloatingMenu(dom, "block", () => closeMenuLive.current?.());
-  }, [editor, menuOpen]);
+  }, [editor, menuOpen, closeMenuLive]);
   function startPicking() {
     pickingRef.current = true;
     setPicking(true);

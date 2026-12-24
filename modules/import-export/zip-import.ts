@@ -500,7 +500,7 @@ function flowplanLayout(entries: Map<string, ZipData>, nodes: Map<string, Node>,
   const spaces = new Set([""]);
   for (const key of [...nodes.keys()].filter((key) => folderIndex.test(key)).sort((a, b) => a.split("/").length - b.split("/").length)) {
     const flowplan = spaces.has(folderIndex.exec(key)![1]) && nodes.get(key)!.kind === "document" ? splitFrontmatter(text(nodes.get(key)!.path)).data.flowplan : null;
-    if (flowplan && typeof flowplan === "object" && "space" in flowplan) spaces.add(key.slice(0, -"index".length));
+    if (z.util.isObject(flowplan) && "space" in flowplan) spaces.add(key.slice(0, -"index".length));
   }
   const units = [...nodes.keys()]
     .filter((key) => folderIndex.test(key) && spaces.has(folderIndex.exec(key)![1]))

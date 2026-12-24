@@ -158,7 +158,7 @@ export default function PdfViewerDialog({ src, title: given, page: startPage, on
     <div
       className="pdf-viewer position-fixed inset-0 z-(--z-viewer) flex animate-fade-in flex-col bg-pdf-backdrop pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) focus:[outline:none] print:hidden"
       role="dialog" aria-modal="true" aria-label={title || "PDF"} ref={dialog} tabIndex={-1}>
-      <header className="flex min-h-13 items-center gap-2.5 border-b border-b-pdf-bar-line bg-pdf-bar pt-[calc(0.375rem+var(--safe-top))] pr-3 pb-1.5 pl-4 text-pdf-bar-text">
+      <header data-window-bar="" className="flex min-h-13 items-center gap-2.5 border-b border-b-pdf-bar-line bg-pdf-bar pt-[calc(0.375rem+var(--safe-top))] pr-3 pb-1.5 pl-4 text-pdf-bar-text">
         <FilePdf size={20} className="shrink-0 text-pdf-icon" />
         <strong className="min-w-0 truncate text-base" title={title}>
           {title || "PDF"}

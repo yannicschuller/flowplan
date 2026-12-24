@@ -806,6 +806,7 @@ function MeetingView({ node, updateAttributes, editor, extension, getPos }: Node
         unlocked && "meeting-transcript-open",
       )}
       data-tab={tab}
+      data-window-view={expanded ? "below" : undefined}
       ref={root}
       data-drag-handle=""
     >

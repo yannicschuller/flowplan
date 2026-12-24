@@ -131,9 +131,9 @@ const updateCollectInput = z.object({
 const deleteCollectInput = z.object({ pageId: collectFolder, linkId: uuid("The link, from list_collect_links") });
 const OPTION_KEYS = ["files", "mb", "visitFiles", "visitMb", "fileMb", "types", "name", "email", "subfolders", "followers"] as const;
 const collectBody = ({ title, intro, endsAt, ...rest }: Partial<z.infer<typeof createCollectInput>>) => ({
-  ...(title === undefined ? {} : { title }),
-  ...(intro === undefined ? {} : { intro }),
-  ...(endsAt === undefined ? {} : { expiresAt: endsAt === null ? null : Date.parse(endsAt) }),
+  ...(title !== undefined && { title }),
+  ...(intro !== undefined && { intro }),
+  ...(endsAt !== undefined && { expiresAt: endsAt === null ? null : Date.parse(endsAt) }),
   options: Object.fromEntries(OPTION_KEYS.filter((key) => rest[key] !== undefined).map((key) => [key, rest[key]])),
 });
 const folderFilesInput = z.object({
@@ -390,7 +390,7 @@ export const fileTools: FileTool[] = [
     input: updateCollectInput,
     write: true,
     run: async (user: Identity, { pageId, linkId, paused, newAddress, ...args }: z.infer<typeof updateCollectInput>) => {
-      const changed = await registeredCommandRunner()(user, { action: "collect.update", pageId, id: linkId, ...(paused === undefined ? {} : { enabled: !paused }), ...collectBody(args) });
+      const changed = await registeredCommandRunner()(user, { action: "collect.update", pageId, id: linkId, ...(paused !== undefined && { enabled: !paused }), ...collectBody(args) });
       return newAddress ? await registeredCommandRunner()(user, { action: "collect.renew", pageId, id: linkId }) : changed;
     },
   },

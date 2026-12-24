@@ -41,7 +41,7 @@ import { COLLECT_EMAIL_DAYS, COLLECT_TEXTS, extensionOf, readCollectOptions, typ
 import { all, id, lockFor, one, run, transaction } from "@/modules/platform/db";
 import { sha256File } from "@/modules/files/file-hashes";
 import { cleanFolderName, folderKey } from "@/modules/folders/folder-paths";
-import { CHALLENGE_TTL_MS, issueChallenge, MIN_ANSWER_MS, POW_FAILED, proofSchema, readChallenge, solves, TOO_FAST } from "@/modules/forms/form-protection";
+import { issueChallenge, MIN_ANSWER_MS, POW_FAILED, proofSchema, readChallenge, solves, takeChallenge, TOO_FAST } from "@/modules/forms/form-protection";
 import { translate } from "@/modules/i18n/i18n";
 import { ensureCatalog } from "@/modules/i18n/i18n-catalogs-server";
 import { placeholderForUpload } from "@/modules/files/image-placeholders";
@@ -78,12 +78,12 @@ const fail = (status: number, message: string): never => {
 const TEXTS = new Set<string>([...Object.values(COLLECT_TEXTS), POW_FAILED, TOO_FAST]);
 // What the visitor reads for an error from below: ours as it is, a full
 // storage or a spent day as "no room", everything else without its words.
-export function visitorError(e: unknown): HttpError {
-  if (!(e instanceof HttpError)) return new HttpError(500, COLLECT_TEXTS.again);
-  if (TEXTS.has(e.message)) return e;
-  if (e.status === 413) return new HttpError(413, COLLECT_TEXTS.room);
-  if (e.status === 429) return new HttpError(429, COLLECT_TEXTS.many);
-  return new HttpError(e.status >= 500 ? 500 : 409, COLLECT_TEXTS.again);
+export function visitorError(cause: unknown): HttpError {
+  if (!(cause instanceof HttpError)) return new HttpError(500, COLLECT_TEXTS.again);
+  if (TEXTS.has(cause.message)) return cause;
+  if (cause.status === 413) return new HttpError(413, COLLECT_TEXTS.room);
+  if (cause.status === 429) return new HttpError(429, COLLECT_TEXTS.many);
+  return new HttpError(cause.status >= 500 ? 500 : 409, COLLECT_TEXTS.again);
 }
 // `address`: ipKey() of the request, "" when unknown.
 export function limitCollect(kind: string, address: string, max: number, windowMs: number, now = Date.now()) {
@@ -91,7 +91,7 @@ export function limitCollect(kind: string, address: string, max: number, windowM
 }
 
 // The link of a request: open, and its password given.
-export async function visitorLink(token: unknown, unlock: string | undefined, now = Date.now(), { full = false } = {}): Promise<OpenLink> {
+export async function visitorLink(token: string | undefined, unlock: string | undefined, now = Date.now(), { full = false } = {}): Promise<OpenLink> {
   const open = await openLink(token, now, { full });
   if (!unlocked(open.link, unlock, now)) fail(401, COLLECT_TEXTS.password);
   return open;
@@ -104,7 +104,7 @@ async function fileBytes(open: OpenLink) {
   return Math.min(await maxUploadMbFor(owner), options.fileMb ?? Infinity, options.visitMb, options.mb) * MB;
 }
 export type CollectView = { state: "closed" } | { state: "password" } | { state: "open"; page: CollectPage };
-export async function collectPage(token: unknown, unlock: string | undefined, now = Date.now()): Promise<CollectView> {
+export async function collectPage(token: string | undefined, unlock: string | undefined, now = Date.now()): Promise<CollectView> {
   let open: OpenLink;
   try {
     open = await openLink(token, now);
@@ -155,7 +155,7 @@ const personName = (value: string) =>
     .slice(0, 120)
     .trim();
 
-export async function startVisit(open: OpenLink, body: unknown, address: string, now = Date.now()): Promise<{ visit: string }> {
+export async function startVisit(open: OpenLink, body: Parameters<typeof visitInput.parse>[0], address: string, now = Date.now()): Promise<{ visit: string }> {
   const { link, options } = open;
   const input = visitInput.parse(body);
   limitCollect(`visits:${link.id}`, address, COLLECT_LIMIT.visits, 10 * MINUTE, now);
@@ -175,15 +175,15 @@ export async function startVisit(open: OpenLink, body: unknown, address: string,
     secret = randomBytes(24).toString("base64url");
   await transaction(async () => {
     // Each solved challenge is one visit.
-    if (!(await run("INSERT INTO form_challenges(id,expires) VALUES(?,?) ON CONFLICT(id) DO NOTHING", challenge.i, challenge.t + CHALLENGE_TTL_MS)).changes) fail(400, POW_FAILED);
+    if (!(await takeChallenge(challenge))) fail(400, POW_FAILED);
     await run("INSERT INTO collect_visits(id,link_id,key_hash,name,email,created_at,last_at) VALUES(?,?,?,?,?,?,?)", visitId, link.id, hashOf(secret), name, email, now, now);
   });
   return { visit: `${visitId}.${secret}` };
 }
 
 const VISIT = /^([0-9a-f-]{36})\.([A-Za-z0-9_-]{32})$/;
-export async function visitOf(open: OpenLink, key: unknown): Promise<VisitRow> {
-  const [, visitId, secret] = (typeof key === "string" && VISIT.exec(key)) || [];
+export async function visitOf(open: OpenLink, key: string | null): Promise<VisitRow> {
+  const [, visitId, secret] = (key && VISIT.exec(key)) || [];
   const visit = visitId ? await one<VisitRow>("SELECT * FROM collect_visits WHERE id=? AND link_id=?", visitId, open.link.id) : undefined;
   // Compared in constant time, also without such a visit.
   const same = timingSafeEqual(Buffer.from(hashOf(secret ?? "")), Buffer.from(visit?.key_hash ?? hashOf("-")));
@@ -211,10 +211,10 @@ const nameFits = (options: CollectOptions, name: string) => {
 };
 
 async function dropHolds(rows: FileRow[]) {
-  for (const row of rows) if (row.upload_id) await cancelUpload(uploader({ id: row.visit_id }), row.upload_id).catch(() => {});
+  for (const row of rows) if (row.upload_id) await cancelUpload(uploader({ id: row.visit_id }), row.upload_id).catch((error) => console.error("A visitor's upload could not be dropped", error));
 }
 
-export async function startFile(open: OpenLink, visit: VisitRow, body: unknown, address: string, now = Date.now()) {
+export async function startFile(open: OpenLink, visit: VisitRow, body: Parameters<typeof startInput.parse>[0], address: string, now = Date.now()) {
   const { link, options, owner, page } = open;
   limitCollect(`files:${link.id}`, address, COLLECT_LIMIT.starts, 10 * MINUTE, now);
   const input = startInput.parse(body);
@@ -266,11 +266,13 @@ export async function startFile(open: OpenLink, visit: VisitRow, body: unknown, 
   }
 }
 
-async function fileOf(visit: VisitRow, fileId: unknown): Promise<FileRow> {
-  return (await one<FileRow>("SELECT * FROM collect_files WHERE id=? AND visit_id=?", z.uuid().parse(fileId), visit.id)) ?? fail(409, COLLECT_TEXTS.again);
+const fileIdInput = z.uuid();
+type FileId = Parameters<typeof fileIdInput.parse>[0];
+async function fileOf(visit: VisitRow, fileId: FileId): Promise<FileRow> {
+  return (await one<FileRow>("SELECT * FROM collect_files WHERE id=? AND visit_id=?", fileIdInput.parse(fileId), visit.id)) ?? fail(409, COLLECT_TEXTS.again);
 }
 
-export async function filePart(visit: VisitRow, fileId: unknown, offset: number, length: number | null, body: ReadableStream<Uint8Array> | null) {
+export async function filePart(visit: VisitRow, fileId: FileId, offset: number, length: number | null, body: ReadableStream<Uint8Array> | null) {
   const file = await fileOf(visit, fileId);
   if (file.file_id || !file.upload_id) return fail(409, COLLECT_TEXTS.again);
   const answer = await putPart(uploader(visit), file.upload_id, offset, length, body);
@@ -278,8 +280,8 @@ export async function filePart(visit: VisitRow, fileId: unknown, offset: number,
   return { received: answer.received };
 }
 
-export async function cancelFile(visit: VisitRow, fileId: unknown) {
-  const file = await one<FileRow>("SELECT * FROM collect_files WHERE id=? AND visit_id=? AND file_id IS NULL", z.uuid().parse(fileId), visit.id);
+export async function cancelFile(visit: VisitRow, fileId: FileId) {
+  const file = await one<FileRow>("SELECT * FROM collect_files WHERE id=? AND visit_id=? AND file_id IS NULL", fileIdInput.parse(fileId), visit.id);
   if (file) {
     await run("DELETE FROM collect_files WHERE id=? AND file_id IS NULL", file.id);
     await dropHolds([file]);
@@ -287,7 +289,7 @@ export async function cancelFile(visit: VisitRow, fileId: unknown) {
   return { ok: true };
 }
 
-export async function completeFile(open: OpenLink, visit: VisitRow, fileId: unknown, now = Date.now()): Promise<CollectSent> {
+export async function completeFile(open: OpenLink, visit: VisitRow, fileId: FileId, now = Date.now()): Promise<CollectSent> {
   const { link, options, owner, page } = open;
   const file = await fileOf(visit, fileId);
   // Asked again after an answer that got lost.
@@ -338,7 +340,7 @@ export async function completeFile(open: OpenLink, visit: VisitRow, fileId: unkn
         },
       },
     );
-    await placeholderForUpload(stored, mime, target, { size, read: () => readFileSync(uploadPath(stored)) }).catch(() => null);
+    await placeholderForUpload(stored, mime, target, { size, read: () => readFileSync(uploadPath(stored)) }).catch((error) => console.error("The preview of a visitor's file failed", error));
     pagesChanged([target, ...(made ? [page.id] : [])]);
     return { id: file.id, name: file.name, size };
   } catch (e) {
@@ -379,9 +381,11 @@ export async function endVisit(visit: VisitRow, now = Date.now()) {
 }
 async function dispatch() {
   try {
-    void (await import("@/modules/notifications/push")).dispatchPush();
-    void (await import("@/modules/notifications/mail")).dispatchMail();
-  } catch {}
+    (await import("@/modules/notifications/push")).dispatchPush().catch((error) => console.error("Push dispatch failed", error));
+    (await import("@/modules/notifications/mail")).dispatchMail().catch((error) => console.error("Mail dispatch failed", error));
+  } catch (error) {
+    console.error("A visit's messages wait for the workers", error);
+  }
 }
 
 // One notification for everything of the visit nobody has heard of yet

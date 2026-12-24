@@ -2,12 +2,14 @@
 // server opens (from the bootstrap, set by modules/app-shell/ui/workspace-app.tsx –
 // nothing on public pages), how it would open one file for this person, and
 // the page with the editor (/office/<id>), always in a tab of its own.
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
+import { z } from "zod";
 import { fileIdOf } from "@/modules/shared/file-cells";
-import { officeModeFor, officePageUrl, type OfficeKind, type OfficeMode } from "@/modules/files/office-edit";
+import { OFFICE_MODES, officeModeFor, officePageUrl, type OfficeKind, type OfficeMode } from "@/modules/files/office-edit";
 import { type OfficeOffer } from "@/modules/shared/office-formats";
 import { PAGE_LOCALE } from "@/modules/i18n/locale-tag";
 import { loadServerMessages, serverMessage } from "@/modules/i18n/server-message";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 
 let current: OfficeOffer | null = null;
 const listeners = new Set<() => void>();
@@ -18,10 +20,13 @@ export function setOfficeOffer(offer: OfficeOffer | null) {
 }
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 };
 export const useOfficeOffer = () => useSyncExternalStore(subscribe, () => current, () => null);
 
+const fileAnswer = z.object({ office: z.enum(OFFICE_MODES).nullish().catch(null) });
 // "edit", "view" or null for the file at `src`; the server knows the rights,
 // so it is asked, but only about files the office server opens at all.
 export function useOfficeMode(src: string, name: string): OfficeMode | null {
@@ -29,16 +34,16 @@ export function useOfficeMode(src: string, name: string): OfficeMode | null {
   const id = fileIdOf(src),
     asked = id && officeModeFor(offer, name) ? id : null;
   const [known, setKnown] = useState<{ id: string; mode: OfficeMode | null } | null>(null);
-  useEffect(() => {
-    if (!asked) return;
-    const controller = new AbortController();
-    fetch(`/api/files/${asked}/name`, { credentials: "same-origin", cache: "no-store", signal: controller.signal })
-      .then(async (r) => (r.ok ? ((await r.json()) as { office?: OfficeMode }).office : null))
-      .then((mode) => setKnown({ id: asked, mode: mode ?? null }))
-      // Offline: no button that leads nowhere.
-      .catch(() => {});
-    return () => controller.abort();
-  }, [asked, offer]);
+  const ask = useCallback(
+    async (signal: AbortSignal) => {
+      if (!asked || !offer) return null;
+      const r = await fetch(`/api/files/${asked}/name`, { credentials: "same-origin", cache: "no-store", signal });
+      return { id: asked, mode: (r.ok ? fileAnswer.parse(await r.json()).office : null) ?? null };
+    },
+    [asked, offer],
+  );
+  // Offline: no button that leads nowhere.
+  useAbortableTask(ask, { onSuccess: setKnown, onError: () => console.debug("Office mode not loaded") });
   return asked && known?.id === asked ? known.mode : null;
 }
 
@@ -51,13 +56,16 @@ export function openOfficePage(fileId: string): boolean {
   return true;
 }
 
-export async function postOffice<T>(action: string, body: unknown): Promise<T> {
+type OfficeRequest = { fileId: string; dark: boolean } | { url?: string } | { pageId: string; kind: OfficeKind; name: string };
+const refusal = z.object({ error: z.string().optional() }).catch({});
+export async function postOffice<T>(action: "open" | "test" | "new", body: OfficeRequest, answer: z.ZodType<T>): Promise<T> {
   const r = await fetch(`/api/office/${action}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const answer = (await r.json().catch(() => ({}))) as T & { error?: string };
+  const data = await r.json().catch(() => ({}));
+  if (r.ok) return answer.parse(data);
   // The editor's page asks as soon as it is there, before the messages in
   // the page's language are loaded; its refusal stays on the screen.
-  if (!r.ok && PAGE_LOCALE !== "de") await loadServerMessages().catch(() => {});
-  if (!r.ok) throw new Error(serverMessage(answer.error) || `HTTP ${r.status}`);
-  return answer;
+  if (PAGE_LOCALE !== "de") await loadServerMessages().catch(() => console.debug("Server messages not loaded"));
+  throw new Error(serverMessage(refusal.parse(data).error) || `HTTP ${r.status}`);
 }
-export const newOfficeFile = (pageId: string, kind: OfficeKind, name: string) => postOffice<{ id: string; name: string }>("new", { pageId, kind, name });
+const madeFile = z.object({ id: z.string(), name: z.string() });
+export const newOfficeFile = (pageId: string, kind: OfficeKind, name: string) => postOffice("new", { pageId, kind, name }, madeFile);

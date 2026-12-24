@@ -5,7 +5,7 @@
 // not in the first session either: a new account has enough to look at, so the
 // hint waits a day after the introduction. "Not now" and "Get the app" both end it. The links stay in Settings →
 // Offline & devices → Apps.
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import {
   ANDROID_APK_URL,
@@ -26,14 +26,15 @@ const A_DAY = 24 * 60 * 60 * 1000;
 export function AppPromo({ paused, firstSession = false }: { paused: boolean; firstSession?: boolean }) {
   const t = useT();
   const [system, setSystem] = useState<PhoneSystem | null>(null);
+  // The day after the introduction is counted from the page's first look.
+  const postponed = useRef(false);
   useSubscription(() => {
-    if (firstSession)
+    if (firstSession && !postponed.current) {
+      postponed.current = true;
       try {
         localStorage.setItem(AFTER, String(Date.now() + A_DAY));
       } catch {}
-    return () => {};
-  }, [firstSession]);
-  useSubscription(() => {
+    }
     if (firstSession || paused || nativeApp() || inDesktopApp() || "FlowplanApp" in window)
       return () => {};
     const found = phoneSystem(navigator.userAgent, navigator.maxTouchPoints);

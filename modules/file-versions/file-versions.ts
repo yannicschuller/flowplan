@@ -342,7 +342,7 @@ const versionRow = async (fileId: string, versionId: string) => await one<Versio
 
 // An earlier version becomes the current content again – as a new version:
 // what was current is kept, and so is the one brought back.
-export async function restoreFileVersion(user: Identity, fileId: string, versionId: string, expected?: number | null, sealed?: unknown): Promise<Replaced> {
+export async function restoreFileVersion(user: Identity, fileId: string, versionId: string, expected?: number | null, sealed?: string): Promise<Replaced> {
   const { page } = await requireVersionChange(user, fileId);
   // Its name of now with the type of then, encrypted on the device (#1662).
   const cipher = (await isEncryptedPage(page)) ? await fileContainers().fileCipher(user, page, sealed) : undefined;
@@ -445,7 +445,7 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
         ...by(Number(file.version), file.created_by, person?.name),
         annotated: !!(await one(`SELECT 1 FROM file_ink WHERE file_id=? AND ${INKED}`, file.id)),
         url,
-        ...(file.cipher ? { cipher: file.cipher } : {}),
+        ...(!!file.cipher && { cipher: file.cipher }),
       },
       ...rows.map((v) => ({
         id: v.id,
@@ -457,7 +457,7 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
         ...by(Number(v.version), v.created_by, v.person),
         annotated: Number(v.inked) > 0,
         url: `${url}?fileVersion=${v.id}`,
-        ...(v.cipher ? { cipher: v.cipher } : {}),
+        ...(!!v.cipher && { cipher: v.cipher }),
       })),
     ],
     linkedPages: Number(linked?.n || 0),

@@ -1,6 +1,6 @@
 "use client";
 import { nodeOf } from "@/modules/ui/dom-target";
-import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject, useMemo } from "react";
+import { useId, useRef, useState, type KeyboardEvent, type RefObject, useMemo } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { CaretDown } from "@phosphor-icons/react";
@@ -91,7 +91,7 @@ export function TagSuggestList({
       aria-label={label}
       data-layer=""
       className={`fp-select-list tag-suggest-list${place.fixed ? " fixed" : ""}${place.up ? " up" : ""}`}
-      style={{ top: place.top, left: place.left, width: place.width, "--select-room": `${place.room}px` } as CSSProperties}
+      style={{ top: place.top, left: place.left, width: place.width, "--select-room": `${place.room}px` }}
       // The focus stays in the field; a press only picks.
       onPointerDown={(e) => e.preventDefault()}
     >

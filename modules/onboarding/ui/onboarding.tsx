@@ -52,7 +52,7 @@ import {
 } from "@phosphor-icons/react";
 import { LANGUAGES, LOCALES, docsLanguage, isLocale, type Locale } from "@/modules/i18n/i18n";
 import type { ThemeChoice } from "@/modules/appearance/theme";
-import { ONBOARDING_GOALS, type OnboardingGoal, type OnboardingSource } from "@/modules/settings-kit/getting-started-items";
+import { type OnboardingGoal, type OnboardingSource } from "@/modules/settings-kit/getting-started-items";
 import { GOAL_MODULES, STARTERS, starterCommand, startersFor, type StarterId } from "@/modules/onboarding/onboarding-goals";
 import { migrationSource } from "@/modules/import-export/migration-sources";
 import { clearLocale, setLocale, useLocale, useT } from "@/modules/i18n/ui/i18n";
@@ -60,6 +60,7 @@ import { Modal } from "@/modules/ui/ui/ui";
 import { Select } from "@/modules/ui/ui/select";
 import { ImportPanel, SourcePicker, TermsTable } from "./onboarding-import";
 import { AdminSetup } from "./onboarding-admin";
+import { PurposeChoice } from "./onboarding-purpose";
 import { readOfferAnswer, saveOfferAnswer } from "@/modules/offline/offline-offer";
 import { importLimitOf, type ImportOutcome } from "@/modules/import-export/ui/import-client";
 import { suggestedLevel, type SettingsLevel } from "@/modules/settings-kit/settings-level";
@@ -136,8 +137,8 @@ export function Onboarding<RefreshResult>({
   const tool = source && source !== "fresh" ? migrationSource(source) : null;
   // "Instanz einrichten" from the command palette is that one screen.
   const setupOnly = initialStep === "setup" && !!boot.user.isAdmin;
-  const steps = setupOnly
-    ? (["setup"] as OnboardingStep[])
+  const steps: OnboardingStep[] = setupOnly
+    ? ["setup"]
     : STEPS.filter((s) => (s !== "setup" || (firstRun && !!boot.user.isAdmin && !boot.user.demo)) && (s !== "start" || !boot.workspace.guest));
   const [step, setStep] = useState(() => Math.max(0, initialStep ? steps.indexOf(initialStep) : 0));
   const current = steps[step];
@@ -157,8 +158,8 @@ export function Onboarding<RefreshResult>({
   const locked = resolveLevels({ instanceOff: ownModules.off, workspaceOff: ownModules.workspaceOff }).workspace;
   // Switched on here before (going back and choosing something else takes
   // exactly these away again).
-  const added = useRef<FeatureModule[]>([]);
-  const addsFor = (g: OnboardingGoal) => GOAL_MODULES[g].filter((m) => (ownModules.hidden.includes(m) || added.current.includes(m)) && !locked.includes(m));
+  const [added, setAdded] = useState<FeatureModule[]>([]);
+  const addsFor = (g: OnboardingGoal) => GOAL_MODULES[g].filter((m) => (ownModules.hidden.includes(m) || added.includes(m)) && !locked.includes(m));
   const adds = goal ? addsFor(goal) : [];
   // Each step starts at its heading, not at the Close button: screen readers
   // hear what the step is about first.
@@ -262,10 +263,10 @@ export function Onboarding<RefreshResult>({
     try {
       if (current === "start") {
         if (goal) {
-          const hidden = [...new Set([...featureModules().hidden, ...added.current])];
+          const hidden = [...new Set([...featureModules().hidden, ...added])];
           const next = adds.reduce((off, m) => switchBlock(off, m, true).off, hidden);
           if (next.length !== featureModules().hidden.length || next.some((m) => !featureModules().hidden.includes(m))) await saveFeatureModules(mutate, next);
-          added.current = hidden.filter((m) => !next.includes(m));
+          setAdded(hidden.filter((m) => !next.includes(m)));
         }
         if (space && canCreate) {
           const made: { id: string; title: string }[] = [];
@@ -474,36 +475,20 @@ export function Onboarding<RefreshResult>({
                 "We switch on what goes with it. You find everything else any time under Settings → Features.",
               )}
             </p>
-            <div className="onboarding-purpose" role="radiogroup" aria-labelledby="onboarding-start">
-              {ONBOARDING_GOALS.map((g) => {
-                const Glyph = goals[g].icon;
+            <PurposeChoice
+              value={goal}
+              goals={goals}
+              describe={(g) => {
                 const more = addsFor(g);
-                return (
-                  <label key={g} data-active={goal === g || undefined}>
-                    <input
-                      type="radio"
-                      name="onboarding-goal"
-                      aria-label={goals[g].title}
-                      aria-describedby={`onboarding-goal-${g}`}
-                      checked={goal === g}
-                      onChange={() => {
-                        setGoal(g);
-                        // Choices that the new proposal still has stay chosen.
-                        setStarters((list) => list.filter((k) => startersFor(g).includes(k)));
-                      }}
-                    />
-                    <Glyph size={20} aria-hidden />
-                    <span>
-                      <strong>{goals[g].title}</strong>
-                      <small id={`onboarding-goal-${g}`}>
-                        {goals[g].text}
-                        {more.length > 0 && <> {t(`Dazu: ${more.map((m) => blockLabel(t, m)).join(", ")}.`, `Adds: ${more.map((m) => blockLabel(t, m)).join(", ")}.`)}</>}
-                      </small>
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
+                return more.length ? `${goals[g].text} ${t(`Dazu: ${more.map((m) => blockLabel(t, m)).join(", ")}.`, `Adds: ${more.map((m) => blockLabel(t, m)).join(", ")}.`)}` : goals[g].text;
+              }}
+              labelledBy="onboarding-start"
+              onChange={(g) => {
+                setGoal(g);
+                // Choices that the new proposal still has stay chosen.
+                setStarters((list) => list.filter((k) => startersFor(g).includes(k)));
+              }}
+            />
             {suggested && (
               <p className="muted onboarding-level-hint">
                 {t(

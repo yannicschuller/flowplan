@@ -205,7 +205,7 @@ async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list
     const made = await ctx.api.post("/api/flowlets/drafts/new", { headers: { origin: ctx.origin }, data: { workspaceId: ctx.ids.workspaceId, name } });
     pluginId = z.object({ pluginId: z.string() }).parse(await made.json()).pluginId;
   }
-  await withBootstrap(page, ctx, await ctx.fixture({ title: "Reading list", html: "<p>What we read next.</p>" }), {
+  await withBootstrap(page, ctx, await ctx.fixture({ title: "Reading list", html: "<p>What we read next.</p>" }), () => ({
     ai: {
       enabled: true,
       features: { flowlets: { ok: true } },
@@ -215,7 +215,7 @@ async function flowletEditor(page: Page, ctx: SceneContext, name = "Reading list
       excludedPages: [],
       device: null,
     },
-  });
+  }));
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent("flowplan:flowlet-editor", { detail: { pluginId: id } })), pluginId);
   const editor = page.locator(".flowlet-editor");
   await editor.locator(".flowlet-code").waitFor();
@@ -236,7 +236,7 @@ async function aiPicture(page: Page, ctx: SceneContext) {
   const upload = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: ctx.ids.documentId, file: { name: "sketch.png", mimeType: "image/png", buffer: diagramPng() } } });
   if (!upload.ok()) throw new Error(`upload: ${upload.status()}`);
   const { url } = z.object({ url: z.string() }).parse(await upload.json());
-  await withBootstrap(page, ctx, await ctx.fixture({ title: "Workshop", html: `<p>Our sketch:</p><img src="${url}" alt="Sketch"><p>End</p>` }), { ai: picturesOn });
+  await withBootstrap(page, ctx, await ctx.fixture({ title: "Workshop", html: `<p>Our sketch:</p><img src="${url}" alt="Sketch"><p>End</p>` }), () => ({ ai: picturesOn }));
   const image = editor(page).locator("img").first();
   await image.waitFor();
   await image.click();
@@ -251,7 +251,7 @@ async function aiPicture(page: Page, ctx: SceneContext) {
 // Handwriting on a sheet, chosen with the lasso: its bar with the AI button.
 async function aiHandwriting(page: Page, ctx: SceneContext) {
   const sheet = page.locator(".notebook-sheet").first();
-  await withBootstrap(page, ctx, await ctx.fixture({ kind: "notebook", title: "Lecture notes" }), { ai: picturesOn }, () => sheet.waitFor({ timeout: 20_000 }));
+  await withBootstrap(page, ctx, await ctx.fixture({ kind: "notebook", title: "Lecture notes" }), () => ({ ai: picturesOn }), () => sheet.waitFor({ timeout: 20_000 }));
   const tools = page.getByRole("toolbar", { name: "Writing tools" });
   await loaded(page);
   const box = await sheet.boundingBox();
@@ -417,7 +417,7 @@ async function relationFilterExample(ctx: SceneContext) {
     { id: "customer", name: "Customer", type: "relation", relationPage: customers },
   ]);
   const { id: order } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign", customer: [ids[0], ids[1]] } });
-  return { orders, order: order as string };
+  return { orders, order: z.string().parse(order) };
 }
 // Birthdays with a formula "Next birthday" in the format "Date" (#1385),
 // and a calendar placed by it; the next birthdays fall in the gallery's
@@ -959,12 +959,12 @@ async function pickTree(page: Page, folderId: string, spaceId: string, files: Re
 // Links to collect files (#1661): the owner's dialog on a real folder, the
 // visitor's page on a real link with the sending made up, so nothing depends
 // on the spam check's seconds.
-const collectOwnerCovers = ["modules/collect/ui/collect-dialog.tsx", "modules/collect/ui/collect.css"];
-const collectPageCovers = ["modules/collect/ui/collect-client.tsx", "modules/collect/ui/collect-frame.tsx", "modules/forms/ui/form-proof.tsx", "modules/collect/ui/collect.css"];
+const collectOwnerCovers = ["modules/collect/ui/collect-dialog.tsx"];
+const collectPageCovers = ["modules/collect/ui/collect-client.tsx", "modules/collect/ui/collect-frame.tsx", "modules/forms/ui/form-proof.tsx"];
 const COLLECT_UNTIL = Date.UTC(2030, 5, 30, 16);
-async function collectLink(ctx: SceneContext, title: string, extra: Record<string, unknown> = {}) {
+async function collectLink(ctx: SceneContext, title: string, extra: Record<string, JsonValue> = {}) {
   const pageId = await ctx.fixture({ kind: "folder", title });
-  const link = (await ctx.command({
+  const link = z.object({ id: z.string(), url: z.string() }).parse(await ctx.command({
     action: "collect.create",
     pageId,
     title: "Photos of the summer party",
@@ -972,7 +972,7 @@ async function collectLink(ctx: SceneContext, title: string, extra: Record<strin
     expiresAt: COLLECT_UNTIL,
     options: { types: ["image", "video"] },
     ...extra,
-  })) as { id: string; url: string };
+  }));
   return { pageId, id: link.id, path: new URL(link.url).pathname };
 }
 const collectFile = (name: string, kb: number, mimeType = "image/jpeg") => ({ name, mimeType, buffer: Buffer.alloc(kb * 1024, 1) });
@@ -983,12 +983,12 @@ async function collectAnswers(page: Page) {
   await page.route("**/api/collect/**", async (route) => {
     const request = route.request();
     const [, what, file] = new URL(request.url()).pathname.split("/").slice(3);
-    const json = (body: unknown) => route.fulfill({ json: body });
+    const json = (body: JsonValue) => route.fulfill({ json: body });
     if (what === "challenge") return await json({ challenge: null });
     if (what === "visit") return await json(request.method() === "GET" ? { files: [] } : { visit: "gallery" });
     if (what === "done") return await json({ ok: true });
     if (!file) {
-      const { name } = request.postDataJSON() as { name: string };
+      const { name } = z.object({ name: z.string() }).parse(request.postDataJSON());
       const id = String(++last);
       if (name.startsWith("Way")) onWay.add(id);
       return await json({ id, partSize: 8 * 1024 * 1024 });
@@ -1014,14 +1014,17 @@ const collectScenes: Scene[] = [
     covers: [...collectOwnerCovers, "modules/folders/ui/folder-view.tsx", "modules/publishing/ui/link-protection.tsx"],
     steps: async (page, ctx) => {
       const { pageId } = await collectLink(ctx, "Party (links)");
-      const second = (await ctx.command({ action: "collect.create", pageId, title: "Receipts for the tax return", password: crypto.randomUUID(), expiresAt: null })) as { id: string };
+      const second = z.object({ id: z.string() }).parse(await ctx.command({ action: "collect.create", pageId, title: "Receipts for the tax return", password: crypto.randomUUID(), expiresAt: null }));
       await ctx.command({ action: "collect.update", pageId, id: second.id, enabled: false });
       await ctx.open(`#page=${pageId}`);
       await button(page, "Collect files …").first().click();
       await waitDialog(page, "Collect files");
       await dialog(page, "Collect files").getByText("paused").waitFor();
       // The addresses are new with every run.
-      await page.locator(".collect-url input").evaluateAll((inputs) => inputs.forEach((i, n) => ((i as HTMLInputElement).value = `https://flowplan.example/collect/${n + 1}`)));
+      await page.locator(".collect-url input").evaluateAll((inputs) => inputs.forEach((input, n) => {
+        if (!(input instanceof HTMLInputElement)) throw new Error("not a field");
+        input.value = `https://flowplan.example/collect/${n + 1}`;
+      }));
     },
   },
   {
@@ -1126,8 +1129,8 @@ const collectScenes: Scene[] = [
 // one for all would add its buttons to every other folder scene. So what the
 // app hears of it is made up here, scene by scene, and the editor is a sheet
 // of paper served from this origin.
-const officeCovers = ["modules/files/ui/office-edit-link.tsx", "modules/files/office-client.ts", "modules/files/ui/office-edit.css"];
-const officePageCovers = ["modules/office/ui/office-page.tsx", "app/office/[id]/page.tsx", "modules/files/ui/office-edit.css"];
+const officeCovers = ["modules/files/ui/office-edit-link.tsx", "modules/files/office-client.ts"];
+const officePageCovers = ["modules/office/ui/office-page.tsx", "src/routes/office.$id.tsx"];
 const OFFICE_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const OFFICE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 async function officeFiles(ctx: SceneContext, pageId: string) {
@@ -1135,7 +1138,7 @@ async function officeFiles(ctx: SceneContext, pageId: string) {
   const upload = async (name: string, mimeType: string, buffer: Buffer) => {
     const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
     if (!response.ok()) throw new Error(`upload: ${response.status()}`);
-    return (await response.json()) as { id: string; url: string };
+    return uploadedFile.parse(await response.json());
   };
   return {
     letter: await upload("Letter to the landlord.docx", OFFICE_DOCX, await docx([{ heading: 1, text: "The kitchen" }, { text: "Dear Ms Jensen, we would like to renovate the kitchen in spring." }, { bullet: "New worktop" }, { bullet: "Tiles behind the sink" }])),
@@ -1280,7 +1283,7 @@ const officeScenes: Scene[] = [
         views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [] }],
       });
       const { letter, costs } = await officeFiles(ctx, db);
-      const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "Kitchen", papers: [letter.url, costs.url] } })) as { id: string };
+      const row = z.object({ id: z.string() }).parse(await ctx.command({ action: "row.create", pageId: db, cells: { title: "Kitchen", papers: [letter.url, costs.url] } }));
       await withOffice(page, ctx, `page=${db}&row=${row.id}`);
       await button(page, /^Papers: .*, change$/).click();
       await page.getByRole("group", { name: "Papers", exact: true }).locator("[data-office-edit]").nth(1).waitFor();
@@ -1321,7 +1324,7 @@ const officeScenes: Scene[] = [
     id: "admin-office-server",
     group: "Admin",
     title: "Extensions & domains: the office server",
-    covers: ["modules/settings/ui/admin/office-server.tsx", "modules/settings/ui/admin/extensions.tsx", "modules/files/ui/office-edit.css"],
+    covers: ["modules/settings/ui/admin/office-server.tsx", "modules/settings/ui/admin/extensions.tsx"],
     steps: async (page, ctx) => {
       await page.route("**/api/office/test", (route) =>
         route.fulfill({ json: { product: "collabora", edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], signed: true, host: "flowplan.example.org" } }),
@@ -1661,11 +1664,11 @@ async function selectText(page: Page, text: string) {
 // this browser's bootstrap; then the page is opened.
 async function commentsAbove(page: Page, ctx: SceneContext, id: string) {
   // "Seitenkommentare: über dem Text" (#1282).
-  await withBootstrap(page, ctx, id, { pageComments: "above" });
+  await withBootstrap(page, ctx, id, () => ({ pageComments: "above" }));
 }
 type Boot = { modules: Record<string, JsonValue>; [key: string]: JsonValue };
 type BootPatch = { [key: string]: JsonValue };
-async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: BootPatch | ((boot: Boot) => BootPatch), ready = () => documentReady(page)) {
+async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: (boot: Boot) => BootPatch, ready = () => documentReady(page)) {
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
@@ -1673,8 +1676,8 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: B
     delete headers["if-none-match"];
     const response = await route.fetch({ headers });
     if (!response.ok()) return route.fulfill({ response });
-    const boot = (await response.json()) as Boot;
-    await route.fulfill({ response, json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) } });
+    const boot: Boot = await response.json();
+    await route.fulfill({ response, json: { ...boot, ...patch(boot) } });
   });
   await ctx.open(`#page=${id}`);
   await ready();
@@ -1696,7 +1699,7 @@ const calmStart = (boot: Boot) => ({ modules: { ...boot.modules, hidden: [...CAL
 // The checklist "Getting started" with `done` of its six steps ticked.
 const checklist = (...done: string[]) => {
   const items = ["page", "task", "invite", "app", "search", "import"].map((id) => ({ id, done: done.includes(id) }));
-  return { gettingStarted: { hidden: false, goal: "personal", source: null, items, doneCount: done.length } };
+  return () => ({ gettingStarted: { hidden: false, goal: "personal", source: null, items, doneCount: done.length } });
 };
 
 // "/query" + Enter in an empty line of a page of its own: the dialog of a
@@ -4187,7 +4190,7 @@ const editorScenes: Scene[] = [
     covers: ["modules/whiteboards/ui/ai-panel.tsx", "modules/whiteboards/ui/ai-picture.tsx"],
     steps: async (page, ctx) => {
       const canvas = page.locator(".wb-canvas").first();
-      await withBootstrap(page, ctx, await ctx.fixture({ kind: "whiteboard", title: "Workshop board" }), { ai: picturesOn }, () => canvas.waitFor({ timeout: 20_000 }));
+      await withBootstrap(page, ctx, await ctx.fixture({ kind: "whiteboard", title: "Workshop board" }), () => ({ ai: picturesOn }), () => canvas.waitFor({ timeout: 20_000 }));
       await button(page, "Sticky note").first().click();
       const box = await canvas.boundingBox();
       if (!box) throw new Error("The board has no size");
@@ -4417,7 +4420,7 @@ const editorScenes: Scene[] = [
       // The panel below the document: with the margin (wide windows) it
       // is not shown (#1332).
       const id = await ctx.fixture({ title: "Draft", html: "<p>We ship the new version in the autumn.</p><p>Text 3<br>Text 4</p><p>Alpha</p>" });
-      await withBootstrap(page, ctx, id, { commentMargin: false });
+      await withBootstrap(page, ctx, id, () => ({ commentMargin: false }));
       await editor(page).locator("p").first().waitFor();
       await selectText(page, "We ship the new version in the autumn.");
       await page.keyboard.press("ControlOrMeta+Alt+m");
@@ -7611,8 +7614,7 @@ const dialogScenes: Scene[] = [
       const id = await ctx.fixture({ title: "Travel plan" });
       const shares = { manage: true, people: [], pending: [{ email: "lena@example.com", role: "viewer", inviteToken: "example" }] };
       await page.route("**/api/command", async (route) => {
-        const body = route.request().postDataJSON() as { action?: string } | null;
-        if (body?.action !== "page.share") return route.fallback();
+        if (route.request().postDataJSON()?.action !== "page.share") return route.fallback();
         await route.fulfill({ json: { ...shares, status: "invited", mailed: false } });
       });
       await ctx.open(`#page=${id}`);
@@ -7813,7 +7815,7 @@ const dialogScenes: Scene[] = [
     group: "Dialogs",
     title: "Introduction: what you use K-Note for",
     path: "#settings/appearance/introduction",
-    covers: ["modules/onboarding/ui/onboarding.tsx"],
+    covers: ["modules/onboarding/ui/onboarding.tsx", "modules/onboarding/ui/onboarding-purpose.tsx"],
     steps: async (page) => {
       await button(page, "Start introduction").click();
       const intro = dialog(page, "Welcome to K-Note");
@@ -7990,7 +7992,7 @@ const dialogScenes: Scene[] = [
     steps: async (page, ctx) => {
       // With a sub-space: the dialog says that it comes along (#1708).
       const name = `Handbook export ${ctx.variant.id}`;
-      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name })).id as string;
+      const spaceId = z.string().parse((await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name })).id);
       await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name: "Safety", parentId: spaceId });
       await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
@@ -8510,7 +8512,7 @@ const SECTION_COVERS = new Map([
   ["settings-account", ["modules/settings/ui/user/account.tsx", "modules/auth/ui/emergency-access.tsx"]],
   ["settings-devices", ["modules/offline/ui/offline-settings.tsx", "modules/settings/ui/user/devices.tsx", "modules/settings/ui/user/displays.tsx"]],
   ["settings-connections", ["modules/settings/ui/user/connections.tsx"]],
-  ["settings-drive", ["modules/settings/ui/user/drive.tsx", "modules/settings/ui/network-drive.css"]],
+  ["settings-drive", ["modules/settings/ui/user/drive.tsx"]],
 ]);
 
 // A page's call of its own, joined.
@@ -8613,7 +8615,7 @@ const driveScenes: Scene[] = [
     title: "Network drive: a new app password, for chosen spaces",
     instanceSettings: { webdav: true },
     fullPage: true,
-    covers: ["modules/settings/ui/user/drive.tsx", "modules/settings/ui/network-drive.css"],
+    covers: ["modules/settings/ui/user/drive.tsx"],
     steps: async (page, ctx) => {
       await page.route("**/api/webdav-passwords", (route) => route.fulfill({ json: drivePasswords }));
       await page.route("**/api/command", async (route) =>
@@ -11098,7 +11100,7 @@ function secretFolderFixture(ctx: SceneContext) {
     const e2ee = await import("../../modules/auth/e2ee");
     const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
     const { samplePdf } = await import("../../tests/helpers/pdf");
-    const { user } = (await (await ctx.api.get("/api/bootstrap")).json()) as { user: { id: string } };
+    const { user } = z.object({ user: z.object({ id: z.string() }) }).parse(await (await ctx.api.get("/api/bootstrap")).json());
     const made = await e2ee.createIdentity(SECRET_PASSPHRASE);
     await ctx.command({ action: "e2ee.identity.setup", ...made.identity });
     const spaceId = crypto.randomUUID();
@@ -11111,7 +11113,7 @@ function secretFolderFixture(ctx: SceneContext) {
       private: true,
       encrypted: { key: await e2ee.sealKey(key.raw, made.identity.publicKey, e2ee.spaceKeyContext(spaceId, 1, user.id)), encryptTitles: false },
     });
-    const folder = async (title: string, parentId: string | null) => (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, parentId, kind: "folder", title })).id as string;
+    const folder = async (title: string, parentId: string | null) => z.string().parse((await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, parentId, kind: "folder", title })).id);
     const id = await folder("Family documents", null);
     const contracts = await folder("Contracts", id);
     const files: [string, string, Uint8Array][] = [
@@ -11150,7 +11152,7 @@ async function openSecretFolder(page: Page, ctx: SceneContext, view: "list" | "t
   await page.getByText("Passport Anna.png").waitFor({ timeout: 20_000 });
   await folderDates(page);
 }
-const secretCovers = ["modules/encrypted-folders/ui/encrypted-folder.tsx", "modules/encrypted-folders/ui/encrypted-files.ts", "modules/folders/ui/folder.css"];
+const secretCovers = ["modules/encrypted-folders/ui/encrypted-folder.tsx", "modules/encrypted-folders/ui/encrypted-files.ts", "modules/folders/ui/folder-view.tsx"];
 const secretScenes: Scene[] = [
   {
     id: "encrypted-folder",
@@ -11172,7 +11174,7 @@ const secretScenes: Scene[] = [
     id: "encrypted-folder-versions",
     group: "Dialogs",
     title: "Versions of a file in an encrypted folder",
-    covers: ["modules/encrypted-folders/ui/encrypted-folder-dialogs.tsx", "modules/file-versions/ui/file-versions.css"],
+    covers: ["modules/encrypted-folders/ui/encrypted-folder-dialogs.tsx", "modules/file-versions/ui/file-versions-dialog.tsx"],
     instanceSettings: {},
     steps: async (page, ctx) => {
       await openSecretFolder(page, ctx, "list");

@@ -4,16 +4,16 @@
 // Online or OnlyOffice), a connection test that reads what it can do, and
 // what new files are made as. OFFICE_SERVER_URL in the environment wins; the
 // address is then only shown.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { serverMessage } from "@/modules/i18n/server-message";
+import { errorText } from "@/modules/platform/error-message";
 import { testOfficeServer } from "@/modules/office/office-calls";
 import type { OfficeCheck } from "@/modules/office/office-server";
 import { useAdminData } from "../admin-context";
-import { FixLink, InstanceSelect, useDocs, useInstanceSettings } from "./parts";
-import "@/modules/files/ui/office-edit.css";
+import { FixLink, InstanceSelect, useDocs, useInstanceSettings, useSettingDraft } from "./parts";
 
 const PRODUCTS = { collabora: "Collabora Online", onlyoffice: "OnlyOffice", other: "WOPI" } as const;
 
@@ -26,21 +26,23 @@ export function OfficeServerSettings() {
   const [status, run] = useSaveState();
   const fixed = data?.officeServerFixed ?? null;
   const stored = fixed ?? settings?.officeServerUrl ?? "";
-  const [draft, setDraft] = useState(stored);
-  useEffect(() => setDraft(stored), [stored]);
-  const [check, setCheck] = useState<{ busy?: boolean; found?: OfficeCheck; error?: string }>({});
-  useEffect(() => setCheck({}), [draft]);
+  const [draft, setDraft] = useSettingDraft(stored);
+  // What a test said holds for the address it asked.
+  const [tested, setTested] = useState<{ address: string; busy?: boolean; found?: OfficeCheck; error?: string } | null>(null);
+  const check = tested?.address === draft ? tested : null;
   const dirty = draft.trim() !== stored;
   async function test() {
-    setCheck({ busy: true });
+    const address = draft;
+    const settle = (result: { found: OfficeCheck } | { error: string }) => setTested((now) => (now?.address === address ? { address, ...result } : now));
+    setTested({ address, busy: true });
     try {
-      setCheck({ found: await testOfficeServer(fixed === null ? draft.trim() : undefined) });
+      settle({ found: await testOfficeServer(fixed === null ? address.trim() : undefined) });
     } catch (e) {
-      setCheck({ error: serverMessage(e instanceof Error ? e.message : String(e)) });
+      settle({ error: serverMessage(errorText(e)) });
     }
   }
   const list = (extensions: string[]) => extensions.map((e) => `.${e}`).join(", ");
-  const { found } = check;
+  const found = check?.found;
   return (
     <SettingGroup
       id="office-server"
@@ -66,12 +68,12 @@ export function OfficeServerSettings() {
           )
         }
       >
-        <div className="admin-text-setting multiline">
+        <div className="admin-text-setting multiline flex-wrap items-center gap-fixed-8 w-full">
           <input id={id} type="url" inputMode="url" maxLength={500} placeholder="https://office.example.org" value={fixed === "" ? "off" : draft} disabled={fixed !== null} onChange={(e) => setDraft(e.target.value)} spellCheck={false} autoComplete="off" />
-          <span className="admin-text-actions">
+          <span className="admin-text-actions flex flex-wrap items-center justify-end gap-fixed-8">
             {fixed !== "" && draft.trim() && (
-              <button type="button" className="button" onClick={() => void test()} disabled={check.busy}>
-                {check.busy ? t("Wird geprüft …", "Testing …") : t("Verbindung testen", "Test connection")}
+              <button type="button" className="button" onClick={test} disabled={check?.busy}>
+                {check?.busy ? t("Wird geprüft …", "Testing …") : t("Verbindung testen", "Test connection")}
               </button>
             )}
             {dirty && fixed === null && (
@@ -79,31 +81,31 @@ export function OfficeServerSettings() {
                 <button type="button" className="button" onClick={() => setDraft(stored)} disabled={status.state === "saving"}>
                   {t("Verwerfen", "Discard")}
                 </button>
-                <button type="button" className="button primary" onClick={() => void run(() => save({ officeServerUrl: draft.trim() }))} disabled={status.state === "saving"}>
+                <button type="button" className="button primary" onClick={() => run(() => save({ officeServerUrl: draft.trim() }))} disabled={status.state === "saving"}>
                   {t("Speichern", "Save")}
                 </button>
               </>
             )}
             <SaveState status={status} />
           </span>
-          {check.error && (
-            <p className="office-server-check" role="alert">
+          {check?.error && (
+            <p className="m-0 text-md text-danger wrap-anywhere" role="alert">
               {check.error}
             </p>
           )}
           {found && (
-            <div role="status">
-              <p className="office-server-check">
+            <div className="flex w-full flex-col gap-1 text-md text-secondary-text wrap-anywhere" role="status">
+              <p className="m-0">
                 {t(`${PRODUCTS[found.product]} antwortet.`, `${PRODUCTS[found.product]} answers.`)}
                 {found.edit.length > 0 && ` ${t(`Bearbeiten: ${list(found.edit)}.`, `Edits: ${list(found.edit)}.`)}`}
                 {found.view.length > 0 && ` ${t(`Nur ansehen: ${list(found.view)}.`, `Shows only: ${list(found.view)}.`)}`}
               </p>
-              <p className="office-server-check">
+              <p className="m-0">
                 {found.signed
                   ? t("Der Server signiert seine Anfragen, K-Note prüft sie.", "The server signs its requests and K-Note checks them.")
                   : t("Der Server signiert seine Anfragen nicht. Richte ein Schlüsselpaar ein, damit K-Note sie prüfen kann.", "The server doesn't sign its requests. Set up a key pair so that K-Note can check them.")}
               </p>
-              <p className="office-server-check">{t(`Erlaube dort ${found.host} als WOPI-Host. Ob der Office-Server K-Note erreicht, zeigt erst das Öffnen einer Datei.`, `Allow ${found.host} there as a WOPI host. Whether the office server reaches K-Note only shows when a file is opened.`)}</p>
+              <p className="m-0">{t(`Erlaube dort ${found.host} als WOPI-Host. Ob der Office-Server K-Note erreicht, zeigt erst das Öffnen einer Datei.`, `Allow ${found.host} there as a WOPI host. Whether the office server reaches K-Note only shows when a file is opened.`)}</p>
             </div>
           )}
         </div>

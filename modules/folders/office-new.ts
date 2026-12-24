@@ -6,13 +6,14 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { id, one, run } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { sanitizeFileName } from "@/modules/shared/file-name";
 import { requireFolder } from "./folders";
 import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import { incomingDir } from "@/modules/files/multipart-stream";
-import { blankOfficeFile, type BlankExtension } from "@/modules/office/office-blank";
+import { blankOfficeFile } from "@/modules/office/office-blank";
 import { newOfficeExtension, newOfficeKinds, OFFICE_KINDS } from "@/modules/files/office-edit";
 import { OFFICE_MIMES } from "@/modules/shared/office-formats";
 import { NEW_FILE_SESSION } from "@/modules/office/office-locks";
@@ -24,14 +25,15 @@ import { pagesChanged } from "@/modules/workspaces/workspace-live";
 import type { Identity } from "@/modules/shared/types";
 
 const input = z.object({ pageId: z.uuid(), kind: z.enum(OFFICE_KINDS), name: z.string().trim().min(1).max(190) });
-export async function newOfficeFile(user: Identity, raw: unknown) {
+const blankExtension = z.enum(["docx", "xlsx", "pptx", "odt", "ods", "odp"]);
+export async function newOfficeFile(user: Identity, raw: Parameters<CommandRunner>[1]) {
   const { pageId, kind, name } = input.parse(raw);
   const page = await requireFolder(user, pageId, true);
   if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
   await requireModuleIn("folders", page.workspace_id);
   const offer = await officeOffer(5000);
   if (!offer || !newOfficeKinds(offer).includes(kind)) throw new HttpError(409, OFFICE_TEXTS.off);
-  const extension = newOfficeExtension(offer.newFormat, kind) as BlankExtension;
+  const extension = blankExtension.parse(newOfficeExtension(offer.newFormat, kind));
   const content = blankOfficeFile(extension);
   const file = { id: id(), name: sanitizeFileName(`${name.replace(new RegExp(`\\.${extension}$`, "i"), "")}.${extension}`), mime: OFFICE_MIMES[extension], size: content.length };
   mkdirSync(incomingDir(uploadsDir()), { recursive: true });

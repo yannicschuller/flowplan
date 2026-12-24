@@ -8,7 +8,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import {
   NodeViewWrapper,
   ReactNodeViewRenderer,
-  type Editor,
   type NodeViewProps,
 } from "@tiptap/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
@@ -123,23 +122,24 @@ function LinkedDatabaseView({
   useSubscription(() => {
     let refreshing = false;
     let stopped = false;
+    // A new block: asked for once the server has it.
+    let saved = freshDatabase(block)?.saved;
     const refresh = () => {
       if (refreshing) return;
       refreshing = true;
-      load().finally(() => { refreshing = false; }).catch(reportDatabaseError);
+      const answer = saved ? saved.then(() => (stopped ? undefined : load())) : load();
+      saved = undefined;
+      answer.finally(() => { refreshing = false; }).catch(reportDatabaseError);
     };
-    // A new block: asked for once the server has it.
-    const saved = freshDatabase(block)?.saved;
-    if (saved)
-      saved.then(() => { if (!stopped) refresh(); }).catch(reportDatabaseError);
-    else refresh();
+    refresh();
     const timer = setInterval(refresh, 2500);
     window.addEventListener("focus", load);
     return () => {
+      stopped = true;
       clearInterval(timer);
       window.removeEventListener("focus", load);
     };
-  }, [load]);
+  }, [block, load]);
   // Shown in the page: its "+ Eigenschaft" can offer this database's
   // properties for formulas, relations and rollups (#853).
   const sourceId = data?.page.id,
@@ -264,7 +264,7 @@ function LinkedDatabaseView({
         <span>{t("Verknüpfte Datenbank", "Linked database")}</span>
         {naming && (
           <NewDatabaseTitle
-            editor={editor as Editor}
+            editor={editor}
             block={block}
             onNamed={(title) => {
               setNaming(false);

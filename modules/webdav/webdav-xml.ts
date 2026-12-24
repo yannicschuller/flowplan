@@ -8,10 +8,17 @@ export const XML_LIMITS = { bytes: 256 * 1024, depth: 32, elements: 2_000 };
 export type XmlElement = { ns: string; name: string; children: XmlElement[]; text: string };
 export class XmlError extends Error {}
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const ENTITIES = new Map([
+  ["amp", "&"],
+  ["lt", "<"],
+  ["gt", ">"],
+  ["quot", '"'],
+  ["apos", "'"],
+]);
 const decode = (text: string) =>
   text.replace(/&([^;&]{0,12});?/g, (_, entity: string) => {
-    if (Object.hasOwn(ENTITIES, entity)) return ENTITIES[entity];
+    const known = ENTITIES.get(entity);
+    if (known !== undefined) return known;
     const code = /^#x([0-9a-f]{1,6})$/i.exec(entity)?.[1] ?? null;
     const point = code !== null ? Number.parseInt(code, 16) : Number(/^#(\d{1,7})$/.exec(entity)?.[1] ?? Number.NaN);
     if (!(point > 0 && point <= 0x10ffff)) throw new XmlError("entity");

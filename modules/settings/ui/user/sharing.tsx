@@ -437,8 +437,8 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
         s.by ? t(`von ${s.by}`, `by ${s.by}`) : "",
       ];
       const question = { text: t(`Den Link „${s.name}“ löschen? Niemand kann darüber mehr Dateien schicken. Was schon da ist, bleibt.`, `Delete the link “${s.name}”? Nobody can send files through it any more. What has arrived stays.`), confirm: t("Löschen", "Delete") };
-      if (row.can.write) action = button(t("Link löschen", "Delete link"), () => void act({ action: "collect.delete", pageId, id: s.id }, question));
-      else if (adminFallback) action = button(t("Link löschen", "Delete link"), () => void act({ action: "share.revoke", id: s.id }, question, true));
+      if (row.can.write) action = button(t("Link löschen", "Delete link"), () => act({ action: "collect.delete", pageId, id: s.id }, question));
+      else if (adminFallback) action = button(t("Link löschen", "Delete link"), () => act({ action: "share.revoke", id: s.id }, question, true));
       break;
     }
     case "form": {

@@ -28,19 +28,20 @@ import { copyFile, link, open, writeFile } from "node:fs/promises";
 import { mkdirSync, rmSync, statSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { resolve } from "node:path";
+import { z } from "zod";
 import { appUrl } from "@/modules/platform/app-url";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
+import { errorText } from "@/modules/platform/error-message";
 import { HttpError } from "@/modules/platform/http-error";
 import { withContentLocale } from "@/modules/platform/content-locale";
 import { all, id, one, run, transaction } from "@/modules/platform/db";
 import { sanitizeDriveName } from "@/modules/shared/file-name";
 import { fileResponse } from "@/modules/files/file-response";
 import { extensionOf } from "@/modules/files/file-kinds";
-import { renameFile } from "@/modules/databases/file-rename-server";
+import { NAME_TAKEN, renameFile } from "@/modules/databases/file-rename-server";
 import { purgeTrashedFile, trashFiles } from "@/modules/files/file-trash";
 import { replaceFileContent } from "@/modules/file-versions/file-versions";
 import { copyFiles, moveFiles } from "@/modules/folders/folders";
-import { NAME_TAKEN } from "@/modules/databases/file-rename-server";
 import { cleanFolderName, TREE_LIMITS } from "@/modules/folders/folder-paths";
 import { createTree, treeLimits } from "@/modules/folders/folder-tree";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
@@ -117,7 +118,7 @@ class Refused extends Error {
 const refuse = (status: number, message = "", condition = ""): never => {
   throw new Refused(status, message, condition);
 };
-const plain = (status: number, headers: Record<string, string> = {}, body: string | null = null) => new Response(body, { status, headers: { ...BASE_HEADERS, ...headers } });
+const plain = (status: number, headers: Record<string, string> = {}, body: BodyInit | null = null) => new Response(body, { status, headers: { ...BASE_HEADERS, ...headers } });
 const xml = (status: number, body: string, headers: Record<string, string> = {}) => plain(status, { "Content-Type": 'application/xml; charset="utf-8"', ...headers }, body);
 
 // ---- Where something is ----
@@ -235,7 +236,7 @@ async function locate(ctx: Context, segments: string[]): Promise<Spot> {
       }
     }
     // Shown with a number or without what Windows cannot write.
-    if (/\(\d+\)|_|[^\u0000-\u007f]/.test(name)) {
+    if (/\(\d+\)|_|\P{ASCII}/u.test(name)) {
       const names = namesOf(at.folder ? await folderFilesOf([at.folder.id]) : [], children, ctx.windows);
       const file = last ? names.files.find((f) => nameKey(f.name) === nameKey(name))?.item : undefined;
       if (file) return { kind: "file", file, folder: at.folder!, space, folders: at.folders };
@@ -354,7 +355,7 @@ const fileTitle = (name: string) => (sanitizeDriveName(name) === name ? name : r
 const inFolder = (place: Place | null): Place & { folder: DavFolder } => {
   if (!place?.folder) return refuse(403, WEBDAV_TEXTS.onlyInFolders);
   if (!place.folder.writable) refuse(403, WEBDAV_TEXTS.folderReadOnly);
-  return place as Place & { folder: DavFolder };
+  return { ...place, folder: place.folder };
 };
 
 // ---- Contents ----
@@ -403,7 +404,7 @@ const turns = new Map<string, Promise<unknown>>();
 async function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
   const before = turns.get(key) ?? Promise.resolve();
   const mine = before.then(work, work);
-  const settled = mine.catch(() => {});
+  const settled = Promise.allSettled([mine]);
   turns.set(key, settled);
   try {
     return await mine;
@@ -416,7 +417,7 @@ const SESSION = "webdav:";
 // The content becomes the file `name` of the folder: a new one, or the next
 // version of `existing`. An empty content was only a placeholder: what comes
 // next in its session takes its place. `token`: the lock it is saved under.
-async function store(ctx: Context, folder: DavFolder, name: string, existing: DavFile | null, content: Content, token: string | null = null): Promise<{ id: string }> {
+async function store(ctx: Context, folder: Pick<DavFolder, "id">, name: string, existing: DavFile | null, content: Content, token: string | null = null): Promise<{ id: string }> {
   const file = existing ? existing.name : fileTitle(name);
   const known = typeByName(file);
   const type = known === "application/octet-stream" ? existing?.mime || known : known;
@@ -424,7 +425,7 @@ async function store(ctx: Context, folder: DavFolder, name: string, existing: Da
   const session = pending ?? (token ? SESSION + token : content.size ? null : SESSION + id());
   const fields = new Map(existing ? [["purpose", "version"], ["fileId", existing.id]] : [["pageId", folder.id]]);
   try {
-    const stored = (await acceptUpload(ctx.user, fields, { name: file, type, ...content }, { session, sameName: true, keepSize: true, driveName: true })) as { id: string };
+    const stored = await acceptUpload(ctx.user, fields, { name: file, type, ...content }, { session, sameName: true, keepSize: true, driveName: true });
     if (!existing && session) await run("UPDATE files SET version_session=? WHERE id=? AND version=1", session, stored.id);
     return stored;
   } finally {
@@ -464,7 +465,7 @@ async function read(ctx: Context) {
   if (spot.kind === "root" || spot.kind === "space" || spot.kind === "folder") return plain(200, { "Content-Type": "text/plain; charset=utf-8" }, head ? null : `${await said(ctx, WEBDAV_TEXTS.drive)}\n`);
   if (spot.kind === "scratch") {
     const data = spot.entry && (await scratchData(ctx.user.id, spot.path));
-    return data ? plain(200, { "Content-Type": "application/octet-stream", "Content-Length": String(data.length), ETag: etagAt(spot)!, "Content-Security-Policy": "default-src 'none'; sandbox", "X-Content-Type-Options": "nosniff" }, head ? null : (new Uint8Array(data) as unknown as string)) : refuse(404);
+    return data ? plain(200, { "Content-Type": "application/octet-stream", "Content-Length": String(data.length), ETag: etagAt(spot)!, "Content-Security-Policy": "default-src 'none'; sandbox", "X-Content-Type-Options": "nosniff" }, head ? null : new Uint8Array(data)) : refuse(404);
   }
   const source = (await sourceOf(spot)) ?? refuse(404);
   if (spot.kind !== "file" && spot.kind !== "former") return refuse(404);
@@ -513,9 +514,9 @@ async function put(ctx: Context) {
     refuse(400, WEBDAV_TEXTS.incomplete);
   }
   const { created, id: fileId } = await storeAt(ctx, ctx.segments, content);
-  const stored = await one<DavFile>("SELECT id,content_key,sha256,source_sha256 FROM files WHERE id=?", fileId);
+  const stored = await one<DavFile & { source_sha256: string | null }>("SELECT id,content_key,sha256,source_sha256 FROM files WHERE id=?", fileId);
   // No ETag for a photo that lost its location: it is not what was sent.
-  return plain(created ? 201 : 204, stored && !(stored as unknown as { source_sha256: string | null }).source_sha256 ? { ETag: etagOf(stored) } : {});
+  return plain(created ? 201 : 204, stored && !stored.source_sha256 ? { ETag: etagOf(stored) } : {});
 }
 // A small body in memory; null: larger than `max` (read to its end, at most
 // `end` bytes, and thrown away).
@@ -528,7 +529,7 @@ async function bodyUpTo(req: Request, max: number, end: number): Promise<Buffer 
     if (part.done) break;
     size += part.value.length;
     if (size > end) {
-      void discardBody(reader);
+      discardBody(reader).catch(console.error);
       return refuse(413);
     }
     if (size <= max) parts.push(part.value);
@@ -548,8 +549,9 @@ async function xmlBody(ctx: Context): Promise<XmlElement | null> {
 }
 
 // Runs what a command does after its commit.
-async function changing<T>(work: (after: (() => unknown)[]) => Promise<T>): Promise<T> {
-  const after: (() => unknown)[] = [];
+type AfterCommit = () => void | Promise<void>;
+async function changing<T>(work: (after: AfterCommit[]) => Promise<T>): Promise<T> {
+  const after: AfterCommit[] = [];
   const result = await transaction(async () => await work(after));
   for (const task of after) await task();
   return result;
@@ -697,11 +699,11 @@ async function transferFile(ctx: Context, from: Spot, to: Spot, target: string[]
     inFolder(from);
     const back = to.kind === "missing" && to.waiting?.id === from.file.id;
     // Moved back where it came from: it never left.
-    if (back) return void (await endAside([from.file.id]));
+    if (back) return await endAside([from.file.id]);
     if (same || (to.kind === "missing" && !to.waiting)) {
       const place = inFolder(to.kind === "missing" ? to.place : from);
       const here = place.folder.id === from.folder.id;
-      if (!same && here && isAsideName(name) && !isAsideName(from.file.name)) return void (await setAside(ctx.user.id, from.file.id, name));
+      if (!same && here && isAsideName(name) && !isAsideName(from.file.name)) return await setAside(ctx.user.id, from.file.id, name);
       return await moveFile(ctx, from, place.folder, place.space, name);
     }
   }
@@ -720,7 +722,7 @@ async function transferFile(ctx: Context, from: Spot, to: Spot, target: string[]
   if (existing && from.kind === "file") {
     // Stored already, checked when it came: a new version as it is.
     try {
-      const { folder } = inFolder(to.kind === "file" ? to : (to as Extract<Spot, { kind: "missing" }>).place);
+      const { folder } = inFolder(to.kind === "file" ? to : to.kind === "missing" ? to.place : null);
       const pending = !existing.size && existing.version_session?.startsWith(SESSION) ? existing.version_session : null;
       await inTurn(`${folder.id}/${nameKey(name)}`, async () => {
         await replaceFileContent(ctx.user, existing.id, { path: content.path, name: existing.name, mime: uploadMime(typeOf(existing.name, from.file.mime), existing.name, content.head), size: content.size }, { session: pending, sameName: true });
@@ -786,7 +788,10 @@ async function moveFolder(ctx: Context, from: FolderSpot, to: Spot, name: string
 async function copyFolder(ctx: Context, from: FolderSpot, to: Spot, name: string) {
   const place = to.kind === "missing" && to.place ? to.place : refuse(403);
   const top = folderTitle(name);
-  if ((ctx.req.headers.get("depth") || "").trim() === "0") return void (await newFolders(ctx, place, [top]));
+  if ((ctx.req.headers.get("depth") || "").trim() === "0") {
+    await newFolders(ctx, place, [top]);
+    return;
+  }
   // The whole tree before anything is made.
   const paths = new Map([[from.folder.id, top]]);
   const walk = (folder: DavFolder) => {
@@ -806,7 +811,7 @@ async function copyFolder(ctx: Context, from: FolderSpot, to: Spot, name: string
     const inside = files.filter((f) => f.page_id === source),
       targetId = made.get(path)!;
     if (sameWorkspace) for (let i = 0; i < inside.length; i += FILES_BULK_MAX) await changing((after) => copyFiles(ctx.user, { fileIds: inside.slice(i, i + FILES_BULK_MAX).map((f) => f.id), targetId }, after));
-    else for (const file of inside) await store(ctx, { id: targetId } as DavFolder, file.name, null, await contentOf(ctx, { kind: "file", file, folder: from.folder, space: from.space, folders: from.folders }));
+    else for (const file of inside) await store(ctx, { id: targetId }, file.name, null, await contentOf(ctx, { kind: "file", file, folder: from.folder, space: from.space, folders: from.folders }));
   }
 }
 
@@ -906,7 +911,7 @@ const folderEntry = (segments: string[], folder: DavFolder, place: Place): Entry
   type: "",
   etag: null,
   modified: storedAt(folder.updated_at),
-  created: storedAt((folder as { created_at?: string }).created_at) || storedAt(folder.updated_at),
+  created: storedAt(folder.created_at) || storedAt(folder.updated_at),
   resource: folderLockKey(folder.id),
   place: { ...place, folder },
 });
@@ -1065,19 +1070,20 @@ async function proppatch(ctx: Context) {
 
 // ---- The request ----
 
-const HANDLERS: Record<string, { run: (ctx: Context) => Promise<Response>; writes?: true }> = {
-  GET: { run: read },
-  HEAD: { run: read },
-  PROPFIND: { run: propfind },
-  PUT: { run: put, writes: true },
-  DELETE: { run: remove, writes: true },
-  MKCOL: { run: makeFolder, writes: true },
-  COPY: { run: transfer, writes: true },
-  MOVE: { run: transfer, writes: true },
-  PROPPATCH: { run: proppatch, writes: true },
-  LOCK: { run: lock, writes: true },
-  UNLOCK: { run: unlock, writes: true },
-};
+type MethodHandler = { run: (ctx: Context) => Promise<Response>; writes?: true };
+const HANDLERS = new Map<string, MethodHandler>([
+  ["GET", { run: read }],
+  ["HEAD", { run: read }],
+  ["PROPFIND", { run: propfind }],
+  ["PUT", { run: put, writes: true }],
+  ["DELETE", { run: remove, writes: true }],
+  ["MKCOL", { run: makeFolder, writes: true }],
+  ["COPY", { run: transfer, writes: true }],
+  ["MOVE", { run: transfer, writes: true }],
+  ["PROPPATCH", { run: proppatch, writes: true }],
+  ["LOCK", { run: lock, writes: true }],
+  ["UNLOCK", { run: unlock, writes: true }],
+]);
 const said = async (ctx: Context, message: string) => localizedMessage(message, await userLocale(ctx.user.id));
 // "Speicherkontingent des Arbeitsbereichs …" and "Dein Speicher …" (413 in
 // the app) are 507 here; its 409 would say that a folder is missing.
@@ -1095,7 +1101,7 @@ export async function handleWebdav(req: Request): Promise<Response> {
     // Finder then connects it as read-only.
     if (method === "OPTIONS") return plain(200, { DAV: access && !access.write ? "1" : "1, 2", Allow: access && !access.write ? READS : `${READS}, ${WRITES}`, "Accept-Ranges": "bytes" });
     if (!access) return plain(401, CHALLENGE);
-    const handler = HANDLERS[method];
+    const handler = HANDLERS.get(method);
     if (!handler) return plain(405, { Allow: `${READS}, ${WRITES}` });
     const header = req.headers.get("if");
     const lists = header === null ? null : (parseIf(decodeHeaderText(header)) ?? refuse(400));
@@ -1121,16 +1127,16 @@ export async function handleWebdav(req: Request): Promise<Response> {
     return await answerError(error, ctx, req);
   }
 }
-async function answerError(error: unknown, ctx: Context | null, req: Request): Promise<Response> {
+async function answerError(error: Parameters<typeof errorText>[0], ctx: Context | null, req: Request): Promise<Response> {
   if (req.signal?.aborted) return plain(400);
   // Many clients read an answer only once they have sent everything.
-  if (req.body && !req.bodyUsed) void discardBody(req.body.getReader());
-  const status = error instanceof Refused ? error.status : error instanceof HttpError ? statusOf(error) : isInput(error) ? 400 : serverError(error);
-  if (status === 500) console.error("WebDAV:", error instanceof Error ? error.message : error);
+  if (req.body && !req.bodyUsed) discardBody(req.body.getReader()).catch(console.error);
+  const status = error instanceof Refused ? error.status : error instanceof HttpError ? statusOf(error) : error instanceof z.ZodError ? 400 : serverError(error);
+  if (status === 500) console.error("WebDAV:", errorText(error));
   const known = error instanceof Refused || error instanceof HttpError ? error.message : "";
   const message = known && ctx ? await said(ctx, known) : known && localizedMessage(known, "en");
-  const headers = { ...(error instanceof Refused ? error.headers : {}), ...(status === 401 ? CHALLENGE : {}) };
+  const given = error instanceof Refused ? error.headers : undefined;
+  const headers = status === 401 ? { ...given, ...CHALLENGE } : { ...given };
   const condition = error instanceof Refused ? error.condition : "";
   return message || condition ? xml(status, errorBody(message, condition), headers) : plain(status, headers);
 }
-const isInput = (error: unknown) => (error as { name?: string } | null)?.name === "ZodError";

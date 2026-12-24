@@ -13,7 +13,7 @@ export function floatingMenuOpened(text: Element, menu: FloatingMenu) {
 // Calls `close` when another menu than `menu` opens; returns the way out.
 export function onOtherFloatingMenu(text: Element, menu: FloatingMenu, close: () => void): () => void {
   const opened = (event: Event) => {
-    if ((event as CustomEvent<FloatingMenu>).detail !== menu) close();
+    if (event instanceof CustomEvent && event.detail !== menu) close();
   };
   text.addEventListener(FLOATING_MENU_EVENT, opened);
   return () => text.removeEventListener(FLOATING_MENU_EVENT, opened);

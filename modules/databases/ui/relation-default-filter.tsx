@@ -6,7 +6,7 @@
 import { useId } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { RelationFilterBar } from "./relation-filter-bar";
-import { withoutType, type PickerCondition, type PickerFilter } from "@/modules/database-model/relation-default-filter";
+import { draftPickerFilter, type PickerFilter } from "@/modules/database-model/relation-default-filter";
 import { EMPTY_PERSONAL } from "@/modules/database-model/personal-filters";
 import { relationFilterFields } from "@/modules/database-model/relation-matching-schema";
 import type { Field, User } from "@/modules/shared/types";
@@ -29,14 +29,14 @@ export function RelationDefaultFilter({
   const offered = relationFilterFields(fields);
   if (!field.relationPage || !offered.length) return null;
   return (
-    <div className="relation-default-filter" role="group" aria-label={t("Filter beim Auswählen", "Filter when choosing")} aria-describedby={hint}>
-      <span className="relation-default-filter-title">{t("Filter beim Auswählen", "Filter when choosing")}</span>
+    <div className="relation-default-filter mb-4.5 flex flex-col gap-1" role="group" aria-label={t("Filter beim Auswählen", "Filter when choosing")} aria-describedby={hint}>
+      <span className="font-medium">{t("Filter beim Auswählen", "Filter when choosing")}</span>
       <RelationFilterBar
         key={field.relationPage}
         name={field.name || t("Relation", "Relation")}
         source={{ pageId: field.relationPage, fields: offered }}
         group={field.pickerFilter ?? EMPTY_PERSONAL}
-        onChange={(next) => onChange({ kind: "group", join: "and", rules: (next.rules as PickerCondition[]).map(withoutType) })}
+        onChange={(next) => onChange(draftPickerFilter(next))}
         members={members}
       />
       <small id={hint} className="muted">

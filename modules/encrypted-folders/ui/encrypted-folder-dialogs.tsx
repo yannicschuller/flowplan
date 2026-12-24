@@ -26,35 +26,47 @@ import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { sizeText } from "@/modules/shared/size-text";
 
-export type Preview = { name: string } & ({ kind: "image" | "video" | "audio"; url: string } | { kind: "text"; text: string });
+export type Preview = { name: string } & ({ kind: "image" | "video" | "audio"; blob: Blob } | { kind: "text"; text: string });
 
 export function SecretPreview({ preview, onClose }: { preview: Preview; onClose: () => void }) {
-  const url = "url" in preview ? preview.url : null;
-  // Kept in the browser only while it is shown.
-  useSubscription(
-    () => () => {
-      if (!url) return;
-      // After React's strict mode has mounted it twice.
-      setTimeout(() => {
-        if (!document.querySelector(`[src="${CSS.escape(url)}"]`)) URL.revokeObjectURL(url);
-      }, 1000);
+  const blob = preview.kind === "text" ? null : preview.blob;
+  // The address of what was decrypted lives only while it plays.
+  const play = useCallback(
+    (media: HTMLMediaElement | null) => {
+      if (!media || !blob) return;
+      const url = URL.createObjectURL(blob);
+      media.src = url;
+      return () => URL.revokeObjectURL(url);
     },
-    [url],
+    [blob],
   );
-  if (preview.kind === "image") return <ImagesViewer images={[{ src: preview.url, alt: preview.name }]} index={0} onClose={onClose} />;
+  if (preview.kind === "image") return <PicturePreview blob={preview.blob} name={preview.name} onClose={onClose} />;
   return (
     <Modal open onClose={onClose} title={preview.name}>
-      <div className="secret-preview display-grid justify-items-center">
+      <div className="display-grid justify-items-center">
         {preview.kind === "text" ? (
-          <pre className="m-0 max-h-[70vh] w-full overflow-auto whitespace-pre-wrap wrap-anywhere text-md" role="region" aria-label={preview.name} tabIndex={0}>{preview.text}</pre>
+          <pre className="m-0 max-h-half-screen w-full overflow-auto text-md whitespace-pre-wrap wrap-anywhere" role="region" aria-label={preview.name} tabIndex={0}>
+            {preview.text}
+          </pre>
         ) : preview.kind === "video" ? (
-          <video className="max-h-[70vh] max-w-full" src={preview.url} controls autoPlay playsInline />
+          <video ref={play} className="max-h-half-screen max-w-full" aria-label={preview.name} controls autoPlay playsInline />
         ) : (
-          <audio className="w-full" src={preview.url} controls autoPlay />
+          <audio ref={play} className="w-full" aria-label={preview.name} controls autoPlay />
         )}
       </div>
     </Modal>
   );
+}
+
+// Its address lives only while the picture is shown.
+function PicturePreview({ blob, name, onClose }: { blob: Blob; name: string; onClose: () => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  useSubscription(() => {
+    const made = URL.createObjectURL(blob);
+    setUrl(made);
+    return () => URL.revokeObjectURL(made);
+  }, [blob]);
+  return url && <ImagesViewer images={[{ src: url, alt: name }]} index={0} onClose={onClose} />;
 }
 
 const unreadable = () => null;
@@ -119,7 +131,7 @@ export function SecretVersionsDialog({ file, folderId, spaceId, canEdit, onUploa
       reportError(e);
     }
   };
-  const at = (value: string) => formatDateTime(new Date(`${value.replace(" ", "T")}${/Z$/.test(value) ? "" : "Z"}`), tag);
+  const at = (value: string) => formatDateTime(new Date(`${value.replace(" ", "T")}${value.endsWith("Z") ? "" : "Z"}`), tag);
   const changes = canEdit && !!data?.canChange;
   return (
     <Modal

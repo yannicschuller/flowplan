@@ -732,7 +732,7 @@ export function FocusSession({
   const flagLabel = flagNow ? t(`Markiert: ${t(flagNow.de, flagNow.en)}`, `Flagged: ${t(flagNow.de, flagNow.en)}`) : "";
   return (
     <div className="study-focus position-fixed inset-0 z-1000 flex flex-col [background:var(--bg)] text-foreground outline-none [padding:var(--safe-top,0)_var(--safe-right,0)_var(--safe-bottom,0)_var(--safe-left,0)]" role="dialog" aria-modal="true" aria-label={t(`Lernen: ${title}`, `Study: ${title}`)} tabIndex={-1} ref={focusSession}>
-      <header className="flex-none flex items-center gap-2.5 px-3.5 py-2.5 study-phone:flex-wrap study-phone:px-2.5 study-phone:py-2">
+      <header data-window-bar="" className="flex-none flex items-center gap-2.5 px-3.5 py-2.5 study-phone:flex-wrap study-phone:px-2.5 study-phone:py-2">
         <button className="icon-button" onClick={onClose} title={t("Sitzung beenden", "End session") + keyHints.suffix("Escape")} aria-label={t("Sitzung beenden", "End session")}>
           <X size={20} />
         </button>

@@ -444,7 +444,7 @@ function FileTrash({
       return await Promise.all(
         found.map(async (e) => {
           if (!e.cipher || !e.spaceId) return e;
-          const named = unlocked ? await trashedName(e.spaceId, e.id, e.cipher).catch(() => null) : null;
+          const named = unlocked ? await trashedName(e.spaceId, e.id, e.cipher) : null;
           return { ...e, ...(named ?? { name: encrypted }) };
         }),
       );

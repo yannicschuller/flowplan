@@ -24,6 +24,7 @@
 // offered: CheckFileInfo says so, and asked for anyway they answer 501.
 import { rmSync } from "node:fs";
 import { refuseWhileReadOnly } from "@/modules/auth/auth";
+import { one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { fileResponse } from "@/modules/files/file-response";
 import { fileRow, replaceFileContent, VERSION_CONFLICT } from "@/modules/file-versions/file-versions";
@@ -45,7 +46,7 @@ export const COLLABORA_DOC_CHANGED = 1010;
 const NO_STORE = { "Cache-Control": "private, no-store" };
 
 const empty = (status: number, headers: Record<string, string> = {}) => new Response(null, { status, headers: { ...NO_STORE, ...headers } });
-const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { ...NO_STORE, "Content-Type": "application/json", ...headers } });
+const json = (body: Record<string, string | number | boolean>, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { ...NO_STORE, "Content-Type": "application/json", ...headers } });
 class Refusal extends Error {
   constructor(readonly response: Response) {
     super("WOPI request refused");
@@ -104,6 +105,8 @@ async function admittedToWrite(req: Request, fileId: string) {
 // after a save, since the office servers compare it.
 const modifiedAt = (file: { content_at: number | null; created_at: string }) =>
   new Date(file.content_at ? Number(file.content_at) : Date.parse(`${file.created_at.replace(" ", "T").replace(/Z$/, "")}Z`) || 0).toISOString();
+
+const contentTimes = async (fileId: string) => await one<{ content_at: number | null; created_at: string }>("SELECT content_at,created_at FROM files WHERE id=?", fileId);
 
 async function checkFileInfo(req: Request, fileId: string) {
   const asked = await admitted(req, fileId);
@@ -202,7 +205,7 @@ async function putFile(req: Request, fileId: string) {
     if (lock) await noteSaved(fileId, lock.session, saved.version);
     // Typing here keeps a protected page open, as in Flowplan itself.
     if (!saved.unchanged) await (await import("@/modules/page-locks/protected-pages")).renewWhileEditing(user, asked.access.page);
-    return json({ LastModifiedTime: modifiedAt((await fileRow(fileId)) as unknown as Parameters<typeof modifiedAt>[0]) }, 200, { "X-WOPI-ItemVersion": String(saved.version) });
+    return json({ LastModifiedTime: modifiedAt((await contentTimes(fileId)) ?? refuse(404)) }, 200, { "X-WOPI-ItemVersion": String(saved.version) });
   } catch (error) {
     // Too much for the workspace or the person, no longer allowed.
     if (error instanceof HttpError && error.status < 500) return empty(error.status === 413 ? 413 : error.status === 423 ? 500 : 404);

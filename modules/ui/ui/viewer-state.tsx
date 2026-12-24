@@ -24,13 +24,14 @@ export function ViewerFrame({ title, onClose, children }: { title?: string; onCl
   return (
     <div
       className="viewer-state position-fixed inset-0 z-(--z-viewer) flex flex-col pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) bg-background text-foreground animate-fade-in focus:outline-none print:hidden"
+      data-window-view=""
       role="dialog"
       aria-modal="true"
       aria-label={name}
       ref={dialog}
       tabIndex={-1}
     >
-      <header className="flex items-center gap-2.5 min-h-[calc(3.25rem+var(--safe-top,0rem))] pt-[calc(0.375rem+var(--safe-top,0rem))] pr-3 pb-1.5 pl-4 border-b border-b-border bg-surface">
+      <header data-window-bar="" className="flex items-center gap-2.5 min-h-[calc(3.25rem+var(--safe-top,0rem))] pt-[calc(0.375rem+var(--safe-top,0rem))] pr-3 pb-1.5 pl-4 border-b border-b-border bg-surface">
         <strong className="min-w-0 truncate text-base" title={name}>
           {name}
         </strong>

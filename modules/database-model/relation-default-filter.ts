@@ -25,7 +25,12 @@ export const pickerFilterSchema = z.object({
 // The filter of a picker is flat: a group below it is not one of its conditions.
 const conditionsOf = (filter: { rules: FilterNode[] }): PickerCondition[] => filter.rules.flatMap((rule) => (rule.kind === "condition" ? [rule] : []));
 const group = (rules: PickerCondition[]): PickerFilter => ({ kind: "group", join: "and", rules });
-export const withoutType = ({ type: _type, ...rule }: PickerCondition): PickerCondition => rule;
+const withoutType = ({ type: _type, ...rule }: PickerCondition): PickerCondition => rule;
+// What the setting's bar shows, as the property's draft keeps it: without the
+// types, which the server writes.
+export const draftPickerFilter = (filter: FilterGroup): PickerFilter => group(conditionsOf(filter).map(withoutType));
+// Without the conditions that still have no value.
+export const readyPickerFilter = (filter: PickerFilter): PickerFilter => group(conditionsOf(readyPersonal(filter)));
 
 // The conditions that work with these properties of the linked database.
 export function usableConditions(filter: PickerFilter | undefined, fields: readonly Field[] | undefined): PickerCondition[] {
@@ -64,9 +69,12 @@ export function copiedPickerFilter<F extends Field>(field: F, rows?: ReadonlyMap
   const record = (value: string) => rows.get(value) ?? value;
   return withPickerRules(
     field,
-    field.pickerFilter.rules.map((rule) =>
-      (rule.type ?? "relation") === "relation" ? { ...rule, value: record(rule.value), ...(rule.values ? { values: rule.values.map(record) } : {}) } : rule,
-    ),
+    field.pickerFilter.rules.map((rule) => {
+      if ((rule.type ?? "relation") !== "relation") return rule;
+      const copied = { ...rule, value: record(rule.value) };
+      if (rule.values) copied.values = rule.values.map(record);
+      return copied;
+    }),
   );
 }
 

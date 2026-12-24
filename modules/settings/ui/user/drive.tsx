@@ -3,44 +3,37 @@
 // for Finder, Explorer and others, and the app passwords they sign in with
 // (modules/webdav/webdav-passwords.ts). Only there while the administration has it on
 // (modules/settings/ui/settings.tsx).
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { Check, Copy, HardDrives, Trash } from "@phosphor-icons/react";
-import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
+import { displayDate } from "@/modules/shared/display-date";
 import { WEBDAV_NAME_MAX, type WebdavPassword, type WebdavScope, type WebdavSettings } from "@/modules/webdav/webdav-shared";
+import { useTimeout } from "@/modules/ui/ui/browser-effects";
+import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { CONTROL, EmptyState, ResponsiveTable, StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { api } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { FixLink, useDocs } from "../admin/parts";
-import { useUserSettings } from "../user-context";
-import "@/modules/settings/ui/network-drive.css";
-
-const day = (at: number) => new Date(at).toLocaleDateString(LOCALE_TAG, { dateStyle: "medium" });
+import { settingsError, useUserSettings } from "../user-context";
 
 // A value to take over into another program.
 function CopyValue({ label, value }: { label: string; value: string }) {
   const t = useT();
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), 2000);
-    return () => clearTimeout(timer);
-  }, [copied]);
+  useTimeout(() => setCopied(false), copied ? 2000 : null);
   return (
-    <span className="drive-value">
-      <code>{value}</code>
+    <span className="flex min-w-0 flex-wrap items-center gap-2">
+      <code className="min-w-0 text-md wrap-anywhere select-all font-code">{value}</code>
       <button
         type="button"
         className="button"
         aria-label={t(`${label} kopieren`, `Copy ${label}`)}
-        onClick={() =>
-          void navigator.clipboard
-            .writeText(value)
-            .then(() => setCopied(true))
-            .catch(() => {})
-        }
+        onClick={async () => {
+          if (await copyToClipboard(value)) setCopied(true);
+        }}
       >
         {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />} <span aria-live="polite">{copied ? t("Kopiert", "Copied") : t("Kopieren", "Copy")}</span>
       </button>
@@ -49,29 +42,33 @@ function CopyValue({ label, value }: { label: string; value: string }) {
 }
 
 export default function DriveSection() {
+  const { boot } = useUserSettings();
+  return boot.instance?.webdav ? <Drive /> : null;
+}
+
+const readSettings = (signal?: AbortSignal) => api<WebdavSettings>("/api/webdav-passwords", undefined, {}, signal);
+
+function Drive() {
   const t = useT();
   const docs = useDocs();
-  const { boot, onError } = useUserSettings();
+  const { onError } = useUserSettings();
   const [settings, setSettings] = useState<WebdavSettings | null>(null);
   const [fresh, setFresh] = useState<{ name: string; password: string } | null>(null);
-  const on = !!boot.instance?.webdav;
-  const load = useCallback(async () => {
+  const failed = useCallback((e: Parameters<typeof settingsError>[0]) => onError(settingsError(e)), [onError]);
+  useAbortableTask(readSettings, { onSuccess: setSettings, onError: failed });
+  const load = async () => {
     try {
-      setSettings(await api<WebdavSettings>("/api/webdav-passwords"));
+      setSettings(await readSettings());
     } catch (e) {
-      onError((e as Error).message);
+      failed(e);
     }
-  }, [onError]);
-  useEffect(() => {
-    if (on) void load();
-  }, [on, load]);
+  };
   const revoke = async (password: WebdavPassword) => {
     if (!(await confirmDanger(t(`App-Passwort „${password.name}“ widerrufen? Geräte, die es verwenden, verlieren sofort die Verbindung.`, `Revoke the app password “${password.name}”? Devices that use it lose their connection at once.`), t("Widerrufen", "Revoke")))) return;
-    await api("/api/command", { action: "webdav.revoke", id: password.id }).catch((e) => onError((e as Error).message));
+    await api("/api/command", { action: "webdav.revoke", id: password.id }).catch(failed);
     setFresh(null);
     await load();
   };
-  if (!on) return null;
   return (
     <>
       <SettingGroup
@@ -82,10 +79,10 @@ export default function DriveSection() {
           "Open your spaces and folders in Finder, Windows Explorer or other apps (WebDAV). Sign in there with an app password, never with your account's password.",
         )}
       >
-        <SettingRow wide label={t("Adresse", "Address")}>
+        <SettingRow label={t("Adresse", "Address")}>
           {settings && <CopyValue label={t("Adresse", "Address")} value={settings.address} />}
         </SettingRow>
-        <SettingRow wide label={t("Benutzername", "User name")}>
+        <SettingRow label={t("Benutzername", "User name")}>
           {settings && <CopyValue label={t("Benutzername", "User name")} value={settings.username} />}
         </SettingRow>
         {settings?.address.startsWith("http:") && (
@@ -114,8 +111,8 @@ export default function DriveSection() {
               {t("Erstelle unten eines, dann kannst du dich verbinden.", "Create one below, then you can connect.")}
             </EmptyState>
           ) : (
-            <div className="integration-list">
-              <Passwords passwords={settings?.passwords ?? []} onRevoke={(p) => void revoke(p)} />
+            <div className="integration-list [list-style:none] m-[0] p-[0]">
+              <Passwords passwords={settings?.passwords ?? []} onRevoke={revoke} />
             </div>
           )}
         </div>
@@ -129,7 +126,7 @@ export default function DriveSection() {
                 await load();
                 return true;
               } catch (e) {
-                onError((e as Error).message);
+                failed(e);
                 return false;
               }
             }}
@@ -140,7 +137,7 @@ export default function DriveSection() {
   );
 }
 
-function Passwords({ passwords, onRevoke }: { passwords: WebdavPassword[]; onRevoke: (password: WebdavPassword) => void }) {
+function Passwords({ passwords, onRevoke }: { passwords: WebdavPassword[]; onRevoke: (password: WebdavPassword) => Promise<void> }) {
   const t = useT();
   return (
     <ResponsiveTable
@@ -153,7 +150,7 @@ function Passwords({ passwords, onRevoke }: { passwords: WebdavPassword[]; onRev
           header: t("Name", "Name"),
           primary: true,
           render: (p) => (
-            <span className="api-token-name">
+            <span className="api-token-name display-grid gap-fixed-2 min-w-[0]">
               <strong>{p.name}</strong>
               <small>{p.spaces === null ? t("Alle Bereiche", "All spaces") : p.spaces.join(", ") || t("Kein Bereich mehr", "No space any more")}</small>
             </span>
@@ -163,14 +160,14 @@ function Passwords({ passwords, onRevoke }: { passwords: WebdavPassword[]; onRev
           key: "scope",
           header: t("Rechte", "Permissions"),
           render: (p) => (
-            <span className="api-token-badges">
+            <span className="api-token-badges inline-flex flex-wrap gap-fixed-4">
               <StatusBadge tone={p.scope === "write" ? "warn" : "info"}>{p.scope === "write" ? t("Lesen und schreiben", "Read and write") : t("Nur lesen", "Read only")}</StatusBadge>
               {p.expiresAt !== null && p.expiresAt <= Date.now() && <StatusBadge tone="off">{t("Abgelaufen", "Expired")}</StatusBadge>}
             </span>
           ),
         },
-        { key: "used", header: t("Zuletzt benutzt", "Last used"), render: (p) => (p.lastUsedAt ? day(p.lastUsedAt) : t("Noch nie", "Never")) },
-        { key: "expires", header: t("Gültig bis", "Valid until"), render: (p) => (p.expiresAt ? day(p.expiresAt) : t("Unbegrenzt", "No limit")) },
+        { key: "used", header: t("Zuletzt benutzt", "Last used"), render: (p) => (p.lastUsedAt ? displayDate(p.lastUsedAt) : t("Noch nie", "Never")) },
+        { key: "expires", header: t("Gültig bis", "Valid until"), render: (p) => (p.expiresAt ? displayDate(p.expiresAt) : t("Unbegrenzt", "No limit")) },
         {
           key: "actions",
           header: t("Aktionen", "Actions"),
@@ -217,7 +214,7 @@ function NewPassword({ spaces, onCreate }: { spaces: WebdavSettings["spaces"]; o
       </label>
       <label>
         {t("Rechte", "Permissions")}
-        <Select className={CONTROL.md} value={scope} onChange={(e) => setScope(e.target.value as WebdavScope)} aria-label={t("Rechte des App-Passworts", "App password permissions")}>
+        <Select className={CONTROL.md} value={scope} onChange={(e) => setScope(e.target.value === "read" ? "read" : "write")} aria-label={t("Rechte des App-Passworts", "App password permissions")}>
           <option value="write">{t("Lesen und schreiben", "Read and write")}</option>
           <option value="read">{t("Nur lesen", "Read only")}</option>
         </Select>
@@ -239,18 +236,18 @@ function NewPassword({ spaces, onCreate }: { spaces: WebdavSettings["spaces"]; o
         </Select>
       </label>
       {chosen && (
-        <fieldset className="drive-spaces" aria-describedby={chosen.length ? undefined : `${id}-none`}>
-          <legend>{t("Diese Bereiche öffnet das App-Passwort", "The app password opens these spaces")}</legend>
+        <fieldset className="m-0 max-h-65 min-w-0 basis-full overflow-y-auto border-0 p-0" aria-describedby={chosen.length ? undefined : `${id}-none`}>
+          <legend className="mb-1 p-0 text-md text-secondary-text">{t("Diese Bereiche öffnet das App-Passwort", "The app password opens these spaces")}</legend>
           {spaces.map((s) => (
-            <label key={s.id}>
+            <label key={s.id} className="m-0 flex min-h-8 flex-row items-center gap-2 rounded-control px-2 text-md text-foreground mouse-only:hover:bg-hover pointer-coarse:min-h-11">
               <input type="checkbox" checked={chosen.includes(s.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, s.id] : chosen.filter((c) => c !== s.id))} />
-              <span>
+              <span className="min-w-0 wrap-anywhere">
                 {s.name}
-                {several && <small>{s.workspace}</small>}
+                {several && <small className="ml-2 text-sm text-muted-foreground">{s.workspace}</small>}
               </span>
             </label>
           ))}
-          {!chosen.length && <p id={`${id}-none`}>{t("Wähle mindestens einen Bereich.", "Choose at least one space.")}</p>}
+          {!chosen.length && <p className="m-0 text-sm text-muted-foreground" id={`${id}-none`}>{t("Wähle mindestens einen Bereich.", "Choose at least one space.")}</p>}
         </fieldset>
       )}
       <button className="button primary" disabled={busy || chosen?.length === 0}>

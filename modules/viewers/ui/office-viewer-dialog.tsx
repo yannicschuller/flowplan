@@ -200,7 +200,7 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
   return (
     <ViewerDialog label={name} dialogRef={dialog}>
       <ViewerBar icon={presentation ? <FilePpt size={20} aria-hidden /> : <FileDoc size={20} aria-hidden />} name={name} format={format}>
-        <OfficeEditLink src={src} name={name} className="viewer3d-tool is-labelled office-edit-tool" view />
+        <OfficeEditLink src={src} name={name} look="tool" view />
         <a className="icon-button" href={src} download={name} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
           <DownloadSimple size={18} />
         </a>

@@ -81,6 +81,12 @@ const SORTS: [FolderLook["sort"], string, string][] = [
 ];
 const SHOWN = 200;
 
+function chooseFile(input: HTMLInputElement, accept: string) {
+  input.value = "";
+  input.accept = accept;
+  input.click();
+}
+
 export type EncryptedFolderProps = {
   page: Pick<Page, "id" | "space_id" | "workspace_id" | "title">;
   editable: boolean;
@@ -133,9 +139,9 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
   const [picksFolders] = useState(canPickFolders);
   const { menu, setMenu, menuHandlers } = useItemMenu<SecretFile>();
   const input = useRef<HTMLInputElement>(null),
-    treeInput = useRef<HTMLInputElement>(null),
-    versionInput = useRef<HTMLInputElement>(null);
-  const versionOf = useRef<SecretFile | null>(null);
+    treeInput = useRef<HTMLInputElement>(null);
+  const [versionInput, setVersionInput] = useState<HTMLInputElement | null>(null);
+  const [versionOf, setVersionOf] = useState<SecretFile | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const last = useRef<string | null>(null);
   const { sort, dir, view } = look;
@@ -216,8 +222,8 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
         const url = URL.createObjectURL(blob("application/pdf"));
         primePdf(url, await loadPdfFile(blob("application/pdf")));
         openPdf(url, file.name);
-      } else if (drawable(file.mime)) setPreview({ kind: "image", name: file.name, url: URL.createObjectURL(blob(file.mime)) });
-      else if (file.kind === "video" || file.kind === "audio") setPreview({ kind: file.kind, name: file.name, url: URL.createObjectURL(blob(file.mime)) });
+      } else if (drawable(file.mime)) setPreview({ kind: "image", name: file.name, blob: blob(file.mime) });
+      else if (file.kind === "video" || file.kind === "audio") setPreview({ kind: file.kind, name: file.name, blob: blob(file.mime) });
       else if (readableText(file.name, file.mime) && bytes.length <= TEXT_PREVIEW_MAX) setPreview({ kind: "text", name: file.name, text: new TextDecoder().decode(bytes) });
       else saveBlob(blob("application/octet-stream"), file.name);
     } catch (e) {
@@ -270,11 +276,8 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
   }
   // Called from a click: the browser opens its file picker only then.
   const pickVersion = (file: SecretFile) => {
-    versionOf.current = file;
-    if (!versionInput.current) return;
-    versionInput.current.value = "";
-    versionInput.current.accept = acceptedFor(file) ?? "";
-    versionInput.current.click();
+    setVersionOf(file);
+    if (versionInput) chooseFile(versionInput, acceptedFor(file) ?? "");
   };
   function menuItems(file: SecretFile): ContextMenuItem[] {
     const many = selected.size > 1 && selected.has(file.id) ? chosen : null;
@@ -432,7 +435,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
       </label>
       <button
         type="button"
-        className={cn(folderLink(view), "folder-file-link cursor-pointer justify-start border-0 bg-transparent p-0 text-start [font:inherit]")}
+        className={cn(folderLink(view), "folder-file-link cursor-pointer justify-start border-0 bg-transparent p-0 text-start font-inherit")}
         title={file.name}
         aria-disabled={file.broken || undefined}
         onClick={(e) => {
@@ -479,14 +482,14 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
         }}
       />
       <input
-        ref={versionInput}
+        ref={setVersionInput}
         type="file"
         hidden
         data-testid="encrypted-version-input"
         onChange={(e) => {
           const picked = e.target.files?.[0];
-          if (picked && versionOf.current) uploadSecretVersion(spaceId, folderId, versionOf.current, picked);
-          versionOf.current = null;
+          if (picked && versionOf) uploadSecretVersion(spaceId, folderId, versionOf, picked);
+          setVersionOf(null);
           e.target.value = "";
         }}
       />

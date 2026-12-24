@@ -38,6 +38,7 @@ export type DavFile = {
   version_session: string | null;
 };
 export type DavName<T> = { name: string; item: T };
+export type ShownNames = { files: DavName<DavFile>[]; folders: DavName<DavFolder>[] };
 
 const SPACES = "s.deleted_at IS NULL AND COALESCE(s.encrypted,0)=0 AND COALESCE(s.encrypt_titles,0)=0";
 // The spaces with their names at the top. `only`: those an app password
@@ -134,7 +135,7 @@ function freeName(name: string, taken: Set<string>, file = false) {
 }
 // The entries of one folder as they are shown: files first, so a file keeps
 // its name beside a folder of the same one.
-export function namesOf(files: DavFile[], folders: DavFolder[], windows = false): { files: DavName<DavFile>[]; folders: DavName<DavFolder>[] } {
+export function namesOf(files: DavFile[], folders: DavFolder[], windows = false): ShownNames {
   const taken = new Set<string>();
   return {
     files: files.map((item) => ({ item, name: freeName(shownName(item.name, item.id, windows), taken, true) })),

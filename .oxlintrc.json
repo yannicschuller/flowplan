@@ -1204,6 +1204,87 @@
       }
     },
     {
+      "files": ["modules/collect/ui/**"],
+      "rules": {
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": [
+              "button", "primary", "compact", "danger", "icon-button", "switch", "tag", "tag-green", "sr-only", "dropdown", "dropdown-item", "dropdown-separator",
+              "share-dialog", "sh-*", "collect-*"
+            ]
+          }
+        ],
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": ["error", { "allow": ["*-[*rem]", "w-[min(*", "*:*-[calc(*", "grid-cols-[*", "[font-size:var(--text-md-plus)]"] }],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": [
+          "error",
+          {
+            "allow": ["layout"],
+            "contracts": [
+              { "pattern": "^Modal$", "allow": ["layout", "share-dialog", "collect-dialog"] },
+              { "pattern": "^Content$", "allow": ["layout", "dropdown"] },
+              { "pattern": "^Item$", "allow": ["layout", "dropdown-item", "danger"] },
+              { "pattern": "^Trigger$", "allow": ["layout", "icon-button"] },
+              { "pattern": "^Separator$", "allow": ["dropdown-separator"] }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["modules/office/ui/**", "modules/files/ui/office-edit-link.tsx", "modules/settings/ui/admin/office-server.tsx", "modules/settings/ui/user/drive.tsx"],
+      "rules": {
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": [
+              "office-page-frame", "file-preview-button", "office-card-edit", "office-edit-tool", "button", "primary", "compact", "danger", "icon-button",
+              "admin-text-setting", "multiline", "admin-text-actions", "setting-row", "setting-note", "wide", "integration-secret", "integration-list",
+              "api-token-name", "api-token-badges", "api-token-form"
+            ]
+          }
+        ],
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": [
+          "error",
+          { "allow": ["*-[*rem]", "*-[max(*--desktop-*", "m-[0]", "p-[0]", "min-w-[0]", "[list-style:none]"] }
+        ],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": ["error", { "allow": ["layout"] }]
+      }
+    },
+    {
+      "files": ["modules/databases/ui/relation-filter-bar.tsx", "modules/databases/ui/relation-default-filter.tsx", "modules/databases/ui/new-database-block.tsx"],
+      "rules": {
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": [
+              "relation-filter", "relation-filter-chips", "relation-filter-panel", "relation-default-filter", "linked-database-title",
+              "personal-filter-add", "personal-filter-badge", "personal-filter-remove", "toolbar-chip", "toolbar-chip-text", "toolbar-chip-caret",
+              "active", "open", "icon-button", "text-button", "muted", "error", "field-error"
+            ]
+          }
+        ],
+        "shadcn/no-raw-colors": ["error", { "allow": ["text-button"] }],
+        "shadcn/no-arbitrary-values": ["error", { "allow": ["*-[*rem]", "*-[*rem*]"] }],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": "error"
+      }
+    },
+    {
+      "files": ["modules/onboarding/ui/onboarding-purpose.tsx"],
+      "rules": {
+        "shadcn/no-unknown-classes": "error",
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": "error",
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": ["error", { "allow": ["layout"] }]
+      }
+    },
+    {
       "files": ["modules/folders/ui/**", "modules/encrypted-folders/ui/**", "modules/file-versions/ui/**", "modules/unsent/ui/**"],
       "rules": {
         "shadcn/no-unknown-classes": [

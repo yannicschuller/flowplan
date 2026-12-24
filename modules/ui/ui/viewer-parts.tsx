@@ -18,6 +18,7 @@ export function ViewerDialog({ label, dialogRef, className, children }: Children
   return (
     <div
       className={cn("position-fixed inset-0 z-(--z-viewer) flex flex-col pr-(--safe-right) pb-(--safe-bottom) pl-(--safe-left) bg-background text-foreground animate-fade-in focus:outline-none print:hidden", className)}
+      data-window-view=""
       role="dialog"
       aria-modal="true"
       aria-label={label}
@@ -33,7 +34,7 @@ export function ViewerDialog({ label, dialogRef, className, children }: Children
 // (no-select: the chrome rule of globals.css, which matched the old `viewer3d-actions`).
 export function ViewerBar({ icon, name, format, children }: { icon: ReactNode; name: string; format: ReactNode; children: ReactNode }) {
   return (
-    <header className="flex items-center gap-2.5 min-h-[calc(3.25rem+var(--safe-top,0rem))] pt-[calc(0.375rem+var(--safe-top,0rem))] pr-3 pb-1.5 pl-4 border-b border-b-border bg-surface [&>svg]:shrink-0 [&>svg]:text-primary">
+    <header data-window-bar="" className="flex items-center gap-2.5 min-h-[calc(3.25rem+var(--safe-top,0rem))] pt-[calc(0.375rem+var(--safe-top,0rem))] pr-3 pb-1.5 pl-4 border-b border-b-border bg-surface [&>svg]:shrink-0 [&>svg]:text-primary">
       {icon}
       <strong className="min-w-0 truncate text-base" title={name}>
         {name}

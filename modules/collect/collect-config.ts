@@ -3,6 +3,7 @@
 // kinds it may be limited to – client-safe, for the owner's dialog, the
 // upload page and the server.
 import { z } from "zod";
+import { jsonMembers } from "@/modules/shared/json-value";
 
 export const COLLECT_TYPES = ["image", "pdf", "document", "table", "audio", "video", "archive"] as const;
 export type CollectType = (typeof COLLECT_TYPES)[number];
@@ -19,7 +20,7 @@ export const COLLECT_TYPE_NAMES: [CollectType, string, string][] = [
 
 // The endings of each kind. The server also looks into the file
 // (modules/collect/collect-types.ts): both have to say the same.
-const EXTENSIONS: Record<CollectType, string[]> = {
+const EXTENSIONS = {
   image: ["jpg", "jpeg", "png", "gif", "webp", "avif", "heic", "heif", "bmp", "tif", "tiff"],
   pdf: ["pdf"],
   document: ["doc", "docx", "odt", "rtf", "txt", "md", "pages", "ppt", "pptx", "odp", "key", "epub"],
@@ -27,7 +28,7 @@ const EXTENSIONS: Record<CollectType, string[]> = {
   audio: ["mp3", "m4a", "wav", "ogg", "oga", "opus", "flac", "aac", "aif", "aiff"],
   video: ["mp4", "m4v", "mov", "webm", "mkv", "avi", "mpg", "mpeg", "3gp"],
   archive: ["zip", "7z", "rar", "gz", "tgz", "tar", "bz2", "xz"],
-};
+} satisfies Record<CollectType, string[]>;
 export const extensionOf = (name: string) => /\.([a-z0-9]{1,12})$/i.exec(name.trim())?.[1]?.toLowerCase() ?? "";
 export function typeOfName(name: string): CollectType | null {
   const extension = extensionOf(name);
@@ -78,7 +79,7 @@ export const COLLECT_DEFAULTS: CollectOptions = {
 };
 export function readCollectOptions(raw: string | null | undefined): CollectOptions {
   try {
-    const parsed = collectOptions.safeParse({ ...COLLECT_DEFAULTS, ...(JSON.parse(raw || "{}") as object) });
+    const parsed = collectOptions.safeParse({ ...COLLECT_DEFAULTS, ...jsonMembers(JSON.parse(raw || "{}")) });
     return parsed.success ? parsed.data : COLLECT_DEFAULTS;
   } catch {
     return COLLECT_DEFAULTS;

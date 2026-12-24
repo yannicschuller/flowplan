@@ -9,10 +9,13 @@
 // (modules/ui/ui/layer-host.ts). The settings of a relation show the same bar
 // for the filter the picker opens with (#1709,
 // modules/databases/ui/relation-default-filter.tsx).
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Funnel, Plus, X } from "@phosphor-icons/react";
+import { useCallback, useId, useRef, useState, type KeyboardEvent } from "react";
+import { CaretDown, Funnel, Plus, X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { cn } from "@/modules/ui/cn";
 import { api } from "@/modules/ui/ui/ui";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { FilterConditionFields, newFilterCondition, useTimeZones } from "./database-filter-editor";
 import { FieldTypeIcon } from "./field-type-icon";
 import { escapeForLayer } from "@/modules/ui/ui/layer-host";
@@ -25,10 +28,13 @@ import { ME_FILTER } from "@/modules/database-model/me-filter";
 import { EMPTY_PERSONAL, MAX_PERSONAL_FILTERS, readyPersonal, replacePersonalRule } from "@/modules/database-model/personal-filters";
 import { SLA_STATE_TEXT, SLA_STATES } from "@/modules/shared/sla-schema";
 import type { MatchingAnswer } from "@/modules/database-model/relation-matching-schema";
-import type { Filter, Row } from "@/modules/shared/types";
+import type { Filter } from "@/modules/shared/types";
 
-type Titles = { id: string; title: string }[] | "loading" | "error";
+type Titles = { id: string; title: string }[];
 type Condition = Filter & { kind: "condition" };
+
+// "Add filter" and "Clear filter": quiet beside the chips.
+const QUIET = "text-button personal-filter-add h-(--control-sm) rounded-control px-1 text-sm text-muted-foreground hover:bg-hover hover:text-foreground pointer-coarse:h-(--control-touch)";
 
 export function RelationFilterBar({ name, source, group, onChange, members, error, onRetry, search }: RelationFilterBarProps) {
   const t = useT();
@@ -41,37 +47,49 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
     chips = useRef<(HTMLButtonElement | null)[]>([]);
   const { fields, pageId } = source;
   // Only conditions here, no groups.
-  const rules = group.rules as Condition[];
+  const rules = group.rules.flatMap((rule): Condition[] => (rule.kind === "condition" ? [rule] : []));
   const condition = open === null ? undefined : rules[open];
 
   // Controls that open take the focus, controls that go hand it on: a cell's
-  // editor closes once the focus has left it.
-  const focusNext = useRef<"add" | null>(null);
-  useLayoutEffect(() => {
+  // editor closes once the focus has left it. `focusAddAt`: how many
+  // conditions are left once "Add filter" takes it.
+  const focusAddAt = useRef<number | null>(null);
+  const count = rules.length;
+  useLayoutSync(() => {
     if (open !== null) panel.current?.querySelector<HTMLElement>("select")?.focus({ preventScroll: true });
   }, [open]);
-  useLayoutEffect(() => {
-    if (focusNext.current === "add") add.current?.focus({ preventScroll: true });
-    focusNext.current = null;
-  }, [group]);
+  useLayoutSync(() => {
+    if (focusAddAt.current === count) add.current?.focus({ preventScroll: true });
+    focusAddAt.current = null;
+  }, [count]);
 
   // The records the linked database's own relations can hold, to choose from
   // (only read once a condition needs them).
-  const [titles, setTitles] = useState<Record<string, Titles>>({});
+  const [titles, setTitles] = useState<Record<string, Titles | "error">>({});
   const relation = fields.find((f) => f.id === condition?.field && f.type === "relation")?.id;
   const wanted = relation && !titles[relation] ? relation : undefined;
-  useEffect(() => {
-    if (!wanted) return;
-    const put = (value: Titles) => setTitles((all) => ({ ...all, [wanted]: value }));
-    put("loading");
-    api<MatchingAnswer>(`/api/pages/${pageId}/matching`, { relation: wanted }).then(
-      (answer) => put(answer.titles || []),
-      () => put("error"),
-    );
-  }, [wanted, pageId]);
-  const known = (field: string) => (Array.isArray(titles[field]) ? (titles[field] as { id: string; title: string }[]) : []);
+  const readTitles = useCallback(
+    async (signal: AbortSignal) => {
+      if (!wanted) return null;
+      const answer = await api<MatchingAnswer>(`/api/pages/${pageId}/matching`, { relation: wanted }, {}, signal);
+      return { [wanted]: answer.titles || [] };
+    },
+    [wanted, pageId],
+  );
+  useAbortableTask(readTitles, {
+    onSuccess: (found) => {
+      if (found) setTitles((all) => ({ ...all, ...found }));
+    },
+    onError: () => {
+      if (wanted) setTitles((all) => ({ ...all, [wanted]: "error" }));
+    },
+  });
+  const known = (field: string): Titles => {
+    const found = titles[field];
+    return Array.isArray(found) ? found : [];
+  };
   const target = fields.find((f) => f.id === relation)?.relationPage;
-  const related = relation && target ? { [target]: known(relation).map((r) => ({ id: r.id, cells: { title: r.title } }) as unknown as Row) } : {};
+  const related = relation && target ? { [target]: known(relation).map((r) => ({ id: r.id, cells: { title: r.title } })) } : {};
 
   function addCondition() {
     // The search already finds records by the title (the first property).
@@ -79,7 +97,7 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
     setOpen(rules.length);
   }
   function remove(index: number) {
-    focusNext.current = "add";
+    focusAddAt.current = count - 1;
     setOpen((at) => (at === null || at === index ? null : at > index ? at - 1 : at));
     onChange(replacePersonalRule(group, index, null));
   }
@@ -117,8 +135,8 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
   }
 
   return (
-    <div className="relation-filter" role="group" aria-label={t(`${name}: Filter`, `${name}: filter`)}>
-      <div className="relation-filter-chips">
+    <div className="relation-filter mt-1 text-sm" role="group" aria-label={t(`${name}: Filter`, `${name}: filter`)}>
+      <div className="relation-filter-chips flex flex-wrap items-center gap-1.5">
         {rules.map((rule, index) => {
           const text = label(rule, index);
           return (
@@ -128,7 +146,7 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
                   chips.current[index] = el;
                 }}
                 type="button"
-                className={`toolbar-chip active${open === index ? " open" : ""}`}
+                className={cn("toolbar-chip active min-w-0 pointer-coarse:min-h-(--control-touch)", open === index && "open")}
                 aria-label={t(`Filter bearbeiten: ${text}`, `Edit filter: ${text}`)}
                 aria-expanded={open === index}
                 aria-controls={open === index ? panelId : undefined}
@@ -136,10 +154,11 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
               >
                 <FieldTypeIcon field={fields.find((f) => f.id === rule.field) || { type: "text", ai: undefined }} />
                 <span className="toolbar-chip-text">{text}</span>
+                <CaretDown size={11} className="toolbar-chip-caret" aria-hidden />
               </button>
               <button
                 type="button"
-                className="icon-button personal-filter-remove"
+                className="icon-button personal-filter-remove pointer-coarse:size-(--control-touch)"
                 aria-label={t(`Filter ${index + 1} entfernen`, `Remove filter ${index + 1}`)}
                 title={t("Filter entfernen", "Remove filter")}
                 onClick={() => remove(index)}
@@ -150,7 +169,7 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
           );
         })}
         {rules.length < MAX_PERSONAL_FILTERS && (
-          <button ref={add} type="button" className="text-button personal-filter-add" onClick={addCondition}>
+          <button ref={add} type="button" className={QUIET} onClick={addCondition}>
             {rules.length ? <Plus size={13} aria-hidden /> : <Funnel size={13} aria-hidden />}
             {rules.length ? t("Filter hinzufügen", "Add filter") : t("Filtern", "Filter")}
           </button>
@@ -158,9 +177,9 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
         {rules.length > 0 && (
           <button
             type="button"
-            className="text-button personal-filter-add"
+            className={QUIET}
             onClick={() => {
-              focusNext.current = "add";
+              focusAddAt.current = 0;
               setOpen(null);
               onChange(EMPTY_PERSONAL);
             }}
@@ -170,7 +189,17 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
         )}
       </div>
       {condition && open !== null && (
-        <div ref={panel} key={open} id={panelId} className="relation-filter-panel" role="group" aria-label={t(`Filter bearbeiten: ${label(condition, open)}`, `Edit filter: ${label(condition, open)}`)} data-layer="" onKeyDown={panelKey}>
+        // As many controls side by side as fit: a table cell is narrow.
+        <div
+          ref={panel}
+          key={open}
+          id={panelId}
+          className="relation-filter-panel mt-2 mb-1 display-grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2 [&_.filter-field]:block [&_.filter-field]:min-w-0 [&_.filter-values]:max-h-30 [&_.fp-select]:w-full [&_.fp-select]:min-w-0 [&_.relative-filter-options]:bg-transparent [&_.relative-filter-options]:p-0 [&_input:not([type=checkbox])]:w-full [&_input:not([type=checkbox])]:min-w-0 [&_label]:m-0 [&_label]:text-sm"
+          role="group"
+          aria-label={t(`Filter bearbeiten: ${label(condition, open)}`, `Edit filter: ${label(condition, open)}`)}
+          data-layer=""
+          onKeyDown={panelKey}
+        >
           {/* "This record" belongs to a view's saved filters, not here. */}
           <ThisRecordContext.Provider value={null}>
             <FilterConditionFields
@@ -187,7 +216,7 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
             />
           </ThisRecordContext.Provider>
           {relation && !Array.isArray(titles[relation]) && (
-            <p className="muted" role="status">
+            <p className="muted col-span-full m-0" role="status">
               {titles[relation] === "error" ? t("Die Einträge konnten nicht geladen werden.", "The records could not be loaded.") : t("Einträge werden geladen …", "Loading records …")}
             </p>
           )}

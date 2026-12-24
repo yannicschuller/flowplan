@@ -45,7 +45,7 @@ function monthOf(name: string) {
     months = new Map();
     for (const locale of LOCALES)
       for (const month of ["long", "short"] as const) {
-        const format = new Intl.DateTimeFormat(locale, { month, day: "numeric", timeZone: "UTC" });
+        const format = new Intl.DateTimeFormat(locale, { month, day: "numeric", year: "numeric", timeZone: "UTC" });
         for (let m = 0; m < 12; m++) {
           const part = format.formatToParts(new Date(Date.UTC(2026, m, 1))).find((p) => p.type === "month")?.value || "";
           if (plainName(part) && !months.has(plainName(part))) months.set(plainName(part), m + 1);

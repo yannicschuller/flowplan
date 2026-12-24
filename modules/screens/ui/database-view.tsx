@@ -430,7 +430,7 @@ import { DatabaseOptions, useDatabaseGroups } from "@/modules/database-model/ui/
 import { ThisRecordContext } from "@/modules/databases/ui/this-record-context";
 import { RelationFilterBar } from "@/modules/databases/ui/relation-filter-bar";
 import { relationFilterFields } from "@/modules/database-model/relation-matching-schema";
-import { initialPickerFilter } from "@/modules/database-model/relation-default-filter";
+import { initialPickerFilter, readyPickerFilter } from "@/modules/database-model/relation-default-filter";
 import { RelationDefaultFilter } from "@/modules/databases/ui/relation-default-filter";
 import { resolveThisRecord, thisRecordCells } from "@/modules/database-model/this-record";
 import type { DatabaseData } from "@/modules/database-model/database-data";
@@ -9438,7 +9438,7 @@ function DatabaseViewBody({
                 "store",
               );
             // Conditions still without a value are left out (#1709).
-            if (draft.pickerFilter) draft.pickerFilter = readyPersonal(draft.pickerFilter) as typeof draft.pickerFilter;
+            if (draft.pickerFilter) draft.pickerFilter = readyPickerFilter(draft.pickerFilter);
             // Options edited as text: a renamed option takes its records
             // along, an existing name written in its place merges it. That
             // changes records, so it is confirmed first (`carry`); declining

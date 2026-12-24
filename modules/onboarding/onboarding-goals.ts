@@ -63,10 +63,12 @@ export function starterCommand(id: StarterId, spaceId: string, title: string) {
 // The building blocks the purpose adds to the calm start of a new account
 // (CALM_START_HIDDEN in modules/instance/feature-modules.ts, all of them from there): few,
 // and only what most people with that answer use in the first weeks.
-export const GOAL_MODULES: Record<OnboardingGoal, FeatureModule[]> = {
+const goalModules = {
   personal: [],
   team: ["meetings", "forms"],
   projects: ["dashboards", "forms", "timetracking"],
   study: ["notebooks", "pdf", "flashcards"],
   other: [],
-};
+} satisfies Record<OnboardingGoal, FeatureModule[]>;
+type GoalModules = { [Goal in OnboardingGoal]: FeatureModule[] };
+export const GOAL_MODULES: GoalModules = goalModules;

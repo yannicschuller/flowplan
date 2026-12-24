@@ -214,7 +214,7 @@ export async function listFileTrash(user: Identity, workspaceId: string): Promis
       pageId: row.id,
       pageTitle: row.title,
       deletedAt: row.file_deleted,
-      ...(row.file_cipher ? { cipher: row.file_cipher, spaceId: row.space_id } : {}),
+      ...(!!row.file_cipher && { cipher: row.file_cipher, spaceId: row.space_id }),
     });
   }
   return out;

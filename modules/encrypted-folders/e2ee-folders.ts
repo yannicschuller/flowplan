@@ -15,6 +15,7 @@
 // that reads the files and refuse these folders, as do share links, ZIP
 // downloads and exports made on the server.
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { all, audit, one, run, sql, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
@@ -31,16 +32,17 @@ export const KEY_RENEWED = "Der Schlüssel des Bereichs wurde erneuert. Bitte ne
 export const ENCRYPTED_FOLDER_MAX = 5000;
 const THUMBS_AT_ONCE = 60;
 const uuid = z.string().uuid();
+type CommandInput = Parameters<CommandRunner>[1];
 
 // {"v": key version, "d": base64} (modules/auth/e2ee.ts encryptFileMeta, encryptThumb).
+const sealed = z.strictObject({ v: z.number().int(), d: z.string().regex(/^[A-Za-z0-9+/]+={0,2}$/) });
 const cipherText = (max: number) =>
   z
     .string()
     .max(max)
     .refine((value) => {
       try {
-        const parsed = JSON.parse(value) as { v?: unknown; d?: unknown };
-        return Number.isInteger(parsed.v) && typeof parsed.d === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(parsed.d) && Object.keys(parsed).length === 2;
+        return sealed.safeParse(JSON.parse(value)).success;
       } catch {
         return false;
       }
@@ -67,7 +69,7 @@ export type EncryptedFolderListing = {
   blocked?: "read-only" | "locked" | "off";
 };
 
-async function requireEncryptedFolder(user: Identity, pageId: unknown, write = false): Promise<{ page: Page; space: SpaceFlags }> {
+async function requireEncryptedFolder(user: Identity, pageId: CommandInput[string], write = false): Promise<{ page: Page; space: SpaceFlags }> {
   const page = await requirePage(user, uuid.parse(pageId), write);
   const space = await encryptedSpace(page.space_id);
   if (!space) throw new HttpError(400, "Keine verschlüsselte Seite.");
@@ -80,7 +82,7 @@ async function requireEncryptedFolder(user: Identity, pageId: unknown, write = f
 }
 
 // What the browser encrypted of a file, made with the space's current key.
-export async function fileCipher(user: Identity, page: Pick<Page, "space_id">, value: unknown): Promise<string> {
+export async function fileCipher(user: Identity, page: Pick<Page, "space_id">, value: CommandInput[string]): Promise<string> {
   const space = (await encryptedSpace(page.space_id))!;
   await requireHolder(user, space);
   const cipher = metaCipher.parse(value);
@@ -115,7 +117,7 @@ export async function listEncryptedFolder(user: Identity, pageId: string): Promi
     })),
     total: Number(total?.n || 0),
     canEdit: !blocked,
-    ...(blocked ? { blocked } : {}),
+    ...(!!blocked && { blocked }),
   };
 }
 
@@ -135,7 +137,7 @@ export async function encryptedThumbs(user: Identity, pageId: string, ids: strin
 
 // e2ee.file.meta: another name (`cipher`), and the picture of the content
 // (`thumb`, null: none).
-export async function setFileMeta(user: Identity, input: Record<string, unknown>, after: (() => void)[]) {
+export async function setFileMeta(user: Identity, input: CommandInput, after: (() => void)[]) {
   const { page } = await requireEncryptedFolder(user, input.pageId, true);
   await requireModuleIn("folders", page.workspace_id);
   const fileId = uuid.parse(input.fileId);
@@ -158,14 +160,14 @@ export async function setFileMeta(user: Identity, input: Record<string, unknown>
     if (thumb === null) await run("DELETE FROM e2ee_file_thumbs WHERE file_id=?", file.id);
     else if (thumb) await run("INSERT INTO e2ee_file_thumbs(file_id,data) VALUES(?,?) ON CONFLICT(file_id) DO UPDATE SET data=excluded.data", file.id, Buffer.from(thumb, "utf8"));
     await folderEdited(user, page.id);
-    after.push(() => void pagesChanged([page.id]));
+    after.push(() => pagesChanged([page.id]));
     return { ok: true };
   }, user);
 }
 
 // e2ee.file.move: files of folders into another folder of the same encrypted
 // space (`pageId`), all or none. No ciphertext changes.
-export async function moveEncryptedFiles(user: Identity, input: Record<string, unknown>, after: (() => void)[]) {
+export async function moveEncryptedFiles(user: Identity, input: CommandInput, after: (() => void)[]) {
   const { page: target } = await requireEncryptedFolder(user, input.pageId, true);
   if (Array.isArray(input.fileIds) && input.fileIds.length > FILES_BULK_MAX) throw new HttpError(400, "Höchstens 500 Dateien auf einmal.");
   const ids = [...new Set(z.array(uuid).min(1).max(FILES_BULK_MAX).parse(input.fileIds))];
@@ -198,7 +200,7 @@ export async function moveEncryptedFiles(user: Identity, input: Record<string, u
     }
     if (signal.size) signal.add(target.id);
     for (const id of signal) await folderEdited(user, id);
-    after.push(() => void pagesChanged(signal));
+    after.push(() => pagesChanged(signal));
     return { ok: true, targetId: target.id, files: files.length };
   }, user);
 }

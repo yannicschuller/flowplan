@@ -87,12 +87,13 @@ export function PrototypePlayer({
     <div
       ref={root}
       className={PLAYER_FRAME}
+      data-window-view=""
       role="dialog"
       aria-modal="true"
       aria-label={t("Prototyp", "Prototype")}
       tabIndex={-1}
     >
-      <div className="wb-player-bar flex items-center gap-1 px-2.5 py-2">
+      <div data-window-bar="" className="wb-player-bar flex items-center gap-1 px-2.5 py-2">
         <button type="button" className={BAR_BUTTON} onClick={back} disabled={history.length <= 1} aria-label={t("Zurück", "Back")} title={t("Zurück (←)", "Back (←)")}>
           <ArrowLeft size={18} />
         </button>

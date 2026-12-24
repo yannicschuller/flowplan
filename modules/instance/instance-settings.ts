@@ -315,7 +315,7 @@ export async function instanceSettings(): Promise<InstanceSettings> {
   const parsed = instanceSettingsSchema.safeParse({ ...defaults, ...stored });
   return parsed.success ? parsed.data : defaults;
 }
-function settingsFields(value: Parameters<typeof instanceSettingsSchema.parse>[0]): value is { toolbarLayoutDefault?: unknown; modulesDefault?: unknown; modulesOff?: unknown; nextcloudServers?: unknown } {
+function settingsFields(value: Parameters<typeof instanceSettingsSchema.parse>[0]): value is { toolbarLayoutDefault?: unknown; modulesDefault?: unknown; modulesOff?: unknown; nextcloudServers?: unknown; officeServerUrl?: unknown } {
   return z.util.isObject(value) || Array.isArray(value);
 }
 export async function saveInstanceSettings(input: Parameters<typeof instanceSettingsSchema.parse>[0]) {
@@ -327,10 +327,10 @@ export async function saveInstanceSettings(input: Parameters<typeof instanceSett
   if (fields && "nextcloudServers" in fields)
     fields = { ...fields, nextcloudServers: (await import("@/modules/instance/nextcloud-servers")).checkedNextcloudServers(fields.nextcloudServers) };
   // The office server's address strictly (modules/office/office-server.ts).
-  if (input && typeof input === "object" && "officeServerUrl" in input) {
+  if (fields && "officeServerUrl" in fields) {
     const office = await import("./office-server-address");
     if (office.officeServerFromEnv() !== undefined) throw new HttpError(409, office.OFFICE_TEXTS.fixed);
-    input = { ...input, officeServerUrl: office.checkedOfficeServer((input as { officeServerUrl: unknown }).officeServerUrl) };
+    fields = { ...fields, officeServerUrl: office.checkedOfficeServer(fields.officeServerUrl) };
   }
   for (const key of ["modulesDefault", "modulesOff"] as const)
     if (fields && key in fields) hiddenModulesSchema.parse(fields[key]);

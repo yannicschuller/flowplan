@@ -40,13 +40,13 @@ export function arrangeFiles(files: readonly SecretFile[], { sort, dir, kind, pe
   const words = fold(query).split(/\s+/).filter(Boolean);
   const names = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
   const byName = (a: SecretFile, b: SecretFile) => names.compare(a.name, b.name) || (a.id < b.id ? -1 : 1);
-  const by: Record<FolderLook["sort"], (a: SecretFile, b: SecretFile) => number> = {
+  const by = {
     name: () => 0,
-    date: (a, b) => a.createdAt.localeCompare(b.createdAt),
-    size: (a, b) => a.size - b.size,
-    kind: (a, b) => a.kind.localeCompare(b.kind),
-    person: (a, b) => names.compare(a.createdBy?.name ?? "", b.createdBy?.name ?? ""),
-  };
+    date: (a: SecretFile, b: SecretFile) => a.createdAt.localeCompare(b.createdAt),
+    size: (a: SecretFile, b: SecretFile) => a.size - b.size,
+    kind: (a: SecretFile, b: SecretFile) => a.kind.localeCompare(b.kind),
+    person: (a: SecretFile, b: SecretFile) => names.compare(a.createdBy?.name ?? "", b.createdBy?.name ?? ""),
+  } satisfies Record<FolderLook["sort"], (a: SecretFile, b: SecretFile) => number>;
   const sign = dir === "desc" ? -1 : 1;
   return files
     .filter((f) => (kind === "all" || f.kind === kind) && (!person || f.createdBy?.id === person) && words.every((w) => fold(f.name).includes(w)))

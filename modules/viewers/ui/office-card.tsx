@@ -49,7 +49,7 @@ export function OfficeCard({ node, selected }: NodeViewProps) {
         </button>
       )}
       {/* Without a preview of its own the office server at least shows it (#1664). */}
-      <OfficeEditLink src={src} name={name} className="file-preview-button office-card-edit" view={kind === "ppt" || kind === "doc"} />
+      <OfficeEditLink src={src} name={name} look="card" view={kind === "ppt" || kind === "doc"} />
     </NodeViewWrapper>
   );
 }

@@ -443,7 +443,7 @@ export default function ExpandViewer({
       }}
     >
       <div className="expand-viewer-panel flex min-w-[0] min-h-[0] overflow-hidden [background:var(--bg)] text-foreground shadow-raised">
-        <div className="expand-viewer-bar flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]">
+        <div data-window-bar="" className="expand-viewer-bar flex flex-wrap items-center gap-[theme(--spacing-fixed-6)_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-8)_theme(--spacing-fixed-10)] [border-bottom:theme(--spacing-fixed-1)_solid_var(--border)]">
           <span className="expand-viewer-title min-w-[0] overflow-hidden [font-size:var(--text-base)] [font-weight:600] text-ellipsis whitespace-nowrap" title={title}>
             {title}
           </span>

@@ -8,6 +8,7 @@
 //   - formulas and rollups are computed from what they may see.
 import { HttpError } from "@/modules/platform/http-error";
 import { all } from "@/modules/platform/db";
+import type { readJsonLimited } from "@/modules/platform/request-body";
 import { toPlain } from "@/modules/shared/inline-markdown";
 import { cellText } from "@/modules/shared/cell-text";
 import { queryDatabaseRows } from "./database-query";
@@ -16,9 +17,11 @@ import { readableDatabase } from "./view-rows";
 import { matchingSchema, type MatchingAnswer } from "@/modules/database-model/relation-matching-schema";
 import type { FilterNode, Identity, Row } from "@/modules/shared/types";
 
+type RequestBody = Awaited<ReturnType<typeof readJsonLimited>>;
+
 const filteredBy = (node: FilterNode): string[] => (node.kind === "condition" ? [node.field] : node.rules.flatMap(filteredBy));
 
-export async function matchingRecords(user: Identity, pageId: string, input: unknown): Promise<MatchingAnswer> {
+export async function matchingRecords(user: Identity, pageId: string, input: RequestBody): Promise<MatchingAnswer> {
   const { filter, relation } = matchingSchema.parse(input);
   const { page, role, fields } = await readableDatabase(user, pageId);
   const visible = new Map(fields.map((f) => [f.id, f]));

@@ -452,8 +452,8 @@ export function TextMenu({
     if (!open || !editor || editor.isDestroyed) return () => {};
     const { dom } = editor.view;
     floatingMenuOpened(dom, "text");
-    return onOtherFloatingMenu(dom, "text", close);
-  }, [open, editor, close]);
+    return onOtherFloatingMenu(dom, "text", () => setPlace(null));
+  }, [open, editor]);
   // Places the menu again after a scroll (set by the placement below).
   const measureRef = useRef<() => void>(() => {});
   useSubscription(() => {

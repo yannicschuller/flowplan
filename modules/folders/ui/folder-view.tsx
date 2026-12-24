@@ -116,7 +116,7 @@ const SORTS: [FolderLook["sort"], string, string][] = [
   ["person", "Person", "Person"],
 ];
 // An empty office file of each kind (#1664).
-const NEW_ICONS: Record<OfficeKind, ReactNode> = { document: <FileDoc />, sheet: <FileXls />, slides: <FilePpt /> };
+const NEW_ICONS = { document: <FileDoc />, sheet: <FileXls />, slides: <FilePpt /> } satisfies Record<OfficeKind, ReactNode>;
 type Target = { mode: "move" | "copy"; files: FolderFile[] };
 
 export type FolderViewProps = {
@@ -276,7 +276,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     offer = listing?.office ? office : null;
   const officeMode = (file: FolderFile) => officeModeFor(offer, file.name, canEdit);
   const newKinds = canEdit ? newOfficeKinds(offer) : [];
-  const kindNames: Record<OfficeKind, string> = { document: t("Textdokument", "Text document"), sheet: t("Tabelle", "Spreadsheet"), slides: t("Präsentation", "Presentation") };
+  const kindNames = { document: t("Textdokument", "Text document"), sheet: t("Tabelle", "Spreadsheet"), slides: t("Präsentation", "Presentation") } satisfies Record<OfficeKind, string>;
   async function createOffice(kind: OfficeKind) {
     const first = { document: t("Neues Textdokument", "New text document"), sheet: t("Neue Tabelle", "New spreadsheet"), slides: t("Neue Präsentation", "New presentation") }[kind];
     const name = await promptText(t("Wie soll die Datei heißen?", "What should the file be called?"), { value: first, confirm: t("Erstellen", "Create"), maxLength: 150, suffix: `.${newOfficeExtension(offer!.newFormat, kind)}` });
@@ -285,7 +285,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       const made = await newOfficeFile(folderId, kind, name);
       setReload((n) => n + 1);
       // Opened at once where the browser still lets this click open a tab.
-      if (!openOfficePage(made.id)) showToast({ text: t(`„${made.name}“ erstellt.`, `“${made.name}” created.`), tone: "info", action: { label: t("Bearbeiten", "Edit"), run: () => void openOfficePage(made.id) } });
+      if (!openOfficePage(made.id)) showToast({ text: t(`„${made.name}“ erstellt.`, `“${made.name}” created.`), tone: "info", action: { label: t("Bearbeiten", "Edit"), run: () => { openOfficePage(made.id); } } });
     } catch (e) {
       reportError(e);
     }
@@ -353,7 +353,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       : [
           { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".folder-file-link")?.click() },
           ...(officeMode(file)
-            ? [{ icon: officeMode(file) === "edit" ? <NotePencil /> : <Eye />, label: officeMode(file) === "edit" ? t("Bearbeiten", "Edit") : t("Im Office-Editor ansehen", "View in the office editor"), run: () => void openOfficePage(file.id) }]
+            ? [{ icon: officeMode(file) === "edit" ? <NotePencil /> : <Eye />, label: officeMode(file) === "edit" ? t("Bearbeiten", "Edit") : t("Im Office-Editor ansehen", "View in the office editor"), run: () => { openOfficePage(file.id); } }]
             : []),
           ...(file.kind === "pdf" ? [{ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(file.url, file.name) }] : []),
         ];
@@ -369,7 +369,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
               { icon: <ClockCounterClockwise />, label: t("Versionen …", "Versions …"), run: () => openFileVersions(file) },
               // Sent through a link (#1661), with an address.
               ...(file.sentBy?.email
-                ? [{ icon: <EnvelopeSimple />, label: t(`E-Mail an ${file.sentBy.email}`, `E-mail ${file.sentBy.email}`), run: () => void (location.href = `mailto:${encodeURIComponent(file.sentBy!.email)}`) }]
+                ? [{ icon: <EnvelopeSimple />, label: t(`E-Mail an ${file.sentBy.email}`, `E-mail ${file.sentBy.email}`), run: () => { location.href = `mailto:${encodeURIComponent(file.sentBy!.email)}`; } }]
                 : []),
             ]
           : []),
@@ -839,7 +839,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           x={newMenu.x}
           y={newMenu.y}
           label={t("Neue Office-Datei", "New office file")}
-          items={newKinds.map((kind) => ({ icon: NEW_ICONS[kind], label: kindNames[kind], run: () => void createOffice(kind) }))}
+          items={newKinds.map((kind) => ({ icon: NEW_ICONS[kind], label: kindNames[kind], run: () => { createOffice(kind).catch(reportError); } }))}
           onClose={() => setNewMenu(null)}
         />
       )}
