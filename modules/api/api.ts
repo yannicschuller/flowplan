@@ -196,6 +196,7 @@ import { recordToPage } from "@/modules/databases/record-to-page";
 import { addBookmarks, bookmarksDatabase, parseBookmarksHtml } from "@/modules/capture/web-clip";
 import { transcriptionEnabled } from "@/modules/transcription/transcribe";
 import { drawioServerConfig } from "@/modules/drawio/drawio-bundle";
+import { officeOffer } from "@/modules/office/office-server";
 import { journalOf, journalSettings, journalSidebarModes, journalDayTitleFormats, lockJournalNow, pinAttemptKey, pinSchema, revokePublicAccess, saveDayEntry, setJournalCalendar, setJournalLock, setJournalOptions, setJournalTemplate, setJournalTrackers, templateFromDay, trackerSchema, unlockJournal } from "@/modules/journal/journal-extras";
 import { inPinJournal, PIN_JOURNAL_NOT_SHARED, requireUnlocked } from "@/modules/page-locks/page-locks";
 import { underProtection } from "@/modules/workspaces/lock-ancestors";
@@ -323,6 +324,8 @@ import { versionHtml } from "@/modules/document-model/version-payload";
 import { cleanNoTime, validZone, withoutNewTimes } from "@/modules/shared/date-values";
 import { cleanMultiPerson, personCell, personIds } from "@/modules/database-model/person-values";
 import { convertPersonValues } from "@/modules/databases/person-values-server";
+import { copiedPickerFilter } from "@/modules/database-model/relation-default-filter";
+import { keepPickerFilters, readablePickerFilters } from "@/modules/database-model/relation-default-filter-server";
 import { field, view } from "@/modules/databases/database-schema";
 import { publishPage, protectPublication } from "@/modules/publishing/publication";
 import { publicAppearanceSchema } from "@/modules/publishing/public-appearance";
@@ -609,7 +612,8 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
     // "Nextcloud-Einbettungen immer laden" (#1274, modules/nextcloud/nextcloud-embeds-pref.ts).
     nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, modules/shared/toolbar-pref.ts).
-    // Never chosen: the theme's default (switch formattingToolbar).
+    // Never chosen: the theme's switch formattingToolbar, else the account's
+    // default (hidden for accounts created since 0.17.0).
     formattingToolbar: await userFormattingToolbar(user.id, themeToolbarDefault(shownTheme)),
     // "Formatierungsleiste anpassen" (#292, modules/shared/toolbar-layout.ts).
     // The layout, the default it falls back to (the instance's, else the
@@ -752,6 +756,11 @@ async function bootstrapOnce(user: Identity, wid?: string, zone?: string | null)
       ...((await ownDisplays(user)) && { ownDisplays: true }),
       // The Nextcloud servers whose share links become embeds (#1274, modules/nextcloud/nextcloud.ts).
       nextcloudServers: (await instanceSettings()).nextcloudServers,
+      // Which office files the instance's office server opens (#1664,
+      // modules/office/office-server.ts); left out without one.
+      ...(await officeOffer().then((office) => (office ? { office } : {}))),
+      // Folders over WebDAV (#1663): without it its settings are not there.
+      ...((await instanceSettings()).webdav && !user.demo ? { webdav: true } : {}),
       legal: legalLinks(),
       // The marketplace's origin and this version (modules/marketplace/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
@@ -821,7 +830,7 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
           database: await (async () => {
             // Of the settings only the card mapping (flashcards §8.4).
             const { settings, ...rest } = await database(p.id);
-            return { ...rest, ...(!!settings?.study && { settings: { study: settings.study } }) };
+            return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(!!settings?.study && { settings: { study: settings.study } }) };
           })(),
           // Only the records this person sees go into the template.
           rows: await visibleRows(user, p, await rows(p.id)),
@@ -1013,7 +1022,7 @@ async function runCommand(
   // signed-in person only.
   if (
     user.apiScope &&
-    (action.startsWith("admin.") || action.startsWith("token.") || action.startsWith("ai.") || action.startsWith("emergency.") || action.startsWith("deadman.") || action.startsWith("protection."))
+    (action.startsWith("admin.") || action.startsWith("token.") || action.startsWith("ai.") || action.startsWith("emergency.") || action.startsWith("deadman.") || action.startsWith("protection.") || action.startsWith("webdav."))
   )
     throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   if (user.demo && !demoAllows(action, b))
@@ -1062,14 +1071,17 @@ async function runCommand(
   const afterCommit: CommandTask[] = [];
   // A page shared with a person (page.share, an approved request): the
   // invitation or the e-mail goes out once committed.
+  // `mailed` says whether one does (not without SMTP): the dialog then
+  // offers the invitation's link instead (pageShares, `inviteToken`).
   const sharedWithMail = (shared: Awaited<ReturnType<typeof sharePage>>) => {
     if (shared.status === "invited") {
       const { mail, send, ...rest } = shared;
-      if (send)
+      const mailed = send && !!mailConfig();
+      if (mailed)
         afterCommit.push(async () => {
           if (await queueInviteMail(mail)) startMailDispatch();
         });
-      return rest;
+      return { ...rest, mailed };
     }
     if (shared.mailed) afterCommit.push(startMailDispatch);
     return shared;
@@ -1093,6 +1105,8 @@ async function runCommand(
       case "e2ee.append":
       case "e2ee.compact":
       case "e2ee.title":
+      case "e2ee.file.meta":
+      case "e2ee.file.move":
         result = await e2eeCommand(user, action, b, afterCommit);
         break;
       // Emergency access for trusted contacts (#281).
@@ -1856,12 +1870,9 @@ async function runCommand(
                   .max(MAX_ARCHIVE_ROWS),
               })
               .parse(p.data);
-            const fields = d.database.fields.map((f) => ({
-              ...f,
-              relationPage: f.relationPage
-                ? mapped.get(f.relationPage)
-                : undefined,
-            }));
+            const fields = d.database.fields.map((f) =>
+              copiedPickerFilter({ ...f, relationPage: f.relationPage ? mapped.get(f.relationPage) : undefined }, rowIds),
+            );
             // Exports from before #868: their options get their colours.
             fillOptionColors(fields);
             await orm
@@ -3318,6 +3329,9 @@ async function runCommand(
         // The title stays a property one can type (#463).
         assertEditableTitle(fields, d.fields);
         await validateFieldAccess(user, await write(), fields, d.fields);
+        // "Filter beim Auswählen" of relations (#1709): only conditions that
+        // work, and those hidden from this person as they were.
+        await keepPickerFilters(user, await write(), fields, d.fields);
         // A new option written like another one of its property (case and
         // accents aside) would be a second "Erledigt" (#423).
         const twin = duplicateNewOptions(fields, d.fields);
@@ -4653,6 +4667,14 @@ async function runCommand(
       case "share.role":
         result = await manageShareLink(user, b);
         break;
+      // Links through which people without an account send files into a
+      // folder (#1661, modules/collect/collect-links.ts).
+      case "collect.create":
+      case "collect.update":
+      case "collect.renew":
+      case "collect.delete":
+        result = await (await import("@/modules/collect/collect-links")).collectCommand(user, action, b);
+        break;
       // Sharing and publishing a single record (#231, modules/publishing/record-share.ts).
       case "record.shares":
         result = await recordShares(user, b);
@@ -5498,6 +5520,13 @@ async function runCommand(
         break;
       case "token.revoke":
         await revokeApiToken(user, b.id);
+        break;
+      // App passwords for folders over WebDAV (#1663, modules/webdav/webdav-passwords.ts).
+      case "webdav.create":
+        result = await (await import("@/modules/webdav/webdav-passwords")).createWebdavPassword(user, b);
+        break;
+      case "webdav.revoke":
+        await (await import("@/modules/webdav/webdav-passwords")).revokeWebdavPassword(user, b.id);
         break;
       case "webhook.delete":
         await deleteWebhook(user, b);

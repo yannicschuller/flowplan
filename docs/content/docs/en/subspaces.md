@@ -10,7 +10,7 @@ Sub-spaces are folders inside a space: with their own pages, their own sub-space
 
 ## Create a sub-space {since=0.13.0}
 
-At the end of every space in the sidebar there is **Add sub-space** – also at the end of every sub-space and on its overview page. Enter a name and choose who has access:
+**Add sub-space** is in the **⋯** menu of every space in the sidebar, in the menu of every sub-space (right click or **⋯**) and on its overview page. Enter a name and choose who has access:
 
 - **Like “Space”** (the default): everyone who sees the parent space, with the same permissions. Changes there apply here too.
 - **Own access**: only you and whoever you add in the sub-space's settings.
@@ -50,6 +50,10 @@ The access is changed by whoever manages the sub-space: workspace owners and the
 
 > [!NOTE]
 > Moving a page into a sub-space with own access leaves it visible only to those with access; moving it out makes it visible to everyone who sees the destination. Moving needs edit rights in both – as between spaces.
+
+## Export sub-spaces {since=0.17.0}
+
+When you export a [whole space](/export#export-a-whole-space) as a Markdown ZIP, PDF or e-book, all sub-spaces you may read come along – as nested folders in the ZIP, otherwise as parts of their own. For the [Git export](/markdown-git-export#git-export-of-a-space) the switch **Include sub-spaces** decides. To export just one sub-space, use **⋯ → Export as Markdown …** on it.
 
 ## The overview page {since=0.13.0}
 

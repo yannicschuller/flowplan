@@ -24,7 +24,7 @@ test("react to a comment and to a paragraph", async ({ page }, info) => {
   await page.keyboard.type("Wir starten im Oktober");
   // No smiley at the end of the line any more.
   await expect(editor.locator(".block-reaction-add")).toHaveCount(0);
-  // Selecting text opens the text menu with reactions and formatting.
+  // Selecting text opens the text menu with formatting and reactions.
   const select = async () => {
     const text = editor.getByText("Wir starten im Oktober");
     // On the first word: the paragraph spans the line, and its middle – where

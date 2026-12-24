@@ -1,5 +1,5 @@
 ---
-keywords: ordner, unterordner, ganze ordner hochladen, zip, als zip herunterladen, dateien, dateiablage, dateimanager, dms, hochladen, verschieben, kopieren, kacheln, liste, dateien teilen, freigeben
+keywords: ordner, unterordner, ganze ordner hochladen, zip, als zip herunterladen, dateien, dateiablage, dateimanager, dms, hochladen, verschieben, kopieren, kacheln, liste, dateien teilen, freigeben, dateien sammeln, dateien anfordern, upload-link, ohne konto hochladen
 ---
 
 # Ordner
@@ -36,6 +36,7 @@ Auf einmal gehen 20.000 Dateien und 2.000 Ordner, höchstens 20 ineinander. Brow
 - **Liste oder Kacheln**: Der Umschalter rechts oben wechselt die Darstellung. Das Gerät merkt sie sich, ebenso die Sortierung nach Name, Datum, Größe, Art oder Person.
 - **Filtern**: nach einem Teil des Namens, nach der Art und – wenn mehrere Leute hochgeladen haben – nach der Person.
 - **Öffnen**: Ein Klick zeigt Bilder, PDFs, Tabellen, Office-Dateien und 3D-Modelle in der gewohnten [Vorschau](/file-previews).
+- **Bearbeiten**: Mit einem Office-Server lassen sich [Office-Dateien direkt hier bearbeiten](/office-editing) und neue anlegen.
 
 Die [Suche](/search-and-notifications) findet die Dateien nach Namen, und [Medien](/media-library) nennt zu jeder Datei ihren Ordner.
 
@@ -66,11 +67,44 @@ Zieh Dateien auf einen anderen Ordner, in der Ansicht oder in der Seitenleiste, 
 
 Verschieben lassen sich nur Dateien aus Ordnern. Eine Datei aus einem Dokument kopierst du in einen Ordner; die Kopie ist eine eigene Datei mit eigener Adresse und belegt eigenen Speicher.
 
+## Im Finder oder Explorer öffnen {since=0.17.0}
+
+Ist es auf deiner Instanz eingeschaltet, öffnest du deine Ordner auch als [Netzlaufwerk](/network-drive) auf dem Computer, mit einem App-Passwort aus den Einstellungen.
+
 ## Rechte und Teilen {since=0.17.0}
 
 Wer den Ordner lesen darf, sieht und lädt seine Dateien. Wer ihn bearbeiten darf, lädt hoch, benennt um, verschiebt und löscht, auch als eingeladener Gast. Auf einem gesperrten Ordner geht nur Lesen. Mehr dazu unter [Teilen](/sharing).
 
 Über einen Freigabelink oder [veröffentlicht](/publishing) zeigt ein Ordner seine Dateien nur zum Lesen, auch mit einem Link, der Bearbeiten erlaubt. Wer eine Datei hochgeladen hat, steht dort nicht. Unterordner sind dabei, wenn du Unterseiten mit teilst. Besucher können die gezeigten Dateien auch als ZIP herunterladen.
+
+## Dateien sammeln {since=0.17.0}
+
+Mit einem Link zum Sammeln schicken dir Leute ohne Konto Dateien in einen Ordner. Öffne im Ordner **Dateien sammeln …** oder nimm denselben Eintrag unter **Teilen → Links**, gib einen Titel ein und verschick den Link.
+
+Besucher sehen nur deinen Titel, deinen Text und was sie selbst gerade schicken. Der Name des Ordners, sein Inhalt und was andere geschickt haben, erscheinen nirgends, und keine Datei lässt sich dort wieder öffnen.
+
+| Einstellung | Ohne Änderung |
+| --- | --- |
+| **Name**, **E-Mail-Adresse** | Der Name ist Pflicht, die Adresse wird nicht erfragt. |
+| **Endet am** | In 30 Tagen |
+| **Passwort** | Keins |
+| **Arten von Dateien** | Alle. Sonst prüft der Server am Inhalt, ob es wirklich ein Bild oder ein PDF ist. |
+| **Grenzen** | 50 Dateien und 1 GB pro Besuch, 500 Dateien und 5 GB insgesamt, Dateien so groß wie für dich |
+| **Ein Unterordner pro Person** | Aus. Sonst heißt er wie der angegebene Name, bei gleichen Namen mit einer Nummer. |
+
+- **Du erfährst davon** mit einer Nachricht pro Besuch, wenn jemand **Fertig** wählt oder zehn Minuten nichts mehr kommt. Auf Wunsch bekommen sie auch alle, die dem Ordner folgen.
+- **Wer eine Datei geschickt hat**, steht in der Spalte der Personen, die Adresse im Menü der Datei. Beides sehen nur Leute, die den Ordner bearbeiten dürfen.
+- **Gleiche Namen** ersetzen nichts: Die zweite `Rechnung.pdf` heißt im Ordner `Rechnung (2).pdf`. Fotos verlieren ihren Aufnahmeort.
+- **Pausieren**, **Neue Adresse …** und **Löschen …** stehen im Menü des Links. Was angekommen ist, bleibt.
+
+Einen Link erstellt, wer den Ordner bearbeiten und öffentlich teilen darf. Er arbeitet mit deinen Rechten, und die Dateien zählen zu deinem Speicher und dem des Arbeitsbereichs. Er schließt von selbst, wenn du den Ordner nicht mehr teilen darfst, der Ordner gesperrt oder archiviert wird oder öffentliche Links ausgeschaltet sind. Kommt der Ordner in den Papierkorb, sind seine Links weg. Besucher lesen in jedem Fall denselben Satz.
+
+### Datenschutz beim Sammeln
+
+- Name und E-Mail-Adresse stehen bei den Dateien und im [Inhaltsarchiv](/export) von Leuten, die den Ordner bearbeiten dürfen. Die Adresse wird 90 Tage nach der letzten Datei des Besuchs gelöscht, der Name mit den Dateien.
+- Die Seite setzt keine Cookies, nur nach einem Passwort merkt sie sich die Freischaltung. Der Schlüssel des Besuchs bleibt im Tab des Browsers. Sie lädt nichts von anderen Servern und erscheint nicht in Suchmaschinen.
+- Anfragen sind pro IP-Adresse begrenzt. Gezählt wird mit einer Prüfsumme im Arbeitsspeicher, gespeichert wird die Adresse nicht.
+- Für die ganze Instanz gilt die Tagesgrenze `FLOWPLAN_ANONYMOUS_UPLOAD_MB` ([Konfiguration](/configuration)).
 
 ## Löschen und Export {since=0.17.0}
 
@@ -80,11 +114,11 @@ Der [Markdown-Export](/export) als ZIP nimmt die Dateien mit, bis er etwa 60 MB 
 
 ## API und KI-Assistenten {since=0.17.0}
 
-`GET /api/pages/{pageId}/folder?sort=name&offset=0&limit=100` listet die Dateien eines Ordners und die Seiten darunter. Hochgeladen wird mit `POST /api/upload` und `pageId`. Die Befehle `file.move` und `file.copy` bringen Dateien in einen Ordner, `file.moveCheck` nennt vorher die Folgen. `folder.createTree` legt viele Unterordner auf einmal an, `folder.checkTree` vergleicht vorher. `GET /api/pages/{pageId}/zip` liefert den Ordner als ZIP, mit `?ids=` nur eine Auswahl und mit `?info=1` nur Anzahl und Größe. Mehr unter [API](/api-and-webhooks); für KI-Assistenten gibt es [MCP-Werkzeuge](/mcp-tools#dateien-hochladen).
+`GET /api/pages/{pageId}/folder?sort=name&offset=0&limit=100` listet die Dateien eines Ordners und die Seiten darunter. Hochgeladen wird mit `POST /api/upload` und `pageId`. Die Befehle `file.move` und `file.copy` bringen Dateien in einen Ordner, `file.moveCheck` nennt vorher die Folgen. `folder.createTree` legt viele Unterordner auf einmal an, `folder.checkTree` vergleicht vorher. `GET /api/pages/{pageId}/zip` liefert den Ordner als ZIP, mit `?ids=` nur eine Auswahl und mit `?info=1` nur Anzahl und Größe. `GET /api/pages/{pageId}/collect-links` listet die Links zum Sammeln, `collect.create`, `collect.update`, `collect.renew` und `collect.delete` ändern sie. Mehr unter [API](/api-and-webhooks); für KI-Assistenten gibt es [MCP-Werkzeuge](/mcp-tools#dateien-hochladen).
 
 ## Grenzen {since=0.17.0}
 
-- In [verschlüsselten Bereichen](/encrypted-spaces) gibt es noch keine Ordner.
+- In [verschlüsselten Bereichen](/encrypted-spaces#ordner) gibt es kein Sammeln, kein Netzlaufwerk und keine Office-Bearbeitung, und eine Datei darf höchstens 50 MB haben.
 - Ein Ordner lässt sich nicht als Vorlage speichern. **Duplizieren** nimmt seinen Inhalt mit.
 - Offline zeigt ein Ordner seine Dateien nicht.
 

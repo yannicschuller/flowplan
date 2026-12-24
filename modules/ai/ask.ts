@@ -44,7 +44,7 @@ import { JOURNAL_DAY_SQL } from "@/modules/document-model/journal-day-sql";
 import { refreshSearchIndex, termMatches } from "@/modules/platform/search-port";
 import type { Identity, Page, Space } from "@/modules/shared/types";
 import { aiFilter } from "./access";
-import { chunkPlain, fold, questionTerms, rankPassages, selectPassages, type Passage } from "./chunks";
+import { chunkPlain, fold, questionTerms, rankPassages, selectPassages, type Passage } from "@/modules/shared/chunks";
 import { helpCandidates, helpTitle, helpUrl } from "./help";
 import type { ChatMessage } from "./providers";
 import { requireAi } from "./run";

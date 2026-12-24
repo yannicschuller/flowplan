@@ -142,7 +142,7 @@ test("a theme becomes variables on the root, corners only without the person's o
   assert.deepEqual([...css.matchAll(/url\(([^)]*)\)/g)].map((m) => m[1]).filter((u) => !u.startsWith('"/fonts/theme/')), []);
   // Clear's greeting and entrances in its sans display face, set bold; the
   // K-Note look keeps its serif at the regular weight (app/globals.css).
-  assert.match(css, /--font-display:"Inter", ui-sans-serif/);
+  assert.match(css, /--font-display:system-ui, -apple-system/);
   assert.match(css, /--font-display-weight:700/);
   assert.doesNotMatch(T.uiThemeCss(T.LAGOON_THEME), /--font-display/);
   assert.match(readFileSync("app/globals.css", "utf8"), /\n  --font-display-weight: 400;/);

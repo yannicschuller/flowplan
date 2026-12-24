@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 
-// Sub-spaces (#818): "Unterbereich hinzufügen" at the end of a space opens
+// Sub-spaces (#818): "Unterbereich hinzufügen" in a space's menu (#1704) opens
 // a dialog (inherited or own access), the new sub-space opens as its
 // overview (wiki home: pinned pages, its sub-spaces with their pages,
 // recently changed), the folder row in the sidebar carries a lock with own
@@ -41,6 +41,9 @@ test("create a sub-space, its overview, own access and the settings", async ({ p
       await expect(page.locator(".app-shell.nav-open")).toHaveCount(1, { timeout: 1000 });
     }).toPass();
   const section = page.locator(`[data-space-id="${f.spaceId}"]`);
+  await expect(section.getByRole("treeitem", { name: "Unterbereich hinzufügen" })).toHaveCount(0);
+  await section.getByRole("button", { name: `Bereich ${f.name} verwalten` }).click();
+  await page.getByRole("menuitem", { name: "Unterbereich hinzufügen" }).click();
   const dialog = page.getByRole("dialog", { name: "Unterbereich hinzufügen" });
   await expect(async () => {
     if (!(await dialog.isVisible())) await section.getByRole("treeitem", { name: "Unterbereich hinzufügen" }).click({ timeout: 2000 });

@@ -11,6 +11,8 @@ import type { MoveTarget } from "@/modules/database-model/move-targets";
 // split view: the workspace uploads them with its queue
 // (modules/files/ui/file-page-uploads.tsx).
 export const FOLDER_UPLOAD_EVENT = "flowplan:folder-upload";
+// An upload, a move or a ZIP of an encrypted folder began (modules/folders/ui/encrypted-files.ts).
+export const SECRET_TRANSFER_EVENT = "flowplan:secret-transfer";
 // `tree`: whole folders (#1660, modules/folders/ui/folder-tree-uploads.tsx), dropped
 // or chosen in the browser's folder picker.
 export type TreeSource = { dropped: Dropped } | { picked: File[] };

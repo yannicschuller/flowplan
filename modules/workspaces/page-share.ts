@@ -20,9 +20,9 @@ import { workspacesTable } from "@/modules/platform/db-schema/workspaces";
 import { securityEvent } from "@/modules/platform/security-recorder";
 import { inviteToken } from "./invite-token";
 import { HttpError } from "@/modules/platform/http-error";
-import { requirePage, isGuest, rank } from "./permissions";
+import { memberRole, requirePage, isGuest, rank } from "./permissions";
 import { removeFromWorkspace } from "./workspace-lifecycle";
-import { queueShareMail } from "./share-mail";
+import { queueShareMail, shareMailSent } from "./share-mail";
 import { limitInviter, mailAllowed } from "@/modules/platform/action-limits";
 import type { Identity, Role } from "@/modules/shared/types";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "@/modules/platform/notification-fields";
@@ -82,12 +82,25 @@ export async function pageShares(user: Identity, pageId: string) {
       .where(and(eq(g.resource_id, page.id), eq(g.resource_kind, "page"), eq(g.workspace_id, page.workspace_id), ne(g.user_id, "")))
       .orderBy(asc(usersTable.name))
   ).map((p) => ({ ...p, email: manage ? p.email : "", guest: !!p.guest }));
-  const pending = manage
-    ? await orm
-        .select({ email: inviteGrantsTable.email, role: sql<Role>`${inviteGrantsTable.role}` })
+  // Where the instance sends no e-mail, the invitation's own link is the
+  // only way in: owners of the workspace, who find it under Settings →
+  // Members as well, can copy it here. The owner of a space cannot: the link
+  // takes over the whole invitation, also what somebody else shared with the
+  // address or a membership added to it later.
+  const links = manage && !shareMailSent() && (await memberRole(user, page.workspace_id)) === "owner";
+  const pending: { email: string; role: Role; inviteToken?: string }[] = manage
+    ? (await orm
+        .select({
+          email: inviteGrantsTable.email,
+          role: sql<Role>`${inviteGrantsTable.role}`,
+          token: links
+            ? sql<string | null>`(SELECT i.token FROM invites i WHERE i.workspace_id=${inviteGrantsTable.workspace_id} AND lower(i.email)=lower(${inviteGrantsTable.email}))`
+            : sql<null>`NULL`,
+        })
         .from(inviteGrantsTable)
         .where(eq(inviteGrantsTable.resource_id, page.id))
         .orderBy(asc(inviteGrantsTable.email))
+      ).map(({ token, ...p }) => ({ ...p, ...(!!token && { inviteToken: token }) }))
     : [];
   return { manage, people, pending, ...requests };
 }

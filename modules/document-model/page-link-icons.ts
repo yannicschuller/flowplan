@@ -4,7 +4,7 @@
 // documents, comments, previews, search and publications.
 import { parsePageLocation, type PageLocation } from "@/modules/ui/page-location";
 
-export { hasOwnIcon, shownPageIcon } from "@/modules/shared/page-kind-icon";
+export { hasChosenIcon, hasOwnIcon, shownPageIcon } from "@/modules/shared/page-kind-icon";
 
 export type IconType = "emoji" | "image" | "library" | "named";
 const EMOJI = /\p{Extended_Pictographic}|\p{Emoji_Presentation}|\p{Regional_Indicator}|[0-9#*]️?⃣/u;

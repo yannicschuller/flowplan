@@ -45,6 +45,7 @@ export async function revokePage(pageId: string) {
   await orm.delete(shareLinksTable).where(eq(shareLinksTable.root_id, pageId));
   await orm.delete(shareLinkPagesTable).where(eq(shareLinkPagesTable.page_id, pageId));
   await revokeRecordSharesOfPage(pageId);
+  await run("DELETE FROM collect_links WHERE page_id=?", pageId);
   await orm.update(pagesTable).set({ public_token: null }).where(eq(pagesTable.id, pageId));
   await orm.update(formsTable).set({ enabled: 0 }).where(eq(formsTable.page_id, pageId));
   await orm.delete(notificationsTable).where(eq(notificationsTable.page_id, pageId));

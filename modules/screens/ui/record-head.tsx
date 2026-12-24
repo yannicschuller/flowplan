@@ -67,7 +67,7 @@ export function RecordPeekMenu({
   const label = t("Ansichtsmodus wechseln", "Switch peek mode");
   const modes: { id: RecordOpenMode; icon: ReactNode; label: string }[] = [
     { id: "side", icon: <SidebarSimple />, label: t("Seitenvorschau", "Side peek") },
-    { id: "center", icon: <AppWindow />, label: t("Mittige Vorschau", "Center peek") },
+    { id: "center", icon: <AppWindow />, label: t("Mittige Vorschau", "Centre peek") },
     { id: "full", icon: <ArrowsOut />, label: t("Ganze Seite", "Full page") },
   ];
   return (

@@ -282,6 +282,8 @@ export function renderNodes(nodes: ChildNode[], options: RenderOptions = {}): st
         return `<aside data-callout="${esc(type)}"${own}>${blocks(el.children) || "<p></p>"}</aside>`;
       }
       default:
+        // Inline tags without a counterpart (<time>, <small> …): their text.
+        if (INLINE.has(tag) && el.children.every(isInlineNode)) return wrapMarks(inner(), marks);
         if (el.children.some((c) => !isInlineNode(c))) return blocks(el.children);
         {
           const content = wrapMarks(inner(), marks).trim();

@@ -399,7 +399,7 @@ export async function queueShareMail(input: { userId: string; inviter: string; p
   return await queueMail(user.email, subject, text, html);
 }
 // sharePage (modules/workspaces/page-share.ts) reaches it through this slot.
-registerShareMail(queueShareMail);
+registerShareMail(queueShareMail, () => !!mailConfig());
 
 // Unread notifications older than a few minutes (not seen in the app
 // meanwhile) are bundled into one e-mail per person.

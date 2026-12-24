@@ -296,6 +296,7 @@ export default function RowDocument({
           html={data.html}
           generation={data.generation}
           draft={draft}
+          templateDraft={!!draftOf}
           editable={editable}
           readOnlyHint={readOnlyHint}
           onStatus={setStatus}

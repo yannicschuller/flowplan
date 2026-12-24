@@ -3,10 +3,13 @@
 // introduction a short list of first things to do. Items tick themselves
 // when the server sees them happen (a page, a task, an invitation, an
 // import) or the browser does (the app, the search); every item can also be
-// ticked by hand. Folded or open is remembered in this browser; "Ausblenden"
+// ticked by hand: only the box ticks, the line itself starts what it names.
+// Folds to its one-line head once the first item is done, unless the person
+// opened or closed it themselves. Folded or open is remembered in this browser; "Ausblenden"
 // hides the list for good (the command palette shows it again). Loaded
 // only when there is a list (modules/app-shell/ui/workspace-app.tsx).
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { z } from "zod";
 import type { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
 import { ArrowRight, CaretDown, CheckCircle, Confetti, X } from "@phosphor-icons/react";
@@ -30,21 +33,31 @@ export default function GettingStarted({
 }) {
   const t = useT();
   const searchKey = useKeyboardHints().action("search");
-  const [open, setOpen] = useState(() => {
+  // Until the person chooses: open while nothing is done yet.
+  const [chosen, setChosen] = useState<boolean | null>(() => {
     try {
-      return localStorage.getItem(FOLDED) !== "1";
+      const stored = localStorage.getItem(FOLDED);
+      return stored ? stored === "0" : null;
     } catch {
-      return true;
+      return null;
     }
   });
+  const open = chosen ?? state.doneCount === 0;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   // A tick shows at once; the list from the server replaces it.
   const [pending, setPending] = useState<{ state: ChecklistView; ticked: Partial<Record<ChecklistItem, boolean>> }>({ state, ticked: {} });
   if (pending.state !== state) setPending({ state, ticked: {} });
   const { ticked } = pending;
+  // The list folding away under the focus leaves it on the head.
+  const toggle = useRef<HTMLButtonElement>(null);
+  const focusInside = useRef(false);
+  useLayoutSync(() => {
+    if (!open && focusInside.current && document.activeElement === document.body) toggle.current?.focus({ preventScroll: true });
+    if (!open) focusInside.current = false;
+  }, [open]);
   const fold = (value: boolean) => {
-    setOpen(value);
+    setChosen(value);
     try {
       localStorage.setItem(FOLDED, value ? "0" : "1");
     } catch {}
@@ -75,7 +88,7 @@ export default function GettingStarted({
   return (
     <section className="getting-started" aria-labelledby="getting-started-title">
       <div className="getting-started-head flex items-center gap-fixed-4">
-        <button type="button" className="getting-started-toggle flex flex-1 items-center gap-fixed-6 min-w-[0] p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)] text-left" aria-expanded={open} aria-controls="getting-started-list" onClick={() => fold(!open)}>
+        <button ref={toggle} type="button" className="getting-started-toggle flex flex-1 items-center gap-fixed-6 min-w-[0] p-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)] text-left" aria-expanded={open} aria-controls="getting-started-list" onClick={() => fold(!open)}>
           <CaretDown size={13} aria-hidden data-open={open || undefined} />
           <span id="getting-started-title">{t("Erste Schritte", "Getting started")}</span>
           <span className="getting-started-count ml-auto text-secondary-text [font-weight:500] whitespace-nowrap">{t(`${state.doneCount} von ${total}`, `${state.doneCount} of ${total}`)}</span>
@@ -93,7 +106,13 @@ export default function GettingStarted({
       </div>
       <progress className="getting-started-progress block w-full h-fixed-4 m-[theme(--spacing-fixed-4)_0_theme(--spacing-fixed-6)] appearance-none" max={total || 1} value={state.doneCount} aria-hidden />
       {open && (
-        <div id="getting-started-list">
+        <div
+          id="getting-started-list"
+          onFocus={() => (focusInside.current = true)}
+          onBlur={(e) => {
+            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) focusInside.current = false;
+          }}
+        >
           {all && (
             <p className="getting-started-all flex gap-fixed-6 items-center m-[0_0_theme(--spacing-fixed-6)] text-primary [font-weight:600]">
               <Confetti size={16} aria-hidden /> {t("Geschafft – du kennst dich aus!", "Done – you know your way around!")}
@@ -102,9 +121,10 @@ export default function GettingStarted({
           <ul>
             {state.items.map((item) => (
               <li key={item.id} data-done={(ticked[item.id] ?? item.done) || undefined}>
-                <label>
+                <label className="getting-started-tick">
                   <input
                     type="checkbox"
+                    aria-label={t(`„${text[item.id].label}“ abhaken`, `Tick off “${text[item.id].label}”`)}
                     checked={ticked[item.id] ?? item.done}
                     onChange={(e) => {
                       const done = e.target.checked;
@@ -119,13 +139,11 @@ export default function GettingStarted({
                       );
                     }}
                   />
-                  <span>{text[item.id].label}</span>
                 </label>
-                {!item.done && (
-                  <button type="button" className="icon-button" title={text[item.id].action} aria-label={text[item.id].action} onClick={() => onAction(item.id)}>
-                    <ArrowRight size={13} />
-                  </button>
-                )}
+                <button type="button" className="getting-started-go" title={text[item.id].action} onClick={() => onAction(item.id)}>
+                  <span>{text[item.id].label}</span>
+                  {!item.done && <ArrowRight size={13} aria-hidden />}
+                </button>
               </li>
             ))}
           </ul>

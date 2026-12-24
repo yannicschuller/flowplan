@@ -38,9 +38,10 @@ import { freeFileName } from "./folder-names";
 import { pageIsPublic } from "./public-tree";
 import { fileUses, pageUsesFile } from "@/modules/workspaces/file-usage";
 import { journalLocked, requireUnlocked } from "@/modules/workspaces/page-lock-check";
-import { lockedPageIds, SHIELDED_FILE, shieldsCover } from "@/modules/workspaces/page-locks";
+import { lockedPageIds, pageShielded, SHIELDED_FILE, shieldsCover } from "@/modules/workspaces/page-locks";
 import { kindOf, kindSql, type MediaItem } from "@/modules/files/media-library";
 import { recordPageEdit } from "@/modules/document-model/page-activity";
+import { officeOffer } from "@/modules/office/office-server";
 import { storeFolderCopy } from "@/modules/files/page-upload";
 import { assertSharingRight, isGuest, pageRole, requirePage, workspaceRoles } from "@/modules/workspaces/permissions";
 import { removeEntry } from "@/modules/platform/search-store";
@@ -64,7 +65,13 @@ export type FolderFile = {
   kind: MediaItem["kind"];
   createdAt: string;
   createdBy: { id: string; name: string } | null;
+  // Sent through a link to collect files (#1661, modules/collect/collect-links.ts): then
+  // nobody here uploaded it. Who it was only for those who may edit the
+  // folder; empty strings when it was not asked or is not kept any more.
+  sentBy?: { name: string; email: string };
 };
+// `person` for all of those together.
+export const SENT = "sent";
 export type FolderPage = { id: string; title: string; icon: string; kind: PageKind; updatedAt: string; files?: number };
 export type FolderListing = {
   pageId: string;
@@ -78,8 +85,12 @@ export type FolderListing = {
   offset: number;
   // Everyone who uploaded a file of the folder, for the filter.
   people: { id: string; name: string }[];
+  // Some came through a link to collect files (?person=sent).
+  sent?: boolean;
   canEdit: boolean;
   blocked?: "locked" | "read-only" | "off";
+  // The office server opens files from here (#1664).
+  office?: true;
 };
 
 export const NOT_A_FOLDER = "Diese Seite ist kein Ordner.";
@@ -106,13 +117,13 @@ const orderBy = (sort: FolderSort, dir: "asc" | "desc") => {
     date: `f.created_at ${d},f.id ${d}`,
     size: `f.size ${d},f.id ${d}`,
     kind: `f.mime ${d},lower(f.name) ${d},f.id ${d}`,
-    person: `lower(COALESCE(u.name,'')) ${d},lower(f.name) ${d},f.id ${d}`,
+    person: `lower(COALESCE(CASE WHEN c.id IS NULL THEN u.name ELSE v.name END,'')) ${d},lower(f.name) ${d},f.id ${d}`,
   }[sort];
 };
 const IN_FOLDER = "f.page_id=? AND f.in_folder=1 AND f.deleted_at IS NULL";
 
-type FileRow = { id: string; name: string; mime: string; size: number; created_at: string; created_by: string | null; person: string | null };
-const present = (f: FileRow): FolderFile => ({
+type FileRow = { id: string; name: string; mime: string; size: number; created_at: string; created_by: string | null; person: string | null; sent: string | null; sender: string | null; email: string | null };
+const present = (f: FileRow, senders: boolean): FolderFile => ({
   id: f.id,
   name: f.name || "Datei",
   mime: f.mime || "application/octet-stream",
@@ -120,25 +131,29 @@ const present = (f: FileRow): FolderFile => ({
   url: `/api/files/${f.id}`,
   kind: kindOf(f.mime || ""),
   createdAt: f.created_at,
-  createdBy: f.created_by ? { id: f.created_by, name: f.person || "" } : null,
+  createdBy: f.created_by && !f.sent ? { id: f.created_by, name: f.person || "" } : null,
+  ...(f.sent ? { sentBy: { name: (senders && f.sender) || "", email: (senders && f.email) || "" } } : {}),
 });
 
 // One window of a folder's files, for anyone who has checked the page
 // (the app and API below, a share link in modules/folders/folder-share.ts).
-export async function folderFiles(pageId: string, query: FolderQuery = {}) {
+// `senders`: who sent a file through a link may be told.
+// A replaced file (a new version, #1659) is again its uploader's.
+const COLLECTED = "LEFT JOIN collect_files c ON c.file_id=f.id AND f.version=1 LEFT JOIN collect_visits v ON v.id=c.visit_id";
+export async function folderFiles(pageId: string, query: FolderQuery = {}, senders = false) {
   const o = listInput.parse(query);
   const q = o.q.trim();
-  const where = [IN_FOLDER, ...(o.kind === "all" ? [] : [`(${kindSql[o.kind]})`]), ...(o.person ? ["f.created_by=?"] : []), ...(q ? [`${sql.instr("lower(f.name)", "lower(?)")}>0`] : [])].join(" AND ");
-  const params = [pageId, ...(o.person ? [o.person] : []), ...(q ? [q] : [])];
-  const sum = await one<{ n: number; b: number | null }>(`SELECT COUNT(*) n,SUM(f.size) b FROM files f WHERE ${where}`, ...params);
+  const where = [IN_FOLDER, ...(o.kind === "all" ? [] : [`(${kindSql[o.kind]})`]), ...(o.person === SENT ? ["c.id IS NOT NULL"] : o.person ? ["f.created_by=? AND c.id IS NULL"] : []), ...(q ? [`${sql.instr("lower(f.name)", "lower(?)")}>0`] : [])].join(" AND ");
+  const params = [pageId, ...(o.person && o.person !== SENT ? [o.person] : []), ...(q ? [q] : [])];
+  const sum = await one<{ n: number; b: number | null }>(`SELECT COUNT(*) n,SUM(f.size) b FROM files f ${COLLECTED} WHERE ${where}`, ...params);
   const files = await all<FileRow>(
-    `SELECT f.id,f.name,f.mime,f.size,f.created_at,f.created_by,u.name person FROM files f LEFT JOIN users u ON u.id=f.created_by
+    `SELECT f.id,f.name,f.mime,f.size,f.created_at,f.created_by,u.name person,c.id sent,v.name sender,v.email FROM files f LEFT JOIN users u ON u.id=f.created_by ${COLLECTED}
      WHERE ${where} ORDER BY ${orderBy(o.sort, o.dir)} LIMIT ? OFFSET ?`,
     ...params,
     o.limit,
     o.offset,
   );
-  return { files: files.map(present), total: Number(sum?.n || 0), bytes: Number(sum?.b || 0), options: { ...o, q } };
+  return { files: files.map((f) => present(f, senders)), total: Number(sum?.n || 0), bytes: Number(sum?.b || 0), options: { ...o, q } };
 }
 
 export async function requireFolder(user: Identity, pageId: string, write = false) {
@@ -152,17 +167,20 @@ export async function requireFolder(user: Identity, pageId: string, write = fals
 // GET /api/pages/<id>/folder.
 export async function listFolder(user: Identity, pageId: string, query: FolderQuery = {}): Promise<FolderListing> {
   const page = await requireFolder(user, pageId);
-  const { files, total, bytes, options } = await folderFiles(page.id, query);
   const role = await pageRole(user, page);
+  const { files, total, bytes, options } = await folderFiles(page.id, query, role === "editor" || role === "owner");
   const writes = (role === "editor" || role === "owner") && user.apiScope !== "read";
   const blocked = !writes ? ("read-only" as const) : page.locked ? ("locked" as const) : (await moduleOffIn("folders", page.workspace_id)) ? ("off" as const) : null;
   const people = await all<{ id: string; name: string }>(
-    `SELECT u.id,u.name FROM users u WHERE u.id IN (SELECT DISTINCT f.created_by FROM files f WHERE ${IN_FOLDER}) ORDER BY lower(u.name),u.id`,
+    `SELECT u.id,u.name FROM users u WHERE u.id IN (SELECT DISTINCT f.created_by FROM files f ${COLLECTED} WHERE ${IN_FOLDER} AND c.id IS NULL) ORDER BY lower(u.name),u.id`,
     page.id,
   );
+  const sent = !!(await one(`SELECT 1 FROM files f JOIN collect_files c ON c.file_id=f.id AND f.version=1 WHERE ${IN_FOLDER} LIMIT 1`, page.id));
   // A filter for files leaves the pages out; a search finds them by title.
   const pages = options.offset || options.kind !== "all" || options.person ? [] : await subPages(user, page, options);
-  return { pageId: page.id, pages, files, total, bytes, offset: options.offset, people, canEdit: !blocked, ...(!!blocked && { blocked }) };
+  // The office server opens files from here (#1664, modules/office/office-sessions.ts).
+  const office = !user.apiScope && !!(await officeOffer(300)) && !(await pageShielded(page.id));
+  return { pageId: page.id, pages, files, total, bytes, offset: options.offset, people, ...(sent ? { sent } : {}), canEdit: !blocked, ...(!!blocked && { blocked }), ...(office ? { office: true } : {}) };
 }
 
 type SubPageRow = Page & { created_at?: string };
@@ -199,7 +217,7 @@ async function subPages(user: Identity, folder: Page, options: { sort: FolderSor
 // Changes with every change of the folder's files: the open views look at
 // their window again (pages.updated_at alone counts whole seconds).
 export async function folderRevision(page: Pick<Page, "id" | "updated_at">): Promise<string> {
-  const r = await one<{ n: number; b: number | null; l: number | null; v: number | null }>(`SELECT COUNT(*) n,SUM(f.size) b,SUM(length(f.name)) l,SUM(f.version) v FROM files f WHERE ${IN_FOLDER}`, page.id);
+  const r = await one<{ n: number; b: number | null; l: number | null; v: number | null }>(`SELECT COUNT(*) n,SUM(f.size) b,SUM(length(f.name)+COALESCE(length(f.cipher),0)) l,SUM(f.version) v FROM files f WHERE ${IN_FOLDER}`, page.id);
   return `${page.updated_at}/${Number(r?.n || 0)}/${Number(r?.b || 0)}/${Number(r?.l || 0)}/${Number(r?.v || 0)}`;
 }
 
@@ -274,6 +292,8 @@ async function movable(user: Identity, ids: string[], target: Page): Promise<Mov
       } else page = owner;
       if (page.workspace_id !== target.workspace_id) throw new HttpError(409, OTHER_WORKSPACE);
       if (!(await shieldsCover(page.id, target.id))) throw new HttpError(409, SHIELDED_FILE);
+      // Encrypted content stays in its space (#1662): the device moves it.
+      if (await isEncryptedPage(page)) throw new HttpError(409, "Für verschlüsselte Seiten nicht verfügbar.");
       checked.set(page.id, page);
     }
     // Files of documents, databases and boards stay where their content is.

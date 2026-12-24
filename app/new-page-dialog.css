@@ -401,6 +401,12 @@
   }
 }
 
+/* "Weitere Funktionen …": below the kinds, while some blocks are hidden. */
+.np-more {
+  margin: 0 0 14px;
+  font-size: var(--text-sm);
+}
+
 /* "Datei hochladen …" (#569): files as pages of their own. */
 .np-upload .text-button {
   display: inline-flex;

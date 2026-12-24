@@ -360,6 +360,69 @@ export async function encryptFile(key: SpaceKey, pageId: string, file: FileMetad
   out.set(body, FILE_MAGIC.length + 4 + header.length);
   return out;
 }
+
+// ---- Files of folders (#1662) ----
+// The same layout under "FPX2", bound to the space and the file's own id (the
+// device chooses it) instead of a page: a file moves to another folder of the
+// space without being encrypted anew. Its name, type and size are a small
+// ciphertext beside it (files.cipher), so a folder is listed without loading
+// its files; the picture drawn of it is another (e2ee_file_thumbs).
+const FOLDER_MAGIC = utf8("FPX2");
+const folderKeyContext = (spaceId: string, fileId: string, nonce: string, version: number) => `flowplan:e2ee:folder-file-key:v1:${spaceId}:${fileId}:${nonce}:${version}`;
+const folderFileContext = (spaceId: string, fileId: string, nonce: string) => `flowplan:e2ee:folder-file:v1:${spaceId}:${fileId}:${nonce}`;
+const metaContext = (spaceId: string, fileId: string, version: number) => `flowplan:e2ee:file-meta:v1:${spaceId}:${fileId}:${version}`;
+const thumbContext = (spaceId: string, fileId: string, version: number) => `flowplan:e2ee:file-thumb:v1:${spaceId}:${fileId}:${version}`;
+export type FileMeta = { name: string; mime: string; size: number; w?: number; h?: number };
+
+export async function encryptFolderFile(key: SpaceKey, spaceId: string, fileId: string, bytes: Uint8Array) {
+  const nonce = toBase64(randomBytes(12));
+  const fileKey = await newSpaceKey(0);
+  const wrapped = await encryptContent(key, fileKey.raw, folderKeyContext(spaceId, fileId, nonce, key.version));
+  const header = utf8(JSON.stringify({ v: key.version, n: nonce, k: toBase64(wrapped) } satisfies FileHeader));
+  const body = await encryptContent(fileKey, bytes, folderFileContext(spaceId, fileId, nonce));
+  const start = FOLDER_MAGIC.length + 4;
+  const out = new Uint8Array(start + header.length + body.length);
+  out.set(FOLDER_MAGIC, 0);
+  new DataView(out.buffer).setUint32(FOLDER_MAGIC.length, header.length);
+  out.set(header, start);
+  out.set(body, start + header.length);
+  return out;
+}
+export async function decryptFolderFile(keys: (version: number) => SpaceKey | undefined, spaceId: string, fileId: string, bytes: Uint8Array) {
+  const start = FOLDER_MAGIC.length + 4;
+  if (bytes.length <= start || !FOLDER_MAGIC.every((b, i) => bytes[i] === b)) throw new DecryptError();
+  const length = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(FOLDER_MAGIC.length);
+  let header: FileHeader;
+  try {
+    header = JSON.parse(decoder.decode(bytes.subarray(start, start + length))) as FileHeader;
+  } catch {
+    throw new DecryptError();
+  }
+  const key = keys(header.v);
+  if (!key) throw new DecryptError();
+  const raw = await decryptContent(key, fromBase64(header.k), folderKeyContext(spaceId, fileId, header.n, header.v));
+  return await decryptContent(await spaceKeyFromRaw(0, raw), bytes.subarray(start + length), folderFileContext(spaceId, fileId, header.n));
+}
+// Like a title: {"v": key version, "d": base64}.
+export async function encryptFileMeta(key: SpaceKey, spaceId: string, fileId: string, meta: FileMeta) {
+  return JSON.stringify({ v: key.version, d: toBase64(await encryptContent(key, utf8(JSON.stringify(meta)), metaContext(spaceId, fileId, key.version))) });
+}
+export async function decryptFileMeta(keys: (version: number) => SpaceKey | undefined, spaceId: string, fileId: string, cipher: string): Promise<FileMeta> {
+  const parsed = JSON.parse(cipher) as { v: number; d: string };
+  const key = keys(parsed.v);
+  if (!key) throw new DecryptError();
+  return JSON.parse(decoder.decode(await decryptContent(key, fromBase64(parsed.d), metaContext(spaceId, fileId, parsed.v)))) as FileMeta;
+}
+export async function encryptThumb(key: SpaceKey, spaceId: string, fileId: string, bytes: Uint8Array) {
+  return JSON.stringify({ v: key.version, d: toBase64(await encryptContent(key, bytes, thumbContext(spaceId, fileId, key.version))) });
+}
+export async function decryptThumb(keys: (version: number) => SpaceKey | undefined, spaceId: string, fileId: string, cipher: string) {
+  const parsed = JSON.parse(cipher) as { v: number; d: string };
+  const key = keys(parsed.v);
+  if (!key) throw new DecryptError();
+  return await decryptContent(key, fromBase64(parsed.d), thumbContext(spaceId, fileId, parsed.v));
+}
+
 export function isEncryptedFile(bytes: Uint8Array) {
   return bytes.length > 8 && FILE_MAGIC.every((b, i) => bytes[i] === b);
 }

@@ -8,7 +8,7 @@
 // #settings/sharing/all opens it there, the link of Offene Zugänge).
 // Anchor: #settings/sharing/shares.
 import { useCallback, useRef, useState, type ReactNode } from "react";
-import { ArrowSquareOut, ClipboardText, EnvelopeSimple, Globe, Link as LinkIcon, MagnifyingGlass, ShareNetwork, User, UsersThree } from "@phosphor-icons/react";
+import { ArrowSquareOut, ClipboardText, EnvelopeSimple, Globe, Link as LinkIcon, MagnifyingGlass, TrayArrowDown, ShareNetwork, User, UsersThree } from "@phosphor-icons/react";
 import type { ShareRole, SharingItem, SharingOverview, SharingRow, SharingScope } from "@/modules/workspaces/sharing-overview";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
@@ -30,7 +30,7 @@ type Question = { text: string; confirm: string };
 // A command of the share dialog (POST /api/command), or for an
 // administrator in "Alle" one of Offene Zugänge (POST /api/admin/security).
 type Act = (body: SettingsCommand, question?: Question, admin?: boolean) => void;
-type KindFilter = "all" | "web" | "link" | "people" | "invitation" | "form";
+type KindFilter = "all" | "web" | "link" | "people" | "invitation" | "form" | "collect";
 const RIGHT_FILTERS = ["all", "viewer", "commenter", "editor"] as const;
 type RightFilter = (typeof RIGHT_FILTERS)[number];
 const SORTS = ["date", "page"] as const;
@@ -109,7 +109,7 @@ export default function SharingSection() {
     .map((r) => ({ ...r, shares: r.shares.filter((s) => (kind === "all" || kindOf(s) === kind) && (right === "all" || roleOf(s) === right)) }))
     .filter((r) => r.shares.length);
   const shown = sort === "page" ? [...filtered].sort((a, b) => (a.title || "").localeCompare(b.title || "", LOCALE_TAG)) : filtered;
-  const counts = { all: rows.length, web: 0, link: 0, people: 0, invitation: 0, form: 0 } satisfies Record<KindFilter, number>;
+  const counts = { all: rows.length, web: 0, link: 0, people: 0, invitation: 0, form: 0, collect: 0 } satisfies Record<KindFilter, number>;
   for (const r of rows) for (const k of new Set(r.shares.map(kindOf))) counts[k]++;
   const switchScope = (next: SharingScope) => {
     setScope(next);
@@ -203,6 +203,7 @@ function Toolbar(props: {
     ["people", t("Personen & Gruppen", "People & groups")],
     ["invitation", t("Einladungen", "Invitations")],
     ["form", t("Formulare", "Forms")],
+    ["collect", t("Dateien sammeln", "Collecting files")],
   ];
   return (
     <div className="sharing-toolbar">
@@ -260,7 +261,7 @@ function Toolbar(props: {
 }
 
 const itemKey = (s: SharingItem, i: number) =>
-  `${s.kind}:${s.kind === "link" ? s.id : s.kind === "person" ? s.userId : s.kind === "group" ? s.groupId : s.kind === "invitation" ? s.email : s.kind === "web" ? s.rowId || "page" : i}`;
+  `${s.kind}:${s.kind === "link" || s.kind === "collect" ? s.id : s.kind === "person" ? s.userId : s.kind === "group" ? s.groupId : s.kind === "invitation" ? s.email : s.kind === "web" ? s.rowId || "page" : i}`;
 
 function roleName(role: string, t: T) {
   return role === "editor" ? t("bearbeiten", "edit") : role === "commenter" ? t("kommentieren", "comment") : t("ansehen", "view");
@@ -413,6 +414,31 @@ function ShareItem({ row, share: s, all, act, busy }: { row: SharingRow; share: 
         action = button(t("Einladung zurückziehen", "Withdraw invitation"), () =>
           act({ action: "page.shareUpdate", pageId, email: s.email, role: "remove" }, { text: t(`Die Einladung von ${s.email} zu „${title}“ zurückziehen?`, `Withdraw the invitation of ${s.email} to “${title}”?`), confirm: t("Zurückziehen", "Withdraw") }),
         );
+      break;
+    }
+    case "collect": {
+      icon = <TrayArrowDown size={18} aria-hidden />;
+      label = (
+        <>
+          {t(`Dateien sammeln: „${s.name}“`, `Collect files: “${s.name}”`)}
+          {!s.open && (
+            <>
+              {" "}
+              <StatusBadge tone="info">{t("geschlossen", "closed")}</StatusBadge>
+            </>
+          )}
+        </>
+      );
+      details = [
+        t("Leute ohne Konto schicken Dateien in diesen Ordner", "People without an account send files into this folder"),
+        s.files === 1 ? t("1 Datei angekommen", "1 file arrived") : t(`${s.files} Dateien angekommen`, `${s.files} files arrived`),
+        ...protection(s.password, s.expiresAt),
+        s.since ? t(`seit ${day(s.since)}`, `since ${day(s.since)}`) : "",
+        s.by ? t(`von ${s.by}`, `by ${s.by}`) : "",
+      ];
+      const question = { text: t(`Den Link „${s.name}“ löschen? Niemand kann darüber mehr Dateien schicken. Was schon da ist, bleibt.`, `Delete the link “${s.name}”? Nobody can send files through it any more. What has arrived stays.`), confirm: t("Löschen", "Delete") };
+      if (row.can.write) action = button(t("Link löschen", "Delete link"), () => void act({ action: "collect.delete", pageId, id: s.id }, question));
+      else if (adminFallback) action = button(t("Link löschen", "Delete link"), () => void act({ action: "share.revoke", id: s.id }, question, true));
       break;
     }
     case "form": {

@@ -40,7 +40,7 @@ export type SecurityCheck = {
 };
 
 // The kinds of security events the page lists.
-const ACTIVITY_KINDS = ['login.success','login.failure','login.refused','login.new_device','session.revoked','account.password','account.password_reset','account.passkey_added','account.passkey_removed','account.passkey_app_link','account.passkey_app_link_used','account.2fa_on','account.2fa_off','account.token_created','account.token_revoked','account.messenger_added','account.messenger_removed','account.email_change_requested','account.email_change_cancelled','account.email_changed','account.reactivated','admin.granted','admin.revoked','share.public','data.export'];
+const ACTIVITY_KINDS = ['login.success','login.failure','login.refused','login.new_device','session.revoked','account.password','account.password_reset','account.passkey_added','account.passkey_removed','account.passkey_app_link','account.passkey_app_link_used','account.2fa_on','account.2fa_off','account.token_created','account.token_revoked','account.webdav_created','account.webdav_revoked','account.messenger_added','account.messenger_removed','account.email_change_requested','account.email_change_cancelled','account.email_changed','account.reactivated','admin.granted','admin.revoked','share.public','data.export'];
 
 export async function mySecurity(user: Identity, currentToken: string | undefined, now = Date.now()) {
   if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht möglich.");

@@ -13,6 +13,7 @@
 // globalThis because bundles may hold this module more than once.
 import { all } from "@/modules/platform/db";
 import type { Identity, Page } from "@/modules/shared/types";
+import type { OfficeMode } from "./office-edit";
 
 export type ChatFileRow = { id: string; chat_channel_id?: string | null; created_by?: string | null; deleted_at?: string | null };
 export type ChatChannelRef = { id: string; workspace_id: string };
@@ -56,7 +57,13 @@ export type FileContainers = {
   versionBlocked(user: Identity, fileId: string): Promise<boolean>;
   requireVersionChange(user: Identity, fileId: string): Promise<{ page: Page }>;
   versionRoom(fileId: string, size: number): Promise<number>;
-  replaceFileContent(user: Identity, fileId: string, next: NewContent, options: { expected: number | null }): Promise<Replaced>;
+  // `session`: the editing session of a save, `sameName`: saved under the same
+  // name over WebDAV, `cipher`: what goes with the content in an encrypted folder.
+  replaceFileContent(user: Identity, fileId: string, next: NewContent, options: { expected: number | null; session?: string | null; sameName?: boolean; cipher?: string }): Promise<Replaced>;
+  // The encrypted name of a file of an encrypted folder, checked (#1662).
+  fileCipher(user: Identity, page: Pick<Page, "space_id">, value: unknown): Promise<string>;
+  // Whether the office server edits the file for this person or only shows it (#1664).
+  officeModeOf(user: Identity, fileId: string, name: string): Promise<OfficeMode | null>;
 };
 
 const holder: typeof globalThis & { flowplanFileContainers?: { containers: FileContainers } } = globalThis;

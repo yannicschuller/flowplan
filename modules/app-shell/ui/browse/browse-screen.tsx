@@ -76,7 +76,7 @@ export default function BrowseScreen({ workspaceId, spaces, members, clock }: Pr
   const tabLabel = {
     all: t("Alle", "All"),
     recents: t("Zuletzt besucht", "Recent"),
-    favorites: t("Favoriten", "Favorites"),
+    favorites: t("Favoriten", "Favourites"),
   } satisfies Record<BrowseTab, string>;
   const go = (next: Partial<BrowsePlace>) => {
     setActiveKey(null);
@@ -199,7 +199,7 @@ function SectionRows({ workspaceId, name }: { workspaceId: string; name: "recent
   if (query.isPending) return <Note>{t("Wird geladen …", "Loading …")}</Note>;
   if (!query.data) return <Note alert>{t("Die Liste konnte nicht geladen werden.", "The list could not be loaded.")}</Note>;
   const items = query.data.pages.flatMap((p) => p.items);
-  if (!items.length) return <Note>{name === "recents" ? t("Noch keine besuchten Seiten", "No visited pages yet") : t("Noch keine Favoriten", "No favorites yet")}</Note>;
+  if (!items.length) return <Note>{name === "recents" ? t("Noch keine besuchten Seiten", "No visited pages yet") : t("Noch keine Favoriten", "No favourites yet")}</Note>;
   return (
     <>
       {items.map((item, i) => (

@@ -187,7 +187,7 @@ export default function WorkspaceApp(props: WorkspaceAppProps) {
   const undo = useUndo({ core, places });
   const { runUndo } = undo;
   undoRef.current = runUndo;
-  const titleFocus = useTitleFocus({ core, env });
+  const titleFocus = useTitleFocus({ core });
   const { shownPage } = titleFocus;
   const taskDay = useTaskDay({ core });
   if (visitedPage !== shownPage) {

@@ -27,7 +27,7 @@ export const anonymousReason = (reason: ReportReason) => reason === "csam";
 export const REPORT_DECISIONS = ["restricted", "suspended", "dismissed"] as const;
 export type ReportDecision = (typeof REPORT_DECISIONS)[number];
 // The kinds of public addresses a report can be about.
-export const REPORT_TARGETS = ["publication", "share_link", "record_share", "form"] as const;
+export const REPORT_TARGETS = ["publication", "share_link", "record_share", "form", "collect"] as const;
 export type ReportTarget = (typeof REPORT_TARGETS)[number];
 
 export const REPORT_LIMITS = { explanation: 5000, name: 200, email: 254 } as const;

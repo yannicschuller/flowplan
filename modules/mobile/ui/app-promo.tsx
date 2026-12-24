@@ -2,7 +2,8 @@
 // On a phone or tablet in the browser, once per device after signing in: a
 // hint that Flowplan is also an app (the App Store on iPhone and iPad, the APK
 // on Android). Not inside the apps, and not while the introduction runs;
-// "Not now" and "Get the app" both end it. The links stay in Settings →
+// not in the first session either: a new account has enough to look at, so the
+// hint waits a day after the introduction. "Not now" and "Get the app" both end it. The links stay in Settings →
 // Offline & devices → Apps.
 import { useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
@@ -19,24 +20,33 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Modal } from "@/modules/ui/ui/ui";
 
 const SEEN = "flowplan-app-promo";
+const AFTER = "flowplan-app-promo-after";
+const A_DAY = 24 * 60 * 60 * 1000;
 
-export function AppPromo({ paused }: { paused: boolean }) {
+export function AppPromo({ paused, firstSession = false }: { paused: boolean; firstSession?: boolean }) {
   const t = useT();
   const [system, setSystem] = useState<PhoneSystem | null>(null);
   useSubscription(() => {
-    if (paused || nativeApp() || inDesktopApp() || "FlowplanApp" in window)
+    if (firstSession)
+      try {
+        localStorage.setItem(AFTER, String(Date.now() + A_DAY));
+      } catch {}
+    return () => {};
+  }, [firstSession]);
+  useSubscription(() => {
+    if (firstSession || paused || nativeApp() || inDesktopApp() || "FlowplanApp" in window)
       return () => {};
     const found = phoneSystem(navigator.userAgent, navigator.maxTouchPoints);
     if (!found) return () => {};
     try {
-      if (localStorage.getItem(SEEN)) return () => {};
+      if (localStorage.getItem(SEEN) || Number(localStorage.getItem(AFTER)) > Date.now()) return () => {};
     } catch {
       return () => {};
     }
     // A moment after the workspace is there, not over its first paint.
     const timer = window.setTimeout(() => setSystem(found), 1500);
     return () => window.clearTimeout(timer);
-  }, [paused]);
+  }, [paused, firstSession]);
   const close = () => {
     try {
       localStorage.setItem(SEEN, String(Date.now()));

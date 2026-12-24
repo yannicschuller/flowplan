@@ -794,3 +794,17 @@ button.sh-access {
 .sh-advanced[aria-expanded="true"] {
   background: var(--hover);
 }
+
+/* The way to the links that only take files (#1661), under the others. */
+.sh-collect {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.sh-collect .sh-who small {
+  white-space: normal;
+}
+.sh-collect .button {
+  flex: none;
+}

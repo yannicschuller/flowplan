@@ -30,7 +30,7 @@ export type SetupFacts = {
   general: Pick<AdminSummary["general"], "plainHttp" | "appUrlSet" | "https">;
   mail: Pick<AdminSummary["mail"], "configured" | "failed">;
   storage: { backup: Pick<AdminSummary["storage"]["backup"], "enabled" | "lastAt" | "failed"> };
-  signin: Pick<AdminSummary["signin"], "oidc" | "ldap" | "ldapError">;
+  signin: Pick<AdminSummary["signin"], "oidc" | "ldap" | "ldapError"> & Partial<Pick<AdminSummary["signin"], "localLogin" | "allowSignup">>;
   ai: Pick<AdminSummary["ai"], "enabled" | "provider">;
 };
 

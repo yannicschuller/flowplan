@@ -48,6 +48,9 @@ export type AdminData = {
   callsGoogleStun?: boolean;
   // The marketplace FLOWPLAN_MARKETPLACE_URL names; null: switched off there.
   marketplaceOrigin?: string | null;
+  // The office server OFFICE_SERVER_URL names (#1664), "" switched off
+  // there; null: the setting decides.
+  officeServerFixed?: string | null;
   // The image library (#831, #1128, modules/files/image-library.ts): the chosen and
   // the used provider, and per key where it comes from and its last
   // characters, never the key.

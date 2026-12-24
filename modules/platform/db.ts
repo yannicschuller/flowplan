@@ -55,7 +55,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (modules/admin/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 220;
+export const SCHEMA_VERSION = 224;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -1334,7 +1334,8 @@ function migrate(d: DatabaseSync) {
   if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("nextcloud_embeds"))
     d.exec("ALTER TABLE users ADD COLUMN nextcloud_embeds INTEGER");
   // "Formatierungsleiste" per person (#235, modules/shared/toolbar-pref.ts):
-  // users.formatting_toolbar, NULL = the default ('show'), or 'hide'. An
+  // users.formatting_toolbar, NULL = never chosen, 'theme' = never chosen by
+  // an account from before 0.17.0 (modules/api/data-steps.ts), or 'show'/'hide'. An
   // older version ignores the column, so the schema number stays.
   if (!pragmaColumnNames(d, "PRAGMA table_info(users)").includes("formatting_toolbar"))
     d.exec("ALTER TABLE users ADD COLUMN formatting_toolbar TEXT");
@@ -2211,6 +2212,32 @@ function migrate(d: DatabaseSync) {
   // version would leave it standing when it replaces the content, hence the
   // number.
   migrateSourceHash(d);
+  // Schema 221 – links to collect files in a folder (#1661,
+  // modules/collect/collect-links.ts): collect_links, the visits through them and who
+  // sent which file. An older version would show the link's owner as the
+  // person who uploaded a visitor's file and keep the visitors' addresses
+  // for good, hence the number.
+  migrateCollectLinks(d);
+  // Schema 222 – editing office files (#1664, modules/office/office-sessions.ts,
+  // modules/office/office-locks.ts): office_tokens and office_locks. An older version
+  // would leave the rights of an open editor standing when an account is
+  // deleted or merged, hence the number.
+  migrateOfficeEditing(d);
+  // Schema 223 – folders over WebDAV (#1663, modules/webdav/webdav.ts): app passwords,
+  // locks and what is only there for a moment. An older version would keep a
+  // deleted or merged account's app passwords, hence the number.
+  migrateWebdav(d);
+  // Schema 224 – folders in end-to-end encrypted spaces (#1662,
+  // modules/folders/e2ee-folders.ts): files.cipher, file_versions.cipher and
+  // e2ee_file_thumbs. An older version would refuse such folders and restore
+  // a version without its encrypted name, hence the number.
+  migrateEncryptedFolders(d);
+  // Git export of a space with its sub-spaces (#1708,
+  // modules/import-export/space-git-export.ts): space_git_exports.subspaces. 0 for the rows
+  // that are there, so nothing more reaches a repository unasked. An older
+  // version ignores the column (and exports without sub-spaces, as before),
+  // so no new number.
+  migrateSpaceGitSubspaces(d);
   // A database from a newer version keeps its number.
   if (Number(d.prepare("PRAGMA user_version").get()!.user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4499,6 +4526,96 @@ export function migrateFileVersions(d: DatabaseSync) {
 export function migrateSourceHash(d: DatabaseSync) {
   if (!pragmaColumnNames(d, "PRAGMA table_info(files)").includes("source_sha256"))
     d.exec("ALTER TABLE files ADD COLUMN source_sha256 TEXT");
+}
+// Schema 221 – "Collect files" (#1661).
+// collect_links: a link people without an account send files through into
+//   the folder page_id. token: its address, as share_links keeps theirs.
+//   created_by: whose right and storage it uses; without that person it is
+//   closed. options: its limits and questions (modules/collect/collect-config.ts). files
+//   and bytes count what has arrived, also what was moved or deleted since.
+// collect_visits: one visit of the upload page. key_hash is the SHA-256 of
+//   the visit's key, which only that page knows. email goes 90 days after
+//   the last file. folder_id: the visit's own subfolder. told: how many of
+//   its files the owner has heard of. It outlives its link while a file of
+//   it is there.
+// collect_files: a file on its way (file_id NULL: size is held for it,
+//   upload_id names its parts in modules/files/chunked-upload.ts) or one that arrived,
+//   with the name it was sent under.
+export function migrateCollectLinks(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS collect_links(id TEXT PRIMARY KEY,token TEXT NOT NULL UNIQUE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,created_by TEXT,title TEXT NOT NULL,intro TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1,password_hash TEXT,expires_at INTEGER,options TEXT NOT NULL DEFAULT '{}',files INTEGER NOT NULL DEFAULT 0,bytes INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS collect_links_page ON collect_links(page_id);
+    CREATE INDEX IF NOT EXISTS collect_links_creator ON collect_links(created_by);
+    CREATE TABLE IF NOT EXISTS collect_visits(id TEXT PRIMARY KEY,link_id TEXT REFERENCES collect_links(id) ON DELETE SET NULL,key_hash TEXT NOT NULL,name TEXT NOT NULL DEFAULT '',email TEXT NOT NULL DEFAULT '',folder_id TEXT REFERENCES pages(id) ON DELETE SET NULL,files INTEGER NOT NULL DEFAULT 0,bytes INTEGER NOT NULL DEFAULT 0,told INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,last_at INTEGER NOT NULL,done_at INTEGER);
+    CREATE INDEX IF NOT EXISTS collect_visits_link ON collect_visits(link_id);
+    CREATE INDEX IF NOT EXISTS collect_visits_folder ON collect_visits(folder_id) WHERE folder_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS collect_visits_last ON collect_visits(last_at);
+    CREATE TABLE IF NOT EXISTS collect_files(id TEXT PRIMARY KEY,visit_id TEXT NOT NULL REFERENCES collect_visits(id) ON DELETE CASCADE,file_id TEXT UNIQUE REFERENCES files(id) ON DELETE CASCADE,upload_id TEXT,name TEXT NOT NULL,size INTEGER NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS collect_files_visit ON collect_files(visit_id);`);
+}
+// Schema 222 – editing office files over WOPI (#1664).
+// office_tokens: what an office server shows with every request
+//   (modules/office/office-sessions.ts). id is the SHA-256 of the token, which only the
+//   browser and the office server know; it opens one file for one person,
+//   as long as the web session it came from (session_hash, sessions.token)
+//   lasts. may_edit: opened for editing, never more than the person's right
+//   at the moment of a request. origin: the address the page was opened on.
+// office_locks: the WOPI lock of a file (modules/office/office-locks.ts), 30 minutes
+//   from the last request that keeps it. session: the saves under it become
+//   one version (files.version_session). version: the file's version the
+//   office server works on.
+export function migrateOfficeEditing(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS office_tokens(id TEXT PRIMARY KEY,file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,user_id TEXT NOT NULL,session_hash TEXT NOT NULL,may_edit INTEGER NOT NULL DEFAULT 0,origin TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS office_tokens_file ON office_tokens(file_id);
+    CREATE INDEX IF NOT EXISTS office_tokens_user ON office_tokens(user_id);
+    CREATE INDEX IF NOT EXISTS office_tokens_expires ON office_tokens(expires_at);
+    CREATE TABLE IF NOT EXISTS office_locks(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,lock_id TEXT NOT NULL,session TEXT NOT NULL,version INTEGER NOT NULL,expires_at INTEGER NOT NULL);`);
+}
+// Schema 223 – folders over WebDAV (#1663).
+// webdav_passwords: a person's app passwords (modules/webdav/webdav-passwords.ts); only
+//   the hash is kept. spaces: the ids of the chosen spaces as JSON, NULL: all.
+// webdav_locks: the locks clients hold (modules/webdav/webdav-locks.ts), an hour at
+//   most. resource: "f:<file>", "p:<folder>" or "s:<path>" (webdav_scratch).
+// webdav_scratch: what operating systems and programs put beside the files
+//   for themselves (._x, .DS_Store, ~$x; modules/webdav/webdav-scratch.ts): readable for
+//   the person who sent it, never part of a folder, gone after a day. data
+//   NULL: a folder of that kind.
+// webdav_aside: a file a program moved aside to save a new one under its
+//   name (modules/webdav/webdav-aside.ts), for a few minutes. version NULL: nothing new
+//   has come yet, else the version that was moved aside.
+export function migrateWebdav(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS webdav_passwords(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,scope TEXT NOT NULL CHECK(scope IN ('read','write')),spaces TEXT,created_at INTEGER NOT NULL,expires_at INTEGER,last_used_at INTEGER);
+    CREATE INDEX IF NOT EXISTS webdav_passwords_user ON webdav_passwords(user_id);
+    CREATE TABLE IF NOT EXISTS webdav_locks(token TEXT PRIMARY KEY,password_id TEXT NOT NULL REFERENCES webdav_passwords(id) ON DELETE CASCADE,resource TEXT NOT NULL,shared INTEGER NOT NULL DEFAULT 0,deep INTEGER NOT NULL DEFAULT 0,owner TEXT NOT NULL DEFAULT '',href TEXT NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS webdav_locks_resource ON webdav_locks(resource);
+    CREATE INDEX IF NOT EXISTS webdav_locks_password ON webdav_locks(password_id);
+    CREATE INDEX IF NOT EXISTS webdav_locks_expires ON webdav_locks(expires_at);
+    CREATE TABLE IF NOT EXISTS webdav_scratch(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,path TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,data BLOB,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,path));
+    CREATE INDEX IF NOT EXISTS webdav_scratch_updated ON webdav_scratch(updated_at);
+    CREATE TABLE IF NOT EXISTS webdav_aside(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,version INTEGER,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS webdav_aside_user ON webdav_aside(user_id);`);
+}
+// Schema 224 – folders in end-to-end encrypted spaces (#1662).
+// files.cipher: a file's name, type, size and pixels, encrypted in the
+//   browser (modules/auth/e2ee.ts encryptFileMeta); files.name stays "encrypted.bin".
+//   Set for the files of folders there, NULL for every other file.
+// file_versions.cipher: the same of an earlier version.
+// e2ee_file_thumbs: the small picture the device drew of a file, encrypted.
+export function migrateEncryptedFolders(d: DatabaseSync) {
+  for (const table of ["files", "file_versions"])
+    if (!(d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === "cipher")) d.exec(`ALTER TABLE ${table} ADD COLUMN cipher TEXT`);
+  d.exec("CREATE TABLE IF NOT EXISTS e2ee_file_thumbs(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,data BLOB NOT NULL)");
+  const kind = d.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='e2ee_page_kind'").get() as { sql: string } | undefined;
+  if (!kind?.sql.includes("'folder'"))
+    d.exec(`DROP TRIGGER IF EXISTS e2ee_page_kind;
+      CREATE TRIGGER e2ee_page_kind BEFORE INSERT ON pages WHEN NEW.kind NOT IN ('document','folder') AND EXISTS(SELECT 1 FROM spaces s WHERE s.id=NEW.space_id AND s.encrypted=1) BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;`);
+  // An entry of a folder there has its encrypted facts and no name.
+  const bare = "NEW.in_folder=1 AND (NEW.cipher IS NULL OR NEW.name!='encrypted.bin') AND EXISTS(SELECT 1 FROM pages p JOIN spaces s ON s.id=p.space_id WHERE p.id=NEW.page_id AND s.encrypted=1)";
+  d.exec(`CREATE TRIGGER IF NOT EXISTS e2ee_files_insert BEFORE INSERT ON files WHEN ${bare} BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;
+    CREATE TRIGGER IF NOT EXISTS e2ee_files_update BEFORE UPDATE OF page_id,name,in_folder,cipher ON files WHEN ${bare} BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;`);
+}
+export function migrateSpaceGitSubspaces(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(space_git_exports)").all() as { name: string }[]).some((c) => c.name === "subspaces"))
+    d.exec("ALTER TABLE space_git_exports ADD COLUMN subspaces INTEGER NOT NULL DEFAULT 0");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

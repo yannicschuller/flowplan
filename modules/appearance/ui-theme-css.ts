@@ -88,7 +88,7 @@ export function tokenVariables(tokens: ThemeTokens, fonts: UploadedFont[] = []) 
     if (custom && !font) continue;
     const stack = fontStack(slot, ref, font);
     if (stack) vars[slot === "ui" ? "--font-ui" : slot === "display" ? "--font-display" : "--font-mono"] = stack;
-    // A sans display face (Clear, Atelier) is set bold where K-Note's
+    // A sans display face (Clear's system font, Atelier's Inter) is set bold where K-Note's
     // serif speaks at its regular weight (the home greeting, entrances).
     if (stack && slot === "display" && ref !== SYSTEM_FONT && (custom ? font?.category : bundledFont(ref)?.category) === "sans") vars["--font-display-weight"] = "700";
   }

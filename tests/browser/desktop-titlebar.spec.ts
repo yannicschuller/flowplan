@@ -112,6 +112,86 @@ test("the desktop app's overlay title bar: drag area, room for the window button
   expect(rule).toContain("--desktop-titlebar-inset-right");
 });
 
+// Views over the whole window cover the top bar, but not the system's
+// buttons (#1697): their bars leave the same room, and nothing of them is
+// part of the drag area of the top bar below. The room is set by hand here,
+// a browser has no window buttons.
+test("full-window views leave room for the window buttons (#1697)", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The app's window frame is a wide-screen layout.");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.goto("/#home");
+  await expect(page.locator(".topbar button:visible").first()).toBeVisible({ timeout: 60_000 });
+  const measure = (titlebar: "overlay" | "inset" | null, fullScreen = false) =>
+    page.evaluate(
+      ([mode, full]) => {
+        const root = document.documentElement;
+        if (mode) root.setAttribute("data-desktop-titlebar", String(mode));
+        else root.removeAttribute("data-desktop-titlebar");
+        root.toggleAttribute("data-desktop-fullscreen", !!full);
+        root.style.setProperty("--desktop-titlebar-controls", "138px");
+        root.style.setProperty("--desktop-titlebar-inset-left", "88px");
+        const views: [string, string][] = [
+          ["image-viewer expand-viewer", "expand-viewer-bar"],
+          ["pdf-viewer", "pdf-viewer-bar"],
+          ["viewer-state", "viewer-state-bar"],
+          ["wb-player", "wb-player-bar"],
+          ["modal modal-full", "modal-heading"],
+          ["modal modal-full modal-full-wide", "modal-heading"],
+          ["modal modal-side", "modal-heading"],
+        ];
+        const region = (el: Element) => getComputedStyle(el).getPropertyValue("-webkit-app-region");
+        return views.map(([view, bar]) => {
+          const outer = document.createElement("div");
+          outer.className = view;
+          const head = document.createElement("div");
+          head.className = bar;
+          const first = document.createElement("button");
+          first.textContent = "A";
+          const gap = document.createElement("strong");
+          gap.textContent = "Name";
+          const last = document.createElement("button");
+          last.textContent = "X";
+          head.append(first, gap, last);
+          // The image viewer's bar is in its panel; a side panel slides in.
+          const panel = document.createElement("div");
+          if (view.includes("expand-viewer")) panel.className = "expand-viewer-panel";
+          panel.append(head);
+          outer.append(view.includes("expand-viewer") ? panel : head);
+          outer.style.animation = "none";
+          document.body.append(outer);
+          const inner = head.getBoundingClientRect();
+          const style = getComputedStyle(head);
+          const out = {
+            view,
+            left: inner.left + parseFloat(style.paddingLeft),
+            right: window.innerWidth - inner.right + parseFloat(style.paddingRight),
+            regions: [region(outer), region(head), region(last)].join(" "),
+          };
+          outer.remove();
+          return out;
+        });
+      },
+      [titlebar, fullScreen] as const,
+    );
+
+  for (const v of await measure("overlay")) {
+    expect(v.right, v.view).toBeGreaterThanOrEqual(138);
+    expect(v.regions, v.view).toBe("no-drag drag no-drag");
+  }
+  for (const v of await measure("inset")) {
+    expect(v.left, v.view).toBeGreaterThanOrEqual(88);
+    expect(v.regions, v.view).toBe("no-drag drag no-drag");
+  }
+  // A browser and full screen: as before.
+  for (const state of [await measure(null), await measure("overlay", true)]) {
+    for (const v of state) {
+      expect(v.regions, v.view).not.toContain("drag");
+      if (!v.view.startsWith("modal modal-full")) expect(v.right, v.view).toBeLessThan(40);
+    }
+  }
+});
+
 // macOS (#1543): the app sets its frame on <html> before the page's scripts
 // run. A page React has to build anew (the server's page and the first render
 // differ, here a changed element) loses every attribute React did not set, and

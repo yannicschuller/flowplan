@@ -8,6 +8,7 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import {
   NodeViewWrapper,
   ReactNodeViewRenderer,
+  type Editor,
   type NodeViewProps,
 } from "@tiptap/react";
 import dynamic from "@/modules/ui/ui/lazy-view";
@@ -29,6 +30,7 @@ import { ArrowSquareOut, Check, DotsThree, MagnifyingGlass, Trash } from "@phosp
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { registerLinkedDatabase } from "./linked-database-registry";
 import { linkedUrl, takeLinked } from "./linked-preload";
+import { freshDatabase, NewDatabaseTitle } from "./new-database-block";
 const DatabaseView = dynamic(() => loadView(() => loadHost("databaseView")), {
   ssr: false,
   loading: () => <ViewSkeleton />,
@@ -66,6 +68,10 @@ function LinkedDatabaseView({
     block = String(node.attrs.id);
   const [data, setData] = useState<LinkedData | null>(null),
     [error, setError] = useState("");
+  // Just made here (modules/databases/ui/new-database-block.tsx): its title is
+  // written first; `named`: shown until the data has it.
+  const [naming, setNaming] = useState(() => !!freshDatabase(block)),
+    [named, setNamed] = useState<string | null>(null);
   // Block options (#852): compact (no header, no toolbar) and full width;
   // without a frame (#1347): the header and toolbar stay.
   const { compact, fullWidth, borderless } = linkedBlockOptions(node.attrs);
@@ -116,12 +122,17 @@ function LinkedDatabaseView({
   }, [url, start]);
   useSubscription(() => {
     let refreshing = false;
+    let stopped = false;
     const refresh = () => {
       if (refreshing) return;
       refreshing = true;
       load().finally(() => { refreshing = false; }).catch(reportDatabaseError);
     };
-    refresh();
+    // A new block: asked for once the server has it.
+    const saved = freshDatabase(block)?.saved;
+    if (saved)
+      saved.then(() => { if (!stopped) refresh(); }).catch(reportDatabaseError);
+    else refresh();
     const timer = setInterval(refresh, 2500);
     window.addEventListener("focus", load);
     return () => {
@@ -137,6 +148,7 @@ function LinkedDatabaseView({
     const unregister = sourceId ? registerLinkedDatabase({ block, host, hostRow, source: sourceId, title: sourceTitle || "" }) : undefined;
     return () => unregister?.();
   }, [block, host, hostRow, sourceId, sourceTitle]);
+  if (named !== null && named === sourceTitle) setNamed(null);
   async function mutate(mutation: Parameters<DatabaseMutation>[0]) {
     if (!data) throw new Error(t("Datenquelle wird geladen.", "Loading data source."));
     // Reading mode (#1347): the records stay editable, the views as saved.
@@ -250,7 +262,18 @@ function LinkedDatabaseView({
       {!compact && (
       <header className="linked-database-header flex items-center gap-fixed-12 flex-wrap mb-fixed-12 [font-size:var(--text-sidebar)] text-muted-foreground">
         <span>{t("Verknüpfte Datenbank", "Linked database")}</span>
-        {data && (
+        {naming && (
+          <NewDatabaseTitle
+            editor={editor as Editor}
+            block={block}
+            onNamed={(title) => {
+              setNaming(false);
+              setNamed(title);
+            }}
+            onError={setError}
+          />
+        )}
+        {data && !naming && (
           <a href={`/#page=${data.page.id}`} title={t("Datenquelle öffnen", "Open data source")}>
             {/* The database's own icon (#96), in place of the plain link symbol. */}
             <span className="page-link-icon" aria-hidden="true">
@@ -258,7 +281,7 @@ function LinkedDatabaseView({
                 <PageIcon name={shownPageIcon(data.page.icon, "database")} size={14} />
               </span>
             </span>
-            {data.page.title} ↗
+            {named ?? data.page.title} ↗
           </a>
         )}
         {/* No "Entfernen" here (#1347): the block goes like any other,

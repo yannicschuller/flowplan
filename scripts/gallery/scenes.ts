@@ -9,6 +9,7 @@ import type { JsonMembers, JsonValue } from "../../modules/shared/json-value";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
 import { DIAGRAM_REGIONS, diagramPng } from "../../tests/helpers/png";
+import { CALM_START_HIDDEN } from "../../modules/instance/feature-modules";
 import { fakeDisplay } from "./present-display";
 import type { State as DisplayState } from "../../modules/displays/web/client/model";
 import { mailCardFor, mailCardHtml } from "../../modules/document-model/mail-card";
@@ -388,6 +389,36 @@ async function slaExample(ctx: SceneContext) {
   await update("Password reset mail", { status: "Done" });
   return { db, rows };
 }
+// An order whose customer is chosen from a database with a status and a
+// country (#1694); one linked customer is not active.
+async function relationFilterExample(ctx: SceneContext) {
+  const table = { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true };
+  const database = async (title: string, fields: JsonValue[]) => {
+    const id = await ctx.fixture({ kind: "database", title });
+    const { database: db } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+    await ctx.command({ action: "database.update", pageId: id, version: db.version, fields, views: [table] });
+    return id;
+  };
+  const customers = await database("Customers", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "status", name: "Status", type: "select", options: ["Active", "Former"], optionColors: { Active: "green" } },
+    { id: "country", name: "Country", type: "select", options: ["Germany", "France"] },
+  ]);
+  const ids: string[] = [];
+  for (const [title, status, country] of [
+    ["Example Foundation", "Active", "Germany"],
+    ["Northwind", "Former", "Germany"],
+    ["Acme", "Active", "Germany"],
+    ["Contoso", "Active", "France"],
+  ])
+    ids.push((await ctx.command({ action: "row.create", pageId: customers, cells: { title, status, country } })).id);
+  const orders = await database("Orders", [
+    { id: "title", name: "Order", type: "text" },
+    { id: "customer", name: "Customer", type: "relation", relationPage: customers },
+  ]);
+  const { id: order } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign", customer: [ids[0], ids[1]] } });
+  return { orders, order: order as string };
+}
 // Birthdays with a formula "Next birthday" in the format "Date" (#1385),
 // and a calendar placed by it; the next birthdays fall in the gallery's
 // month (GALLERY_DAY), so nothing depends on today's date.
@@ -753,6 +784,13 @@ async function openView(page: Page, name: string) {
 }
 
 // The phone drawer (the sidebar).
+// The menu of a space made for the scene. It stands last in the tree: in the
+// middle of the screen its menu opens beside the pointer, not under it.
+async function openSpaceMenu(page: Page, name: string) {
+  const manage = button(page, `Manage space ${name}`).first();
+  await manage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await manage.click();
+}
 async function openDrawer(page: Page) {
   await page.locator(".mobile-tab-bar, .topbar").getByRole("button", { name: "Open navigation", exact: true }).first().click();
   await page.locator(".nav-open .sidebar").waitFor();
@@ -918,6 +956,385 @@ async function pickTree(page: Page, folderId: string, spaceId: string, files: Re
     { folderId, spaceId, files },
   );
 }
+// Links to collect files (#1661): the owner's dialog on a real folder, the
+// visitor's page on a real link with the sending made up, so nothing depends
+// on the spam check's seconds.
+const collectOwnerCovers = ["modules/collect/ui/collect-dialog.tsx", "modules/collect/ui/collect.css"];
+const collectPageCovers = ["modules/collect/ui/collect-client.tsx", "modules/collect/ui/collect-frame.tsx", "modules/forms/ui/form-proof.tsx", "modules/collect/ui/collect.css"];
+const COLLECT_UNTIL = Date.UTC(2030, 5, 30, 16);
+async function collectLink(ctx: SceneContext, title: string, extra: Record<string, unknown> = {}) {
+  const pageId = await ctx.fixture({ kind: "folder", title });
+  const link = (await ctx.command({
+    action: "collect.create",
+    pageId,
+    title: "Photos of the summer party",
+    intro: "Please send your best pictures by the end of June.\nWe make a book out of them.",
+    expiresAt: COLLECT_UNTIL,
+    options: { types: ["image", "video"] },
+    ...extra,
+  })) as { id: string; url: string };
+  return { pageId, id: link.id, path: new URL(link.url).pathname };
+}
+const collectFile = (name: string, kb: number, mimeType = "image/jpeg") => ({ name, mimeType, buffer: Buffer.alloc(kb * 1024, 1) });
+// Files whose name begins with "Way" stay on their way.
+async function collectAnswers(page: Page) {
+  let last = 0;
+  const onWay = new Set<string>();
+  await page.route("**/api/collect/**", async (route) => {
+    const request = route.request();
+    const [, what, file] = new URL(request.url()).pathname.split("/").slice(3);
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (what === "challenge") return await json({ challenge: null });
+    if (what === "visit") return await json(request.method() === "GET" ? { files: [] } : { visit: "gallery" });
+    if (what === "done") return await json({ ok: true });
+    if (!file) {
+      const { name } = request.postDataJSON() as { name: string };
+      const id = String(++last);
+      if (name.startsWith("Way")) onWay.add(id);
+      return await json({ id, partSize: 8 * 1024 * 1024 });
+    }
+    if (request.method() === "PUT") return onWay.has(file) ? undefined : await json({ received: 1 });
+    return await json({ id: file, name: file === "1" ? "Dance floor.jpg" : "Garland.jpg", size: file === "1" ? 2_400 * 1024 : 1_100 * 1024 });
+  });
+}
+async function collectStart(page: Page, ctx: SceneContext, title: string) {
+  const { path } = await collectLink(ctx, title);
+  await collectAnswers(page);
+  await ctx.open(path);
+  await page.getByLabel("Your name").fill("Ada Jensen");
+  await button(page, "On to the files").click();
+  await page.getByText("Choose files", { exact: true }).waitFor();
+}
+const collectPick = (page: Page, files: ReturnType<typeof collectFile>[]) => page.locator('.collect-pick input[type="file"]').setInputFiles(files);
+const collectScenes: Scene[] = [
+  {
+    id: "collect-links",
+    group: "Dialogs",
+    title: "Collect files: a folder's links",
+    covers: [...collectOwnerCovers, "modules/folders/ui/folder-view.tsx", "modules/publishing/ui/link-protection.tsx"],
+    steps: async (page, ctx) => {
+      const { pageId } = await collectLink(ctx, "Party (links)");
+      const second = (await ctx.command({ action: "collect.create", pageId, title: "Receipts for the tax return", password: crypto.randomUUID(), expiresAt: null })) as { id: string };
+      await ctx.command({ action: "collect.update", pageId, id: second.id, enabled: false });
+      await ctx.open(`#page=${pageId}`);
+      await button(page, "Collect files …").first().click();
+      await waitDialog(page, "Collect files");
+      await dialog(page, "Collect files").getByText("paused").waitFor();
+      // The addresses are new with every run.
+      await page.locator(".collect-url input").evaluateAll((inputs) => inputs.forEach((i, n) => ((i as HTMLInputElement).value = `https://flowplan.example/collect/${n + 1}`)));
+    },
+  },
+  {
+    id: "collect-new",
+    group: "Dialogs",
+    title: "Collect files: a new link",
+    covers: collectOwnerCovers,
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Party (new)" });
+      await ctx.open(`#page=${id}`);
+      await button(page, "Collect files …").first().click();
+      await waitDialog(page, "Collect files");
+      await button(dialog(page, "Collect files"), "New link to collect files").click();
+      await page.getByRole("textbox", { name: "Title" }).last().fill("Photos of the summer party");
+      await page.getByRole("checkbox", { name: "Images" }).check();
+      await page.getByText("Limits", { exact: true }).click();
+    },
+  },
+  {
+    id: "collect-share-dialog",
+    group: "Dialogs",
+    title: "Share dialog of a folder – links and collecting files",
+    covers: ["modules/publishing/ui/share-dialog.tsx", "app/share-dialog.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Party (share)" });
+      await ctx.open(`#page=${id}`);
+      await openShare(page, ctx);
+      await waitDialog(page, "Share page");
+      await dialog(page, "Share page").getByRole("tab", { name: /^Links/ }).click();
+      await dialog(page, "Share page").getByText("Collect files", { exact: true }).waitFor();
+    },
+  },
+  {
+    id: "collect-start",
+    group: "Public",
+    title: "Send files – the start",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      const { path } = await collectLink(ctx, "Party (start)", { options: { types: ["image", "video"], email: "optional" } });
+      await collectAnswers(page);
+      await ctx.open(path);
+      await page.getByLabel("Your name").waitFor();
+    },
+  },
+  {
+    id: "collect-sending",
+    group: "Public",
+    title: "Send files – on their way, arrived and refused",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      await collectStart(page, ctx, "Party (sending)");
+      await collectPick(page, [collectFile("Dance floor.jpg", 2_400), collectFile("Garland.jpg", 1_100)]);
+      await page.locator('.collect-files [data-state="sent"]').nth(1).waitFor();
+      await collectPick(page, [collectFile("Way to the lake.jpg", 3_100), collectFile("Way back.mp4", 5_200, "video/mp4"), collectFile("Cake.jpg", 900), collectFile("Guest list.xlsx", 40)]);
+      await page.locator('.collect-files [data-state="refused"]').waitFor();
+      await page.locator('.collect-files [data-state="sending"]').nth(1).waitFor();
+    },
+  },
+  {
+    id: "collect-done",
+    group: "Public",
+    title: "Send files – done",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      await collectStart(page, ctx, "Party (done)");
+      await collectPick(page, [collectFile("Dance floor.jpg", 2_400), collectFile("Garland.jpg", 1_100)]);
+      await page.locator('.collect-files [data-state="sent"]').nth(1).waitFor();
+      await button(page, "Done").click();
+      await page.getByRole("heading", { name: "Thank you, everything is there" }).waitFor();
+    },
+  },
+  {
+    id: "collect-ended",
+    group: "Public",
+    title: "Send files – a link that takes nothing",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      const { pageId, id, path } = await collectLink(ctx, "Party (ended)");
+      await ctx.command({ action: "collect.update", pageId, id, enabled: false });
+      await ctx.open(path);
+      await page.getByRole("heading", { name: "You can't send anything here right now" }).waitFor();
+    },
+  },
+  {
+    id: "collect-password",
+    group: "Public",
+    title: "Send files – the password",
+    signedOut: true,
+    covers: [...collectPageCovers, "modules/publishing/ui/share-password-form.tsx"],
+    steps: async (page, ctx) => {
+      const { path } = await collectLink(ctx, "Party (password)", { password: crypto.randomUUID() });
+      await ctx.open(path);
+      await page.getByRole("heading", { name: "This link is protected" }).waitFor();
+    },
+  },
+];
+// Editing office files (#1664). The gallery's server has no office server;
+// one for all would add its buttons to every other folder scene. So what the
+// app hears of it is made up here, scene by scene, and the editor is a sheet
+// of paper served from this origin.
+const officeCovers = ["modules/files/ui/office-edit-link.tsx", "modules/files/office-client.ts", "modules/files/ui/office-edit.css"];
+const officePageCovers = ["modules/office/ui/office-page.tsx", "app/office/[id]/page.tsx", "modules/files/ui/office-edit.css"];
+const OFFICE_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const OFFICE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+async function officeFiles(ctx: SceneContext, pageId: string) {
+  const { docx } = await import("../../tests/helpers/office.fixture");
+  const upload = async (name: string, mimeType: string, buffer: Buffer) => {
+    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
+    if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+    return (await response.json()) as { id: string; url: string };
+  };
+  return {
+    letter: await upload("Letter to the landlord.docx", OFFICE_DOCX, await docx([{ heading: 1, text: "The kitchen" }, { text: "Dear Ms Jensen, we would like to renovate the kitchen in spring." }, { bullet: "New worktop" }, { bullet: "Tiles behind the sink" }])),
+    costs: await upload("Costs.xlsx", OFFICE_XLSX, await excelWorkbook({ Costs: [["Item", "Amount"], ["Paint", "240"], ["Tiles", "1180"]] })),
+  };
+}
+// Opens `hash` with an office server the app was told of.
+async function withOffice(page: Page, ctx: SceneContext, hash: string) {
+  const office = { edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], newFormat: "ooxml" };
+  const answer = async (route: Parameters<Parameters<Page["route"]>[1]>[0], patch: (json: any) => object) => {
+    const headers = { ...route.request().headers() };
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
+    if (!response.ok()) return route.fulfill({ response });
+    await route.fulfill({ response, json: patch(await response.json()) });
+  };
+  await page.route("**/api/bootstrap?*", (route) => answer(route, (boot) => ({ ...boot, instance: { ...boot.instance, office } })));
+  await page.route("**/api/pages/*/folder?*", (route) => answer(route, (listing) => ({ ...listing, office: true })));
+  await page.route("**/api/files/*/name", (route) => answer(route, (file) => ({ ...file, office: "edit" })));
+  await ctx.open("#tasks");
+  // The start page loads the bootstrap again, through this route.
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
+  await page.evaluate((h) => {
+    location.hash = h;
+  }, hash);
+}
+async function officeEditor(page: Page, ctx: SceneContext, title: string, { mode = "edit", minutes = 600 }: { mode?: "edit" | "view"; minutes?: number } = {}) {
+  const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title }));
+  await page.route("**/api/office/open", async (route) =>
+    route.fulfill({
+      json: { name: "Letter to the landlord.docx", mode, action: `${ctx.origin}/gallery-office-editor`, origin: ctx.origin, token: "gallery", ttl: (await page.evaluate(() => Date.now())) + minutes * 60_000 },
+    }),
+  );
+  await page.route("**/gallery-office-editor", (route) =>
+    route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: `<!doctype html><meta charset="utf-8"><title>Editor</title><style>body{margin:0;padding:24px;background:#d9d9d9;font:16px/1.6 sans-serif}article{max-width:560px;min-height:640px;margin:auto;padding:48px;background:#fff;color:#222}</style><article><h1>The kitchen</h1><p>Dear Ms Jensen, we would like to renovate the kitchen in spring.</p></article><script>parent.postMessage(JSON.stringify({MessageId:"App_LoadingStatus",Values:{Status:"Document_Loaded"}}),"*")</script>`,
+    }),
+  );
+  await ctx.open(`/office/${letter.id}`);
+  await page.frameLocator(".office-page-frame").getByRole("heading", { name: "The kitchen" }).waitFor();
+}
+const officeScenes: Scene[] = [
+  {
+    id: "office-folder-new",
+    group: "Pages",
+    title: "Folder with an office server: a new file",
+    covers: [...officeCovers, "modules/folders/ui/folder-view.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (office)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).waitFor();
+      await folderDates(page);
+      await button(page, "New office file").click();
+      await page.getByRole("menuitem", { name: "Spreadsheet" }).waitFor();
+    },
+  },
+  {
+    id: "office-folder-menu",
+    group: "Pages",
+    title: "Folder with an office server: a file's menu",
+    covers: [...officeCovers, "modules/folders/ui/folder-view.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (edit)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).waitFor();
+      await folderDates(page);
+      await button(page, "Actions for Letter to the landlord.docx").click();
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).waitFor();
+    },
+  },
+  {
+    id: "office-cards",
+    group: "Pages",
+    title: "Office files in a document, with Edit",
+    covers: [...officeCovers, "modules/viewers/ui/office-card.tsx", "modules/viewers/ui/sheet-card.tsx"],
+    steps: async (page, ctx) => {
+      const { letter, costs } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (files)" }));
+      const card = (kind: "office" | "sheet", url: string, name: string) => `<div data-${kind}-file="true" data-title="${name}" class="${kind}-block"><a href="${url}">${name}</a></div>`;
+      const id = await ctx.fixture({ title: "The kitchen", html: `<p>What we have so far:</p>${card("office", letter.url, "Letter to the landlord.docx")}${card("sheet", costs.url, "Costs.xlsx")}<p>Answer by Friday.</p>` });
+      await withOffice(page, ctx, `page=${id}`);
+      await page.locator("a.office-card-edit").nth(1).waitFor();
+    },
+  },
+  {
+    id: "office-viewer-edit",
+    group: "Dialogs",
+    title: "Preview of a text document, with Edit",
+    covers: [...officeCovers, "modules/viewers/ui/office-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (preview)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Letter to the landlord.docx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Letter to the landlord.docx" });
+      await viewer.getByText("New worktop").waitFor();
+      await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  {
+    id: "office-sheet-viewer-edit",
+    group: "Dialogs",
+    title: "Preview of a spreadsheet, with Edit",
+    covers: [...officeCovers, "modules/viewers/ui/sheet-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (sheet)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Costs.xlsx" });
+      await viewer.getByText("Tiles").waitFor();
+      await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  {
+    id: "office-record-files",
+    group: "Databases",
+    title: "Files property with office files, with Edit",
+    covers: [...officeCovers, "modules/databases/ui/cell-input.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Renovation papers" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "papers", name: "Papers", type: "files" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [] }],
+      });
+      const { letter, costs } = await officeFiles(ctx, db);
+      const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "Kitchen", papers: [letter.url, costs.url] } })) as { id: string };
+      await withOffice(page, ctx, `page=${db}&row=${row.id}`);
+      await button(page, /^Papers: .*, change$/).click();
+      await page.getByRole("group", { name: "Papers", exact: true }).locator("[data-office-edit]").nth(1).waitFor();
+    },
+  },
+  {
+    id: "office-editor",
+    group: "Pages",
+    title: "Office editor",
+    covers: officePageCovers,
+    steps: async (page, ctx) => await officeEditor(page, ctx, "Renovation (editor)"),
+  },
+  {
+    // Only to look at, and shortly before the session ends.
+    id: "office-editor-ending",
+    group: "Pages",
+    title: "Office editor: view only, the session ends soon",
+    covers: officePageCovers,
+    steps: async (page, ctx) => {
+      await officeEditor(page, ctx, "Renovation (ending)", { mode: "view", minutes: 10 });
+      await page.getByText("This session ends in a few minutes.").waitFor();
+    },
+  },
+  {
+    id: "office-editor-refused",
+    group: "Pages",
+    title: "Office editor: a file that cannot be opened",
+    covers: officePageCovers,
+    steps: async (page, ctx) => {
+      // The gallery's server has no office server: its own answer.
+      const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (refused)" }));
+      await ctx.open(`/office/${letter.id}`);
+      await button(page, "Try again").waitFor();
+    },
+  },
+  {
+    // The connection test is made up; nothing is saved.
+    id: "admin-office-server",
+    group: "Admin",
+    title: "Extensions & domains: the office server",
+    covers: ["modules/settings/ui/admin/office-server.tsx", "modules/settings/ui/admin/extensions.tsx", "modules/files/ui/office-edit.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/office/test", (route) =>
+        route.fulfill({ json: { product: "collabora", edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], signed: true, host: "flowplan.example.org" } }),
+      );
+      await ctx.open("#settings/instance/extensions");
+      const group = page.locator("#office-server");
+      await group.scrollIntoViewIfNeeded();
+      await group.locator('input[type="url"]').fill("https://office.example.org");
+      await button(group, "Test connection").click();
+      await group.getByText("Collabora Online answers.").waitFor();
+    },
+  },
+];
 const treeCovers = ["modules/folders/ui/folder-tree-upload.tsx", "modules/folders/ui/folder-tree-uploads.tsx"];
 const treeFiles = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Building site/Week ${1 + (i % 6)}/Report ${i + 1}.txt`, `Report ${i + 1}\n`.repeat(4000)]));
 const folderTreeScenes: Scene[] = [
@@ -1246,7 +1663,9 @@ async function commentsAbove(page: Page, ctx: SceneContext, id: string) {
   // "Seitenkommentare: über dem Text" (#1282).
   await withBootstrap(page, ctx, id, { pageComments: "above" });
 }
-async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: { pageComments?: "above"; commentMargin?: boolean; ai?: JsonValue }, ready = () => documentReady(page)) {
+type Boot = { modules: Record<string, JsonValue>; [key: string]: JsonValue };
+type BootPatch = { [key: string]: JsonValue };
+async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: BootPatch | ((boot: Boot) => BootPatch), ready = () => documentReady(page)) {
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
@@ -1254,7 +1673,8 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: {
     delete headers["if-none-match"];
     const response = await route.fetch({ headers });
     if (!response.ok()) return route.fulfill({ response });
-    await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
+    const boot = (await response.json()) as Boot;
+    await route.fulfill({ response, json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) } });
   });
   await ctx.open(`#page=${id}`);
   await ready();
@@ -1269,6 +1689,15 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: {
   }, `page=${id}`);
   await ready();
 }
+
+// What a new account sees: the calm start (CALM_START_HIDDEN), in this
+// browser only – the seeded account shows every feature.
+const calmStart = (boot: Boot) => ({ modules: { ...boot.modules, hidden: [...CALM_START_HIDDEN], own: true } });
+// The checklist "Getting started" with `done` of its six steps ticked.
+const checklist = (...done: string[]) => {
+  const items = ["page", "task", "invite", "app", "search", "import"].map((id) => ({ id, done: done.includes(id) }));
+  return { gettingStarted: { hidden: false, goal: "personal", source: null, items, doneCount: done.length } };
+};
 
 // "/query" + Enter in an empty line of a page of its own: the dialog of a
 // block that asks before it is inserted.
@@ -1294,7 +1723,8 @@ async function boardInsert(page: Page, name?: string) {
 
 // A whiteboard of its own with a table on it, selected (#455).
 async function boardTable(page: Page, ctx: SceneContext) {
-  const id = await ctx.fixture({ kind: "whiteboard", title: "Table" });
+  // Not called "Table": the sidebar shows the open page under its name.
+  const id = await ctx.fixture({ kind: "whiteboard", title: "Prices" });
   await ctx.open(`#page=${id}`);
   await loaded(page);
   const canvas = page.locator(".wb-canvas");
@@ -2907,6 +3337,35 @@ const pages: Scene[] = [
     },
   },
   { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["modules/documents/ui/tag-view.tsx"] },
+  {
+    // Everyday words find a setting that calls itself something else.
+    id: "settings-search",
+    group: "Pages",
+    title: "Settings search: “dark mode”",
+    path: "#settings",
+    covers: ["modules/settings/ui/start.tsx", "modules/settings-kit/settings-sections.ts"],
+    steps: async (page) => {
+      await page.getByLabel("Search settings").first().fill("dark mode");
+      await page.getByRole("region", { name: "Search results" }).waitFor();
+    },
+  },
+  {
+    // Below a page: what shares a telling word, nothing for "the" and "with".
+    id: "related-pages",
+    group: "Pages",
+    title: "Related pages by title",
+    covers: ["modules/documents/ui/related-pages.tsx", "modules/documents/related-pages.ts", "modules/documents/title-words.ts"],
+    steps: async (page, ctx) => {
+      await ctx.fixture({ title: "Lisbon: hotels and restaurants" });
+      await ctx.fixture({ title: "Clean the whole house with the kids" });
+      const trip = await ctx.fixture({ title: "Trip to Lisbon with the whole family", html: "<p>Eight days in May, by train and with the children.</p>" });
+      await ctx.open(`#page=${trip}`);
+      const list = page.locator(".related-pages");
+      // Earlier variants left pages of the same names: any of them will do.
+      await list.getByText(/Lisbon/).first().waitFor();
+      await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    },
+  },
   { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["modules/settings/ui/start.tsx", "modules/settings/ui/user/tiles.ts", "modules/settings/ui/settings.tsx", "modules/settings/ui/registry.tsx", "modules/settings/ui/user-context.tsx", "modules/settings/ui/admin-context.tsx"] },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
@@ -3215,6 +3674,40 @@ const editorScenes: Scene[] = [
       await page.locator(".slash-menu").waitFor();
     },
   },
+  // A database made right in the page, its title ready to type.
+  {
+    id: "new-database-in-page",
+    group: "Documents & editor",
+    title: "New database in the page (/kanban)",
+    covers: ["modules/databases/ui/new-database-block.tsx", "modules/databases/ui/linked-database.tsx", "modules/documents/ui/sub-page-create.ts"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await caretAfter(page, "Bravo");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/kanban");
+      await page.locator(".slash-menu").waitFor();
+      await page.keyboard.press("Enter");
+      await page.getByRole("textbox", { name: "Database title" }).waitFor({ timeout: 20_000 });
+      await page.locator(".linked-database-body").first().waitFor({ timeout: 20_000 });
+      await ctx.settle();
+    },
+  },
+  {
+    id: "link-database",
+    group: "Documents & editor",
+    title: "Link database, or create a new one",
+    covers: ["modules/screens/ui/editor.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await caretAfter(page, "Bravo");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/linked database");
+      await page.locator(".slash-menu").waitFor();
+      await page.keyboard.press("Enter");
+      await page.getByRole("dialog", { name: "Link database", exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
   ...(
     [
       ["footnote", "footnote", "Footnote", "Insert footnote", ""],
@@ -3324,8 +3817,8 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await blockMenu(page, "Alpha");
-      await page.getByRole("menuitem", { name: "Colour", exact: true }).hover();
-      await page.getByRole("menu", { name: "Colour" }).waitFor();
+      await page.getByRole("menuitem", { name: "Color", exact: true }).hover();
+      await page.getByRole("menu", { name: "Color" }).waitFor();
     },
   },
   {
@@ -3338,6 +3831,19 @@ const editorScenes: Scene[] = [
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
       await page.locator(".text-menu, [role=toolbar]").first().waitFor();
+    },
+  },
+  {
+    id: "text-menu-reactions",
+    group: "Documents & editor",
+    title: "Reactions in the text menu",
+    devices: ["desktop"],
+    covers: ["modules/documents/ui/text-menu.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await selectText(page, "We ship the new version in the autumn.");
+      await page.locator(".text-menu.selection").getByRole("button", { name: "React to the paragraph" }).click();
+      await page.getByRole("menuitemcheckbox", { name: "React with 🎉" }).waitFor();
     },
   },
   {
@@ -3442,8 +3948,8 @@ const editorScenes: Scene[] = [
       const listing = z.object({ tags: z.array(z.object({ id: z.string(), name: z.string() })) }).parse((await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()));
       const tag = listing.tags.find((x) => x.name === name)!;
       await ctx.open(`#tags/${tag.id}`);
-      await button(page, "Colour and icon").click();
-      await waitDialog(page, `Colour and icon of “${name}”`);
+      await button(page, "Color and icon").click();
+      await waitDialog(page, `Color and icon of “${name}”`);
     },
   },
   {
@@ -4123,6 +4629,20 @@ const editorScenes: Scene[] = [
       await button(page, "Property").first().click();
     },
   },
+  // The radio buttons stand beside their labels, not above them.
+  {
+    id: "property-new",
+    group: "Documents & editor",
+    title: "New property",
+    covers: ["modules/documents/ui/page-properties.tsx", "app/page-properties.css"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await button(page, "Property").first().click();
+      await menu(page).getByRole("menuitem", { name: "New property …", exact: true }).click();
+      await page.getByRole("dialog", { name: "New property", exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
   {
     id: "focus-mode",
     group: "Documents & editor",
@@ -4772,6 +5292,95 @@ const databaseScenes: Scene[] = [
       await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
       await page.getByRole("searchbox", { name: "Customer: search records" }).fill("Example");
       await page.getByRole("button", { name: "Create “Example” in Customers" }).waitFor();
+    },
+  },
+  // The picker's filter (#1694): two conditions, one open, and a linked
+  // record that does not match them.
+  {
+    id: "record-relation-filter",
+    group: "Databases",
+    title: "Relation picker – filter the records",
+    covers: [
+      "modules/databases/ui/cell-input.tsx",
+      "modules/databases/ui/relation-filter-bar.tsx",
+      "modules/databases/ui/use-relation-filter.ts",
+      "modules/databases/ui/database-filter-editor.tsx",
+      "modules/databases/relation-search.ts",
+      "modules/databases/relation-matching.ts",
+      "modules/database-model/relation-matching-schema.ts",
+    ],
+    steps: async (page, ctx) => {
+      const { orders, order } = await relationFilterExample(ctx);
+      await ctx.open(`#page=${orders}&row=${order}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      const picker = page.locator(".relation-picker");
+      const condition = async (property: string, value: string) => {
+        await picker.locator(".personal-filter-add").first().click();
+        await picker.getByLabel("Filter property").selectOption({ label: property });
+        await picker.getByLabel("Filter value", { exact: true }).selectOption({ label: value });
+      };
+      await condition("Status", "Active");
+      await condition("Country", "Germany");
+      await picker.getByText("· 2 matches").waitFor();
+      await picker.getByRole("group", { name: "Not matching the filter" }).waitFor();
+    },
+  },
+  // The filter the picker opens with (#1709), in the relation's settings.
+  {
+    id: "relation-default-filter-settings",
+    group: "Databases",
+    title: "Property settings (relation with a filter when choosing)",
+    devices: ["desktop"],
+    covers: [
+      "modules/databases/ui/relation-default-filter.tsx",
+      "modules/databases/ui/relation-filter-bar.tsx",
+      "modules/screens/ui/database-view.tsx",
+      "modules/database-model/relation-default-filter.ts",
+      "modules/database-model/relation-default-filter-server.ts",
+    ],
+    steps: async (page, ctx) => {
+      const { orders } = await relationFilterExample(ctx);
+      await ctx.open(`#page=${orders}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Customer" }).click();
+      await waitDialog(page, "Edit property");
+      const setting = page.getByRole("group", { name: "Filter when choosing" });
+      const condition = async (property: string, value: string) => {
+        await setting.locator(".relation-filter-chips > .personal-filter-add").first().click();
+        await setting.getByLabel("Filter property").selectOption({ label: property });
+        await setting.getByLabel("Filter value", { exact: true }).selectOption({ label: value });
+      };
+      await condition("Status", "Active");
+      await condition("Country", "Germany");
+      await setting.scrollIntoViewIfNeeded();
+    },
+  },
+  // The picker of such a relation, just opened (also on phones).
+  {
+    id: "record-relation-default-filter",
+    group: "Databases",
+    title: "Relation picker – opened with the property's filter",
+    covers: ["modules/databases/ui/cell-input.tsx", "modules/databases/ui/use-relation-filter.ts", "modules/database-model/relation-default-filter.ts"],
+    steps: async (page, ctx) => {
+      const { orders, order } = await relationFilterExample(ctx);
+      const { database: db } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
+      const pickerFilter = { kind: "group", join: "and", rules: [{ kind: "condition", field: "status", op: "eq", value: "Active" }] };
+      await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerFilter } : f)) });
+      await ctx.open(`#page=${orders}&row=${order}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page.locator(".relation-picker").getByText("· 3 matches").waitFor();
+    },
+  },
+  // The same picker without a filter: one small button.
+  {
+    id: "record-relation-filter-off",
+    group: "Databases",
+    title: "Relation picker – no filter yet",
+    covers: ["modules/databases/ui/cell-input.tsx", "modules/databases/ui/relation-filter-bar.tsx"],
+    steps: async (page, ctx) => {
+      const { orders, order } = await relationFilterExample(ctx);
+      await ctx.open(`#page=${orders}&row=${order}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page.locator(".relation-picker .personal-filter-add").waitFor();
     },
   },
   {
@@ -6020,9 +6629,9 @@ const databaseScenes: Scene[] = [
       for (let i = 0; i < reviews.length; i += 500) await ctx.command({ action: "study.reviews", reviews: reviews.slice(i, i + 500) });
       await ctx.open(`#page=${db}`);
       await button(page.locator(".study-deck"), "My settings").click();
-      await button(dialog(page, "My settings"), "Optimise parameters …").click();
-      const optimize = dialog(page, "Optimise parameters");
-      await button(optimize, "Optimise").click();
+      await button(dialog(page, "My settings"), "Optimize parameters …").click();
+      const optimize = dialog(page, "Optimize parameters");
+      await button(optimize, "Optimize").click();
       await optimize.locator(".study-optimize-result").waitFor({ timeout: 60_000 });
     },
   },
@@ -6426,8 +7035,8 @@ const whiteboardScenes: Scene[] = [
     covers: ["modules/whiteboards/ui/table-tools.tsx"],
     steps: async (page, ctx) => {
       await boardTable(page, ctx);
-      await button(page, "Colour of row or column").click();
-      await waitDialog(page, "Table colours");
+      await button(page, "Color of row or column").click();
+      await waitDialog(page, "Table colors");
     },
   },
   {
@@ -6500,7 +7109,7 @@ const whiteboardScenes: Scene[] = [
     covers: ["modules/whiteboards/ui/board-color-picker.tsx"],
     steps: async (page) => {
       await button(page, "Draw").click();
-      await page.locator(".wb-pen-menu").getByRole("button", { name: "Custom colour", exact: true }).click();
+      await page.locator(".wb-pen-menu").getByRole("button", { name: "Custom color", exact: true }).click();
       await page.locator(".wb-own-color-panel .color-picker").waitFor();
     },
   },
@@ -6685,14 +7294,99 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // Only a filter hides the hit: one click drops it; and a page of the name.
+    id: "search-nothing-found",
+    group: "Dialogs",
+    title: "Quick search: nothing found with a filter, create a page",
+    covers: ["modules/app-shell/ui/command-palette.tsx", "modules/app-shell/ui/command-palette.css"],
+    path: "#home",
+    steps: async (page) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      const search = dialog(page, "Quick search");
+      await search.getByRole("radio", { name: "Whiteboards" }).click();
+      await page.getByLabel("Search or command").fill("Project brief");
+      await search.getByText("without the filter").waitFor();
+      await search.getByText("Create page “Project brief”").waitFor();
+    },
+  },
+  {
+    // Phones: space, order, tag and "Save as collection" behind one icon.
+    id: "search-options",
+    group: "Dialogs",
+    title: "Quick search: search options (phone)",
+    covers: ["modules/app-shell/ui/command-palette.tsx", "modules/app-shell/ui/command-palette.css"],
+    devices: ["phone"],
+    path: "#home",
+    steps: async (page) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill("Pro");
+      await page.getByRole("button", { name: "Search options" }).click();
+      await waitDialog(page, "Search options");
+    },
+  },
+  {
     id: "command-palette",
     group: "Dialogs",
     title: "Command palette (>)",
-    covers: ["modules/app-shell/ui/command-palette.tsx"],
+    covers: ["modules/app-shell/ui/command-palette.tsx", "modules/app-shell/ui/command-palette.css"],
     path: "#home",
     steps: async (page) => {
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByLabel("Search or command").fill(">");
+    },
+  },
+  {
+    // A feature the person has hidden is found by name and switched on
+    // right there (a new account starts with the everyday ones).
+    id: "command-palette-hidden-feature",
+    group: "Dialogs",
+    title: "Quick search: switch on a hidden feature",
+    covers: ["modules/app-shell/ui/command-palette.tsx", "modules/app-shell/ui/palette-features.ts"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), calmStart);
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill("flashcards");
+      await dialog(page, "Quick search").getByText("Switch on “Flashcards”").waitFor();
+    },
+  },
+  {
+    // A new account's kinds, with the way to the others.
+    id: "new-page-calm",
+    group: "Dialogs",
+    title: "New page: a new account, with “More features …”",
+    covers: ["modules/documents/ui/new-page-dialog.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), calmStart);
+      await page.evaluate(() => {
+        location.hash = "new";
+      });
+      await waitDialog(page, "New page");
+      await dialog(page, "New page").getByRole("link", { name: "More features …" }).waitFor();
+    },
+  },
+  {
+    // The checklist after the introduction: each line starts what it names,
+    // only the box ticks it off.
+    id: "getting-started",
+    group: "Pages",
+    title: "Sidebar – getting started, open",
+    covers: ["modules/onboarding/ui/getting-started.tsx", "modules/app-shell/ui/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), checklist());
+      if (ctx.phone) await openDrawer(page);
+      await page.locator(".getting-started").getByRole("button", { name: "Write a first page" }).waitFor();
+    },
+  },
+  {
+    // Folded to one line after the first step.
+    id: "getting-started-folded",
+    group: "Pages",
+    title: "Sidebar – getting started, folded after the first step",
+    covers: ["modules/onboarding/ui/getting-started.tsx", "modules/app-shell/ui/active-page-scroll.ts"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), checklist("page"));
+      if (ctx.phone) await openDrawer(page);
+      await page.locator(".getting-started-toggle[aria-expanded=false]").waitFor();
     },
   },
   {
@@ -6905,6 +7599,30 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Share page");
     },
   },
+  // An address without an account, on an instance without e-mail: the
+  // invitation's link to pass on. A stand-in answers, so no invitation of the
+  // seeded workspace stays behind.
+  {
+    id: "share-invite-link",
+    group: "Dialogs",
+    title: "Share page: invited without e-mail, copy the link",
+    covers: ["modules/workspaces/ui/page-people.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Travel plan" });
+      const shares = { manage: true, people: [], pending: [{ email: "lena@example.com", role: "viewer", inviteToken: "example" }] };
+      await page.route("**/api/command", async (route) => {
+        const body = route.request().postDataJSON() as { action?: string } | null;
+        if (body?.action !== "page.share") return route.fallback();
+        await route.fulfill({ json: { ...shares, status: "invited", mailed: false } });
+      });
+      await ctx.open(`#page=${id}`);
+      await openShare(page, ctx);
+      const share = dialog(page, "Share page");
+      await share.getByLabel("The person's e-mail address").fill("lena@example.com");
+      await button(share, "Add").click();
+      await share.getByRole("button", { name: "Copy the invitation link for lena@example.com" }).waitFor();
+    },
+  },
   // The Web tab of a page published with its sub-pages: the side bar
   // switch among the options (modules/publishing/public-site.ts).
   {
@@ -7073,22 +7791,74 @@ const dialogScenes: Scene[] = [
     },
   },
   {
-    // What sets K-Note apart (#1374): five points instead of a tour.
-    id: "onboarding-points",
+    // Coming from another tool: where its export is, the import and, folded,
+    // what things are called here.
+    id: "onboarding-source",
     group: "Dialogs",
-    title: "Introduction: what makes K-Note different",
+    title: "Introduction: where you come from",
     path: "#settings/appearance/introduction",
     covers: ["modules/onboarding/ui/onboarding.tsx"],
     steps: async (page) => {
       await button(page, "Start introduction").click();
       const intro = dialog(page, "Welcome to K-Note");
       await intro.waitFor();
-      const heading = intro.getByRole("heading", { name: "What makes K-Note different" });
-      for (let i = 0; i < 8 && !(await heading.isVisible()); i++) {
-        const create = intro.getByRole("button", { name: /^Create \d+ and continue$/ });
-        await ((await create.isVisible()) ? create : button(intro, "Continue")).click();
-      }
-      await heading.waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("radio", { name: "Notion" }).check();
+      await intro.getByText(/^What you know from Notion/).waitFor();
+    },
+  },
+  {
+    // The one question about the purpose: what each answer switches on.
+    id: "onboarding-purpose",
+    group: "Dialogs",
+    title: "Introduction: what you use K-Note for",
+    path: "#settings/appearance/introduction",
+    covers: ["modules/onboarding/ui/onboarding.tsx"],
+    steps: async (page) => {
+      await button(page, "Start introduction").click();
+      const intro = dialog(page, "Welcome to K-Note");
+      await intro.waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("heading", { name: "Where are you coming from?" }).waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("radio", { name: "Projects & tickets" }).check();
+    },
+  },
+  {
+    // A new administrator's step: who may create an account, and what is
+    // still red. The seeded account has been through the introduction, so the
+    // page's own data says it has not.
+    id: "onboarding-setup",
+    group: "Dialogs",
+    title: "Introduction: set up the instance (first administrator)",
+    covers: ["modules/onboarding/ui/onboarding-admin.tsx", "modules/onboarding/ui/onboarding.tsx"],
+    steps: async (page, ctx) => {
+      await page.route((url) => url.pathname === "/", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace(/(\\?"onboarding\\?":)false/g, "$1true") });
+      });
+      await ctx.open("/");
+      const intro = dialog(page, "Welcome to K-Note");
+      await intro.waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("radiogroup", { name: "Who may create an account?" }).waitFor();
+    },
+  },
+  {
+    // "Set up the instance" from the quick search: the whole list on one
+    // screen, with the way to the feature assistant.
+    id: "onboarding-setup-all",
+    group: "Dialogs",
+    title: "Set up the instance (from the quick search)",
+    path: "#home",
+    covers: ["modules/onboarding/ui/onboarding-admin.tsx"],
+    steps: async (page) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill(">Set up the instance");
+      await page.getByLabel("Search or command").press("Enter");
+      const setup = dialog(page, "Set up the instance");
+      await setup.waitFor();
+      await button(setup, "Open assistant").waitFor();
     },
   },
   {
@@ -7133,6 +7903,24 @@ const dialogScenes: Scene[] = [
       await button(page, "Manage space Teamspace").click();
       await page.getByRole("menuitem", { name: "Edit space …" }).click();
       await waitDialog(page, "Manage space");
+    },
+  },
+  // Git export of a space (#35) with its switch for sub-spaces (#1708).
+  {
+    id: "space-git-export",
+    group: "Dialogs",
+    title: "Space settings: Git export",
+    covers: ["modules/import-export/ui/space-git-export.tsx"],
+    steps: async (page, ctx) => {
+      const name = `Runbooks ${ctx.variant.id}`;
+      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await openSpaceMenu(page, name);
+      await page.getByRole("menuitem", { name: "Edit space …" }).click();
+      await waitDialog(page, "Manage space");
+      await page.getByText("Git export", { exact: true }).click();
+      await page.getByRole("checkbox", { name: /Include sub-spaces/ }).scrollIntoViewIfNeeded();
     },
   },
   {
@@ -7200,6 +7988,11 @@ const dialogScenes: Scene[] = [
     path: "#home",
     covers: ["modules/import-export/ui/space-export.tsx"],
     steps: async (page, ctx) => {
+      // With a sub-space: the dialog says that it comes along (#1708).
+      const name = `Handbook export ${ctx.variant.id}`;
+      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name })).id as string;
+      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name: "Safety", parentId: spaceId });
+      await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
       await spaceAction(page, "Export as Markdown …");
       await page.getByRole("dialog").last().waitFor();
@@ -7223,9 +8016,11 @@ const dialogScenes: Scene[] = [
     covers: ["modules/database-model/ui/collection-editor.tsx"],
     // The quick conditions: a name, a "Type is Document" chip, the picker
     // of "Last changed" open below the chips; "Advanced" folded.
-    steps: async (page, ctx) => {
-      if (ctx.phone) await openDrawer(page);
-      await button(page, "New collection").click();
+    steps: async (page) => {
+      // The sidebar has the section once there is a collection.
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill(">New collection");
+      await page.getByLabel("Search or command").press("Enter");
       const editor = page.getByRole("dialog").last();
       await editor.waitFor();
       await editor.getByLabel("Name", { exact: true }).fill("Projects");
@@ -7415,6 +8210,19 @@ const dialogScenes: Scene[] = [
       await button(page, "Manage space Teamspace").click();
       await page.getByRole("menuitem", { name: "Show all pages" }).click();
       await page.getByRole("complementary", { name: "Document list" }).waitFor();
+    },
+  },
+  // The "?" (#846) with the instance's pages at its end (#1704).
+  {
+    id: "help-menu",
+    group: "Dialogs",
+    title: "Help menu",
+    path: "#home",
+    devices: ["desktop"],
+    covers: ["modules/app-shell/ui/help-menu.tsx"],
+    steps: async (page) => {
+      await page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name: "Help & feedback", exact: true }).click();
+      await page.getByRole("menu", { name: "Help" }).waitFor();
     },
   },
   // The page tree's filter, opened from a space's "…" menu; the phone's
@@ -7702,6 +8510,7 @@ const SECTION_COVERS = new Map([
   ["settings-account", ["modules/settings/ui/user/account.tsx", "modules/auth/ui/emergency-access.tsx"]],
   ["settings-devices", ["modules/offline/ui/offline-settings.tsx", "modules/settings/ui/user/devices.tsx", "modules/settings/ui/user/displays.tsx"]],
   ["settings-connections", ["modules/settings/ui/user/connections.tsx"]],
+  ["settings-drive", ["modules/settings/ui/user/drive.tsx", "modules/settings/ui/network-drive.css"]],
 ]);
 
 // A page's call of its own, joined.
@@ -7773,10 +8582,64 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => {
       await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
     },
   };
+  // Only there while the administration has it on (#1663).
+  if (s.id === "drive") scene.instanceSettings = { webdav: true };
   const covers = SECTION_COVERS.get(scene.id);
   if (covers) scene.covers = covers;
   return scene;
 });
+
+// Folders as a network drive (#1663): app passwords with days that never
+// change; nothing is stored.
+const drivePasswords = {
+  on: true,
+  address: "https://flowplan.example.org/api/webdav/",
+  username: "anna@example.org",
+  spaces: [
+    { id: "00000000-0000-4000-8000-0000000000b1", name: "Projects", workspace: "Example GmbH" },
+    { id: "00000000-0000-4000-8000-0000000000b2", name: "Accounting", workspace: "Example GmbH" },
+    { id: "00000000-0000-4000-8000-0000000000b3", name: "Family", workspace: "Home" },
+  ],
+  passwords: [
+    { id: "p1", name: "MacBook", scope: "write", spaces: null, createdAt: Date.UTC(2026, 9, 1), expiresAt: null, lastUsedAt: Date.UTC(2026, 10, 20, 9) },
+    { id: "p2", name: "Scanner in the hall with a rather long name", scope: "write", spaces: ["Accounting"], createdAt: Date.UTC(2026, 9, 3), expiresAt: Date.UTC(2099, 9, 3, 12), lastUsedAt: null },
+    { id: "p3", name: "Backup", scope: "read", spaces: ["Projects", "Family"], createdAt: Date.UTC(2025, 9, 3), expiresAt: Date.UTC(2026, 0, 3, 12), lastUsedAt: Date.UTC(2026, 0, 2, 12) },
+  ],
+};
+const driveScenes: Scene[] = [
+  {
+    id: "settings-drive-passwords",
+    group: "Settings",
+    title: "Network drive: a new app password, for chosen spaces",
+    instanceSettings: { webdav: true },
+    fullPage: true,
+    covers: ["modules/settings/ui/user/drive.tsx", "modules/settings/ui/network-drive.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/webdav-passwords", (route) => route.fulfill({ json: drivePasswords }));
+      await page.route("**/api/command", async (route) =>
+        route.request().postDataJSON()?.action === "webdav.create" ? await route.fulfill({ json: { id: "p4", password: "only-an-example-0123456789abcdef", username: drivePasswords.username, address: drivePasswords.address } }) : await route.continue(),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "drive" }));
+      const group = page.locator("#drive-passwords");
+      await group.getByRole("textbox", { name: "Name", exact: true }).fill("MacBook");
+      await button(group, "Create app password").click();
+      await group.getByText("visible only now").waitFor();
+      await group.getByRole("combobox", { name: "App password spaces" }).selectOption("some");
+      await group.getByRole("checkbox", { name: /^Accounting/ }).check();
+    },
+  },
+  {
+    id: "admin-webdav",
+    group: "Admin",
+    title: "Extensions & domains: folders as a network drive",
+    covers: ["modules/settings/ui/admin/extensions.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(settingsHash({ area: "admin", section: "extensions", anchor: "webdav" }));
+      await page.locator("#webdav").getByRole("switch").waitFor();
+      await page.locator("#webdav").scrollIntoViewIfNeeded();
+    },
+  },
+];
 
 // Settings → Account & security with an app that unlocks with Face ID
 // (modules/auth/ui/app-unlocks.tsx).
@@ -8608,7 +9471,7 @@ const publicScenes: Scene[] = [
     covers: ["modules/study/ui/public-practice.tsx"],
     steps: async (page, ctx) => {
       await ctx.open(`/share/${await publishedDeck(ctx)}`);
-      await button(page, "Practise").click();
+      await button(page, "Practice").click();
       await page.locator(".public-study-note").waitFor();
       await button(page, /^Show answer/).click();
       await page.locator(".study-ratings").waitFor();
@@ -10225,10 +11088,127 @@ const themeScenes: Scene[] = [
   },
 ];
 
+// An encrypted space with a folder (#1662), made once with keys of the
+// seeded account. Last of all (instanceSettings), so that no other
+// screenshot shows the space or an account with keys.
+const SECRET_PASSPHRASE = "gallery secret passphrase";
+let secretFolder: Promise<{ id: string; contracts: string }> | null = null;
+function secretFolderFixture(ctx: SceneContext) {
+  return (secretFolder ??= (async () => {
+    const e2ee = await import("../../modules/auth/e2ee");
+    const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
+    const { samplePdf } = await import("../../tests/helpers/pdf");
+    const { user } = (await (await ctx.api.get("/api/bootstrap")).json()) as { user: { id: string } };
+    const made = await e2ee.createIdentity(SECRET_PASSPHRASE);
+    await ctx.command({ action: "e2ee.identity.setup", ...made.identity });
+    const spaceId = crypto.randomUUID();
+    const key = await e2ee.newSpaceKey(1);
+    await ctx.command({
+      action: "space.create",
+      workspaceId: ctx.ids.workspaceId,
+      id: spaceId,
+      name: "Vault",
+      private: true,
+      encrypted: { key: await e2ee.sealKey(key.raw, made.identity.publicKey, e2ee.spaceKeyContext(spaceId, 1, user.id)), encryptTitles: false },
+    });
+    const folder = async (title: string, parentId: string | null) => (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, parentId, kind: "folder", title })).id as string;
+    const id = await folder("Family documents", null);
+    const contracts = await folder("Contracts", id);
+    const files: [string, string, Uint8Array][] = [
+      ["Passport Anna.png", "image/png", diagramPng(480, 360, DIAGRAM_REGIONS)],
+      ["Tax return 2025.pdf", "application/pdf", samplePdf(["Tax return"])],
+      ["Account numbers.txt", "text/plain", Buffer.from("Savings: DE00 0000 0000\n")],
+      ["Living will and power of attorney, signed copy of March.pdf", "application/pdf", samplePdf(["Living will"])],
+    ];
+    for (const [name, mimeType, bytes] of files) {
+      const fileId = crypto.randomUUID();
+      const response = await ctx.api.post("/api/upload", {
+        headers: { origin: ctx.origin },
+        multipart: {
+          pageId: id,
+          purpose: "e2ee",
+          fileId,
+          cipher: await e2ee.encryptFileMeta(key, spaceId, fileId, { name, mime: mimeType, size: bytes.length }),
+          file: { name: "encrypted.bin", mimeType: "application/octet-stream", buffer: Buffer.from(await e2ee.encryptFolderFile(key, spaceId, fileId, new Uint8Array(bytes))) },
+        },
+      });
+      if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+      // The app draws the small picture when it uploads.
+      if (mimeType.startsWith("image/")) await ctx.command({ action: "e2ee.file.meta", pageId: id, fileId, version: 1, thumb: await e2ee.encryptThumb(key, spaceId, fileId, new Uint8Array(bytes)) });
+    }
+    return { id, contracts };
+  })());
+}
+async function openSecretFolder(page: Page, ctx: SceneContext, view: "list" | "tiles") {
+  const { id } = await secretFolderFixture(ctx);
+  await folderLook(page, view);
+  await ctx.open(`#page=${id}`);
+  await page.locator(".e2ee-gate").getByRole("button", { name: "Unlock" }).click();
+  const dialog = page.getByRole("dialog", { name: "Unlock encrypted spaces" });
+  await dialog.getByLabel("Passphrase").fill(SECRET_PASSPHRASE);
+  await dialog.getByRole("button", { name: "Unlock", exact: true }).click();
+  await page.getByText("Passport Anna.png").waitFor({ timeout: 20_000 });
+  await folderDates(page);
+}
+const secretCovers = ["modules/folders/ui/encrypted-folder.tsx", "modules/folders/ui/encrypted-files.ts", "modules/folders/ui/folder.css"];
+const secretScenes: Scene[] = [
+  {
+    id: "encrypted-folder",
+    group: "Pages",
+    title: "Folder in an encrypted space",
+    covers: [...secretCovers, "modules/auth/ui/e2ee.tsx"],
+    instanceSettings: {},
+    steps: (page, ctx) => openSecretFolder(page, ctx, "list"),
+  },
+  {
+    id: "encrypted-folder-tiles",
+    group: "Pages",
+    title: "Folder in an encrypted space as tiles",
+    covers: secretCovers,
+    instanceSettings: {},
+    steps: (page, ctx) => openSecretFolder(page, ctx, "tiles"),
+  },
+  {
+    id: "encrypted-folder-versions",
+    group: "Dialogs",
+    title: "Versions of a file in an encrypted folder",
+    covers: ["modules/folders/ui/encrypted-folder-dialogs.tsx", "modules/file-versions/ui/file-versions.css"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      await openSecretFolder(page, ctx, "list");
+      await button(page, "Actions for Tax return 2025.pdf").click();
+      await page.getByRole("menuitem", { name: "Versions …" }).click();
+      await waitDialog(page, "Versions");
+      await page.locator(".file-version").first().waitFor();
+    },
+  },
+  {
+    // Out of the encrypted space: what that means is said first.
+    id: "encrypted-folder-move",
+    group: "Dialogs",
+    title: "Copy a file out of an encrypted folder",
+    covers: ["modules/folders/ui/folder-target-dialog.tsx"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      const target = `Shared papers (${ctx.variant.id})`;
+      await ctx.fixture({ kind: "folder", title: target });
+      await openSecretFolder(page, ctx, "list");
+      await button(page, "Actions for Living will and power of attorney, signed copy of March.pdf").click();
+      await page.getByRole("menuitem", { name: "Copy to folder …" }).click();
+      await waitDialog(page, "Copy to a folder");
+      await page.getByLabel("Search folder").fill(target);
+      await page.getByRole("option").filter({ hasText: target }).first().click();
+      await page.getByText("stored readable").waitFor();
+    },
+  },
+];
+
 export const SCENES: Scene[] = [
   ...pages,
   ...folderScenes,
   ...folderTreeScenes,
+  ...collectScenes,
+  ...officeScenes,
   ...fileVersionScenes,
   ...editorScenes,
   ...databaseScenes,
@@ -10248,6 +11228,7 @@ export const SCENES: Scene[] = [
       await page.getByRole("heading", { name: ctx.phone ? "Settings" : "Appearance & language", level: 1 }).first().waitFor();
     },
   },
+  ...driveScenes,
   ...appUnlockScenes,
   ...authScenes,
   ...appointmentScenes,
@@ -10260,4 +11241,5 @@ export const SCENES: Scene[] = [
   ...displayScenes,
   ...presentScenes,
   ...themeScenes,
+  ...secretScenes,
 ];

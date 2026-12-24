@@ -211,14 +211,18 @@ test("htmlJson's time grows in proportion to the number of blocks", () => {
   htmlJson(largeHtml);
   let small = Infinity,
     large = Infinity;
-  for (let i = 0; i < 3; i++) {
+  // The bound lies between the two: a busy runner has shown 1.47 on linear
+  // code (its large heap shares the memory with five other test files), the
+  // square starts at 1.75. Above it, more rounds look for a quiet moment;
+  // they do not help code that really is slower.
+  const linear = () => large < small * 1.5;
+  for (let i = 0; i < 3 || (i < 6 && !linear()); i++) {
     small = Math.min(small, cpuTime(() => Array.from({ length: 8 }, () => htmlJson(smallHtml))));
     large = Math.min(large, cpuTime(() => htmlJson(largeHtml)));
   }
   // The same time, give or take (1.1–1.2 here, also next to other test
-  // files); the bound is the 11 times of before over eight. The square showed
-  // as 1.75–2 times (14–16 times the time for eight times the blocks, 64,000
-  // blocks over 5 s instead of 2); happy-dom's own sibling lookup and removal
-  // back in place give 2 to 2.4.
-  assert.ok(large < small * 1.375, `8 × 8,000 blocks ${small.toFixed(0)} ms, 64,000 blocks ${large.toFixed(0)} ms of CPU time`);
+  // files). The square showed as 1.75–2 times (14–16 times the time for
+  // eight times the blocks, 64,000 blocks over 5 s instead of 2); happy-dom's
+  // own sibling lookup and removal back in place give 2 to 2.4.
+  assert.ok(linear(), `8 × 8,000 blocks ${small.toFixed(0)} ms, 64,000 blocks ${large.toFixed(0)} ms of CPU time`);
 });

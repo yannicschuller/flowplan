@@ -489,7 +489,7 @@ export function SplitPane({
         onError={reportPaneError}
       />
     );
-  else if (data.page.kind === "folder" && data.folder)
+  else if (data.page.kind === "folder" && data.folder && !data.encrypted)
     body = (
       <FolderView
         key={data.page.id}
@@ -504,7 +504,7 @@ export function SplitPane({
     );
   else if (data.page.kind === "notebook" && data.notebook)
     body = <NotebookView key={data.page.id} pageId={data.page.id} userId={userId} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={reportPaneError} />;
-  // An end-to-end encrypted document is decrypted only in the main view
+  // An end-to-end encrypted document or folder is decrypted only in the main view
   // (modules/screens/ui/encrypted-page.tsx): here the fallback below (#885).
   else if (data.page.kind === "document" && !data.locked && !data.journal && !data.encrypted)
     body = (

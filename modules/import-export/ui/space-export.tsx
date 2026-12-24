@@ -1,7 +1,7 @@
 "use client";
 // A whole space as one file: a Markdown ZIP (#33) with every top-level page
 // in a folder of its own, a print view for a PDF, or an e-book – with what
-// the person may read. From the space's row in the sidebar and from
+// the person may read, sub-spaces included (#1708). From the space's row in the sidebar and from
 // Settings → Data.
 import { useState } from "react";
 import { actionMessage, checkResponse, reportActionError } from "./action-error";
@@ -13,7 +13,7 @@ import { downloadBlob, Modal } from "@/modules/ui/ui/ui";
 import { downloadExport, downloadPdf, epubUrl, pdfUrl, printExport } from "./export-download";
 import { requestPrint } from "./print-dialog";
 
-type SpaceChoice = { id: string; name: string };
+type SpaceChoice = { id: string; name: string; parent_id?: string | null };
 
 export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceChoice[]; initial?: string; onClose: () => void }) {
   const t = useT();
@@ -118,6 +118,16 @@ export function SpaceExportDialog({ spaces, initial, onClose }: { spaces: SpaceC
                   "An e-book with every page of the space as a chapter, pictures and a table of contents. It holds what you may read – at most 200 pages.",
                 )}
         </p>
+        {spaces.some((s) => s.parent_id === spaceId) && (
+          <p className="muted">
+            {format === "zip"
+              ? t(
+                  "Alle Unterbereiche, die du lesen darfst, sind dabei – als Ordner im Ordner ihres übergeordneten Bereichs.",
+                  "All sub-spaces you may read are included – as folders inside the folder of the space they sit in.",
+                )
+              : t("Alle Unterbereiche, die du lesen darfst, sind als eigene Teile dabei.", "All sub-spaces you may read are included as parts of their own.")}
+          </p>
+        )}
         {space && format === "zip" && (
           <p className="muted small">
             {t("Für Skripte mit einem Lese-Token:", "For scripts with a read token:")} <code>{`{"spaceId":"${space.id}","format":"zip"}`}</code>

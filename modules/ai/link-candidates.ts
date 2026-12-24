@@ -18,7 +18,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import type { Identity } from "@/modules/shared/types";
 import { aiFilter } from "./access";
 import { textCandidates } from "./ask";
-import { fold, questionTerms } from "./chunks";
+import { fold, questionTerms } from "@/modules/shared/chunks";
 import { linkHandle, type LinkTarget, type PromptLink } from "./links";
 import { compactTitle, normalizeTitle, TITLE_LINK_LIMITS, type ResolvedTitle } from "./title-links";
 import { resolveAi } from "./resolve";

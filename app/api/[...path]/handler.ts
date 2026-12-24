@@ -13,6 +13,7 @@ import { CSV_FORMULA } from "@/modules/shared/cell-text";
 import { jsonTextWithTag, jsonWithTag } from "@/modules/platform/etag";
 import { openDatabase, rowsKind, type RowsKind } from "@/modules/databases/page-open";
 import { windowCsv, windowRows } from "@/modules/api/row-window";
+import { matchingRecords } from "@/modules/databases/relation-matching";
 import { bootstrapResponse } from "@/modules/workspaces/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/modules/platform/kept-answers";
 import { linkTargets } from "@/modules/document-model/link-targets";
@@ -62,6 +63,7 @@ import { pendingRestore } from "@/modules/admin/instance-backup";
 import { linkedDatabaseData } from "@/modules/databases/linked-databases";
 import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publishEditorPresence } from "@/modules/documents/editor-presence";
 import { marketplaceOrigin, requireMarketplace } from "@/modules/marketplace/marketplace-config";
+import { officeServerFromEnv } from "@/modules/instance/office-server-address";
 import { MAX_PACKAGE_BYTES } from "@/modules/shared/marketplace-handover";
 import { MARKETPLACE_KINDS } from "@/modules/shared/marketplace-format";
 import { buildPackage, importPackage, packageDraft, packagePreviewFor, readPackage } from "@/modules/marketplace/marketplace-package";
@@ -380,6 +382,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
   try {
     if (path.length === 1 && path[0] === "tokens")
       return Response.json(await listApiTokens(user));
+    // App passwords for folders over WebDAV (#1663, modules/webdav/webdav-passwords.ts).
+    if (path.length === 1 && path[0] === "webdav-passwords") {
+      if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
+      return Response.json(await (await import("@/modules/webdav/webdav-passwords")).webdavSettings(user), { headers: { "Cache-Control": "no-store" } });
+    }
     // Installation details for bug reports (#630, modules/admin/diagnostics.ts): the
     // backend part, the instance details only for administrators.
     if (path.length === 1 && path[0] === "diagnostics")
@@ -888,6 +895,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
     if (path.length === 3 && path[0] === "pages" && path[2] === "folder") {
       const { listFolder } = await import("@/modules/folders/folders");
       return Response.json(await listFolder(user, z.uuid().parse(path[1]), Object.fromEntries([...url.searchParams].filter(([, value]) => value))), { headers: { "Cache-Control": "no-store" } });
+    }
+    // The links to collect files in a folder (#1661, modules/collect/collect-links.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "collect-links") {
+      const { listCollectLinks } = await import("@/modules/collect/collect-links");
+      return Response.json(await listCollectLinks(user, path[1]), { headers: { "Cache-Control": "no-store" } });
     }
     // A folder with its subfolders, or a selection of it, as one ZIP
     // (#1660, modules/folders/folder-zip.ts).
@@ -1855,6 +1867,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         return Response.json(await encryptedArchive(user, z.uuid().parse(path[2])), {
           headers: { "Content-Disposition": 'attachment; filename="flowplan-encrypted-archive.json"', "Cache-Control": "private, no-store" },
         });
+      // A folder's files and their small pictures (#1662).
+      if (path.length === 4 && path[1] === "pages" && (path[3] === "folder" || path[3] === "thumbs")) {
+        const { encryptedThumbs, listEncryptedFolder } = await import("@/modules/folders/e2ee-folders");
+        const pageId = z.uuid().parse(path[2]);
+        return Response.json(path[3] === "folder" ? await listEncryptedFolder(user, pageId) : await encryptedThumbs(user, pageId, url.searchParams.get("ids") || ""), { headers: { "Cache-Control": "private, no-store" } });
+      }
       if (path.length === 4 && path[1] === "pages" && path[3] === "log") {
         const after = z.coerce.number().int().min(0).parse(url.searchParams.get("after") || "0");
         return Response.json(await documentLog(user, z.uuid().parse(path[2]), after));
@@ -2003,7 +2021,7 @@ export const POST = withRequestLocale(
   withIdempotency(handlePOST, {
     skip: (req) => {
       const path = new URL(req.url).pathname.replace(/^\/api\//, "");
-      return readsWithBody.has(path) || /^whiteboards\/[^/]+\/cursor$/.test(path);
+      return readsWithBody.has(path) || /^whiteboards\/[^/]+\/cursor$/.test(path) || /^pages\/[^/]+\/matching$/.test(path);
     },
     atomic: (req) => new URL(req.url).pathname === "/api/command",
     check: checkOrigin,
@@ -2068,6 +2086,10 @@ async function handlePOST(
     // the body) and what its widgets do (modules/home/home-widgets.ts).
     if (path.length === 2 && path[0] === "home" && path[1] === "data")
       return Response.json(await homeData(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
+    // The filter of the relation picker (#1694, modules/databases/relation-matching.ts):
+    // reads, with the conditions in the body.
+    if (path.length === 3 && path[0] === "pages" && path[2] === "matching")
+      return Response.json(await matchingRecords(user, z.uuid().parse(path[1]), await readJsonLimited(req, 1_000_000, "Anfrage zu groß.")), { headers: { "Cache-Control": "no-store" } });
     // The open app reports that it is open and how long it has been idle.
     if (path.length === 1 && path[0] === "activity") {
       const [body] = await Promise.allSettled([req.json()]);
@@ -2998,6 +3020,11 @@ function adminParts(user: Identity) {
       feedback: async () => await feedbackStatus(),
       // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
       marketplaceOrigin: async () => marketplaceOrigin(),
+      // OFFICE_SERVER_URL (#1664): the setting cannot change it then ("" – "off").
+      officeServerFixed: async () => {
+        const fixed = officeServerFromEnv();
+        return fixed === undefined ? null : (fixed?.url ?? "");
+      },
       // The image library (#831, #1128): provider and where its keys come from, never a key.
       imageLibrary: async () => await imageLibraryAdminView(),
       // How long sessions last, and what the environment would give (#133).

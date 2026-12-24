@@ -21,6 +21,12 @@ async function prepareNode() {
     const [{ installMailRelay }, http] = await Promise.all([import("./modules/mail/mail-relay-install"), import("node:http")]);
     installMailRelay(http.Server);
   }
+  // WebDAV (#1663): PROPFIND, LOCK … below /api/webdav reach their route
+  // handler as POST (modules/webdav/webdav-install.ts).
+  {
+    const [{ installWebdavMethods }, http] = await Promise.all([import("./modules/webdav/webdav-install"), import("node:http")]);
+    installWebdavMethods(http.Server);
+  }
   // Sign-in through a reverse proxy (AUTH_PROXY_USER_HEADER): the address
   // of each request's connection is
   // stamped into the request (modules/auth/proxy-auth-config.ts). As early as

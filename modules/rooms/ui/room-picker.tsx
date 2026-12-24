@@ -58,7 +58,7 @@ export function RoomPicker({
     <label className="room-show">
       <span>
         {label}
-        <small>{mayShow ? hint : t("Einschalten kann das nur, wer den Termin organisiert.", "Only the event's organizer can switch this on.")}</small>
+        <small>{mayShow ? hint : t("Einschalten kann das nur, wer den Termin organisiert.", "Only the event's organiser can switch this on.")}</small>
       </span>
       <input className="sd-switch" type="checkbox" checked={checked} disabled={disabled || (!mayShow && !checked)} onChange={(e) => onChange(e.target.checked)} />
     </label>
@@ -106,7 +106,7 @@ export function RoomPicker({
       {value && (
         <>
           {shown({
-            label: t("Titel und Organisator am Raum-Display zeigen", "Show title and organizer on the room display"),
+            label: t("Titel und Organisator am Raum-Display zeigen", "Show title and organiser on the room display"),
             hint: t("Sonst steht dort nur „Belegt“.", "Otherwise it only says “Busy”."),
             checked: value.show,
             onChange: (show) => onChange({ ...value, show }),

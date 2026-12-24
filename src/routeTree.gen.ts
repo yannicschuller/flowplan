@@ -23,9 +23,11 @@ import { Route as UiKitRouteImport } from './routes/ui-kit'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as ApiDocsRouteImport } from './routes/api.docs'
+import { Route as CollectTokenRouteImport } from './routes/collect.$token'
 import { Route as FormsTokenRouteImport } from './routes/forms.$token'
 import { Route as MailOauthRouteImport } from './routes/mail.oauth'
 import { Route as MeetTokenRouteImport } from './routes/meet.$token'
+import { Route as OfficeIdRouteImport } from './routes/office.$id'
 import { Route as RemoteIdRouteImport } from './routes/remote.$id'
 import { Route as ShareScreenIndexRouteImport } from './routes/share-screen.index'
 import { Route as ShareScreenCodeRouteImport } from './routes/share-screen.$code'
@@ -127,6 +129,11 @@ const ApiDocsRoute = ApiDocsRouteImport.update({
   path: '/api/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CollectTokenRoute = CollectTokenRouteImport.update({
+  id: '/collect/$token',
+  path: '/collect/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FormsTokenRoute = FormsTokenRouteImport.update({
   id: '/forms/$token',
   path: '/forms/$token',
@@ -140,6 +147,11 @@ const MailOauthRoute = MailOauthRouteImport.update({
 const MeetTokenRoute = MeetTokenRouteImport.update({
   id: '/meet/$token',
   path: '/meet/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OfficeIdRoute = OfficeIdRouteImport.update({
+  id: '/office/$id',
+  path: '/office/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RemoteIdRoute = RemoteIdRouteImport.update({
@@ -260,9 +272,11 @@ export interface FileRoutesByFullPath {
   '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
+  '/collect/$token': typeof CollectTokenRoute
   '/forms/$token': typeof FormsTokenRoute
   '/mail/oauth': typeof MailOauthRoute
   '/meet/$token': typeof MeetTokenRoute
+  '/office/$id': typeof OfficeIdRoute
   '/remote/$id': typeof RemoteIdRoute
   '/share-screen/$code': typeof ShareScreenCodeRoute
   '/templates/$id': typeof TemplatesIdRoute
@@ -301,9 +315,11 @@ export interface FileRoutesByTo {
   '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
+  '/collect/$token': typeof CollectTokenRoute
   '/forms/$token': typeof FormsTokenRoute
   '/mail/oauth': typeof MailOauthRoute
   '/meet/$token': typeof MeetTokenRoute
+  '/office/$id': typeof OfficeIdRoute
   '/remote/$id': typeof RemoteIdRoute
   '/share-screen/$code': typeof ShareScreenCodeRoute
   '/templates/$id': typeof TemplatesIdRoute
@@ -343,9 +359,11 @@ export interface FileRoutesById {
   '/unsubscribe': typeof UnsubscribeRoute
   '/welcome': typeof WelcomeRoute
   '/api/docs': typeof ApiDocsRoute
+  '/collect/$token': typeof CollectTokenRoute
   '/forms/$token': typeof FormsTokenRoute
   '/mail/oauth': typeof MailOauthRoute
   '/meet/$token': typeof MeetTokenRoute
+  '/office/$id': typeof OfficeIdRoute
   '/remote/$id': typeof RemoteIdRoute
   '/share-screen/$code': typeof ShareScreenCodeRoute
   '/templates/$id': typeof TemplatesIdRoute
@@ -386,9 +404,11 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/welcome'
     | '/api/docs'
+    | '/collect/$token'
     | '/forms/$token'
     | '/mail/oauth'
     | '/meet/$token'
+    | '/office/$id'
     | '/remote/$id'
     | '/share-screen/$code'
     | '/templates/$id'
@@ -427,9 +447,11 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/welcome'
     | '/api/docs'
+    | '/collect/$token'
     | '/forms/$token'
     | '/mail/oauth'
     | '/meet/$token'
+    | '/office/$id'
     | '/remote/$id'
     | '/share-screen/$code'
     | '/templates/$id'
@@ -468,9 +490,11 @@ export interface FileRouteTypes {
     | '/unsubscribe'
     | '/welcome'
     | '/api/docs'
+    | '/collect/$token'
     | '/forms/$token'
     | '/mail/oauth'
     | '/meet/$token'
+    | '/office/$id'
     | '/remote/$id'
     | '/share-screen/$code'
     | '/templates/$id'
@@ -510,9 +534,11 @@ export interface RootRouteChildren {
   UnsubscribeRoute: typeof UnsubscribeRoute
   WelcomeRoute: typeof WelcomeRoute
   ApiDocsRoute: typeof ApiDocsRoute
+  CollectTokenRoute: typeof CollectTokenRoute
   FormsTokenRoute: typeof FormsTokenRoute
   MailOauthRoute: typeof MailOauthRoute
   MeetTokenRoute: typeof MeetTokenRoute
+  OfficeIdRoute: typeof OfficeIdRoute
   RemoteIdRoute: typeof RemoteIdRoute
   ShareScreenCodeRoute: typeof ShareScreenCodeRoute
   TemplatesIdRoute: typeof TemplatesIdRoute
@@ -649,6 +675,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDocsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/collect/$token': {
+      id: '/collect/$token'
+      path: '/collect/$token'
+      fullPath: '/collect/$token'
+      preLoaderRoute: typeof CollectTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/forms/$token': {
       id: '/forms/$token'
       path: '/forms/$token'
@@ -668,6 +701,13 @@ declare module '@tanstack/react-router' {
       path: '/meet/$token'
       fullPath: '/meet/$token'
       preLoaderRoute: typeof MeetTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/office/$id': {
+      id: '/office/$id'
+      path: '/office/$id'
+      fullPath: '/office/$id'
+      preLoaderRoute: typeof OfficeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/remote/$id': {
@@ -830,9 +870,11 @@ const rootRouteChildren: RootRouteChildren = {
   UnsubscribeRoute: UnsubscribeRoute,
   WelcomeRoute: WelcomeRoute,
   ApiDocsRoute: ApiDocsRoute,
+  CollectTokenRoute: CollectTokenRoute,
   FormsTokenRoute: FormsTokenRoute,
   MailOauthRoute: MailOauthRoute,
   MeetTokenRoute: MeetTokenRoute,
+  OfficeIdRoute: OfficeIdRoute,
   RemoteIdRoute: RemoteIdRoute,
   ShareScreenCodeRoute: ShareScreenCodeRoute,
   TemplatesIdRoute: TemplatesIdRoute,

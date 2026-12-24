@@ -15,7 +15,7 @@ import type { FeatureModule } from "@/modules/instance/feature-modules";
 import { resolveLevels } from "@/modules/feature-modules/feature-levels";
 import { saveFeatureModules, useFeatureModules } from "@/modules/feature-modules/feature-modules-client";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { FeatureCards, useFeatureCounts } from "@/modules/feature-modules/ui/feature-cards";
+import { FeatureCards } from "@/modules/feature-modules/ui/feature-cards";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState } from "@/modules/ui/ui/form-primitives";
 import { useSettingsSave, useUserSettings } from "../user-context";
@@ -33,7 +33,6 @@ export function FeatureModulesSettings() {
   // The feature assistant (#838): the questions and the proposal again.
   const [assistant, setAssistant] = useState(false);
   const [status, run] = useSettingsSave();
-  const counts = useFeatureCounts(mutate, { scope: "me" });
   const save = (hidden: FeatureModule[] | null) => run(() => saveFeatureModules(mutate, hidden));
   const resolved = resolveLevels({ instanceOff: state.off, workspaceOff: state.workspaceOff, hidden: state.hidden });
   return (
@@ -84,7 +83,7 @@ export function FeatureModulesSettings() {
           </button>
         )}
       </SettingRow>
-      <FeatureCards level="person" off={state.hidden} resolved={resolved} onChange={save} counts={counts} workspaceBy={state.workspaceOffBy} />
+      <FeatureCards level="person" off={state.hidden} resolved={resolved} onChange={save} workspaceBy={state.workspaceOffBy} />
     </SettingGroup>
   );
 }

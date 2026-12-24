@@ -97,7 +97,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
   const { setMobile } = frames;
   const { offlineKeep } = offlineSetup;
   const { bulkPages, clearSelection, previewTops, selectionMenuItems, tooManyPages } = pageSelection;
-  const { libraryPlace } = places;
+  const { libraryPlace, setNewSubspace } = places;
   const { bulkBusy, selectedPages, selecting, setBulkAsRecords, setBulkDialog, setBulkTarget, setSelecting } = selection;
   const { canReorderSpaces, reorderSpaces, setSpaceDrop, spaceDrop, spaceMoveNote } = spaceOrderState;
   const { filterMatches, previewCut, previewLevel, spaceMatches, subspaceRows, tree, treeBranchView, treeStop } = spaceTree;
@@ -291,6 +291,16 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                         <Dropdown.Separator className="dropdown-separator" />
                       </>
                     )}
+                    {/* As in a sub-space's menu (#909); encrypted spaces have none. */}
+                    {writesIn(space.id) && !space.encrypted && (
+                      <>
+                        <Dropdown.Item className="dropdown-item" onSelect={() => setNewSubspace({ id: space.id, name: space.name })}>
+                          <FolderSimplePlus />
+                          {t("Unterbereich hinzufügen", "Add sub-space")}
+                        </Dropdown.Item>
+                        <Dropdown.Separator className="dropdown-separator" />
+                      </>
+                    )}
                     {/* The space's archive for everyone, its upkeep for who manages it (#806). */}
                     <Dropdown.Item className="dropdown-item" onSelect={() => setContentManager({ spaceId: space.id, filter: "archived", archiveOnly: true })}>
                       <Archive />
@@ -345,7 +355,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                           {t("Datei hochladen …", "Upload file …")}
                         </Dropdown.Item>
                         {/* With its subfolders, as folders (#1660). */}
-                        {canPickFolders() && featureShown("folders") && !space.encrypted && !space.encrypt_titles && (
+                        {canPickFolders() && featureShown("folders") && (
                           <Dropdown.Item className="dropdown-item" onSelect={() => pickFolderTree(space.id)}>
                             <FolderSimplePlus />
                             {t("Ordner hochladen …", "Upload folder …")}
@@ -415,7 +425,7 @@ export function SidebarSpaces({ shell, only, among, exclude, limit, branch }: { 
                     )}
                     <Dropdown.Item className="dropdown-item" onSelect={openSidebarCustomize}>
                       <SlidersHorizontal />
-                      {t("Seitenleiste anpassen", "Customize sidebar")}
+                      {t("Seitenleiste anpassen", "Customise sidebar")}
                     </Dropdown.Item>
                   </MenuContent>
                 </Dropdown.Portal>

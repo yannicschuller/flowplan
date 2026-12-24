@@ -47,6 +47,10 @@ test("a page dragged onto an empty space, its hint or an empty sub-space moves t
     await holdToShowHandles(page, row(a));
     const handle = nav.getByRole("button", { name: `Alpha ${tag} ziehen` });
     const dest = nav.locator(`.subspace-row[data-drop-space="${sub}"]`);
+    // The drawer opens with the open page just in view: the sub-space below
+    // its pages may still be under the drawer's end.
+    await dest.scrollIntoViewIfNeeded();
+    await expect(handle).toBeInViewport({ ratio: 1 });
     const at = (await handle.boundingBox())!,
       to = (await dest.boundingBox())!;
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);

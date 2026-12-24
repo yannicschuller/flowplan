@@ -1,16 +1,15 @@
 "use client";
 import { nodeOf } from "@/modules/ui/dom-target";
-import { useId, useRef, useState, type KeyboardEvent, type RefObject, useMemo } from "react";
+import { useId, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject, useMemo } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { createPortal } from "react-dom";
 import { CaretDown } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { layerHost } from "@/modules/ui/ui/layer-host";
+import { listPlacement, type ListPlacement } from "@/modules/ui/ui/select";
 import { TagSymbol } from "@/modules/document-model/ui/tag-symbol";
-import { safeInsets } from "@/modules/ui/ui/safe-area";
 import { insertTagToken, rankTags, tagFragmentAt } from "@/modules/document-model/tag-suggest";
 import type { PageTag } from "@/modules/document-model/page-properties";
-import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
+import { useFollowScroll } from "@/modules/ui/scroll-follow";
 
 // Finding tags by typing (#328): the tag filter of the quick search
 // (SearchTagFilter) and the suggestions after `#` in its input
@@ -18,22 +17,16 @@ import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/
 // what was typed, the best first (modules/document-model/tag-suggest.ts), in the look of the
 // styled select lists (.fp-select-list).
 
-// `scroll`: the containers around the anchor when it was measured; the
-// list moves with them from there (#1189).
-type Place = { host: HTMLElement; top: number; left: number; width: number; up: boolean; scroll: ScrollSnapshot };
-
-// Under the anchor (above it when there is no room below), against the
-// window; in the dialog the anchor sits in, so it stays inside its focus
-// trap and takes clicks (modules/ui/ui/layer-host.ts).
-function placeAt(anchor: HTMLElement, minWidth: number): Place {
+// Under the anchor (above it when there is no room below), in the dialog the
+// anchor sits in, so it stays inside its focus trap and takes clicks. A sheet
+// on a phone holds its fixed children itself (its slide-in keeps a transform):
+// there the list is placed inside it, as the select's (modules/ui/ui/select.tsx).
+function placeAt(anchor: HTMLElement, minWidth: number): ListPlacement {
+  const place = listPlacement(anchor);
   const rect = anchor.getBoundingClientRect();
-  const safe = safeInsets();
-  const height = window.visualViewport?.height ?? window.innerHeight;
   const width = Math.min(Math.max(rect.width, minWidth), window.innerWidth - 24);
   const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
-  const below = height - safe.bottom - rect.bottom;
-  const up = below < 200 && rect.top - safe.top > below;
-  return { host: layerHost(anchor), top: up ? rect.top - 4 : rect.bottom + 4, left, width, up, scroll: scrollSnapshot(anchor) };
+  return { ...place, width, left: place.left + left - rect.left };
 }
 
 export function TagSuggestList({
@@ -60,7 +53,7 @@ export function TagSuggestList({
   label: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  const [place, setPlace] = useState<Place | null>(null);
+  const [place, setPlace] = useState<ListPlacement | null>(null);
   useLayoutSync(() => {
     const reposition = () => anchor.current && setPlace(placeAt(anchor.current, 220));
     reposition();
@@ -70,7 +63,16 @@ export function TagSuggestList({
     window.addEventListener("resize", reposition);
     window.visualViewport?.addEventListener("resize", reposition);
     window.addEventListener("scroll", onScroll, true);
+    // Typed while the sheet around the field still slides in: measured on
+    // the way, the list would stay below the screen's edge.
+    window.addEventListener("animationend", reposition, true);
+    // The sheet makes room for "Hide keyboard" and moves its fields up.
+    const sheet = anchor.current?.closest<HTMLElement>(".modal");
+    const grown = sheet && typeof ResizeObserver !== "undefined" ? new ResizeObserver(reposition) : null;
+    if (sheet) grown?.observe(sheet, { box: "border-box" });
     return () => {
+      grown?.disconnect();
+      window.removeEventListener("animationend", reposition, true);
       window.removeEventListener("resize", reposition);
       window.visualViewport?.removeEventListener("resize", reposition);
       window.removeEventListener("scroll", onScroll, true);
@@ -88,8 +90,8 @@ export function TagSuggestList({
       role="listbox"
       aria-label={label}
       data-layer=""
-      className={`fp-select-list fixed tag-suggest-list${place.up ? " up" : ""}`}
-      style={{ top: place.top, left: place.left, width: place.width }}
+      className={`fp-select-list tag-suggest-list${place.fixed ? " fixed" : ""}${place.up ? " up" : ""}`}
+      style={{ top: place.top, left: place.left, width: place.width, "--select-room": `${place.room}px` } as CSSProperties}
       // The focus stays in the field; a press only picks.
       onPointerDown={(e) => e.preventDefault()}
     >
@@ -102,7 +104,9 @@ export function TagSuggestList({
             role="option"
             aria-selected={i === active}
             className={`fp-select-option items-center${i === active ? " active" : ""}`}
-            onPointerEnter={(e) => e.pointerType === "mouse" && onActive(i)}
+            // Only a mouse that moves: a list that opens or scrolls under a
+            // resting one keeps what the arrow keys chose.
+            onPointerMove={(e) => e.pointerType === "mouse" && (e.movementX || e.movementY) && i !== active && onActive(i)}
             onClick={() => onPick(tag)}
           >
             <span className="tag-suggest-name">

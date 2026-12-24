@@ -52,7 +52,10 @@ export function InlineCellEditor({
   }, [selectText]);
   const outside = (node: Node | null) => {
     if (!node || box.current?.contains(node)) return false;
-    return !(node instanceof Element && node.closest(OWN_LAYER) && !node.closest("tr"));
+    // The layer itself is in no row (another cell's editor is); what is in it
+    // may be: the days of a calendar are a table of their own (#1694).
+    const layer = node instanceof Element ? node.closest(OWN_LAYER) : null;
+    return !layer || !!layer.closest("tr");
   };
   return (
     // data-layer: Escape closes the editor, not a dialog around the table

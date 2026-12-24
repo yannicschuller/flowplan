@@ -1,6 +1,6 @@
 // "So heißt das hier" / "What it's called here": per tool the terms people
 // know and what they are called in Flowplan (modules/onboarding/ui/onboarding.tsx,
-// after "Woher kommst du?"; the documentation mirrors this list). Every
+// under "Woher kommst du?"; the documentation mirrors this list). Every
 // Flowplan name is the one the interface uses (the English text is the key
 // of the existing translations); where Flowplan has no counterpart the
 // entry says so (`match: "none"`). Client-safe: plain data.

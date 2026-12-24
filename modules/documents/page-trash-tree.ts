@@ -7,7 +7,7 @@
 // platform slot (modules/platform/workflow-page-hooks.ts), and the record check
 // is the store's own (modules/document-model/workflow-exists.ts hasWorkflowRecord).
 import { eq, or } from "drizzle-orm";
-import { all, nowText } from "@/modules/platform/db";
+import { all, nowText, run } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { publicationPagesTable } from "@/modules/platform/db-schema/publication-pages";
@@ -43,6 +43,7 @@ export async function trashPageTree(user: Identity, pageId: string, deletedAt = 
     await orm.delete(shareLinksTable).where(eq(shareLinksTable.root_id, child));
     await orm.delete(shareLinkPagesTable).where(eq(shareLinkPagesTable.page_id, child));
     await revokeRecordSharesOfPage(child);
+    await run("DELETE FROM collect_links WHERE page_id=?", child);
     await orm.update(pagesTable).set({ deleted_at: deletedAt, public_token: null }).where(eq(pagesTable.id, child));
   }
   // Workflow pages in the trash behave as paused (#168).

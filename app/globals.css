@@ -479,6 +479,16 @@ label textarea,
   width: 100%;
   font-weight: 400;
 }
+/* A checkbox or radio button stands beside its text, never above it. As
+   weak as the rule for fields above, so every class still decides. */
+label:where(:has(> input:is([type="checkbox"], [type="radio"]))) {
+  flex-direction: row;
+  align-items: center;
+}
+label input:where([type="radio"]) {
+  width: auto;
+  flex-shrink: 0;
+}
 kbd,
 .keycap {
   font-size: var(--text-sm);
@@ -10850,6 +10860,87 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* The filter below the search (#1694, modules/databases/ui/relation-filter-bar.tsx):
+   chips with the conditions, and the open one's controls in the picker. */
+.relation-picker:focus {
+  outline: none;
+}
+.relation-filter {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+}
+.relation-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.relation-filter .toolbar-chip {
+  min-width: 0;
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+  background: var(--bg);
+  color: var(--text);
+}
+.relation-filter .toolbar-chip:is(:hover, .open) {
+  background: var(--hover);
+}
+/* As many controls side by side as fit: a table cell is narrow. */
+.relation-filter-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.relation-filter-panel .filter-field {
+  display: block;
+  min-width: 0;
+}
+.relation-filter-panel :is(.fp-select, input:not([type="checkbox"])) {
+  width: 100%;
+  min-width: 0;
+}
+.relation-filter-panel .filter-values {
+  max-height: 120px;
+}
+.relation-filter-panel .relative-filter-options {
+  padding: 0;
+}
+.relation-filter-panel .relative-filter-options label,
+.relation-filter-panel .filter-values label {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.relation-filter-panel > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.relation-options .relation-outside {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-xs);
+}
+@media (pointer: coarse) {
+  .relation-filter :is(.toolbar-chip, .personal-filter-add) {
+    min-height: var(--control-touch);
+  }
+  .relation-filter .personal-filter-remove {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}
+/* The same bar in a relation's settings (#1709). */
+.relation-default-filter {
+  margin-bottom: var(--space-4);
+}
+.relation-default-filter-title {
+  font-weight: 500;
+}
+.relation-default-filter > small {
+  display: block;
+  margin-top: var(--space-2);
+}
 .rollup-error {
   color: var(--secondary);
   font-size: var(--text-sm);
@@ -12057,6 +12148,19 @@ tr.order-drop-after > td {
 .linked-database-header a {
   color: var(--blue);
 }
+/* The title of a database just made in the page, written in the header. */
+.linked-database-title {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
 .linked-database-header > button {
   margin-left: auto;
 }
@@ -12067,6 +12171,21 @@ tr.order-drop-after > td {
 }
 .linked-related-choice {
   margin-top: 12px;
+}
+/* "Neu erstellen" above the databases there are. */
+.linked-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.linked-create > span {
+  color: var(--muted);
+}
+.linked-create > small {
+  flex-basis: 100%;
+  color: var(--muted);
 }
 .linked-source-list > button {
   text-align: left;
@@ -18128,6 +18247,11 @@ html.pointer-dragging * {
   cursor: grabbing !important;
   user-select: none !important;
   -webkit-user-select: none !important;
+}
+/* A notice ("Verschoben · Rückgängig") must not catch the drag: the row or
+   card below it stays a target (#1704). */
+html.pointer-dragging :is(.toast, .toast *) {
+  pointer-events: none;
 }
 /* The light, slightly lifted copy that follows the pointer. */
 .pointer-drag-preview {
@@ -25695,13 +25819,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-card[aria-pressed="true"] svg {
   color: var(--blue);
 }
-.onboarding-email {
-  margin: 14px 0;
-}
-.onboarding-email small {
-  display: block;
-  color: var(--secondary);
-}
 .onboarding-keys :is(kbd, code) {
   display: inline-block;
   min-width: 110px;
@@ -25710,90 +25827,22 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-actions .text-button {
   margin-right: auto;
 }
-/* The bar within the assistant's steps: one part per question (#1374). */
-.onboarding-steps li[data-partial] {
-  position: relative;
-  overflow: hidden;
-  background: var(--border);
-}
-.onboarding-step-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--blue);
-  transition: width 0.2s ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .onboarding-step-fill {
-    transition: none;
-  }
-}
 /* "KI" on the first screen (#1374). */
 .onboarding-ai .muted {
   margin: 6px 0 0;
   line-height: 1.45;
 }
-/* "Schritt überspringen" above the step's button, a link; "Einführung
-   überspringen" stays quiet on the left (#1374). */
 .onboarding-actions {
   flex-wrap: wrap;
 }
-.onboarding-skip-row {
-  display: flex;
-  flex-basis: 100%;
-  justify-content: flex-end;
-}
-.onboarding-skip-step {
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--blue);
-  font: inherit;
-  font-size: var(--text-md);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.onboarding-skip-step:hover:not(:disabled) {
-  text-decoration-thickness: 2px;
-}
 .onboarding-actions .onboarding-skip-all {
   font-size: var(--text-sm);
-}
-/* "Was Flowplan anders macht" (#1374): five points, no tour. */
-.onboarding-points {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.onboarding-points li {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.onboarding-points li > svg {
-  flex: none;
-  color: var(--blue);
-}
-.onboarding-points span {
-  display: grid;
-  gap: 2px;
-}
-.onboarding-points small {
-  color: var(--secondary);
-  line-height: 1.45;
 }
 .onboarding-terms-later {
   margin-top: 12px;
 }
 @media (max-width: 640px) {
-  .onboarding-starters,
-  .onboarding-points {
+  .onboarding-starters {
     grid-template-columns: 1fr;
   }
   .onboarding-body {
@@ -25874,7 +25923,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .two-factor p {
   margin: 0;
 }
-.two-factor label {
+.two-factor label:where(:not(.checkbox-label)) {
   display: grid;
   gap: 4px;
   font-size: var(--text-md);

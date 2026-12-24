@@ -7,7 +7,7 @@ import { z } from "zod";
 import { CSV_FORMULA } from "@/modules/shared/cell-text";
 import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, or, sql as q, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { all, id, one, sql } from "@/modules/platform/db";
+import { all, id, one, run, sql } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
 import { apiTokensTable } from "@/modules/platform/db-schema/api-tokens";
 import { messengerTargetsTable } from "@/modules/platform/db-schema/messenger-targets";
@@ -549,6 +549,13 @@ async function links() {
     creator: l.creator,
   }));
   shares.push(...records);
+  // Links to collect files (#1661, modules/collect/collect-links.ts), revoked the same way.
+  shares.push(
+    ...(await all<{ id: string; name: string; title: string; page_id: string; created_at: number; creator: string | null }>(
+      `SELECT l.id,l.title name,p.title,p.id page_id,l.created_at,u.name creator FROM collect_links l JOIN pages p ON p.id=l.page_id LEFT JOIN users u ON u.id=l.created_by
+       WHERE p.deleted_at IS NULL ORDER BY l.created_at DESC LIMIT 200`,
+    )).map((l) => ({ id: l.id.slice(0, 12), name: l.name, role: "collect", page: l.title, pageId: l.page_id, createdAt: new Date(Number(l.created_at)).toISOString().replace("T", " ").slice(0, 19), creator: l.creator })),
+  );
   const published = (
     await orm
       .select({ id: p.id, title: p.title, updated_at: q<string>`${p.updated_at}` })
@@ -770,7 +777,13 @@ export async function securityAction(admin: Identity, input: Parameters<typeof a
       const [link] = await orm.select({ token: l.token, root_id: l.root_id }).from(l).where(like(l.token, `${b.id}%`)).limit(1);
       if (!link) {
         const [record] = await orm.select({ token: rs.token, row_id: rs.row_id }).from(rs).where(like(rs.token, `${b.id}%`)).limit(1);
-        if (!record) throw new HttpError(404, "Diesen Link gibt es nicht mehr.");
+        if (!record) {
+          const collect = await one<{ id: string; page_id: string }>("SELECT id,page_id FROM collect_links WHERE id LIKE ?", `${b.id}%`);
+          if (!collect) throw new HttpError(404, "Diesen Link gibt es nicht mehr.");
+          await run("DELETE FROM collect_links WHERE id=?", collect.id);
+          securityEvent("admin.settings", { actorId: admin.id, headers: requestHeaders, severity: "info", detail: `collect link revoked ${collect.page_id}` });
+          break;
+        }
         await orm.delete(rs).where(eq(rs.token, record.token));
         await dropLiveProjections([record.token]);
         securityEvent("admin.settings", { actorId: admin.id, headers: requestHeaders, severity: "info", detail: `record share revoked ${record.row_id}` });

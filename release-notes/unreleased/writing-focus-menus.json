@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Nach „Neue Seite“ mit Namen steht der Cursor im Text, und was du beim Öffnen tippst, geht nicht verloren. Textmenü und Blockmenü öffnen sich nicht mehr übereinander, Auswahlfelder stehen neben ihrer Beschriftung",
+  "en": "After “New page” with a name the cursor is in the text, and nothing you type while it opens is lost. The text menu and the block menu no longer open on top of each other, and radio buttons sit next to their labels",
+  "fr": "Après « Nouvelle page » avec un nom, le curseur est dans le texte et rien de ce que vous tapez pendant l’ouverture n’est perdu. Le menu de texte et le menu de bloc ne se superposent plus, et les boutons radio sont à côté de leur libellé",
+  "zh": "使用名称新建页面后，光标直接位于正文，打开期间输入的内容不会丢失。文本菜单与块菜单不再重叠，单选按钮与标签并排显示",
+  "issues": []
+}

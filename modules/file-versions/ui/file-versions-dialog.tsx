@@ -48,17 +48,17 @@ type T = (de: string, en: string) => string;
 const failure = (message: string | undefined, t: T) => serverMessage(message) || t("Das hat nicht geklappt.", "That didn't work.");
 const refusal = z.object({ error: z.string() });
 
-const BODY = "display-grid gap-3 min-w-0";
-const QUIET = "m-0 text-md text-muted-foreground";
+export const BODY = "display-grid gap-3 min-w-0";
+export const QUIET = "m-0 text-md text-muted-foreground";
 const NOTES = "m-0 display-grid gap-2 p-0 text-md text-secondary-text list-none";
-const ROW = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0 py-2 border-b border-border last:border-b-0";
-const BADGE = "rounded-(--radius-xs) bg-secondary px-1.5 text-sm text-muted-foreground";
+export const ROW = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0 py-2 border-b border-border last:border-b-0";
+export const BADGE = "rounded-(--radius-xs) bg-secondary px-1.5 text-sm text-muted-foreground";
 // A row, not the global column of a form's label.
 const CHOICE = "m-0 inline-flex min-h-7 flex-row items-center gap-2 text-md text-foreground pointer-coarse:min-h-11";
 const CHOICE_INPUT = "m-0 w-auto";
 
 // How long earlier versions stay, in one sentence.
-function limitsText({ max, days }: FileVersions["limits"], t: T) {
+export function versionLimitsText({ max, days }: FileVersions["limits"], t: T) {
   if (!max) return t("Frühere Versionen werden hier nicht aufgehoben.", "Earlier versions are not kept here.");
   const many = max === 1 ? t("Nur die letzte frühere Version wird aufgehoben.", "Only the last earlier version is kept.") : t(`Höchstens ${max} frühere Versionen werden aufgehoben.`, `At most ${max} earlier versions are kept.`);
   const long = !days ? "" : days === 1 ? t("Nach einem Tag werden sie gelöscht.", "They are deleted after one day.") : t(`Nach ${days} Tagen werden sie gelöscht.`, `They are deleted after ${days} days.`);
@@ -161,7 +161,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
                         {!version.id && <span className={BADGE}>{t("Aktuell", "Current")}</span>}
                         {version.annotated && <span className={BADGE}>{t("Mit Anmerkungen", "Annotated")}</span>}
                       </span>
-                      <span className="text-md text-muted-foreground wrap-anywhere">{[at(version.createdAt), version.createdBy?.name, sizeText(version.size)].filter(Boolean).join(" · ")}</span>
+                      <span className="text-md text-muted-foreground wrap-anywhere">{[at(version.createdAt), version.sentBy !== undefined ? (version.sentBy ? t(`geschickt von ${version.sentBy}`, `sent by ${version.sentBy}`) : t("über einen Link geschickt", "sent through a link")) : version.createdBy?.name, sizeText(version.size)].filter(Boolean).join(" · ")}</span>
                     </span>
                     <span className="flex items-center gap-1 mouse-only:opacity-0 mouse-only:group-hover/version:opacity-100 mouse-only:group-focus-within/version:opacity-100">
                       {preview && (
@@ -197,7 +197,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
               })}
             </ol>
             <p className={QUIET}>
-              {limitsText(data.limits, t)} {t("Wiederherstellen legt eine neue Version an, es geht nichts verloren.", "Restoring makes a new version, nothing gets lost.")}
+              {versionLimitsText(data.limits, t)} {t("Wiederherstellen legt eine neue Version an, es geht nichts verloren.", "Restoring makes a new version, nothing gets lost.")}
             </p>
           </>
         )}

@@ -26,7 +26,7 @@ Private Bereiche und Seiten sind nur für Freigegebene sichtbar. Gäste sehen au
 Eine Seite oder Datenbank lässt sich mit einer Person teilen, die nicht im Arbeitsbereich ist – ohne sie in den ganzen Arbeitsbereich aufzunehmen. **Teilen**: E-Mail-Adresse eingeben (Mitglieder werden vorgeschlagen), **Ansehen** oder **Bearbeiten** wählen, **Einladen**.
 
 - **Die Person hat schon ein Konto auf dieser Instanz** (mit bestätigter Adresse)**:** Sie hat sofort Zugriff auf die Seite samt Unterseiten und bekommt eine Benachrichtigung im Posteingang („… hat „Seite“ mit dir geteilt“) und – wenn die Instanz E-Mails verschickt – sofort eine E-Mail mit Link zur Seite. Unter **Einstellungen → Benachrichtigungen → Mit dir geteilte Seiten** lässt sich die E-Mail abschalten. Ist sie noch nicht im Arbeitsbereich, kommt sie als **Gast** dazu und sieht nur, was mit ihr geteilt ist.
-- **Noch kein Konto:** Sie bekommt eine Einladung per E-Mail (wenn eingerichtet) und steht als „Eingeladen“ in der Liste. Legt sie mit dieser Adresse ein Konto an, ist die Seite sofort da. Das gilt auch für ein Konto, dessen Adresse noch nicht bestätigt ist – dann öffnet erst der Einladungslink (**Einstellungen → Mitglieder → Ausstehende Einladungen → Link kopieren**) die Seite.
+- **Noch kein Konto:** Sie bekommt eine Einladung per E-Mail (wenn eingerichtet) und steht als „Eingeladen“ in der Liste. Legt sie mit dieser Adresse ein Konto an, ist die Seite sofort da. Das gilt auch für ein Konto, dessen Adresse noch nicht bestätigt ist – dann öffnet erst der Einladungslink (**Einstellungen → Mitglieder → Ausstehende Einladungen → Link kopieren**) die Seite. Verschickt die Instanz keine E-Mails, kopieren Eigentümer des Arbeitsbereichs neben der Adresse mit **Einladungslink kopieren** den Link. Gib ihn nur dieser Person. {since=0.17.0}
 - Gäste sehen die Liste der Personen mit Zugriff nicht; E-Mail-Adressen sehen nur, wer teilen darf. Pro Person gehen höchstens einige Dutzend Einladungen pro Stunde hinaus und an jede Adresse wenige E-Mails.
 - In der Liste lassen sich Rollen ändern und Personen wieder **Entfernen**. Hat ein Gast danach keine geteilte Seite mehr, ist er auch nicht mehr im Arbeitsbereich.
 - Teilen dürfen Eigentümer des Arbeitsbereichs und Eigentümer des Bereichs, in dem die Seite liegt. Alle anderen sehen die Liste nur.
@@ -116,6 +116,7 @@ Besucher sehen Titel, Symbol, Cover, die gewählten Eigenschaften und das Dokume
 
 - **Web:** im Web veröffentlicht, mit eigener Domain, Passwort und Ablaufdatum; auch veröffentlichte Einträge.
 - **Links:** Name, Recht (Lesen, Kommentieren, Bearbeiten), Passwort, Ablaufdatum, seit wann und von wem; Bearbeiten-Links ohne Schutz sind markiert.
+- **Dateien sammeln:** [Links, über die Leute Dateien in einen Ordner schicken](/folders#dateien-sammeln). {since=0.17.0}
 - **Personen und Gruppen** mit eigenem Zugriff und ihrer Rolle, **offene Einladungen** und **öffentliche Formulare**.
 
 Dazu gehören Seiten, die du erstellt hast, und Seiten, auf denen du selbst einen Link erstellt oder die du veröffentlicht hast – solange du sie noch sehen darfst. Du siehst, was dir auch der Teilen-Dialog zeigt: Links, wenn du die Seite bearbeiten darfst; Adressen, Gruppen und Einladungen, wenn du sie mit Personen teilen darfst.

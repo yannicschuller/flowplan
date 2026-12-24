@@ -22,6 +22,7 @@ import { primeDiscoveryPanels, setDiscoveryPanelsFromServer } from "@/modules/do
 import { primeDiscoveryFolds, setDiscoveryFoldsFromServer } from "@/modules/document-model/discovery-folds-client";
 import { setQuoteShortcutLocal } from "@/modules/documents/quote-shortcut-pref-client";
 import { setNextcloudConsent } from "@/modules/nextcloud/nextcloud-consent";
+import { setOfficeOffer } from "@/modules/files/office-client";
 import { setEmbedConsent } from "@/modules/document-model/embed-consent";
 import { setFormattingToolbarLocal } from "@/modules/documents/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/modules/documents/toolbar-layout-client";
@@ -219,6 +220,13 @@ export function useShellPreferences({ core, env }: { core: PageDataState; env: S
       appliedPreferences.current = null;
     });
   }, [boot, myTasksFolded, postponeKey, signedOut]);
+  // Editing office files (#1664, modules/files/office-client.ts): what the
+  // instance's office server opens; nothing once the app is left.
+  const officeOffer = boot.instance?.office ?? null;
+  useSubscription(() => {
+    setOfficeOffer(officeOffer);
+    return () => setOfficeOffer(null);
+  }, [officeOffer]);
   const linkIcon = useExternalLinkIcon();
   useSubscription(() => {
     const root = document.documentElement;

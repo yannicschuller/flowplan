@@ -659,7 +659,7 @@ button.page-tag:focus-visible,
 }
 
 /* ---- Property dialog ---- */
-.property-form label {
+.property-form label:where(:not(.checkbox-label)) {
   display: grid;
   gap: 5px;
 }
@@ -1028,6 +1028,9 @@ button.page-tag:focus-visible,
 }
 .scope-badge.compact {
   padding: 0 3px;
+}
+.scope-choice > .checkbox-label {
+  margin-bottom: 0;
 }
 .scope-choice legend {
   margin-bottom: 4px;

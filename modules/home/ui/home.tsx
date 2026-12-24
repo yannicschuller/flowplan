@@ -34,7 +34,7 @@ export type HomeProps = {
   pages: Page[];
   clock: number | null;
   canCreate: boolean;
-  // Asked to open the editor (command palette "Customize home page").
+  // Asked to open the editor (command palette "Customise home page").
   customize: number;
   openPage: (id: string, target?: PageLocation) => void;
   addPage: (kind?: PageKind) => void;
@@ -218,7 +218,7 @@ function WorkspaceHome(props: HomeProps) {
               <div className="home-top flex justify-end relative z-2">
                 <button ref={customizeButton} type="button" className="button compact home-customize" onClick={start} disabled={clock === null}>
                   <SlidersHorizontal size={16} aria-hidden />
-                  {t("Anpassen", "Customize")}
+                  {t("Anpassen", "Customise")}
                 </button>
               </div>
               {(cover || look.icon) && (

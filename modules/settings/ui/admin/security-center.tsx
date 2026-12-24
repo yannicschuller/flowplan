@@ -1056,7 +1056,7 @@ function Sessions({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
 
 function Access({ d, act, busy }: { d: Overview; act: Act; busy: boolean }) {
   const t = useT();
-  const roles = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view") };
+  const roles = { editor: t("bearbeiten", "edit"), commenter: t("kommentieren", "comment"), viewer: t("ansehen", "view"), collect: t("Dateien schicken", "send files") };
   const knownRole = (role: string): role is keyof typeof roles => role in roles;
   return (
     <SettingGroup

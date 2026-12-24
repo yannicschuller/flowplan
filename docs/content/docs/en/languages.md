@@ -5,7 +5,7 @@ new: help-translate 2026-11-17
 
 # Languages and translations
 
-Flowplan is available in {{facts.languages|word}} languages: **Japanese** (日本語) **and English**. English also comes as **English (US)**: the same texts, but dates with the month first and weeks starting on Sunday. Japanese is the default.
+Flowplan is available in {{facts.languages|word}} languages: **Japanese** (日本語) **and English**. English is British English, and there is also **English (US)**: dates with the month first, weeks starting on Sunday and the interface in [American spelling](#english-british-or-american). Japanese is the default.
 
 > [!TIP]
 > Help bring Flowplan to your language: at [translate.flowplan.org](https://translate.flowplan.org) you translate right in the browser, signed in with GitHub – [here’s how](#help-translate).
@@ -23,6 +23,20 @@ Under **Settings → Appearance & language → Time format** you choose how Flow
 This applies to times all over the interface, such as “Completed this day” in the [journal](/journal), My tasks, chat, meetings, reminders and dates in the text. Date properties in databases follow it too, unless the property sets 24 or 12 hours itself. {since=0.16.0} E-mails, push notifications, chat apps, meeting invitations and Live Activities show times in your format as well. On **Automatic** they use the format your device reported last – Flowplan remembers it when you open the web app, the desktop app or the app; until then the language applies. {since=0.16.0}
 
 What you create yourself – pages, databases, properties – stays in the language it was made in. Templates and example content exist in German and English; Japanese accounts get the English ones. {since=0.15.0}
+
+### English: British or American {since=0.17.0}
+
+**English** is British throughout, **English (US)** American throughout:
+
+| | English | English (US) |
+| --- | --- | --- |
+| Spelling | colour, favourite, centre, licence, cancelled | color, favorite, center, license, canceled |
+| Endings | customise, organise, summarise | customize, organize, summarize |
+| Words | tick off, on holiday | check off, on vacation |
+| Dates | 26 Nov 2026 | Nov 26, 2026 |
+| Week start | Monday | Sunday |
+
+This covers the interface, e-mails, push notifications, messages from the server, “What's new” and the templates that come with Flowplan. What you write yourself stays as it is. This documentation names the British labels.
 
 ## Help translate
 

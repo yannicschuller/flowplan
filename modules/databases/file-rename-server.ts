@@ -33,7 +33,7 @@ import { mayDeleteFiles } from "@/modules/files/media-library";
 import { readableFile } from "@/modules/files/file-access";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { pagesChanged } from "@/modules/workspaces/workspace-live";
-import { renamedFileName, type FileNameProblem } from "@/modules/files/file-rename";
+import { renamedFileName, wholeFileName, type FileNameProblem } from "@/modules/files/file-rename";
 import { addFormerName } from "@/modules/files/file-live-names";
 import type { Identity, Page } from "@/modules/shared/types";
 import type { CommandRunner } from "@/modules/platform/command-runner";
@@ -50,12 +50,12 @@ export const RENAME_ENCRYPTED = "In verschlüsselten Bereichen lassen sich Datei
 export const RENAME_CHAT = "Dateien aus dem Chat lassen sich nicht umbenennen.";
 export const NAME_TAKEN = "In diesem Ordner gibt es schon eine Datei mit diesem Namen.";
 
-type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null; in_folder: number };
+type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null; in_folder: number; cipher: string | null };
 
 // Why this person may not rename the file, or null; the file and its page.
 // The same for its content (#1659, modules/file-versions/file-versions.ts).
 export async function fileChange(user: Identity, fileId: string) {
-  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id,former_names,in_folder FROM files WHERE id=?", fileId);
+  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id,former_names,in_folder,cipher FROM files WHERE id=?", fileId);
   if (!file || file.deleted_at) throw new HttpError(404, "Datei fehlt.");
   if (!file.page_id) {
     if (file.chat_channel_id) return { file, page: null, blocked: "chat" as const };
@@ -66,8 +66,10 @@ export async function fileChange(user: Identity, fileId: string) {
   // behind a PIN, a record hidden from this person.
   if (!page || page.deleted_at || !(await pageRole(user, page)) || (await journalLocked(user, page))) throw new HttpError(404, "Datei fehlt.");
   if ((await hiddenFileIds(user, page)).has(file.id)) throw new HttpError(404, "Datei fehlt.");
-  const blocked: "encrypted" | "locked" | "read-only" | null = (await isEncryptedPage(page)) ? "encrypted" : page.locked ? "locked" : !(await mayDeleteFiles(user, page)) ? "read-only" : null;
-  return { file, page, blocked };
+  const fixed: "locked" | "read-only" | null = page.locked ? "locked" : !(await mayDeleteFiles(user, page)) ? "read-only" : null;
+  const blocked: "encrypted" | typeof fixed = (await isEncryptedPage(page)) ? "encrypted" : fixed;
+  // `fixed`: apart from the encryption (#1662, modules/file-versions/file-versions.ts).
+  return { file, page, fixed, blocked };
 }
 const REFUSALS = {
   chat: [409, RENAME_CHAT],
@@ -94,13 +96,20 @@ export async function fileNameState(user: Identity, fileId: string) {
       canRename: !blocked,
       ...(!!blocked && { blocked }),
       canVersion,
+      // Whether the office server edits or shows it (#1664, modules/office/office-sessions.ts).
+      ...(await officeStateOf(user, fileId, readable.name)),
       ...(canVersion && { version: Number(version?.version || 1), annotated: Number(version?.inked) > 0 }),
     };
   } catch (error) {
-    if (error instanceof HttpError && error.status === 404) return { id: readable.id, name: readable.name, mime: readable.mime, canRename: false, blocked: "read-only" as const, canVersion: false };
+    if (error instanceof HttpError && error.status === 404) return { id: readable.id, name: readable.name, mime: readable.mime, canRename: false, blocked: "read-only" as const, canVersion: false, ...(await officeStateOf(user, fileId, readable.name)) };
     throw error;
   }
 }
+
+const officeStateOf = async (user: Identity, fileId: string, name: string): Promise<{ office?: "edit" | "view" }> => {
+  const office = await fileContainers().officeModeOf(user, fileId, name);
+  return office ? { office } : {};
+};
 
 // Inside the transaction that changes what is seen of a file (its name, its
 // content): the search entries of the file and of the documents that show
@@ -129,7 +138,9 @@ export async function markFileShown(fileId: string, page: Pick<Page, "id" | "wor
 
 // `after`: the command's work for after its commit (modules/api/api.ts) – open
 // editors get the change once it is stored; without it, right away.
-export async function renameFile(user: Identity, input: Parameters<CommandRunner>[1], after?: (() => void)[]) {
+// `whole`: a network drive renames with the extension (#1663, modules/webdav/webdav.ts):
+// the new name as it is and what the file then is.
+export async function renameFile(user: Identity, input: Parameters<CommandRunner>[1], after?: (() => void)[], whole?: { mime: string }) {
   const fileId = z.string().uuid().parse(input.fileId);
   const typed = z.string().max(1000).parse(input.name);
   const { file, page, blocked } = await fileChange(user, fileId);
@@ -137,7 +148,7 @@ export async function renameFile(user: Identity, input: Parameters<CommandRunner
     const [status, message] = REFUSALS[blocked ?? "read-only"];
     throw new HttpError(status, message);
   }
-  const next = renamedFileName(file.name || "", typed);
+  const next = whole ? wholeFileName(typed) : renamedFileName(file.name || "", typed);
   if ("problem" in next) throw new HttpError(400, PROBLEMS[next.problem]);
   const name = next.name;
   if (name === file.name) return { ok: true, id: file.id, name, url: `/api/files/${file.id}` };
@@ -151,6 +162,7 @@ export async function renameFile(user: Identity, input: Parameters<CommandRunner
       await folderEdited(user, page.id);
     }
     await run("UPDATE files SET name=?,former_names=? WHERE id=?", name, addFormerName(file.former_names, file.name || "", name), file.id);
+    if (whole) await run("UPDATE files SET mime=? WHERE id=?", whole.mime, file.id);
     await audit(user.id, "file.renamed", file.id, `${file.name} → ${name}`);
     for (const pageId of await markFileShown(file.id, page)) changed.add(pageId);
   }, user);

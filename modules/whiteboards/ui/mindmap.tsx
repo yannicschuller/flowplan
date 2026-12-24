@@ -998,7 +998,7 @@ export function useMindMap(api: MindMapApi) {
         <button aria-label={t("Wiederholen", "Redo")} title={tip(t("Wiederholen", "Redo"), hints.mac ? "Mod+Shift+Z" : "Mod+Y")} onClick={act.redo}>
           <ArrowClockwise size={16} />
         </button>
-        <button className="wb-mind-center" aria-label={t("Mindmap zentrieren", "Center the mind map")} title={t("Mindmap zentrieren", "Center the mind map")} disabled={!root} onClick={() => root && act.center(root)}>
+        <button className="wb-mind-center" aria-label={t("Mindmap zentrieren", "Centre the mind map")} title={t("Mindmap zentrieren", "Centre the mind map")} disabled={!root} onClick={() => root && act.center(root)}>
           <CornersIn size={16} />
         </button>
         <span className="wb-sep" />

@@ -117,15 +117,19 @@ Jede Person sieht nur Eigenschaften, die sie lesen darf. Benennst du einen Termi
 
 :::
 
-Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (**Notizen · Bereiche**). Eine gewählte Datenbank, deren Titel es auch in einem anderen Bereich gibt, heißt danach mit ihrem Bereich, etwa **Notizen · Familie**. Genauso sortiert und beschriftet sind **Verschieben/Kopieren nach …**, **Aufgaben in Datenbank verschieben** und die Datenbankauswahl in Automationen, Workflows und verknüpften Ansichten. {since=0.11.6}
+Die Liste der Zieldatenbanken ist nach Bereichen gruppiert. Gibt es denselben Titel in einem Bereich zweimal, steht die übergeordnete Seite dahinter (**Notizen · Bereiche**). Über Bereiche hinweg folgt der Bereich (**Notizen · Familie**). Andere Datenbankauswahlen sind genauso sortiert und beschriftet. {since=0.11.6}
 
-{since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten **„Beispiel-Stiftung“ in Kunden erstellen**, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank, und du bleibst im aktuellen Eintrag. Das Angebot siehst du nur, wenn du dort Einträge erstellen darfst; in Formularen und offline fehlt es.
+{since=0.16.0} Fehlt der gesuchte Eintrag, tippe seinen Titel und wähle unten **„Beispiel-Stiftung“ in Kunden erstellen**, auch unter Teiltreffern (ohne Treffer genügt Enter). Er ist sofort verknüpft, mit Standardwerten und Standardvorlage der Zieldatenbank; dein Eintrag bleibt offen. Nicht in Formularen, offline oder ohne Recht, dort Einträge zu erstellen.
+
+{since=0.17.0} **Filtern** unter der Suche grenzt die Liste nach Eigenschaften der Zieldatenbank ein, etwa **Status: Aktiv**, mit denselben Bedingungen wie die [Filter einer Ansicht](/databases#filtern-sortieren-gruppieren). Mehrere Bedingungen gelten zusammen. Schon verknüpfte Einträge, die nicht passen, stehen darunter. Der Filter gilt, bis du die Auswahl schließt; nicht in Formularen und offline.
+
+{since=0.17.0} Soll die Auswahl schon gefiltert aufgehen, setze in den Einstellungen der Relation **Filter beim Auswählen**, etwa **Typ: Workshop** oder ein Datum in **Dieser Monat**. Beim Auswählen lässt er sich ändern oder entfernen. Bedingungen auf Eigenschaften, die jemand nicht sehen darf, wirken für diese Person nicht. Eine andere Zieldatenbank löscht den Filter.
 
 Relationen erscheinen im Eintrag als Links. Die Datenbanksuche findet Einträge auch über die Namen verknüpfter Einträge, Relationsfilter bieten diese Namen direkt an.
 
 In beide Richtungen ändert jedes Verknüpfen und Lösen auch den Eintrag auf der anderen Seite. Das geht deshalb nur, wenn du dort den verknüpften Eintrag und seine Gegen-Eigenschaft bearbeiten darfst – sonst lehnt Flowplan die Änderung ab. {since=0.11.5}
 
-Verknüpfte Einträge zeigen ihr Symbol, in der Zelle wie in der Auswahl. Ein Klick auf einen verknüpften Eintrag öffnet ihn als Fenster über der aktuellen Tabelle – du bleibst in deiner Datenbank und kehrst mit **Schließen** dorthin zurück. **In Datenbank öffnen** wechselt in die Datenbank des Eintrags.
+Verknüpfte Einträge zeigen ihr Symbol, in der Zelle wie in der Auswahl. Ein Klick darauf öffnet ihn als Fenster über der aktuellen Tabelle. **In Datenbank öffnen** wechselt in die Datenbank des Eintrags.
 
 ## Rollups
 
@@ -145,7 +149,7 @@ Ist die [KI](/ai) eingeschaltet, kann eine Eigenschaft ihren Wert aus einem Auft
 
 ## Formeln
 
-Im Eigenschaftsdialog den Typ **Formel** wählen. Der Editor bietet 58 Funktionen mit Suche, Kategorien, Signaturen und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau an einem wählbaren Eintrag.
+Im Eigenschaftsdialog den Typ **Formel** wählen. Der Editor bietet 58 Funktionen mit Suche und Beispielen, Vorschläge beim Tippen und eine Live-Vorschau an einem Eintrag.
 
 ```
 round(prop("Aufwand") * prop("Stundensatz"), 2)
@@ -157,15 +161,16 @@ if(prop("Erledigt"), "✓", concat(format(dateBetween(prop("Fällig"), today(), 
 
 - Bezüge mit `prop("Name")` bleiben beim Umbenennen der Eigenschaft gültig.
 - Syntaxfehler zeigen ihre Position und verhindern das Speichern.
-- Zahlenergebnisse stehen in Filtern, Sortierungen, Diagrammen und Spaltenberechnungen zur Verfügung.
-- Datumsfunktionen rechnen ohne ausdrückliche Zone in UTC; `now()` und `today()` aktualisieren sich minütlich.
-- Ist ein Datum leer, liefern Datumsfunktionen ein leeres Ergebnis statt `#ERROR`. Bei Vergleichen zählt ein leerer Wert als 0 – `dateBetween(prop("Fällig"), today()) < 3` trifft also auch Einträge ohne Datum; dagegen hilft `!empty(prop("Fällig")) && dateBetween(prop("Fällig"), today()) < 3`.
-- **Erstellt am** und **Bearbeitet am** lesen Formeln als Zeitpunkt in UTC (etwa `2026-11-05T17:39:02Z`), sodass alle Datumsfunktionen damit rechnen, z. B. `formatDate(prop("Erstellt am"), "DD.MM.", "Europe/Berlin")`.
-- Formeln führen kein JavaScript aus; Länge, Verschachtelung und Ergebnisgröße sind begrenzt.
+- Zahlenergebnisse gehen in Filtern, Sortierungen, Diagrammen und Spaltenberechnungen.
+- Datumsfunktionen rechnen ohne Angabe einer Zone in UTC; `now()` und `today()` aktualisieren sich minütlich.
+- Ist ein Datum leer, liefern Datumsfunktionen ein leeres Ergebnis statt `#ERROR`. In Zahlenvergleichen zählt es als 0: `dateBetween(prop("Fällig"), today()) < 3` trifft auch Einträge ohne Datum, wenn nicht `!empty(prop("Fällig")) &&` davor steht.
+- Datumswerte lassen sich direkt vergleichen, und `and`, `or`, `not` gehen auch als Wörter: `prop("Fällig") < today() and not prop("Erledigt")`. Tage beginnen um Mitternacht UTC; ein leeres Datum passt nie. {since=0.17.0}
+- **Erstellt am** und **Bearbeitet am** lesen Formeln als Zeitpunkt in UTC (etwa `2026-11-05T17:39:02Z`), z. B. `formatDate(prop("Erstellt am"), "DD.MM.", "Europe/Berlin")`.
+- Formeln führen kein JavaScript aus; Länge und Ergebnis sind begrenzt.
 
-Liefert eine Formel eine Adresse, wähle als **Format** **Link**: Wie bei einer URL-Eigenschaft öffnet ein Klick sie in einem neuen Tab, auch auf Karten und im Markdown-Export – etwa bei `concat("https://shop.example/rechnungen/", prop("Vorname"), ".pdf")`. {since=0.14.1}
+Liefert eine Formel eine Adresse, etwa `concat("https://shop.example/", prop("Vorname"), ".pdf")`, wähle als **Format** **Link**: Ein Klick öffnet sie in einem neuen Tab, auch auf Karten. {since=0.14.1}
 
-**Als Symbol** (Eigenschaftsdialog) zeigt URL-Eigenschaften und Link-Formeln als kleines Symbol nach Dateiendung – PDF, Bild, Office, Archiv, Audio, Video oder Link –, die Adresse im Tooltip; Exporte und API behalten sie. {since=0.14.2}
+**Als Symbol** (Eigenschaftsdialog) zeigt URL-Eigenschaften und Link-Formeln als kleines Symbol nach Dateiendung, die Adresse im Tooltip; Exporte und API behalten sie. {since=0.14.2}
 
 ### Funktionsgruppen
 
@@ -177,4 +182,4 @@ Liefert eine Formel eine Adresse, wähle als **Format** **Link**: Wie bei einer 
 | Datum | `now`, `today`, `parseDate`, `formatDate`, `dateAdd`, `dateSubtract`, `dateBetween`, `year`, `month`, `day`, `hour`, `timestamp` |
 | Listen | `list`, `count`, `at`, `first`, `last`, `join`, `split`, `unique`, `sort`, `reverse` |
 
-Die vollständige Liste zeigt der Formeleditor.
+Alle zeigt der Formeleditor.

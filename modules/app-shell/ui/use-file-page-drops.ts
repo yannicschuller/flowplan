@@ -4,11 +4,13 @@ import type { CommandAnswer } from "@/modules/shared/command-answer";
 import type { Bootstrap, Page } from "@/modules/shared/types";
 import type { CreatedFilePage, FilePagePlace } from "@/modules/files/file-page-uploads";
 import { useFilePageUploads } from "@/modules/files/ui/file-page-uploads";
-import { folderChanged, folderZipUrl, FOLDER_UPLOAD_EVENT, type DraggedFiles, type FolderUpload } from "@/modules/folders/folder-client";
+import { folderChanged, folderZipUrl, FOLDER_UPLOAD_EVENT, type DraggedFiles, type FolderUpload, type TreeSource } from "@/modules/folders/folder-client";
 import { useFolderTreeUploads } from "@/modules/folders/ui/folder-tree-uploads";
 import { ownDragImage } from "@/modules/ui/drag-image";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import { runWorkspaceAction } from "./background-tasks";
+import type { ShellDialogs } from "./dialogs/use-shell-dialogs";
+import type { WorkspaceView } from "./shell-data/use-workspace-view";
 import { showUndo } from "@/modules/ui/ui/toast";
 import { ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { useState } from "react";
@@ -18,7 +20,7 @@ import { needsConnection, reportError, api, showNotice, offlineNotice as offline
 import { useWindowListener, useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { isPendingPage } from "@/modules/ui/offline-pending";
 import type { Command } from "@/modules/app-shell/optimistic-commands";
-export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackground, t, act, notifyError, canCreate, boot, activePages }: {
+export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackground, t, act, notifyError, canCreate, boot, activePages, e2eeState, setE2eeDialog }: {
   foldPage: (id: string, fold: boolean) => void;
   foldSpace: (id: string, fold: boolean) => void;
   openPage: (id: string, target?: PageLocation, keepNav?: boolean) => Promise<void>;
@@ -29,6 +31,8 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
   canCreate: boolean;
   boot: Bootstrap;
   activePages: Page[];
+  e2eeState: WorkspaceView["e2eeState"];
+  setE2eeDialog: ShellDialogs["setE2eeDialog"];
 }) {
   // Files uploaded straight into a space (#569, modules/files/ui/file-page-uploads.tsx):
   // each file a page of its own, at the top level of the space or below a
@@ -67,6 +71,12 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
   // Whole folders (#1660): into a folder, below another page or at the top
   // of a space. The tree hears of the new folders once per step.
   const folderTrees = useFolderTreeUploads({
+    // The folder picker's files for an encrypted space (#1662).
+    onPicked: (place, picked) => {
+      if (!isSecretSpace(place.spaceId)) return false;
+      uploadSecret(place.spaceId, place.parentId, { picked });
+      return true;
+    },
     onFolders: ({ spaceId, parentId }) => {
       if (parentId) foldPage(parentId, false);
       else foldSpace(spaceId, false);
@@ -78,6 +88,32 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
     parentId,
     name: (parentId ? activePages.find((p) => p.id === parentId)?.title : boot.spaces.find((s) => s.id === spaceId)?.name) || t("Ohne Titel", "Untitled"),
   });
+  const isSecretSpace = (sid: string) => !!boot.spaces.find((s) => s.id === sid)?.encrypted;
+  // Into an encrypted space (#1662): read, encrypted and sent by this device.
+  const uploadSecret = (sid: string, folderId: string | null, source: TreeSource | { files: File[] }) => {
+    if (folderId) foldPage(folderId, false);
+    else foldSpace(sid, false);
+    runWorkspaceAction(import("@/modules/folders/ui/encrypted-files").then(({ asTreeFiles, uploadSecretFiles }) =>
+      uploadSecretFiles({
+        workspaceId: boot.workspace.id,
+        spaceId: sid,
+        folderId,
+        encryptTitles: !!boot.spaces.find((s) => s.id === sid)?.encrypt_titles,
+        pages: activePages,
+        read: async (signal) => {
+          if ("files" in source) return { folders: [], files: asTreeFiles(source.files) };
+          const { pickedTree, readTree } = await import("@/modules/folders/tree-files");
+          return await readTree("dropped" in source ? source.dropped : pickedTree(source.picked), { signal });
+        },
+      }),
+    ));
+  };
+  // Encrypted or decrypted on this device: only with the keys open.
+  const keysOpen = () => {
+    if (e2eeState.unlocked) return true;
+    setE2eeDialog(e2eeState.identity ? "unlock" : "setup");
+    return false;
+  };
   const pickFolderTree = (sid: string) => {
     if (filePagesAllowed(sid, null, true)) folderTrees.pick(treePlace(sid, null));
   };
@@ -85,7 +121,8 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
   // split view), or dropped on it in the tree – as entries, not as pages.
   const uploadIntoFolder = ({ folderId, spaceId, files, tree }: FolderUpload) => {
     if ((!files.length && !tree) || needsConnection()) return;
-    if (tree) folderTrees.add(tree, treePlace(spaceId, folderId));
+    if (isSecretSpace(spaceId)) uploadSecret(spaceId, folderId, tree ?? { files });
+    else if (tree) folderTrees.add(tree, treePlace(spaceId, folderId));
     else filePages.upload(files, { spaceId, parentId: null, folder: folderId });
   };
   useWindowListener(FOLDER_UPLOAD_EVENT, (event) => uploadIntoFolder(event.detail));
@@ -127,13 +164,14 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
     const space = boot.spaces.find((s) => s.id === sid);
     if (!space) return false;
     if (space.encrypted || space.encrypt_titles) {
+      // Folders, and files into a folder, are encrypted here (#1662).
+      if (space.encrypted && (folders || activePages.some((p) => p.id === parentId && p.kind === "folder")))
+        return !needsConnection() && keysOpen();
       showNotice(
-        folders
-          ? t("In verschlüsselten Bereichen gibt es noch keine Ordner.", "There are no folders in encrypted spaces yet.")
-          : t(
-              "In verschlüsselten Bereichen kannst du Dateien nur in eine Seite ziehen, nicht als eigene Seiten hochladen.",
-              "In encrypted spaces you can only drop files into a page, not upload them as pages of their own.",
-            ),
+        t(
+          "In verschlüsselten Bereichen kannst du Dateien nur in eine Seite ziehen, nicht als eigene Seiten hochladen.",
+          "In encrypted spaces you can only drop files into a page, not upload them as pages of their own.",
+        ),
       );
       return false;
     }
@@ -155,19 +193,29 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
     let dropped = everything;
     if (folders) {
       const trees = folderId ? everything : everything.filter((item) => hasFolders([item]));
-      folderTrees.add({ dropped: trees }, treePlace(sid, parentId));
+      if (isSecretSpace(sid)) uploadSecret(sid, parentId, { dropped: trees });
+      else folderTrees.add({ dropped: trees }, treePlace(sid, parentId));
       dropped = everything.filter((item) => !trees.includes(item));
       if (!dropped.length) return;
     }
     runWorkspaceAction(resolveDropped(dropped).then(({ files, errors }) => {
       for (const error of errors) reportError(error);
       if (folderId) uploadIntoFolder({ folderId, spaceId: sid, files });
+      // Beside a folder, in an encrypted space: no pages of their own, says why.
+      else if (files.length && isSecretSpace(sid)) filePagesAllowed(sid, null);
       else if (files.length) filePages.upload(files, { spaceId: sid, parentId });
     }));
   };
   // A folder with its subfolders as a ZIP (#1660).
   const downloadFolder = async (id: string) => {
-    if (!needsConnection()) await (await import("@/modules/folders/ui/folder-zip")).downloadZip(folderZipUrl(id), t);
+    if (needsConnection()) return;
+    const page = activePages.find((p) => p.id === id);
+    if (!page || !isSecretSpace(page.space_id)) {
+      await (await import("@/modules/folders/ui/folder-zip")).downloadZip(folderZipUrl(id), t);
+      return;
+    }
+    // Decrypted and packed here (#1662).
+    if (keysOpen()) (await import("@/modules/folders/ui/encrypted-files")).zipSecretFolder({ folderId: id, spaceId: page.space_id, title: page.title, pages: activePages });
   };
   // The file picker, from a click.
   // `databases`: a .csv, .xlsx or .numbers becomes a database ("Neue Seite", #779).

@@ -3,7 +3,6 @@
     "modules/ai/results-proposal.ts -> modules/meetings/meeting-core.ts",
     "modules/ai/results.ts -> modules/meetings/meetings.ts",
     "modules/documents/related-pages.ts -> modules/ai/access.ts",
-    "modules/documents/related-pages.ts -> modules/ai/chunks.ts",
     "modules/documents/related-pages.ts -> modules/ai/semantic.ts",
     "modules/documents/related-pages.ts -> modules/ai/sources.ts",
     "modules/documents/ui/new-page-dialog.tsx -> modules/ai/client.ts",
@@ -91,9 +90,9 @@
     "modules/publishing/ui/shared-editor.tsx -> modules/documents/ui/code-block.tsx",
     "modules/publishing/ui/shared-editor.tsx -> modules/documents/ui/document-block-controls.tsx",
     "modules/publishing/ui/shared-editor.tsx -> modules/documents/ui/format-menus.tsx",
+    "modules/record-access/visible-fields.ts -> modules/database-model/relation-default-filter-server.ts",
     "modules/search/collections.ts -> modules/documents/page-properties-server.ts",
     "modules/search/index-maintenance.ts -> modules/documents/page-properties-server.ts",
-    "modules/search/search-index.ts -> modules/ai/chunks.ts",
     "modules/search/search-index.ts -> modules/documents/page-properties-server.ts",
     "modules/search/ui/collection-view.tsx -> modules/documents/ui/tag-picker.tsx",
     "modules/study/ui/ai-cards.tsx -> modules/ai/client.ts",
@@ -129,6 +128,12 @@
       "search",
       "study",
       "workflows"
+    ],
+    [
+      "database-model",
+      "document-model",
+      "files",
+      "record-access"
     ],
     [
       "databases",

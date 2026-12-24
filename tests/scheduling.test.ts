@@ -41,6 +41,9 @@ setMailSender(async (m) => {
 });
 async function mails() {
   await flushMailQueue(Date.now() + 1000);
+  // A command sends its mails in the background as well: one that run has
+  // claimed is not in `sent` yet, and would turn up in the next test.
+  for (let i = 0; i < 200 && (await one("SELECT id FROM mail_queue WHERE sent_at IS NULL LIMIT 1")); i++) await new Promise((done) => setTimeout(done, 10));
   return sent.splice(0);
 }
 

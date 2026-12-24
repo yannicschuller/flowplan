@@ -641,7 +641,7 @@ export async function verifyEmail(token: string, registrant?: string | null, sig
       await orm.update(la).set({ password_hash: "", email_verified: 1 }).where(eq(la.user_id, userId));
       await orm.update(usersTable).set({ email_verified: 1 }).where(eq(usersTable.id, userId));
       // Raw: table names from a list.
-      for (const table of ["sessions", "passkeys", "api_tokens", "mobile_devices", "watch_tokens", "app_devices", "app_unlock_keys", "user_totp", "user_identities"])
+      for (const table of ["sessions", "passkeys", "api_tokens", "webdav_passwords", "mobile_devices", "watch_tokens", "app_devices", "app_unlock_keys", "user_totp", "user_identities"])
         await run(`DELETE FROM ${table} WHERE user_id=?`, userId);
     });
     await keepConfirmed(userId);

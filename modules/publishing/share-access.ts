@@ -103,7 +103,9 @@ export function checkShareProtection(token: string, p: Protection, now = Date.no
 const unlockPassword = z.string();
 // The right password: the value of the unlock cookie and how long it lasts
 // (never beyond the link's end).
-export async function unlockShare(token: string, password: Parameters<typeof unlockPassword.safeParse>[0], address: string, now = Date.now()) {
+// `lookup`: where the token belongs (links to collect files keep theirs
+// apart, modules/collect/collect-links.ts).
+export async function unlockShare(token: string, password: Parameters<typeof unlockPassword.safeParse>[0], address: string, now = Date.now(), lookup: (token: string) => Promise<Protection | null> = shareProtection) {
   const key = `share:${token}:${address}`.slice(0, 300);
   await pruneLoginFailures(now - FAILURE_WINDOW, now);
   // Reserved before the password is checked, so that parallel guesses
@@ -111,7 +113,7 @@ export async function unlockShare(token: string, password: Parameters<typeof unl
   const attempt = await reserveAttempt([{ key, limit: MAX_FAILURES, windowMs: FAILURE_WINDOW }], now);
   if (!attempt) throw new HttpError(429, "Zu viele Versuche. Bitte in 15 Minuten erneut versuchen.");
   try {
-    const p = await shareProtection(token);
+    const p = await lookup(token);
     const text = unlockPassword.safeParse(password).data?.slice(0, 200) ?? "";
     // The same work whether the link exists and has a password or not.
     const ok = await verifyPassword(text, p?.password_hash || DUMMY_HASH);
@@ -129,9 +131,9 @@ export async function unlockShare(token: string, password: Parameters<typeof unl
   }
 }
 // Set-Cookie headers for both paths of the link: its pages and its API.
-export function unlockCookies(token: string, value: string, maxAge: number) {
+export function unlockCookies(token: string, value: string, maxAge: number, base: "share" | "collect" = "share") {
   const secure = new URL(appUrl()).protocol === "https:" ? "; Secure" : "";
-  return [`/share/${token}`, `/api/share/${token}`].map(
+  return [`/${base}/${token}`, `/api/${base}/${token}`].map(
     (path) => `${SHARE_COOKIE}=${encodeURIComponent(value)}; Path=${path}; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${secure}`,
   );
 }

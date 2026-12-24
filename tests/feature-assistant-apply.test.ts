@@ -26,7 +26,6 @@ import { FEATURE_MODULES, type FeatureModule } from "../modules/instance/feature
 import { FEATURE_BLOCKS, withDependents } from "../modules/feature-modules/feature-blocks";
 import {
   TOTAL_BLOCKS,
-  assistantSteps,
   confirmedSettings,
   instanceChange,
   instanceNewlyOff,
@@ -37,7 +36,6 @@ import {
   proposalOff,
   proposeFeatures,
   protectiveChecklist,
-  seedAnswers,
 } from "../modules/feature-modules/feature-assistant";
 
 const all = [...FEATURE_MODULES];
@@ -150,25 +148,4 @@ test("protective settings: proposed when they change something and are stricter;
   assert.deepEqual(protectiveChecklist(proposeFeatures({ signup: "invited" }).settings, { allowSignup: false }), []);
   // Unknown settings in a proposal are ignored.
   assert.deepEqual(protectiveChecklist([{ key: "publicDemo", value: true, question: "signup", answer: "open" }], {}), []);
-});
-
-test("the introduction: the person's step once, the instance's for administrators, never in a demo", () => {
-  assert.deepEqual(assistantSteps({ firstRun: true, isAdmin: false, demo: false }), { person: true, instance: false }, "a new account");
-  assert.deepEqual(assistantSteps({ firstRun: false, isAdmin: false, demo: false }), { person: false, instance: false }, "the introduction opened again");
-  assert.deepEqual(assistantSteps({ firstRun: true, isAdmin: true, demo: false }), { person: true, instance: true }, "a new administrator");
-  assert.deepEqual(assistantSteps({ firstRun: false, isAdmin: true, demo: false, initialStep: "setup" }), { person: false, instance: true }, "Instanz einrichten");
-  assert.deepEqual(assistantSteps({ firstRun: false, isAdmin: true, demo: false }), { person: false, instance: false });
-  assert.deepEqual(assistantSteps({ firstRun: true, isAdmin: true, demo: true }), { person: false, instance: false });
-});
-
-test("answers seeded from the goal and the admin step, never over the person's own", () => {
-  assert.deepEqual(seedAnswers({}, { goal: "study" }), { purpose: ["study"] });
-  assert.deepEqual(seedAnswers({}, { goal: "team" }), { purpose: ["work"], team: ["team"] });
-  assert.deepEqual(seedAnswers({}, { goal: "other" }), {});
-  assert.deepEqual(seedAnswers({}, { goal: null }), {});
-  // The admin step's answers win over the goal; the person's own over both.
-  assert.deepEqual(seedAnswers({}, { goal: "personal", answers: { team: ["small"], ai: ["no"] } }), { purpose: ["personal"], team: ["small"], ai: ["no"] });
-  assert.deepEqual(seedAnswers({ purpose: ["club"] }, { goal: "study", answers: { purpose: ["work"] } }), { purpose: ["club"] });
-  // Unknown answers are dropped.
-  assert.deepEqual(seedAnswers({}, { answers: { purpose: ["bogus"], team: ["alone", "team"] } }), { team: ["alone"] });
 });

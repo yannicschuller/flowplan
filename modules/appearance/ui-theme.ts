@@ -115,6 +115,11 @@ export const switchesSchema = z
     viewTools: z.enum(["row", "icons"]).optional(),
     topbar: z.enum(["classic", "quiet"]).optional(),
     emptyPageStarters: z.boolean().optional(),
+    pageStartersPlace: z.enum(["text", "bottom"]).optional(),
+    documentListButton: z.boolean().optional(),
+    defaultPageIcon: z.boolean().optional(),
+    subpageButton: z.boolean().optional(),
+    quietTree: z.boolean().optional(),
   })
   .strict();
 
@@ -280,7 +285,7 @@ export const CLEAR_THEME = file(
       light: { bg: "#ffffff", surface: "#f6f5f4", sidebar: "#f8f8f7", hover: "#efefee", border: "#e6e6e6", text: "#252522", secondary: "#514f4b", muted: "#696660", accent: "#0069c4" },
       dark: { bg: "#202020", surface: "#262626", sidebar: "#252525", hover: "#313131", border: "#383838", text: "#f0efed", secondary: "#c4c1bd", muted: "#a39f99", accent: "#62aef0" },
     },
-    fonts: { ui: "system", display: "inter" },
+    fonts: { ui: "system", display: "system-sans" },
     type: { base: 16, sidebar: 14, section: 18, doc: 16, docLeading: 1.5, title: 40, titleWeight: 700, titleTracking: -0.025 },
     density: { sidebarRow: 30, control: 32 },
     radius: { panel: 10, control: 7 },
@@ -295,6 +300,11 @@ export const CLEAR_THEME = file(
     viewTools: "icons",
     topbar: "quiet",
     emptyPageStarters: true,
+    pageStartersPlace: "bottom",
+    documentListButton: false,
+    defaultPageIcon: false,
+    subpageButton: false,
+    quietTree: true,
   },
 );
 

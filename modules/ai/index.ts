@@ -78,7 +78,7 @@
 //   ask (modules/ai/ask.ts, POST /api/ai/ask): retrieval over the full-text index
 //     and – optional – the semantic index (modules/ai/semantic.ts), every
 //     candidate through aiFilter, passages chunked and ranked
-//     (modules/ai/chunks.ts), numbered sources in the X-Flowplan-Sources header.
+//     (modules/shared/chunks.ts), numbered sources in the X-Flowplan-Sources header.
 //     Client: askAi, citationParts. Conversations stay in the browser.
 //     With { page: { pageId } } ("Diese Seite", #135) the open page goes
 //     along in full as source 1 (X-Flowplan-Page: full | truncated).

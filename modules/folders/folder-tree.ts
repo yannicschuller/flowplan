@@ -257,15 +257,18 @@ async function matches(files: { path: string; name: string }[], folders: Map<str
   return out;
 }
 
-async function treeLimits(user: Identity, workspaceId: string): Promise<TreeCheck["limits"]> {
+export async function treeLimits(user: Identity, workspaceId: string): Promise<TreeCheck["limits"] & { usedBytes: number }> {
   const free: number[] = [];
   const quota = await workspaceQuotaMb(workspaceId);
-  if (quota) free.push(quota * 1024 * 1024 - (await workspaceBytes(workspaceId)));
+  const used = quota ? await workspaceBytes(workspaceId) : 0;
+  if (quota) free.push(quota * 1024 * 1024 - used);
   const own = user.isAdmin ? 0 : (await effectiveUserLimits(user.id)).storageMb;
-  if (own) free.push(own * 1024 * 1024 - (await userBytes(user.id)));
+  const mine = own ? await userBytes(user.id) : 0;
+  if (own) free.push(own * 1024 * 1024 - mine);
   return {
     maxFileBytes: (await maxUploadMbFor(user)) * 1024 * 1024,
     freeBytes: free.length ? Math.max(0, Math.min(...free)) : null,
+    usedBytes: used || mine,
     folders: TREE_LIMITS.folders,
     files: TREE_LIMITS.files,
     depth: TREE_LIMITS.depth,

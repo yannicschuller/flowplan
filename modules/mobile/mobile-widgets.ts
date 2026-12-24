@@ -511,7 +511,7 @@ async function pinnedData(ctx: Context, config: WidgetConfig<"pinned">) {
       items.push({ id: f.row_id, kind: "record", title, detail: clip(access.page.title || untitled(), DETAIL), url: url(access.page.id, f.row_id) });
       if (items.length >= MAX_ITEMS * 2) break;
     }
-    return { title: ct("Favoriten", "Favorites"), total: items.length, items: items.slice(0, config.max) };
+    return { title: ct("Favoriten", "Favourites"), total: items.length, items: items.slice(0, config.max) };
   }
   if (config.mode === "recent") {
     // Last opened first; pages behind a PIN or end-to-end encrypted are left
@@ -1205,7 +1205,7 @@ export async function widgetOptions(user: Identity, kind: WidgetKind, query: { p
       return {
         kind,
         modes: [
-          { id: "favorites", name: t("Favoriten", "Favorites") },
+          { id: "favorites", name: t("Favoriten", "Favourites") },
           { id: "page", name: t("Seite oder Ansicht", "Page or view") },
           { id: "recent", name: t("Zuletzt geöffnet", "Recently opened") },
         ],

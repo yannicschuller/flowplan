@@ -73,6 +73,8 @@ import { pageInkDocs } from "@/modules/notebooks/page-ink-store";
 import { emptyInk } from "@/modules/shared/ink/model";
 import { notebookPdf, notebookPdfSheets } from "@/modules/notebooks/ink/notebook-pdf";
 import { commentText, type CommentNode } from "@/modules/document-model/comment-content";
+import { exportedSubspaces, type ExportedSubspace } from "@/modules/workspaces/subspaces";
+import { parseSubspaceHash } from "@/modules/workspaces/subspace-tree";
 import { toFrontmatter, type Frontmatter, type FrontmatterValue } from "./frontmatter";
 import { aliasList, pageAliases } from "@/modules/shared/aliases";
 import { metaFrontmatter } from "@/modules/documents/page-properties-server";
@@ -94,6 +96,11 @@ export type MarkdownExportOptions = {
   // (<title>-<id8>/), so both unpack into the same layout.
   pageId?: string;
   spaceId?: string;
+  // The space's sub-spaces the person may read come along (#1708), each as a
+  // folder of its own (<name>-<id8>/) below its parent's, with an index.md.
+  // false: only the space's own pages (a Git export set up before 0.17.0,
+  // modules/import-export/space-git-export.ts).
+  subspaces?: boolean;
   format: "markdown" | "zip";
   includeSubpages: boolean;
   // One record of the database instead of the whole database.
@@ -143,6 +150,10 @@ const MAX_BYTES = 250 * 1024 * 1024,
   // ZIP's 100 MB and leave room for the pages' own attachments, so a large
   // folder does not fail the export.
   FOLDER_BYTES = 60 * 1024 * 1024;
+// Pages of one export: of a page with its sub-pages or of a space, and of a
+// space together with its sub-spaces.
+const MAX_PAGES = 500,
+  MAX_TREE_PAGES = 2000;
 export const MAX_MARKDOWN_EXPORT_RECORDS = MAX_ARCHIVE_ROWS,
   // Every record brings its file and, with the history, its comments and
   // versions; the Git export reads the same ZIP back (modules/import-export/git-export.ts).
@@ -228,8 +239,14 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
     "SELECT * FROM pages WHERE workspace_id=? AND deleted_at IS NULL ORDER BY position,id",
     workspaceId,
   ), async (page) => !locked.has(page.id) && (!scope || scope.has(page.space_id)) && await pageRole(user, page));
-  // Top-level pages: the one page, or all the person may read in the space.
-  const roots = space ? visible.filter((page) => page.space_id === space.id && !page.parent_id) : [root!];
+  // The sub-spaces that come along, each checked on its own. The emergency
+  // access stays with its approved spaces, which never are sub-spaces.
+  const subspaces = space && options.subspaces !== false && !options.emergency ? await exportedSubspaces(user, space) : [];
+  const included = subspaces.filter((s) => !s.encrypted);
+  // Top-level pages: the one page, or all the person may read in the space
+  // (and in its sub-spaces).
+  const rootsOf = (spaceId: string) => visible.filter((page) => page.space_id === spaceId && !page.parent_id);
+  const roots = space ? [space, ...included.map((s) => s.space)].flatMap((s) => rootsOf(s.id)) : [root!];
   const selected: Page[] = [...roots],
     seen = new Set(roots.map((page) => page.id)),
     rootOf = new Map(roots.map((page) => [page.id, page]));
@@ -243,16 +260,36 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
           selected.push(page);
           rootOf.set(page.id, rootOf.get(selected[index].id)!);
         }
-      if (selected.length > 500)
-        throw new HttpError(
-          413,
-          "Bitte höchstens 500 Seiten je Markdown-Export auswählen.",
-        );
+      if (selected.length > MAX_TREE_PAGES && included.length)
+        throw new HttpError(413, `Der Bereich hat mit seinen Unterbereichen mehr als ${MAX_TREE_PAGES} Seiten. Bitte exportiere die Unterbereiche einzeln.`);
+      if (selected.length > MAX_PAGES && !included.length) throw tooManyPages();
     }
+  if (included.length) {
+    const counts = new Map<string, number>();
+    for (const page of selected) counts.set(page.space_id, (counts.get(page.space_id) || 0) + 1);
+    if ([...counts.values()].some((count) => count > MAX_PAGES)) throw tooManyPages();
+  }
+  // Every sub-space has a folder below its parent's, next to the folders of
+  // the parent's pages. "": the exported space itself.
+  const spaceDirs = new Map<string, string>(space ? [[space.id, ""]] : []);
+  const taken = new Set(space ? rootsOf(space.id).map((page) => `${exportFolder(page)}/`.toLowerCase()) : []);
+  for (const { space: s, parentId } of included) {
+    const above = spaceDirs.get(parentId)!;
+    let dir = `${above}${exportFolder({ id: s.id, title: s.name })}/`;
+    for (let n = 2; taken.has(dir.toLowerCase()); n++) dir = `${above}${exportName(s.name).slice(0, 56)}-${n}-${s.id.slice(0, 8)}/`;
+    taken.add(dir.toLowerCase());
+    for (const page of rootsOf(s.id)) taken.add(`${dir}${exportFolder(page)}/`.toLowerCase());
+    spaceDirs.set(s.id, dir);
+  }
   // In a space export everything of a top-level page goes below its folder.
-  const folders = new Map(roots.map((page) => [page.id, space ? `${exportFolder(page)}/` : ""]));
+  const folders = new Map(roots.map((page) => [page.id, space ? `${spaceDirs.get(page.space_id)!}${exportFolder(page)}/` : ""]));
+  const folderNames = new Set(folders.values());
   const prefix = (pageId: string) => folders.get(rootOf.get(pageId)!.id)!;
-  const prefixOfPath = (path: string) => (space ? path.slice(0, path.indexOf("/") + 1) : "");
+  // The folder of the top-level page a file of the export belongs to.
+  const prefixOfPath = (path: string) => {
+    for (let at = space ? path.lastIndexOf("/") : -1; at > 0; at = path.lastIndexOf("/", at - 1)) if (folderNames.has(path.slice(0, at + 1))) return path.slice(0, at + 1);
+    return "";
+  };
   const paths = new Map<string, string>();
   for (const page of selected) {
     const parentPath = page.parent_id ? paths.get(page.parent_id) : undefined;
@@ -514,6 +551,9 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
             if (zip && paths.has(id)) return pageUrl(id, from);
             return `${appUrl().replace(/\/$/, "")}/${url.hash}`;
           }
+          // The overview of a sub-space in this export: its index.
+          const subspace = parseSubspaceHash(url.hash);
+          if (subspace && spaceDirs.get(subspace)) return relative(from, `${spaceDirs.get(subspace)}index.md`);
         }
         return url.href;
       },
@@ -1129,28 +1169,57 @@ async function collect(user: Identity, options: MarkdownExportOptions) {
         "\n";
     add(path, Buffer.from(markdown.trimEnd() + "\n"), true);
   }
-  // The space's own index: its top-level pages.
-  if (space)
-    add(
-      "index.md",
-      Buffer.from(
-        `# ${markdownText(space.name)}\n\n` +
-          (roots.length
-            ? roots.map((page) => "- " + markdownLink(page.title || ct("Ohne Titel", "Untitled"), paths.get(page.id)!)).join("\n") + "\n"
-            : ct("Dieser Bereich enthält keine Seiten, die du lesen darfst.", "This space has no pages you may read.") + "\n"),
-      ),
-      true,
-    );
+  // The space's own index: its top-level pages and its sub-spaces. The one
+  // of a sub-space names it in its frontmatter, so an import tells it from a
+  // page (modules/import-export/zip-import.ts).
+  const spaceIndex = (s: Space) => {
+    const path = `${spaceDirs.get(s.id)!}index.md`;
+    const pages = rootsOf(s.id);
+    const below = subspaces.filter((child) => child.parentId === s.id);
+    const parts: string[] = [];
+    if (pages.length) parts.push(pages.map((page) => "- " + markdownLink(page.title || ct("Ohne Titel", "Untitled"), relative(path, paths.get(page.id)!))).join("\n") + "\n");
+    else if (!below.length) parts.push(ct("Dieser Bereich enthält keine Seiten, die du lesen darfst.", "This space has no pages you may read.") + "\n");
+    if (below.length)
+      parts.push(
+        `## ${ct("Unterbereiche", "Sub-spaces")}\n\n` +
+          below
+            .map((child) =>
+              child.encrypted
+                ? `- ${markdownText(child.space.name)} – *${ct("Ende-zu-Ende verschlüsselt, nicht in diesem Export", "end-to-end encrypted, not in this export")}*\n`
+                : `- ${markdownLink(child.space.name, relative(path, `${spaceDirs.get(child.space.id)!}index.md`))}\n`,
+            )
+            .join(""),
+      );
+    add(path, Buffer.from((s.id === space!.id ? "" : toFrontmatter({ flowplan: { space: s.id } }) + "\n") + `# ${markdownText(s.name)}\n\n` + parts.join("\n")), true);
+  };
+  if (space) for (const s of [space, ...included.map((child) => child.space)]) spaceIndex(s);
   const record = options.rowId ? dbs.get(root!.id)!.rows[0] : null;
   const name = record ? cellText(record.cells[dbs.get(root!.id)!.schema.fields[0].id]) || recordWord() : space ? space.name : root!.title;
-  return { entries, root, space, name, pending, archived: selected.some((page) => !!page.archived_at), records: recordWindow.records };
+  return { entries, root, space, subspaces, name, pending, archived: selected.some((page) => !!page.archived_at), records: recordWindow.records };
 }
 // In a worker thread (modules/platform/worker-pool.ts): converting every page's HTML
 // held the request thread for seconds (a space of 120 pages: 16 s). There
 // the transaction is a read snapshot of its own connection, which keeps
 // nobody else from the database meanwhile.
+const tooManyPages = () => new HttpError(413, "Bitte höchstens 500 Seiten je Markdown-Export auswählen.");
 export async function exportMarkdown(user: Identity, options: MarkdownExportOptions, job: PoolJobOptions = {}) {
   return await offThread("export.markdown", [user, options], () => markdownHere(user, options), job);
+}
+// What the README of a space export says about its sub-spaces (#1708).
+function subspaceNote(subspaces: ExportedSubspace[]) {
+  if (!subspaces.length) return "";
+  return (
+    ct(
+      "Jeder Unterbereich, den du lesen darfst, liegt in einem Ordner (<Name>-<Kennung>/) im Ordner seines übergeordneten Bereichs, mit einer eigenen index.md und demselben Aufbau.\n\n",
+      "Every sub-space you may read is in a folder (<name>-<id>/), inside the folder of the space it sits in, with an index.md of its own and the same layout.\n\n",
+    ) +
+    (subspaces.some((s) => s.encrypted)
+      ? ct(
+          "Ende-zu-Ende verschlüsselte Unterbereiche sind nicht enthalten; index.md nennt sie.\n\n",
+          "End-to-end encrypted sub-spaces are not included; index.md names them.\n\n",
+        )
+      : "")
+  );
 }
 // One Markdown file; a database's records in parts say which part.
 type MarkdownFile = { bytes: Buffer; name: string; mime: string; records?: { total: number; offset: number; count: number } };
@@ -1158,7 +1227,7 @@ async function markdownHere(
   user: Identity,
   options: MarkdownExportOptions,
 ) {
-  const { entries, root, space, name, pending, archived, records } = await transaction(async () => await collect(user, options));
+  const { entries, root, space, subspaces, name, pending, archived, records } = await transaction(async () => await collect(user, options));
   // Notebooks as PDF (built outside the transaction).
   if (options.format !== "markdown")
     for (const item of pending) {
@@ -1177,7 +1246,8 @@ async function markdownHere(
     return file;
   }
   const spaceNote = space
-    ? ct(
+    ? subspaceNote(subspaces) +
+      ct(
         "Jede Seite der obersten Ebene dieses Bereichs liegt mit allem, was darunter hängt, in einem eigenen Ordner (<Titel>-<Kennung>/); index.md listet sie auf. Innerhalb jedes Ordners gilt:\n\n",
         "Every top-level page of this space is in a folder of its own (<title>-<id>/) with everything below it; index.md lists them. Inside each folder:\n\n",
       )

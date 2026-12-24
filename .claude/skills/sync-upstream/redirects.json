@@ -6102,6 +6102,46 @@
         "bookingPage",
         "bookingCard"
       ]
+    },
+    {
+      "from": "modules/database-model/relation-default-filter.ts",
+      "to": "modules/shared/picker-filter.ts",
+      "names": [
+        "PickerCondition",
+        "PickerFilter"
+      ]
+    },
+    {
+      "from": "modules/files/office-edit.ts",
+      "to": "modules/shared/office-formats.ts",
+      "names": [
+        "OFFICE_MIMES",
+        "OfficeExtension",
+        "isOfficeExtension",
+        "OfficeOffer",
+        "OFFICE_FORMATS",
+        "OfficeFormat"
+      ]
+    },
+    {
+      "from": "modules/files/office-client.ts",
+      "to": "modules/office/office-calls.ts",
+      "names": [
+        "openOfficeFile",
+        "testOfficeServer"
+      ]
+    },
+    {
+      "from": "modules/office/office-server.ts",
+      "to": "modules/instance/office-server-address.ts",
+      "names": [
+        "OFFICE_TEXTS",
+        "officeAllowPrivate",
+        "officeAddress",
+        "checkedOfficeServer",
+        "OfficeServer",
+        "officeServerFromEnv"
+      ]
     }
   ],
   "packages": [

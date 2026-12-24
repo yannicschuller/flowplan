@@ -169,12 +169,21 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
   const [versions, setVersions] = useState<InkVersion[] | null>(null);
   const inkRef = useRef(ink);
   const [canRecognize, setCanRecognize] = useState(false);
-  const loadInk = useCallback((signal: AbortSignal) =>
-    api<{ doc: InkDoc; version: number; canEdit: boolean; fileVersion?: number }>(inkUrl, undefined, {}, signal), [inkUrl]);
+  const loadInk = useCallback(
+    async (signal: AbortSignal) =>
+      // Decrypted on this device (#1662): the server has no annotations of it.
+      src.startsWith("blob:") ? null : await api<{ doc: InkDoc; version: number; canEdit: boolean; fileVersion?: number }>(inkUrl, undefined, {}, signal),
+    [src, inkUrl],
+  );
   useAbortableTask(loadInk, {
     revision: content,
     onStart: () => setCanRecognize(recognitionAvailable()),
     onSuccess(data) {
+      if (!data) {
+        inkRef.current = { version: 0, canEdit: false };
+        setInk(inkRef.current);
+        return;
+      }
       // Hidden for this person (#836): no "Anmerken" for a PDF without
       // annotations; ones that exist stay editable.
       const doc = parseInk(data.doc);

@@ -12,6 +12,7 @@ import { hiddenModulesSchema } from "@/modules/instance/feature-modules-schema";
 import { isDefaultToolbarLayout, parsedToolbarLayout, toolbarLayoutSchema, type ToolbarLayout } from "@/modules/shared/toolbar-layout";
 import { MAX_UPLOAD_MB } from "./upload-limit";
 import { nextcloudServersOf } from "@/modules/shared/nextcloud-links";
+import { OFFICE_FORMATS } from "@/modules/shared/office-formats";
 import { mailRelayHostEntry } from "./mail-relay-filter";
 
 // The instance's default formatting toolbar, as stored: read leniently
@@ -123,6 +124,16 @@ export const instanceSettingsSchema = z.object({
   // Empty (the default): no Nextcloud embeds. Read leniently, saved
   // strictly (checkedNextcloudServers, below).
   nextcloudServers: z.unknown().transform(nextcloudServersOf),
+  // "Office-Dateien bearbeiten" (#1664, modules/office/office-server.ts): the address of
+  // the instance's own Collabora Online or OnlyOffice; "" (the default):
+  // office files are only shown. OFFICE_SERVER_URL in the environment wins.
+  // Saved strictly (checkedOfficeServer, below).
+  officeServerUrl: z.string().max(500).default(""),
+  // What a new text document, spreadsheet or presentation is made as.
+  officeNewFormat: z.enum(OFFICE_FORMATS).default("ooxml"),
+  // "Ordner über WebDAV" (#1663, modules/webdav/webdav.ts): folders as a network drive
+  // with app passwords. Off, the address answers 404.
+  webdav: z.boolean().default(false),
   // Asking GitHub once a day for a newer release, shown to administrators
   // (modules/admin/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
   updateCheck: z.boolean().default(true),
@@ -284,6 +295,9 @@ const defaults = instanceSettingsSchema.parse({
   modulesDefault: [],
   modulesOff: [],
   nextcloudServers: [],
+  officeServerUrl: "",
+  officeNewFormat: "ooxml",
+  webdav: false,
 } satisfies z.input<typeof instanceSettingsSchema>);
 // Read on every use: route handlers and pages run as separate module
 // instances, so an in-memory cache would go stale.
@@ -312,6 +326,12 @@ export async function saveInstanceSettings(input: Parameters<typeof instanceSett
   // addresses unless NEXTCLOUD_ALLOW_PRIVATE=true (modules/nextcloud/nextcloud.ts).
   if (fields && "nextcloudServers" in fields)
     fields = { ...fields, nextcloudServers: (await import("@/modules/instance/nextcloud-servers")).checkedNextcloudServers(fields.nextcloudServers) };
+  // The office server's address strictly (modules/office/office-server.ts).
+  if (input && typeof input === "object" && "officeServerUrl" in input) {
+    const office = await import("./office-server-address");
+    if (office.officeServerFromEnv() !== undefined) throw new HttpError(409, office.OFFICE_TEXTS.fixed);
+    input = { ...input, officeServerUrl: office.checkedOfficeServer((input as { officeServerUrl: unknown }).officeServerUrl) };
+  }
   for (const key of ["modulesDefault", "modulesOff"] as const)
     if (fields && key in fields) hiddenModulesSchema.parse(fields[key]);
   // Fields a form does not send keep their stored value.

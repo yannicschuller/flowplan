@@ -60,13 +60,13 @@ import {
   CodeBlock,
   MathOperations,
   Note,
-  Smiley,
   Sparkle,
   TextAa,
   BookOpen,
   CaretDown,
   CaretRight,
   DotsThree,
+  Smiley,
   Function as FunctionIcon,
   Info,
   Palette,
@@ -112,6 +112,7 @@ import { safeCollisionPadding, safeInsets } from "@/modules/ui/ui/safe-area";
 import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/modules/documents/text-menu-placement";
 import { cutOrCopy, emptyContent, pasteContent, pasteSource, readClipboard, type ClipboardCommand } from "@/modules/ui/text-menu-clipboard";
 import { toolbarLayout } from "@/modules/documents/toolbar-layout-client";
+import { floatingMenuOpened, onOtherFloatingMenu } from "@/modules/editor-kit/floating-menu";
 import { followScroll, inView, keepInside, stopFollowing } from "@/modules/ui/scroll-follow";
 import { requestBlockMenu } from "@/modules/documents/block-menu-request";
 import type { BlockMenuItem } from "@/modules/ui/ui/block-menu";
@@ -445,11 +446,21 @@ export function TextMenu({
       document.removeEventListener("touchcancel", onTouchEnd, true);
     };
   }, [editor, contextAt]);
+  // Only one floating menu at a time (modules/editor-kit/floating-menu.ts).
+  const open = !!place;
+  useSubscription(() => {
+    if (!open || !editor || editor.isDestroyed) return () => {};
+    const { dom } = editor.view;
+    floatingMenuOpened(dom, "text");
+    return onOtherFloatingMenu(dom, "text", close);
+  }, [open, editor, close]);
   // Places the menu again after a scroll (set by the placement below).
   const measureRef = useRef<() => void>(() => {});
   useSubscription(() => {
     if (!place) return () => {};
     const outside = (event: MouseEvent) => {
+      // A finger's press may begin a scroll or drag a handle.
+      if (event instanceof PointerEvent && event.type === "pointerdown" && event.pointerType !== "mouse") return;
       // Its lists open beside it (modules/documents/ui/text-menu.tsx subMenu).
       if (!menu.current?.contains(nodeOf(event.target)) && !elementOf(event.target)?.closest(".text-menu-sub")) close();
     };
@@ -460,6 +471,8 @@ export function TextMenu({
       if (place.mode === "selection" && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && event.key.length === 1) close();
     };
     document.addEventListener("mousedown", outside, true);
+    // A block handle cancels the press, so no mousedown follows it.
+    document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", key);
     document.addEventListener("keydown", typing);
     // A selection menu follows its text (also the one a long press opened,
@@ -475,6 +488,7 @@ export function TextMenu({
     window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("mousedown", outside, true);
+      document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", key);
       document.removeEventListener("keydown", typing);
       window.removeEventListener("scroll", moved, true);

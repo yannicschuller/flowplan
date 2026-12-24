@@ -30,6 +30,9 @@ const HostChange = lazy(() => loadView(() => import("@/modules/appointments/ui/m
 // My tasks uses the chat's picker only when assigning a task or record.
 const PeoplePicker = lazy(() => loadView(() => import("@/modules/chat/ui/people-picker").then((m) => ({ default: m.PeoplePicker }))));
 
+// "Collect files" of a folder (modules/folders/ui/folder-view.tsx, #1661): the links are built on the folders.
+const CollectDialog = lazy(() => loadView(() => import("@/modules/collect/ui/collect-dialog").then((m) => ({ default: m.CollectDialog }))));
+
 declare module "@/modules/ui/host-slots" {
   interface Hosts {
     editor: typeof import("@/modules/screens/ui/editor");
@@ -52,6 +55,8 @@ declare module "@/modules/ui/host-slots" {
     CalendarChanged: typeof CalendarChanged;
     // The meeting screen's: a team's booking goes to another member.
     HostChange: typeof HostChange;
+    // The folder view's: the links that collect files into it.
+    CollectDialog: typeof CollectDialog;
   }
 }
 
@@ -60,4 +65,4 @@ registerHosts({
   databaseView: () => import("@/modules/screens/ui/database-view"),
 });
 
-registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, SendDisplay, PeoplePicker, SameNamesDialog, CalendarChanged, HostChange });
+registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, SendDisplay, PeoplePicker, SameNamesDialog, CalendarChanged, HostChange, CollectDialog });

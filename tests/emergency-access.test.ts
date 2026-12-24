@@ -217,8 +217,11 @@ test("the access is read-only: every write on the holder's content is refused", 
 test("export: a ZIP of the private space without workspace-only or PIN content; the holder is told", async () => {
   const w = await world();
   const linkId = await granted(w);
+  // A sub-space of it was never part of what the contact may read (#1708).
+  await run("INSERT INTO spaces(id,workspace_id,name,visibility,owner_id,icon,parent_id) SELECT ?,workspace_id,?,'team',owner_id,icon,id FROM spaces WHERE id=?", id(), "UNTERBEREICH", w.mine);
   const zip = await em.emergencyExport(w.bob, linkId, w.mine);
   assert.equal(zip.mime, "application/zip");
+  for (const [name, data] of await readExportZip(zip.bytes)) assert.doesNotMatch(name + data.toString("utf8"), /UNTERBEREICH|Unterbereich|sub-space/);
   const all = [...(await readExportZip(zip.bytes)).values()].map((b) => b.toString("utf8")).join("\n");
   assert.match(all, new RegExp(PRIVATE));
   for (const hidden of [TEAM, PIN, OTHER]) assert.doesNotMatch(all, new RegExp(hidden));

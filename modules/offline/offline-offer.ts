@@ -1,9 +1,8 @@
 // Offering offline use per device (#295): offline use is off on every new
 // device, and people only notice once they are offline and nothing is
-// there. The introduction asks on the device it runs on
-// (modules/onboarding/ui/onboarding.tsx, step "Auch ohne Verbindung arbeiten?"); every
-// other browser or device the person signs in on later asks once with a
-// small dismissible card (modules/offline/ui/offline-offer.tsx). The answer is kept
+// there. Every browser or device the person signs in on asks once with a
+// small dismissible card (modules/offline/ui/offline-offer.tsx); the one the
+// introduction ran on only a week later (modules/onboarding/ui/onboarding.tsx). The answer is kept
 // on the device (localStorage, like the offline switch itself, which lives
 // in the device's storage – modules/offline/ui/offline.ts): "Offline nutzen" and
 // "Nicht mehr fragen" end it, "Später" asks again after a week.
@@ -40,8 +39,7 @@ export type OfferFacts = {
   now: number;
 };
 
-// Whether this device may be asked at all (the introduction's step uses
-// this without the stored answer: there the person goes through it anyway).
+// Whether this device may be asked at all, whatever it answered before.
 export function offlineOfferPossible(f: Pick<OfferFacts, "supported" | "nativeApp" | "guest" | "demo" | "enabled">) {
   return f.supported && !f.nativeApp && !f.guest && !f.demo && !f.enabled;
 }

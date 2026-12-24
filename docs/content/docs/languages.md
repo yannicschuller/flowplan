@@ -5,7 +5,7 @@ new: beim-uebersetzen-helfen 2026-11-17
 
 # Sprachen und Übersetzungen
 
-Flowplan gibt es in {{facts.languages|word}} Sprachen: **Japanisch** (日本語) **und Englisch**. Englisch gibt es zusätzlich als **English (US)**: dieselben Texte, aber Datumsangaben mit dem Monat zuerst und Wochen ab Sonntag. Japanisch ist die Voreinstellung.
+Flowplan gibt es in {{facts.languages|word}} Sprachen: **Japanisch** (日本語) **und Englisch**. Englisch ist britisches Englisch und zusätzlich gibt es **English (US)**: Datumsangaben mit dem Monat zuerst, Wochen ab Sonntag und die Oberfläche in [amerikanischer Schreibweise](#englisch-britisch-oder-amerikanisch). Japanisch ist die Voreinstellung.
 
 > [!TIP]
 > Hilf mit, Flowplan in deine Sprache zu bringen: Auf [translate.flowplan.org](https://translate.flowplan.org) übersetzt du direkt im Browser, angemeldet mit GitHub – [so geht’s](#beim-uebersetzen-helfen).
@@ -23,6 +23,20 @@ Unter **Einstellungen → Darstellung & Sprache → Uhrzeit** legst du fest, wie
 Das gilt für Uhrzeiten überall in der Oberfläche, etwa „An diesem Tag erledigt“ im [Journal](/journal), Meine Aufgaben, Chat, Besprechungen, Erinnerungen und Daten im Text. Datumseigenschaften in Datenbanken folgen ihr ebenfalls, außer die Eigenschaft legt selbst 24 oder 12 Stunden fest. {since=0.16.0} Auch E-Mails, Push-Hinweise, Chat-Apps, Einladungen zu Besprechungen und Live Activities zeigen Uhrzeiten in deinem Format. Bei **Automatisch** nehmen sie das Format, das dein Gerät zuletzt gemeldet hat – Flowplan merkt es sich, wenn du die Web-App, die Desktop-App oder die App öffnest; vorher gilt die Sprache. {since=0.16.0}
 
 Was du selbst anlegst – Seiten, Datenbanken, Eigenschaften –, bleibt in der Sprache, in der es entstanden ist. Vorlagen und Beispielinhalte gibt es auf Deutsch und Englisch; Konten auf Japanisch bekommen die englischen. {since=0.15.0}
+
+### Englisch: britisch oder amerikanisch {since=0.17.0}
+
+**English** schreibt durchgehend britisch, **English (US)** durchgehend amerikanisch:
+
+| | English | English (US) |
+| --- | --- | --- |
+| Schreibweise | colour, favourite, centre, licence, cancelled | color, favorite, center, license, canceled |
+| Endungen | customise, organise, summarise | customize, organize, summarize |
+| Wörter | tick off, on holiday | check off, on vacation |
+| Datum | 26 Nov 2026 | Nov 26, 2026 |
+| Wochenbeginn | Montag | Sonntag |
+
+Das gilt für die Oberfläche, E-Mails, Push-Hinweise, Meldungen des Servers, „Was ist neu“ und mitgelieferte Vorlagen. Was du selbst schreibst, bleibt, wie es ist. Diese Dokumentation nennt die britischen Beschriftungen.
 
 ## Beim Übersetzen helfen
 

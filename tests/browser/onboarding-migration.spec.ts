@@ -6,7 +6,7 @@ import { ZipFile } from "yazl";
 
 // The introduction for people moving from another tool: "Woher kommst
 // du?" with the export guide and the import of a Notion HTML export into the
-// first space, "So heißt das hier", starters by goal, the sample space, and
+// first space with the terms, starters by goal, the sample space, and
 // afterwards the checklist "Erste Schritte" in the sidebar ticking itself.
 // SHOTS=<dir> also writes screenshots there.
 
@@ -29,7 +29,7 @@ function notionZip() {
   });
 }
 
-test("moving from Notion: guide, import, terms, starters, sample space and the checklist", async ({ page, browser }, info) => {
+test("moving from Notion: guide, import with the terms, starters, sample space and the checklist", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "One run covers the flow; the phone layout is checked by onboarding.spec.ts.");
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -63,18 +63,13 @@ test("moving from Notion: guide, import, terms, starters, sample space and the c
   await expect(dialog.getByRole("heading", { name: "Hallo Nora!" })).toBeFocused();
   await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
 
-  // The first account of an instance is its administrator: traffic lights.
+  // The first account of an instance is its administrator: who may create an
+  // account, and what is still red, as a note.
   await expect(dialog.getByRole("heading", { name: /^(Instanz einrichten|Woher kommst du\?)$/ })).toBeVisible();
   if (await dialog.getByRole("heading", { name: "Instanz einrichten" }).isVisible()) {
-    const lights = dialog.locator(".onboarding-setup li");
-    await expect(lights).toHaveCount(5);
-    await expect(dialog.getByRole("link", { name: /^E-Mail-Versand: / })).toHaveAttribute("href", "#settings/instance/mail");
-    await expect(dialog.getByRole("link", { name: /^Sicherung: / })).toHaveAttribute("href", "#settings/instance/storage/backup");
+    await expect(dialog.getByText("Bevor echte Daten hineinkommen")).toBeVisible();
     await shot("onboarding-admin-setup");
     await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
-    // "Was braucht deine Instanz?" (#838): skipped here.
-    await expect(dialog.getByRole("heading", { name: "Was braucht deine Instanz?" })).toBeVisible();
-    await dialog.getByRole("button", { name: "Schritt überspringen" }).click();
   }
 
   // Where from: Notion, with where its export is, and the import.
@@ -86,10 +81,8 @@ test("moving from Notion: guide, import, terms, starters, sample space and the c
   await dialog.getByLabel("Export aus Notion importieren").setInputFiles({ name: "Notion-Export.zip", mimeType: "application/zip", buffer: await notionZip() });
   await expect(dialog.getByRole("status").filter({ hasText: "importiert" })).toContainText("Seiten", { timeout: 60_000 });
   await shot("onboarding-source-notion");
-  await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
-
-  // What it's called here.
-  await expect(dialog.getByRole("heading", { name: "So heißt das hier" })).toBeFocused();
+  // What it's called here: folded below the import.
+  await dialog.getByText("Was du aus Notion kennst – und wie es in Flowplan heißt.").click();
   const table = dialog.getByRole("table", { name: "Begriffe aus Notion und in K-Note" });
   await expect(table.getByRole("row", { name: /^Teamspace/ })).toContainText("Bereich");
   await expect(table.getByRole("row", { name: /^Synced block/ })).toContainText("Synchronisierter Block");
@@ -100,62 +93,49 @@ test("moving from Notion: guide, import, terms, starters, sample space and the c
   await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
 
   // What for: other starters for projects, and a sample space to try.
-  await expect(dialog.getByRole("heading", { name: "Womit möchtest du starten?" })).toBeVisible();
-  await expect(dialog.getByRole("button", { name: /^Aufgaben/ })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Wofür nutzt du Flowplan vor allem?" })).toBeVisible();
   await dialog.getByRole("radio", { name: "Projekte & Tickets" }).check();
-  // The goal suggests a settings level (#294).
-  await expect(dialog.locator(".onboarding-level-hint")).toContainText("„Normal“");
+  await dialog.getByText("Gleich Seiten anlegen (optional)").click();
   await expect(dialog.getByRole("button", { name: /^Aufgaben/ })).toHaveCount(0);
   await dialog.getByRole("button", { name: /^Sprint-Board/ }).click();
   await dialog.getByRole("button", { name: "Beispielbereich erstellen" }).click();
   await expect(dialog.getByText("„Beispielbereich“ ist erstellt")).toBeVisible();
   await expect(page.locator(".sidebar").getByText("Beispielbereich").first()).toBeAttached();
   await dialog.getByRole("button", { name: "1 erstellen und weiter" }).click();
-  // "Was brauchst du?" (#838): a new account's feature step, skipped here.
-  await expect(dialog.getByRole("heading", { name: "Was brauchst du?" })).toBeVisible({ timeout: 15_000 });
-  await dialog.getByRole("button", { name: "Schritt überspringen" }).click();
-  await expect(dialog.getByRole("heading", { name: "Was K-Note anders macht" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
-  await expect(dialog.getByRole("heading", { name: "Wie möchtest du benachrichtigt werden?" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Weiter", exact: true }).click();
-  // Offline use on this device (#295): what is stored, and the choice.
-  await expect(dialog.getByRole("heading", { name: "Auch ohne Verbindung arbeiten?" })).toBeFocused();
-  await expect(dialog).toContainText("Einstellungen → Offline & Geräte");
-  await expect(dialog.getByRole("button", { name: "Offline nutzen" })).toBeVisible();
-  await shot("onboarding-offline-step");
-  await dialog.getByRole("button", { name: "Nicht mehr fragen" }).click();
-  expect(await page.evaluate(() => localStorage.getItem("flowplan-offline-offer"))).toBe("never");
   await expect(dialog.getByRole("heading", { name: "Alles bereit!" })).toBeVisible();
   await expect(dialog).toContainText("Sprint-Board");
   await expect(dialog).toContainText("Erste Schritte");
   await dialog.getByRole("button", { name: "Los geht's" }).click();
   await expect(dialog).toBeHidden();
-  // … stored as the person's own level.
-  expect((await (await page.request.get("/api/bootstrap")).json()).settingsLevel).toEqual({ level: "normal", own: true });
 
   // The checklist: imported in the introduction already, so no import item.
   const list = page.getByRole("region", { name: "Erste Schritte" });
   await expect(list).toBeVisible();
   await expect(list.getByRole("checkbox")).toHaveCount(5);
-  await expect(list.getByRole("checkbox", { name: "Inhalte importieren" })).toHaveCount(0);
+  await expect(list.getByRole("button", { name: "Inhalte importieren" })).toHaveCount(0);
   await expect(list).toContainText("0 von 5");
-  // The search ticks itself.
-  await page.locator("main").focus();
-  await page.keyboard.press("ControlOrMeta+k");
+  // A line starts what it names: "Suche …" opens the search, which ticks
+  // the item. The list then folds to its head.
+  await list.getByRole("button", { name: /^Suche und Befehle ausprobieren/ }).focus();
   await expect(page.getByRole("dialog", { name: "Schnellsuche" })).toBeVisible();
   // (The sidebar is hidden from assistive technology while the search is open.)
   await expect(page.locator(".getting-started-count")).toHaveText("1 von 5");
   await page.keyboard.press("Escape");
-  await expect(list.getByRole("checkbox", { name: /^Suche und Befehle ausprobieren/ })).toBeChecked();
-  // A new page from the list ticks "Eine erste Seite schreiben".
-  await list.getByRole("button", { name: "Neue Seite" }).click();
+  await expect(list.getByRole("checkbox")).toHaveCount(0);
+  const head = list.getByRole("button", { name: /^Erste Schritte\s*1 von 5$/ });
+  await expect(head).toHaveAttribute("aria-expanded", "false");
+  await head.click();
+  await expect(list.getByRole("checkbox", { name: /Suche und Befehle ausprobieren/ })).toBeChecked();
+  // A new page from the list ticks "Eine erste Seite schreiben"; opened by
+  // hand, the list stays open.
+  await list.getByRole("button", { name: "Eine erste Seite schreiben" }).click();
   const create = page.getByRole("dialog", { name: "Neue Seite" });
   await create.getByRole("textbox", { name: "Name" }).fill("Meine erste Seite");
   await create.getByRole("button", { name: "Seite erstellen" }).click();
   await expect(create).toBeHidden();
-  await expect(list.getByRole("checkbox", { name: "Eine erste Seite schreiben" })).toBeChecked();
-  // By hand.
-  await list.getByRole("checkbox", { name: "Die App installieren" }).check();
+  await expect(list.getByRole("checkbox", { name: /Eine erste Seite schreiben/ })).toBeChecked();
+  // Only the box ticks by hand.
+  await list.getByRole("checkbox", { name: /Die App installieren/ }).check();
   await expect(list).toContainText("3 von 5");
   await shot("onboarding-checklist-sidebar");
   // The sample space goes with one click.
@@ -168,7 +148,7 @@ test("moving from Notion: guide, import, terms, starters, sample space and the c
   expect(boot.gettingStarted).toMatchObject({ hidden: true, goal: "projects", source: "notion" });
   expect(boot.sampleSpace).toBeNull();
   expect(boot.pages.some((p: { title: string }) => p.title.startsWith("Besprechungen"))).toBe(true);
-  // This device answered in the introduction: no card after a reload.
+  // This device has an answer (the specs' storage): no card after a reload.
   await page.reload();
   await expect(page.locator(".sidebar")).toBeVisible();
   await page.waitForTimeout(3500);

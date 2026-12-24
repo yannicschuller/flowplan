@@ -6,7 +6,6 @@ import { createdResult } from "../helpers/created-result";
 test("a new collection from a tag chip lists the tagged page", async ({ page }, testInfo) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const phone = testInfo.project.name === "mobile";
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
@@ -16,11 +15,18 @@ test("a new collection from a tag chip lists the tagged page", async ({ page }, 
   const tagged = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Mit Tag ${tag}` })).id;
   await command({ action: "page.properties", pageId: tagged, addTags: [tag] });
   await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Ohne Tag ${tag}` });
-  if (phone) await command({ action: "sidebar.state", workspaceId: boot.workspace.id, changes: { "go:collections": true } });
 
   await page.goto("/#home");
-  if (phone) await page.locator(".mobile-tab-bar").getByRole("button", { name: /Navigation öffnen|Menü/ }).click();
-  await page.getByRole("region", { name: "Sammlungen" }).getByRole("button", { name: "Neue Sammlung", exact: true }).click();
+  // Without a collection the sidebar has no such section: the quick search
+  // creates the first one.
+  const input = page.getByLabel("Suchen oder Befehl");
+  // The keyboard is heard once the workspace is there.
+  await expect(async () => {
+    if (!(await input.isVisible())) await page.keyboard.press("ControlOrMeta+k");
+    await expect(input).toBeVisible({ timeout: 3_000 });
+  }).toPass({ timeout: 30_000 });
+  await input.fill(">Neue Sammlung");
+  await input.press("Enter");
   const editor = page.getByRole("dialog", { name: "Neue Sammlung", exact: true });
   await editor.getByLabel("Name", { exact: true }).fill(`Getaggt ${tag}`);
   // Nothing chosen yet: the empty state, Save waits for a condition.

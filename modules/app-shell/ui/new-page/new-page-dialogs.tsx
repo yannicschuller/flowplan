@@ -14,6 +14,7 @@ import { encryptTitle, openSpace } from "@/modules/auth/ui/e2ee-store";
 import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
 import { queueDrawioOpen } from "@/modules/drawio/editor-session";
 import { CATALOG_LOCALE, catalogNow, TasksToDatabase, PageToRecord, PagesToRecords, DroppedFilesToRecords } from "../lazy-views";
+import { typeAhead } from "@/modules/editor-kit/typed-ahead";
 import { runWorkspaceAction } from "../background-tasks";
 import type { ShellModel } from "../shell-model";
 export function NewPageDialogs({ shell }: { shell: ShellModel }) {
@@ -28,7 +29,7 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
   const { openPage } = pageOpening;
   const { clearSelection, pagesLabel } = pageSelection;
   const { uiAi } = prefs;
-  const { focusTitleOf: focusTitleOfRef } = titleFocus;
+  const { newPageShown } = titleFocus;
   const { activePages, canCreate, e2eeState } = view;
   return (
     <>
@@ -108,6 +109,11 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
         onError={notifyError}
         onSubmit={async (e) => {
           e.preventDefault();
+          // Where the caret goes once the page is open: with a name into the
+          // first line of the text – of a page without one (a database, a
+          // whiteboard …) to the end of the title – without a name into the
+          // title.
+          const caretFor = (kind: string) => (!newTitle.trim() ? "title" : kind === "document" ? "text" : "title-end");
           // Offline – or below a page made offline that the server does not
           // have yet – the page is made on this device and created once the
           // connection is back (#370). Not offline: journals, dashboards,
@@ -151,8 +157,9 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
             setCreate(false);
             setAiCreate(false);
             setAiProposal(null);
-            focusTitleOfRef.current = id;
+            const typing = typeAhead();
             runWorkspaceAction(openPage(id));
+            typing.into(caretFor(kind), newPageShown(id));
             return;
           }
           // A failure shows inside this dialog, with "Retry" submitting again.
@@ -161,6 +168,7 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
           // gets its title encrypted in the browser.
           const titleEncrypted = !!(boot.spaces.find((s) => s.id === spaceId))?.encrypt_titles;
           if (titleEncrypted && !e2eeState.unlocked) return setE2eeDialog("unlock");
+          const typing = typeAhead();
           const result = await act({
             action: "page.create",
             workspaceId: boot.workspace.id,
@@ -205,8 +213,12 @@ export function NewPageDialogs({ shell }: { shell: ShellModel }) {
             setCreate(false);
             setAiCreate(false);
             setAiProposal(null);
-            focusTitleOfRef.current = String(result.id);
             runWorkspaceAction(openPage(String(result.id)));
+            typing.into(caretFor(starterTemplate ? (catalogNow()[starterTemplate]?.kind ?? newKind) : newKind), newPageShown(String(result.id)));
+          } else {
+            // Not created: the words typed on go into the name's field.
+            const typed = typing.cancel();
+            if (typed) setNewTitle(newTitle + typed);
           }
         }}
       />

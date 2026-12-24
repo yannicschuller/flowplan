@@ -12,7 +12,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { elementOf } from "@/modules/ui/dom-target";
 import { ArrowCounterClockwise } from "@phosphor-icons/react";
 import type { AdminSummary } from "@/modules/admin/admin-summary";
-import { OVERVIEW_HASH, OVERVIEW_SEGMENT, parseSettingsHash, settingsHash, settingsWithoutDisplays, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
+import { OVERVIEW_HASH, OVERVIEW_SEGMENT, parseSettingsHash, settingsHash, settingsWithoutDisplays, settingsWithoutDrive, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
 import { useSettingsDialog } from "@/modules/settings-kit/ui/settings-frame";
 import { sectionVisible } from "@/modules/settings-kit/settings-level";
 import { settingsWithoutAi } from "@/modules/settings-kit/settings-ai";
@@ -153,7 +153,9 @@ function SettingsScreen(props: UserSettingsProps) {
   const route = useSettingsRoute(undefined, admin);
   // The AI switched off in Funktionen (#1374, modules/settings-kit/settings-ai.ts): no AI section or part.
   // Displays of one's own (#1516) only where the person can have some.
-  const own = boot.instance?.ownDisplays ? USER : settingsWithoutDisplays(USER);
+  // and network drives (#1663) only where the administration allows them.
+  const drive = boot.instance?.webdav ? USER : settingsWithoutDrive(USER);
+  const own = boot.instance?.ownDisplays ? drive : settingsWithoutDisplays(drive);
   const user = aiShown ? own : settingsWithoutAi(own);
   // The dialog (wide screens) opens on "Darstellung & Sprache", not on the
   // overview: the overview is one item of its sidebar (#settings/overview).

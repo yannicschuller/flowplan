@@ -78,7 +78,7 @@ const DetailsToggle = ({ checked, onChange, disabled }: { checked: boolean; onCh
   const t = useT();
   return (
     <SettingsToggle
-      label={t("Titel und Organisator am Raum-Display zeigen", "Show title and organizer on the room display")}
+      label={t("Titel und Organisator am Raum-Display zeigen", "Show title and organiser on the room display")}
       hint={t("Sonst steht dort nur „Belegt“. Private Termine bleiben immer verborgen.", "Otherwise it only says “Busy”. Private events always stay hidden.")}
       checked={checked}
       disabled={disabled}

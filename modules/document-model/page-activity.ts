@@ -184,7 +184,7 @@ export async function pageReaders(user: Identity, page: Page) {
       self: reader.id === user.id,
     }));
 }
-async function groupsOf(userId: string) {
+export async function groupsOf(userId: string) {
   return (await orm.select({ group_id: groupMembersTable.group_id }).from(groupMembersTable).where(eq(groupMembersTable.user_id, userId))).map((g) => g.group_id);
 }
 

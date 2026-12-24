@@ -22,13 +22,14 @@ async function setup(page: Page, repeat: boolean) {
       if (boot.discoveryFolds?.[panel]) await command({ action: "profile.discoveryFold", panel, collapsed: false });
     }
   }
-  const stamp = `${Date.now()}`;
+  // A word of letters: pages are related by the words of their titles, and a
+  // number alone does not make them so (modules/documents/title-words.ts).
+  const stamp = [...`${Date.now()}`].map((digit) => "abcdefghij"[Number(digit)]).join("");
   const spaceId: string = boot.spaces[0].id;
   const create = async (title: string): Promise<string> => (await command({ action: "page.create", spaceId, title, kind: "document" })).id;
   const first = await create(`Erste ${stamp}`);
   const second = await create(`Zweite ${stamp}`);
   const source = await create(`Quelle ${stamp}`);
-  // One tag on all three: related to each other.
   const tag = await command({ action: "tag.save", name: `Falten-${stamp}`, spaceId });
   for (const id of [first, second, source]) await command({ action: "page.properties", pageId: id, addTags: [tag.id] });
   // The source links to both: each lists it under "Verlinkt von".

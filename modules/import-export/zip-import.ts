@@ -43,7 +43,8 @@ import type { Field, Identity, Row, Space } from "@/modules/shared/types";
 import { maxImportEntries, maxImportPages, tooManyPages, importReport } from "./importers/types";
 import { documentAnchors, findAnchor, pendingAnchor, resolvePendingAnchors } from "./import-anchors";
 import { forEachAsync } from "@/modules/shared/each-async";
-import { isNotionHtml, notionHtmlPage, notionOptionColors } from "./importers/notion-html";
+import { isNotionHtml, notionHtmlPage, notionOptionColors, notionPageProperties, notionTableRows, notionTimes } from "./importers/notion-html";
+import { matchRecordPages, notionIdOf } from "./importers/notion-tree";
 import { colorOptions } from "@/modules/database-model/option-colors";
 import type { PageTagColor } from "@/modules/document-model/page-properties";
 import { notionCsvColumns, notionPropertyTypes, notionDate, relationItems, type NotionType, type RelationItem } from "./importers/notion-props";
@@ -112,7 +113,8 @@ function dataSource(key: string) {
 // `own`: the page whose folder it is, if one is found. `page`: the same, or
 // for a folder of a title that several pages share, the page of the folder
 // it lies in (the twins' parent), so its pages stay below that one.
-// `keys`: the pages, the only owners. `entries`: every path of the ZIP, so a
+// `twins`: the pages that share such a folder, for a page in it that one of
+// them names. `keys`: the pages, the only owners. `entries`: every path of the ZIP, so a
 // folder holding only attachments ("Title abcd-wxyz/bild.png") claims its page.
 export function folderPages(keys: Iterable<string>, entries: Iterable<string>) {
   const all = new Set(keys);
@@ -182,7 +184,8 @@ export function folderPages(keys: Iterable<string>, entries: Iterable<string>) {
     if (matches.length === 1) own.set(folder, matches[0]);
   }
   const page = (folder: string): string => own.get(folder) ?? (shared.has(folder) ? page(posix.dirname(folder)) : folder);
-  return { own: (folder: string) => own.get(folder) ?? folder, page };
+  const twins = (folder: string) => (shared.has(folder) ? [...new Set([...(byTitle.get(folder) || []), ...(byTitle.get(shortOf(folder)?.[1] ?? "") || [])])] : []);
+  return { own: (folder: string) => own.get(folder) ?? folder, page, twins };
 }
 
 // Notion writes a link's path with spaces as %20 but "#", "(" and ")" as
@@ -480,7 +483,10 @@ function flowplanDays(nodes: Map<string, Node>, text: (path: string) => string) 
 // every page below it side by side, with "## Unterseiten" lists naming each
 // page's children; a database is pages/<title>-<id>.md plus tables/<id>.csv
 // and its record documents records/<id>/*.md. A space export holds one such
-// folder (<title>-<id>/) per top-level page and an index.md listing them.
+// folder (<title>-<id>/) per top-level page and an index.md listing them;
+// a sub-space (#1708) is a folder of the same layout inside, its index.md
+// naming the space in the frontmatter – it becomes a page with the
+// sub-space's pages below it.
 // Returns each page's parent and title from that structure, the records of
 // each database, and leaves out what is no page (the space's list, comments
 // and versions of the history option).
@@ -488,12 +494,30 @@ const SUBPAGES = /\n+## (?:Unterseiten|Sub-pages)\n([\s\S]*)$/;
 function flowplanLayout(entries: Map<string, ZipData>, nodes: Map<string, Node>, text: (path: string) => string) {
   const readme = entries.get("README.txt");
   if (!entries.has("index.md") || !/^﻿?(?:Flowplan|K-Note) Markdown/.test(readme ? zipText(readme) : "")) return null;
-  const units = [...nodes.keys()].filter((key) => /^[^/]+\/index$/.test(key)).map((key) => key.slice(0, -"index".length));
+  const folderIndex = /^((?:[^/]+\/)*)[^/]+\/index$/;
+  // The folders of sub-spaces ("" the space itself), then the folders of
+  // the top-level pages directly in one of them.
+  const spaces = new Set([""]);
+  for (const key of [...nodes.keys()].filter((key) => folderIndex.test(key)).sort((a, b) => a.split("/").length - b.split("/").length)) {
+    const flowplan = spaces.has(folderIndex.exec(key)![1]) && nodes.get(key)!.kind === "document" ? splitFrontmatter(text(nodes.get(key)!.path)).data.flowplan : null;
+    if (flowplan && typeof flowplan === "object" && "space" in flowplan) spaces.add(key.slice(0, -"index".length));
+  }
+  const units = [...nodes.keys()]
+    .filter((key) => folderIndex.test(key) && spaces.has(folderIndex.exec(key)![1]))
+    .map((key) => key.slice(0, -"index".length))
+    // The nearest folder first (unitOf).
+    .sort((a, b) => b.length - a.length);
   // A space export: the space's own list is no page.
   if (units.length) nodes.delete("index");
   else units.push("");
   const unitOf = (key: string) => units.find((unit) => key.startsWith(unit));
-  const parents = new Map<string, string>(),
+  // What lies in a sub-space's folder goes below its page.
+  const parents = new Map<string, string>(
+      units.flatMap((unit) => {
+        const above = folderIndex.exec(`${unit}index`)?.[1];
+        return above ? [[`${unit}index`, `${above}index`] as const] : [];
+      }),
+    ),
     records = new Map<string, string[]>(),
     recordTitles = new Map<string, string>(),
     databases = new Map<string, string>(),
@@ -681,7 +705,32 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     own: (folder: string) => copyOf.get(owners.own(folder)) ?? owners.own(folder),
     page: (folder: string) => copyOf.get(owners.page(folder)) ?? owners.page(folder),
   };
-  // The title a record page is matched by (pagesByTitle below).
+  const sourcesOf = (key: string) => [`${key}.html`, `${key}.htm`, `${key}.md`, `${key}.csv`, `${key}_all.csv`].filter((path) => entries.has(path));
+  // Two pages of one title share a folder in Notion's newer exports: a page
+  // in it belongs to the one whose files name its id (#1719). Named by none
+  // or by both, it stays beside them and the report says so.
+  const twinOf = new Map<string, string>();
+  const ambiguous: string[] = [];
+  const idsIn = new Map<string, Set<string>>();
+  const namedBy = (page: string) => {
+    let ids = idsIn.get(page);
+    if (!ids) {
+      const found = sourcesOf(page).flatMap((path) => text(path).replaceAll("%20", " ").match(/(?<![0-9a-f])[0-9a-f]{8}(?:-?[0-9a-f]{4}){3}-?[0-9a-f]{12}/gi) || []);
+      ids = new Set(found.map((id) => id.replaceAll("-", "").toLowerCase()));
+      idsIn.set(page, ids);
+    }
+    return ids;
+  };
+  if (!layout)
+    for (const key of nodes.keys()) {
+      const twins = owners.twins(posix.dirname(key)).filter((page) => page !== key);
+      if (!twins.length) continue;
+      const nid = notionIdOf(key);
+      const naming = nid ? twins.filter((page) => namedBy(page).has(nid)) : [];
+      if (naming.length === 1) twinOf.set(key, copyOf.get(naming[0]) ?? naming[0]);
+      else ambiguous.push(key);
+    }
+  // The title a record page is matched by.
   const recordTitle = (key: string) => {
     const path = documentPath.get(key);
     return layout?.recordTitles.get(key) ?? (path && isHtml(path) ? htmlPage(path).title : null) ?? exportName(posix.basename(key));
@@ -704,7 +753,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   for (const node of nodes.values()) {
     if (node.kind !== "document") continue;
     const folder = posix.dirname(node.key);
-    const parent = nodes.get(folders.own(folder));
+    const parent = nodes.get(twinOf.get(node.key) ?? folders.own(folder));
     const page = {
       key: node.key,
       folder,
@@ -722,16 +771,46 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   for (const folder of new Set(beside.map((page) => page.folder))) for (const database of databasesIn.get(folder)!) tables.add(database);
   // The row of each record page the CSV's rows took (rowPages).
   const recordRow = new Map<string, number>();
-  for (const [key, { database, row }] of recordRows(
-    [...tables].map((database) => ({ key: database.key, folder: posix.dirname(database.key), data: Papa.parse<string[]>(text(database.path), { skipEmptyLines: true }).data })),
-    [...[...inDatabase.values()].flatMap(({ full, short }) => [...full, ...short]), ...beside],
-  )) {
+  const takenRow = (database: string, key: string, row: number) => {
     recordRow.set(key, row);
     const list = rowPages.get(database);
-    if (list) list.push(key);
-    else rowPages.set(database, [key]);
+    if (!list) rowPages.set(database, [key]);
+    else if (!list.includes(key)) list.push(key);
     nodes.delete(key);
-  }
+  };
+  const csvOf = (path: string) => Papa.parse<string[]>(text(path), { skipEmptyLines: true }).data;
+  // Notion's HTML records say which row they are: the database's table
+  // names their ids, their own table the properties (#1719). The records of
+  // a Flowplan export go by title, in order.
+  const matchPages = (database: string, keys: string[]) => {
+    const path = nodes.get(database)?.path;
+    if (!path || !keys.length) return;
+    const [header = [], ...records] = csvOf(path);
+    if (records.length > MAX_IMPORT_ROWS) return; // refused below
+    const table = sourcesOf(database).find(isHtml);
+    const { matched } = matchRecordPages(
+      header,
+      records,
+      keys.map((key) => {
+        const page = documentPath.get(key);
+        return { key, title: recordTitle(key), properties: () => (page && isHtml(page) ? notionPageProperties(text(page)) : new Map<string, string>()) };
+      }),
+      table ? notionTableRows(text(table)) : [],
+    );
+    for (const [row, key] of matched) takenRow(database, key, row);
+  };
+  const isHtmlPage = (key: string) => isHtml(documentPath.get(key) ?? "");
+  for (const [database, keys] of layout?.rowPages ?? []) matchPages(database, [...keys]);
+  for (const [database, { full, short }] of inDatabase) matchPages(database, [...full, ...short].map((page) => page.key).filter(isHtmlPage));
+  const inFolders = [...inDatabase.values()].flatMap(({ full, short }) => [...full, ...short]);
+  for (const [key, { database, row }] of recordRows(
+    [...tables].map((database) => ({ key: database.key, folder: posix.dirname(database.key), data: csvOf(database.path) })),
+    [...inFolders.filter((page) => !isHtmlPage(page.key)), ...beside],
+  ))
+    takenRow(database, key, row);
+  const withoutRow = inFolders.map((page) => page.key).filter((key) => nodes.has(key));
+  // The record made of each record page, for links to it and the pages below it.
+  const recordIds = new Map([...recordRow.keys()].map((key) => [key, id()] as const));
   // The pages of a record (#231): Notion puts them in a folder named like
   // the record page, next to it in the database's folder (a Flowplan
   // export lists them in the record's document). They go below the record
@@ -751,7 +830,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
   for (const [key, day] of days) if (day.skip) nodes.delete(key);
   // A page's parent: a journal for its days, in a Flowplan export the page
   // whose list names it, otherwise the page of its folder.
-  const folderKey = (key: string) => days.get(key)?.journal ?? layout?.parents.get(key) ?? folders.page(posix.dirname(key));
+  const folderKey = (key: string) => days.get(key)?.journal ?? layout?.parents.get(key) ?? twinOf.get(key) ?? folders.page(posix.dirname(key));
   // Below a record: its database is the page's parent.
   const parentKey = (key: string) => recordDatabase.get(folderKey(key)) ?? folderKey(key);
   const recordOf = (key: string) => (recordDatabase.has(folderKey(key)) ? folderKey(key) : undefined);
@@ -826,6 +905,16 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     // Notion links to its pages (and their blocks) by the id at the end of
     // a file name: https://www.notion.so/Title-<id>#<block>.
     const notionPages = new Map<string, string>();
+    const recordHref = (key: string) => {
+      const [rid, page] = [recordIds.get(key), pageIds.get(recordDatabase.get(key) || "")];
+      return rid && page ? `/#page=${page}&row=${rid}` : undefined;
+    };
+    const recordKeys = new Map(
+      [...recordIds.keys()].flatMap((key) => {
+        const nid = notionIdOf(key);
+        return nid ? [[nid, key] as const] : [];
+      }),
+    );
     for (const node of ordered) {
       const match = NOTION_ID.exec(posix.basename(node.key));
       if (match && !notionPages.has(match[1].toLowerCase())) notionPages.set(match[1].toLowerCase(), pageIds.get(node.key)!);
@@ -836,9 +925,12 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     const resolver =
       (from: string, pageId: string, self?: string) =>
       async (href: string, kind: "link" | "image") => {
-        const notion = kind === "link" ? /^https?:\/\/(?:www\.)?notion\.so\/[^?#\s]*?([0-9a-f]{32})(?:\?[^#\s]*)?(?:#([0-9a-f]{32}))?$/i.exec(href) : null;
+        const notion = kind === "link" ? /^https?:\/\/(?:www\.|app\.)?notion\.(?:so|com)\/[^?#\s]*?([0-9a-f]{32})(?:\?[^#\s]*)?(?:#([0-9a-f]{32}))?$/i.exec(href) : null;
         const notionPage = notion && notionPages.get(notion[1].toLowerCase());
         if (notionPage) return notion![2] ? pendingAnchor(`/#page=${notionPage}`, notion![2]) : `/#page=${notionPage}`;
+        const notionRecord = notion && recordKeys.get(notion[1].toLowerCase());
+        const recordLink = notionRecord && recordHref(notionRecord);
+        if (recordLink) return recordLink;
         if (/^(https?:|mailto:)/i.test(href)) return href;
         if (href.startsWith("#") && self && kind === "link" && href.length > 1) return pendingAnchor(`/#page=${self}`, href.slice(1));
         // Any other scheme ("chrome-extension:", RFC 3986) is no file of the ZIP.
@@ -858,6 +950,9 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
         // Plan.excalidraw names the plugin's drawing Plan.excalidraw.md (#935).
         const page = pageIds.get(nodeKey(target)) || (/\.excalidraw$/i.test(target) ? pageIds.get(target) : undefined);
         if (page && kind === "link") return fragment ? pendingAnchor(`/#page=${page}`, fragment) : `/#page=${page}`;
+        // A record: opened in its database.
+        const record = kind === "link" ? recordHref(nodeKey(target)) : undefined;
+        if (record) return record;
         const data = entries.get(target);
         if (!data && (kind === "image" || /\.(pdf|png|jpe?g|gif|webp|avif|svg|zip|docx?|xlsx?|pptx?|odt|txt|mp3|m4a|wav|mp4|mov|webm)$/i.test(target)))
           report.add("file", ct(`„${posix.basename(target).slice(0, 200)}“ fehlt in der ZIP-Datei`, `“${posix.basename(target).slice(0, 200)}” is missing from the ZIP file`), pageId);
@@ -914,12 +1009,18 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
     const anchors = new Map<string, Map<string, string>>();
     const documents: { pid: string; html: string }[] = [];
     const recordDocs: { rid: string; html: string }[] = [];
-    // The record made of each record page (for the pages below it).
-    const recordIds = new Map<string, string>();
     const imageBytes = { bytes: 0 };
     // The import report (modules/import-export/importers/report.ts): entries name the page
     // (and record) by its id.
     const report = importReport();
+    for (const key of withoutRow) {
+      const title = nodes.get(key)?.title;
+      if (title !== undefined) report.add("other", ct(`„${title}“ passt zu keinem Eintrag der Tabelle, als Seite übernommen`, `“${title}” matches no record of the table, kept as a page`), pageIds.get(key));
+    }
+    for (const key of ambiguous) {
+      const title = nodes.get(key)?.title;
+      if (title !== undefined) report.add("other", ct(`Übergeordnete Seite von „${title}“ ist nicht eindeutig`, `The parent page of “${title}” is ambiguous`), pageIds.get(key));
+    }
     for (const [key, problems] of drawingProblems) for (const problem of problems) report.add(problem.kind, problem.detail, pageIds.get(key));
     const databases = new Map<string, { fields: Field[]; path: string; title: string }>();
     const allRows: { rid: string; pid: string; title: string; cells: Row["cells"]; relations: { field: string; items: RelationItem[] }[] }[] = [];
@@ -1009,12 +1110,14 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       ];
       const notionColors = new Map<string, Map<string, PageTagColor>>();
       const notionTypes = new Map<string, NotionType>();
+      const times = new Map<string, string>();
       for (const path of htmlSources)
         if (entries.has(path)) {
           notionOptionColors(text(path), notionColors);
           notionPropertyTypes(text(path), notionTypes);
+          notionTimes(text(path), times);
         }
-      const columns = notionCsvColumns(header.slice(0, 80), records, notionTypes, people, escapeInline);
+      const columns = notionCsvColumns(header.slice(0, 80), records, notionTypes, people, escapeInline, times);
       const fields = columns.map((c) => c.field);
       for (const f of fields) {
         const colors = notionColors.get(f.name);
@@ -1045,21 +1148,13 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
       );
       // The records: converted one by one, then written in batches.
       const rowWrites: (() => Promise<void>)[] = [];
-      // Record pages: by the row they took (recordRows), those of a
-      // Flowplan export by title in order of appearance.
-      const pagesByRow = new Map<number, string>();
-      const pagesByTitle = new Map<string, string[]>();
-      for (const key of rowPages.get(node.key) || []) {
-        const row = recordRow.get(key);
-        if (row !== undefined) {
-          pagesByRow.set(row, key);
-          continue;
-        }
-        const title = recordTitle(key).normalize("NFC");
-        const list = pagesByTitle.get(title);
-        if (list) list.push(key);
-        else pagesByTitle.set(title, [key]);
-      }
+      // Record pages: by the row they took.
+      const pagesByRow = new Map(
+        (rowPages.get(node.key) || []).flatMap((key) => {
+          const row = recordRow.get(key);
+          return row === undefined ? [] : [[row, key] as const];
+        }),
+      );
       await forEachAsync(records, async (record, i) => {
         const relationCells: { field: string; items: RelationItem[] }[] = [];
         let created: string | null = null,
@@ -1081,7 +1176,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           }),
         );
         const title = String(cells.title || "");
-        const pageKey = pagesByRow.get(i) ?? pagesByTitle.get(title.normalize("NFC"))?.shift();
+        const pageKey = pagesByRow.get(i);
         // Flowplan's record documents: properties in the frontmatter (and
         // the CSV), the text below the heading.
         // A Notion HTML record page: its body (the properties are above it).
@@ -1096,8 +1191,7 @@ async function importEntries(user: Identity, workspaceId: string, spaceId: strin
           : markdown
             ? await markdownToHtmlAsync(markdown, resolver(path, pid), { wholePath: exportPaths(path, (file) => entries.has(file), (file) => pageIds.has(nodeKey(file))) })
             : "";
-        const rid = id();
-        if (pageKey) recordIds.set(pageKey, rid);
+        const rid = (pageKey && recordIds.get(pageKey)) || id();
         // Created and edited time of Notion's columns as the record's own.
         const stamp = (value: string | null) => (value ? value.replace("T", " ").slice(0, 16).padEnd(16, " 00:00").slice(0, 16) + ":00" : null);
         const [createdAt, updatedAt] = [stamp(created), stamp(updated)];

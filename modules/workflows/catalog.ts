@@ -264,8 +264,8 @@ const NODE_TEXT = {
     description: ["Wartet, bis eine Person genehmigt oder ablehnt.", "Waits until a person approves or rejects."],
   },
   "ai.summarize": {
-    name: ["KI: Zusammenfassen", "AI: Summarize"],
-    description: ["Fasst einen Text zusammen.", "Summarizes a text."],
+    name: ["KI: Zusammenfassen", "AI: Summarise"],
+    description: ["Fasst einen Text zusammen.", "Summarises a text."],
   },
   "ai.classify": {
     name: ["KI: Einordnen", "AI: Classify"],

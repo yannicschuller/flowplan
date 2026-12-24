@@ -178,7 +178,7 @@ export function SidebarTabBar({
       items.push({ icon: <TextAa size={16} aria-hidden />, label: t("Tabnamen ausblenden", "Hide tab names"), checkbox: true, checked: !!namesHidden, run: () => onNamesHidden(!namesHidden) });
     items.push(
       { icon: <Rows size={16} aria-hidden />, label: t("Alles untereinander anzeigen", "Show everything stacked"), run: onStacked },
-      { icon: <SlidersHorizontal size={16} aria-hidden />, label: t("Seitenleiste anpassen", "Customize sidebar"), run: openSidebarCustomize },
+      { icon: <SlidersHorizontal size={16} aria-hidden />, label: t("Seitenleiste anpassen", "Customise sidebar"), run: openSidebarCustomize },
     );
     if (target && tabs.includes(target) && tabs.length > 1) {
       const at = tabs.indexOf(target);

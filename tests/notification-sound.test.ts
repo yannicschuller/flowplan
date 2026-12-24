@@ -160,7 +160,7 @@ test("the command is documented in the API", () => {
 });
 
 test("the setting can be found in the settings search, in the notifications section", async () => {
-  const { searchSettings } = await import("../modules/settings-kit/settings-sections");
+  const { searchSettings } = await import("../modules/settings/settings-search");
   const section = SETTINGS_SECTIONS.find((s) => s.id === "notifications");
   const entry = section?.entries?.find((e) => e.anchor === "notification-sound");
   assert.ok(entry);

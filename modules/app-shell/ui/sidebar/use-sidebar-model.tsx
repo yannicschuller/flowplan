@@ -12,7 +12,7 @@ import { bySelector, jumpTo } from "@/modules/app-shell/jump";
 import type { Bootstrap } from "@/modules/shared/types";
 import { loadCatalog } from "@/modules/templates/template-catalog-client";
 import { hiddenSidebarTools, saveHiddenSidebarTools } from "@/modules/ui/sidebar-tools-pref-client";
-import { isSidebarToolId, moreSheetOf, setSidebarToolShown, toolRowOf } from "@/modules/shared/sidebar-tools-pref";
+import { helpInMenu, isSidebarToolId, moreSheetOf, setSidebarToolShown, toolRowOf } from "@/modules/shared/sidebar-tools-pref";
 import { openWhatsNew } from "@/modules/instance/update-notes-client";
 import { CATALOG_LOCALE, GettingStarted } from "../lazy-views";
 import { runWorkspaceAction } from "../background-tasks";
@@ -59,6 +59,15 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   // The trash opens as a popover above the footer (modules/documents/ui/trash-popover.tsx);
   // on phones, where "Mehr" is a sheet, as its page.
   const [trashOpen, setTrashOpen] = useState(false);
+  // The instance's legal pages and "Über K-Note": in the help menu, or in
+  // the workspace menu while there is no "?" (#1704).
+  const legal = boot.instance?.legal;
+  const legalItems: AccountItem[] = [
+    ...(legal?.imprint ? [{ id: "imprint", label: t("Impressum", "Legal notice"), icon: Scales, href: legal.imprint, external: true }] : []),
+    ...(legal?.privacy ? [{ id: "privacy", label: t("Datenschutzerklärung", "Privacy policy"), icon: ShieldCheck, href: legal.privacy, external: true }] : []),
+  ];
+  const aboutItem: AccountItem = { id: "about", label: t("Über K-Note", "About K-Note"), icon: InfoIcon, href: "#settings/about" };
+  const infoInMenu = phone || helpInMenu(hiddenTools);
   // The workspace footer keeps Settings in reach and reveals other tools on demand.
   const sidebarTools: SidebarTool[] = [
     { id: "templates", label: t("Vorlagen", "Templates"), icon: SquaresFour, onSelect: openTemplates },
@@ -89,6 +98,7 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
             setShortcuts(true);
           }}
           feedback={feedback}
+          info={[...legalItems, aboutItem]}
         />
       ),
     },
@@ -129,22 +139,18 @@ export function useSidebarModel({ addPageFlow, addressNav, commands, core, dialo
   // The account's entries: in the workspace menu (#565) on every screen –
   // the phone's "Mehr" sheet holds the tools alone (#613); signing out
   // comes last, set apart, in the danger colour (#1374). K-Note's order:
-  // the design, "Über K-Note" with "Was ist neu" as an icon beside it,
-  // then the legal pages (both open outside the app) in one row. The
+  // the design, then "Was ist neu". The legal pages and "Über K-Note" are in
+  // the help menu (#1704); here only while the "?" does not show: on phones
+  // and for who hid it, "Was ist neu" then an icon beside "Über K-Note". The
   // workspace's settings are the menu's first "Einstellungen", not a row
   // here.
-  const legal = boot.instance?.legal;
-  const legalItems: AccountItem[] = [
-    ...(legal?.imprint ? [{ id: "imprint", label: t("Impressum", "Legal notice"), icon: Scales, href: legal.imprint, external: true }] : []),
-    ...(legal?.privacy ? [{ id: "privacy", label: t("Datenschutzerklärung", "Privacy policy"), icon: ShieldCheck, href: legal.privacy, external: true }] : []),
-  ];
   const accountRows: AccountItem[][] = [
     [{ id: "theme", label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), icon: dark ? Sun : Moon, onSelect: toggleTheme }],
     [
-      { id: "about", label: t("Über K-Note", "About K-Note"), icon: InfoIcon, href: "#settings/about" },
-      { id: "whats-new", label: t("Was ist neu", "What’s new"), icon: Megaphone, onSelect: openWhatsNew, iconOnly: true },
+      ...(infoInMenu ? [aboutItem] : []),
+      { id: "whats-new", label: t("Was ist neu", "What’s new"), icon: Megaphone, onSelect: openWhatsNew, iconOnly: infoInMenu },
     ],
-    ...(legalItems.length ? [legalItems] : []),
+    ...(infoInMenu && legalItems.length ? [legalItems] : []),
   ];
   // Opens what a notification leads to (the inbox).
   const openNotification = (n: Bootstrap["notifications"][number]) => {

@@ -36,6 +36,10 @@ Ein Klick auf den Griff wählt den Block aus und öffnet das **Blockmenü** (am 
 - **Kompakt**, **Ohne Rahmen** {since=0.16.0} und **Volle Breite** bei verknüpften Datenbanken (siehe unten)
 - **Mehrere auswählen** – der Auswahlmodus auf Touch-Geräten
 
+### Neue Datenbank in der Seite {since=0.17.0}
+
+`/datenbank` legt eine Datenbank an, ohne dass du die Seite verlässt: als **Tabelle**, **Board** oder **Kalender**. Sie steht sofort da, der Cursor im Titel; <kbd>Enter</kbd> führt darunter weiter. Die Datenbank ist eine Unterseite dieser Seite, hier zeigt sie eine [verknüpfte Datenbank](/views#verknuepfte-datenbanken). Rückgängig entfernt nur den Block, die Datenbank bleibt. **Datenbank verknüpfen** hat dafür **Neu erstellen**. Das geht mit Verbindung und dort, wo du Seiten anlegen darfst, nicht in Vorlagen.
+
 ### Verknüpfte Datenbanken: Kompakt und Volle Breite {since=0.13.0}
 
 Das Blockmenü einer [verknüpften Datenbank](/views#verknuepfte-datenbanken) hat diese Schalter:

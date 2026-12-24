@@ -1359,6 +1359,7 @@ function ZipPreview({ summary, files }: { summary: ZipSummary; files: File[] }) 
         {summary.pages > 0 && <li>{t(`${summary.pages} Seiten`, `${summary.pages} pages`)}</li>}
         {summary.folders > 0 && <li>{t(`${summary.folders} Ordner als Seiten`, `${summary.folders} folders as pages`)}</li>}
         {summary.databases > 0 && <li>{t(`${summary.databases} Datenbanken`, `${summary.databases} databases`)}</li>}
+        {!!summary.records && <li>{t(`${summary.records} Einträge`, `${summary.records} records`)}</li>}
         {summary.whiteboards > 0 && <li>{t(`${summary.whiteboards} Whiteboards`, `${summary.whiteboards} whiteboards`)}</li>}
         <li>{t(`${summary.files} Dateien (${mb(summary.bytes)} MB)`, `${summary.files} files (${mb(summary.bytes)} MB)`)}</li>
       </ul>

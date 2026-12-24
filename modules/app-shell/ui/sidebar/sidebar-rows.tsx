@@ -505,7 +505,7 @@ function RowMenu({
               <Dropdown.Separator className="dropdown-separator" />
               <Dropdown.Item className="dropdown-item" onSelect={openSidebarCustomize}>
                 <SlidersHorizontal />
-                {t("Seitenleiste anpassen", "Customize sidebar")}
+                {t("Seitenleiste anpassen", "Customise sidebar")}
               </Dropdown.Item>
             </>
           )}

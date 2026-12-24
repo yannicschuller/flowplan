@@ -4,7 +4,7 @@
 // "Where do I set …") find their answer there; the sources link to the
 // section on docs.flowplan.org.
 import type { Locale } from "@/modules/i18n/i18n";
-import { fold } from "./chunks";
+import { fold } from "@/modules/shared/chunks";
 import docs from "./help-docs.json" with { type: "json" };
 
 export type HelpSection = {

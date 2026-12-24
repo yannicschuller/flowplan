@@ -30,7 +30,7 @@ const wid = await createWorkspace(ada.id, "Familie");
 // Cleo is an editor of the workspace with a space of her own.
 await run("INSERT INTO members VALUES(?,?,?)", wid, cleo.id, "editor");
 const as = (user: Identity) => async <Input extends { action: string }>(b: Input) => await command(user, { workspaceId: wid, ...b });
-const shared = z.object({ status: z.string(), name: z.string().nullish(), mailed: z.boolean().optional() });
+const shared = z.object({ status: z.string(), name: z.string().nullish(), mailed: z.boolean().optional(), pending: z.array(z.object({ email: z.string(), role: z.string(), inviteToken: z.string().optional() })).optional() });
 function assertShared(value: Awaited<ReturnType<typeof command>>): asserts value is z.infer<typeof shared> {
   shared.parse(value);
 }
@@ -86,7 +86,13 @@ test("without an account: an invitation, the page is there after signing in", as
   const result = await as(ada)({ action: "page.share", pageId: policy, email: "dora@example.test", role: "editor" });
   assertShared(result);
   assert.equal(result.status, "invited");
-  assert.deepEqual((await pageShares(ada, policy)).pending, [{ email: "dora@example.test", role: "editor" }]);
+  // Without e-mail on the instance (as here) no message goes out, and the
+  // invitation's own link is there for an owner of the workspace to pass on.
+  assert.equal(result.mailed, false);
+  const token = (await one<{ token: string }>("SELECT token FROM invites WHERE email='dora@example.test'"))!.token;
+  assert.deepEqual(result.pending, [{ email: "dora@example.test", role: "editor", inviteToken: token }]);
+  assert.deepEqual((await pageShares(ada, policy)).pending, result.pending);
+  assert.deepEqual((await pageShares(cleo, policy)).pending, [], "an editor sees no invitations");
   const dora = await person("Dora");
   await acceptInvites({ ...dora }, true);
   assert.ok(await requirePage(dora, policy, true));
@@ -212,4 +218,40 @@ test("removing a member leaves no rights or traces behind", async () => {
   assert.equal(await one("SELECT 1 FROM members WHERE user_id=?", lou.id), undefined);
   assert.equal(await one("SELECT 1 FROM grants WHERE user_id=?", lou.id), undefined, "a later invitation does not bring old rights back");
   assert.equal(await one("SELECT 1 FROM favorites WHERE user_id=?", lou.id), undefined);
+});
+
+test("the invitation's link: only for owners of the workspace and only without e-mail; it opens just the shared page", async () => {
+  const doc = createdResult(await as(ada)({ action: "page.create", spaceId: team, title: "Nur diese", kind: "document" })).id;
+  const result = await as(ada)({ action: "page.share", pageId: doc, email: "link@example.test", role: "viewer" });
+  assertShared(result);
+  const token = result.pending![0].inviteToken!;
+  assert.ok(token);
+  // The owner of a space shares, but gets no link: it would also carry what
+  // others add to the same invitation.
+  const space = createdResult(await as(cleo)({ action: "space.create", name: "Cleos Bereich", private: true })).id;
+  const notes = createdResult(await as(cleo)({ action: "page.create", spaceId: space, title: "Notiz", kind: "document" })).id;
+  const byCleo = await as(cleo)({ action: "page.share", pageId: notes, email: "link2@example.test", role: "viewer" });
+  assertShared(byCleo);
+  assert.equal(byCleo.mailed, false);
+  assert.deepEqual(byCleo.pending, [{ email: "link2@example.test", role: "viewer" }]);
+  // With e-mail the invitation goes there, and no answer carries a link.
+  process.env.SMTP_HOST = "smtp.example.test";
+  process.env.SMTP_FROM = "flowplan@example.test";
+  try {
+    const mailed = await as(ada)({ action: "page.share", pageId: doc, email: "post@example.test", role: "viewer" });
+    assertShared(mailed);
+    assert.equal(mailed.mailed, true);
+    assert.ok(mailed.pending!.every((p) => p.inviteToken === undefined));
+  } finally {
+    delete process.env.SMTP_HOST;
+    delete process.env.SMTP_FROM;
+  }
+  // Whoever opens it gets this page as a guest, nothing else, and it is used up.
+  const lou = await person("Lou", false);
+  assert.equal(await acceptInviteToken(lou, token), wid);
+  assert.ok(await canRead(lou, doc));
+  assert.ok(!(await canRead(lou, notes)));
+  assert.ok(await one("SELECT 1 FROM workspace_guests WHERE workspace_id=? AND user_id=?", wid, lou.id));
+  await assert.rejects(async () => await requirePage(lou, doc, true), /Keine Berechtigung/);
+  assert.equal(await acceptInviteToken(await person("Mia", false), token), null);
 });

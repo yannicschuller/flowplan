@@ -1,3 +1,4 @@
+import { withoutPickerFilters } from "@/modules/database-model/relation-default-filter";
 import { withFlowletData } from "@/modules/document-model/flowlet-copy";
 import { isTagField } from "@/modules/shared/tag-field";
 import { embedPageId } from "@/modules/document-model/page-embed";
@@ -194,7 +195,7 @@ const shareFileColumns = {
 async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   const s = await source(token, pageId, rowId);
   if (s.record) return await sharedRecordContent(token, s, s.record);
-  const fields = guestFields(s.fields, s.pages);
+  const fields = withoutPickerFilters(guestFields(s.fields, s.pages));
   // Choices for relations: records of shared databases (title only).
   const related: Record<string, { id: string; cells: { title: string } }[]> =
     {};
@@ -291,7 +292,7 @@ async function sharedContentOf(token: string, pageId?: string, rowId?: string) {
   };
 }
 async function sharedRecordContent(token: string, s: Awaited<ReturnType<typeof source>>, scope: RecordScope) {
-  const fields = recordWritableFields(scope);
+  const fields = withoutPickerFilters(recordWritableFields(scope));
   const related: Record<string, { id: string; cells: { title: string } }[]> = {};
   // Only the files this record uses (modules/publishing/record-share.ts recordFile).
   const files = await flatMapAsync([...(await recordFileIds(scope))].slice(0, 500), async (fid) => {

@@ -455,6 +455,7 @@
   display: grid;
   grid-template-rows: auto 1fr;
   justify-items: center;
+  align-items: stretch;
   align-content: start;
   gap: 8px;
   margin: 0;

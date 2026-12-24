@@ -97,7 +97,7 @@ export function MessengerSettings({ overview, onChange }: { overview: MessengerO
         dialog
           ? t(
               "Benachrichtigungen sofort in Telegram, Gotify, ntfy oder Matrix – welche Arten, stellst du unter „Nach Art anpassen“ in der Spalte „Chat-Apps“ ein. Zugangsdaten werden verschlüsselt gespeichert und nie wieder angezeigt.",
-              "Notifications right away in Telegram, Gotify, ntfy or Matrix – choose the kinds under “Customize by type” in the “Chat apps” column. Credentials are stored encrypted and never shown again.",
+              "Notifications right away in Telegram, Gotify, ntfy or Matrix – choose the kinds under “Customise by type” in the “Chat apps” column. Credentials are stored encrypted and never shown again.",
             )
           : t(
               "Benachrichtigungen sofort in Telegram, Gotify, ntfy oder Matrix – welche Arten, stellst du oben in der Spalte „Chat-Apps“ ein. Zugangsdaten werden verschlüsselt gespeichert und nie wieder angezeigt.",

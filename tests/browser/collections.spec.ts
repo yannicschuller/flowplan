@@ -34,7 +34,8 @@ test("quick search saves a collection that lists matching pages live", async ({ 
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = page.getByRole("dialog", { name: "Schnellsuche", exact: true });
   await dialog.getByLabel("Suchen oder Befehl").fill(`title:${tag}`);
-  await dialog.getByRole("button", { name: "Als Sammlung speichern" }).click();
+  if (testInfo.project.name === "mobile") await dialog.getByRole("button", { name: "Suchoptionen" }).click();
+  await page.getByRole("button", { name: "Als Sammlung speichern" }).click();
   const editor = page.getByRole("dialog", { name: "Neue Sammlung", exact: true });
   await editor.getByLabel("Name", { exact: true }).fill(`Sammlung ${tag}`);
   await expect(editor.getByText(`title:${tag}`)).toBeVisible();

@@ -38,8 +38,9 @@ Am Zeilenanfang oder nach einem Leerzeichen öffnet `/` das Blockmenü direkt an
 | draw.io-Diagramm | `/drawio` | Diagramme zeichnen mit dem Editor von draw.io |
 | Formel, Inline-Formel | `/math`, `/inlinemath` | LaTeX, dargestellt mit KaTeX |
 | Seite, Eintrag oder Person erwähnen | `/mention` oder `@` | Verweis auf Seite, Datenbank-Eintrag oder Person |
-| Whiteboard | `/board` | Whiteboard im Dokument einbetten |
+| Whiteboard | `/whiteboard` | Whiteboard im Dokument einbetten |
 | Zeichnen | `/zeichnen`, `/draw`, `/handschrift` | Handschrift und Skizzen mit Stift oder Finger ([Handschrift in Dokumenten](/notebooks#handschrift-in-dokumenten)) |
+| Datenbank {since=0.17.0} | `/datenbank`, `/tabelle`, `/board`, `/kanban`, `/kalender` | Neue [Datenbank in der Seite](/blocks#neue-datenbank-in-der-seite) |
 | Verknüpfte Datenbank | `/db` | Ansicht einer vorhandenen Datenbank |
 | Abfrage, Aufgaben-Abfrage {since=0.13.0} | `/abfrage`, `/aufgaben-abfrage` | Seiten und Einträge einer Sammlung oder eines Filters bzw. Aufgaben, live und mit den Rechten der lesenden Person ([Abfrage-Block](/query-block)) |
 | Inhaltsverzeichnis, Unterseiten, Zuletzt geändert {since=0.13.0} | `/inhaltsverzeichnis`, `/unterseiten`, `/zuletzt` | Überschriften der Seite, ihre Unterseiten oder die zuletzt geänderten Seiten – live ([mehr](/blocks#inhaltsverzeichnis-unterseiten-und-zuletzt-geaendert)) |

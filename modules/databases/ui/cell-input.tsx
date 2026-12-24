@@ -34,6 +34,7 @@ import { OptionInput, type CreateOption } from "./option-picker";
 import { isMultiPerson, personIds } from "@/modules/database-model/person-values";
 import { PageIcon, reportError } from "@/modules/ui/ui/ui";
 import { searchRelation } from "@/modules/databases/relation-search";
+import { useRelationFilter, type RelationFilterSource } from "./use-relation-filter";
 import { ClockCounterClockwise, Cube, Eye, PencilSimple, Plus } from "@phosphor-icons/react";
 import { isModelName } from "@/modules/files/model-formats";
 import { isHtmlName } from "@/modules/files/html-files";
@@ -46,6 +47,7 @@ import { fileImageProps } from "./file-image-viewer";
 import { FileNameField } from "@/modules/files/ui/file-name-field";
 import { onFileRenamed as subscribeFileRenamed } from "@/modules/files/ui/file-rename";
 import { openFileVersions } from "@/modules/files/ui/file-version-requests";
+import { OfficeEditLink } from "@/modules/files/ui/office-edit-link";
 type RelationRow = Pick<Row, "id" | "cells" | "icon">;
 // The records of a relation's database that can be made in its picker (#1517):
 // the database's name and what creates one there; true once it is there. The
@@ -87,9 +89,10 @@ function useRichTextEditor(wanted: boolean) {
 // switch) to the date input in WebKit, which opens the picker instead.
 // Tag-backed multi-selects (chips with remove buttons) are no <label> either:
 // a tap on "+ Tag" would remove the first tag.
-// People of a property with "Mehrere Personen" (#535) neither.
+// People of a property with "Mehrere Personen" (#535) neither, nor a
+// relation's picker: a tap beside its filter would go to the search.
 export function FieldLabel({ field, children }: { field: Pick<Field, "type" | "tagOptions" | "multiPerson">; children: ReactNode }) {
-  return field.type === "date" || (field.type === "multiselect" && field.tagOptions) || isMultiPerson(field) ? <div className="field-group">{children}</div> : <label>{children}</label>;
+  return field.type === "date" || field.type === "relation" || (field.type === "multiselect" && field.tagOptions) || isMultiPerson(field) ? <div className="field-group">{children}</div> : <label>{children}</label>;
 }
 // A stored record's value (`keepRequired`): a required property (#443,
 // modules/database-model/field-required.ts) that has a value is not offered empty – a select
@@ -156,6 +159,7 @@ function CellInputBody({
   multiline = false,
   optionPicker,
   relationCreate,
+  relationFilter,
   keep = false,
 }: {
   // A required property's value that may not become empty (CellInput).
@@ -169,6 +173,9 @@ function CellInputBody({
   // records in the related database. Left out for forms, shared records and
   // page properties.
   relationCreate?: RelationCreate;
+  // The filter in a relation's picker (#1694). Left out for forms and shared
+  // records, whose readers do not see the related database itself.
+  relationFilter?: RelationFilterSource;
   // A formatted text property (#126, modules/shared/inline-markdown.ts) edited with
   // its formatting. Left out for the title, page properties and forms
   // (answers are plain text; the server escapes them).
@@ -335,6 +342,8 @@ function CellInputBody({
         disabled={disabled}
         single={!!f.parent}
         create={relationCreate}
+        filter={relationFilter}
+        members={members}
         draft={commit === "change"}
         onChange={onChange}
       />
@@ -616,6 +625,8 @@ function RelationPicker({
   disabled,
   single = false,
   create,
+  filter: filterSource,
+  members,
   draft = false,
   onChange,
 }: {
@@ -627,6 +638,10 @@ function RelationPicker({
   single?: boolean;
   // Only for people who may create records in the related database (#1517).
   create?: RelationCreate;
+  // By the related database's properties (#1694); opens with the conditions
+  // of the property's settings (#1709), changes last while the picker is open.
+  filter?: RelationFilterSource;
+  members: Pick<MemberProfile, "id" | "name">[];
   // A value that is saved with others later (bulk change, quick add): once
   // the picker is gone, so is what the value belonged to.
   draft?: boolean;
@@ -659,7 +674,12 @@ function RelationPicker({
       latest.current = { ...latest.current, open: false };
     };
   }, [key, selection, onChange]);
+  // What was linked while the picker is open stays in the list whatever the
+  // filter says, also once it is unticked.
+  const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
+  const filter = useRelationFilter(disabled && filterSource ? { ...filterSource, initial: undefined } : filterSource, given?.length ?? 0);
   async function change(next: string[]) {
+    setKept((ids) => new Set([...ids, ...selection, ...next]));
     const now = latest.current;
     setPicked({ key: now.key, ids: next });
     setPending(true);
@@ -677,8 +697,14 @@ function RelationPicker({
     ...given,
     ...made.filter((m) => !given.some((r) => r.id === m.id)).map((m) => ({ id: m.id, cells: { title: m.title } })),
   ];
-  const found = searchRelation(rows || [], query, (r) => cellText(r.cells.title));
-  const filtered = found.matches;
+  const found = searchRelation(
+    rows || [],
+    query,
+    (r) => cellText(r.cells.title),
+    filter.within && { within: filter.within, keep: new Set([...kept, ...selection]) },
+  );
+  const filtered = filter.opening ? [] : found.matches;
+  const outside = filter.opening ? [] : found.outside;
   // Not without a connection: the new record could not be shown anywhere.
   const newTitle = rows && create && online && !disabled ? found.create : undefined;
   async function createRecord() {
@@ -706,12 +732,33 @@ function RelationPicker({
       setCreating(false);
     }
   }
+  const option = (r: Pick<Row, "id" | "icon" | "cells">) => (
+    <label className="checkbox-label" key={r.id}>
+      <input
+        type="checkbox"
+        disabled={disabled || pending || creating}
+        checked={selection.includes(r.id)}
+        onChange={(e) =>
+          change(
+            e.target.checked
+              ? single
+                ? [r.id]
+                : [...selection, r.id]
+              : selection.filter((v) => v !== r.id),
+          )
+        }
+      />
+      {/* The record's own icon, as in the relation cell (#190). */}
+      {r.icon && <PageIcon name={r.icon} size={15} className="relation-icon" />}
+      {cellText(r.cells.title) || t("Ohne Titel", "Untitled")}
+    </label>
+  );
   // ↓ and ↑ move through the search, the records and "+ Create", Enter in the
   // search creates when nothing else is found.
   function keyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === "Enter" && e.target === search.current) {
-      if (!newTitle || filtered.length) return;
+      if (!newTitle || filtered.length || filter.opening) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) createRecord().catch(reportError);
@@ -726,7 +773,10 @@ function RelationPicker({
     stops[(at + (e.key === "ArrowDown" ? 1 : -1) + stops.length) % stops.length].focus();
   }
   return (
-    <div className="relation-picker" onKeyDown={keyDown}>
+    // tabIndex: Safari does not focus a clicked button or checkbox; the focus
+    // then goes here instead of leaving the picker, which would close a table
+    // cell's editor.
+    <div className="relation-picker" tabIndex={-1} onKeyDown={keyDown}>
       <input
         ref={search}
         type="search"
@@ -742,36 +792,47 @@ function RelationPicker({
           setFailure("");
         }}
       />
+      {/* Not without a connection: the server judges the conditions. */}
+      {rows && filterSource && !disabled && (online || filter.group.rules.length > 0) && (
+        <filterSource.Bar
+          name={name}
+          source={filterSource}
+          group={filter.group}
+          onChange={(group) => {
+            filter.setGroup(group);
+            setLimit(50);
+          }}
+          members={members}
+          error={filter.error}
+          onRetry={filter.retry}
+          search={search}
+        />
+      )}
       <small aria-live="polite">
         {selection.length} {t("ausgewählt", "selected")}
-        {rows
-          ? ` · ${filtered.length === 1 ? t("1 Treffer", "1 match") : t(`${filtered.length} Treffer`, `${filtered.length} matches`)}`
-          : t(" · Datenbank nicht zugänglich", " · database not accessible")}
+        {!rows
+          ? t(" · Datenbank nicht zugänglich", " · database not accessible")
+          : filter.loading
+            ? ` · ${t("Filter wird angewendet …", "Applying filter …")}`
+            : ` · ${filtered.length === 1 ? t("1 Treffer", "1 match") : t(`${filtered.length} Treffer`, `${filtered.length} matches`)}`}
       </small>
       <div className="relation-options">
-        {filtered.slice(0, limit).map((r) => (
-          <label className="checkbox-label" key={r.id}>
-            <input
-              type="checkbox"
-              disabled={disabled || pending || creating}
-              checked={selection.includes(r.id)}
-              onChange={(e) =>
-                change(
-                  e.target.checked
-                    ? single
-                      ? [r.id]
-                      : [...selection, r.id]
-                    : selection.filter((v) => v !== r.id),
-                )
-              }
-            />
-            {/* The record's own icon, as in the relation cell (#190). */}
-            {r.icon && <PageIcon name={r.icon} size={15} className="relation-icon" />}
-            {cellText(r.cells.title) || t("Ohne Titel", "Untitled")}
-          </label>
-        ))}
-        {rows && !filtered.length && (
-          <p className="muted">{t("Keine passenden Einträge.", "No matching records.")}</p>
+        {filtered.slice(0, limit).map(option)}
+        {filter.opening ? null : found.hidden ? (
+          <p className="muted" role="status">
+            {t(`„${cellText(found.hidden.cells.title)}“ gibt es schon, passt aber nicht zum Filter.`, `“${cellText(found.hidden.cells.title)}” already exists but does not match the filter.`)}
+          </p>
+        ) : (
+          rows && !filtered.length && <p className="muted">{t("Keine passenden Einträge.", "No matching records.")}</p>
+        )}
+        {/* Linked records the filter hides: still there to be unlinked. */}
+        {outside.length > 0 && (
+          <div role="group" aria-label={t("Passt nicht zum Filter", "Not matching the filter")}>
+            <p className="muted relation-outside" aria-hidden="true">
+              {t("Passt nicht zum Filter", "Not matching the filter")}
+            </p>
+            {outside.slice(0, limit).map(option)}
+          </div>
         )}
       </div>
       {/* Below the scrolling list, so it shows however many records match. */}
@@ -799,7 +860,7 @@ function RelationPicker({
           {failure}
         </p>
       )}
-      {filtered.length > limit && (
+      {Math.max(filtered.length, outside.length) > limit && (
         <button
           className="button"
           type="button"
@@ -979,6 +1040,10 @@ function FilesInput({
                   <Eye size={13} aria-hidden />
                   {t("Vorschau", "Preview")}
                 </button>
+              )}
+              {/* An office server edits it (#1664), or shows what has no preview here. */}
+              {fileIdOf(url) && (
+                <OfficeEditLink src={url} name={fileLabel(url, names)} className="file-preview-button" view={!isPreviewableOffice(fileLabel(url, names)) && !isPreviewableSheet(fileLabel(url, names))} />
               )}
               {/* Its stored name (#1138): an uploaded file of this database. */}
               {!disabled && renaming !== url && fileIdOf(url) && names.has(url) && (

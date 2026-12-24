@@ -43,6 +43,8 @@ import {
 } from "@/modules/ui/page-appearance";
 import { validateCover, validateIcon } from "@/modules/document-model/page-covers";
 import { remapViewReferences } from "@/modules/database-model/view-references";
+import { copiedPickerFilter } from "@/modules/database-model/relation-default-filter";
+import { readablePickerFilters } from "@/modules/database-model/relation-default-filter-server";
 import { remapLinkedAttributes } from "@/modules/databases/linked-view-references";
 import {
   savedRowTemplateSchema,
@@ -98,7 +100,7 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import { MAX_TEMPLATE_PAYLOAD } from "@/modules/shared/template-rules";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
-import { all, one, id, nowText, transaction, audit, sql } from "@/modules/platform/db";
+import { all, one, run, id, nowText, transaction, audit, sql } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { commentsTable } from "@/modules/platform/db-schema/comments";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
@@ -457,6 +459,9 @@ export const archiveSchema = z.object({
         // Lies in the folder page_id (#1658), and since when.
         in_folder: z.literal(1).optional(),
         created_at: z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/).optional(),
+        // Sent through a link to collect files (#1661): by whom, when and
+        // under which name.
+        collected: z.object({ visit: z.string().max(100), name: z.string().max(120), email: z.string().max(254), file: z.string().max(1000), at: z.number().int().min(0) }).optional(),
       }),
     )
     .max(MAX_ARCHIVE_FILES),
@@ -478,6 +483,7 @@ const archivedVersion = ({ html_gzip, ...s }: StoredVersion): ArchivedVersion =>
 // flowplan.json stays within MANIFEST_LIMIT; older ones stay behind, the
 // current records always go. Only the chosen versions are read.
 async function addDatabaseVersions(
+  user: Identity,
   manifest: { pages: { id: string; snapshots: ArchivedVersion[] }[] },
   versions: VersionSize[],
 ) {
@@ -491,6 +497,12 @@ async function addDatabaseVersions(
     const [stored] = await orm.select({ html: s.html, html_gzip: s.html_gzip, title: s.title, created_at: s.created_at, appearance: s.appearance }).from(s).where(eq(s.id, v.id)).limit(1);
     if (!stored) continue;
     const version = archivedVersion(stored);
+    // Picker filters (#1709) as in the current schema: only what they see.
+    if (version.html.includes('"pickerFilter"')) {
+      const payload = JSON.parse(version.html) as { database?: { fields?: Field[] } };
+      if (payload.database?.fields) payload.database.fields = await readablePickerFilters(user, payload.database.fields);
+      version.html = JSON.stringify(payload);
+    }
     const cost = Buffer.byteLength(JSON.stringify(version)) + 16;
     if (cost > room) continue;
     room -= cost;
@@ -891,13 +903,16 @@ async function snapshotFor(user: Identity, wid: string) {
         binaries.set(`files/${f.id}`, data);
         const { former_names, in_folder, created_at, ...file } = f;
         const former = formerNames(former_names);
-        return { ...file, size: data.size, sha256: data.sha256, ...(!!in_folder && { in_folder: 1 as const, ...(!!created_at && { created_at: created_at.slice(0, 19) }) }), ...(former.length > 0 && { former_names: former }), ...(await exportFileInk(f.id)) };
+        // Only for those who see it in the folder too.
+        const sender = await one<{ visit: string; name: string; email: string; file: string; at: number }>("SELECT v.id visit,v.name,v.email,c.name file,c.at FROM collect_files c JOIN collect_visits v ON v.id=c.visit_id WHERE c.file_id=?", f.id);
+        const collected = sender && ["editor", "owner"].includes((await pageRole(user, p)) ?? "") ? sender : null;
+        return { ...file, size: data.size, sha256: data.sha256, ...(!!in_folder && { in_folder: 1 as const, ...(!!created_at && { created_at: created_at.slice(0, 19) }) }), ...(former.length > 0 && { former_names: former }), ...(collected ? { collected: { ...collected, at: Number(collected.at) } } : {}), ...(await exportFileInk(f.id)) };
       }),
     ),
   };
   if (binaries.size > MAX_ARCHIVE_FILES)
     throw new HttpError(413, "Höchstens 20.000 Dateien pro Inhaltsarchiv.");
-  await addDatabaseVersions(manifest, databaseVersions);
+  await addDatabaseVersions(user, manifest, databaseVersions);
   const validated = archiveSchema.parse(manifest);
   const encoded = Buffer.from(JSON.stringify(validated));
   if (encoded.length > MANIFEST_LIMIT) throw new HttpError(413, MANIFEST_TOO_LARGE);
@@ -1425,10 +1440,7 @@ async function importEntries(
           return { tagName, attribs: attrs };
         });
       const rewriteFields = (fields: Field[]) =>
-        fields.map((f) => ({
-          ...f,
-          ...(!!f.relationPage && { relationPage: pageMap.get(f.relationPage) }),
-        }));
+        fields.map((f) => (f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap) : f));
       const isText = (value: z.infer<typeof cells>[string]): value is string => z.util.getParsedType(value) === "string";
       const rewriteCells = (values: z.infer<typeof cells>, fields: Field[]) =>
         Object.fromEntries(
@@ -1788,6 +1800,20 @@ async function importEntries(
           in_folder: f.in_folder && data.pages.find((p) => p.id === f.page_id)?.kind === "folder" ? 1 : 0,
           created_at: f.created_at ?? nowText(),
         });
+      // Who sent the collected ones, a visit each. Nobody can go on with it:
+      // it has no link and no key.
+      const visits = new Map<string, string>();
+      for (const f of data.files) {
+        if (!f.collected) continue;
+        const known = visits.get(f.collected.visit);
+        const visit = known ?? id();
+        if (!known) {
+          visits.set(f.collected.visit, visit);
+          await run("INSERT INTO collect_visits(id,link_id,key_hash,name,email,created_at,last_at,done_at) VALUES(?,NULL,'-',?,?,?,?,?)", visit, f.collected.name, f.collected.email, f.collected.at, f.collected.at, f.collected.at);
+        }
+        await run("INSERT INTO collect_files(id,visit_id,file_id,name,size,at) VALUES(?,?,?,?,?,?)", id(), visit, fileMap.get(f.id)!, f.collected.file, f.size, f.collected.at);
+        await run("UPDATE collect_visits SET files=files+1,told=told+1,bytes=bytes+?,last_at=CASE WHEN last_at<? THEN ? ELSE last_at END WHERE id=?", f.size, f.collected.at, f.collected.at, visit);
+      }
       for (const f of data.files) await importFileInk(fileMap.get(f.id)!, f.ink, user.id);
       // Notebook recordings once their files are there (modules/notebooks/notebook-audio.ts).
       for (const p of data.pages) if (p.kind === "notebook" && p.notebook?.recordings) await restoreRecordings(pageMap.get(p.id)!, p.notebook.recordings, fileMap, user.id);
@@ -1862,7 +1888,7 @@ async function importEntries(
                 page_id: templatePage,
                 fields: rewriteFields(fields).map((f, i) =>
                   fields[i].relationPage === sourcePage && sourcePage
-                    ? { ...f, relationPage: templatePage }
+                    ? copiedPickerFilter({ ...fields[i], relationPage: templatePage }, rowMap)
                     : f,
                 ),
                 views: remapViewReferences(

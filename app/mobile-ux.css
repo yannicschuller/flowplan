@@ -308,7 +308,6 @@
   .login-card h1,
   .public-page h1,
   .onboarding-body h2,
-  .onboarding-points strong,
   .template-grid strong,
   .record-card > strong,
   .not-found h1
@@ -325,7 +324,6 @@
   .setting-text small,
   .login-card > p,
   .onboarding-body > section > p,
-  .onboarding-points small,
   .home-unconfigured
 ) {
   text-wrap: pretty;
@@ -1219,7 +1217,7 @@ label.hit-check {
 }
 /* Keep navigation labels on the sidebar role; menu rows stay 16 px. */
 @media (pointer: coarse) and (max-width: 767.98px) {
-  .sidebar :is(.main-nav > button, .page-nav-title, .favorite-nav, .add-subspace, .add-space, .sidebar-more),
+  .sidebar :is(.main-nav > button, .page-nav-title, .favorite-nav, .add-space, .sidebar-more),
   .sidebar .nav-section-title > .space-toggle {
     font-size: var(--text-sidebar);
   }

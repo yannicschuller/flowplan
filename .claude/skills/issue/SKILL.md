@@ -66,6 +66,8 @@ For each item decide, in a few words:
 
 Then ask anhdd-kuro **one** `AskUserQuestion` round (max 4 questions, recommended option first with "(Recommended)", each question self-contained with the issue number and the cause you found). Small, clear bugs with an obvious fix need no question – just say you'll fix them.
 
+**Every new feature is a question, however small** (`.claude/rules.md`): nothing is built before Yannic said yes to that feature. Recommend honestly, "later" and "won't implement" included, and name what it adds to the interface: another button, setting or menu entry is a cost for everyone. More features than fit into one round → the most important first, the rest stay `status: needs maintainer input`.
+
 **Proposing "won't implement" (`status: wontfix`)** – do this actively, whenever it is the honest recommendation:
 - when to propose it: the request doesn't fit Flowplan (tracking, cloud lock-in, against privacy or self-hosting), the cost or risk is far out of proportion to the benefit for most users, it duplicates an existing feature, it belongs in another tool or an integration, or it can't be done well (platform limits).
 - how: as an option in the `AskUserQuestion` round, with a one-line reason, e.g. "#123 Won't implement (Recommended) – reason". Make it the recommended option only if you really think so; otherwise list it as an alternative next to implementing it.

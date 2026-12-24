@@ -59,6 +59,10 @@ Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colo
 
 **Formatting toolbar:** a theme sets whether it stands above the text or shows only on demand; your own setting wins. Themes from elsewhere may bring further layout switches (sidebar, top bar, database tools): they stay in the file, but the app keeps its own layout.
 
+**Calmer still:** four more switches, all used by **Clear**: **Get started with** stands at the bottom of an empty page, and the writing area reaches down to it. The document list's button is left out while the list is closed (the shortcut and the quick search open it). Pages without an icon of their own show none; **Add icon** appears when you point at the page's head. **Add sub-page** below the page is gone, the **+** in the sidebar stays. {since=0.17.0}
+
+**Quiet page tree:** one switch, also on in **Clear**. Spaces look like **Collections**: text with the arrow after it, and a symbol only if someone chose one. The arrow of a page with sub-pages appears in place of its icon while you point at the row or it has the focus. On touch screens it stays beside the icon. {since=0.17.0}
+
 **Sharing:** **Export as a file** saves a theme as a JSON file, **Import a theme from a file …** opens such a file in the editor. **Publish …** submits it to the [marketplace](/marketplace), with four preview pictures Flowplan draws from the theme – [straight from the dialog](/marketplace#submitting-straight-from-flowplan) if you like. {since=0.16.1}
 
 ## Instance branding {since=0.15.0}

@@ -138,7 +138,8 @@ test("a request reaches those who may share, approving is Share → People → V
 test("an address without an account gets the invitation; a decline changes nothing", async () => {
   await as(rita)({ action: "share.request", pageId: insurance, email: "tom@example.test" });
   await as(ada)({ action: "share.request.decide", pageId: insurance, email: "tom@example.test", decision: "approve" });
-  assert.deepEqual((await pageShares(ada, insurance)).pending, [{ email: "tom@example.test", role: "viewer" }]);
+  // Without e-mail the owner gets the invitation's link with it (tests/page-share.test.ts).
+  assert.deepEqual((await pageShares(ada, insurance)).pending.map(({ inviteToken, ...p }) => [p, !!inviteToken]), [[{ email: "tom@example.test", role: "viewer" }, true]]);
   const tom = await person("Tom");
   await acceptInvites({ ...tom }, true);
   assert.ok(await canRead(tom, insurance));

@@ -444,6 +444,24 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                 <NotebookView key={data.page.id} pageId={data.page.id} userId={boot.user.id} title={data.page.title} notebook={data.notebook} workspaceId={data.page.workspace_id} editable={editable && !data.page.locked} onError={(message) => notifyError(message)} />
               ) : data.page.kind === "dashboard" && data.dashboard ? (
                 <DashboardView key={data.page.id} pageId={data.page.id} dashboard={data.dashboard} editable={editable} userId={boot.user.id} members={boot.members} pages={activePages} onRefresh={refresh} onError={notifyError} />
+              ) : data.page.kind === "folder" && data.folder && data.encrypted ? (
+                <EncryptedPage
+                  key={data.page.id}
+                  userId={boot.user.id}
+                  page={data.page}
+                  spaceId={data.encrypted.spaceId}
+                  title={titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title}
+                  editable={editable}
+                  folder={{
+                    revision: data.folder.revision,
+                    spaces: boot.spaces,
+                    pages: activePages,
+                    onOpenPage: (id) => runWorkspaceAction(openPage(id)),
+                    onAddFolder: canCreate ? () => addPage("folder", data.page.id, data.page.space_id) : undefined,
+                  }}
+                  onStatus={setStatus}
+                  onError={(message) => notifyError(new Error(message))}
+                />
               ) : data.page.kind === "folder" && data.folder ? (
                 <FolderView
                   key={data.page.id}
@@ -525,6 +543,7 @@ export function PageScreen({ shell }: { shell: ShellModel }) {
                 <DocumentEditor
                   key={`${data.page.id}-${data.generation}-${epoch}`}
                   draft={editorDraft}
+                  templateDraft={!!data.templateDraft}
                   generation={data.generation}
                   pageId={data.page.id}
                   place={data.page}

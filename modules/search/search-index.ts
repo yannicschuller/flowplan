@@ -31,7 +31,7 @@ import { parseSearchTokens, tagFilterIds } from "@/modules/document-model/page-p
 import { taggedRecords } from "@/modules/databases/tag-fields";
 import { dateRange, inDateRange, isClassicQuery, isGroup, parseQuery, type DayRange, type ItemType, type QueryNode } from "./collection-query";
 import { evaluateQuery } from "./collections";
-import { isShortTerm } from "@/modules/ai/chunks";
+import { isShortTerm } from "@/modules/shared/chunks";
 import { moduleOff } from "@/modules/feature-modules/instance-modules";
 import { splitTitle, refreshSearchIndex } from "./index-maintenance";
 export { documentText, ensureSearchIndex, processSearchIndex, drainSearchIndex, refreshSearchIndex, startSearchWorker } from "./index-maintenance";
@@ -50,7 +50,7 @@ export { JOURNAL_DAY_SQL } from "@/modules/document-model/journal-day-sql";
 const SHORT_TERMS = 4;
 
 // Index entries (pages, records, comments, files) of a workspace that
-// contain any of the terms (modules/ai/chunks.ts questionTerms), best first.
+// contain any of the terms (modules/shared/chunks.ts questionTerms), best first.
 // Terms of three characters or more go through the trigram index, ranked by
 // BM25; shorter ones (two-character Chinese, Japanese, Korean or Thai
 // words, which MATCH cannot find) through a scan like the short search

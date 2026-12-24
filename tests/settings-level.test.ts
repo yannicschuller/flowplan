@@ -14,7 +14,8 @@ import type { Identity } from "../modules/shared/types";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-settings-level-"));
 process.env.APP_URL = "https://flowplan.example.test";
 delete process.env.OIDC_ISSUER;
-const { SETTINGS_SECTIONS, findSection, searchSettings } = await import("../modules/settings-kit/settings-sections");
+const { SETTINGS_SECTIONS, findSection } = await import("../modules/settings-kit/settings-sections");
+const { searchSettings } = await import("../modules/settings/settings-search");
 const {
   SETTINGS_LEVELS,
   anchorLevel,

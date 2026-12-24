@@ -20,6 +20,7 @@ import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useCallback, useDeferredValue, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Database, DownloadSimple, FileCsv, FileXls, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import { OfficeEditLink } from "@/modules/files/ui/office-edit-link";
 import { useViewerDialog } from "@/modules/ui/ui/use-viewer-dialog";
 import { sheetAsDatabase } from "@/modules/files/ui/sheet-as-database";
 import { localeTag } from "@/modules/i18n/i18n";
@@ -172,6 +173,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
     // `sheet-letters`, `sheet-head`, `sheet-number` and `sheet-spacer` stay as hooks for the tests, without styles.
     <ViewerDialog className="sheet-viewer" label={name} dialogRef={dialog}>
       <ViewerBar icon={kind === "csv" ? <FileCsv size={20} aria-hidden /> : <FileXls size={20} aria-hidden />} name={name} format={kind === "csv" ? "CSV" : kind === "numbers" ? "Numbers" : "XLSX"}>
+        <OfficeEditLink src={src} name={name} className="viewer3d-tool is-labelled office-edit-tool" view />
         {data?.asDatabase && (
           <ViewerTool
             labelled

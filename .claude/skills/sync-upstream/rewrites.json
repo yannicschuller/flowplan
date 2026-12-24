@@ -57136,14 +57136,14 @@
       "note": "Use field and request schemas for both answer forms and keep target, member, date and option checks in order."
     },
     {
-      "from": "modules/ai/chunks.ts",
+      "from": "modules/shared/chunks.ts",
       "names": [
         "ENTITIES",
         "decode",
         "htmlParagraphs"
       ],
       "to": [
-        "modules/ai/chunks.ts"
+        "modules/shared/chunks.ts"
       ],
       "note": "Type entity keys and replace only the two reserved markers before parsing HTML paragraphs."
     },

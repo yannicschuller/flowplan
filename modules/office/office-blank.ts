@@ -1,0 +1,123 @@
+// An empty text document, spreadsheet or presentation (#1664): the smallest
+// package Word, Excel, PowerPoint, LibreOffice, Collabora and OnlyOffice
+// accept, written by hand – no template file, nothing in it but an empty
+// page, sheet or slide. Without a language: the editor's applies.
+import { storedZipParts } from "@/modules/shared/stored-zip";
+import { OFFICE_MIMES, type OfficeExtension } from "@/modules/shared/office-formats";
+
+const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+const PACKAGE = "http://schemas.openxmlformats.org/package/2006",
+  DOCUMENT = "http://schemas.openxmlformats.org/officeDocument/2006",
+  RELATION = `${DOCUMENT}/relationships`;
+type Parts = [name: string, xml: string][];
+
+const relations = (entries: [id: string, type: string, target: string][]) =>
+  `<Relationships xmlns="${PACKAGE}/relationships">${entries.map(([id, type, target]) => `<Relationship Id="${id}" Type="${RELATION}/${type}" Target="${target}"/>`).join("")}</Relationships>`;
+const types = (entries: [part: string, type: string][]) =>
+  `<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${entries
+    .map(([part, type]) => `<Override PartName="${part}" ContentType="application/vnd.openxmlformats-officedocument.${type}+xml"/>`)
+    .join("")}</Types>`;
+
+const docx = (): Parts => {
+  const w = `xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"`;
+  const heading = (level: number, size: number) =>
+    `<w:style w:type="paragraph" w:styleId="Heading${level}"><w:name w:val="heading ${level}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="${level - 1}"/></w:pPr><w:rPr><w:b/><w:sz w:val="${size}"/></w:rPr></w:style>`;
+  return [
+    ["[Content_Types].xml", types([["/word/document.xml", "wordprocessingml.document.main"], ["/word/styles.xml", "wordprocessingml.styles"]])],
+    ["_rels/.rels", relations([["rId1", "officeDocument", "word/document.xml"]])],
+    ["word/_rels/document.xml.rels", relations([["rId1", "styles", "styles.xml"]])],
+    // A4 with margins of 2.5 cm.
+    ["word/document.xml", `<w:document ${w}><w:body><w:p/><w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`],
+    [
+      "word/styles.xml",
+      `<w:styles ${w}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="160" w:line="259" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${heading(1, 32)}${heading(2, 28)}${heading(3, 24)}</w:styles>`,
+    ],
+  ];
+};
+const xlsx = (): Parts => {
+  const s = `xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"`;
+  return [
+    ["[Content_Types].xml", types([["/xl/workbook.xml", "spreadsheetml.sheet.main"], ["/xl/worksheets/sheet1.xml", "spreadsheetml.worksheet"], ["/xl/styles.xml", "spreadsheetml.styles"]])],
+    ["_rels/.rels", relations([["rId1", "officeDocument", "xl/workbook.xml"]])],
+    ["xl/_rels/workbook.xml.rels", relations([["rId1", "worksheet", "worksheets/sheet1.xml"], ["rId2", "styles", "styles.xml"]])],
+    ["xl/workbook.xml", `<workbook ${s} xmlns:r="${RELATION}"><sheets><sheet name="1" sheetId="1" r:id="rId1"/></sheets></workbook>`],
+    ["xl/worksheets/sheet1.xml", `<worksheet ${s}><sheetData/></worksheet>`],
+    [
+      "xl/styles.xml",
+      `<styleSheet ${s}><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+    ],
+  ];
+};
+const pptx = (): Parts => {
+  const ns = `xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="${RELATION}" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"`;
+  const group = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>`;
+  // The title and the subtitle of a first slide, 16:9.
+  const places = { ctrTitle: `<a:xfrm><a:off x="1524000" y="1122363"/><a:ext cx="9144000" cy="2387600"/></a:xfrm>`, subTitle: `<a:xfrm><a:off x="1524000" y="3602038"/><a:ext cx="9144000" cy="1655762"/></a:xfrm>` };
+  const box = (id: number, type: keyof typeof places, place: string) =>
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${type}"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="${type}"${type === "subTitle" ? ' idx="1"' : ""}/></p:nvPr></p:nvSpPr><p:spPr>${place}</p:spPr><p:txBody><a:bodyPr/><a:lstStyle>${place ? `<a:lvl1pPr marL="0" indent="0" algn="ctr"><a:buNone/><a:defRPr sz="${type === "ctrTitle" ? 6000 : 2400}"/></a:lvl1pPr>` : ""}</a:lstStyle><a:p/></p:txBody></p:sp>`;
+  const boxes = (placed: boolean) => box(2, "ctrTitle", placed ? places.ctrTitle : "") + box(3, "subTitle", placed ? places.subTitle : "");
+  const levels = (tag: string, size: number) => `<p:${tag}><a:lvl1pPr><a:defRPr sz="${size}"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr></p:${tag}>`;
+  const colours: [string, string][] = [["dk1", "000000"], ["lt1", "FFFFFF"], ["dk2", "44546A"], ["lt2", "E7E6E6"], ["accent1", "4472C4"], ["accent2", "ED7D31"], ["accent3", "A5A5A5"], ["accent4", "FFC000"], ["accent5", "5B9BD5"], ["accent6", "70AD47"], ["hlink", "0563C1"], ["folHlink", "954F72"]];
+  const face = `<a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/>`,
+    fill = `<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>`,
+    line = `<a:ln w="6350">${fill}</a:ln>`,
+    effect = `<a:effectStyle><a:effectLst/></a:effectStyle>`;
+  return [
+    [
+      "[Content_Types].xml",
+      types([
+        ["/ppt/presentation.xml", "presentationml.presentation.main"],
+        ["/ppt/slideMasters/slideMaster1.xml", "presentationml.slideMaster"],
+        ["/ppt/slideLayouts/slideLayout1.xml", "presentationml.slideLayout"],
+        ["/ppt/slides/slide1.xml", "presentationml.slide"],
+        ["/ppt/theme/theme1.xml", "theme"],
+      ]),
+    ],
+    ["_rels/.rels", relations([["rId1", "officeDocument", "ppt/presentation.xml"]])],
+    ["ppt/_rels/presentation.xml.rels", relations([["rId1", "slideMaster", "slideMasters/slideMaster1.xml"], ["rId2", "slide", "slides/slide1.xml"], ["rId3", "theme", "theme/theme1.xml"]])],
+    ["ppt/presentation.xml", `<p:presentation ${ns}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst><p:sldId id="256" r:id="rId2"/></p:sldIdLst><p:sldSz cx="12192000" cy="6858000"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>`],
+    ["ppt/slideMasters/_rels/slideMaster1.xml.rels", relations([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"], ["rId2", "theme", "../theme/theme1.xml"]])],
+    [
+      "ppt/slideMasters/slideMaster1.xml",
+      `<p:sldMaster ${ns}><p:cSld><p:bg><p:bgRef idx="1001"><a:schemeClr val="bg1"/></p:bgRef></p:bg><p:spTree>${group}</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles>${levels("titleStyle", 4400)}${levels("bodyStyle", 2800)}${levels("otherStyle", 1800)}</p:txStyles></p:sldMaster>`,
+    ],
+    ["ppt/slideLayouts/_rels/slideLayout1.xml.rels", relations([["rId1", "slideMaster", "../slideMasters/slideMaster1.xml"]])],
+    ["ppt/slideLayouts/slideLayout1.xml", `<p:sldLayout ${ns} type="title" preserve="1"><p:cSld name="Title"><p:spTree>${group}${boxes(true)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>`],
+    ["ppt/slides/_rels/slide1.xml.rels", relations([["rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"]])],
+    ["ppt/slides/slide1.xml", `<p:sld ${ns}><p:cSld><p:spTree>${group}${boxes(false)}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`],
+    [
+      "ppt/theme/theme1.xml",
+      `<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Office"><a:themeElements><a:clrScheme name="Office">${colours.map(([name, value]) => `<a:${name}><a:srgbClr val="${value}"/></a:${name}>`).join("")}</a:clrScheme><a:fontScheme name="Office"><a:majorFont>${face}</a:majorFont><a:minorFont>${face}</a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst>${fill.repeat(3)}</a:fillStyleLst><a:lnStyleLst>${line.repeat(3)}</a:lnStyleLst><a:effectStyleLst>${effect.repeat(3)}</a:effectStyleLst><a:bgFillStyleLst>${fill.repeat(3)}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>`,
+    ],
+  ];
+};
+const odf = (extension: "odt" | "ods" | "odp"): Parts => {
+  const NAMES = ["office", "style", "text", "table", "draw", "presentation"] as const;
+  const ns = NAMES.map((n) => `xmlns:${n}="urn:oasis:names:tc:opendocument:xmlns:${n === "draw" ? "drawing" : n}:1.0"`).join(" ") + ' xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"';
+  const mime = OFFICE_MIMES[extension];
+  const body = {
+    odt: "<office:text><text:p/></office:text>",
+    ods: '<office:spreadsheet><table:table table:name="1"><table:table-column/><table:table-row><table:table-cell/></table:table-row></table:table></office:spreadsheet>',
+    odp: '<office:presentation><draw:page draw:name="1" draw:master-page-name="Default"/></office:presentation>',
+  }[extension];
+  const [width, height, margin] = extension === "odp" ? ["28cm", "15.75cm", "0cm"] : ["21cm", "29.7cm", "2cm"];
+  const page = `<style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="${width}" fo:page-height="${height}" fo:margin-top="${margin}" fo:margin-bottom="${margin}" fo:margin-left="${margin}" fo:margin-right="${margin}" style:print-orientation="${extension === "odp" ? "landscape" : "portrait"}"/></style:page-layout>`;
+  return [
+    ["content.xml", `<office:document-content ${ns} office:version="1.2"><office:body>${body}</office:body></office:document-content>`],
+    ["styles.xml", `<office:document-styles ${ns} office:version="1.2"><office:automatic-styles>${page}</office:automatic-styles><office:master-styles><style:master-page style:name="${extension === "odp" ? "Default" : "Standard"}" style:page-layout-name="pm1"/></office:master-styles></office:document-styles>`],
+    [
+      "META-INF/manifest.xml",
+      `<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.2"><manifest:file-entry manifest:full-path="/" manifest:version="1.2" manifest:media-type="${mime}"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/></manifest:manifest>`,
+    ],
+  ];
+};
+
+export type BlankExtension = Extract<OfficeExtension, "docx" | "xlsx" | "pptx" | "odt" | "ods" | "odp">;
+export function blankOfficeFile(extension: BlankExtension): Buffer {
+  const parts = extension === "docx" ? docx() : extension === "xlsx" ? xlsx() : extension === "pptx" ? pptx() : odf(extension);
+  const encoder = new TextEncoder();
+  const files = parts.map(([name, xml]) => ({ name, data: encoder.encode(XML + xml) }));
+  // OpenDocument names its type in the first entry, uncompressed.
+  if (extension === "odt" || extension === "ods" || extension === "odp") files.unshift({ name: "mimetype", data: encoder.encode(OFFICE_MIMES[extension]) });
+  return Buffer.concat(storedZipParts(files, { paths: true }));
+}

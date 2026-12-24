@@ -14,4 +14,5 @@ export const spaceGitExportsTable = pgTable("space_git_exports", {
   last_run: text(),
   created_at: bigint({ mode: "number" }).notNull(),
   updated_at: bigint({ mode: "number" }).notNull(),
+  subspaces: bigint({ mode: "number" }).notNull().default(sql`0`),
 });

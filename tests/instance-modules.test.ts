@@ -97,7 +97,7 @@ test("stored strictly, read leniently, audited per change, admins only", async (
   await run("UPDATE instance_settings SET value=? WHERE key='modulesOff'", JSON.stringify(["ai", "gone-later"]));
   assert.deepEqual((await instanceSettings()).modulesOff, ["ai"]);
   assert.equal(modules.modulesOffChange(["ai"], ["ai"]), "");
-  await saveInstanceSettings({ modulesOff: [] });
+  await saveInstanceSettings({ modulesOff: [], modulesDefault: [] });
 });
 
 test("the person's switches and the instance's: effective = on for the instance and not hidden by the person", async () => {

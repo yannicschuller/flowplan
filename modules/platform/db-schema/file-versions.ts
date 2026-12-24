@@ -18,4 +18,5 @@ export const fileVersionsTable = pgTable("file_versions", {
   created_by: text(),
   created_at: text().notNull(),
   replaced_at: bigint({ mode: "number" }).notNull(),
+  cipher: text(),
 });

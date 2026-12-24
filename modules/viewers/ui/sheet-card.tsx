@@ -8,6 +8,7 @@ import { FileCsv, FileXls } from "@phosphor-icons/react";
 import { sheetKindOf } from "@/modules/files/sheet-files";
 import { openSheet } from "./sheet-viewer";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { OfficeEditLink } from "@/modules/files/ui/office-edit-link";
 import { fileBlockDisplay } from "@/modules/files/file-blocks";
 import { useLiveFileName } from "@/modules/files/ui/file-live-names";
 
@@ -43,6 +44,8 @@ export function SheetCard({ node, selected }: NodeViewProps) {
           </span>
         </button>
       )}
+      {/* Without a preview of its own the office server at least shows it (#1664). */}
+      <OfficeEditLink src={src} name={name} className="file-preview-button office-card-edit" view={kind === "xls"} />
     </NodeViewWrapper>
   );
 }

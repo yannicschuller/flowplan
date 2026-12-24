@@ -109,6 +109,15 @@ another purpose without decryption failing.
   stores the upload as `encrypted.bin`, `application/octet-stream`, and
   never inspects it (no MIME sniffing, no EXIF stripping, no text
   extraction for search).
+- Files of folders (#1662, `modules/folders/e2ee-folders.ts`): `"FPX2" | header length |
+  header JSON {v, n, k} | content`. As `FPX1`, but bound to the space and the
+  file id (chosen by the browser) instead of the page, so a file moves within
+  the space without a new ciphertext; the content is the bytes alone. Name,
+  type and size are a ciphertext of their own, `{"v", "d"}` in `files.cipher`
+  (at most 4,000 characters) and `file_versions`, so renaming does not upload
+  the file again. Small pictures (`{"v", "d"}`, at most 60,000 characters)
+  lie in `e2ee_file_thumbs`, bound to the file and its version. The server
+  knows `files.name` as `encrypted.bin` and nothing of the real one.
 
 ## Keys
 
@@ -263,6 +272,12 @@ spaces until they are made to work without plaintext. Additionally:
 - **Uploads**: encrypted pages take only `purpose=e2ee` uploads that start
   with the `FPX1` header; image import from the web and voice
   transcription are refused.
+- **Folders**: `e2ee.file.meta` (rename) and `e2ee.file.move` (within the
+  space) are the only commands about their files besides trash and versions;
+  `file.move`, `file.copy`, `file.rename`, links to collect files, WebDAV,
+  WOPI, the server's ZIP and exports refuse them. Across the boundary files go
+  through the browser: decrypted, encrypted for the target, the original to
+  the trash (or purged, when the person chooses it).
 - **Triggers** (`modules/platform/db.ts`): plaintext in `documents.html/state`,
   `snapshots`, `comments`, `inline_threads`, `rows`, `share_links`,
   `publications`, a public token, a non-document page kind and moving a page
@@ -272,7 +287,7 @@ spaces until they are made to work without plaintext. Additionally:
 
 - **Databases** (records, properties, views) in encrypted spaces: the
   server evaluates filters, formulas, relations and automations on
-  plaintext. Encrypted spaces allow documents only; the interface says so.
+  plaintext. Encrypted spaces allow documents and folders only; the interface says so.
 - Whiteboards, dashboards and journals as page kinds (a journal is written
   as ordinary documents in an encrypted space).
 - Offline editing, version history, comments, mentions with

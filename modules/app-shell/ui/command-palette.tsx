@@ -16,6 +16,7 @@ import {
   ChatCircleText,
   Check,
   FunnelSimple,
+  FunnelX,
   MagnifyingGlass,
   Plus,
   SidebarSimple,
@@ -41,6 +42,7 @@ import { Modal, PageIcon, api, deviceOffline, friendlyError } from "@/modules/ui
 import { ago } from "@/modules/ui/ui/format";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
+import { hiddenFeatureCommands } from "./palette-features";
 import { NO_NARROW, PaletteFilterRow, narrowed, type PaletteNarrow } from "./palette-filters";
 import { SearchTagFilter, useTagSuggest } from "@/modules/documents/ui/tag-suggestions";
 import { isPdfName } from "@/modules/shared/file-url";
@@ -88,7 +90,10 @@ type PaletteItem =
   // A chat message (#951, GET /api/chat/search): its own group below the hits.
   | { kind: "chat"; id: string; hit: ChatHit }
   // "Ask AI": the typed question, pinned above the hits.
-  | { kind: "ask"; id: string; question: string };
+  | { kind: "ask"; id: string; question: string }
+  // Nothing found: hits that only the filters hide, and a page of that name.
+  | { kind: "unfilter"; id: string }
+  | { kind: "create"; id: string; title: string };
 export type ChatHit = {
   messageId: string;
   channelId: string;
@@ -130,6 +135,9 @@ export type CommandPaletteProps = {
   // A hit or recent visit was chosen (the palette is closed already).
   onOpen: (item: { kind: "recent"; result: RecentVisit } | { kind: "result"; result: SearchResult }, mode: OpenMode, target: PaletteTarget) => void;
   onAsk: (question: string) => void;
+  // "Seite „…“ erstellen" when nothing was found: the space it goes to, as
+  // "Neue Seite" would choose it. None without the right to create pages.
+  newPage?: { place: string; create: (title: string) => void } | null;
   // "Als Sammlung speichern": the query with kind and space as tokens, and the name.
   onSaveCollection: (query: string, name: string) => void;
   // Each time it opens ("Erste Schritte" ticks the search).
@@ -172,7 +180,8 @@ export function CommandPalette(props: CommandPaletteProps) {
         if (!openRef.current) {
           const from = document.activeElement;
           restoreFocus.current = options.restoreFocus ?? (() => {
-            if (from instanceof HTMLElement && from.isConnected) from.focus();
+            // The page behind keeps its place (on phones the search covered it).
+            if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
           });
         }
         const opening = !openRef.current;
@@ -280,6 +289,7 @@ function PaletteBody({
   onCommand,
   onOpen,
   onAsk,
+  newPage,
   onSaveCollection,
   chatSearch,
   onOpenChat,
@@ -398,7 +408,7 @@ function PaletteBody({
   const commandQuery = normalizeCommand(query.replace(/^>\s*/, ""));
   const shownActions =
     commandsOnly || commandQuery.length >= 2
-      ? commands(query, decks)
+      ? [...commands(query, decks), ...(commandQuery ? hiddenFeatureCommands(t) : [])]
           .filter((a) => !commandQuery || normalizeCommand(`${a.label} ${a.keywords}`).includes(commandQuery))
           .slice(0, commandsOnly ? 20 : 4)
       : [];
@@ -431,12 +441,39 @@ function PaletteBody({
   };
   // "Ask AI" stands above the hits of a typed question.
   const askItems: PaletteItem[] = canAsk && searchingText ? [{ kind: "ask", id: "ask", question: query.trim() }] : [];
+  // Nothing found for what was typed (and that is known, not still on its
+  // way): the hits the filters hide, and a page of that name.
+  const none = searchingText && !searching && !searchError && !!searchResults && !paletteResults.length && !shownChat.length;
+  const filtered = kind !== "all" || !!space || noDays || narrowedNow || narrow.titleOnly;
+  const { data: hiddenHits = 0 } = usePanelQuery<number>(
+    ["palette-hidden", workspaceId, query, commentsHidden, zone],
+    async (signal) => {
+      const params = new URLSearchParams({ workspace: workspaceId, q: query, kind: "all", tz: zone });
+      const results = await api<SearchResult[]>(`/api/search?${params}`, undefined, {}, signal);
+      return commentsHidden ? results.filter((r) => r.kind !== "comment").length : results.length;
+    },
+    none && filtered,
+  );
+  const hidden = none && filtered ? hiddenHits : 0;
+  // Not from a search with operators ("title:…", "a OR b"): that is no name.
+  const operators = /\p{L}:\S|(?:^|\s)OR(?:\s|$)|\|/u.test(searchTokens.text);
+  const newTitle = none && newPage && !split && tab === null && !operators ? searchTokens.text.replace(/^["“„]+|["”“]+$/g, "").trim().slice(0, 200) : "";
+  const dropFilters = () => {
+    setKind("all");
+    setSpace("");
+    setNarrow(NO_NARROW);
+    if (noDays) toggleNoDays();
+  };
+  const unfilterItems: PaletteItem[] = hidden ? [{ kind: "unfilter", id: "unfilter" }] : [];
+  const createItems: PaletteItem[] = newTitle ? [{ kind: "create", id: "create", title: newTitle }] : [];
   const items: PaletteItem[] = [
     ...askItems,
     ...recentGroups.flatMap((group) => group.items).map((result): PaletteItem => ({ kind: "recent", id: `recent-${result.id}-${result.rowId || ""}`, result })),
     ...paletteResults.map((result, i): PaletteItem => ({ kind: "result", id: `result-${result.kind}-${result.id}-${result.rowId || ""}-${i}`, result })),
     ...shownChat.map((hit): PaletteItem => ({ kind: "chat", id: `chat-${hit.messageId}`, hit })),
+    ...unfilterItems,
     ...shownActions.map((action, i): PaletteItem => ({ kind: "command", id: `command-${i}`, action })),
+    ...createItems,
   ];
   // The hits come first for Enter; the "Ask AI" row alone is not chosen by itself.
   const defaultIndex = askItems.length && items.length === askItems.length ? -1 : askItems.length;
@@ -444,7 +481,9 @@ function PaletteBody({
     activeItem: PaletteItem | undefined = items[activeIndex];
   const resultStart = askItems.length + recentPages.length,
     chatStart = resultStart + paletteResults.length,
-    actionStart = chatStart + shownChat.length;
+    unfilterStart = chatStart + shownChat.length,
+    actionStart = unfilterStart + unfilterItems.length,
+    createStart = actionStart + shownActions.length;
   const previewItem = activeItem?.kind === "recent" || activeItem?.kind === "result" ? activeItem : null;
   const showPreview = roomForPreview && preview && previewItem;
   // The highlight starts at the top whenever the rows change.
@@ -481,18 +520,24 @@ function PaletteBody({
       setQuery("");
       return;
     }
+    // Stays open: the hits show at once.
+    if (item.kind === "unfilter") {
+      dropFilters();
+      return;
+    }
     close();
     if (item.kind === "command") onCommand(item.action, target.tab);
+    else if (item.kind === "create") newPage?.create(item.title);
     else if (item.kind === "chat") onOpenChat?.(`chat/${item.hit.channelId}/${item.hit.messageId}`, mode);
     else onOpen(item, mode, target);
   };
   // Hovering or highlighting a hit loads its page ahead (modules/app-shell/ui/prefetch.ts).
   const prefetchOf = (item: PaletteItem) =>
-    item.kind === "command" || item.kind === "chat" || item.kind === "ask"
+    item.kind !== "result" && item.kind !== "recent"
       ? {}
       : { "data-prefetch-page": item.result.id, ...(!!item.result.rowId && { "data-prefetch-row": item.result.rowId }) };
   const prefetchActive = useEffectEvent((itemId: string | undefined) => {
-    if (!itemId || !activeItem || activeItem.kind === "command" || activeItem.kind === "chat" || activeItem.kind === "ask") return () => {};
+    if (!itemId || !activeItem || (activeItem.kind !== "result" && activeItem.kind !== "recent")) return () => {};
     const timer = setTimeout(() => {
       const target = { id: activeItem.result.id, row: activeItem.result.rowId };
       if (target.row) prefetchRecord(target.id, target.row);
@@ -847,6 +892,29 @@ function PaletteBody({
               )}
             </div>
           )}
+          {none && !shownActions.length && (
+            <div className="empty-state text-center items-center small" role="status">
+              {t("Nichts gefunden.", "Nothing found.")}
+            </div>
+          )}
+          {unfilterItems.map((item) => (
+            <div key={item.id} className="command-actions gap-fixed-2 palette-group">
+              {option(
+                item,
+                unfilterStart,
+                <>
+                  <FunnelX size={17} aria-hidden="true" />
+                  <span>
+                    {hidden >= 50
+                      ? t("Mehr als 50 Treffer ohne den Filter zeigen", "Show more than 50 hits without the filter")
+                      : hidden === 1
+                        ? t("1 Treffer ohne den Filter zeigen", "Show 1 hit without the filter")
+                        : t(`${hidden} Treffer ohne den Filter zeigen`, `Show ${hidden} hits without the filter`)}
+                  </span>
+                </>,
+              )}
+            </div>
+          ))}
           {shownActions.length > 0 && (
             <div className="command-actions gap-fixed-2 palette-group" role="group" aria-labelledby="palette-actions-title">
               <small className="palette-group-title" id="palette-actions-title">
@@ -864,8 +932,23 @@ function PaletteBody({
               )}
             </div>
           )}
+          {createItems.map((item) => (
+            <div key={item.id} className="command-actions gap-fixed-2 palette-group">
+              {option(
+                item,
+                createStart,
+                <>
+                  <Plus size={17} aria-hidden="true" />
+                  <span className="palette-text">
+                    <span className="palette-title">{t(`Seite „${newTitle}“ erstellen`, `Create page “${newTitle}”`)}</span>
+                    {newPage?.place && <small className="palette-meta">{t(`In „${newPage.place}“`, `In “${newPage.place}”`)}</small>}
+                  </span>
+                </>,
+              )}
+            </div>
+          ))}
           {searching && !paletteResults.length && !commandsOnly && <ListSkeleton rows={4} label={t("Suche läuft …", "Searching …")} />}
-          {!items.length && !searching && !searchError && (
+          {!items.length && !searching && !searchError && !none && (
             <div className="empty-state text-center items-center small">
               {query.trim() || narrowedNow
                 ? t("Nichts gefunden.", "Nothing found.")

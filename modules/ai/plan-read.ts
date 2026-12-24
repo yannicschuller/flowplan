@@ -39,7 +39,7 @@ import { contextProperties, contextTags, pageMeta } from "@/modules/document-mod
 import { propertyText } from "@/modules/document-model/page-properties";
 import type { Identity, Page, Space } from "@/modules/shared/types";
 import { aiFilter } from "./access";
-import { questionTerms } from "./chunks";
+import { questionTerms } from "@/modules/shared/chunks";
 import { textCandidates } from "./ask";
 import { AI_INVALID_JSON, aiJson } from "./json";
 import { requireAi } from "./run";

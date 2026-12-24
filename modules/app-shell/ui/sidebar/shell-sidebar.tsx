@@ -184,7 +184,7 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           {!customizing && (
             <button type="button" className="favorite-nav flex justify-start sidebar-customize-link" onClick={openSidebarCustomize}>
               <SlidersHorizontal size={15} aria-hidden />
-              <span>{t("Seitenleiste anpassen", "Customize sidebar")}</span>
+              <span>{t("Seitenleiste anpassen", "Customise sidebar")}</span>
             </button>
           )}
           {touchPhone && !customizing && offlineCopyWarning}
@@ -200,15 +200,18 @@ export function ShellSidebar({ shell }: { shell: ShellModel }) {
           !touchPhone && (
             <div className="sidebar-bottom flex-none mx-fixed-10 max-h-[25%] overflow-auto">
               {offlineCopyWarning}
-              {/* "App installieren" in the browser (#1374, modules/shared/install-hint.ts). */}
-              <InstallHint
-                count={boot.installHint}
-                guest={!!boot.workspace.guest}
-                demo={!!boot.user.demo}
-                onStep={(installHint) => {
-                  mutate({ action: "profile.installHint", installHint }).catch(installHintNotSaved);
-                }}
-              />
+              {/* "App installieren" in the browser (#1374, modules/shared/install-hint.ts);
+                  "Erste Schritte" has an entry for it, so not beside that list. */}
+              {!gettingStarted && (
+                <InstallHint
+                  count={boot.installHint}
+                  guest={!!boot.workspace.guest}
+                  demo={!!boot.user.demo}
+                  onStep={(installHint) => {
+                    mutate({ action: "profile.installHint", installHint }).catch(installHintNotSaved);
+                  }}
+                />
+              )}
               {gettingStarted}
             </div>
           )

@@ -43,13 +43,17 @@ const targetText = (target: ReportTarget, t: T) =>
       ? t("Geteilter Eintrag", "Shared record")
       : target === "form"
         ? t("Öffentliches Formular", "Public form")
-        : t("Veröffentlichung", "Publication");
+        : target === "collect"
+          ? t("Link zum Sammeln von Dateien", "Link to collect files")
+          : t("Veröffentlichung", "Publication");
 // The restriction's name for the kind of address.
 const restrictLabel = (target: ReportTarget, t: T) =>
   target === "publication"
     ? t("Veröffentlichung beenden", "End publication")
     : target === "form"
       ? t("Formular schließen", "Close form")
+      : target === "collect"
+        ? t("Link löschen", "Delete link")
       : t("Freigabe deaktivieren", "Disable sharing");
 const decisionText = (decision: ReportDecision | null, target: ReportTarget, t: T) =>
   decision === "dismissed"
@@ -60,6 +64,8 @@ const decisionText = (decision: ReportDecision | null, target: ReportTarget, t: 
         ? t("Veröffentlichung beendet", "Publication ended")
         : target === "form"
           ? t("Formular geschlossen", "Form closed")
+          : target === "collect"
+            ? t("Link gelöscht", "Link deleted")
           : t("Freigabe deaktiviert", "Sharing disabled");
 const stateBadge = (i: Pick<Item, "status" | "decision" | "target" | "reason">, t: T) =>
   i.status === "open" ? (

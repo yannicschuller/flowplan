@@ -137,6 +137,7 @@ import { readTable, tableTitle } from "@/modules/documents/table-read";
 import { TABLE_DATABASE_LIMITS } from "@/modules/database-model/table-database";
 import { flushOpenDocuments, registerDocumentFlush } from "@/modules/document-model/document-flush";
 import { subPageCreator } from "@/modules/documents/ui/sub-page-create";
+import { insertNewDatabase, type NewDatabaseView } from "@/modules/databases/ui/new-database-block";
 import { HeadingFolds } from "@/modules/editor-kit/heading-folds-plugin";
 import { SlashHint, showSlashHint } from "@/modules/editor-kit/slash-hint-plugin";
 import { togglesAround, withTitleFocus } from "@/modules/document-model/toggle-view";
@@ -148,8 +149,10 @@ import { ShortcutBlockquote } from "@/modules/documents/quote-shortcut";
 import { quoteShortcut } from "@/modules/documents/quote-shortcut-pref-client";
 import { useFormattingToolbar } from "@/modules/documents/toolbar-pref-client";
 import { showsFormattingToolbar } from "@/modules/shared/toolbar-pref";
+import { textLoaded } from "@/modules/editor-kit/typed-ahead";
+import { floatingMenuOpened, onOtherFloatingMenu } from "@/modules/editor-kit/floating-menu";
 import { useToolbarLayout } from "@/modules/documents/toolbar-layout-client";
-import { moduleShownIn, SLASH_MODULE } from "@/modules/instance/feature-modules";
+import { moduleShownIn, SLASH_MODULE, VIEW_MODULE } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, phoneToolbarLayout, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/modules/shared/toolbar-layout";
 import { toolbarGroupLabel } from "@/modules/documents/toolbar-layout-labels";
@@ -202,6 +205,7 @@ import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, ty
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/modules/editor-kit/slash-commands";
 import type { SaveStatus } from "@/modules/document-model/save-status";
 import { Fragment, memo, type SyntheticEvent, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import * as Y from "yjs";
@@ -279,6 +283,7 @@ import {
   Columns as ColumnsIcon,
   Kanban,
   VideoCamera,
+  Database as DatabaseIcon,
 } from "@phosphor-icons/react";
 import { Cloze } from "@/modules/document-model/cloze-mark";
 import { canShiftText, pressTab } from "@/modules/documents/block-indent";
@@ -496,6 +501,8 @@ type DocumentEditorProps = {
   // offline queue created it. `journal`: a journal day (files need the
   // server there).
   draft?: EditorDraft;
+  // The draft of a template: it cannot hold a database of its own.
+  templateDraft?: boolean;
   // "Als Markdown bearbeiten": the page as Markdown instead of the editor.
   source?: boolean;
   // Why the source can only be read (locked page …), if so.
@@ -609,6 +616,7 @@ function TiptapSession({
   source = false,
   sourceNotice,
   readOnlyHint,
+  templateDraft,
   emptyStart,
   onSourceClose,
   draft,
@@ -883,6 +891,8 @@ function TiptapSession({
   const [syncedPicker, setSyncedPicker] = useState<
     { id: string; preview: string; origin: string }[] | null
   >(null);
+  // A database being made in the page: the title gets the focus afterwards.
+  const addingDatabase = useRef(false);
   const [linkedPicker, setLinkedPicker] = useState(false),
     [linking, setLinking] = useState(false),
     [linkedSearch, setLinkedSearch] = useState(""),
@@ -2368,6 +2378,7 @@ function TiptapSession({
       htmlStale.current = false;
       onHtml(lastHtml.current);
       ready.current = true;
+      textLoaded(editor.view.dom);
       // Only what this device has beyond the server's state needs a save
       // right away (changes kept in IndexedDB, content set from the HTML):
       // opening an unchanged document asks nothing.
@@ -2797,6 +2808,41 @@ function TiptapSession({
   // by choosing the entry or found directly when typing. Entries of a
   // switched-off feature (#378, modules/instance/feature-modules.ts) are left out – and
   // with them their toolbar buttons; blocks already in the page stay.
+  // The kinds of a new database in the page; "Weitere Ansichten" switched
+  // off leaves the table.
+  const newDatabases = (
+    [
+      ["table", t("Datenbank als Tabelle", "Database as a table"), t("Tabelle", "Table"), ["table", "tabelle", "datenbank", "database"], TableIcon],
+      ["board", t("Datenbank als Board", "Database as a board"), t("Board", "Board"), ["kanban", "board", "datenbank", "database"], Kanban],
+      ["calendar", t("Datenbank als Kalender", "Database as a calendar"), t("Kalender", "Calendar"), ["calendar", "kalender", "datenbank", "database"], CalendarBlank],
+    ] as const
+  )
+    .map(([type, name, short, keywords, icon]) => ({ type, name, short, keywords: [...keywords], icon }))
+    .filter(({ type }) => moduleShownIn(hiddenModules, VIEW_MODULE[type]));
+  // Made on the server, as a sub-page: where that cannot be, the entry says so.
+  const databaseBlocked = templateDraft
+    ? t("Eine Vorlage kann keine eigene Datenbank enthalten.", "A template cannot hold a database of its own.")
+    : deviceOffline() || isPendingPage(pageId) ? t("Eine neue Datenbank braucht eine Verbindung.", "A new database needs a connection.") : "";
+  const canAddDatabase = editable && canCreatePages && !embedded && !draft?.journal && !!subPageCreator();
+  async function addDatabase(type: NewDatabaseView) {
+    if (!editor || addingDatabase.current) return;
+    addingDatabase.current = true;
+    try {
+      await insertNewDatabase({
+        editor,
+        pageId,
+        rowId: rowId ?? null,
+        type,
+        save: flushOpenDocuments,
+        onNoRoom: () =>
+          onError(t("Hier passt keine Datenbank hinein. Sie liegt als Unterseite bereit.", "A database does not fit here. It is ready as a sub-page.")),
+      });
+    } catch (error) {
+      onError(errorMessage(error) ?? "");
+    } finally {
+      addingDatabase.current = false;
+    }
+  }
   // Flowlets (#1318): below one "Flowlet" entry of the block menu.
   // Only the blocks made for pages (`surfaces`).
   const flowletCommands = pluginCommands.filter(({ plugin, block }) => plugin.kind === "bundle" && fitsSurface(block, "page"));
@@ -3140,7 +3186,7 @@ function TiptapSession({
       group: "inline",
       name: t("Inline-Formel", "Inline formula"),
       keywords: ["inlinemath"],
-      description: t("Mathematik direkt im Satz", "Math right inside a sentence"),
+      description: t("Mathematik direkt im Satz", "Maths right inside a sentence"),
       icon: FunctionIcon,
       run: () => openInlineMath(),
     },
@@ -3254,6 +3300,29 @@ function TiptapSession({
               : t("Neue Unterseite erstellen und hier verlinken", "Create a sub-page and link it here"),
             icon: FilePlus,
           } satisfies SlashActionItem,
+          // A database right in the page, with the view that is asked for
+          // (modules/databases/ui/new-database-block.tsx); "/kanban", "/calendar" …
+          // find the kinds directly.
+          {
+            id: "database",
+            group: "database" as const,
+            name: t("Datenbank", "Database"),
+            keywords: ["datenbank", "database"],
+            description: databaseBlocked || t("Neu in dieser Seite, als Tabelle, Board oder Kalender", "New in this page, as a table, board or calendar"),
+            icon: DatabaseIcon,
+            disabled: !!databaseBlocked,
+            run: () => {},
+            children: newDatabases.map(({ type, name, keywords, icon }) => ({
+              id: `database-${type}`,
+              group: "database" as const,
+              name,
+              keywords,
+              description: databaseBlocked || t("Neue Datenbank in dieser Seite", "New database in this page"),
+              icon,
+              disabled: !!databaseBlocked,
+              run: () => void addDatabase(type),
+            })),
+          } satisfies SlashItem,
         ]
       : []),
     {
@@ -3593,6 +3662,14 @@ function TiptapSession({
   // as do Escape and Backspace past the "/".
   if (slash?.mode === "inline" && /\s$/.test(slash.query) && !slashMatches.length)
     setSlash(null);
+  // One floating menu at a time (modules/editor-kit/floating-menu.ts).
+  const slashOpen = !!slash;
+  useSubscription(() => {
+    if (!slashOpen || !editor || editor.isDestroyed) return () => {};
+    const { dom } = editor.view;
+    floatingMenuOpened(dom, "slash");
+    return onOtherFloatingMenu(dom, "slash", () => setSlash(null));
+  }, [slashOpen, editor]);
   // While the page scrolls the menu follows the "/" on its own
   // (modules/editor-kit/ui/slash-menu.tsx, #1189) – the editor does not render again.
   let slashAnchor: { left: number; top: number; bottom: number } | null =
@@ -5062,12 +5139,34 @@ function TiptapSession({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          editor?.commands.focus();
+          if (!addingDatabase.current) editor?.commands.focus();
         }}
       >
         <p>
           {t("Einträge bleiben in der Quelldatenbank. Filter und Darstellung gelten nur für diese Einbettung.", "Records stay in the source database. Filters and layout only apply to this embed.")}
         </p>
+        {canAddDatabase && (
+          <div className="linked-create" role="group" aria-label={t("Neu erstellen", "Create new")}>
+            <span>{t("Neu erstellen", "Create new")}</span>
+            {newDatabases.map(({ type, short, icon: Icon }) => (
+              <button
+                key={type}
+                type="button"
+                className="button compact"
+                disabled={linking || !!databaseBlocked}
+                title={databaseBlocked || undefined}
+                onClick={() => {
+                  setLinkedPicker(false);
+                  void addDatabase(type);
+                }}
+              >
+                <Icon size={15} aria-hidden />
+                {short}
+              </button>
+            ))}
+            {databaseBlocked && <small>{databaseBlocked}</small>}
+          </div>
+        )}
         <input
           aria-label={t("Datenquelle suchen", "Search data source")}
           autoFocus

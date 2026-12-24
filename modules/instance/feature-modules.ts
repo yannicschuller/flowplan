@@ -21,6 +21,26 @@ export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "sched
 // (`adminOptIn`, modules/feature-modules/feature-assistant/catalog.ts).
 export const INSTANCE_OPT_IN_MODULES: readonly FeatureModule[] = ["mail"];
 
+// The calm start: what a new account does not see until it switches it on
+// (its answer in the introduction, Settings → Funktionen, the search). The
+// value the instance's default (modulesDefault) starts with – written once by
+// modules/api/data-steps.ts (CALM_START_STEP), so an administrator changes it like
+// any default. In FEATURE_MODULES' order; a block another one needs is not
+// here ("views": boards and calendars belong to databases).
+export const CALM_START_HIDDEN: readonly FeatureModule[] = [
+  "flashcards",
+  "notebooks",
+  "dashboards",
+  "workflows",
+  "drawio",
+  "forms",
+  "meetings",
+  "pdf",
+  "calendar",
+  "timetracking",
+  "marketplace",
+];
+
 export const isFeatureModule = <V>(value: V): value is V & FeatureModule => isOneOf(FEATURE_MODULES, value);
 
 // What the server accepts: modules/instance/feature-modules-schema.ts.

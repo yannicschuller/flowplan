@@ -58,6 +58,57 @@ export function sweepIncoming(uploads: string, now = Date.now()) {
     }
 }
 
+// The rest of a refused body, read and thrown away up to a limit while the
+// answer is on its way: cut off at once, clients see a broken connection and
+// never the reason.
+export async function discardBody(reader: ReadableStreamDefaultReader<Uint8Array>, limit = 64 * 1024 * 1024) {
+  try {
+    for (let size = 0; size < limit; ) {
+      const part = await reader.read();
+      if (part.done) return;
+      size += part.value.length;
+    }
+    await reader.cancel();
+  } catch {
+    // Gone already.
+  }
+}
+// A whole body as a file there: what an office server saves (modules/office/wopi.ts) and
+// a PUT over WebDAV (modules/webdav/webdav.ts), of any size and with or without a
+// Content-Length. null: larger than maxBytes. The caller moves or removes it.
+export async function receiveBody(req: Request, { uploads, prefix, maxBytes }: { uploads: string; prefix: string; maxBytes: number }): Promise<{ path: string; size: number; head: Buffer } | null> {
+  if (Number(req.headers.get("content-length") || 0) > maxBytes) {
+    if (req.body) void discardBody(req.body.getReader());
+    return null;
+  }
+  sweepIncoming(uploads);
+  mkdirSync(incomingDir(uploads), { recursive: true });
+  const path = resolve(incomingDir(uploads), `${prefix}-${randomBytes(12).toString("hex")}`);
+  const handle = await open(path, "wx", 0o600);
+  const head: Buffer[] = [];
+  let size = 0,
+    done = false;
+  try {
+    const reader = req.body?.getReader();
+    while (reader) {
+      const part = await reader.read();
+      if (part.done) break;
+      if (size < HEAD_BYTES) head.push(Buffer.from(part.value.subarray(0, HEAD_BYTES - size)));
+      size += part.value.length;
+      if (size > maxBytes) {
+        void discardBody(reader);
+        return null;
+      }
+      for (let at = 0; at < part.value.length; ) at += (await handle.write(part.value, at)).bytesWritten;
+    }
+    done = true;
+  } finally {
+    await handle.close();
+    if (!done) rmSync(path, { force: true });
+  }
+  return { path, size, head: Buffer.concat(head) };
+}
+
 export function multipartBoundary(contentType: string | null): string | null {
   const type = contentType || "";
   if (!/^multipart\/form-data\s*;/i.test(type)) return null;

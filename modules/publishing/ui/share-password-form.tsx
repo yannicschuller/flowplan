@@ -8,7 +8,7 @@ import { LockKey, SpinnerGap } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { PasswordInput } from "@/modules/ui/ui/password-input";
 
-export function SharePasswordForm({ token }: { token: string }) {
+export function SharePasswordForm({ token, base = "share" }: { token: string; base?: "share" | "collect" }) {
   const t = useT();
   const hydrated = useHydrated();
   const { busy, begin, finish } = usePublishingAction(token);
@@ -20,7 +20,7 @@ export function SharePasswordForm({ token }: { token: string }) {
     if (!signal) return;
     setError("");
     try {
-      const response = await fetch(`/api/share/${encodeURIComponent(token)}/unlock`, {
+      const response = await fetch(`/api/${base}/${encodeURIComponent(token)}/unlock`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ password }),

@@ -12,6 +12,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LockKey } from "@phosphor-icons/react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useT } from "@/modules/i18n/ui/i18n";
+import type { EncryptedFolderProps } from "@/modules/folders/ui/encrypted-folder";
 import type { SaveStatus } from "@/modules/document-model/save-status";
 import type { Page } from "@/modules/shared/types";
 import { E2eeSetupDialog, E2eeUnlockDialog, type TitledPage } from "@/modules/auth/ui/e2ee";
@@ -19,6 +20,7 @@ import { decryptedTitle, encryptTitle, loadIdentity, openSpace, useE2ee } from "
 import { PageTitleField } from "@/modules/documents/ui/page-title-field";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 
+const EncryptedFolder = dynamic(() => loadView(() => import("@/modules/folders/ui/encrypted-folder")), { ssr: false });
 const EncryptedEditor = dynamic(() => loadView(() => import("./encrypted-editor")), { ssr: false });
 
 // ---- The page: setup, unlock or key missing, else the editor ----
@@ -29,6 +31,7 @@ export function EncryptedPage({
   spaceId,
   title,
   editable,
+  folder,
   onStatus,
   onError,
 }: {
@@ -37,6 +40,8 @@ export function EncryptedPage({
   spaceId: string;
   title: string;
   editable: boolean;
+  // A folder (#1662) instead of a document.
+  folder?: Omit<EncryptedFolderProps, "page" | "editable">;
   onStatus: (status: SaveStatus) => void;
   onError: (message: string) => void;
 }) {
@@ -89,6 +94,7 @@ export function EncryptedPage({
         "You do not have the key of this space. A member who has it must add you under “Members and keys”.",
       ),
     );
+  else if (folder) content = <EncryptedFolder key={page.id} page={{ ...page, title }} editable={editable} {...folder} />;
   else
     content = (
       <EncryptedEditor key={page.id} pageId={page.id} spaceId={spaceId} title={title} editable={editable} onStatus={onStatus} onError={onError} />

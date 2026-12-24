@@ -16,6 +16,7 @@ import { orm } from "@/modules/platform/orm";
 import { dataMigrationsTable } from "@/modules/platform/db-schema/data-migrations";
 import { emojiPresentation } from "@/modules/document-model/emoji-presentation";
 import { escapeFormattedCells, FORMATTED_TEXT_MIGRATION } from "@/modules/platform/formatted-text";
+import { CALM_START_HIDDEN, hiddenModulesOf } from "@/modules/instance/feature-modules";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { isSealed, sealGit, sealWebhookSecret, sealWebhookUrl, SEALED_SECRETS_MIGRATION, type StoredGit } from "@/modules/platform/sealed-values";
 import type { Field, Row } from "@/modules/shared/types";
@@ -63,6 +64,7 @@ import { registerCommandRunner } from "@/modules/workflows/command-runner";
 // them registered in every entry point that opens the database.
 import "./auth-hooks";
 import { dropCells } from "@/modules/databases/removed-field-values";
+import { TOOLBAR_OF_BEFORE } from "@/modules/shared/toolbar-pref";
 
 registerCommandRunner(command);
 // The notification hooks (modules/notifications/notification-hooks.ts): the channels
@@ -185,6 +187,32 @@ async function refoldSearchIndex() {
   }
 }
 
+// The fixed formatting toolbar is hidden for new accounts
+// (modules/shared/toolbar-pref.ts): every account from before that never chose keeps
+// what it saw – shown, unless its theme hides it.
+export const TOOLBAR_DEFAULT_STEP = "formatting-toolbar-default-017";
+
+// The calm start for new accounts (CALM_START_HIDDEN, modules/instance/feature-modules.ts):
+// the instance's default for "Funktionen" starts with it. In one transaction
+// with what keeps everyone from before as they are:
+//   - an administrator's own default (at least one feature hidden) stays, and
+//     with it the accounts that follow it;
+//   - otherwise every account without a choice of its own gets "[]" –
+//     everything shown, as until now – and only then the default changes.
+// "Nothing hidden" stored before counts as no choice: saving any other
+// instance setting wrote it as well. On a new database there is no account
+// yet when this runs. If it fails, nothing is hidden for anyone.
+export const CALM_START_STEP = "calm-start";
+async function calmStartForNewAccounts() {
+  const stored = await one<{ value: string }>("SELECT value FROM instance_settings WHERE key='modulesDefault'");
+  if (hiddenModulesOf(stored?.value).length) return;
+  await run("UPDATE users SET modules='[]' WHERE modules IS NULL");
+  await run(
+    "INSERT INTO instance_settings(key,value) VALUES('modulesDefault',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+    JSON.stringify(CALM_START_HIDDEN),
+  );
+}
+
 // In the order the schema versions introduced them. A function: the
 // modules of the steps import modules/platform/db.ts, which may still be loading.
 export const dataSteps = (): DataStep[] => [
@@ -218,6 +246,8 @@ export const dataSteps = (): DataStep[] => [
   { name: ADMIN_EMAIL_VERIFIED_STEP, run: confirmAdminAddresses },
   { name: REMOVED_PROPERTY_VALUES_STEP, run: dropRemovedPropertyValues },
   { name: SEARCH_FOLD_STEP, run: refoldSearchIndex },
+  { name: TOOLBAR_DEFAULT_STEP, run: toolbarForExistingAccounts },
+  { name: CALM_START_STEP, run: calmStartForNewAccounts },
 ];
 
 // #1051: editing a formatted text cell stored every underscore escaped, also
@@ -849,6 +879,12 @@ async function settingsLevelForExistingAccounts() {
 // database there is no account yet when this runs.
 async function modulesForExistingAccounts() {
   await run("UPDATE users SET modules='[]' WHERE modules IS NULL");
+}
+
+// 0.17.0 – the formatting toolbar: accounts from before keep it as it was.
+// On a new database there is no account yet when this runs.
+async function toolbarForExistingAccounts() {
+  await run("UPDATE users SET formatting_toolbar=? WHERE formatting_toolbar IS NULL", TOOLBAR_OF_BEFORE);
 }
 
 // 0.10.0 – e-mail from workflows to outside addresses that come from a

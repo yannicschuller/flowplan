@@ -38,6 +38,9 @@ const DEMO_QUOTA_MB = 25;
 const BLOCKED = new Set([
   "workspace.create",
   "share.create",
+  "collect.create",
+  "collect.update",
+  "collect.renew",
   "share.protect",
   "share.role",
   "page.publish",
@@ -59,6 +62,7 @@ const BLOCKED = new Set([
   "group.member",
   "calendar.feed",
   "token.create",
+  "webdav.create",
   "webhook.delete",
   "sso.mapping.add",
   "sso.mapping.delete",
@@ -145,7 +149,9 @@ export async function startDemo(address: string) {
     .values({ name: "demos_started", value: 1 })
     .onConflictDoUpdate({ target: countersTable.name, set: { value: sql`${countersTable.value} + 1` } });
   const uid = randomUUID();
-  await orm.insert(u).values({ id: uid, subject: `demo:${uid}`, name: ct("Demo-Gast", "Demo guest"), email: "", demo_until: now + DEMO_MAX_MS });
+  // Every feature shown: the demo's pages are there to show them (new
+  // accounts start calmer, CALM_START_HIDDEN in modules/instance/feature-modules.ts).
+  await orm.insert(u).values({ id: uid, subject: `demo:${uid}`, name: ct("Demo-Gast", "Demo guest"), email: "", demo_until: now + DEMO_MAX_MS, modules: "[]" });
   const workspace = await createWorkspace(uid, ct("Demo-Arbeitsbereich", "Demo workspace"));
   // Instead of the plain welcome page: pages that show every feature.
   await transaction(async () => {

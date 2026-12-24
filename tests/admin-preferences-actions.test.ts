@@ -290,7 +290,7 @@ test("a refused toolbar update cannot replace a queued newer layout", async (t) 
     writes.push(settings);
     if (writes.length === 1) await first.promise;
   });
-  await click("Customize …");
+  await click("Customise …");
   const [a, b] = document.querySelectorAll<HTMLInputElement>(".toolbar-layout-check input:checked");
   await act(async () => a.click());
   await act(async () => b.click());

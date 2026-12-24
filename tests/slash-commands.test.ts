@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { z } from "zod";
 import { rankCommands, slashSections, rememberSlashCommand, readSlashRecents, SUB_PAGE_KEYWORDS, type SlashCommand } from "../modules/editor-kit/slash-commands";
 
 const commands = [
@@ -57,6 +58,40 @@ test("without a query the menu shows recents, then the groups in order; second l
     "recent",
     ["callout-warning", "h2"],
   ]);
+});
+
+test("/database, /table, /board, /kanban and /calendar find the new database; /db stays the linked one", () => {
+  const source = readFileSync("modules/screens/ui/editor.tsx", "utf8");
+  // The entries as they stand in modules/screens/ui/editor.tsx, in its order.
+  const kind = (id: string) => {
+    const row = source.match(new RegExp(`\\["${id}", t\\("([^"]+)", "([^"]+)"\\), t\\([^)]*\\), (\\[[^\\]]*\\])`)) ?? [];
+    assert.equal(row.length, 4, id);
+    return { de: row[1], en: row[2], keywords: z.array(z.string()).parse(JSON.parse(row[3])) };
+  };
+  const menu = (de: boolean): SlashCommand[] => [
+    { id: "table", group: "basic", name: de ? "Tabelle" : "Table", description: "", keywords: ["table"] },
+    {
+      id: "database",
+      group: "database",
+      name: de ? "Datenbank" : "Database",
+      description: "",
+      keywords: ["datenbank", "database"],
+      children: ["table", "board", "calendar"].map((id) => ({ id: `database-${id}`, group: "database" as const, name: kind(id)[de ? "de" : "en"], description: "", keywords: kind(id).keywords })),
+    },
+    { id: "whiteboard", group: "media", name: "Whiteboard", description: "", keywords: ["board", "canvas"] },
+    { id: "linked-database", group: "database", name: de ? "Verknüpfte Datenbank" : "Linked database", description: "", keywords: ["datenbank", "db", "database", "linked"] },
+  ];
+  for (const de of [true, false]) {
+    const found = (query: string) => rankCommands(slashSections(menu(de), query).flatMap((s) => s.items), "").map((c) => c.id);
+    assert.equal(found("database")[0], "database");
+    assert.equal(found("datenbank")[0], "database");
+    assert.equal(found("board")[0], "database-board");
+    assert.equal(found("kanban")[0], "database-board");
+    assert.equal(found("calendar")[0], "database-calendar");
+    assert.equal(found("kalender")[0], "database-calendar");
+    assert.equal(found("db")[0], "linked-database");
+    assert.deepEqual(found("table").slice(0, 2), ["table", "database-table"], "the simple table first");
+  }
 });
 
 test("the blocks of a group follow Notion's order, not the order they were registered in", () => {

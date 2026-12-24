@@ -382,6 +382,14 @@ const userReferences = {
   "invites.created_by": "move",
   "share_links.created_by": "move",
   "record_shares.created_by": "move",
+  // Links to collect files (#1661): the target's right and storage from now on.
+  "collect_links.created_by": "move",
+  // Open office editors (#1664): opened again as the account that stays.
+  "office_tokens.user_id": "drop",
+  // WebDAV (#1663): app passwords as API tokens; the rest lives for minutes.
+  "webdav_passwords.user_id": "drop",
+  "webdav_scratch.user_id": "drop",
+  "webdav_aside.user_id": "drop",
   "publications.published_by": "move",
   "webhooks.created_by": "move",
   "calendar_connections.user_id": "move",

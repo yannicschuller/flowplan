@@ -8,8 +8,8 @@
 // downloads a face only when text is set in it – the default look loads
 // nothing beyond fonts.css. Free of React and the DOM.
 
-import { type FontCategory, type Face, SYSTEM_FONT, BUNDLED_FONTS, CUSTOM_PREFIX } from "@/modules/shared/theme-fonts";
-export { type FontCategory, type BundledFont, SYSTEM_FONT, BUNDLED_FONTS, BUNDLED_FONT_IDS, CUSTOM_PREFIX } from "@/modules/shared/theme-fonts";
+import { type FontCategory, type Face, SYSTEM_FONT, SYSTEM_SANS_FONT, BUNDLED_FONTS, CUSTOM_PREFIX } from "@/modules/shared/theme-fonts";
+export { type FontCategory, type BundledFont, SYSTEM_FONT, SYSTEM_SANS_FONT, BUNDLED_FONTS, BUNDLED_FONT_IDS, CUSTOM_PREFIX } from "@/modules/shared/theme-fonts";
 export type FontSlot = "ui" | "display" | "mono";
 export const FONT_SLOTS: FontSlot[] = ["ui", "display", "mono"];
 
@@ -43,6 +43,7 @@ export function fontStack(slot: FontSlot, ref: string, custom?: { category?: Fon
   const id = customFontId(ref);
   if (id) return `"${customFamily(id)}", ${FALLBACK[custom?.category ?? SLOT_CATEGORY[slot]]}`;
   if (ref === SYSTEM_FONT) return SYSTEM_STACK[slot];
+  if (ref === SYSTEM_SANS_FONT) return SYSTEM_STACK.ui;
   const font = bundledFont(ref);
   if (!font) return null;
   return `"${font.name}", ${FALLBACK[font.category]}`;

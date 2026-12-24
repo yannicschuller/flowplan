@@ -221,14 +221,14 @@ export function SubmitTerms({
         </button>
       </div>
       <fieldset className="display-grid gap-2 min-w-0 m-0 p-0 [border:0]" disabled={busy}>
-        <legend className="mb-2 p-0 font-semibold">{t("Lizenz", "License")}</legend>
+        <legend className="mb-2 p-0 font-semibold">{t("Lizenz", "Licence")}</legend>
         {LICENSES.map((id) => (
           <label key={id} className={CHOICE}>
             <input className={CHOICE_INPUT} type="radio" name="marketplace-license" value={id} checked={license === id} onChange={() => onLicense(id)} />
             <span>
               <strong>{licenses[id][0]}</strong> {licenses[id][1]}{" "}
               <a href={LICENSE_URLS[id]} target="_blank" rel="noopener noreferrer">
-                {t("Lizenztext", "License text")}
+                {t("Lizenztext", "Licence text")}
               </a>
             </span>
           </label>

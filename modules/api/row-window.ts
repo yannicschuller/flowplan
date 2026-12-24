@@ -18,7 +18,7 @@
 // through visibleRows()/hiddenFieldsFor(), the properties are the visible
 // ones, and only those may be named as CSV columns.
 import { HttpError } from "@/modules/platform/http-error";
-import { readableDatabase as readable, viewQuery } from "@/modules/databases/view-rows";
+import { readableDatabase, viewQuery } from "@/modules/databases/view-rows";
 import { all, sql } from "@/modules/platform/db";
 import { rows as allRows } from "@/modules/databases/database-row";
 import { queryDatabaseRows, type DatabaseQuery } from "@/modules/databases/database-query";
@@ -76,7 +76,7 @@ const summarised = (view: View, field: Field) => {
 };
 
 export async function windowRows(user: Identity, pageId: string, request: WindowRequest): Promise<RowWindow | RowSummaries | { ids: { id: string; version: number }[]; total: number; cursor: string }> {
-  const access = await readable(user, pageId);
+  const access = await readableDatabase(user, pageId);
   const { page, role, fields } = access;
   // Read before the records: a change after it comes again with the next window.
   const cursor = await rowsCursor(user, page, role);
@@ -154,7 +154,7 @@ async function storedRows(pageId: string, ids: string[]) {
 // its order, as the browser shows them – only visible properties count),
 // in chunks: the header, then the records CSV_CHUNK at a time.
 export async function windowCsv(user: Identity, pageId: string, request: { view?: string; query?: string; searchIn?: string; columns?: string[]; content?: boolean }) {
-  const access = await readable(user, pageId);
+  const access = await readableDatabase(user, pageId);
   const { page, fields } = access;
   const { view, options } = await viewQuery(user, access, request);
   const byId = new Map(fields.map((f) => [f.id, f]));

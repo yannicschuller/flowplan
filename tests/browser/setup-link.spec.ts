@@ -268,12 +268,9 @@ for (const language of ["de", "en"] as const)
       await expect(page.getByRole("dialog", { name: say("Was braucht deine Instanz?", "What does your instance need?") })).toHaveCount(0);
       await shot(page, info, `839-member-note-${language}`);
       await dialog.getByRole("button", { name: say("Für mich ausblenden", "Hide for me") }).click();
-      // The starter content has a board: asked first, as in Settings → Funktionen.
-      const ask = page.getByRole("alertdialog");
-      await expect(ask).toContainText(say("Datenbank mit weiteren Ansichten – „Weitere Ansichten“ trotzdem ausblenden?", "database with more views – hide “More views” anyway?"));
-      await shot(page, info, `839-member-content-${language}`);
-      await ask.getByRole("button", { name: say("Ausblenden", "Hide"), exact: true }).click();
+      // The starter content has a board: hiding deletes nothing, no question.
       await expect(dialog).toBeHidden();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
       await expect.poll(async () => z.looseObject({ hidden: z.array(z.string()) }).parse((await bootOf(page)).modules).hidden).toEqual(["flashcards", "ai", "views", "calendar"]);
       const after = z.looseObject({ off: z.array(z.string()).optional(), standard: z.array(z.string()), own: z.boolean() }).parse((await bootOf(page)).modules);
       expect([after.off, after.standard, after.own]).toEqual([instanceBefore.off, instanceBefore.standard, true]);

@@ -12,6 +12,7 @@ Ein verschlüsselter Bereich ist für Tagebücher, Passwörter und andere vertra
 | --- | --- |
 | Text der Dokumente | ja |
 | Dateien und Bilder in den Dokumenten | ja, samt Dateiname und Typ |
+| Dateien in [Ordnern](#ordner), ihre Namen und Vorschaubilder | ja |
 | Seitentitel | nur mit **Titel verschlüsseln** beim Anlegen des Bereichs |
 | Seitenstruktur, Symbole, Zeitpunkte, Größen | nein |
 | Name des Bereichs und wer Mitglied ist | nein |
@@ -46,7 +47,7 @@ Während eines Anrufs in einem verschlüsselten Bereich sperrt sich nichts von s
 
 **Bereich hinzufügen** → Name → **Verschlüsselter Bereich** anhaken, auf Wunsch **Titel verschlüsseln** → **Bereich erstellen**. Ein verschlüsselter Bereich ist immer privat. In der Seitenleiste trägt er ein grünes Schloss.
 
-Verschlüsselte Bereiche enthalten **nur Dokumente**. Datenbanken, Whiteboards, Dashboards und Journale sind hier (noch) nicht möglich – ein Tagebuch schreibst du als Dokumente, z. B. eine Seite pro Monat.
+Verschlüsselte Bereiche enthalten **Dokumente und Ordner**. Datenbanken, Whiteboards, Dashboards und Journale sind hier (noch) nicht möglich – ein Tagebuch schreibst du als Dokumente, z. B. eine Seite pro Monat.
 
 ## Mitglieder
 
@@ -55,6 +56,18 @@ Verschlüsselte Bereiche enthalten **nur Dokumente**. Datenbanken, Whiteboards, 
 - **Hinzufügen**: Eigentümer des Bereichs oder des Arbeitsbereichs geben einem Mitglied den Schlüssel (**Schlüssel geben**). Das geht nur entsperrt, und nur für Personen, die ihre eigenen Schlüssel schon eingerichtet haben. Neue Mitglieder lesen auch alle älteren Inhalte.
 - **Entfernen** oder **Bereich verlassen**: Der Bereich bekommt sofort einen neuen Schlüssel; die entfernte Person kann neue Inhalte nicht mehr lesen. **Was sie vorher schon entschlüsseln konnte, kann sie behalten haben** – alte Inhalte werden nicht neu verschlüsselt. Wer aus dem Arbeitsbereich entfernt wird, verliert die Schlüssel ebenso.
 - **Neuer Schlüssel**: Den Schlüssel eines Bereichs erneuern seine Eigentümer und die des Arbeitsbereichs; steht nach dem Entfernen oder Verlassen noch ein neuer Schlüssel aus, auch Mitglieder, die schreiben dürfen – nie Mitglieder, die nur lesen. Erneuert jemand anderes den Schlüssel, bekommt die Eigentümerin oder der Eigentümer des Bereichs eine Benachrichtigung. {since=0.16.0}
+
+## Ordner {since=0.17.0}
+
+Ein [Ordner](/folders) im verschlüsselten Bereich sieht aus wie jeder andere. Dein Gerät verschlüsselt Dateien, Namen, Typen und Vorschaubilder vor dem Hochladen; auch Sortieren, Suchen, Vorschau und das ZIP entstehen auf dem Gerät.
+
+- **Was geht:** Dateien und ganze Ordner hochladen, umbenennen, verschieben, kopieren, [Versionen](/folders), Papierkorb, als ZIP herunterladen. Bilder, PDFs, Videos, Audio und Textdateien öffnen sich in Flowplan, alles andere wird heruntergeladen.
+- **Grenzen:** 50 MB pro Datei, 500 MB pro ZIP. Ein Ordner zeigt die neuesten 5.000 Dateien.
+- **In einen normalen Bereich** verschieben oder kopieren: Dein Gerät entschlüsselt die Dateien, danach können der Server und alle mit Zugriff auf den Zielordner sie lesen.
+- **Aus einem normalen Bereich** hinein: Dein Gerät verschlüsselt sie. Das lesbare Original liegt danach im Papierkorb, außer du wählst **Original sofort endgültig löschen**. In älteren Sicherungen kann es länger bleiben.
+- Zwischen Bereichen kommt nur die aktuelle Version mit.
+
+Wie viele Dateien es sind, ihre ungefähre Größe, wer sie wann hochgeladen hat und die Namen der Ordner (ohne **Titel verschlüsseln**) sieht der Server.
 
 ## Was in verschlüsselten Bereichen nicht geht
 
@@ -65,7 +78,7 @@ Alles, wofür der Server den Inhalt lesen müsste, ist hier abgeschaltet und wir
 - Freigabelinks, Teilen einzelner Seiten und Veröffentlichung
 - Versionsverlauf, Vorlagen, Duplizieren, Verschieben in andere Bereiche (hinein wie heraus)
 - [Tags und Seiteneigenschaften](/page-tags#tags-und-eigenschaften)
-- [Ordner](/folders) für Dateien {since=0.17.0}
+- Für [Ordner](#ordner): Dateien sammeln, Netzlaufwerk und Office-Bearbeitung {since=0.17.0}
 - Export als PDF, DOCX, EPUB, Markdown vom Server, Git-Export
 - Webhooks erhalten nur die Seiten-ID, MCP-Clients nur Metadaten
 - Untertitel über den Server: In Anrufen kommen sie hier nur von Geräten, die [Sprache selbst erkennen](/call-features#untertitel-vom-eigenen-geraet) {since=0.16.0}

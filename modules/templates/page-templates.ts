@@ -6,6 +6,7 @@ import { templateCategoryIds, type TemplateCategory } from "@/modules/platform/t
 import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
 import { applyAppearance } from "@/modules/document-model/page-covers";
 import { remapViewReferences } from "@/modules/database-model/view-references";
+import { copiedPickerFilter } from "@/modules/database-model/relation-default-filter";
 import { templateFlowlets } from "@/modules/document-model/flowlet-copy";
 import { instantiateTemplateFiles } from "./template-files";
 import {
@@ -268,10 +269,10 @@ export async function applyPageTemplate(
         "Doppelte Eigenschaft, Ansicht oder Datensatz-ID in Vorlage.",
       );
     const rowMap = new Map(source.rows.map((r) => [r.id, id()]));
-    const nextFields = await mapAsync(fields, async (f) => {
+    const nextFields = await mapAsync(fields, async (f): Promise<Field> => {
       if (!f.relationPage) return f;
       if (f.relationPage === source.database.page_id)
-        return { ...f, relationPage: page.id };
+        return copiedPickerFilter({ ...f, relationPage: page.id }, rowMap);
       try {
         const related = await requirePage(user, f.relationPage);
         if (
@@ -283,7 +284,7 @@ export async function applyPageTemplate(
         // Inaccessible external relations are not copied.
         if (!(error instanceof HttpError)) throw error;
       }
-      return { ...f, relationPage: undefined };
+      return copiedPickerFilter({ ...f, relationPage: undefined });
     });
     const rewriteHtml = (html: string) =>
       cleanHtml(html, (tagName, attribs) => {

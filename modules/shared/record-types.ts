@@ -50,6 +50,10 @@ export type Field = {
   optionColors?: Record<string, import("@/modules/shared/page-properties").PageTagColor>;
   formula?: string;
   relationPage?: string;
+  // "relation": "Filter beim Auswählen" (#1709, modules/database-model/relation-default-filter.ts)
+  // – the conditions its picker opens with, on properties of the linked
+  // database.
+  pickerFilter?: import("@/modules/shared/picker-filter").PickerFilter;
   relationField?: string;
   rollupField?: string;
   aggregate?: import("@/modules/shared/rollup-aggregates").RollupAggregate;

@@ -11,14 +11,15 @@
 //     rules, "Für KI gesperrt", PIN journals, …).
 //   - without it (or to fill up): links from the page, backlinks, pages
 //     that link to the same targets, records sharing tags (multi-select
-//     values) and title similarity over the full-text index (BM25).
+//     values) and similar titles (modules/documents/title-words.ts: shared words, by how
+//     rare they are in the workspace; nothing below a minimum).
 // Everything passes the person's permissions: page roles, hidden records,
 // the trash and locked journals.
 //
 // Duplicate detection is a cheap title comparison: candidates from the
 // full-text index (title column), scored by character bigram similarity.
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
-import { all, one } from "@/modules/platform/db";
+import { all, one, sql as statement } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { documentsTable } from "@/modules/platform/db-schema/documents";
@@ -30,9 +31,11 @@ import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { journalLocked } from "@/modules/page-locks/page-locks";
 import { requireRow } from "@/modules/record-access/require-row";
-import { refreshSearchIndex, termMatches } from "@/modules/platform/search-port";
-import { questionTerms } from "@/modules/ai/chunks";
+import { refreshSearchIndex } from "@/modules/platform/search-port";
+import { isShortTerm } from "@/modules/shared/chunks";
+import { titleMatch, titleWords, wordWeight } from "./title-words";
 import { entryOrder, textMatch } from "@/modules/platform/search-store";
+import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
 import { aiFilter, aiMayRead } from "@/modules/ai/access";
 import { semanticNeighbours } from "@/modules/ai/semantic";
 import { allow } from "@/modules/platform/action-limits";
@@ -140,6 +143,56 @@ async function linkingTo(workspaceId: string, needle: string, limit = 40) {
 }
 const linkNeedle = (pageId: string, rowId?: string | null) => (rowId ? `row=${rowId}` : `#page=${pageId}`);
 
+// Entries of pages and records only, no comments, files or messages; a
+// journal day's title is its date, which says nothing about its topic.
+const TITLE_ENTRIES = "p.workspace_id=? AND p.deleted_at IS NULL AND p.archived_at IS NULL AND p.journal_date IS NULL AND s.row_id NOT LIKE '%:%'";
+const TITLE_COUNT_MAX = 2_000;
+async function similarByTitle(workspaceId: string, title: string): Promise<{ pageId: string; rowId: string | null; score: number }[]> {
+  const words = titleWords(title);
+  if (!words.length) return [];
+  await indexReady();
+  // The index finds three characters and more; shorter words (Chinese,
+  // Japanese, Korean, Thai) are looked up in the titles themselves.
+  const long = words.filter((w) => !isShortTerm(w)),
+    short = words.filter(isShortTerm).slice(0, 4);
+  const condition = (word: string) => {
+    if (isShortTerm(word)) return { where: `${statement.instr("s.title", "?")}>0`, args: [word] };
+    const match = textMatch([word], { titleOnly: true });
+    return { where: match.where, args: match.whereArgs };
+  };
+  const total =
+    (await one<{ n: number }>("SELECT (SELECT count(*) FROM pages WHERE workspace_id=? AND deleted_at IS NULL)+(SELECT count(*) FROM rows r JOIN pages p ON p.id=r.page_id WHERE p.workspace_id=? AND p.deleted_at IS NULL) n", workspaceId, workspaceId))?.n ?? 0;
+  const weights = new Map<string, number>();
+  for (const word of [...long, ...short]) {
+    const { where, args } = condition(word);
+    const count = (await one<{ n: number }>(`SELECT count(*) n FROM (SELECT 1 one FROM search_index s JOIN pages p ON p.id=s.page_id WHERE ${where} AND ${TITLE_ENTRIES} LIMIT ${TITLE_COUNT_MAX}) c`, ...args, workspaceId))?.n ?? 0;
+    weights.set(word, wordWeight(word, Number(count), Number(total)));
+  }
+  type Hit = { page_id: string; row_id: string; title: string };
+  const hits: Hit[] = [];
+  if (long.length) {
+    const match = textMatch(long, { titleOnly: true });
+    hits.push(
+      ...(await all<Hit>(
+        `SELECT s.page_id,s.row_id,s.title FROM search_index s JOIN pages p ON p.id=s.page_id WHERE ${match.where} AND ${TITLE_ENTRIES} ORDER BY ${match.rank}${entryOrder()} LIMIT 80`,
+        ...match.whereArgs,
+        workspaceId,
+        ...match.rankArgs,
+      )),
+    );
+  }
+  for (const word of short) {
+    const { where, args } = condition(word);
+    hits.push(...(await all<Hit>(`SELECT s.page_id,s.row_id,s.title FROM search_index s JOIN pages p ON p.id=s.page_id WHERE ${where} AND ${TITLE_ENTRIES} ORDER BY p.updated_at DESC${entryOrder()} LIMIT 40`, ...args, workspaceId)));
+  }
+  const found = new Map<string, { pageId: string; rowId: string | null; score: number }>();
+  for (const hit of hits) {
+    const score = titleMatch(weights, hit.title);
+    if (score) found.set(key(hit.page_id, hit.row_id), { pageId: hit.page_id, rowId: hit.row_id || null, score });
+  }
+  return [...found.values()];
+}
+
 export async function relatedPages(user: Identity, pageId: string, rowId: string | null = null, limit = RELATED_LIMIT): Promise<{ items: RelatedItem[]; semantic: boolean }> {
   const page = rowId ? (await requireRow(user, pageId, rowId)).page : (await requirePage(user, pageId));
   if (await journalLocked(user, page)) return { items: [], semantic: false };
@@ -150,9 +203,9 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
   const found = new Map<string, { pageId: string; rowId: string | null; score: number; reasons: Set<RelatedReason> }>();
   const add = (p: string, r: string | null | undefined, score: number, reason: RelatedReason) => {
     const k = key(p, r);
-    // Not the page itself, nor – for a record – its own database.
-    // Nor a record's own sub-pages.
-    if (k === self || (!r && (p === pageId || structure.has(p)))) return;
+    // Not the page itself, nor – for a record – its own database or its own
+    // sub-pages, nor a database's own records.
+    if (k === self || (p === pageId && (!r || !rowId)) || (!r && structure.has(p))) return;
     const entry = found.get(k) || { pageId: p, rowId: r || null, score: 0, reasons: new Set<RelatedReason>() };
     entry.score += score;
     entry.reasons.add(reason);
@@ -208,15 +261,11 @@ export async function relatedPages(user: Identity, pageId: string, rowId: string
       if (shared) add(pageId, row.id, Math.min(3, shared), "tags");
     }
 
-  // Title similarity: the title's words against the full-text index (BM25).
+  // Similar titles: the page's own words, weighed by how rare they are among
+  // the workspace's titles, against those of the titles that have one.
   const title = rowId ? recordTitle(fields, own) : page.title;
-  const terms = questionTerms(title || "");
-  if (terms.length) {
-    await indexReady();
-    (await termMatches(page.workspace_id, terms, { limit: 30 }))
-      .filter((r) => !/^[cmf]:/.test(r.row_id))
-      .forEach((r, rank) => add(r.page_id, r.row_id || null, 2 / (1 + rank * 0.4), "title"));
-  }
+  if (!page.journal_date && title !== ENCRYPTED_TITLE)
+    for (const hit of await similarByTitle(page.workspace_id, title || "")) add(hit.pageId, hit.rowId, 2 * hit.score, "title");
 
   // What the person may see, best first.
   const seen = visibility(user);

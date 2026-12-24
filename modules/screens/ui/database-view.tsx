@@ -428,6 +428,10 @@ import { recordPart } from "@/modules/databases/record-context-client";
 import { OnWhiteboards } from "@/modules/whiteboards/ui/on-whiteboards";
 import { DatabaseOptions, useDatabaseGroups } from "@/modules/database-model/ui/database-picker";
 import { ThisRecordContext } from "@/modules/databases/ui/this-record-context";
+import { RelationFilterBar } from "@/modules/databases/ui/relation-filter-bar";
+import { relationFilterFields } from "@/modules/database-model/relation-matching-schema";
+import { initialPickerFilter } from "@/modules/database-model/relation-default-filter";
+import { RelationDefaultFilter } from "@/modules/databases/ui/relation-default-filter";
 import { resolveThisRecord, thisRecordCells } from "@/modules/database-model/this-record";
 import type { DatabaseData } from "@/modules/database-model/database-data";
 import { cellsFromFilters } from "@/modules/database-model/filter-cells";
@@ -1123,6 +1127,7 @@ function DatabaseViewBody({
   const [relationTarget, setRelationTarget] = useState<{
     id: string;
     version?: number;
+    fields?: Field[];
     error?: string;
   }>();
   const [orderBusy, setOrderBusy] = useState(false),
@@ -2987,6 +2992,7 @@ function DatabaseViewBody({
       setRelationTarget({
         id,
         version: target.database.version,
+        fields: target.database.fields,
         error:
           target.role === "viewer"
             ? t("Für Rückrelationen brauchst du Bearbeitungsrechte auf beide Datenbanken.", "Two-way relations need edit rights on both databases.")
@@ -4082,6 +4088,14 @@ function DatabaseViewBody({
         !!(await mutate({ action: "row.create", pageId: target, rowId, cells: { title }, timeZone: browserZone() })),
     };
   };
+  // The filter in a relation's picker (#1694), by the properties of the
+  // related database this person sees (the server sends no others).
+  const relationFilter = (f: Field) => {
+    const target = f.type === "relation" ? f.relationPage : undefined;
+    if (!target) return undefined;
+    const offered = relationFilterFields(target === page.id ? fields : data.relatedSchemas?.[target]);
+    return offered.length ? { pageId: target, fields: offered, Bar: RelationFilterBar, initial: initialPickerFilter(f, offered) } : undefined;
+  };
   // "+ Add a property" in an open record: the types of the table header's
   // dialog; one chosen creates the property at once (a type that needs
   // settings opens that dialog with name and type filled in) and the value
@@ -4597,6 +4611,7 @@ function DatabaseViewBody({
             multiline
             optionPicker={optionPicker(f)}
             relationCreate={relationCreate(f)}
+            relationFilter={relationFilter(f)}
             onChange={(next) => {
               const result = updateCell(r, f, next);
               if (closes) done();
@@ -5803,6 +5818,7 @@ function DatabaseViewBody({
                   formatted={isFormattedText(f, fields)}
                   optionPicker={optionPicker(f)}
                   relationCreate={relationCreate(f)}
+                  relationFilter={relationFilter(f)}
                   onCancel={() => {
                     const cell = document.activeElement?.closest<HTMLElement>("td[data-keyboard-cell]");
                     closeCell(r.id, f.id, groupKey);
@@ -6079,6 +6095,7 @@ function DatabaseViewBody({
         onChange={onChange}
         optionPicker={optionPicker(f)}
         relationCreate={relationCreate(f)}
+        relationFilter={relationFilter(f)}
         upload={uploadFile}
         files={data.files}
         formatted={isFormattedText(f, fields)}
@@ -8713,6 +8730,7 @@ function DatabaseViewBody({
                         multiline
                         optionPicker={optionPicker(f)}
                         relationCreate={relationCreate(f)}
+                        relationFilter={relationFilter(f)}
                       />
                     ),
                   document: (
@@ -9181,6 +9199,7 @@ function DatabaseViewBody({
                   members={members}
                   related={related}
                   relationCreate={relationCreate(fields.find((f) => f.id === bulkField)!)}
+                  relationFilter={relationFilter(fields.find((f) => f.id === bulkField)!)}
                   onChange={setBulkValue}
                   upload={editable ? uploadFile : undefined}
                   files={data.files}
@@ -9418,6 +9437,8 @@ function DatabaseViewBody({
                 formulaFields,
                 "store",
               );
+            // Conditions still without a value are left out (#1709).
+            if (draft.pickerFilter) draft.pickerFilter = readyPersonal(draft.pickerFilter) as typeof draft.pickerFilter;
             // Options edited as text: a renamed option takes its records
             // along, an existing name written in its place merges it. That
             // changes records, so it is confirmed first (`carry`); declining
@@ -9534,13 +9555,14 @@ function DatabaseViewBody({
                   chosen === "@ai"
                     ? { ...f, type: AI_OUTPUT_TYPES.includes(f.type) ? f.type : "text", parent: undefined, ai: { prompt: f.ai?.prompt || "" } }
                     : chosen === "@parent"
-                    ? { ...f, type: "relation", parent: true, relationPage: page.id, ai: undefined }
+                    ? { ...f, type: "relation", parent: true, relationPage: page.id, pickerFilter: undefined, ai: undefined }
                     : !isFieldType(chosen)
                     ? f
                     : {
                         ...f,
                         type: chosen,
                         parent: undefined,
+                        pickerFilter: undefined,
                         ai: undefined,
                         ...(() => {
                           const options = optionsOfValues(chosen, f);
@@ -9996,6 +10018,8 @@ function DatabaseViewBody({
                     setFieldDraft((f) => ({
                       ...f,
                       relationPage: e.target.value,
+                      // Its conditions name properties of the database before (#1709).
+                      pickerFilter: undefined,
                     }))
                   }
                 >
@@ -10052,6 +10076,19 @@ function DatabaseViewBody({
                 </p>
               )}
             </>
+          )}
+          {/* The conditions the picker opens with (#1709); also for the parent record of subtasks. */}
+          {fieldDraft.type === "relation" && editable && allowFieldChanges && (
+            <RelationDefaultFilter
+              field={fieldDraft}
+              fields={
+                fieldDraft.relationPage === page.id
+                  ? fields
+                  : (relationTarget?.id === fieldDraft.relationPage && relationTarget?.fields) || data.relatedSchemas?.[fieldDraft.relationPage || ""]
+              }
+              members={members}
+              onChange={(pickerFilter) => setFieldDraft((f) => ({ ...f, pickerFilter }))}
+            />
           )}
           {fieldDraft.type === "rollup" && (
             <>
@@ -10695,6 +10732,7 @@ function DatabaseViewBody({
                     related={related}
                     links
                     optionPicker={optionPicker(fields[0])}
+                    relationFilter={relationFilter(fields[0])}
                     relationCreate={relationCreate(fields[0])}
                     onChange={(v) => updateCell(selected, fields[0], v)}
                     keepRequired
@@ -11491,7 +11529,7 @@ function BoardGroupList({
       {onTint && (
         <label className="checkbox-label">
           <input type="checkbox" checked={!!tint} disabled={!editable} onChange={(e) => onTint(e.target.checked)} />
-          {t("Spalten einfärben", "Color columns")}
+          {t("Spalten einfärben", "Colour columns")}
         </label>
       )}
       <div className="board-group-list-head">

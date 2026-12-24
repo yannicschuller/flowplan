@@ -14,9 +14,8 @@ import { animationsDone } from "./frame-signals";
 // Test plan
 //   1. Cards: five groups, documents/databases/tasks "Immer an" without a
 //      switch; a card toggles off and on (bootstrap `hidden` follows).
-//   2. Warning: with a flashcard deck, switching "Lernkarten" off asks
-//      "Du hast 1 Stapel – … trotzdem ausblenden?"; "Abbrechen" keeps it on.
-//      "Weitere Ansichten" off names "Kalender-Abgleich" going along.
+//   2. Hiding for oneself deletes nothing: with a flashcard deck, switching
+//      "Lernkarten" off asks nothing. "Weitere Ansichten" off names "Kalender-Abgleich" going along.
 //   3. Hint: a whiteboard of a hidden block says "„Whiteboards“ ist für dich
 //      ausgeblendet." – "Einschalten" turns it back on.
 //   4. Workspace: the owner switches whiteboards off for the workspace; the
@@ -99,26 +98,25 @@ test("cards: groups, always-on blocks, toggling, the warning, what goes along an
     const board = createdResult(await (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "whiteboard", title: "Tafel" })).json());
 
     // 1. Five groups; the fixed blocks without a switch.
-    const cards = await openSettings(page, "features", "modules");
+    const cards = await openSettings(page, "features", "modules", false);
     for (const group of ["Schreiben", "Ordnen", "Planen & Team", "Lernen", "Teilen & Erweitern"]) await expect(cards.getByRole("heading", { name: group, exact: true })).toBeVisible();
     const documents = cards.locator('[data-block="documents"]');
     await expect(documents).toContainText("Immer an");
     await expect(documents.getByRole("switch")).toHaveCount(0);
     await expect(cards.locator(".feature-card")).toHaveCount(FEATURE_BLOCKS.length);
     await cards.getByRole("switch", { name: "Whiteboards", exact: true }).click();
-    // A whiteboard exists: it asks.
-    await expect(page.getByRole("alertdialog")).toContainText("Du hast 1 Whiteboard – „Whiteboards“ trotzdem ausblenden?");
-    await page.getByRole("alertdialog").getByRole("button", { name: "Ausblenden" }).click();
+    // A whiteboard exists: hiding it for oneself deletes nothing, no question.
     await expect.poll(async () => (await bootOf(page)).modules.hidden).toEqual(["whiteboards"]);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(cards.locator('[data-block="whiteboards"]')).toHaveClass(/\boff\b/);
     await shot(page, "feature836-cards-1440");
 
-    // 2. Content: it asks; "Abbrechen" keeps it on.
+    // 2. A deck exists: off and on again without a question.
     await cards.getByRole("switch", { name: "Lernkarten", exact: true }).click();
     const ask = page.getByRole("alertdialog");
-    await expect(ask).toContainText("Du hast 1 Stapel – „Lernkarten“ trotzdem ausblenden?");
-    await shot(page, "feature836-warning-1440");
-    await ask.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(cards.getByRole("switch", { name: "Lernkarten", exact: true })).not.toBeChecked();
+    await expect(ask).toHaveCount(0);
+    await cards.getByRole("switch", { name: "Lernkarten", exact: true }).click();
     await expect(cards.getByRole("switch", { name: "Lernkarten", exact: true })).toBeChecked();
     // What needs a block goes with it, and says so.
     await cards.getByRole("switch", { name: "Weitere Ansichten", exact: true }).click();
@@ -187,7 +185,7 @@ test("workspace: the owner switches a block off – the member can't create it, 
       expect(refused.status()).toBe(403);
       expect((await refused.json()).error).toContain("Whiteboards sind in diesem Arbeitsbereich ausgeschaltet");
       // Their own card: greyed with the reason, the switch disabled.
-      const cards = await openSettings(m.page, "features", "modules");
+      const cards = await openSettings(m.page, "features", "modules", false);
       const card = cards.locator('[data-block="whiteboards"]');
       await expect(card).toHaveClass(/\blocked\b/);
       await expect(card).toContainText("In diesem Arbeitsbereich ausgeschaltet");

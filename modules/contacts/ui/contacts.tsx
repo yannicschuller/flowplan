@@ -563,7 +563,7 @@ function LdapImportDialog({
       <p className="muted small">
         {t(
           "Wähle eine Organisationseinheit (OU) und die Personen, die übernommen werden. Name, Firma, Adresse und Telefon bleiben mit dem Verzeichnis abgeglichen und sind hier schreibgeschützt; Notizen und eigene Eigenschaften bleiben frei.",
-          "Choose an organizational unit (OU) and the people to import. Name, company, address and phone stay in sync with the directory and are read-only here; notes and your own properties stay free.",
+          "Choose an organisational unit (OU) and the people to import. Name, company, address and phone stay in sync with the directory and are read-only here; notes and your own properties stay free.",
         )}
       </p>
       {units.length > 0 && (
@@ -584,7 +584,7 @@ function LdapImportDialog({
         </div>
       )}
       <div className="display-grid mx-0 my-3 min-h-75 grid-cols-[minmax(12.5rem,2fr)_minmax(0,3fr)] gap-3.5 ldap-narrow:grid-cols-[minmax(0,1fr)]">
-        <nav className={cn(PANE, "ldap-narrow:max-h-[30vh]")} aria-label={t("Organisationseinheiten", "Organizational units")}>
+        <nav className={cn(PANE, "ldap-narrow:max-h-[30vh]")} aria-label={t("Organisationseinheiten", "Organisational units")}>
           {root ? (
             <ul role="tree" className="m-0 list-none p-0">
               <UnitNode unit={root} pageId={pageId} depth={0} chosen={unit?.dn || ""} subscribed={units} onChoose={choose} initial={directory.data?.units} />

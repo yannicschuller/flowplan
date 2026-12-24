@@ -11,8 +11,8 @@
 //             (profile.modules), never switched off for anyone else; blocks
 //             the instance or the workspace switched off show greyed with
 //             the reason and keep their value (modules/feature-modules/feature-assistant/
-//             apply.ts personChange). Hiding something with content asks
-//             first ("Du hast 3 Stapel – …").
+//             apply.ts personChange). Hiding deletes nothing, so it does
+//             not ask.
 //   instance  an administrator: the two admin questions as well, then
 //             "Nur für neue Konten ausblenden" (modulesDefault) or "Für alle
 //             abschalten" (modulesOff), and the protective settings the
@@ -245,9 +245,8 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
   const [instance, setInstance] = useState<InstanceState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [applied, setApplied] = useState(false);
   const modules = useFeatureModules();
-  const counts = useFeatureCounts(mutate, active ? { scope: mode === "instance" ? "instance" : "me" } : null);
+  const counts = useFeatureCounts(mutate, active && mode === "instance" ? { scope: "instance" } : null);
   type AiSession = { active?: AbortController };
   const requests = useRef<AiSession | null>(null);
   useSubscription(() => {
@@ -301,18 +300,9 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
     setProposed({ off: nextOff, notes, settings: proposal.settings, ai: !!aiBlocks?.length });
     setOff(nextOff);
     setConfirmed([]);
-    setApplied(false);
     setError("");
     setIndex(askedQuestions(forMode, given).length);
   };
-  // Answers known already (the goal of the introduction, the admin step's
-  // answers): taken where none was given; `toProposal` opens the proposal.
-  const seed = (given: Answers, toProposal = false) => {
-    const next = { ...given, ...Object.fromEntries(Object.entries(answers).filter(([, v]) => v?.length)) } satisfies Answers;
-    setAnswers(next);
-    if (toProposal) showProposal(undefined, next);
-  };
-
   const askAi = async () => {
     const text = aiText.trim();
     const session = requests.current;
@@ -348,17 +338,15 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
     if (busy) return false;
     setError("");
     const lines: string[] = [];
-    const warn = (level: "person" | "instance", ids: FeatureModule[]) => {
+    const warn = (ids: FeatureModule[]) => {
       for (const m of ids) {
         const n = counts?.[m] ?? 0;
         const have = n > 0 ? contentPhrase(t, featureBlock(m), n) : null;
-        if (have) lines.push(contentWarning(t, level, have, blockLabel(t, m)));
+        if (have) lines.push(contentWarning(t, "instance", have, blockLabel(t, m)));
       }
     };
     if (mode === "person") {
       const change = personChange({ chosenOff: off, hidden: modules.hidden, instanceOff: modules.off, workspaceOff: modules.workspaceOff });
-      warn("person", change.newlyHidden);
-      if (lines.length && !(await confirmDanger(lines.join(" "), t("Ausblenden", "Hide")))) return false;
       setBusy(true);
       const work = async () => {
         try {
@@ -385,7 +373,7 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
               `Switch ${newly.length} features off for the whole instance? Nobody can use them or create anything new then, also not through the API and MCP. What exists is kept and can be read, exported and deleted.`,
             ),
           );
-          warn("instance", newly);
+          warn(newly);
         }
       }
       if (lines.length && !(await confirmDanger(lines.join(" "), t("Ausschalten", "Switch off")))) return false;
@@ -407,7 +395,6 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
         setBusy(false);
       }))) return false;
     }
-    setApplied(true);
     onApplied?.();
     return true;
   };
@@ -432,7 +419,6 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
     inProposal,
     answers,
     toggleAnswer,
-    seed,
     off,
     setOff,
     proposed,
@@ -453,7 +439,6 @@ export function useFeatureAssistant({ mode, mutate, ai, workspaceId, active, onA
     levelView,
     busy,
     error,
-    applied,
     apply,
     back,
     primary,

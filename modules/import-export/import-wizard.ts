@@ -18,6 +18,7 @@
 //   bookstack  POST /api/import/bookstack (address and API token)
 //   anki       the Anki import's own dialog (note type mapping)
 //   slack      Settings → Import & Export → Slack (owners, chat on)
+import { folderOf, folderPages } from "./importers/notion-tree";
 import { SHEET_MAX_ROWS, SHEET_PREVIEW_LIMIT } from "@/modules/files/sheet-files";
 import { isAnytypeNames } from "./importers/anytype-names";
 
@@ -182,8 +183,10 @@ export const isZipJunk = (name: string) => /(^|\/)(__MACOSX|\.DS_Store|Thumbs\.d
 
 // What a Markdown, Notion or AppFlowy ZIP will become (modules/import-export/zip-import.ts):
 // Markdown and HTML files pages, CSV files databases, drawings whiteboards,
-// the rest files; every folder a page.
-export type ZipSummary = { pages: number; databases: number; whiteboards: number; files: number; folders: number; bytes: number; notion: boolean };
+// the rest files; every folder a page. In Notion's export a folder belongs
+// to the page it is named like, and the pages in a database's folder are
+// its records (`records`, #1719).
+export type ZipSummary = { pages: number; records?: number; databases: number; whiteboards: number; files: number; folders: number; bytes: number; notion: boolean };
 export function zipSummary(entries: readonly ZipEntryInfo[]): ZipSummary {
   const summary: ZipSummary = { pages: 0, databases: 0, whiteboards: 0, files: 0, folders: 0, bytes: 0, notion: false };
   const folders = new Set<string>();
@@ -200,6 +203,18 @@ export function zipSummary(entries: readonly ZipEntryInfo[]): ZipSummary {
     else summary.files++;
   }
   summary.folders = folders.size;
+  if (summary.notion) {
+    const names = entries.filter((e) => !e.dir && !isZipJunk(e.name)).map((e) => e.name);
+    const keys = (re: RegExp) => new Set(names.filter((n) => re.test(n)).map((n) => n.replace(/\.[^./]+$/, "").replace(/_all$/, "")));
+    const databases = keys(/\.csv$/i);
+    const documents = [...keys(/\.(md|markdown|html?)$/i)].filter((key) => !databases.has(key));
+    const pagesOf = folderPages([...databases, ...documents]);
+    const records = documents.filter((key) => pagesOf(folderOf(key)).some((page) => databases.has(page))).length;
+    summary.databases = databases.size;
+    summary.pages = documents.length - records;
+    summary.folders = [...folders].filter((folder) => !pagesOf(folder).length).length;
+    if (records) summary.records = records;
+  }
   return summary;
 }
 // Notion names every exported page and folder "Title <32 hex digits>".

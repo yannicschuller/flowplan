@@ -20,6 +20,7 @@ import { calendarFeedsTable } from "@/modules/platform/db-schema/calendar-feeds"
 import { calendarSyncMappingsTable } from "@/modules/platform/db-schema/calendar-sync-mappings";
 import { chatChannelsTable } from "@/modules/platform/db-schema/chat-channels";
 import { chatMessagesTable } from "@/modules/platform/db-schema/chat-messages";
+import { collectLinksTable } from "@/modules/platform/db-schema/collect-links";
 import { commentsTable } from "@/modules/platform/db-schema/comments";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
 import { fileInkTable } from "@/modules/platform/db-schema/file-ink";
@@ -107,6 +108,7 @@ export async function countFeatureContent(s: Scope): Promise<FeatureCounts> {
   out.timetracking = await total(orm.select(n).from(timeEntriesTable).innerJoin(pagesTable, onPage(timeEntriesTable.page_id)).where(authored(s, timeEntriesTable.user_id)));
   out.publishing =
     (await total(orm.select(n).from(shareLinksTable).innerJoin(pagesTable, onPage(shareLinksTable.root_id)).where(authored(s, shareLinksTable.created_by)))) +
+    (await total(orm.select(n).from(collectLinksTable).innerJoin(pagesTable, onPage(collectLinksTable.page_id)).where(authored(s, collectLinksTable.created_by)))) +
     (await total(
       orm
         .select(n)

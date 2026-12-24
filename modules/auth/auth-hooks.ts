@@ -48,6 +48,12 @@ export type AuthHooks = {
   rekeyMergedConversations: (userId: string) => Promise<void>;
   // Encrypted documents (e2ee-server.ts): an appended update reaches the open editors.
   publishEncryptedUpdate: (key: string, update: { seq: number; version: number; data: string }, from?: string) => void;
+  // Encrypted folders (#1662, modules/folders/e2ee-folders.ts): the names and
+  // thumbnails of their files, moving files between encrypted spaces, and
+  // what says that a folder's content changed.
+  setEncryptedFileMeta: (user: Identity, input: Record<string, unknown>, after: (() => void)[]) => Promise<unknown>;
+  moveEncryptedFiles: (user: Identity, input: Record<string, unknown>, after: (() => void)[]) => Promise<unknown>;
+  folderRevision: (page: Pick<Page, "id" | "updated_at">) => Promise<string>;
   // Revoking a share link or record share (security-admin.ts): its projections go with it.
   dropLiveProjections: (tokens: string[]) => Promise<void>;
   // Emergency access (emergency-access.ts): journals with a PIN and protected pages stay closed.

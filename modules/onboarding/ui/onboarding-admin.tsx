@@ -3,6 +3,14 @@
 // step "Instanz einrichten"): a traffic light per part of the instance
 // (modules/admin/admin-setup-status.ts) from the administration's summary
 // (GET /api/admin/summary), each with the section where it is set up.
+// `short`: on the way through the first introduction only what has to be
+// decided – who may create an account – and what is red, as a note for later
+// (a link would end the introduction). The whole list opens from the command
+// palette ("Instanz einrichten"), with the way to the instance's feature
+// assistant.
+import { useState } from "react";
+import { errorMessage } from "@/modules/platform/error-message";
+import type { setOwnSettingsLevel } from "@/modules/settings-kit/settings-level-client";
 import { usePanelQuery } from "@/modules/ui/ui/query-boundary";
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import { adminSetupStatus, type Light, type SetupFacts, type SetupItem } from "@/modules/admin/admin-setup-status";
@@ -10,7 +18,15 @@ import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { useT } from "@/modules/i18n/ui/i18n";
 
-export function AdminSetup({ onOpenSection }: { onOpenSection: (hash: string) => void }) {
+export function AdminSetup({
+  short,
+  mutate,
+  onOpenSection,
+}: {
+  short: boolean;
+  mutate: Parameters<typeof setOwnSettingsLevel>[0];
+  onOpenSection: (hash: string) => void;
+}) {
   const t = useT();
   const summary = usePanelQuery(["admin-summary"], async (signal) => {
     const response = await fetch("/api/admin/summary", { cache: "no-store", signal });
@@ -18,7 +34,12 @@ export function AdminSetup({ onOpenSection }: { onOpenSection: (hash: string) =>
     if (!response.ok) throw new Error(serverMessage(data.error) || String(response.status));
     return data;
   });
-  const error = summary.error?.message;
+  // Who may create an account; null where only SSO or a directory signs in.
+  const [chosenSignup, setChosenSignup] = useState<boolean | null>(null);
+  const signin = summary.data?.signin;
+  const signup = signin?.localLogin ? (chosenSignup ?? !!signin.allowSignup) : null;
+  const [failure, setFailure] = useState("");
+  const error = failure || summary.error?.message;
   const items = summary.data && adminSetupStatus(summary.data);
   const title = {
     https: t("Adresse und HTTPS (APP_URL)", "Address and HTTPS (APP_URL)"),
@@ -52,36 +73,97 @@ export function AdminSetup({ onOpenSection }: { onOpenSection: (hash: string) =>
     "ai-no-provider": t("Eingeschaltet, aber kein Anbieter gewählt.", "Switched on, but no provider chosen."),
   } satisfies Record<SetupItem["reason"], string>;
   const lightLabel = { green: t("Grün", "Green"), yellow: t("Gelb", "Yellow"), red: t("Rot", "Red") } satisfies Record<Light, string>;
-  if (error) return <p role="alert" className="error">{error}</p>;
+  const chooseSignup = async (open: boolean) => {
+    const before = chosenSignup;
+    setChosenSignup(open);
+    setFailure("");
+    try {
+      await mutate({ action: "admin.settings", settings: { allowSignup: open } });
+    } catch (e) {
+      setChosenSignup(before);
+      setFailure(errorMessage(e) ?? "");
+    }
+  };
+  if (error && !items) return <p role="alert" className="error">{error}</p>;
   if (!items) return <p className="muted" role="status">{t("Status wird geladen …", "Loading status …")}</p>;
+  const shown = short ? items.filter((item) => item.light === "red") : items;
   return (
-    <ul className="onboarding-setup">
-      {items.map((item) => {
-        const hash = settingsHash({ area: "admin", section: item.section, anchor: item.id === "backup" ? "backup" : null });
-        return (
-          <li key={item.id} data-light={item.light}>
-            <span className="onboarding-light w-fixed-12 h-fixed-12 rounded-[50%]" aria-hidden />
-            <span className="onboarding-setup-text">
-              <strong>
-                {title[item.id]} <span className="sr-only">{`(${lightLabel[item.light]})`}</span>
-              </strong>
-              <small>{reason[item.reason]}</small>
-            </span>
-            <a
-              className="button compact"
-              href={hash}
-              aria-label={`${title[item.id]}: ${item.light === "green" ? t("Ansehen", "View||action") : t("Einrichten", "Set up||action")}`}
-              onClick={(e) => {
-                e.preventDefault();
-                onOpenSection(hash);
-              }}
-            >
-              {item.light === "green" ? t("Ansehen", "View||action") : t("Einrichten", "Set up||action")}
-              <ArrowSquareOut size={14} aria-hidden />
-            </a>
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <p>
+        {short
+          ? t("Du verwaltest diese Instanz. Eine Sache entscheidest du am besten gleich.", "You administer this instance. One thing is best decided right away.")
+          : t(
+              "So steht es um die Grundlagen dieser Instanz – Rot zuerst angehen, Gelb ist optional oder einen Blick wert.",
+              "This is where the basics of this instance stand – tackle red first, yellow is optional or worth a look.",
+            )}
+      </p>
+      {short && signup !== null && (
+        <div className="onboarding-fields display-grid grid-cols-[minmax(0,_1fr)] gap-fixed-16 mt-fixed-20">
+          <div>
+            <span className="onboarding-label block mb-fixed-6 [font-size:var(--text-md)] text-secondary-text" id="onboarding-signup-label">{t("Wer darf ein Konto erstellen?", "Who may create an account?")}</span>
+            <div className="segmented flex-wrap max-w-full" role="radiogroup" aria-labelledby="onboarding-signup-label">
+              {(
+                [
+                  [false, t("Nur wer eingeladen ist", "Only people who are invited")],
+                  [true, t("Alle, die die Adresse kennen", "Anyone who knows the address")],
+                ] as const
+              ).map(([open, label]) => (
+                <label key={String(open)} data-active={signup === open}>
+                  <input type="radio" name="onboarding-signup" checked={signup === open} onChange={() => chooseSignup(open)} />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+      {error && <p role="alert" className="error">{error}</p>}
+      {short && shown.length > 0 && <h3 className="onboarding-setup-later">{t("Bevor echte Daten hineinkommen", "Before real data comes in")}</h3>}
+      {shown.length > 0 && (
+        <ul className="onboarding-setup">
+          {shown.map((item) => {
+            const hash = settingsHash({ area: "admin", section: item.section, anchor: item.id === "backup" ? "backup" : null });
+            return (
+              <li key={item.id} data-light={item.light}>
+                <span className="onboarding-light w-fixed-12 h-fixed-12 rounded-[50%]" aria-hidden />
+                <span className="onboarding-setup-text">
+                  <strong>
+                    {title[item.id]} <span className="sr-only">{`(${lightLabel[item.light]})`}</span>
+                  </strong>
+                  <small>{reason[item.reason]}</small>
+                </span>
+                {!short && <a
+                  className="button compact"
+                  href={hash}
+                  aria-label={`${title[item.id]}: ${item.light === "green" ? t("Ansehen", "View||action") : t("Einrichten", "Set up||action")}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onOpenSection(hash);
+                  }}
+                >
+                  {item.light === "green" ? t("Ansehen", "View||action") : t("Einrichten", "Set up||action")}
+                  <ArrowSquareOut size={14} aria-hidden />
+                </a>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <p className="muted small">
+        {short ? (
+          t(
+            "Das und welche Funktionen die Instanz anbietet, richtest du nach der Einführung in Ruhe ein: unter Administration oder in der Suche mit „Instanz einrichten“.",
+            "Set this up, and which features the instance offers, after the introduction: under Administration or in the search with “Set up the instance”.",
+          )
+        ) : (
+          <>
+            {t("Welche Funktionen die Instanz anbietet, klärt der Assistent unter Administration → Instanz.", "The assistant under Administration → Instance settles which features the instance offers.")}{" "}
+            <button type="button" className="text-button" onClick={() => onOpenSection(settingsHash({ area: "admin", section: "instance", anchor: "instance-feature-assistant" }))}>
+              {t("Assistent öffnen", "Open assistant")}
+            </button>
+          </>
+        )}
+      </p>
+    </>
   );
 }

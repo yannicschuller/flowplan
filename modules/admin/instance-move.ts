@@ -418,6 +418,11 @@ const NAMES = [
   "FLOWPLAN_TRUSTED_PROXIES",
   "PLUGIN_ALLOWED_ORIGINS",
   "DRAWIO_URL",
+  // The office server (#1664, modules/office/office-server.ts).
+  "OFFICE_SERVER_URL",
+  "OFFICE_SERVER_INTERNAL_URL",
+  "OFFICE_WOPI_URL",
+  "OFFICE_ALLOW_PRIVATE",
   "PUSH_RELAY",
   "PUSH_RELAY_URL",
   "MOBILE_PUSH",

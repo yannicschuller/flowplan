@@ -22,11 +22,12 @@ const runCommand = (body: Parameters<typeof api>[1]) => api("/api/command", body
 const NO_RECORD_PARENTS: NonNullable<Bootstrap["recordParents"]> = [];
 export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
   "use no memo";
-  const { addressNav, commands, core, dialogs, env, frames, journalDay, navigation, offlineSetup, pageOpening, pageSelection, pageView, paletteHandle, places, prefs, selection, shortcutState, sidePanels, sidebarPlaces, sidebarTabState, startChecklist, treeFolds, view } = shell;
+  const { addPageFlow, addressNav, commands, core, dialogs, env, frames, journalDay, navigation, offlineSetup, pageOpening, pageSelection, pageView, paletteHandle, places, prefs, selection, shortcutState, sidePanels, sidebarPlaces, sidebarTabState, startChecklist, treeFolds, view } = shell;
+  const { createNamedPage, namedPageSpace } = addPageFlow;
   const { switchWorkspace } = addressNav;
   const { canAsk, openPaletteHit, paletteCommands, runPaletteCommand } = commands;
   const { act, boot, data, mutate, notifyError, refresh, screen, setBoot, signedOut } = core;
-  const { ask, contentManager, find, firstIntro, focusMode, onboarding, onboardingStep, setAsk, setContentManager, setFind, setFirstIntro, setOnboarding, setOnboardingStep, setSetupCode, setSpaceExport, setSpacePublish, setSpaceManager, setupCode, spaceExport, spacePublish, spaceManager } = dialogs;
+  const { ask, contentManager, find, firstIntro, firstSession, focusMode, onboarding, onboardingStep, setAsk, setContentManager, setFind, setFirstIntro, setOnboarding, setOnboardingStep, setSetupCode, setSpaceExport, setSpacePublish, setSpaceManager, setupCode, spaceExport, spacePublish, spaceManager } = dialogs;
   const { clock, phone, t } = env;
   const { askPinned, askWidth, setAskPinned, setAskWidth, tabs } = frames;
   const { workspaceHasJournal } = journalDay;
@@ -73,7 +74,7 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
       {/* The docked side panel's place (modules/settings-kit/ui/side-panel.tsx). */}
       <div id={SIDE_DOCK_ROOT} className="side-dock-root" />
       {!signedOut && <CallHost self={{ id: boot.user.id, name: boot.user.name, admin: !!boot.user.isAdmin }} />}
-      <AppPromo paused={onboarding} />
+      <AppPromo paused={onboarding} firstSession={firstSession} />
       {/* Offline use on a device the introduction did not run on (#295):
           for people who went through the introduction (it asks there), once
           per device, not while it is open and not over the settings (they
@@ -269,6 +270,7 @@ export function WorkspaceDialogs({ shell }: { shell: ShellModel }) {
         onCommand={runPaletteCommand}
         onOpen={openPaletteHit}
         onAsk={openAsk}
+        newPage={namedPageSpace ? { place: namedPageSpace.name, create: (title) => runWorkspaceAction(createNamedPage(title)) } : null}
         onSaveCollection={(query, name) => {
           newCollection(query);
           setCollectionDraft((d) => d && { ...d, name });

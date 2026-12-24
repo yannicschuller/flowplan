@@ -51,7 +51,7 @@ await as(ada)({ action: "row.access", pageId: budget, rowId: secretRow, access: 
 await as(ben)({ action: "row.create", pageId: budget, cells: { title: "Saatgut" } });
 
 const copyOf = (spaceId: string) => join(process.env.FLOWPLAN_DATA_DIR!, "git-export", "spaces", spaceId);
-const save = async (user: Identity, spaceId: string, b: { url: string; username: string; token?: string; branch?: string; frequency?: string; history?: boolean }) => await as(user)({ action: "space.gitExport", spaceId, enabled: true, ...b });
+const save = async (user: Identity, spaceId: string, b: { url: string; username: string; token?: string; branch?: string; frequency?: string; history?: boolean; subspaces?: boolean }) => await as(user)({ action: "space.gitExport", spaceId, enabled: true, ...b });
 
 test("the Git export of spaces is off unless the administrator turns it on", async () => {
   assert.deepEqual(await spaceGitStatus(ben, projects), { available: false });
@@ -286,6 +286,72 @@ test("a repository saved while a run was in progress starts from a fresh copy", 
   await save(ben, projects, { url: `http://127.0.0.1:${port}/space.git`, username: "flowplan", token: "secret-token" });
   const back = await runSpaceGitExport(ben, projects);
   assert.ok(back.available && back.last?.error === null, String(back.available && back.last?.error));
+});
+
+test("sub-spaces: on for a new export, off for one from before until its owner turns it on (#1708)", async () => {
+  const input = { url: "https://git.example.org/x/notes.git", username: "ben" };
+  process.env.SPACE_GIT_ALLOWED_HOSTS = "git.example.org";
+  const space = createdResult(await as(ben)({ action: "space.create", name: "Betrieb" })).id;
+  const switched = async () => {
+    const status = await spaceGitStatus(ben, space);
+    return status.available && status.subspaces;
+  };
+  assert.equal(await switched(), true, "offered as on before it is set up");
+  await save(ben, space, { ...input, token: "t0ken-value" });
+  assert.equal(await switched(), true);
+  await save(ben, space, { ...input, subspaces: false });
+  assert.equal(await switched(), false);
+  await as(ben)({ action: "space.gitExport", spaceId: space, enabled: false });
+  // A row as an older version wrote it: the column's default.
+  await run("INSERT INTO space_git_exports(space_id,user_id,url,branch,username,token,frequency,history,created_at,updated_at) VALUES(?,?,?,'main','ben','sealed','daily',0,1,1)", space, ben.id, input.url);
+  assert.equal(await switched(), false);
+  // Saving from a page that does not know the switch leaves it off.
+  await save(ben, space, { ...input, frequency: "weekly" });
+  assert.equal(await switched(), false);
+  await save(ben, space, { ...input, subspaces: true });
+  assert.equal(await switched(), true);
+  await as(ben)({ action: "space.gitExport", spaceId: space, enabled: false });
+  await as(ben)({ action: "space.delete", spaceId: space, version: (await one<{ version: number }>("SELECT version FROM spaces WHERE id=?", space))!.version, confirmName: "Betrieb" });
+});
+
+test("the migration leaves exports that are already set up without sub-spaces (#1708)", async () => {
+  const { DatabaseSync } = await import("node:sqlite");
+  const { migrateSpaceGitSubspaces } = await import("../modules/platform/db");
+  const db = new DatabaseSync(":memory:");
+  db.exec("CREATE TABLE space_git_exports(space_id TEXT PRIMARY KEY); INSERT INTO space_git_exports VALUES('old')");
+  migrateSpaceGitSubspaces(db);
+  migrateSpaceGitSubspaces(db);
+  assert.equal((db.prepare("SELECT subspaces FROM space_git_exports WHERE space_id='old'").get() as { subspaces: number }).subspaces, 0);
+  db.close();
+});
+
+test("sub-spaces reach the repository only with the switch, and leave it with it (#1708)", { skip: !hasGitHttpBackend && "git http-backend missing" }, async () => {
+  local();
+  execFileSync("git", ["init", "--bare", "-q", "-b", "main", join(repos, "subs.git")]);
+  execFileSync("git", ["config", "--file", join(repos, "subs.git", "config"), "http.receivepack", "true"]);
+  const space = createdResult(await as(ben)({ action: "space.create", name: "Technik" })).id;
+  const child = createdResult(await as(ben)({ action: "space.create", name: "Netz", parentId: space })).id;
+  // One of Ada's inside it: Ben, who owns the export, may not read it.
+  const hidden = createdResult(await as(ada)({ action: "space.create", name: "ADA-INTERN", parentId: space, private: true })).id;
+  await as(ada)({ action: "page.create", spaceId: hidden, title: "ADA-SEITE", kind: "document" });
+  await as(ben)({ action: "page.create", spaceId: space, title: "Start", kind: "document" });
+  await as(ben)({ action: "page.create", spaceId: child, title: "Router", kind: "document" });
+  const pushed = async (subspaces: boolean) => {
+    await save(ben, space, { url: `http://127.0.0.1:${port}/subs.git`, username: "flowplan", token: "secret-token", subspaces });
+    const status = await runSpaceGitExport(ben, space);
+    assert.equal(status.available && status.last?.error, null);
+    return execFileSync("git", ["-C", join(repos, "subs.git"), "ls-tree", "-r", "--name-only", "main"], { encoding: "utf8" });
+  };
+  try {
+    assert.doesNotMatch(await pushed(false), /Netz|Router|ADA/);
+    const all = await pushed(true);
+    assert.match(all, new RegExp(`^Netz-${child.slice(0, 8)}/Router-[0-9a-f]{8}/index\\.md$`, "m"));
+    assert.doesNotMatch(all, /ADA/);
+    assert.doesNotMatch(await pushed(false), /Netz|Router/);
+  } finally {
+    await as(ben)({ action: "space.gitExport", spaceId: space, enabled: false });
+    rmSync(join(repos, "subs.git"), { recursive: true, force: true });
+  }
 });
 
 test("the scheduler runs spaces whose interval has passed", { skip: !hasGitHttpBackend && "git http-backend missing" }, async () => {

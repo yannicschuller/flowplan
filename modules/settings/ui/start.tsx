@@ -50,7 +50,8 @@ import { LANGUAGES } from "@/modules/i18n/i18n";
 import { aiSummary, storageSummary } from "@/modules/admin/limits-summary";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 import type { QuotaStatus } from "@/modules/shared/quota-shared";
-import { searchSettings, settingsHash, type SettingsSearchResult, type Text } from "@/modules/settings-kit/settings-sections";
+import { settingsHash, type Text } from "@/modules/settings-kit/settings-sections";
+import { searchSettings, type SettingsSearchResult } from "@/modules/settings/settings-search";
 import { openDesktopSettings, useDesktopSettings } from "@/modules/ui/desktop-settings";
 import { sectionVisible, withinLevel, type SettingsLevel } from "@/modules/settings-kit/settings-level";
 import type { ThemeChoice } from "@/modules/appearance/theme";
@@ -172,7 +173,7 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
       {results ? (
         <section className="settings-results" aria-label={t("Suchergebnisse", "Search results")}>
           <p className="settings-results-count mt-fixed-14 mx-fixed-2 mb-fixed-10 text-secondary-text text-md" role="status">
-            {results.length ? t(`${results.length} Treffer`, `${results.length} results`) : t("Nichts gefunden. Versuche ein anderes Wort.", "Nothing found. Try another word.")}
+            {results.length === 1 ? t("1 Treffer", "1 result") : results.length ? t(`${results.length} Treffer`, `${results.length} results`) : t("Nichts gefunden. Versuche ein anderes Wort.", "Nothing found. Try another word.")}
           </p>
           {/* The tiles as one column; on phones one inset list. */}
           <ul className="display-grid grid-cols-[minmax(0,1fr)] gap-3 m-0 p-0 list-none max-w-180 main-narrow:gap-0 main-narrow:border main-narrow:border-border main-narrow:rounded-[0.875rem] main-narrow:bg-background main-narrow:overflow-hidden main-narrow:[&>li+li]:border-t main-narrow:[&>li+li]:border-t-border">

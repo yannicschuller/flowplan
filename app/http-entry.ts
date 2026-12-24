@@ -125,6 +125,8 @@ async function withDefaults(request: Request, original: Response) {
   headers.set("X-Content-Type-Options", "nosniff")
   headers.set("Permissions-Policy", "camera=(self), microphone=(self), display-capture=(self)")
   const onWebsites = path.startsWith("/book/") && ON_WEBSITES.test(headers.get("content-security-policy") ?? "")
+  // The pages that take files (#1661) are never framed.
+  if (path.startsWith("/collect/")) headers.set("X-Frame-Options", "DENY")
   if (!headers.has("X-Frame-Options") && !onWebsites) headers.set("X-Frame-Options", "SAMEORIGIN")
   if (HTML_FILE.test(path)) headers.set("Referrer-Policy", "no-referrer")
   else if (!headers.has("Referrer-Policy")) headers.set("Referrer-Policy", "strict-origin-when-cross-origin")

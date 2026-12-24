@@ -7,6 +7,8 @@ import { visibleRows } from "@/modules/record-access/row-access";
 import { mapFileCell } from "@/modules/database-model/file-cells";
 import { quotaCheckpoint } from "@/modules/instance/workspace-quota";
 import { remapViewReferences } from "@/modules/database-model/view-references";
+import { copiedPickerFilter } from "@/modules/database-model/relation-default-filter";
+import { readablePickerFilters } from "@/modules/database-model/relation-default-filter-server";
 import { remapLinkedAttributes } from "@/modules/databases/linked-view-references";
 import { remapFlowletBindings } from "@/modules/document-model/flowlet-copy";
 import { movedViews } from "@/modules/shared/flowlet-surfaces";
@@ -319,16 +321,12 @@ export async function duplicatePages(
         )[0]!;
         await orm.update(databasesTable).set({ record_layout: source.record_layout || "{}" }).where(eq(databasesTable.page_id, target));
         const fields = storedFieldsSchema.parse(JSON.parse(source.fields));
+        // Picker filters (#1709) without what the copier does not see.
+        const copied = (await readablePickerFilters(user, fields)).map((f) =>
+          f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageIds.get(f.relationPage) || f.relationPage }, pageIds.has(f.relationPage) ? rowIds : undefined) : f,
+        );
         await orm.update(databasesTable).set({
-          fields: JSON.stringify(
-            fields.map((f) => ({
-              ...f,
-              ...(!!f.relationPage &&
-                  {
-                    relationPage: pageIds.get(f.relationPage) || f.relationPage,
-                  }),
-            })),
-          ),
+          fields: JSON.stringify(copied),
           views: JSON.stringify(
             remapViewReferences(
               movedViews<View>(JSON.parse(source.views), pageIds),

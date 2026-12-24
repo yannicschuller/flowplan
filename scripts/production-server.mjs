@@ -229,6 +229,10 @@ export async function seedAccount(request, origin, account = ACCOUNT, { language
   const boot = await (await request.get("/api/bootstrap")).json();
   const command = (data) => post("/api/command", data);
   await Promise.allSettled([command({ action: "profile.onboarded" })]);
+  // Every feature on screen, for this account and those made later: new
+  // accounts start calm otherwise (CALM_START_HIDDEN, modules/instance/feature-modules.ts).
+  // An account that does not administer the instance shows them for itself.
+  await command({ action: "admin.settings", settings: { modulesDefault: [] } }).catch(() => command({ action: "profile.modules", hidden: [] }).catch(() => {}));
   // The example pages carry dates relative to today; they go.
   for (const page of boot.pages ?? [])
     if (page.kind === "database" || page.parent_id) await Promise.allSettled([command({ action: "page.delete", pageId: page.id })]);

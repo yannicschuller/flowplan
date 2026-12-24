@@ -301,4 +301,7 @@ test("results are written: new addresses, state and day, into new or existing pr
   await run("UPDATE pages SET locked=1 WHERE id=?", pageId);
   await refused(write({ rows, stateField: "state" }), 409);
   await run("UPDATE pages SET locked=0 WHERE id=?", pageId);
+  // A document has no records (once a 500 from the version made first).
+  const doc = (await command(ana, { action: "page.create", workspaceId: wid, spaceId: space, title: "Kein Ort für Links", kind: "document" })) as { id: string };
+  await refused(write({ rows, pageId: doc.id }), 404);
 });

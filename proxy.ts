@@ -35,7 +35,9 @@ import { appHostRedirect, appOrigin, framedByApp, onPublicHost, PUBLIC_HOST_HEAD
 // administrators set. Empty while the mail client is off. And the
 // marketplace (marketplaceConnectOrigins below).
 // ancestors: who may show the page in a frame (bookingFraming below).
-export function contentSecurityPolicy(nonce: string | null, dev: boolean, pluginOrigins: string[] = [], https = true, editorFrames: string[] = [], embeds: EmbedPolicy = { google: true }, connect: string[] = [], ancestors = "'self'") {
+// forms: further origins the page may send a form to – the office server's,
+// which gets its token that way (officeOrigins below).
+export function contentSecurityPolicy(nonce: string | null, dev: boolean, pluginOrigins: string[] = [], https = true, editorFrames: string[] = [], embeds: EmbedPolicy = { google: true }, connect: string[] = [], ancestors = "'self'", forms: string[] = []) {
   const scripts = nonce
     ? `'self' 'nonce-${nonce}' 'strict-dynamic'`
     : // Static pages without user content (documentation) have no nonce.
@@ -56,7 +58,7 @@ export function contentSecurityPolicy(nonce: string | null, dev: boolean, plugin
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
-    "form-action 'self'",
+    `form-action ${["'self'", ...forms].join(" ")}`,
     `frame-ancestors ${ancestors}`,
     ...(dev || !https ? [] : ["upgrade-insecure-requests"]),
   ].join("; ");
@@ -69,6 +71,18 @@ export function editorFrameOrigins(path: string): string[] {
   if (path !== "/" && !path.startsWith("/w/")) return [];
   const drawio = drawioServerConfig();
   return drawio && !drawio.bundled && drawio.origin ? [drawio.origin] : [];
+}
+
+// The office server (#1664, modules/office/office-server.ts) only on the page that shows
+// its editor (/office/<file>): there it may be framed and gets the form with
+// its token. Asked every time, so a new address counts at once.
+async function officeOrigins(path: string): Promise<string[]> {
+  if (!path.startsWith("/office/")) return [];
+  try {
+    return await (await import("./modules/office/office-server")).officeFrameOrigins(path);
+  } catch {
+    return [];
+  }
 }
 
 // Lookups the proxy would repeat for every request, kept for a few seconds:
@@ -292,10 +306,11 @@ export async function routeHttp(request: Request, forward: Forward): Promise<Res
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const https = servedOverHttps(request);
   const rule = await bookingFraming(path);
-  const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), https, editorFrameOrigins(path), await embedPolicy(), [
+  const office = await officeOrigins(path);
+  const policy = contentSecurityPolicy(nonce, dev, await pluginOrigins(), https, [...editorFrameOrigins(path), ...office], await embedPolicy(), [
     ...(await mailConnectOrigins((request.headers.get("host") || "").toLowerCase(), https)),
     ...(await marketplaceConnectOrigins(path)),
-  ], rule?.ancestors);
+  ], rule?.ancestors, office);
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", policy);
   // The route whose catalogue parts the page loads (src/server/document.ts).

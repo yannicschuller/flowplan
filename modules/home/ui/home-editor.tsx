@@ -373,9 +373,9 @@ export default function HomeEditor({
   const editing = widgets.find((w) => w.id === settings) || null;
   return (
     <>
-      <div className="home-edit-bar position-sticky z-5 flex items-center justify-between gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] flex-wrap p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] [background:color-mix(in_srgb,_var(--blue-light)_55%,_var(--bg))] [box-shadow:theme(--home-edit-bar-shadow)]" role="toolbar" aria-label={t("Startseite anpassen", "Customize home page")}>
+      <div className="home-edit-bar position-sticky z-5 flex items-center justify-between gap-[theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] flex-wrap p-[theme(--spacing-fixed-10)_theme(--spacing-fixed-12)_theme(--spacing-fixed-10)_theme(--spacing-fixed-16)] [background:color-mix(in_srgb,_var(--blue-light)_55%,_var(--bg))] [box-shadow:theme(--home-edit-bar-shadow)]" role="toolbar" aria-label={t("Startseite anpassen", "Customise home page")}>
         <div className="home-edit-title flex flex-col min-w-[0]">
-          <strong>{t("Startseite anpassen", "Customize home page")}</strong>
+          <strong>{t("Startseite anpassen", "Customise home page")}</strong>
           <small>{t("Ziehen zum Sortieren · Pfeiltasten am Griff verschieben", "Drag to reorder · arrow keys on the handle move")}</small>
         </div>
         <div className="home-edit-actions flex gap-fixed-6 flex-wrap">

@@ -37,7 +37,7 @@ import { pagesChanged } from "@/modules/workspaces/workspace-live";
 type FileCommand = Parameters<CommandRunner>[1];
 const uuid = z.string().uuid();
 export const MAX_FILES_PER_DELETE = FILES_BULK_MAX;
-type FileRow = { id: string; page_id: string; name: string; mime: string; size: number; deleted_at: string | null; in_folder: number };
+type FileRow = { id: string; page_id: string; name: string; mime: string; size: number; deleted_at: string | null; in_folder: number; cipher?: string | null };
 const f = filesTable;
 
 // The file with its page, if this person may see it. Hidden files (other
@@ -45,7 +45,7 @@ const f = filesTable;
 // simply missing.
 async function visibleFile(user: Identity, fileId: string, trashed: boolean) {
   const [row] = await orm
-    .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, size: f.size, deleted_at: f.deleted_at, in_folder: f.in_folder })
+    .select({ id: f.id, page_id: f.page_id, name: f.name, mime: f.mime, size: f.size, deleted_at: f.deleted_at, in_folder: f.in_folder, cipher: f.cipher })
     .from(f)
     .where(eq(f.id, fileId))
     .limit(1);
@@ -141,7 +141,7 @@ export async function restoreFile(user: Identity, input: FileCommand, after?: ((
   await transaction(async () => {
     const restored = { deleted_at: null, deleted_by: null };
     // Its name may be taken in the folder meanwhile (#1658).
-    const name = file.in_folder ? await fileContainers().nameInFolder(page.id, file.name || "Datei", file.id) : null;
+    const name = file.in_folder && !file.cipher ? await fileContainers().nameInFolder(page.id, file.name || "Datei", file.id) : null;
     await orm.update(f).set(name === null ? restored : { ...restored, name }).where(eq(f.id, file.id));
     await reindex(file);
     await foldersEdited(user, [page], after);
@@ -181,6 +181,9 @@ export type TrashedFile = {
   pageId: string;
   pageTitle: string;
   deletedAt: string;
+  // Of an encrypted folder (#1662): its name, for the browser to open.
+  cipher?: string;
+  spaceId?: string;
 };
 // Files in the trash of a workspace this person may restore or delete.
 // Those of pages in the trash go with their page and are not listed.
@@ -188,8 +191,8 @@ export async function listFileTrash(user: Identity, workspaceId: string): Promis
   await requireMember(user, workspaceId);
   const locked = await lockedPageIds(user, workspaceId);
   // Raw: read as a Page (p.*).
-  const rows = await all<Page & { file_id: string; file_name: string; mime: string; size: number; file_deleted: string }>(
-    `SELECT p.*,f.id file_id,f.name file_name,f.mime,f.size,f.deleted_at file_deleted
+  const rows = await all<Page & { file_id: string; file_name: string; mime: string; size: number; file_deleted: string; file_cipher: string | null }>(
+    `SELECT p.*,f.id file_id,f.name file_name,f.mime,f.size,f.deleted_at file_deleted,f.cipher file_cipher
      FROM files f JOIN pages p ON p.id=f.page_id
      WHERE p.workspace_id=? AND p.deleted_at IS NULL AND f.deleted_at IS NOT NULL
      ORDER BY f.deleted_at DESC,f.seq DESC LIMIT 2000`,
@@ -199,7 +202,7 @@ export async function listFileTrash(user: Identity, workspaceId: string): Promis
     hidden = new Map<string, Set<string>>();
   const out: TrashedFile[] = [];
   for (const row of rows) {
-    if (!allowed.has(row.id)) allowed.set(row.id, !locked.has(row.id) && (await mayDeleteFiles(user, row)));
+    if (!allowed.has(row.id)) allowed.set(row.id, (!locked.has(row.id) || (!!row.file_cipher && !(await journalLocked(user, row)))) && (await mayDeleteFiles(user, row)));
     if (!allowed.get(row.id)) continue;
     if (!hidden.has(row.id)) hidden.set(row.id, await hiddenRowFileIds(user, row));
     if (hidden.get(row.id)!.has(row.file_id)) continue;
@@ -211,6 +214,7 @@ export async function listFileTrash(user: Identity, workspaceId: string): Promis
       pageId: row.id,
       pageTitle: row.title,
       deletedAt: row.file_deleted,
+      ...(row.file_cipher ? { cipher: row.file_cipher, spaceId: row.space_id } : {}),
     });
   }
   return out;

@@ -66,3 +66,11 @@ export function renamedFileName(current: string, typed: string): { name: string 
   if (problem) return { problem };
   return { name: (base.trim() + extension).normalize("NFC") };
 }
+// The whole name, extension and all, from a network drive (#1663): the same
+// rules, but a dot at its start stays.
+export function wholeFileName(typed: string): { name: string } | { problem: FileNameProblem } {
+  const name = typed.normalize("NFC");
+  const { base, extension } = splitFileName(/^\.[^.\s]/.test(name) ? name.slice(1) : name);
+  const problem = name.length > FILE_NAME_MAX ? "long" : fileNameProblem(base, extension);
+  return problem ? { problem } : { name };
+}

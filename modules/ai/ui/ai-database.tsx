@@ -89,7 +89,7 @@ export function AiFieldEditor({
           required
           disabled={disabled}
           value={prompt}
-          placeholder={t("z. B. Fasse {Beschreibung} in einem Satz zusammen", "e.g. Summarize {Description} in one sentence")}
+          placeholder={t("z. B. Fasse {Beschreibung} in einem Satz zusammen", "e.g. Summarise {Description} in one sentence")}
           onChange={(e) => onChange({ ai: { ...draft.ai, prompt: e.target.value } })}
         />
       </label>

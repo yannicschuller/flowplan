@@ -24,6 +24,7 @@ import { TaskStatusMenu, type TaskStatusTarget } from "@/modules/editor-kit/ui/t
 import Placeholder from "@tiptap/extension-placeholder";
 import Highlight from "@tiptap/extension-highlight";
 import { FlowCode } from "@/modules/document-model/text-marks";
+import { textLoaded } from "@/modules/editor-kit/typed-ahead";
 import Collaboration from "@tiptap/extension-collaboration";
 import { RemoteSelection } from "@/modules/editor-kit/remote-selection";
 import { TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
@@ -269,6 +270,10 @@ export default function EncryptedEditor({
     },
     [doc, editable],
   );
+  useSubscription(() => {
+    if (editor && loaded) textLoaded(editor.view.dom);
+    return () => {};
+  }, [editor, loaded]);
   useSubscription(() => bindCopyLink((pos) => {
     if (!editor) return;
     const block = linkableBlocks(editor.state.doc).find((b) => b.pos === pos);

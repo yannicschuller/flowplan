@@ -79,7 +79,7 @@ export default function NotificationsSection() {
           <details ref={block} className="settings-disclosure">
             <summary>
               <CaretRight size={14} aria-hidden />
-              {t("Nach Art anpassen", "Customize by type")}
+              {t("Nach Art anpassen", "Customise by type")}
             </summary>
             <div>{kinds}</div>
           </details>

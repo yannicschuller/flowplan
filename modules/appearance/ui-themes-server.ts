@@ -68,8 +68,9 @@ export async function bootTheme(userId: string, workspaceId: string): Promise<Bo
   const fonts = custom.size ? (await workspaceFonts(workspaceId)).filter((f) => custom.has(f.id)) : [];
   return { id: entry.id, source, theme: entry.theme, ...choices, background: themeBackground(entry.theme), fonts };
 }
-// The theme's default for the formatting toolbar (modules/documents/user-formatting-toolbar.ts).
-export const themeToolbarDefault = (boot: Pick<BootTheme, "theme">) => boot.theme?.switches.formattingToolbar;
+// The theme's default for the formatting toolbar (modules/documents/user-formatting-toolbar.ts),
+// undefined where the theme leaves it to the account's own default.
+export const themeToolbarDefault = (boot: Pick<BootTheme, "theme">) => boot.theme?.switches?.formattingToolbar;
 
 // The settings' list: every theme with whether this person may change it.
 export async function themesView(user: Identity, workspaceId: string) {

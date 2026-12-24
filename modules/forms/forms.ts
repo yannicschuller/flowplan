@@ -1,3 +1,4 @@
+import { withoutPickerFilters } from "@/modules/database-model/relation-default-filter";
 import { escapeInline, isFormattedText } from "@/modules/shared/inline-markdown";
 import { isCellText } from "@/modules/database-model/empty-value";
 import { cleanRichAnswer, FILE_REF, richAnswerEmpty, richAnswerHtml, richAnswerImages, richAnswerInline, richAnswerPlain, richTarget } from "@/modules/database-model/form-rich-text";
@@ -103,7 +104,7 @@ export async function getForm(token: string, user: Identity | null) {
       })),
     }),
     title: config.title || f.title,
-    fields: questions,
+    fields: withoutPickerFilters(questions),
     // Choices for people and relations, only for signed-in members; guests
     // see nobody of the workspace but themselves.
     members: internal

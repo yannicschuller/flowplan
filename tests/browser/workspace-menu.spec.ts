@@ -69,10 +69,12 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   // The account's entries in one group below, signing out last, in the
   // danger colour (#1374). K-Note keeps its own order and its separator
   // above "Arbeitsbereich erstellen"; the workspace's settings are the first
-  // group's "Einstellungen".
+  // group's "Einstellungen". "Über K-Note" is in the help menu (#1704), on
+  // phones here.
   const account = menu.getByRole("group", { name: "Konto" });
   const entries = (await account.getByRole("menuitem").allTextContents()).map((s) => s.trim());
-  expect(entries.slice(0, 3)).toEqual(["Dunkles Design", "Über K-Note", "Was ist neu"]);
+  expect(entries.slice(0, phone ? 3 : 2)).toEqual(phone ? ["Dunkles Design", "Über K-Note", "Was ist neu"] : ["Arbeitsbereich-Einstellungen", "Was ist neu"]);
+  if (!phone) expect(entries).not.toContain("Über K-Note");
   expect(texts.slice(create + 1, create + 1 + entries.length)).toEqual(entries);
   expect(texts.at(-1)).toBe("Abmelden");
   await expect(account.getByRole("menuitem", { name: "Abmelden" })).toHaveCount(0);
@@ -98,7 +100,11 @@ test("the workspace menu shows the person, the workspaces and the account, signi
 
   // "Über Flowplan" leads to the settings' about page.
   await showSidebar(page, phone && !(await page.locator(".app-shell.nav-open").count()));
-  await (await openMenu(page)).getByRole("menuitem", { name: "Über K-Note" }).click();
+  if (phone) await (await openMenu(page)).getByRole("menuitem", { name: "Über K-Note" }).click();
+  else {
+    await sidebar(page).locator(".sidebar-tools").getByRole("button", { name: "Hilfe & Feedback", exact: true }).click();
+    await page.getByRole("menu", { name: "Hilfe" }).getByRole("menuitem", { name: "Über Flowplan" }).click();
+  }
   await expect(page).toHaveURL(/#settings\/about$/);
 
   // The hash changes before the settings view closes the drawer. Wait for
@@ -147,6 +153,10 @@ test("the install hint in the sidebar", async ({ page }, info) => {
   const hint = (step: string) => page.request.post("/api/command", { headers: { origin }, data: { action: "profile.installHint", installHint: step } });
   try {
     expect((await hint("show")).ok()).toBe(true);
+    // Not beside "Erste Schritte", which has an entry for the app.
+    const boot = await (await page.request.get("/api/bootstrap")).json();
+    if (boot.gettingStarted && !boot.gettingStarted.hidden)
+      await page.request.post("/api/command", { headers: { origin }, data: { action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: true } });
     await page.goto("/#home");
     const card = sidebar(page).getByRole("complementary", { name: "App installieren" });
     await expect(card).toBeVisible();

@@ -12,7 +12,8 @@
 import { useRef, useState, useSyncExternalStore, useMemo } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { ArrowsInLineVertical, ArrowsOutLineVertical, CaretDown, CaretRight, MagnifyingGlass, ShieldCheck, SquaresFour } from "@phosphor-icons/react";
-import { searchSettings, settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
+import { settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/settings-sections";
+import { searchSettings } from "@/modules/settings/settings-search";
 import { openDesktopSettings, useDesktopSettings } from "@/modules/ui/desktop-settings";
 import { NAV_GROUPS_STORAGE_KEY, allGroupsOpen, isGroupOpen, navGroupKey, parseNavGroups, serializeNavGroups, setAllGroups, setGroupOpen, type NavGroupState } from "@/modules/settings/settings-nav-groups";
 import { useT } from "@/modules/i18n/ui/i18n";

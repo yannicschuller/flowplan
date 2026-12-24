@@ -13,7 +13,7 @@ delete process.env.SMTP_HOST;
 const { id, run } = await import("../modules/platform/db");
 const { workspaceUsage, setWorkspaceQuota } = await import("../modules/admin/instance-ops");
 const { workspaceBytes } = await import("../modules/instance/workspace-quota");
-const { mobileAdminSummary, resetMobileAdminCache, storageRefresh, widgetUpdate, STORAGE_MAX_AGE_MS } = await import("../modules/mobile/mobile-admin");
+const { mobileAdminSummary, resetMobileAdminCache, storageRefresh, storageSizes, widgetUpdate, STORAGE_MAX_AGE_MS } = await import("../modules/mobile/mobile-admin");
 const { adminSummary } = await import("../modules/admin/admin-summary");
 const { saveMetricsSetting } = await import("../modules/platform/metrics");
 const { saveInstanceSettings } = await import("../modules/instance/instance-settings");
@@ -76,6 +76,7 @@ test("the storage figures are measured once a minute, then refreshed in the back
   const { p } = await workspaceWithFile(1000);
   const now = Date.now();
   const first = await mobileAdminSummary(now);
+  const before = await storageSizes(now);
   await addFile(p, 123_456);
   // Within the minute: the same measurement, nothing counted again.
   const second = await mobileAdminSummary(now + 1000);
@@ -93,7 +94,11 @@ test("the storage figures are measured once a minute, then refreshed in the back
   if (refresh) await refresh;
   const fourth = await mobileAdminSummary(later + 1000);
   assert.equal(fourth.storage.measuredAt, later);
-  assert.equal(fourth.storage.bytes, first.storage.bytes + 123_456);
+  // The files exactly; the database's own file may grow in between (SQLite
+  // writes its log into it whenever that is full).
+  const after = await storageSizes(later + 1000);
+  assert.equal(after.uploads, before.uploads + 123_456);
+  assert.equal(fourth.storage.bytes, after.database + after.uploads);
 });
 
 test("a hanging update check is never waited for", async () => {

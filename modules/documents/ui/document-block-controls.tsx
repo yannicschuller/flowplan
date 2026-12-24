@@ -74,6 +74,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { frameBatch, touchHold } from "@/modules/ui/ui/pointer-drag";
 import { autoScroll, bandOf, scrollParent } from "./block-autoscroll";
 import { handleReaches } from "@/modules/documents/block-handle-reach";
@@ -146,6 +147,7 @@ import { editCaption } from "@/modules/editor-kit/ui/block-captions-view";
 import { useBlockHandlesAlways } from "@/modules/documents/block-handle-prefs";
 import { shortcutLetter } from "@/modules/ui/keymap";
 import { serverMessage } from "@/modules/i18n/server-message";
+import { floatingMenuOpened, onOtherFloatingMenu } from "@/modules/editor-kit/floating-menu";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/modules/database-model/linked-block-options";
 import type { JsonValue } from "@/modules/shared/json-value";
 type Positioned = DocumentBlock & {
@@ -1356,6 +1358,15 @@ export function DocumentBlockControls({
         handle.focus({ preventScroll: true });
     });
   }
+  // Only one floating menu at a time (modules/editor-kit/floating-menu.ts).
+  const menuOpen = !!menu;
+  const closeMenuLive = useLiveRef(closeMenu);
+  useSubscription(() => {
+    if (!editor || editor.isDestroyed || !menuOpen) return () => {};
+    const dom = editor.view.dom;
+    floatingMenuOpened(dom, "block");
+    return onOtherFloatingMenu(dom, "block", () => closeMenuLive.current?.());
+  }, [editor, menuOpen]);
   function startPicking() {
     pickingRef.current = true;
     setPicking(true);

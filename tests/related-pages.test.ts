@@ -183,3 +183,42 @@ test("records: their own sub-pages are structure, not related pages", async () =
   // From another record the sub-page is an ordinary page.
   assert.ok((await relatedPages(ben, db, r4)).items.some((i) => !i.rowId && i.pageId === sub));
 });
+
+test("similar titles: by telling words, not by “the” and “with”; a database leaves out its own records", async () => {
+  const cities = await createWorkspace(admin.id, "Reisen");
+  const home = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", cities))!.id;
+  const page = (title: string, kind = "document") => createPage(cities, home, admin.id, title, kind as "document");
+  const trip = await page("Trip to Lisbon with the whole family");
+  const docs = await page("Revise the documentation");
+  // The words of the text do not make a title similar.
+  await html(docs, "<p>The whole family of products, with the trip planner.</p>");
+  const hotels = await page("Lisbon: hotels and restaurants");
+  const house = await page("Die ganze Dokumentation mit dem Team überarbeiten");
+  const reading = await page("Reading list", "database");
+  const read = async (title: string) => ((await command(admin, { action: "row.create", pageId: reading, cells: { title } })) as { id: string }).id;
+  const dune = await read("Reading list for Lisbon");
+  await read("Dune");
+  const titles = async (id: string, row?: string) => (await relatedPages(admin, id, row)).items.map((i) => i.rowId || i.pageId);
+  assert.deepEqual((await titles(trip)).sort(), [hotels, dune].sort());
+  assert.deepEqual(await titles(docs), []);
+  assert.deepEqual(await titles(house), []);
+  // The database: not its own record with the same words. The record: not its database.
+  assert.deepEqual(await titles(reading), []);
+  assert.ok(!(await titles(reading, dune)).includes(reading));
+  assert.ok((await titles(reading, dune)).includes(hotels));
+});
+
+test("journal days are not related by their dates", async () => {
+  const days = await createWorkspace(admin.id, "Tagebuch");
+  const home = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", days))!.id;
+  const day = async (title: string, date: string) => {
+    const page = await createPage(days, home, admin.id, title);
+    await run("UPDATE pages SET journal_date=? WHERE id=?", date, page);
+    return page;
+  };
+  const first = await day("Donnerstag, 3. Dezember 2026", "2026-12-03");
+  await day("Donnerstag, 10. Dezember 2026", "2026-12-10");
+  const plan = await createPage(days, home, admin.id, "Plan für Donnerstag, 3. Dezember");
+  assert.deepEqual((await relatedPages(admin, first)).items, []);
+  assert.deepEqual((await relatedPages(admin, plan)).items, []);
+});

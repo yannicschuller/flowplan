@@ -132,15 +132,19 @@
   color: var(--secondary);
   font-weight: 500;
 }
-.onboarding-goals {
-  display: flex;
-  flex-wrap: wrap;
-  width: auto;
-  max-width: 100%;
-  margin-bottom: 4px;
-}
-#onboarding-goal-label {
+/* Optional parts of a step, closed at first. */
+.onboarding-more {
   margin-top: 14px;
+}
+.onboarding-more > summary {
+  padding: 6px 0;
+  color: var(--secondary);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+.onboarding-setup-later {
+  margin: 20px 0 0;
+  font-size: var(--text-base);
 }
 .onboarding-sample {
   grid-template-columns: auto 1fr auto;
@@ -291,27 +295,59 @@
   gap: 4px;
   min-height: 30px;
 }
-.getting-started li label {
-  display: flex;
-  flex: 1;
-  flex-direction: row;
-  justify-content: flex-start;
-  align-items: center;
+/* Only the box ticks: its label is the room around it, for a finger. */
+.getting-started li .getting-started-tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--control-sm);
+  min-height: 30px;
   margin: 0;
   padding: 0;
-  text-align: left;
-  font-weight: 400;
-  line-height: 1.35;
-  gap: 8px;
-  min-width: 0;
   cursor: pointer;
 }
-.getting-started li[data-done] label span {
+/* The line itself starts what it names. */
+.getting-started-go {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+.getting-started-go svg {
+  flex: none;
+  color: var(--secondary);
+}
+@media (hover: hover) {
+  .getting-started-go:hover {
+    background: var(--hover);
+  }
+}
+@media (pointer: coarse) {
+  .getting-started li .getting-started-tick {
+    width: var(--control-touch);
+    min-height: var(--control-touch);
+    margin-inline-start: -8px;
+  }
+  .getting-started-go {
+    min-height: var(--control-touch);
+  }
+}
+.getting-started li[data-done] .getting-started-go span {
   color: var(--secondary);
   text-decoration: line-through;
-}
-.getting-started li .icon-button {
-  flex: none;
 }
 .getting-started-sample .text-button {
   font-size: var(--text-md);

@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Die Einführung hat nur noch vier Schritte, und „Erste Schritte“ klappt nach dem ersten Punkt auf eine Zeile zusammen. Ein Klick auf einen Punkt führt dorthin, nur das Kästchen hakt ihn ab. Eine neu geöffnete Seite rückt in der Seitenleiste ins Bild",
+  "en": "The introduction has only four steps, and “Getting started” folds to one line after the first item. Clicking an item takes you there, only the box ticks it off. A page you open comes into view in the sidebar",
+  "fr": "L’introduction ne compte plus que quatre étapes, et « Premiers pas » se replie sur une ligne après le premier point. Un clic sur un point vous y mène, seule la case le coche. La page ouverte devient visible dans la barre latérale",
+  "zh": "引导只剩四步，完成第一项后“入门”清单会折叠成一行。点击条目会带你前往，只有勾选框才会将其标记为完成。打开的页面会自动显示在侧边栏的可见区域",
+  "issues": []
+}

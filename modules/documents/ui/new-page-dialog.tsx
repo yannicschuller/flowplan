@@ -30,7 +30,8 @@ import { AiDatabaseCreator, type DatabaseProposal } from "@/modules/ai/ui/ai-dat
 import { DatabaseKindPicker, rememberedDatabaseKind, type DatabaseChoice } from "@/modules/databases/ui/database-kind-picker";
 import { aiUsable } from "@/modules/ai/client";
 import { moduleShownIn, PAGE_KIND_MODULE } from "@/modules/instance/feature-modules";
-import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
+import { useFeatureModules, useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
+import { settingsHash } from "@/modules/settings-kit/settings-sections";
 import type { TemplatePropertyField } from "@/modules/document-model/page-properties";
 import type { Bootstrap, Field, PageKind, MemberProfile } from "@/modules/shared/types";
 import { CellInput } from "@/modules/databases/ui/cell-input";
@@ -130,6 +131,10 @@ export function NewPageDialog({
   if (!open && selected) setSelected(false);
   const tiles = useRef<HTMLDivElement>(null);
   const hiddenModules = useHiddenModules();
+  // Some blocks are hidden by this person's choice (a new account starts
+  // with the everyday ones): the way to switch them on.
+  const { hidden: ownHidden, off: offHere, workspaceOff } = useFeatureModules();
+  const hiddenByChoice = ownHidden.some((m) => !offHere.includes(m) && !workspaceOff.includes(m));
   const chosen: Choice = template ? "template" : kind;
   const aiDatabase = aiUsable(boot.ai, "database");
   const database = kind === "database" && !template;
@@ -172,10 +177,8 @@ export function NewPageDialog({
   ];
   // Kinds of a switched-off feature leave out their tile (#378) – unless
   // one was asked for already (it stays chosen).
-  // Nor folders in an end-to-end encrypted space (#1658).
-  const noFolder = !!boot.spaces.find((s) => s.id === spaceId)?.encrypted;
   const types = allTypes.filter(
-    (type) => type.id === chosen || type.id === "template" || (moduleShownIn(hiddenModules, PAGE_KIND_MODULE[type.id]) && !(type.id === "folder" && noFolder)),
+    (type) => type.id === chosen || type.id === "template" || moduleShownIn(hiddenModules, PAGE_KIND_MODULE[type.id]),
   );
   const choose = (id: Choice) => {
     if (id === "template") return onTemplates();
@@ -207,10 +210,7 @@ export function NewPageDialog({
     const id = types[next]?.id;
     if (id && id !== "template") choose(id);
   };
-  const folderRefused = chosen === "folder" && noFolder;
-  const description = folderRefused
-    ? t("In verschlüsselten Bereichen gibt es noch keine Ordner. Wähle einen anderen Bereich.", "There are no folders in encrypted spaces yet. Choose another space.")
-    : (types.find((x) => x.id === chosen)?.description ?? "");
+  const description = types.find((x) => x.id === chosen)?.description ?? "";
   return (
     <Modal
       open={open}
@@ -262,6 +262,13 @@ export function NewPageDialog({
         <p className={template ? "np-desc" : "sr-only"} id="np-desc" aria-live="polite">
           {description}
         </p>
+        {hiddenByChoice && (
+          <p className="np-more">
+            <a className="text-button" href={settingsHash({ area: "settings", section: "features" })} onClick={onClose}>
+              {t("Weitere Funktionen …", "More features …")}
+            </a>
+          </p>
+        )}
         {chosen === "template" && templateValues && templateValues.fields.length > 0 && <TemplatePropertyValues {...templateValues} />}
         {database && (
           <div className="np-options display-grid mt-fixed-16 pt-fixed-12 [border-top:theme(--spacing-fixed-1)_solid_var(--border)]">
@@ -362,7 +369,7 @@ export function NewPageDialog({
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={folderRefused || (database && aiCreate && aiDatabase && (!aiProposal || aiProposal.fields.some((f) => !f.name.trim())))}>
+          <button className="button primary" disabled={database && aiCreate && aiDatabase && (!aiProposal || aiProposal.fields.some((f) => !f.name.trim()))}>
             {t("Seite erstellen", "Create page")}
           </button>
         </div>

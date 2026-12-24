@@ -283,7 +283,7 @@ export function DrawioEditorDialog({
     setDrawioMaximized(!maximized);
     setMaximized(!maximized);
   };
-  const sizeLabel = maximized ? t("Verkleinern", "Restore size") : t("Maximieren", "Maximize");
+  const sizeLabel = maximized ? t("Verkleinern", "Restore size") : t("Maximieren", "Maximise");
   const sizeClasses = maximized ? "drawio-maximized drawio-fullscreen" : "drawio-windowed drawio-phone:drawio-fullscreen";
   return (
     <Modal sheet={false}

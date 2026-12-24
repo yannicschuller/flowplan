@@ -93,7 +93,7 @@ export function hosts(text) {
     const tld = host.slice(host.lastIndexOf(".") + 1);
     const explicit = m[0].startsWith("http");
     if (!explicit && NOT_A_TLD.has(tld)) continue; // Flowplan.exe, net.webclient
-    found.push({ host, path: (m[2] ?? "").replace(/[.,!?:]+$/, ""), url: m[0] });
+    found.push({ host, path: (m[2] ?? "").replace(/[.,!?:]+$/, ""), url: m[0], index: m.index });
   }
   return found;
 }
@@ -123,6 +123,16 @@ const PASTE = /\b(?:paste|ctrl\s*\+\s*v|einfügen|eingeben|type in|copy and past
 const SHELL_WORD = /\b(?:powershell|pwsh|cmd(?:\.exe)?|terminal|mshta|command prompt|eingabeaufforderung)\b/;
 const RISKY_FILE = /\.(?:exe|msi|scr|bat|cmd|ps1|vbs|hta|zip)(?=$|[?#\s"')<>\],;!])/;
 const RUN_WORD = /\b(?:run|open|execute|launch|start|double[- ]click|ausführen|öffnen|starten)\b/;
+
+// A ZIP uploaded to GitHub itself is how people attach a test file to a
+// report (#1718, removed by mistake), and also how lures ship their "fix".
+// It counts only with what makes it bait around the link: a password, an
+// installer, or the promise of a fix.
+const GITHUB_ZIP = /^github\.com\/user-attachments\/files\/\d+\/[^/?#]+\.zip$/;
+const BAIT = /\b(?:password|passwort|passcode|pw|setup|installer|run as admin|as administrator|antivirus|defender)\b|\.(?:exe|msi|scr|bat|cmd|ps1|vbs|hta)\b|\b(?:fix|hotfix|patch|solution|solved|workaround)\b/;
+const BAIT_DISTANCE = 200;
+const harmlessUpload = (text, h) =>
+  GITHUB_ZIP.test(`${h.host}${h.path}`) && !BAIT.test(text.slice(Math.max(0, h.index - BAIT_DISTANCE), h.index + h.url.length + BAIT_DISTANCE));
 
 /** Applies `re` (global) and keeps the matches that reach a foreign host. */
 function foreignMatches(re, text) {
@@ -160,7 +170,7 @@ export function checkText(input) {
   }
 
   if (RUN_WORD.test(text)) {
-    const files = hosts(text).filter((h) => !allowedHost(h) && RISKY_FILE.test(h.path));
+    const files = hosts(text).filter((h) => !allowedHost(h) && RISKY_FILE.test(h.path) && !harmlessUpload(text, h));
     if (files.length) reasons.push(`executable download from a foreign host plus "run/open" (${[...new Set(files.map((f) => f.host))].join(", ")})`);
   }
   return { spam: reasons.length > 0, reasons };

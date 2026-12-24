@@ -6,6 +6,7 @@ import { pageRole } from "@/modules/workspaces/permissions";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
+import { followInPickerFilters } from "@/modules/database-model/relation-default-filter-server";
 import { databaseSnapshot } from "./database-snapshot";
 import { groupKey } from "@/modules/database-model/database-groups";
 import { cellText } from "@/modules/shared/cell-text";
@@ -103,22 +104,28 @@ function rewriteCells(cells: Row["cells"], fields: Field[], map: (name: string) 
   return changed;
 }
 
+// A filter condition on a tag-backed property (`tagIds`); one whose list of
+// tags became empty goes (a deleted tag).
+function rewriteCondition<F extends { field: string; value: string; values?: string[] }>(f: F, tagIds: Set<string>, map: (name: string) => string | null | undefined): F | null {
+  if (!tagIds.has(f.field)) return f;
+  let next = f;
+  const value = map(f.value);
+  if (isCellText(value)) next = { ...next, value };
+  if (f.values) {
+    const values = changedList(f.values, map);
+    if (values) next = { ...next, values };
+  }
+  return next.values && !next.values.length ? null : next;
+}
+
 // Filters and board columns of views on a tag-backed property follow too.
 function rewriteViews(views: View[], fields: Field[], map: (name: string) => string | null | undefined) {
   const tagIds = new Set(fields.filter(isTagField).map((f) => f.id));
   let changed = false;
-  // A condition whose list of tags became empty goes (a deleted tag).
   const condition = <F extends { field: string; value: string; values?: string[] }>(f: F): F | null => {
-    if (!tagIds.has(f.field)) return f;
-    let next = f;
-    const value = map(f.value);
-    if (isCellText(value)) next = { ...next, value };
-    if (f.values) {
-      const values = changedList(f.values, map);
-      if (values) next = { ...next, values };
-    }
+    const next = rewriteCondition(f, tagIds, map);
     if (next !== f) changed = true;
-    return next.values && !next.values.length ? null : next;
+    return next;
   };
   const group = (g: FilterGroup): FilterGroup => ({
     ...g,
@@ -228,6 +235,8 @@ export async function rewriteTagValues(user: Identity, workspaceId: string, from
       await run("UPDATE databases SET views=?,version=version+1 WHERE page_id=?", JSON.stringify(views), db.page.id);
       touched = true;
     }
+    const tagIds = new Set(db.fields.filter(isTagField).map((f) => f.id));
+    await followInPickerFilters(db.page, (c) => rewriteCondition(c, tagIds, map));
     if (touched) await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), db.page.id);
   }
 }

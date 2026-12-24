@@ -31,7 +31,7 @@ export function useShellCommands({ addPageFlow, core, dialogs, docListPlace, env
   const { t } = env;
   const { commandTab, docList, tabs, toPlace, toggleCollapsed, wide } = frames;
   const { journalsByUse, openJournalToday, toggleTodayFavorite } = journalOpeners;
-  const { besideRoom, go, openLibraryHome, openPageAs, openSplit } = navigation;
+  const { besideRoom, go, newCollection, openLibraryHome, openPageAs, openSplit } = navigation;
   const { openTemplates } = newPageFlow;
   const { openPage } = pageOpening;
   const { canRead, openSplitSearch, reading, presentDisplays, splitShown, startPresentation, toggleReading } = pageView;
@@ -67,6 +67,7 @@ export function useShellCommands({ addPageFlow, core, dialogs, docListPlace, env
     data,
     t,
     addPage,
+    newCollection,
     setCapture,
     journalsByUse,
     openJournalToday,

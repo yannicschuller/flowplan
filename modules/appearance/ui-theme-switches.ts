@@ -29,6 +29,22 @@ export const SWITCH_DEFAULTS = {
   topbar: "classic",
   // An empty document offers "Loslegen mit" below its first line.
   emptyPageStarters: false,
+  // Where they stand: right below the first line, or at the page's bottom,
+  // with the writing area reaching down to them (#1699).
+  pageStartersPlace: "text",
+  // The top bar's button for the document list. Off, it shows only while the
+  // list is open; the shortcut and the quick search open the list (#1699).
+  documentListButton: true,
+  // The icon of a page's kind (top bar, above the title) for a page without
+  // an icon of its own; off, "Symbol hinzufügen" stands with "Cover
+  // hinzufügen" (#1699).
+  defaultPageIcon: true,
+  // "Unterseite hinzufügen" below a page; the sidebar's "+" stays (#1699).
+  subpageButton: true,
+  // The spaces' titles as the other sections' (text, the arrow after it; only
+  // a symbol someone chose shows), and a row's arrow in place of its icon
+  // while pointed at or focused; touch screens keep the arrows (#1704).
+  quietTree: false,
 } satisfies ThemeSwitches;
 export type ThemeSwitches = {
   sidebarLayout: "classic" | "plain";
@@ -39,6 +55,11 @@ export type ThemeSwitches = {
   viewTools: "row" | "icons";
   topbar: "classic" | "quiet";
   emptyPageStarters: boolean;
+  pageStartersPlace: "text" | "bottom";
+  documentListButton: boolean;
+  defaultPageIcon: boolean;
+  subpageButton: boolean;
+  quietTree: boolean;
 };
-export const SWITCH_IDS = ["sidebarLayout", "sidebarFooter", "quietActiveRow", "formattingToolbar", "propertyRow", "viewTools", "topbar", "emptyPageStarters"] as const satisfies readonly (keyof ThemeSwitches)[];
+export const SWITCH_IDS = ["sidebarLayout", "sidebarFooter", "quietActiveRow", "formattingToolbar", "propertyRow", "viewTools", "topbar", "emptyPageStarters", "pageStartersPlace", "documentListButton", "defaultPageIcon", "subpageButton", "quietTree"] as const satisfies readonly (keyof ThemeSwitches)[];
 export const switchesOf = (raw?: Partial<ThemeSwitches> | null): ThemeSwitches => ({ ...SWITCH_DEFAULTS, ...raw });

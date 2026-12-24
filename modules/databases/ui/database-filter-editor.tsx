@@ -85,6 +85,7 @@ export function FilterConditionFields({
   patch: patchNode,
   remove,
   compact = false,
+  meName,
 }: {
   node: Filter;
   fields: Field[];
@@ -95,6 +96,8 @@ export function FilterConditionFields({
   patch: (values: Partial<Filter>) => void;
   remove?: ReactNode;
   compact?: boolean;
+  // How "Me" is offered where no view is saved (the relation picker).
+  meName?: string;
 }) {
   const t = useT();
   // Relative conditions and date conditions on date properties keep a time
@@ -142,7 +145,7 @@ export function FilterConditionFields({
       : field && ["select", "multiselect"].includes(field.type)
         ? (field.options || []).map((value) => ({ value, name: value }))
         : field && ["person", "created_by", "updated_by"].includes(field.type)
-          ? [{ value: ME_FILTER, name: t("Ich (wer die Ansicht ansieht)", "Me (whoever views it)") }, ...members.map((m) => ({ value: m.id, name: m.name }))]
+          ? [{ value: ME_FILTER, name: meName ?? t("Ich (wer die Ansicht ansieht)", "Me (whoever views it)") }, ...members.map((m) => ({ value: m.id, name: m.name }))]
           : field?.type === "checkbox"
             ? [
                 { value: "true", name: t("Abgehakt", "Checked") },

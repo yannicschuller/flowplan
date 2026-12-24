@@ -24,7 +24,7 @@ import { ticketId } from "@/modules/database-model/ticket-ids";
 import type { Field, Page, Row } from "@/modules/shared/types";
 import { whiteboardSnapshotItems } from "@/modules/whiteboards/whiteboard";
 import { racksText } from "@/modules/whiteboards/whiteboard-rack";
-import { chunkHtml, chunkPlain, chunkParagraphs } from "./chunks";
+import { chunkHtml, chunkPlain, chunkParagraphs } from "@/modules/shared/chunks";
 import { htmlText } from "./content";
 
 export type SourceText = {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
 
@@ -58,7 +59,10 @@ test("a theme changes sizes and the toolbar's default, not K-Note's layout", asy
   await command(page, { action: "profile.onboarded" });
   const boot = await (await page.request.get("/api/bootstrap")).json();
   await command(page, { action: "theme.choose", workspaceId: boot.workspace.id, themeId: "lagoon" });
-  const doc = z.object({ id: z.string() }).parse(await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Leer", kind: "document" }));
+  // A title like no other spec's: "Verwandte Seiten" with similar ones would
+  // take the room below the text.
+  const title = randomUUID().slice(0, 8);
+  const doc = z.object({ id: z.string() }).parse(await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title, kind: "document" }));
   await page.goto(`/#page=${doc.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.waitFor({ timeout: 30_000 });
@@ -99,4 +103,49 @@ test("the theme editor's preview shows a whole window scaled to its column", asy
   // The title sits on one line, as in the app.
   const title = pane.locator(".theme-preview-title");
   expect(await title.evaluate((el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).fontSize))).toBeLessThan(1.5);
+});
+
+test("the quiet page tree: a row's arrow in place of its icon only while pointed at (#1704)", async ({ page }, info) => {
+  const phone = info.project.name === "mobile";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await command(page, { action: "profile.onboarded" });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  await command(page, { action: "theme.choose", workspaceId: boot.workspace.id, themeId: "clear" });
+  const spaceId = (await command(page, { action: "space.create", workspaceId: boot.workspace.id, name: `Ruhig ${randomUUID().slice(0, 8)}` })).id as string;
+  const create = async (title: string, parentId: string | null) => (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId, parentId, title, kind: "document" })).id as string;
+  // A section title to compare with (the section shows with a collection).
+  await command(page, { action: "collection.create", workspaceId: boot.workspace.id, name: `Ruhig ${randomUUID().slice(0, 8)}`, query: "ruhig" });
+  const parent = await create("Oben", null);
+  await create("Unten", parent);
+  await page.goto("/#home");
+  if (phone) await page.locator("button.mobile-menu").first().click();
+  const row = page.locator(`aside.sidebar .page-nav[data-tree-id="${parent}"]`);
+  // The space: no folder, its name on the axis of "Sammlungen".
+  const head = page.locator(`aside.sidebar [data-space-id="${spaceId}"] .space-toggle`);
+  await expect(head.locator(".space-name")).toBeVisible({ timeout: 30_000 });
+  await expect(head.locator(".space-icon")).toHaveCount(0);
+  // Both in one go: a phone's drawer may still be sliding in.
+  const apart = await head.locator(".space-name").evaluate((name) => {
+    const label = document.querySelector("aside.sidebar .ui-section-header-text")!;
+    return Math.abs(name.getBoundingClientRect().x - label.getBoundingClientRect().x);
+  });
+  expect(apart).toBeLessThan(2);
+  const toggle = row.locator("button.tree-toggle");
+  const icon = row.locator(".page-nav-title > :first-child");
+  await expect(row).toBeVisible({ timeout: 30_000 });
+  if (phone) {
+    // Touch screens keep the arrow beside the icon.
+    await expect(toggle).toHaveCSS("opacity", "1");
+    await expect(icon).toHaveCSS("visibility", "visible");
+  } else {
+    await page.mouse.move(900, 400);
+    await expect(toggle).toHaveCSS("opacity", "0");
+    const [iconBox, toggleBox] = [(await icon.boundingBox())!, (await toggle.boundingBox())!];
+    expect(Math.abs(iconBox.x + iconBox.width / 2 - (toggleBox.x + toggleBox.width / 2))).toBeLessThan(3);
+    await row.hover();
+    await expect(toggle).toHaveCSS("opacity", "1");
+    await expect(icon).toHaveCSS("visibility", "hidden");
+  }
+  await toggle.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
 });

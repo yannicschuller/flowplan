@@ -25,6 +25,7 @@ import {
   NotePencil,
   FlowArrow,
   FolderSimple,
+  FunnelSimple,
   Gauge,
   MagnifyingGlass,
   Compass,
@@ -82,11 +83,12 @@ import { pageOpen as pageOpenPref } from "@/modules/database-model/page-open-pre
 import { snippetHit, jumpTo, byText } from "@/modules/app-shell/jump";
 import { openQuickCapture } from "./open-quick-capture";
 import type { Command } from "@/modules/app-shell/optimistic-commands";
-export function paletteActions({ screen, data, t, addPage, setCapture, journalsByUse, openJournalToday, boot, setFind, setOnboardingStep, setOnboarding, mutate, openTemplates, setImportWizard, go, setCustomizeHome, chatShown, mailShown, meetingsShown, setPlanning, hasLibrary, openLibraryHome, setStudyDeck, uiAi, featureShown, setAiCards, setNewWorkspace, setShortcuts, feedback, toPlace, dark, toggleTheme, toggleCollapsed, docList, toggleDocList, wide, splitShown, tabs, openSplitSearch, setFocusMode, canRead, reading, toggleReading, act, todayJournal, toggleTodayFavorite, commentsShown, showCommentsPanel, setPageExport, printOpenPage, setPageQr, startPresentation, presentDisplays, setSourcePage, setHistory, setShare, canAsk, openAsk, placeShown, commandTab, openSplit, besideRoom, openPageAs, openPage }: {
+export function paletteActions({ screen, data, t, addPage, newCollection, setCapture, journalsByUse, openJournalToday, boot, setFind, setOnboardingStep, setOnboarding, mutate, openTemplates, setImportWizard, go, setCustomizeHome, chatShown, mailShown, meetingsShown, setPlanning, hasLibrary, openLibraryHome, setStudyDeck, uiAi, featureShown, setAiCards, setNewWorkspace, setShortcuts, feedback, toPlace, dark, toggleTheme, toggleCollapsed, docList, toggleDocList, wide, splitShown, tabs, openSplitSearch, setFocusMode, canRead, reading, toggleReading, act, todayJournal, toggleTodayFavorite, commentsShown, showCommentsPanel, setPageExport, printOpenPage, setPageQr, startPresentation, presentDisplays, setSourcePage, setHistory, setShare, canAsk, openAsk, placeShown, commandTab, openSplit, besideRoom, openPageAs, openPage }: {
   screen: Screen;
   data: PageData | null;
   t: ReturnType<typeof useT>;
   addPage: (kind?: PageKind, parentId?: string | null, sid?: string, rowId?: string | null) => void;
+  newCollection: () => void;
   setCapture: Dispatch<SetStateAction<boolean>>;
   journalsByUse: () => Page[];
   openJournalToday: (journalId: string) => Promise<void>;
@@ -169,6 +171,7 @@ export function paletteActions({ screen, data, t, addPage, setCapture, journalsB
       ...(boot.workspace.guest ? [] : [{ label: t("Neuer Workflow", "New workflow"), keywords: t("automation ablauf regel auslöser", "automation ablauf regel auslöser automation flow rule trigger workflow"), icon: FlowArrow, run: () => addPage("workflow"), module: PAGE_KIND_MODULE.workflow }]),
       { label: t("Neues Dashboard", "New dashboard"), keywords: t("übersicht kennzahlen kacheln", "übersicht kennzahlen kacheln overview metrics tiles dashboard"), icon: Gauge, run: () => addPage("dashboard"), module: PAGE_KIND_MODULE.dashboard },
       { label: t("Neuer Ordner", "New folder"), keywords: t("dateien ablage hochladen", "dateien ablage hochladen files storage upload folder"), icon: FolderSimple, run: () => addPage("folder"), module: PAGE_KIND_MODULE.folder },
+      { label: t("Neue Sammlung", "New collection"), keywords: t("sammlungen suche filter speichern", "sammlungen suche filter speichern collections saved search"), icon: FunnelSimple, run: () => newCollection() },
       { label: t("Auf der Seite suchen", "Find on page"), keywords: t("finden text treffer strg f", "finden text treffer strg f find text match ctrl f"), icon: MagnifyingGlass, run: () => setFind((f) => ({ open: true, key: f.key + 1 })) },
       { label: t("Einführung ansehen", "Show introduction"), keywords: t("onboarding tour hilfe willkommen", "onboarding tour hilfe willkommen help welcome"), icon: Compass, run: () => { setOnboardingStep(undefined); setOnboarding(true); } },
       // The checklist after the introduction, hidden earlier (modules/onboarding/getting-started.ts).
@@ -195,8 +198,8 @@ export function paletteActions({ screen, data, t, addPage, setCapture, journalsB
         : []),
       { label: t("Zur Startseite", "Go to home"), keywords: "home start", icon: House, run: () => go("home") },
       {
-        label: t("Startseite anpassen", "Customize home page"),
-        keywords: t("widgets anordnen personalisieren dashboard", "widgets anordnen personalisieren dashboard arrange personalize customize home"),
+        label: t("Startseite anpassen", "Customise home page"),
+        keywords: t("widgets anordnen personalisieren dashboard", "widgets anordnen personalisieren dashboard arrange personalise personalize customise customize home"),
         icon: SlidersHorizontal,
         run: () => {
           go("home");

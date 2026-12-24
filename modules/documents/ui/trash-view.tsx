@@ -9,6 +9,7 @@ import { useCallback, useEffectEvent, useRef, useState } from "react";
 import { ArrowCounterClockwise, Blueprint, Cube, File as FileIcon, FileAudio, FileImage, FilePdf, FileVideo, Trash } from "@phosphor-icons/react";
 import type { Bootstrap, Page, Space } from "@/modules/shared/types";
 import type { Locale } from "@/modules/i18n/i18n";
+import { useE2ee } from "@/modules/auth/ui/e2ee-store";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, PageIcon } from "@/modules/ui/ui/ui";
 import { EmptyState } from "@/modules/ui/ui/ui-kit";
@@ -21,7 +22,7 @@ import { liveReload } from "@/modules/ui/live-reload";
 
 type Act = (b: Record<string, JsonValue | undefined>) => Promise<CommandAnswer>;
 type RowEntry = { id: string; title: string; pageId: string; pageTitle: string; deletedAt: string };
-type FileEntry = { id: string; name: string; mime: string; size: number; pageId: string; pageTitle: string; deletedAt: string };
+type FileEntry = { id: string; name: string; mime: string; size: number; pageId: string; pageTitle: string; deletedAt: string; cipher?: string; spaceId?: string };
 type Summary = { pages: number; spaces: number; records: number; files?: number; days: number };
 
 const DAY = 86_400_000;
@@ -426,13 +427,30 @@ function FileTrash({
   onCount: (count: number) => void;
 }) {
   const t = useT();
+  const { unlocked } = useE2ee();
   const [entries, setEntries] = useState<FileEntry[] | null>(null),
     [purging, setPurging] = useState<FileEntry | null>(null),
     [busy, setBusy] = useState(false);
   const loaded = useRef(false);
   const [own, setOwn] = useState(0);
   const reload = () => setOwn((v) => v + 1);
-  const load = useCallback((signal: AbortSignal) => api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`, undefined, {}, signal), [workspaceId]);
+  const encrypted = t("Verschlüsselte Datei", "Encrypted file");
+  const load = useCallback(
+    async (signal: AbortSignal) => {
+      const found = await api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`, undefined, {}, signal);
+      if (!found.some((e) => e.cipher)) return found;
+      // Of encrypted folders (#1662): named once this tab is unlocked.
+      const { trashedName } = await import("@/modules/folders/ui/encrypted-files");
+      return await Promise.all(
+        found.map(async (e) => {
+          if (!e.cipher || !e.spaceId) return e;
+          const named = unlocked ? await trashedName(e.spaceId, e.id, e.cipher).catch(() => null) : null;
+          return { ...e, ...(named ?? { name: encrypted }) };
+        }),
+      );
+    },
+    [workspaceId, unlocked, encrypted],
+  );
   useAbortableTask(load, {
     reload: live + own,
     onSuccess(result) {

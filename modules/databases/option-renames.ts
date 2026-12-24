@@ -106,7 +106,7 @@ export function renameCells(cells: Row["cells"], maps: RenameMaps) {
 }
 
 type Condition = { field: string; value: string; values?: string[] };
-function renameCondition<C extends Condition>(c: C, maps: RenameMaps): C {
+export function renameCondition<C extends Condition>(c: C, maps: RenameMaps): C {
   const map = maps.get(c.field);
   if (!map) return c;
   const values = renamedList(c.values, map);

@@ -2,13 +2,13 @@
 // Whoever opens the link sees the folder's files (name, size, date) and the
 // link's pages below it, sorted and a window at a time, previews and
 // downloads them – never uploads, renames or moves, also not with a link
-// that lets guests edit (modules/publishing/publication.ts publicPage). Who uploaded a
-// file is not shown.
+// that lets guests edit (modules/publishing/publication.ts publicPage). Who uploaded or
+// sent a file is not shown.
 import { one } from "@/modules/platform/db";
 import { FOLDER_WINDOW, folderFiles, type FolderFile, type FolderSort } from "./folders";
 import type { Page } from "@/modules/shared/types";
 
-export type PublicFolderFile = Omit<FolderFile, "createdBy">;
+export type PublicFolderFile = Omit<FolderFile, "createdBy" | "sentBy">;
 export type PublicFolderState = { sort: Exclude<FolderSort, "person">; dir: "asc" | "desc"; view: "list" | "tiles"; part: number };
 
 // The state in the page's address (?sort=, ?dir=, ?view=, ?part=).
@@ -36,7 +36,7 @@ export function publicFolderQuery(state: PublicFolderState, changes: Partial<Pub
 export async function publicFolder(token: string, page: Page, state: PublicFolderState) {
   const { files, total, bytes } = await folderFiles(page.id, { sort: state.sort, dir: state.dir, offset: (state.part - 1) * FOLDER_WINDOW });
   return {
-    files: files.map(({ createdBy: _by, ...file }): PublicFolderFile => ({ ...file, url: `/api/share/${encodeURIComponent(token)}/files/${file.id}` })),
+    files: files.map(({ createdBy: _by, sentBy: _sent, ...file }): PublicFolderFile => ({ ...file, url: `/api/share/${encodeURIComponent(token)}/files/${file.id}` })),
     total,
     bytes,
     parts: Math.max(1, Math.ceil(total / FOLDER_WINDOW)),

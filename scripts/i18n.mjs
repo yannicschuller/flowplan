@@ -17,12 +17,15 @@
 // translators (generated, not a catalogue). modules/i18n/catalog-parts.json
 // says which texts a page loads with which screen (scripts/i18n-parts.mjs);
 // --check reports when it is out of date.
+// locales/generated/en-US.json holds the American spelling of the English
+// texts that need one (generated from modules/i18n/american-english.mjs).
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scanSources } from "./i18n-extract.mjs";
 import { catalogParts, committedParts, PARTS_FILE, partsJson } from "./i18n-parts.mjs";
 import { z } from "zod";
+import { americanEnglish } from "../modules/i18n/american-english.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const localesDir = join(root, "locales");
@@ -53,6 +56,13 @@ if (!check) {
   const previous = existsSync(referencePath) ? JSON.parse(readFileSync(referencePath, "utf8")) : {};
   const reference = (k) => (german.get(k)?.includes(previous[k]) ? previous[k] : (german.get(k)?.[0] ?? ""));
   write(referencePath, Object.fromEntries(sorted.map((k) => [k, reference(k)])));
+}
+// "English (US)": only the texts that differ, by rule – never edited by hand.
+// The English text shows for every other one.
+if (!check) {
+  mkdirSync(join(localesDir, "generated"), { recursive: true });
+  const american = sorted.map((k) => [k, americanEnglish(k.split("||")[0])]).filter(([k, us]) => us !== k.split("||")[0]);
+  write(join(localesDir, "generated", "en-US.json"), Object.fromEntries(american));
 }
 if (added && !existsSync(join(localesDir, `${added}.json`))) write(join(localesDir, `${added}.json`), {});
 

@@ -63,10 +63,13 @@ function CollectionsBlock({ shell, section }: SectionProps) {
   const { deleteCollection, duplicateCollection, newCollection, openCollection, reorderCollections } = navigation;
   const { collectionId, setCollectionDraft } = places;
   const { foldGroup, groupFolded } = treeFolds;
-  if (treeOnly(shell)) return null;
+  // Without a collection no section: the first one is made with "Neue
+  // Sammlung" in the command palette or "Als Sammlung speichern" in the
+  // quick search.
+  if (treeOnly(shell) || !boot.collections?.length) return null;
   return (
     <CollectionsNav
-      collections={boot.collections ?? []}
+      collections={boot.collections}
       current={screen === "collection" ? collectionId : null}
       onOpen={openCollection}
       onNew={() => newCollection()}

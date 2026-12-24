@@ -9,7 +9,7 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useMediaQuery } from "@/modules/ui/ui/use-media-query";
 import { AnchoredPanel } from "@/modules/ui/ui/anchored-panel";
-import { ArrowSquareOut, CaretDown, CaretRight, Check, Copy, Gear, Globe, Link as LinkIcon, Lock, Users } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretDown, CaretRight, Check, Copy, Gear, Globe, Link as LinkIcon, Lock, TrayArrowDown, Users } from "@phosphor-icons/react";
 import type { Page, Role, Space } from "@/modules/shared/types";
 import type { ShareLink } from "@/modules/publishing/share-links";
 import type { PublicAppearance, PublicAppearanceChange } from "@/modules/publishing/public-appearance";
@@ -24,6 +24,7 @@ import { ExpiryEditor, PasswordEditor, formatExpiry, type ProtectionPatch, type 
 import { PagePeople } from "@/modules/workspaces/ui/page-people";
 import { PublicationDomain } from "./publication-domain";
 import { Hint } from "@/modules/workspaces/ui/share-hint";
+import { openCollect } from "@/modules/folders/collect-client";
 import { ShareLinks, type LinkCommand } from "./share-links";
 import { Modal } from "@/modules/ui/ui/ui";
 import { PublicSharingNote, usePublicSharing } from "./public-sharing-note";
@@ -149,6 +150,7 @@ function SharePanel({
   onManageSpace,
   act,
   onChanged,
+  onClose,
   onError,
   popover,
 }: ShareDialogProps & { page: Page; sharing: ReturnType<typeof usePublicSharing>; popover: boolean }) {
@@ -343,6 +345,28 @@ function SharePanel({
               {links && (
                 <div id={`${id}-advanced`} hidden={!advanced}>
                   <ShareLinks key={page.id} pageId={page.id} links={shareLinks || []} act={act} sharing={sharing} />
+                  {/* Links that only take files (#1661, modules/collect/ui/collect-dialog.tsx). */}
+                  {page.kind === "folder" && editable && (
+                    <div className="sh-row sh-collect flex items-center gap-fixed-11 p-[theme(--spacing-fixed-7)_theme(--spacing-fixed-6)] m-[0_calc(-1*theme(--spacing-fixed-6))] rounded-control">
+                      <span className="sh-link-icon inline-flex items-center justify-center w-fixed-32 h-fixed-32 [background:var(--surface)] text-secondary-text" aria-hidden>
+                        <TrayArrowDown />
+                      </span>
+                      <span className="sh-who flex min-w-[0]">
+                        <strong>{t("Dateien sammeln", "Collect files")}</strong>
+                        <small>{t("Leute ohne Konto schicken Dateien in diesen Ordner, ohne ihn zu sehen.", "People without an account send files into this folder without seeing it.")}</small>
+                      </span>
+                      <button
+                        type="button"
+                        className="button compact"
+                        onClick={() => {
+                          onClose();
+                          openCollect(page.id);
+                        }}
+                      >
+                        {t("Dateien sammeln …", "Collect files …")}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

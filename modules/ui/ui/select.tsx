@@ -6,7 +6,7 @@ import { useCallback, useImperativeHandle, useRef, useState, type ComponentProps
 import { createPortal } from "react-dom";
 import { useEscapeLayer } from "./escape-layers";
 import { safeInsets } from "./safe-area";
-import { layerHost } from "./layer-host";
+import { escapeForLayer, layerHost } from "./layer-host";
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
 import { CaretDown, Check } from "@phosphor-icons/react";
 
@@ -266,7 +266,10 @@ export function Select({
   };
   const keyDown = (e: KeyboardEvent<HTMLSelectElement>) => {
     onKeyDown?.(e);
-    if (e.defaultPrevented) return;
+    // Inside a panel in a dialog, Escape comes marked for the innermost
+    // layer: the open list.
+    const forList = open && e.key === "Escape" && escapeForLayer(e.nativeEvent);
+    if (e.defaultPrevented && !forList) return;
     if (!open) {
       if ([" ", "Enter", "ArrowDown", "ArrowUp"].includes(e.key)) {
         e.preventDefault();
@@ -276,6 +279,7 @@ export function Select({
     }
     if (e.key === "Escape" || e.key === "Tab") {
       if (e.key === "Escape") e.preventDefault();
+      if (forList) e.stopPropagation();
       setOpen(false);
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();

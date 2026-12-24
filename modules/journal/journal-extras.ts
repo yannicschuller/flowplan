@@ -476,13 +476,15 @@ export async function revokePublicAccess(user: Identity, journal: Page, action =
   );
   await run(`${JOURNAL_TREE} DELETE FROM publication_pages WHERE page_id IN (SELECT id FROM tree)`, journal.id);
   const forms = (await run(`${JOURNAL_TREE} UPDATE forms SET enabled=0 WHERE enabled=1 AND internal=0 AND page_id IN (SELECT id FROM tree)`, journal.id)).changes;
-  const revoked = links.length + widerLinks.length + published.length + widerPublications.length + Number(forms);
+  // Links to collect files (#1661) into a folder below it.
+  const collecting = Number((await run(`${JOURNAL_TREE} DELETE FROM collect_links WHERE page_id IN (SELECT id FROM tree)`, journal.id)).changes);
+  const revoked = collecting + links.length + widerLinks.length + published.length + widerPublications.length + Number(forms);
   if (revoked)
     await audit(
       user.id,
       action,
       journal.id,
-      `${revoked}: ${links.length + widerLinks.length} links, ${published.length + widerPublications.length} publications, ${forms} forms`,
+      `${revoked}: ${links.length + widerLinks.length + collecting} links, ${published.length + widerPublications.length} publications, ${forms} forms`,
     );
   return revoked;
 }

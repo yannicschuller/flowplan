@@ -28,3 +28,5 @@ export function shownPageIcon(icon: string | null | undefined, kind?: string | n
 }
 // Whether the target has an icon of its own (not just its kind's).
 export const hasOwnIcon = (icon: string | null | undefined) => !GENERIC.has((icon || "").trim());
+// The same for a page of `kind`: its kind's own symbol (a folder's too) is none.
+export const hasChosenIcon = (icon: string | null | undefined, kind?: string | null) => hasOwnIcon(icon) && (icon || "").trim() !== KIND_DEFAULTS.get(kind || "document");

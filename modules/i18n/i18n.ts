@@ -11,9 +11,11 @@ import { zhHantAutoDetect } from "./zh-hant-auto";
 // To add a language: its catalogue in locales/, an entry here and a loader
 // in modules/i18n/i18n-catalogs-server.ts. `tag` formats dates and numbers; `flag` stands for
 // the language in the language menus (the country of `tag`). A regional
-// variant ("en-US") needs no catalogue: it shows the texts of its language
-// (textLocale) and differs only in `tag` – dates, numbers, the first day of
-// the week. A script variant ("zh-Hant", #1057) is a language of its own
+// variant ("en-US") shows the texts of its language (textLocale) and differs
+// in `tag` – dates, numbers, the first day of the week – and in spelling:
+// the English texts are British, the American ones are generated from them
+// (modules/i18n/american-english.mjs, `npm run i18n`) into a small catalogue with
+// only the texts that differ. A script variant ("zh-Hant", #1057) is a language of its own
 // with its own catalogue: its texts are not those of "zh" (Simplified).
 export const LANGUAGES = {
   de: { name: "Deutsch", tag: "de-DE", flag: "🇩🇪" },
@@ -148,6 +150,7 @@ export const englishText = (en: string) => {
 };
 
 export const translate = (locale: Locale) => {
-  const lang = textLocale(locale);
+  // Texts missing from the American catalogue are the same in both.
+  const lang = locale === "en-US" ? locale : textLocale(locale);
   return (de: string, en: string) => (lang === "de" ? de : englishText(lang === "en" ? en : translateCatalog(lang, en)));
 };

@@ -1,0 +1,198 @@
+---
+keywords: Word, Excel, PowerPoint, OpenDocument, docx, xlsx, pptx, odt, ods, odp, Office-Dateien bearbeiten, Collabora Online, OnlyOffice, Euro-Office, WOPI, Office-Server, gemeinsam bearbeiten, neue Datei
+---
+
+# Office-Dateien bearbeiten
+
+Word-, Excel-, PowerPoint- und OpenDocument-Dateien bearbeitest du direkt in Flowplan, auch zu mehreren. Dafür betreibt die Administration einen eigenen Office-Server: Collabora Online, OnlyOffice oder dessen Abspaltung Euro-Office.
+
+Ohne Office-Server ändert sich nichts: Die Dateien öffnen sich wie bisher in der [Vorschau](/file-previews) oder lassen sich herunterladen.
+
+## Eine Datei bearbeiten {since=0.17.0}
+
+**Bearbeiten** öffnet die Datei in einem neuen Tab. Du findest es
+
+- in [Ordnern](/folders) im Menü der Datei (**⋯**, Rechtsklick oder lange drücken),
+- oben in der Vorschau,
+- unter der Karte einer Datei in einem Dokument,
+- neben einer Datei in einer Dateien-Eigenschaft.
+
+Andere können dieselbe Datei gleichzeitig öffnen; ihr seht einander mit Namen. Wer die Seite nur lesen darf, sieht die Datei im Editor, ändert aber nichts. Bist du fertig, schließ den Tab.
+
+Welche Dateien sich bearbeiten und welche sich nur ansehen lassen, bestimmt der Office-Server. Flowplan bietet nur an, was er kann.
+
+### Neue Dateien
+
+Im Ordner legt **Neue Office-Datei** ein leeres Textdokument, eine Tabelle oder eine Präsentation an und öffnet sie. Lässt der Browser den neuen Tab nicht zu, öffnet **Bearbeiten** in der Meldung die Datei.
+
+### Speichern und Versionen
+
+Der Editor speichert selbst. Alles, was in einer Sitzung geschieht, wird **eine** [Version](/media-library#versionen-einer-datei) der Datei, auch wenn mehrere daran schreiben. Eine Sitzung beginnt, wenn der Erste die Datei zum Bearbeiten öffnet, und endet, wenn der Letzte sie schließt. Die Nummer der Version zählt jedes Speichern mit, sie kann also springen.
+
+Lädt währenddessen jemand eine neue Version hoch, geht sie nicht verloren: Collabora Online fragt, welcher Inhalt gelten soll. OnlyOffice kann nicht fragen; dort gilt dann der Inhalt aus dem Editor, und die hochgeladene Datei steht unter **Versionen …**. Bewahrt deine Instanz gar keine früheren Versionen auf, ist sie in diesem Fall weg.
+
+## Was nicht geht {since=0.17.0}
+
+- **Verschlüsselte Bereiche**: Der Server kann die Dateien nicht lesen, also auch der Office-Server nicht.
+- **Geschützte Seiten und Journale mit PIN**: Ihre Dateien öffnen sich nicht im Editor.
+- **Freigabelinks und veröffentlichte Seiten**: Besucher ohne Konto sehen nur die Vorschau.
+- **Dateien aus dem Chat**: Lege sie zuerst in einem Ordner ab.
+- **Umbenennen und „Speichern unter“** im Editor: Beides machst du in Flowplan.
+- **Offline**: Der Editor braucht eine Verbindung.
+
+Meldest du dich in Flowplan ab, endet auch das Bearbeiten. Schließ deshalb vorher den Editor. Nach zehn Stunden endet eine Sitzung von selbst, eine Viertelstunde davor erscheint ein Hinweis zum Neuladen.
+
+## Einen Office-Server einrichten {since=0.17.0}
+
+Du brauchst
+
+- einen Server mit genug Arbeitsspeicher. OnlyOffice nennt mindestens **4 GB RAM**, zwei Kerne und 2 GB Swap. Bei Collabora Online hängt es von der Zahl der offenen Dokumente ab.
+- eine **eigene Adresse mit HTTPS**, zum Beispiel `https://office.example.com`. Browser zeigen den Editor in Flowplan sonst nicht an.
+- einen Reverse Proxy, der **WebSockets** durchreicht. Caddy und Traefik tun das von selbst.
+- den Weg in beide Richtungen: Flowplan ruft den Office-Server auf, und der Office-Server ruft Flowplan unter `APP_URL` auf.
+
+### Collabora Online
+
+Collabora signiert seine Anfragen, sobald es ein Schlüsselpaar hat. Das Docker-Image bringt keines mit, also erzeugst du es einmal:
+
+```bash
+ssh-keygen -t rsa -N "" -m PEM -f proof_key
+sudo chown 1001 proof_key
+```
+
+```yaml
+services:
+  collabora:
+    image: collabora/code
+    restart: unless-stopped
+    cap_add:
+      - MKNOD
+    environment:
+      # Die Adresse von Flowplan: nur sie darf Dateien öffnen.
+      aliasgroup1: https://flowplan.example.com:443
+      # HTTPS übernimmt der Reverse Proxy.
+      extra_params: --o:ssl.enable=false --o:ssl.termination=true
+    volumes:
+      - ./proof_key:/etc/coolwsd/proof_key:ro
+    ports:
+      - "127.0.0.1:9980:9980"
+```
+
+Mit Caddy davor:
+
+```
+office.example.com {
+  reverse_proxy 127.0.0.1:9980
+}
+```
+
+Kann Collabora den Schlüssel nicht lesen, sagt der Verbindungstest, dass der Server nicht signiert. Prüfe dann, ob die Datei dem Benutzer gehört, unter dem der Container läuft.
+
+### OnlyOffice
+
+```yaml
+services:
+  onlyoffice:
+    image: onlyoffice/documentserver
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      WOPI_ENABLED: "true"
+      # Die Adresse von Flowplan: nur sie darf Dateien öffnen.
+      IP_FILTER_RULES: allow flowplan.example.com
+      # Nur wenn Flowplan für OnlyOffice eine interne Adresse hat:
+      # ALLOW_PRIVATE_IP_ADDRESS: "true"
+      JWT_SECRET: ${ONLYOFFICE_JWT_SECRET}
+    volumes:
+      # Hier liegt auch das Schlüsselpaar, mit dem OnlyOffice signiert.
+      - onlyoffice-data:/var/www/onlyoffice/Data
+      - onlyoffice-lib:/var/lib/onlyoffice
+    ports:
+      - "127.0.0.1:8080:80"
+volumes:
+  onlyoffice-data:
+  onlyoffice-lib:
+```
+
+Den Wert für `ONLYOFFICE_JWT_SECRET` erzeugst du selbst, etwa mit `openssl rand -hex 32`, und legst ihn in die `.env`-Datei daneben. Flowplan braucht ihn nicht.
+
+OpenDocument und das alte `.xls` wandelt OnlyOffice zum Bearbeiten um. Dabei können Einzelheiten der Gestaltung verloren gehen.
+
+### Euro-Office
+
+[Euro-Office](https://github.com/Euro-Office/DocumentServer) ist eine Abspaltung von OnlyOffice. Flowplan spricht mit ihr wie mit OnlyOffice, und der Verbindungstest nennt sie deshalb auch so. Mit Version 9.3.10 ausprobiert: Word-, Excel-, PowerPoint- und OpenDocument-Dateien öffnen sich, und ein Word-Dokument wurde bearbeitet und gespeichert.
+
+```yaml
+services:
+  euro-office:
+    image: ghcr.io/euro-office/documentserver
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      WOPI_ENABLED: "true"
+      # Die Adresse von Flowplan: nur sie darf Dateien öffnen.
+      NODE_CONFIG: '{"services":{"CoAuthoring":{"ipfilter":{"rules":[{"address":"flowplan.example.com","allowed":true},{"address":"*","allowed":false}]}}}}'
+      # Nur wenn Flowplan für Euro-Office eine interne Adresse hat:
+      # ALLOW_PRIVATE_IP_ADDRESS: "true"
+      JWT_SECRET: ${EURO_OFFICE_JWT_SECRET}
+    volumes:
+      # Hier liegt auch das Schlüsselpaar, mit dem Euro-Office signiert.
+      - euro-office-data:/var/www/euro-office/Data
+      - euro-office-lib:/var/lib/euro-office
+    ports:
+      - "127.0.0.1:8080:80"
+volumes:
+  euro-office-data:
+  euro-office-lib:
+```
+
+Nach dem ersten Start dauert es ein bis zwei Minuten, bis der Server antwortet.
+
+Zwei Dinge solltest du vorher wissen: Das Projekt nennt seine Container-Images selbst Builds zum Testen. Und der Hersteller von OnlyOffice und Euro-Office sind sich uneinig, ob die Abspaltung die Lizenzbedingungen einhält. Lies im Zweifel die Lizenz des Projekts.
+
+### In Flowplan eintragen
+
+1. Öffne **Einstellungen → Instanz → Erweiterungen & Domains → Office-Dateien bearbeiten**.
+2. Trag die Adresse ein, unter der Browser den Office-Server erreichen, und wähle **Verbindung testen**. Flowplan zeigt, welcher Server antwortet, welche Dateien er kann und ob er seine Anfragen signiert.
+3. **Speichern**. **Format neuer Dateien** legt fest, ob neue Dateien als Microsoft Office oder als OpenDocument entstehen.
+4. Öffne zur Probe eine Datei mit **Bearbeiten**. Erst dabei zeigt sich, ob der Office-Server Flowplan erreicht.
+
+Zum Ausschalten leerst du die Adresse. Offene Editoren können dann nichts mehr speichern.
+
+### Umgebungsvariablen
+
+Statt in den Einstellungen lässt sich die Adresse auch in der Umgebung festlegen. Sie hat Vorrang und ist in den Einstellungen dann nur noch zu sehen.
+
+| Variable | Standard | Bedeutung |
+| --- | --- | --- |
+| `OFFICE_SERVER_URL` | *leer* | Adresse des Office-Servers, wie der Browser ihn erreicht. Darf eine interne Adresse sein. `off` schaltet das Bearbeiten ab, auch wenn in den Einstellungen eine Adresse steht. {since=0.17.0} |
+| `OFFICE_SERVER_INTERNAL_URL` | *leer* | Adresse, unter der **Flowplan** den Office-Server erreicht, wenn das eine andere ist, zum Beispiel `http://collabora:9980` im selben Docker-Netz. {since=0.17.0} |
+| `OFFICE_WOPI_URL` | `APP_URL` | Adresse, unter der **der Office-Server** Flowplan erreicht, wenn das nicht `APP_URL` ist. {since=0.17.0} |
+| `OFFICE_ALLOW_PRIVATE` | *leer* | `true` erlaubt interne Adressen und `http://` auch für die Adresse in den Einstellungen. {since=0.17.0} |
+
+Mit einer `http://`-Adresse geht das Bearbeiten nur, solange auch `APP_URL` mit `http://` beginnt.
+
+`OFFICE_WOPI_URL` brauchst du selten. Setzt du sie, erlaube im Office-Server diese Adresse als WOPI-Host. Collabora Online lässt sich dann zusätzlich nur von Adressen einbetten, die es kennt; nenne ihm auch die von `APP_URL`.
+
+## Sicherheit {since=0.17.0}
+
+Der Office-Server bekommt den Inhalt jeder Datei, die jemand öffnet, dazu ihren Namen, den Namen der Person und eine Kennung ihres Kontos. E-Mail-Adressen bekommt er nicht. Betreib ihn deshalb selbst und nur für Instanzen, denen du vertraust.
+
+- **Ein Token für eine Datei und eine Person**: Der Office-Server bekommt nie eine Anmeldung, sondern einen zufälligen Token, der höchstens zehn Stunden gilt und mit der Sitzung der Person endet. Flowplan speichert nur seinen Hash.
+- **Rechte bei jeder Anfrage**: Wer aus dem Arbeitsbereich entfernt oder gesperrt wird, kommt sofort nicht mehr an die Datei. Ist die Seite gesperrt oder archiviert, lässt sie sich nur noch lesen.
+- **Signaturen**: Hat der Office-Server ein Schlüsselpaar, nimmt Flowplan nur Anfragen an, die er selbst signiert hat und die höchstens 20 Minuten alt sind. Abgewiesene Anfragen stehen in der [Sicherheitszentrale](/security-monitoring). Ohne Schlüsselpaar schützt nur der Token, richte also eines ein.
+- **Grenzen**: Beim Speichern gelten die Größe für Uploads und der Speicherplatz wie beim Hochladen.
+- **Browser**: Nur die Seite mit dem Editor darf den eingetragenen Server einbetten.
+
+Das Protokoll verlangt, dass der Token in der Adresse der Anfragen steht. Flowplan schreibt ihn in kein Protokoll. Schreibt dein Reverse Proxy vollständige Adressen mit, nimm `/api/wopi/` davon aus.
+
+## Wenn es nicht klappt {since=0.17.0}
+
+| Was du siehst | Woran es liegt |
+| --- | --- |
+| **Bearbeiten** fehlt | Der Office-Server hat Flowplan noch nicht geantwortet, er kennt das Format nicht, oder du darfst die Datei nicht ändern. Nach dem Speichern der Adresse die Seite neu laden. |
+| Der Verbindungstest findet keinen Office-Server | Bei OnlyOffice fehlt `WOPI_ENABLED=true`, oder der Proxy leitet `/hosting/discovery` nicht weiter. |
+| Der Editor bleibt leer | Der Proxy reicht keine WebSockets durch, oder der Office-Server hat keine HTTPS-Adresse. |
+| Der Editor meldet, dass er nicht zugelassen ist | Flowplan fehlt in `aliasgroup1` oder `IP_FILTER_RULES`. |
+| Der Editor kann die Datei nicht laden | Der Office-Server erreicht `APP_URL` nicht. Steht vor Flowplan eine eigene Anmeldung (Cloudflare Access, Pangolin oder ein anderer Proxy), nimm `/api/wopi/` davon aus. |
+| In der Sicherheitszentrale steht „Office-Anfrage ohne gültige Signatur abgewiesen“ | Die Uhren der beiden Server gehen auseinander, oder der Office-Server erreicht Flowplan unter einer anderen Adresse als `APP_URL`. Setz dann `OFFICE_WOPI_URL`. |

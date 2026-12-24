@@ -279,13 +279,13 @@ const MIA = {
   home: async (page) => {
     await open(page, "", 3000);
     // Customize mode once, so its code is loaded (no blank frame later).
-    await page.getByRole("button", { name: "Customize" }).click();
+    await page.getByRole("button", { name: "Customise" }).click();
     await sleep(2500);
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await sleep(1500);
     const act = async () => {
       await sleep(700);
-      await clickOn(page, page.getByRole("button", { name: "Customize" }), 700);
+      await clickOn(page, page.getByRole("button", { name: "Customise" }), 700);
       await sleep(1500);
       // The scratchpad one place up (before My tasks), then finish.
       const up = page.getByRole("button", { name: "Move Scratchpad up", exact: true });
@@ -299,7 +299,7 @@ const MIA = {
     };
     // Back in its place (the home shots show it after My tasks).
     act.after = async () => {
-      await page.getByRole("button", { name: "Customize" }).click();
+      await page.getByRole("button", { name: "Customise" }).click();
       await sleep(1500);
       await page.getByRole("button", { name: "Move My tasks up", exact: true }).click();
       await sleep(800);

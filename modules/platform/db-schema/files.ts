@@ -25,4 +25,5 @@ export const filesTable = pgTable("files", {
   content_at: bigint({ mode: "number" }),
   version_session: text(),
   source_sha256: text(),
+  cipher: text(),
 });

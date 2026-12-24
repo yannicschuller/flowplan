@@ -1,8 +1,8 @@
 // "Inhalt melden" – reports of content on public pages, a notice-and-action
 // mechanism in the spirit of the EU Digital Services Act (Art. 16/17):
-// visitors of a published page, a share link, a shared or published record
-// or a public form report it through a form (app/report/page.tsx, POST
-// /api/report) without an account; the administrators of the instance get a
+// visitors of a published page, a share link, a shared or published record,
+// a public form or a link to collect files (#1661) report it through a form
+// (app/report/page.tsx, POST /api/report) without an account; the administrators of the instance get a
 // notification (kind "content_report", their channels) and decide under
 // Administration → Meldungen (/api/admin/reports): end the publication or
 // link (the same steps the owner's own switches take), additionally suspend
@@ -72,6 +72,7 @@ export const reportTargetSchema = z.object({
   page: z.string().uuid().optional(),
   row: z.string().uuid().optional(),
   form: z.string().regex(/^[\w-]{6,80}$/).optional(),
+  collect: z.string().regex(/^[\w-]{6,80}$/).optional(),
 });
 export type ReportTargetInput = z.infer<typeof reportTargetSchema>;
 
@@ -95,7 +96,7 @@ const base = () => publicBase();
 // points to the instance itself (the domain serves the publication only).
 export function reportHref(input: ReportTargetInput, absolute = false) {
   const params = new URLSearchParams();
-  for (const key of ["share", "page", "row", "form"] as const) if (input[key]) params.set(key, input[key]!);
+  for (const key of ["share", "page", "row", "form", "collect"] as const) if (input[key]) params.set(key, input[key]!);
   return `${absolute ? base() : ""}/report?${params}`;
 }
 
@@ -154,6 +155,16 @@ export async function resolveReportTarget(raw: ReportTargetInput): Promise<Resol
       .limit(1);
     if (!form) throw gone();
     return { target: "form", token: input.form, rootId: form.page_id, pageId: form.page_id, rowId: null, responsibleId: form.owner_id || form.created_by, title: form.title, url: `${base()}/forms/${input.form}` };
+  }
+  // A link to collect files (#1661): its title and text are the owner's.
+  // Kept by its id, so that a new address does not take it out of reach.
+  if (input.collect) {
+    const link = await one<{ id: string; page_id: string; title: string; created_by: string | null }>(
+      "SELECT l.id,l.page_id,l.title,l.created_by FROM collect_links l JOIN pages p ON p.id=l.page_id WHERE l.token=? AND l.enabled=1 AND p.deleted_at IS NULL",
+      input.collect,
+    );
+    if (!link) throw gone();
+    return { target: "collect", token: link.id, rootId: link.page_id, pageId: link.page_id, rowId: null, responsibleId: link.created_by, title: link.title, url: `${base()}/collect/${input.collect}` };
   }
   const token = input.share;
   if (!token) throw gone();
@@ -416,6 +427,8 @@ function restrictionText(r: ReportRow, say: (de: string, en: string) => string) 
       return say(`Die Freigabe des Eintrags „${title}“ wurde beendet.`, `The sharing of the record “${title}” was ended.`);
     case "form":
       return say(`Das öffentliche Formular „${title}“ wurde geschlossen.`, `The public form “${title}” was closed.`);
+    case "collect":
+      return say(`Der Link zum Sammeln von Dateien „${title}“ wurde gelöscht.`, `The link to collect files “${title}” was deleted.`);
     default:
       return say(`Die Veröffentlichung von „${title}“ wurde beendet.`, `The publication of “${title}” was ended.`);
   }
@@ -512,6 +525,8 @@ async function stillPublic(r: Pick<ReportRow, "target" | "token">) {
       return await exists(orm.select({ one: sql`1` }).from(recordSharesTable).where(eq(recordSharesTable.token, r.token)).limit(1));
     case "form":
       return await exists(orm.select({ one: sql`1` }).from(formsTable).where(and(eq(formsTable.token, r.token), eq(formsTable.enabled, 1))).limit(1));
+    case "collect":
+      return !!(await one("SELECT 1 FROM collect_links WHERE id=? AND enabled=1", r.token));
   }
   return false;
 }
@@ -661,6 +676,9 @@ async function restrict(admin: Identity, r: ReportRow) {
       return;
     case "form":
       await orm.update(formsTable).set({ enabled: 0 }).where(eq(formsTable.token, r.token));
+      return;
+    case "collect":
+      await run("DELETE FROM collect_links WHERE id=?", r.token);
       return;
   }
 }

@@ -102,6 +102,8 @@ test("a getting-started tick that could not be saved goes back, with an error", 
   page.on("pageerror", (e) => errors.push(e.message));
   const { command } = await signIn(page);
   await command({ action: "gettingStarted.start" });
+  // Opened by hand: the list does not fold after the first step.
+  await page.evaluate(() => localStorage.setItem("flowplan-getting-started-folded", "0"));
   await page.reload();
   const list = page.locator(".getting-started");
   await expect(list).toBeVisible({ timeout: 30_000 });

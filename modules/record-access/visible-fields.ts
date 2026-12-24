@@ -1,5 +1,6 @@
 import { hiddenFieldsFor } from "./field-access";
 import { guestTagOptions } from "./guest-tags";
+import { readablePickerFilters } from "@/modules/database-model/relation-default-filter-server";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 
 // The properties a person sees, in order.
@@ -9,7 +10,9 @@ import type { Field, Identity, Page } from "@/modules/shared/types";
 // import nothing from here), so field-access need not load the guest tags.
 export async function visibleFields(user: Identity, page: Page, fields: Field[]) {
   const hidden = await hiddenFieldsFor(user, page, fields);
-  return await guestTagOptions(user, page, hidden.size ? fields.filter((f) => !hidden.has(f.id)) : fields);
+  // Filters of relation pickers (#1709): without conditions on properties of
+  // the linked database that this person does not see.
+  return await readablePickerFilters(user, await guestTagOptions(user, page, hidden.size ? fields.filter((f) => !hidden.has(f.id)) : fields));
 }
 export async function readableDatabase<D extends { fields: Field[] }>(user: Identity, page: Page, d: D): Promise<D> {
   return { ...d, fields: await visibleFields(user, page, d.fields) };

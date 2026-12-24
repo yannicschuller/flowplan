@@ -23,9 +23,8 @@
 // else the section's (or say `level` themselves). Administration sections
 // (area "admin") have no level: admins see all of them.
 // tests/settings-level.test.ts checks that every level is valid.
-import type { SettingsArea, Text, SettingsEntry, SectionMeta } from "@/modules/settings-kit/section-types";
+import type { SettingsArea, Text, SectionMeta } from "@/modules/settings-kit/section-types";
 export type { SettingsArea, Text, SettingsEntry, SectionMeta } from "@/modules/settings-kit/section-types";
-import { entryLevel, sectionMinLevel, type SettingsLevel } from "./settings-level";
 
 export type GroupMeta = { id: string; area: SettingsArea; title: Text };
 
@@ -204,7 +203,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       },
       {
         title: { de: "Seiten öffnen", en: "Open pages" },
-        keywords: { de: "öffnen seiten mitte mittig zentriert fenster daneben seitenleiste ganz vollbild klick übersicht datenbank suche standard", en: "open pages centred centered center middle window beside side peek side panel full click overview database search default" },
+        keywords: { de: "öffnen seiten mitte mittig zentriert fenster daneben seitenleiste ganz vollbild klick übersicht datenbank suche standard", en: "open pages centred centered centre center middle window beside side peek side panel full click overview database search default" },
         anchor: "page-open",
         level: "normal",
       },
@@ -306,7 +305,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "normal",
       },
       {
-        title: { de: "Formatierungsleiste anpassen", en: "Customize formatting toolbar" },
+        title: { de: "Formatierungsleiste anpassen", en: "Customise formatting toolbar" },
         keywords: { de: "symbolleiste toolbar leiste schaltflächen knöpfe reihenfolge sortieren gruppen trennlinie ausblenden anpassen blöcke tabelle code formel vorschau zurücksetzen", en: "toolbar bar buttons order reorder sort groups divider separator hide customise customize blocks table code formula preview reset" },
         anchor: "toolbar-layout",
         level: "expert",
@@ -520,6 +519,22 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    // Folders over WebDAV (#1663, modules/settings/ui/user/drive.tsx); left
+    // out by settingsWithoutDrive while the instance has it switched off.
+    id: "drive",
+    area: "settings",
+    level: "normal",
+    group: "connections",
+    icon: "HardDrives",
+    title: { de: "Netzlaufwerk", en: "Network drive" },
+    description: { de: "Ordner in Finder, Windows-Explorer und anderen Apps öffnen, mit App-Passwörtern.", en: "Open folders in Finder, Windows Explorer and other apps, with app passwords." },
+    keywords: { de: "netzlaufwerk webdav finder explorer laufwerk ordner dateien verbinden einbinden rclone davfs app-passwort synchronisieren", en: "network drive webdav finder explorer folder files connect mount rclone davfs app password sync" },
+    entries: [
+      { title: { de: "Adresse des Netzlaufwerks", en: "Address of the network drive" }, keywords: { de: "webdav url server verbinden", en: "webdav url server connect" }, anchor: "drive" },
+      { title: { de: "App-Passwörter", en: "App passwords" }, keywords: { de: "webdav passwort erstellen widerrufen gerät", en: "webdav password create revoke device" }, anchor: "drive-passwords" },
+    ],
+  },
+  {
     id: "clipper",
     area: "settings",
     level: "beginner",
@@ -615,7 +630,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       en: "appearance design look colour color accent background font typeface own font upload branding corporate design",
     },
     entries: [
-      { title: { de: "Akzentfarbe", en: "Accent colour" }, keywords: { de: "farbe", en: "color" }, anchor: "look-colours" },
+      { title: { de: "Akzentfarbe", en: "Accent colour" }, keywords: { de: "farbe", en: "colour color" }, anchor: "look-colours" },
       { title: { de: "Logo und Symbol", en: "Logo and icon" }, keywords: { de: "logo favicon symbol branding geteilte links veröffentlichungen", en: "logo favicon icon branding shared links publications" }, anchor: "look-branding" },
       { title: { de: "Schriften", en: "Typefaces" }, keywords: { de: "schriftart font", en: "font" }, anchor: "look-fonts" },
       { title: { de: "Eigene Schriften", en: "Own fonts" }, keywords: { de: "hochladen woff2 ttf otf", en: "upload woff2 ttf otf" }, anchor: "look-uploads" },
@@ -880,7 +895,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "SSO-Gruppen zentral zuordnen", en: "Map SSO groups centrally" }, anchor: "sso-groups" },
       { title: { de: "SCIM-Token", en: "SCIM tokens" }, anchor: "scim" },
       { title: { de: "LDAP-Verzeichnis", en: "LDAP directory" }, anchor: "ldap" },
-      { title: { de: "Kontakte aus LDAP", en: "Contacts from LDAP" }, keywords: { de: "kontakte adressbuch ou organisationseinheit", en: "contacts address book ou organizational unit" }, anchor: "ldap-contacts" },
+      { title: { de: "Kontakte aus LDAP", en: "Contacts from LDAP" }, keywords: { de: "kontakte adressbuch ou organisationseinheit", en: "contacts address book ou organisational organizational unit" }, anchor: "ldap-contacts" },
     ],
   },
   {
@@ -1057,7 +1072,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "services",
     icon: "PuzzlePiece",
     title: { de: "Erweiterungen & Domains", en: "Extensions & domains" },
-    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace, Google- und Nextcloud-Einbettungen und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace, Google and Nextcloud embeds and the image library." },
+    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace, Google- und Nextcloud-Einbettungen, der Office-Server, Netzlaufwerke und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace, Google and Nextcloud embeds, the office server, network drives and the image library." },
     keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen google drive docs maps nextcloud einbettungen bildbibliothek pexels pixabay openverse fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates google drive docs maps nextcloud embeds image library pexels pixabay openverse photos cover" },
     entries: [
       { title: { de: "Block-Erweiterungen von jeder HTTPS-Adresse", en: "Block extensions from any HTTPS address" }, anchor: "plugins" },
@@ -1066,7 +1081,9 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Marketplace", en: "Marketplace" }, keywords: { de: "vorlagen veröffentlichen teilen ausschalten", en: "templates publish share switch off" }, anchor: "marketplace" },
       { title: { de: "Google-Einbettungen erlauben", en: "Allow Google embeds" }, keywords: { de: "google drive docs tabellen präsentationen formulare maps karten einbetten datenschutz", en: "google drive docs sheets slides forms maps my maps embed privacy" }, anchor: "google-embeds" },
       { title: { de: "Nextcloud-Server", en: "Nextcloud servers" }, keywords: { de: "nextcloud freigabe freigabelink cloud einbetten selbst gehostet dateien", en: "nextcloud share share link cloud embed self-hosted files" }, anchor: "nextcloud-embeds" },
-      { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels pixabay openverse anbieter fotos cover titelbild api-schlüssel lizenz", en: "pexels pixabay openverse provider photos cover api key license" }, anchor: "image-library" },
+      { title: { de: "Office-Dateien bearbeiten", en: "Editing office files" }, keywords: { de: "office collabora onlyoffice wopi word excel powerpoint opendocument docx xlsx pptx odt bearbeiten office-server", en: "office collabora onlyoffice wopi word excel powerpoint opendocument docx xlsx pptx odt edit office server" }, anchor: "office-server" },
+      { title: { de: "Ordner als Netzlaufwerk (WebDAV)", en: "Folders as a network drive (WebDAV)" }, keywords: { de: "webdav netzlaufwerk finder explorer rclone laufwerk app-passwort", en: "webdav network drive finder explorer rclone mount app password" }, anchor: "webdav" },
+      { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels pixabay openverse anbieter fotos cover titelbild api-schlüssel lizenz", en: "pexels pixabay openverse provider photos cover api key licence license" }, anchor: "image-library" },
     ],
   },
   {
@@ -1402,6 +1419,10 @@ export function settingsWithoutDisplays<S extends SectionMeta>(sections: S[]): S
   return sections.map((s) => (s.area === "settings" && s.id === "devices" ? { ...s, description: DEVICES_WITHOUT_DISPLAYS, entries: s.entries?.filter((e) => e.anchor !== "displays") } : s));
 }
 
+// Folders as a network drive (#1663): no section while the instance has it
+// switched off (bootstrap's instance.webdav).
+export const settingsWithoutDrive = <S extends SectionMeta>(sections: S[]): S[] => sections.filter((s) => !(s.area === "settings" && s.id === "drive"));
+
 // The address of a route; `tail` as parseSettingsHash returns it.
 export function settingsHash(route: { area: SettingsArea; section?: string | null; anchor?: string | null; tail?: string }) {
   const base = route.area === "admin" ? `#settings/${INSTANCE_SEGMENT}` : "#settings";
@@ -1416,36 +1437,4 @@ export function settingsHash(route: { area: SettingsArea; section?: string | nul
 export function redirectedSettingsHash(hash: string): string | null {
   const parsed = parseSettingsHash(hash);
   return parsed?.redirected ? settingsHash(parsed) : null;
-}
-
-// Matches a query against texts in every language at once: a French reader
-// who types "password" finds the section too. All words must occur.
-export function matchesQuery(haystack: string[], query: string) {
-  const fold = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  const text = fold(haystack.join(" "));
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  return words.length > 0 && words.every((w) => text.includes(w));
-}
-
-// The search of the landing page: sections and their entries whose texts
-// (in the reader's language via `pick`, and German and English) match –
-// at every level (#294): `level` is the result's, for its mark when above
-// the person's (personal settings only).
-export type SettingsSearchResult<S extends SectionMeta = SectionMeta> = { section: S; entry?: SettingsEntry; anchor?: string; level?: SettingsLevel };
-// `desktop`: the page runs in the desktop app with its settings
-// (modules/ui/desktop-settings.ts) – only then are its entries found.
-export function searchSettings<S extends SectionMeta>(sections: S[], query: string, pick: (text: Text) => string, options: { desktop?: boolean } = {}): SettingsSearchResult<S>[] {
-  const out: SettingsSearchResult<S>[] = [];
-  if (!query.trim()) return out;
-  for (const s of sections) {
-    const levelled = s.area === "settings";
-    const own = [pick(s.title), s.title.de, s.title.en, pick(s.description), s.keywords.de, s.keywords.en, pick(s.keywords)];
-    if (matchesQuery(own, query)) out.push({ section: s, level: levelled ? sectionMinLevel(s) : undefined });
-    for (const e of s.entries || []) {
-      if ((e.desktop || e.desktopOnly) && !options.desktop) continue;
-      const texts = [pick(e.title), e.title.de, e.title.en, ...(e.keywords ? [e.keywords.de, e.keywords.en, pick(e.keywords)] : [])];
-      if (matchesQuery(texts, query)) out.push({ section: s, entry: e, anchor: e.anchor, level: levelled ? entryLevel(s, e) : undefined });
-    }
-  }
-  return out;
 }

@@ -24,7 +24,7 @@ Unter **Einstellungen → Offline & Geräte** speichert das Gerät zusätzlich d
 - Ist die Anmeldung abgelaufen, zeigt Flowplan online die Anmeldeseite – ohne Verbindung öffnet die gespeicherte Kopie trotzdem.
 - Die Kopien enthalten private Inhalte und werden beim Abmelden, beim Ausschalten und bei der Anmeldung einer anderen Person entfernt – sie sind [keine Sicherung](/storage-and-backups#offline-kopien-sind-keine-sicherung).
 
-**Flowplan fragt nach.** {since=0.9.7} Offline ist auf jedem neuen Gerät aus. Die [Einführung](/settings#die-einfuehrung) bietet es auf ihrem Gerät an; in jedem weiteren Browser und auf jedem weiteren Gerät fragt einmal eine kleine Karte **Auf diesem Gerät auch offline arbeiten?** mit **Offline nutzen**, **Später** und **Nicht mehr fragen**. Die Antwort merkt sich das Gerät; **Später** fragt nach einer Woche wieder. Keine Karte gibt es, wo Offline nicht geht (etwa über unverschlüsseltes http), in den Apps für Telefon und Tablet (sie fragen selbst), für Gäste, in der Demo und bei schon eingeschalteter Kopie.
+**Flowplan fragt nach.** {since=0.9.7} Offline ist auf jedem neuen Gerät aus. In jedem Browser und auf jedem Gerät fragt einmal eine kleine Karte – nach der [Einführung](/settings#die-einfuehrung) eines neuen Kontos erst eine Woche später {since=0.17.0} – **Auf diesem Gerät auch offline arbeiten?** mit **Offline nutzen**, **Später** und **Nicht mehr fragen**. Die Antwort merkt sich das Gerät; **Später** fragt nach einer Woche wieder. Keine Karte gibt es, wo Offline nicht geht (etwa über unverschlüsseltes http), in den Apps für Telefon und Tablet (sie fragen selbst), für Gäste, in der Demo und bei schon eingeschalteter Kopie.
 
 #### Die ganze App auf dem Gerät
 

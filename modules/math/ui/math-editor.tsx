@@ -379,7 +379,7 @@ export function MathEditorDialog({
     const dom = pos === undefined ? null : editor.view.nodeDOM(pos);
     return dom instanceof HTMLElement ? dom : null;
   }, [editor, opened, target]);
-  const title = inline ? t("Inline-Formel", "Inline formula") : t("Mathematische Formel", "Math formula");
+  const title = inline ? t("Inline-Formel", "Inline formula") : t("Mathematische Formel", "Maths formula");
   const form = (
     <form
       onSubmit={(event) => {

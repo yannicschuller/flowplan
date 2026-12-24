@@ -1,22 +1,22 @@
-import { useRef } from "react";
-import { useLayoutSync } from "@/modules/ui/ui/effects";
 import type { PageDataState } from "../shell-data/use-page-data";
-import type { ShellEnvironment } from "../use-shell-environment";
-export function useTitleFocus({ core, env }: { core: PageDataState; env: ShellEnvironment }) {
+export function useTitleFocus({ core }: { core: PageDataState }) {
   "use no memo";
-  const { data } = core;
-  const { t } = env;
+  const { currentId: currentIdRef, data, dataRef, screenRef } = core;
   // "Zuletzt angesehen" on the start page follows along without a reload.
   const shownPage = data?.page.id;
-  const focusTitleOf = useRef<string | null>(null);
-  useLayoutSync(() => {
-    if (!shownPage || focusTitleOf.current !== shownPage) return;
-    focusTitleOf.current = null;
-    const title = document.querySelector<HTMLTextAreaElement>("textarea.page-title");
-    title?.focus();
-    // "Ohne Titel" (a page from "/Seite", #444): typing replaces it.
-    if (title && title.value === t("Ohne Titel", "Untitled")) title.select();
-  }, [shownPage, t]);
-  return { shownPage, focusTitleOf };
+  // Whether a page just made is on the screen (modules/editor-kit/typed-ahead.ts):
+  // null once another one was opened instead.
+  const newPageShown = (id: string) => {
+    let opened = false;
+    const until = Date.now() + 3000;
+    return () => {
+      const here = screenRef.current === "page" && currentIdRef.current === id;
+      opened ||= here;
+      // The page before stays for a moment until this one opens.
+      if (!here) return opened || Date.now() > until ? null : false;
+      return dataRef.current?.page.id === id;
+    };
+  };
+  return { shownPage, newPageShown };
 }
 export type TitleFocus = ReturnType<typeof useTitleFocus>;

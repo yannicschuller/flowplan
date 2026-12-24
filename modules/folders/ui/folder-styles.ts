@@ -11,6 +11,16 @@ type View = FolderLook["view"];
 export const FOLDER = cn("@container/folder display-grid grid-cols-[minmax(0,1fr)] gap-3 min-w-0 pb-6");
 export const TOOLBAR = cn("flex flex-wrap items-center gap-x-3 gap-y-2 min-w-0");
 export const TOTAL = cn("m-0 text-sm text-muted-foreground");
+// Files from the computer or another folder over it.
+export const FOLDER_OVER = cn("outline-2 outline-dashed outline-offset-8 outline-primary rounded-md");
+export const ACTIONS = cn("flex flex-wrap items-center gap-1 min-w-0");
+export const SEARCH = cn("min-w-0 flex-[1_1_10rem] px-2.5 py-1 text-md folder-narrow:basis-full pointer-coarse:min-h-11");
+export const FILTERS = cn("ms-auto flex flex-wrap items-center gap-1 min-w-0 folder-narrow:ms-0");
+// A filter reads as text until the mouse or the keyboard is on it.
+export const FILTER = cn("w-auto max-w-40 px-2 py-1 border-transparent bg-transparent text-md text-secondary-text hover:bg-hover pointer-coarse:min-h-11");
+export const LOOK_BUTTON = cn("inline-flex size-6 items-center justify-center p-0 pointer-coarse:size-11");
+export const NOTE = cn("m-0 text-md text-muted-foreground");
+export const SELECTION_BAR = cn("position-sticky top-0 z-3 flex flex-wrap items-center gap-1 px-2 py-1 border border-border rounded-control bg-background text-md shadow-raised");
 
 export const folderList = (view: View) =>
   cn("m-0 p-0 list-none", view === "tiles" && "display-grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3 folder-narrow:grid-cols-2");

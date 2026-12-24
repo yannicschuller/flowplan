@@ -1,7 +1,7 @@
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { SpaceIcon, SubspaceIcon } from "@/modules/workspaces/ui/space-appearance";
 import { openModeOf } from "@/modules/settings-kit/open-place";
-import { Plus, DotsThree, X, Lock, CalendarBlank, CalendarCheck, CalendarDots, FolderSimple, ArrowLeft } from "@phosphor-icons/react";
+import { DotsThree, X, Lock, CalendarBlank, CalendarCheck, CalendarDots, FolderSimple, ArrowLeft } from "@phosphor-icons/react";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { dropSpace, moveSpaceBy } from "@/modules/workspaces/space-moves";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
@@ -21,6 +21,7 @@ import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { takeDropped } from "@/modules/files/dropped-files";
 import { draggedFiles, FOLDER_FILES_TYPE } from "@/modules/folders/folder-client";
 import { SubspaceMenu } from "../lazy-views";
+import { useActivePageInView } from "../active-page-scroll";
 import { runWorkspaceAction } from "../background-tasks";
 import type { AddPage } from "../new-page/use-add-page";
 import type { PageDataState } from "../shell-data/use-page-data";
@@ -272,6 +273,8 @@ export function useSpaceTree({ addPageFlow, core, dialogs, env, frames, journalO
     treeMoveRef.current = null;
     flipList(root, items, (el) => el.getAttribute("data-page-id") ?? undefined, move.at, { duration: 220 });
   }, [treeItems, treeLayout, treeMoveRef, treeRoot]);
+  // The page just opened or created: its row in view.
+  useActivePageInView(treeRoot, screen === "page" ? pageId : null);
   // The pages of a level of the tree, in order. The same array from render
   // to render while the pages and the filter stay (a virtualized level
   // indexes it once).
@@ -439,9 +442,9 @@ export function useSpaceTree({ addPageFlow, core, dialogs, env, frames, journalO
     // the open page and a page being dragged.
     const byId = indexById(activePages);
     const keep = [stop, treeFocus, screen === "page" ? pageId : null, pageDrag ? treeDragSourceRef.current : null].map((id) => levelItemOf(id, pages, byId));
-    // A space's sub-spaces and "Unterbereich hinzufügen" follow its pages
-    // at the same level (`subspaceRows`).
-    const after = parentId === null ? subspaceSiblings(sid, level).count : 0;
+    // A space's sub-spaces follow its pages at the same level
+    // (`subspaceRows`).
+    const after = parentId === null ? subspaceSiblings(sid, level).length : 0;
     return (
       <VirtualTreeLevel
         key={`${parentId ?? ""}|${sid}`}
@@ -452,30 +455,24 @@ export function useSpaceTree({ addPageFlow, core, dialogs, env, frames, journalO
       />
     );
   }
-  // The tree items after a space's pages: its sub-spaces, then at the top
-  // level "Unterbereich hinzufügen".
+  // The tree items after a space's pages: its sub-spaces.
   function subspaceSiblings(parentId: string, level: number) {
-    if (level > SUBSPACE_DEPTH + 1) return { subs: [], add: false, count: 0 };
-    const depth = spaceAncestors(boot.spaces, { id: parentId, parent_id: boot.spaces.find((sp) => sp.id === parentId)?.parent_id }).length;
-    const subs = childSpaces(boot.spaces, parentId).filter((sub) => spaceMatches(sub.id));
-    // Only once, at the end of a space: deeper sub-spaces are added from a
-    // sub-space's overview ("Unterbereich hinzufügen" there).
-    const add = level === 0 && writesIn(parentId) && !filterMatches && depth < SUBSPACE_DEPTH && !boot.spaces.find((sp) => sp.id === parentId)?.encrypted;
-    return { subs, add, count: subs.length + (add ? 1 : 0) };
+    return level > SUBSPACE_DEPTH + 1 ? [] : childSpaces(boot.spaces, parentId).filter((sub) => spaceMatches(sub.id));
   }
   // Sub-spaces (#818): a folder row per sub-space of `parentId` with its
-  // pages and sub-spaces below, then "Unterbereich hinzufügen". Open by
-  // hand (so:<id>), while filtering when something below matches.
+  // pages and sub-spaces below. Open by hand (so:<id>), while filtering
+  // when something below matches. "Unterbereich hinzufügen" is in the
+  // space's and the sub-space's menu (#1704).
   // `limit`: Show N of the space's section, as `tree` got it.
   function subspaceRows(parentId: string, level: number, stop: string | null, limit?: number): React.ReactNode {
     if (level > SUBSPACE_DEPTH + 1) return null;
-    const { subs, add, count: rows } = subspaceSiblings(parentId, level);
+    const subs = subspaceSiblings(parentId, level);
     // After a virtualized level of pages not all siblings are rendered:
     // each row says its place among them (`tree`). A preview renders all
     // its pages (`previewLevel`): the rows count themselves.
     const virtual = level === 0 && previewLevel(parentId, limit, stop) ? false : treeLevel(null, parentId).length >= VIRTUAL_LEVEL_MIN;
     const pages = treeLevel(null, parentId).length;
-    const place = (at: number) => (!virtual ? {} : { "aria-setsize": pages + rows, "aria-posinset": pages + at + 1 });
+    const place = (at: number) => (!virtual ? {} : { "aria-setsize": pages + subs.length, "aria-posinset": pages + at + 1 });
     return (
       <>
         {subs.map((sub, at, shown) => {
@@ -580,22 +577,6 @@ export function useSpaceTree({ addPageFlow, core, dialogs, env, frames, journalO
               </JournalTreeItem>
             );
           })}
-        {add && (
-          <button
-            type="button"
-            role="treeitem"
-            aria-selected={false}
-            {...place(subs.length)}
-            className="page-nav add-subspace"
-            onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}
-            // The tree's keys from its last item too (End lands here).
-            onKeyDown={(e) => treeNavKey(e, { children: false, closed: true, fold: () => {}, activate: () => e.currentTarget.click() })}
-          >
-            <span className="tree-toggle" aria-hidden="true" />
-            <Plus size={15} aria-hidden />
-            <span>{t("Unterbereich hinzufügen", "Add sub-space")}</span>
-          </button>
-        )}
       </>
     );
   }

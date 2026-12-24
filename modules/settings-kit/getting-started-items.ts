@@ -3,8 +3,8 @@
 // person sees and in which order. Client-safe: plain data and one pure
 // function, so the server and the tests agree on the list.
 
-// What the person said they use Flowplan for (step "Womit möchtest du
-// starten?", modules/onboarding/onboarding-goals.ts) and where they come from (step
+// What the person said they use Flowplan for (step "Wofür nutzt
+// du Flowplan vor allem?", modules/onboarding/onboarding-goals.ts) and where they come from (step
 // "Woher kommst du?", modules/import-export/migration-sources.ts).
 import { type OnboardingGoal, type OnboardingSource, CHECKLIST_ITEMS, type ChecklistItem, type ChecklistView } from "@/modules/shared/getting-started-items-types";
 export { ONBOARDING_GOALS, type OnboardingGoal, ONBOARDING_SOURCES, type OnboardingSource, CHECKLIST_ITEMS, type ChecklistItem, type ChecklistView } from "@/modules/shared/getting-started-items-types";

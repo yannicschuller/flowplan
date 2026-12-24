@@ -455,8 +455,8 @@ export function EncryptedSpaceMembers({ spaceId, userId, open, onClose, onChange
           {error && <p className="form-error text-danger [font-size:var(--text-md)] wrap-anywhere" role="alert">{error}</p>}
           <p className="muted">
             {t(
-              "Verschlüsselte Bereiche enthalten nur Dokumente. Datenbanken, Kommentare, Suche, KI, Freigabelinks und Veröffentlichung sind hier nicht verfügbar.",
-              "Encrypted spaces hold documents only. Databases, comments, search, AI, share links and publishing are not available here.",
+              "Verschlüsselte Bereiche enthalten nur Dokumente und Ordner. Datenbanken, Kommentare, Suche, KI, Freigabelinks und Veröffentlichung sind hier nicht verfügbar.",
+              "Encrypted spaces hold documents and folders only. Databases, comments, search, AI, share links and publishing are not available here.",
             )}
           </p>
           <a className="button" href={`/api/e2ee/spaces/${spaceId}/archive`} download>

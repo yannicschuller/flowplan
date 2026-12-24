@@ -429,6 +429,7 @@ Field = TypedDict("Field", {
     "optionColors": dict[str, Literal["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"]],
     "formula": str,
     "relationPage": str,
+    "pickerFilter": dict[str, Any],  # Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.
     "relationField": str,
     "rollupField": str,
     "aggregate": Literal["count", "show_original", "show_unique", "count_values", "count_unique", "count_empty", "count_not_empty", "percent_empty", "percent_not_empty", "sum", "average", "median", "min", "max", "range", "count_checked", "count_unchecked", "percent_checked", "percent_unchecked", "earliest_date", "latest_date", "date_range"],
@@ -609,6 +610,7 @@ FolderListing = TypedDict("FolderListing", {
     "pages": Required[list[dict[str, Any]]],  # Pages directly below the folder (first window only, not with `kind` or `person`)
     "files": Required[list[dict[str, Any]]],
     "total": Required[int],  # Files that match
+    "sent": bool,  # Some files came through a link to collect files (`person=sent`)
     "bytes": Required[int],  # Their size together
     "offset": Required[int],
     "people": Required[list[dict[str, Any]]],  # Who uploaded files here
@@ -2077,6 +2079,29 @@ CommandE2eeAppendResult = TypedDict("CommandE2eeAppendResult", {
     "seq": Required[int],
 }, total=False)
 
+# Rename a file of a folder in an encrypted space. Name, type and size of the file, encrypted anew by the client (modules/auth/e2ee.ts, `encryptFileMeta`); the server cannot read them. Needs edit rights on the folder and the space's current key.
+CommandE2eeFileMeta = TypedDict("CommandE2eeFileMeta", {
+    "action": Required[Literal["e2ee.file.meta"]],
+    "pageId": Required[str],  # The folder
+    "fileId": Required[str],
+    "cipher": Required[str],
+}, total=False)
+
+CommandE2eeFileMetaResult = TypedDict("CommandE2eeFileMetaResult", {
+    "ok": Required[Literal[True]],
+}, total=False)
+
+# Move files between folders of one encrypted space. All or none. Needs edit rights on both folders. Into or out of an encrypted space files go only through a client that decrypts and encrypts them.
+CommandE2eeFileMove = TypedDict("CommandE2eeFileMove", {
+    "action": Required[Literal["e2ee.file.move"]],
+    "fileIds": Required[list[str]],
+    "pageId": Required[str],  # The target folder
+}, total=False)
+
+CommandE2eeFileMoveResult = TypedDict("CommandE2eeFileMoveResult", {
+    "ok": Required[Literal[True]],
+}, total=False)
+
 # Set or remove the owner of a page. Needs editor rights. The owner must be a member (not a guest) of the workspace who can read the page; they get the review reminders.
 CommandPageOwner = TypedDict("CommandPageOwner", {
     "action": Required[Literal["page.owner"]],
@@ -2585,6 +2610,96 @@ CommandFolderCreateTree = TypedDict("CommandFolderCreateTree", {
 
 CommandFolderCreateTreeResult = TypedDict("CommandFolderCreateTreeResult", {
     "folders": Required[list[dict[str, Any]]],
+}, total=False)
+
+# Make a link to collect files in a folder. Since 0.17.0. People without an account send files into the folder through the returned `url`. They see `title` (never the folder's name), `intro` and what they sent themselves. The rights of a share link: edit the folder and be allowed to share it publicly. The link works with your rights and your storage and stops with them. `password`: at least 6 characters. `expiresAt` (epoch milliseconds): 30 days from now when left out, null for no end. At most 20 links per folder. Not in end-to-end encrypted spaces (409).
+CommandCollectCreate = TypedDict("CommandCollectCreate", {
+    "action": Required[Literal["collect.create"]],
+    "pageId": Required[str],  # The folder
+    "title": Required[str],
+    "intro": str,
+    "password": Optional[str],
+    "expiresAt": Optional[int],
+    "options": dict[str, Any],
+}, total=False)
+
+CommandCollectCreateResult = TypedDict("CommandCollectCreateResult", {
+    "id": Required[str],
+    "url": Required[str],  # The public address
+    "title": Required[str],
+    "intro": Required[str],
+    "state": Required[Literal["open", "paused", "ended", "full", "folder", "off", "creator"]],  # `open` takes files; `folder`: the folder is locked, archived or encrypted; `off`: public links are switched off; `creator`: whoever made it may no longer share the folder
+    "password": Required[bool],
+    "expiresAt": Required[Optional[int]],
+    "options": Required[dict[str, Any]],
+    "files": Required[int],  # Arrived so far
+    "bytes": Required[int],
+    "visits": Required[int],  # Visits that sent something
+    "createdAt": Required[int],
+    "createdBy": Required[Optional[dict[str, Any]]],
+}, total=False)
+
+# Change, pause or resume a link to collect files. Since 0.17.0. Each field is optional and replaces what it names; `options` may hold only some of its keys. `enabled: false` pauses the link, `password: null` removes the password.
+CommandCollectUpdate = TypedDict("CommandCollectUpdate", {
+    "action": Required[Literal["collect.update"]],
+    "pageId": Required[str],  # The folder
+    "id": Required[str],  # The link
+    "title": str,
+    "intro": str,
+    "enabled": bool,
+    "password": Optional[str],
+    "expiresAt": Optional[int],
+    "options": dict[str, Any],
+}, total=False)
+
+CommandCollectUpdateResult = TypedDict("CommandCollectUpdateResult", {
+    "id": Required[str],
+    "url": Required[str],  # The public address
+    "title": Required[str],
+    "intro": Required[str],
+    "state": Required[Literal["open", "paused", "ended", "full", "folder", "off", "creator"]],  # `open` takes files; `folder`: the folder is locked, archived or encrypted; `off`: public links are switched off; `creator`: whoever made it may no longer share the folder
+    "password": Required[bool],
+    "expiresAt": Required[Optional[int]],
+    "options": Required[dict[str, Any]],
+    "files": Required[int],  # Arrived so far
+    "bytes": Required[int],
+    "visits": Required[int],  # Visits that sent something
+    "createdAt": Required[int],
+    "createdBy": Required[Optional[dict[str, Any]]],
+}, total=False)
+
+# Give a link to collect files a new address. Since 0.17.0. The old address stops working at once; everything else stays.
+CommandCollectRenew = TypedDict("CommandCollectRenew", {
+    "action": Required[Literal["collect.renew"]],
+    "pageId": Required[str],  # The folder
+    "id": Required[str],  # The link
+}, total=False)
+
+CommandCollectRenewResult = TypedDict("CommandCollectRenewResult", {
+    "id": Required[str],
+    "url": Required[str],  # The public address
+    "title": Required[str],
+    "intro": Required[str],
+    "state": Required[Literal["open", "paused", "ended", "full", "folder", "off", "creator"]],  # `open` takes files; `folder`: the folder is locked, archived or encrypted; `off`: public links are switched off; `creator`: whoever made it may no longer share the folder
+    "password": Required[bool],
+    "expiresAt": Required[Optional[int]],
+    "options": Required[dict[str, Any]],
+    "files": Required[int],  # Arrived so far
+    "bytes": Required[int],
+    "visits": Required[int],  # Visits that sent something
+    "createdAt": Required[int],
+    "createdBy": Required[Optional[dict[str, Any]]],
+}, total=False)
+
+# Delete a link to collect files. Since 0.17.0. What has arrived stays in the folder, with who sent it.
+CommandCollectDelete = TypedDict("CommandCollectDelete", {
+    "action": Required[Literal["collect.delete"]],
+    "pageId": Required[str],  # The folder
+    "id": Required[str],  # The link
+}, total=False)
+
+CommandCollectDeleteResult = TypedDict("CommandCollectDeleteResult", {
+    "ok": Required[Literal[True]],
 }, total=False)
 
 # Copy files into a folder. Copies of files the caller may read – of a folder, a document or any other page of the same workspace – into the folder `targetId` the caller may edit. Each copy is a file of its own with a new address and counts against the storage; annotations on a PDF stay with the original. A taken name gets a number. Not from or into end-to-end encrypted spaces.
@@ -4463,7 +4578,7 @@ CommandChatWebhookRevokeResult = TypedDict("CommandChatWebhookRevokeResult", {
 }, total=False)
 
 # One action of the interface, as sent by POST /api/command.
-Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileSidebarLayout", "CommandProfileSidebarLayoutState", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandFileMove", "CommandFileMoveCheck", "CommandFolderSameNames", "CommandFolderCheckTree", "CommandFolderCreateTree", "CommandFileCopy", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandAppointmentsPage", "CommandAppointmentsCreate", "CommandAppointmentsUpdate", "CommandAppointmentsDelete", "CommandAppointmentsCalendars", "CommandAppointmentsCalendarAnswer", "CommandAppointmentsLink", "CommandAppointmentsLinkDelete", "CommandAppointmentsNoShow", "CommandAppointmentsTeam", "CommandAppointmentsTeamDelete", "CommandAppointmentsTeamMember", "CommandAppointmentsTeamAnswer", "CommandAppointmentsHost", "CommandAppointmentsCancel", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
+Command = Union["CommandInboxApply", "CommandInboxRules", "CommandStudySettings", "CommandStudyQueue", "CommandStudyReview", "CommandStudyReviews", "CommandStudyReminder", "CommandStudyUndo", "CommandTicketNumbers", "CommandTicketNext", "CommandTimeUndoStart", "CommandStudyPrefs", "CommandStudyCards", "CommandStudyCustom", "CommandStudyOcclusionCreate", "CommandStudyCard", "CommandStudyCardUndo", "CommandStudyInfo", "CommandStudyHistory", "CommandStudyParams", "CommandStudyOptimize", "CommandStudyDue", "CommandStudyStats", "CommandWorkspaceCreate", "CommandWorkspaceUpdate", "CommandWorkspaceTheme", "CommandWorkspaceBranding", "CommandWorkspaceBrandingRemove", "CommandWorkspaceLinkRules", "CommandWorkspacePrintPresets", "CommandPdfTemplateList", "CommandPdfTemplateGet", "CommandPdfTemplateSave", "CommandPdfTemplateDelete", "CommandProfilePrint", "CommandProfilePlainLook", "CommandProfilePersonalLook", "CommandProfileFont", "CommandProfileTextSize", "CommandProfileSidebarTools", "CommandProfileTextMenu", "CommandProfilePageIcon", "CommandProfileExternalLinkIcon", "CommandProfileDiscoveryPanels", "CommandProfileDiscoveryFold", "CommandProfileQuoteShortcut", "CommandProfileGoogleEmbedsAuto", "CommandProfileNextcloudEmbedsAuto", "CommandProfileFormattingToolbar", "CommandProfileToolbarLayout", "CommandProfileToolbarLayoutState", "CommandProfileMotion", "CommandProfileCorners", "CommandProfileInstallHint", "CommandProfileFullWidthPages", "CommandProfileCommentMargin", "CommandProfileSubpageList", "CommandProfilePageComments", "CommandProfileStrikeDoneTasks", "CommandProfileWhiteboardCanvas", "CommandProfilePageOpen", "CommandProfileSidebarTabs", "CommandProfileSidebarTabLayout", "CommandProfileSidebarLayout", "CommandProfileSidebarLayoutState", "CommandProfileWorkspaceOrder", "CommandProfilePageMode", "CommandProfileNotificationSound", "CommandProfileTaskDoneSound", "CommandProfileClock", "CommandProfilePostponeOptions", "CommandProfileStartScreen", "CommandProfileUpdateNotes", "CommandProfileSettingsLevel", "CommandProfileModules", "CommandFeaturesCounts", "CommandWorkspaceModules", "CommandWorkspaceDiscoveryPanels", "CommandProfileHtmlScripts", "CommandProfileHtmlScriptsClear", "CommandReleaseNotesList", "CommandSpaceCreate", "CommandSpaceOverview", "CommandSpaceMove", "CommandSpaceUpdate", "CommandSpaceReorder", "CommandSpaceReorderChildren", "CommandPageCreate", "CommandBlockIds", "CommandPageUpdate", "CommandE2eeAppend", "CommandE2eeFileMeta", "CommandE2eeFileMove", "CommandPageOwner", "CommandPageReview", "CommandPageAliases", "CommandPageProperties", "CommandPagesTag", "CommandTagSave", "CommandCollectionCreate", "CommandCollectionUpdate", "CommandPropertySave", "CommandTagScope", "CommandPropertyScope", "CommandGroupRename", "CommandGroupUsage", "CommandGroupDelete", "CommandSpaceAccess", "CommandMetaUsage", "CommandPageMoveCheck", "CommandTemplateCopy", "CommandTemplateDependencies", "CommandTemplateProperties", "CommandRowRepeat", "CommandDatabaseSettings", "CommandPageMove", "CommandPageDelete", "CommandPageArchive", "CommandPageUnarchive", "CommandPageRestore", "CommandPagePurge", "CommandFileDelete", "CommandFilesDeleteUnused", "CommandFileRestore", "CommandFilePurge", "CommandFileRename", "CommandFileMove", "CommandFileMoveCheck", "CommandFolderSameNames", "CommandFolderCheckTree", "CommandFolderCreateTree", "CommandCollectCreate", "CommandCollectUpdate", "CommandCollectRenew", "CommandCollectDelete", "CommandFileCopy", "CommandMediaUse", "CommandMediaToRecord", "CommandMediaToPage", "CommandFilesMerge", "CommandTemplatePurge", "CommandTemplateDraft", "CommandTemplateDraftDiscard", "CommandTemplateContent", "CommandTrashEmpty", "CommandPageDuplicate", "CommandPageFollow", "CommandPageCollapseProperties", "CommandDatabaseCollapseRecordProperties", "CommandDatabaseCollapseRelated", "CommandDatabaseFeedFolds", "CommandViewPersonalFilters", "CommandJournalCompletedMine", "CommandSidebarState", "CommandTaskAdd", "CommandTaskUpdate", "CommandTaskDelete", "CommandTaskRestore", "CommandTaskMove", "CommandTaskMoveUndo", "CommandTasksBatch", "CommandTasksBatchUndo", "CommandTasksAssignable", "CommandTaskMoveTargets", "CommandPageReminderSet", "CommandPageReminderDelete", "CommandPageReminderList", "CommandTaskTarget", "CommandTasksUnassigned", "CommandTasksFolded", "CommandTasksProperties", "CommandTasksSeen", "CommandFavorite", "CommandFavoriteToday", "CommandDatabaseUpdate", "CommandRowCreate", "CommandRowUpdate", "CommandRowDelete", "CommandWhiteboardToRecords", "CommandPageToRecord", "CommandPagesToRecordsPlan", "CommandPagesToRecords", "CommandPageTasksToDatabase", "CommandPageTasksToDatabaseUndo", "CommandRowsImport", "CommandRowsImportMatch", "CommandRowsImportRelations", "CommandCommentCreate", "CommandCommentResolve", "CommandCommentEdit", "CommandCommentDelete", "CommandCommentRemove", "CommandMemberInvite", "CommandInviteLinkCreate", "CommandInviteLinkRevoke", "CommandCalendarFeed", "CommandCalendarFeedRevoke", "CommandDashboardSave", "CommandDashboardFlowlet", "CommandDatabaseFlowlet", "CommandNotebookSheetAdd", "CommandWebhookDelete", "CommandInboundSave", "CommandInboundReview", "CommandInboundRotate", "CommandInboundDelete", "CommandIssueSyncConnect", "CommandIssueSyncDisconnect", "CommandIssueSyncMap", "CommandIssueSyncUnmap", "CommandCalendarSyncMap", "CommandCalendarSyncUnmap", "CommandCalendarSyncDisconnect", "CommandMeetingNote", "CommandNotificationWeekly", "CommandShortcutsSave", "CommandHomeSave", "CommandChatChannelCreate", "CommandChatChannelUpdate", "CommandChatChannelJoin", "CommandChatChannelAdmins", "CommandChatDmOpen", "CommandChatSend", "CommandChatEdit", "CommandChatDelete", "CommandChatReact", "CommandChatRead", "CommandChatNotify", "CommandChatToTask", "CommandChatRetention", "CommandChatPin", "CommandChatSchedule", "CommandChatScheduleCancel", "CommandChatRemind", "CommandChatReceipts", "CommandSchedulingCreate", "CommandSchedulingUpdate", "CommandSchedulingCancel", "CommandSchedulingRespond", "CommandSchedulingVote", "CommandSchedulingDecide", "CommandSchedulingMinutes", "CommandSchedulingActions", "CommandSchedulingGuestLink", "CommandSchedulingGuest", "CommandSchedulingFreebusy", "CommandAppointmentsPage", "CommandAppointmentsCreate", "CommandAppointmentsUpdate", "CommandAppointmentsDelete", "CommandAppointmentsCalendars", "CommandAppointmentsCalendarAnswer", "CommandAppointmentsLink", "CommandAppointmentsLinkDelete", "CommandAppointmentsNoShow", "CommandAppointmentsTeam", "CommandAppointmentsTeamDelete", "CommandAppointmentsTeamMember", "CommandAppointmentsTeamAnswer", "CommandAppointmentsHost", "CommandAppointmentsCancel", "CommandChatStatus", "CommandChatDnd", "CommandChatQuiet", "CommandChatTyping", "CommandChatShowTyping", "CommandChatWebhookCreate", "CommandChatWebhookRegenerate", "CommandChatWebhookRevoke", "CommandOther"]
 
 # ---- Parameters of the operations ----
 
@@ -4786,7 +4901,7 @@ FolderQuery = TypedDict("FolderQuery", {
     "sort": Literal["name", "date", "size", "kind", "person"],  # Order of the files
     "dir": Literal["asc", "desc"],  # Direction
     "kind": Literal["all", "image", "video", "audio", "pdf", "model", "other"],  # Only this kind
-    "person": str,  # Only files uploaded by this person (user ID)
+    "person": str,  # Only files uploaded by this person (user ID); `sent`: those that came through a link to collect files
     "q": str,  # Name contains
     "offset": int,  # Paging offset
     "limit": int,  # Files per call
@@ -5045,6 +5160,10 @@ JournalEventsQuery = TypedDict("JournalEventsQuery", {
 JournalCompletedQuery = TypedDict("JournalCompletedQuery", {
     "zone": str,  # IANA time zone, default UTC
     "mine": Literal["0", "1"],  # 1: only mine, 0: all; default: your choice for the journal, else 1
+}, total=False)
+
+E2eeThumbsQuery = TypedDict("E2eeThumbsQuery", {
+    "ids": str,  # File IDs, separated by commas, at most 60
 }, total=False)
 
 E2eeLogQuery = TypedDict("E2eeLogQuery", {
@@ -5818,6 +5937,10 @@ class FlowplanClient:
         """Files of a folder — A page of the kind `folder`: its files, sorted and paged, and with the first window the pages directly below it that you may read (folders first). Upload with POST /api/upload and `pageId`; move, copy, rename and delete with the commands `file.move`, `file.copy`, `file.rename` and `file.delete`. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/folder)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/folder", query=dict(query) if query else None, headers=headers)
 
+    def collect_links(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Links to collect files in a folder — Since 0.17.0. The links through which people without an account send files into this folder: how each stands (`state`; only `open` takes files), its options and how much has arrived. For those who may share the folder publicly. Made and changed with the commands `collect.create`, `collect.update`, `collect.renew` and `collect.delete`. Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/collect-links)"""
+        return self._json("GET", "/api/pages/" + _p(page_id) + "/collect-links", headers=headers)
+
     def folder_zip(self, page_id: str, query: Optional["FolderZipQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
         """Download a folder as a ZIP — A page of the kind `folder` with its subfolders, or with `ids` a selection of its files and subfolders, as one ZIP: only what you may read, only the current version of each file. Written while it is sent, so the length is not known beforehand. Other pages below the folder are left out. A file that is deleted or moved during the download is left out and named in a text file at the end. At most 20,000 files and 50 GB (413), two downloads at a time per person (429). Answered with `Cache-Control: no-store`. (GET /api/pages/{pageId}/zip)"""
         return self._bytes("GET", "/api/pages/" + _p(page_id) + "/zip", query=dict(query) if query else None, headers=headers)
@@ -5883,7 +6006,7 @@ class FlowplanClient:
         return self._json("GET", "/api/pages/" + _p(page_id) + "/preview", query=dict(query) if query else None, headers=headers)
 
     def page_shares(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Who has access to exactly this page — `requests`: open requests for someone (`share.request`), grouped by address – for those who may add people; `mayRequest` and `mine`: whether you may ask, and your own open requests. (GET /api/pages/{pageId}/shares)"""
+        """Who has access to exactly this page — `requests`: open requests for someone (`share.request`), grouped by address – for those who may add people; `mayRequest` and `mine`: whether you may ask, and your own open requests. `pending`: invited addresses without an account; with `inviteToken` (the invitation link is `/?invite=<token>`) for owners of the workspace while the instance sends no e-mail. (GET /api/pages/{pageId}/shares)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/shares", headers=headers)
 
     def unlinked_mentions(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -6074,6 +6197,14 @@ class FlowplanClient:
         """Encrypted archive of a space — Every document as encrypted snapshot and updates, encrypted titles, my sealed space keys and my wrapped private key. Decryptable with the passphrase or the recovery key only. (GET /api/e2ee/spaces/{spaceId}/archive)"""
         return self._json("GET", "/api/e2ee/spaces/" + _p(space_id) + "/archive", headers=headers)
 
+    def e2ee_folder(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Files of a folder in an encrypted space — The newest 5,000 files with their encrypted name, type and size (`cipher`); the client decrypts, sorts and filters. Upload with POST /api/upload, `purpose=e2ee`, `fileId` and `cipher`. (GET /api/e2ee/pages/{pageId}/folder)"""
+        return self._json("GET", "/api/e2ee/pages/" + _p(page_id) + "/folder", headers=headers)
+
+    def e2ee_thumbs(self, page_id: str, query: Optional["E2eeThumbsQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Encrypted small pictures of a folder's files (GET /api/e2ee/pages/{pageId}/thumbs)"""
+        return self._json("GET", "/api/e2ee/pages/" + _p(page_id) + "/thumbs", query=dict(query) if query else None, headers=headers)
+
     def e2ee_log(self, page_id: str, query: Optional["E2eeLogQuery"] = None, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Encrypted updates of a document — The encrypted snapshot (when `after` is before it) and every encrypted update after `after`. (GET /api/e2ee/pages/{pageId}/log)"""
         return self._json("GET", "/api/e2ee/pages/" + _p(page_id) + "/log", query=dict(query) if query else None, headers=headers)
@@ -6195,11 +6326,11 @@ class FlowplanClient:
         return self._bytes("GET", "/api/export/confluence", query=dict(query) if query else None, headers=headers)
 
     def export_print_view(self, query: Optional["ExportPrintViewQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
-        """A page with sub-pages or a whole space as one print view — Reads only. Either `page` (with `children=1` its sub-pages) or `space`. Answers with an HTML print view (cover, table of contents, one chapter per page) that a browser turns into a PDF; at most 200 pages. (GET /api/export/pdf)"""
+        """A page with sub-pages or a whole space as one print view — Reads only. Either `page` (with `children=1` its sub-pages) or `space`. Answers with an HTML print view (cover, table of contents, one chapter per page) that a browser turns into a PDF; at most 200 pages. A space comes with every sub-space you may read, each as a part of its own. (GET /api/export/pdf)"""
         return self._bytes("GET", "/api/export/pdf", query=dict(query) if query else None, headers=headers)
 
     def export_pdf_file(self, query: Optional["ExportPdfFileQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
-        """A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `template` names a PDF template (`pdfTemplate.list`) to use instead of the standard layout – for a page, a record or records, not with `children` or `space`; it gets the data as `/data.json` (schema 1: page, database, records with every readable property's text and value, relations, files, content). `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file)"""
+        """A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `template` names a PDF template (`pdfTemplate.list`) to use instead of the standard layout – for a page, a record or records, not with `children` or `space`; it gets the data as `/data.json` (schema 1: page, database, records with every readable property's text and value, relations, files, content). `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures; a space comes with its sub-spaces, each as a part of its own. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file)"""
         return self._bytes("GET", "/api/export/pdf-file", query=dict(query) if query else None, headers=headers)
 
     def export_pdf_file_post(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> bytes:
@@ -6215,11 +6346,11 @@ class FlowplanClient:
         return self._bytes("POST", "/api/pdf-templates/preview", json_body=body, headers=headers)
 
     def export_epub(self, query: Optional["ExportEpubQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
-        """A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. (GET /api/export/epub)"""
+        """A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. A space comes with every sub-space you may read, each as a part of its own. (GET /api/export/epub)"""
         return self._bytes("GET", "/api/export/epub", query=dict(query) if query else None, headers=headers)
 
     def markdown_export(self, body: "MarkdownExportOptions", headers: Optional[dict[str, str]] = None) -> bytes:
-        """Export a page, record or space as Markdown — Reads only, so read tokens may use it. `markdown` answers with one file, `zip` with an archive (files, sub-pages, history). Code blocks are fenced with their language id as in VS Code/Shiki (```typescript, ```python, ```terraform …); the Markdown import also understands older ids and aliases (js, ts, py, sh, yml). A block's options follow the language: ```ts {3-5} showLineNumbers startLine=10, view=preview|split|code, collapsed, collapsedLines=15. (POST /api/markdown-export)"""
+        """Export a page, record or space as Markdown — Reads only, so read tokens may use it. `markdown` answers with one file, `zip` with an archive (files, sub-pages, history). With `spaceId` the archive holds the whole space with every sub-space you may read, as nested folders; end-to-end encrypted ones are only named. Code blocks are fenced with their language id as in VS Code/Shiki (```typescript, ```python, ```terraform …); the Markdown import also understands older ids and aliases (js, ts, py, sh, yml). A block's options follow the language: ```ts {3-5} showLineNumbers startLine=10, view=preview|split|code, collapsed, collapsedLines=15. (POST /api/markdown-export)"""
         return self._bytes("POST", "/api/markdown-export", json_body=body, headers=headers)
 
     def export_backup(self, query: "ExportBackupQuery", headers: Optional[dict[str, str]] = None) -> bytes:

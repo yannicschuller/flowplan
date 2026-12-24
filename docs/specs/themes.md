@@ -53,7 +53,8 @@ theme brings its own colours and typefaces instead. A person's typeface
 (#512), text size (#857) and corners (#1374, "Ecken" other than medium) stay
 on top of every theme. A theme's `formattingToolbar` switch is the default
 for people who never chose the toolbar themselves (`users.formatting_toolbar`
-NULL); their own choice wins.
+NULL or `theme`); their own choice wins. Without the switch, accounts from before
+0.17.0 (`theme`) see the toolbar and newer ones (NULL) do not.
 
 | Table / column | Content |
 | --- | --- |
@@ -185,6 +186,11 @@ Flowplan's own layout.
 | `viewTools` | `row`, `icons` | A database view's tools for those who may change the view: the row of filter, sort and group chips under the tabs, or a funnel and the view's tools as icons next to the tabs – the chips' row opens from the funnel and stays while the view filters, sorts or groups. `modules/screens/ui/database-view.tsx`. |
 | `topbar` | `classic`, `quiet` | The top bar without its line and without the workspace's name in the path; "Bearbeitet vor 6 Min." before the actions, "Teilen" as text without a frame and a button that copies the page's link. Every other action stays. `modules/app-shell/ui/topbar-edited.tsx`, `modules/app-shell/ui/workspace-app.tsx`. |
 | `emptyPageStarters` | `false`, `true` | Below an empty document: "Loslegen mit" and pills for a database below the page, the templates, the import and "…" (the "Neue Seite" dialog with every kind). Gone with the first letter. `modules/app-shell/ui/page-starters.tsx`. |
+| `pageStartersPlace` | `text`, `bottom` | Where "Loslegen mit" stands: below the first line, or at the bottom of the empty page, which is then a column as high as the window with the editor taking the rest. `app/ui-theme.css`. |
+| `documentListButton` | `true`, `false` | The top bar's button for the document list. Off, it shows only while the list is open (on phones the way back to it); the shortcut and the quick search open the list. `modules/app-shell/ui/workspace-app.tsx`. |
+| `defaultPageIcon` | `true`, `false` | The symbol of a page's kind for a page without an icon of its own, in the path and above the title. Off, "Symbol hinzufügen" stands with "Cover hinzufügen". The sidebar, menus and a whiteboard's title card keep it. `modules/documents/ui/page-chrome.tsx`, `modules/documents/ui/page-breadcrumb.tsx`. |
+| `subpageButton` | `true`, `false` | "Unterseite hinzufügen" below a page; the "+" of the sidebar's rows stays. `modules/app-shell/ui/workspace-app.tsx`. |
+| `quietTree` | `false`, `true` | The spaces' titles as the other sections': the name, then the arrow, no folder (a symbol someone chose stays). With a mouse a row's arrow shows in place of its icon while the row is pointed at or focused; touch screens keep it beside the icon. `app/ui-theme.css`, `modules/app-shell/ui/workspace-app.tsx`. |
 
 Nothing is removed by a switch: what it moves stays reachable (the inbox in
 the bell, the workspace menu in the foot, the tools in "Mehr" and the quick
@@ -198,7 +204,7 @@ icons (#452; the navigation has two to four rows there).
 | id | Name (de / en) | Inspired by | Switches |
 | --- | --- | --- | --- |
 | `flowplan` | Flowplan | – (app/globals.css) | – |
-| `clear` | Klar / Clear | Notion | all eight |
+| `clear` | Klar / Clear | Notion | all twelve |
 | `lagoon` | Lagune / Lagoon | AppFlowy | `formattingToolbar`, `propertyRow`, `viewTools`, `topbar` |
 | `atelier` | Atelier | AFFiNE | `quietActiveRow`, `formattingToolbar`, `propertyRow`, `viewTools`, `topbar` |
 
@@ -210,8 +216,8 @@ Only values and ideas were taken – no assets, icons or code:
   [knote](https://github.com/anhdd-kuro/knote) (`DESIGN.md`: neutral palette,
   one blue `#0069c4` / `#62aef0`, UI base 16 px, sidebar 14 px, section
   titles 18 px, page title 40 px / 700 / −0.025em, radius 10, controls 7,
-  sidebar rows 30 px, active row grey and bold); the system typeface for the
-  interface and Inter as the display face, so the greeting is a bold sans.
+  sidebar rows 30 px, active row grey and bold); the system typeface
+  everywhere, also as the display face (#1699), so the greeting is a bold sans.
 - **Lagune**: AppFlowy (AGPL-3.0),
   `frontend/appflowy_flutter/packages/flowy_infra/lib/colorscheme/default_colorscheme.dart`
   (light `#ffffff` / `#f7f8fc` / border `#ededee` / text `#333333` /

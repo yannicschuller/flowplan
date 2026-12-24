@@ -36,6 +36,10 @@ A click on the handle selects the block and opens the **block menu** (from the b
 - **Compact**, **No border** {since=0.16.0} and **Full width** for linked databases (see below)
 - **Select several** – the selection mode on touch devices
 
+### New database in the page {since=0.17.0}
+
+`/database` creates a database without leaving the page: as a **table**, **board** or **calendar**. It is there at once, the cursor in its title; <kbd>Enter</kbd> goes on below. The database is a sub-page of this page, shown by a [linked database](/views#linked-databases). Undo removes only the block. **Link database** has **Create new** for the same. It needs a connection and the right to create pages; templates cannot hold one.
+
 ### Linked databases: compact and full width {since=0.13.0}
 
 The block menu of a [linked database](/views#linked-databases) has these switches:

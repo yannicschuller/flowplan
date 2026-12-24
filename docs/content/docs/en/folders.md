@@ -1,5 +1,5 @@
 ---
-keywords: folder, subfolder, upload whole folders, zip, download as zip, files, file storage, file manager, upload, move, copy, tiles, list, share files
+keywords: folder, subfolder, upload whole folders, zip, download as zip, files, file storage, file manager, upload, move, copy, tiles, list, share files, collect files, file request, upload link, upload without account
 ---
 
 # Folders
@@ -36,6 +36,7 @@ The progress is at the bottom edge, and you can go on working. **Cancel** stops 
 - **List or tiles**: the switch at the top right changes the layout. Your device remembers it, as well as the order by name, date, size, kind or person.
 - **Filter**: by part of the name, by kind and – if several people uploaded files – by person.
 - **Open**: a click shows images, PDFs, spreadsheets, Office files and 3D models in the usual [preview](/file-previews).
+- **Edit**: with an office server you can [edit office files right here](/office-editing) and create new ones.
 
 [Search](/search-and-notifications) finds the files by name, and [Media](/media-library) names the folder of each file.
 
@@ -66,11 +67,44 @@ Drag files onto another folder, in the view or in the sidebar, or use **Move …
 
 Only files from folders can be moved. Copy a file from a document into a folder instead; the copy is a file of its own with its own address and takes up its own storage.
 
+## Open in Finder or Explorer {since=0.17.0}
+
+If it is switched on for your instance, you can also open your folders as a [network drive](/network-drive) on your computer, with an app password from the settings.
+
 ## Permissions and sharing {since=0.17.0}
 
 Whoever may read the folder sees and downloads its files. Whoever may edit it uploads, renames, moves and deletes, invited guests included. A locked folder is read-only. More under [Sharing](/sharing).
 
 Through a share link or [published](/publishing), a folder shows its files read-only, even with a link that allows editing. It doesn't say who uploaded a file. Subfolders are included if you share sub-pages too. Visitors can also download the files shown as a ZIP.
+
+## Collect files {since=0.17.0}
+
+With a link to collect files, people without an account send files into a folder. Open **Collect files …** in the folder, or take the same entry under **Share → Links**, enter a title and send the link.
+
+Visitors only see your title, your text and what they are sending themselves. The folder's name, its content and what others have sent appear nowhere, and no file can be opened again there.
+
+| Setting | Unless you change it |
+| --- | --- |
+| **Name**, **E-mail address** | The name is required, the address isn't asked for. |
+| **Ends on** | In 30 days |
+| **Password** | None |
+| **Kinds of files** | All. Otherwise the server checks by the content whether it really is a picture or a PDF. |
+| **Limits** | 50 files and 1 GB per visit, 500 files and 5 GB altogether, files as large as for you |
+| **A subfolder per person** | Off. Otherwise it is named after the name given, with a number when a name repeats. |
+
+- **You hear of it** with one message per visit, when somebody chooses **Done** or nothing more has come for ten minutes. If you like, everyone who follows the folder gets it too.
+- **Who sent a file** is in the column of people, the address in the file's menu. Only people who may edit the folder see either.
+- **Same names** replace nothing: the second `Invoice.pdf` becomes `Invoice (2).pdf` in the folder. Photos lose the place they were taken.
+- **Pause**, **New address …** and **Delete …** are in the link's menu. What has arrived stays.
+
+Whoever may edit the folder and share it publicly can make a link. It works with your rights, and the files count towards your storage and the workspace's. It closes by itself when you may no longer share the folder, when the folder is locked or archived, or when public links are switched off. When the folder goes to the trash, its links are gone. Visitors read the same sentence in every case.
+
+### Privacy when collecting
+
+- Name and e-mail address are kept with the files, and in the [content archive](/export) of people who may edit the folder. The address is deleted 90 days after the visit's last file, the name with the files.
+- The page sets no cookies; only after a password it remembers that it is unlocked. The key of the visit stays in the browser's tab. It loads nothing from other servers and doesn't appear in search engines.
+- Requests are limited per IP address. They are counted with a checksum in memory; the address isn't stored.
+- For the whole instance the daily limit `FLOWPLAN_ANONYMOUS_UPLOAD_MB` applies ([Configuration](/configuration)).
 
 ## Deleting and export {since=0.17.0}
 
@@ -80,11 +114,11 @@ The [Markdown export](/export) as a ZIP includes the files until it is about 60 
 
 ## API and AI assistants {since=0.17.0}
 
-`GET /api/pages/{pageId}/folder?sort=name&offset=0&limit=100` lists the files of a folder and the pages below it. Upload with `POST /api/upload` and `pageId`. The commands `file.move` and `file.copy` bring files into a folder, `file.moveCheck` names the consequences first. `folder.createTree` creates many subfolders at once, `folder.checkTree` compares first. `GET /api/pages/{pageId}/zip` returns the folder as a ZIP, with `?ids=` only a selection and with `?info=1` only number and size. More under [API](/api-and-webhooks); AI assistants have [MCP tools](/mcp-tools#upload-files).
+`GET /api/pages/{pageId}/folder?sort=name&offset=0&limit=100` lists the files of a folder and the pages below it. Upload with `POST /api/upload` and `pageId`. The commands `file.move` and `file.copy` bring files into a folder, `file.moveCheck` names the consequences first. `folder.createTree` creates many subfolders at once, `folder.checkTree` compares first. `GET /api/pages/{pageId}/zip` returns the folder as a ZIP, with `?ids=` only a selection and with `?info=1` only number and size. `GET /api/pages/{pageId}/collect-links` lists the links to collect files; `collect.create`, `collect.update`, `collect.renew` and `collect.delete` change them. More under [API](/api-and-webhooks); AI assistants have [MCP tools](/mcp-tools#upload-files).
 
 ## Limits {since=0.17.0}
 
-- There are no folders in [encrypted spaces](/encrypted-spaces) yet.
+- In [encrypted spaces](/encrypted-spaces#folders) there is no collecting, no network drive and no office editing, and a file may have at most 50 MB.
 - A folder can't be saved as a template. **Duplicate** takes its content along.
 - Offline, a folder doesn't show its files.
 

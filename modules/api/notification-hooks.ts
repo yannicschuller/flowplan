@@ -32,7 +32,14 @@ registerNotificationHooks({
     dueRound: async (now) => {
       const { schedulingDueRound } = await import("@/modules/scheduling/reminders");
       const { appointmentsRound } = await import("@/modules/appointments/rounds");
-      return (await schedulingDueRound(now)) + (await appointmentsRound(now));
+      const fired = (await schedulingDueRound(now)) + (await appointmentsRound(now));
+      // Files sent through links (#1661): one message per visit, what is forgotten.
+      await (await import("@/modules/collect/collect-visits")).collectRound(now);
+      // Office editors nobody has open any more (#1664).
+      await (await import("@/modules/office/office-sessions")).officeRound(now);
+      // Locks and leftovers of network drives (#1663).
+      await (await import("@/modules/webdav/webdav-passwords")).webdavRound(now);
+      return fired;
     },
   },
   mobile: {

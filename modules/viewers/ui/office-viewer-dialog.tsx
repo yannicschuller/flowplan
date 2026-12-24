@@ -16,6 +16,7 @@ import { useLayoutSync } from "@/modules/ui/ui/effects";
 import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CaretLeft, CaretRight, DownloadSimple, FileDoc, FilePpt, ImageBroken, Info, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
+import { OfficeEditLink } from "@/modules/files/ui/office-edit-link";
 import { useViewerDialog } from "@/modules/ui/ui/use-viewer-dialog";
 import { localeTag } from "@/modules/i18n/i18n";
 import { isPresentationKind, listNumbers, officeImageUrl, officeKindOf, officePreviewUrl, type OfficeBlock, type OfficePreview } from "@/modules/files/office-files";
@@ -199,6 +200,7 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
   return (
     <ViewerDialog label={name} dialogRef={dialog}>
       <ViewerBar icon={presentation ? <FilePpt size={20} aria-hidden /> : <FileDoc size={20} aria-hidden />} name={name} format={format}>
+        <OfficeEditLink src={src} name={name} className="viewer3d-tool is-labelled office-edit-tool" view />
         <a className="icon-button" href={src} download={name} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
           <DownloadSimple size={18} />
         </a>

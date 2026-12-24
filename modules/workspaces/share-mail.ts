@@ -9,10 +9,10 @@
 export type ShareMailInput = { userId: string; inviter: string; pageId: string; page: string; workspace: string };
 export type ShareMailQueuer = (input: ShareMailInput) => Promise<boolean>;
 
-const holder: typeof globalThis & { flowplanShareMail?: { queue: ShareMailQueuer } } = globalThis;
+const holder: typeof globalThis & { flowplanShareMail?: { queue: ShareMailQueuer; configured: () => boolean } } = globalThis;
 
-export function registerShareMail(queue: ShareMailQueuer): void {
-  holder.flowplanShareMail = { queue };
+export function registerShareMail(queue: ShareMailQueuer, configured: () => boolean): void {
+  holder.flowplanShareMail = { queue, configured };
 }
 
 export const SHARE_MAIL_NOT_REGISTERED = "SHARE_MAIL_NOT_REGISTERED";
@@ -28,4 +28,12 @@ export function queueShareMail(input: ShareMailInput): Promise<boolean> {
   const registered = holder.flowplanShareMail;
   if (!registered) throw new ShareMailNotRegisteredError();
   return registered.queue(input);
+}
+
+// Whether the instance sends e-mail at all; without, the share dialog offers
+// the invitation's own link (pageShares).
+export function shareMailSent(): boolean {
+  const registered = holder.flowplanShareMail;
+  if (!registered) throw new ShareMailNotRegisteredError();
+  return registered.configured();
 }

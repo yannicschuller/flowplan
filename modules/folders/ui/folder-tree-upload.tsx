@@ -13,6 +13,7 @@ import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { useEventListener, useTimeout } from "@/modules/ui/ui/browser-effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { cn } from "@/modules/ui/cn";
+import { HEAD, NAME_LIST, PANEL, STATUS } from "./transfer-styles";
 import { fileReplaced } from "@/modules/ui/ui/file-content";
 import { firstChoice, SameNameQuestion } from "@/modules/file-versions/ui/file-versions-dialog";
 import { UploadBar } from "@/modules/ui/ui/upload-bar";
@@ -74,11 +75,7 @@ type Phase =
   | { step: "summary"; plan: TreePlan }
   | { step: "sending"; progress: TreeProgress };
 
-const PANEL = "file-page-uploads folder-tree-upload display-grid grid-cols-[minmax(0,1fr)] gap-2";
-const HEAD = "file-page-uploads-head flex min-h-7 items-center gap-2";
-const STATUS = "upload-placeholder-status row-auto m-0 wrap-anywhere";
 const REFUSED = "m-0 text-sm leading-[1.4] text-upload-error wrap-anywhere";
-const NAME_LIST = "mt-2 mb-0 display-grid max-h-40 grid-cols-[minmax(0,1fr)] gap-1 overflow-auto ps-4 text-sm text-secondary-text list-none";
 
 export default function FolderTreeUpload({ source, place, onFolders, onDone }: { source: TreeSource; place: TreePlace; onFolders: () => void; onDone: () => void }) {
   const t = useT();

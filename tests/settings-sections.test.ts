@@ -3,17 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import {
-  LEGACY_SECTIONS,
-  SETTINGS_GROUPS,
-  SETTINGS_SECTIONS,
-  findSection,
-  matchesQuery,
-  parseSettingsHash,
-  redirectedSettingsHash,
-  searchSettings,
-  settingsHash,
-} from "../modules/settings-kit/settings-sections";
+import { LEGACY_SECTIONS, SETTINGS_GROUPS, SETTINGS_SECTIONS, findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "../modules/settings-kit/settings-sections";
+import { matchesQuery, searchSettings } from "../modules/settings/settings-search";
 import { DESKTOP_SETTINGS_SECTIONS, desktopSettingsOpener, openDesktopSettings, type DesktopSettingsSection } from "../modules/ui/desktop-settings";
 
 test("section ids are unique per area and belong to a group of that area", () => {

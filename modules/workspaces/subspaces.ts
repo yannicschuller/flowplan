@@ -55,6 +55,32 @@ const spaceProperty = async (propertyId: string, space: Pick<Space, "id" | "work
 // A space's parent set, its version counted up.
 const setParent = (parentId: string | null) => ({ parent_id: parentId, version: q`${spacesTable.version} + 1` });
 
+// The sub-spaces an export of `space` takes along (#1708): every one below
+// it the person may read (spaceRole()), depth first in the sidebar's order.
+// `parentId` is the nearest space above that is in the export too: a
+// sub-space someone may read inside one they may not see hangs there, and
+// nothing names the hidden one. An encrypted sub-space comes with
+// `encrypted`: its content never leaves the server in plaintext, the export
+// only says that it is missing.
+export type ExportedSubspace = { space: Space; parentId: string; encrypted: boolean };
+export async function exportedSubspaces(user: Identity, space: Pick<Space, "id" | "workspace_id">): Promise<ExportedSubspace[]> {
+  const stored = await all<Space>("SELECT * FROM spaces WHERE workspace_id=? AND parent_id IS NOT NULL ORDER BY position,seq", space.workspace_id);
+  const out: ExportedSubspace[] = [];
+  const seen = new Set([space.id]);
+  const walk = async (storedParent: string, parentId: string) => {
+    for (const child of stored) {
+      if (child.parent_id !== storedParent || seen.has(child.id)) continue;
+      seen.add(child.id);
+      const readable = !!(await spaceRole(user, child));
+      const encrypted = !!(child as { encrypted?: number }).encrypted;
+      if (readable) out.push({ space: child, parentId, encrypted });
+      await walk(child.id, readable && !encrypted ? child.id : parentId);
+    }
+  };
+  await walk(space.id, space.id);
+  return out;
+}
+
 
 // How many levels of sub-spaces lie below `spaceId` (0: none).
 async function storedHeight(spaceId: string): Promise<number> {

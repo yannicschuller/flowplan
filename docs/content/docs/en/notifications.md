@@ -93,7 +93,7 @@ Under **Settings → Notifications**:
 ::: steps
 
 1. **Enable push** – the browser asks for permission. This applies per device.
-2. In **Notification kinds** (wide screens: **Customize by type** {since=0.15.1}), set the switches **Inbox**, **Push** and **E-mail** per kind – every change is saved at once. On a phone every kind is a card of its own with three labelled switches.
+2. In **Notification kinds** (wide screens: **Customise by type** {since=0.15.1}), set the switches **Inbox**, **Push** and **E-mail** per kind – every change is saved at once. On a phone every kind is a card of its own with three labelled switches.
 3. Use **Send test notification** to check that everything arrives (see [below](#test-notification)).
 
 :::

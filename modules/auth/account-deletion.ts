@@ -63,6 +63,10 @@ const PERSONAL = [
   // AI properties waiting to be computed on this person's behalf.
   "ai_cell_jobs",
   "api_tokens",
+  // App passwords for WebDAV and what they left for a moment (#1663).
+  "webdav_passwords",
+  "webdav_scratch",
+  "webdav_aside",
   "auth_tokens",
   // A pending deletion for an unconfirmed address (#436).
   "unconfirmed_deletions",
@@ -476,6 +480,11 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   // no reason to keep the account as a shell.
   await orm.update(shareLinksTable).set({ created_by: null }).where(eq(shareLinksTable.created_by, userId));
   await orm.update(recordSharesTable).set({ created_by: null }).where(eq(recordSharesTable.created_by, userId));
+  // Links to collect files (#1661) worked with this person's right and
+  // storage: they go. Who sent the files that arrived stays with the files.
+  await run("DELETE FROM collect_links WHERE created_by=?", userId);
+  // An office editor still open somewhere (#1664) reaches nothing any more.
+  await run("DELETE FROM office_tokens WHERE user_id=?", userId);
   await orm.update(inviteLinksTable).set({ created_by: null }).where(eq(inviteLinksTable.created_by, userId));
   // Pinned chat messages stay pinned, without who pinned them (#951).
   await orm.update(chatMessagesTable).set({ pinned_by: null }).where(eq(chatMessagesTable.pinned_by, userId));

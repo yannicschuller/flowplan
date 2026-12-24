@@ -6,25 +6,34 @@
 // copying, downloading, deleting, one file or several. Files open in the
 // viewers they open in everywhere. Read-only without the edit right, on a
 // locked page and while folders are switched off.
-import { useCallback, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { Suspense, useCallback, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import {
   ArrowSquareIn,
   ArrowSquareOut,
+  CaretDown,
   ClockCounterClockwise,
   CopySimple,
   DotsThree,
   DownloadSimple,
+  EnvelopeSimple,
+  Eye,
+  FileDoc,
+  FilePlus,
+  FilePpt,
+  FileXls,
   FileZip,
   FolderSimple,
   FolderSimplePlus,
   LinkSimple,
   ListBullets,
+  NotePencil,
   PencilSimple,
   SidebarSimple,
   SortAscending,
   SortDescending,
   SquaresFour,
   Trash,
+  TrayArrowDown,
   TreeStructure,
   UploadSimple,
   X,
@@ -35,10 +44,12 @@ import { Button, EmptyState, IconButton } from "@/modules/ui/ui/ui-kit";
 import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { elementOf, nodeOf } from "@/modules/ui/dom-target";
+import { slot } from "@/modules/ui/host-slots";
 import { errorMessage } from "@/modules/platform/error-message";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { ContextMenu } from "@/modules/ui/ui/context-menu";
 import type { ContextMenuItem } from "@/modules/ui/ui/context-menu-item";
+import { promptText } from "@/modules/ui/ui/confirm-dialog";
 import { FileThumb, fileViewerProps } from "@/modules/files/ui/file-thumb";
 import { fileImageProps } from "@/modules/databases/ui/file-image-viewer";
 import { FILE_REPLACED_EVENT, fileContentChanged } from "@/modules/ui/ui/file-content";
@@ -48,7 +59,7 @@ import { FileNameField } from "@/modules/files/ui/file-name-field";
 import { FOLDER_PICKER } from "./folder-tree-uploads";
 import { downloadZip } from "./folder-zip";
 import { FolderDrop, FolderTargetDialog } from "./folder-target-dialog";
-import { FOLDER, folderAction, folderEntry, folderLink, folderList, folderMeta, folderName, folderPerson, folderPicture, folderSelect, folderSize, META_TEXT, TOOLBAR, TOTAL } from "./folder-styles";
+import { ACTIONS, FILTER, FILTERS, FOLDER, FOLDER_OVER, folderAction, folderEntry, folderLink, folderList, folderMeta, folderName, folderPerson, folderPicture, folderSelect, folderSize, LOOK_BUTTON, META_TEXT, NOTE, SEARCH, SELECTION_BAR, TOOLBAR, TOTAL } from "./folder-styles";
 import { useItemMenu } from "@/modules/ui/ui/item-menu";
 import type { MediaTargetProps } from "@/modules/files/ui/media-library";
 import { openPdfPanel } from "@/modules/ui/ui/pdf-loader";
@@ -58,6 +69,9 @@ import { showToast, showUndo } from "@/modules/ui/ui/toast";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { hasFolders, resolveDropped, takeDropped } from "@/modules/files/dropped-files";
 import { FILE_IMAGES_ATTRIBUTE, isViewableImage } from "@/modules/files/file-image-group";
+import { COLLECT_EVENT } from "@/modules/folders/collect-client";
+import { moduleShownIn } from "@/modules/instance/feature-modules";
+import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
 import {
   canPickFolders,
@@ -73,6 +87,8 @@ import {
   type FolderLook,
 } from "@/modules/folders/folder-client";
 import type { FolderFile, FolderListing, FolderPage } from "@/modules/folders/folders";
+import { newOfficeFile, openOfficePage, useOfficeOffer } from "@/modules/files/office-client";
+import { newOfficeExtension, newOfficeKinds, officeModeFor, type OfficeKind } from "@/modules/files/office-edit";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { cn } from "@/modules/ui/cn";
@@ -99,10 +115,9 @@ const SORTS: [FolderLook["sort"], string, string][] = [
   ["kind", "Art", "Kind"],
   ["person", "Person", "Person"],
 ];
+// An empty office file of each kind (#1664).
+const NEW_ICONS: Record<OfficeKind, ReactNode> = { document: <FileDoc />, sheet: <FileXls />, slides: <FilePpt /> };
 type Target = { mode: "move" | "copy"; files: FolderFile[] };
-// A filter reads as text until the mouse or the keyboard is on it.
-const FILTER = "w-auto max-w-40 px-2 py-1 border-transparent bg-transparent text-md text-secondary-text hover:bg-hover pointer-coarse:min-h-11";
-const LOOK_BUTTON = "inline-flex size-6 items-center justify-center p-0 pointer-coarse:size-11";
 
 export type FolderViewProps = {
   page: Pick<Page, "id" | "space_id" | "workspace_id" | "title">;
@@ -118,6 +133,17 @@ export type FolderViewProps = {
   // (modules/app-shell/ui/media-target-dialog.tsx); without it that is not offered.
   renderTarget?: (props: MediaTargetProps) => ReactNode;
 };
+
+// The links that collect files are built on the folders (modules/collect):
+// their dialog comes from the shell (modules/app-shell/ui/host-registration.ts).
+function CollectDialog(props: { folderId: string; onClose: () => void }) {
+  const [Dialog] = useState(() => slot("CollectDialog"));
+  return (
+    <Suspense fallback={null}>
+      <Dialog {...props} />
+    </Suspense>
+  );
+}
 
 export default function FolderView({ page, editable, revision, spaces, pages, onOpenPage, onAddFolder, renderTarget }: FolderViewProps) {
   const t = useT();
@@ -150,6 +176,8 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     [busy, setBusy] = useState(false),
     [target, setTarget] = useState<Target | null>(null),
     [insert, setInsert] = useState<FolderFile | null>(null),
+    [collecting, setCollecting] = useState(false),
+    [newMenu, setNewMenu] = useState<{ x: number; y: number } | null>(null),
     [drop, setDrop] = useState<{ files: DraggedFiles; targetId: string } | null>(null),
     [over, setOver] = useState<string | null>(null);
   // With a finger a long press opens the menu instead of starting a drag.
@@ -227,6 +255,11 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     setListing((l) => l && { ...l, files: l.files.map((f) => (f.id === file.id ? { ...f, name: file.name } : f)) });
   });
   useWindowListener(FILE_REPLACED_EVENT, () => setReload((n) => n + 1));
+  // Asked for in the share dialog (#1661).
+  useWindowListener(COLLECT_EVENT, (e: CustomEventInit<string>) => {
+    if (e.detail === folderId) setCollecting(true);
+  });
+  const publishing = moduleShownIn(useHiddenModules(), "publishing");
   // Files that are gone are no longer selected.
   const [selectedOf, setSelectedOf] = useState(files);
   if (selectedOf !== files) {
@@ -238,6 +271,25 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   }
 
   const canEdit = editable && listing?.canEdit !== false;
+  // Editing office files (#1664): what the office server opens from here.
+  const office = useOfficeOffer(),
+    offer = listing?.office ? office : null;
+  const officeMode = (file: FolderFile) => officeModeFor(offer, file.name, canEdit);
+  const newKinds = canEdit ? newOfficeKinds(offer) : [];
+  const kindNames: Record<OfficeKind, string> = { document: t("Textdokument", "Text document"), sheet: t("Tabelle", "Spreadsheet"), slides: t("Präsentation", "Presentation") };
+  async function createOffice(kind: OfficeKind) {
+    const first = { document: t("Neues Textdokument", "New text document"), sheet: t("Neue Tabelle", "New spreadsheet"), slides: t("Neue Präsentation", "New presentation") }[kind];
+    const name = await promptText(t("Wie soll die Datei heißen?", "What should the file be called?"), { value: first, confirm: t("Erstellen", "Create"), maxLength: 150, suffix: `.${newOfficeExtension(offer!.newFormat, kind)}` });
+    if (!name) return;
+    try {
+      const made = await newOfficeFile(folderId, kind, name);
+      setReload((n) => n + 1);
+      // Opened at once where the browser still lets this click open a tab.
+      if (!openOfficePage(made.id)) showToast({ text: t(`„${made.name}“ erstellt.`, `“${made.name}” created.`), tone: "info", action: { label: t("Bearbeiten", "Edit"), run: () => void openOfficePage(made.id) } });
+    } catch (e) {
+      reportError(e);
+    }
+  }
   const upload = (chosen: File[]) => chosen.length && uploadToFolder({ folderId, spaceId: page.space_id, files: chosen });
   const chosen = files.filter((f) => selected.has(f.id));
   const toggle = (id: string, range: boolean) => {
@@ -300,6 +352,9 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       ? []
       : [
           { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => element.querySelector<HTMLElement>(".folder-file-link")?.click() },
+          ...(officeMode(file)
+            ? [{ icon: officeMode(file) === "edit" ? <NotePencil /> : <Eye />, label: officeMode(file) === "edit" ? t("Bearbeiten", "Edit") : t("Im Office-Editor ansehen", "View in the office editor"), run: () => void openOfficePage(file.id) }]
+            : []),
           ...(file.kind === "pdf" ? [{ icon: <SidebarSimple />, label: t("Im Seitenfenster öffnen", "Open in side panel"), run: () => openPdfPanel(file.url, file.name) }] : []),
         ];
     items.push({ icon: <DownloadSimple />, label: many ? t(`${many.length} Dateien als ZIP herunterladen`, `Download ${many.length} files as ZIP`) : t("Herunterladen", "Download"), disabled: them.length > FILES_BULK_MAX, run: () => download(them) });
@@ -312,6 +367,10 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
               { icon: <PencilSimple />, label: t("Umbenennen", "Rename"), run: () => setRenaming(file.id) },
               { icon: <UploadSimple />, label: t("Neue Version hochladen …", "Upload new version …"), run: () => uploadFileVersion(file) },
               { icon: <ClockCounterClockwise />, label: t("Versionen …", "Versions …"), run: () => openFileVersions(file) },
+              // Sent through a link (#1661), with an address.
+              ...(file.sentBy?.email
+                ? [{ icon: <EnvelopeSimple />, label: t(`E-Mail an ${file.sentBy.email}`, `E-mail ${file.sentBy.email}`), run: () => void (location.href = `mailto:${encodeURIComponent(file.sentBy!.email)}`) }]
+                : []),
             ]
           : []),
       );
@@ -489,7 +548,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           target="_blank"
           rel="noopener noreferrer"
           draggable={false}
-          title={file.name}
+          title={file.sentBy?.name ? `${file.name} · ${file.sentBy.name}` : file.name}
           onClick={(e) => {
             // While files are being selected with the keyboard's help.
             if (!e.shiftKey && !e.metaKey && !e.ctrlKey) return;
@@ -508,7 +567,13 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       <span className={folderMeta(view)}>
         <span className={folderSize(view)}>{sizeText(file.size)}</span>
         <span className={cn(META_TEXT, "folder-date")}>{day(file.createdAt)}</span>
-        <span className={folderPerson(view)}>{file.createdBy?.name}</span>
+        {file.sentBy ? (
+          <span className={folderPerson(view)} title={[t("Über einen Link geschickt", "Sent through a link"), file.sentBy.email].filter(Boolean).join(" · ")}>
+            {file.sentBy.name || t("Über einen Link", "Through a link")}
+          </span>
+        ) : (
+          <span className={folderPerson(view)}>{file.createdBy?.name}</span>
+        )}
       </span>
       <IconButton
         size="sm"
@@ -526,7 +591,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   );
 
   return (
-    <section className={cn(FOLDER, over === folderId && "outline-2 outline-dashed outline-offset-8 outline-primary rounded-md")} aria-label={t("Inhalt des Ordners", "Folder content")} {...dropHandlers(folderId)}>
+    <section className={cn(FOLDER, over === folderId && FOLDER_OVER)} aria-label={t("Inhalt des Ordners", "Folder content")} {...dropHandlers(folderId)}>
       <input
         ref={input}
         type="file"
@@ -555,7 +620,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       )}
       <div className={TOOLBAR}>
         {(canEdit || (listing && !empty)) && (
-          <div className="flex flex-wrap items-center gap-1 min-w-0">
+          <div className={ACTIONS}>
             {canEdit && (
               <Button variant="primary" size="sm" icon={<UploadSimple aria-hidden />} onClick={pick}>
                 {t("Hochladen", "Upload")}
@@ -566,18 +631,40 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
                 {t("Ordner hochladen …", "Upload folder …")}
               </Button>
             )}
+            {newKinds.length > 0 && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={<FilePlus aria-hidden />}
+                aria-haspopup="menu"
+                aria-expanded={!!newMenu}
+                onClick={(e) => {
+                  const box = e.currentTarget.getBoundingClientRect();
+                  setNewMenu({ x: box.left, y: box.bottom + 4 });
+                }}
+              >
+                {t("Neue Office-Datei", "New office file")}
+                <CaretDown size={12} aria-hidden="true" />
+              </Button>
+            )}
             {canEdit && onAddFolder && (
               <Button variant="ghost" size="sm" icon={<FolderSimplePlus aria-hidden />} onClick={onAddFolder}>
                 {t("Neuer Unterordner", "New subfolder")}
               </Button>
             )}
+            {/* Not last: alone in a second row it looks lost. */}
             {listing && !empty && (
               <IconButton size="sm" icon={<FileZip aria-hidden />} label={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} onClick={() => { downloadZip(folderZipUrl(folderId), t).catch(reportError); }} />
             )}
+            {canEdit && publishing && (
+              <Button variant="ghost" size="sm" icon={<TrayArrowDown aria-hidden />} onClick={() => setCollecting(true)}>
+                {t("Dateien sammeln …", "Collect files …")}
+              </Button>
+            )}
           </div>
         )}
-        <input type="search" className="min-w-0 flex-[1_1_10rem] px-2.5 py-1 text-md folder-narrow:basis-full pointer-coarse:min-h-11" aria-label={t("Im Ordner suchen", "Search in folder")} placeholder={t("Im Ordner suchen …", "Search in folder …")} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="ms-auto flex flex-wrap items-center gap-1 min-w-0 folder-narrow:ms-0">
+        <input type="search" className={SEARCH} aria-label={t("Im Ordner suchen", "Search in folder")} placeholder={t("Im Ordner suchen …", "Search in folder …")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className={FILTERS}>
           <Select className={FILTER} aria-label={t("Art der Dateien", "Kind of files")} value={kind} onChange={(e) => setKind(KINDS.find(([id]) => id === e.target.value)?.[0] ?? "all")}>
             {KINDS.map(([id, de, en]) => (
               <option key={id} value={id}>
@@ -585,9 +672,10 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
               </option>
             ))}
           </Select>
-          {((listing?.people.length ?? 0) > 1 || person) && (
+          {((listing?.people.length ?? 0) + (listing?.sent ? 1 : 0) > 1 || person) && (
             <Select className={FILTER} aria-label={t("Hochgeladen von", "Uploaded by")} value={person} onChange={(e) => setPerson(e.target.value)}>
               <option value="">{t("Alle Personen", "All people")}</option>
+              {(listing?.sent || person === "sent") && <option value="sent">{t("Über einen Link geschickt", "Sent through a link")}</option>}
               {listing?.people.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -621,9 +709,9 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           </div>
         </div>
       </div>
-      {listing?.blocked === "off" && <p className="m-0 text-md text-muted-foreground">{t("Ordner sind hier ausgeschaltet. Der Inhalt bleibt lesbar.", "Folders are switched off here. The content stays readable.")}</p>}
+      {listing?.blocked === "off" && <p className={NOTE}>{t("Ordner sind hier ausgeschaltet. Der Inhalt bleibt lesbar.", "Folders are switched off here. The content stays readable.")}</p>}
       {selected.size > 0 && (
-        <div className="position-sticky top-0 z-3 flex flex-wrap items-center gap-1 px-2 py-1 border border-border rounded-control bg-background text-md shadow-raised" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
+        <div className={SELECTION_BAR} role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
           <span role="status" className="me-auto px-1 font-semibold">
             {selected.size} {t("ausgewählt", "selected")}
           </span>
@@ -704,6 +792,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           {t("Weitere laden", "Load more")}
         </Button>
       )}
+      {collecting && <CollectDialog folderId={folderId} onClose={() => setCollecting(false)} />}
       {target && (
         <FolderTargetDialog
           mode={target.mode}
@@ -743,6 +832,15 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
             setDrop(null);
             setSelected(new Set());
           }}
+        />
+      )}
+      {newMenu && (
+        <ContextMenu
+          x={newMenu.x}
+          y={newMenu.y}
+          label={t("Neue Office-Datei", "New office file")}
+          items={newKinds.map((kind) => ({ icon: NEW_ICONS[kind], label: kindNames[kind], run: () => void createOffice(kind) }))}
+          onClose={() => setNewMenu(null)}
         />
       )}
       {menu && <ContextMenu x={menu.x} y={menu.y} label={selected.size > 1 && selected.has(menu.item.id) ? t(`${selected.size} Dateien`, `${selected.size} files`) : menu.item.name} items={menuItems(menu.item, menu.element)} onClose={() => setMenu(null)} />}

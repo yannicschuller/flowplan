@@ -352,13 +352,6 @@ test("templates decline folders; switched off, a folder stays readable and takes
   await setWorkspaceModules(owner, { workspaceId: wid, turnOn: ["folders"] });
 });
 
-test("no folders in encrypted spaces", async () => {
-  const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE id=?", privateSpace))!.id;
-  await run("UPDATE spaces SET encrypted=1 WHERE id=?", space);
-  await assert.rejects(page("Verschlüsselt", { spaceId: space }), /noch keine Ordner/);
-  await run("UPDATE spaces SET encrypted=0 WHERE id=?", space);
-});
-
 test("the search finds a file by name in its new folder", async () => {
   const from = await page("Suche A"),
     to = await page("Suche B");

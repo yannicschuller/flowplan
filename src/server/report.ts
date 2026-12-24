@@ -1,6 +1,6 @@
 // "Inhalt melden" (modules/publishing/content-reports.ts): the form a visitor reaches from
 // the link under a published or shared page or a public form. The page it
-// is about comes from the address (share, page, row or form) and is shown,
+// is about comes from the address (share, page, row, form or collect) and is shown,
 // not editable. Without the instance setting, or for an address that is
 // not public, the page does not exist (404). No cookies, no tracking.
 import { translatorFor } from "@/modules/i18n/i18n-labels"
@@ -23,7 +23,7 @@ export async function loadReport() {
     if (!/^R-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(done)) throw notFound()
     return { ...base, done, mailed: single("mailed") === "1" }
   }
-  const target = { share: single("share"), page: single("page"), row: single("row"), form: single("form") }
+  const target = { share: single("share"), page: single("page"), row: single("row"), form: single("form"), collect: single("collect") }
   const q = { error: single("error") }
   let resolved
   try {
