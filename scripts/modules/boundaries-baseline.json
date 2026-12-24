@@ -90,7 +90,6 @@
     "modules/publishing/ui/shared-editor.tsx -> modules/documents/ui/code-block.tsx",
     "modules/publishing/ui/shared-editor.tsx -> modules/documents/ui/document-block-controls.tsx",
     "modules/publishing/ui/shared-editor.tsx -> modules/documents/ui/format-menus.tsx",
-    "modules/record-access/visible-fields.ts -> modules/database-model/relation-default-filter-server.ts",
     "modules/search/collections.ts -> modules/documents/page-properties-server.ts",
     "modules/search/index-maintenance.ts -> modules/documents/page-properties-server.ts",
     "modules/search/search-index.ts -> modules/documents/page-properties-server.ts",
@@ -128,12 +127,6 @@
       "search",
       "study",
       "workflows"
-    ],
-    [
-      "database-model",
-      "document-model",
-      "files",
-      "record-access"
     ],
     [
       "databases",

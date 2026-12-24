@@ -30,7 +30,7 @@ import { chartConfigError, chartSchema, defaultChart } from "@/modules/database-
 import { filterOperators, operatorsFor } from "@/modules/database-model/database-filters";
 import { relativeDateNames } from "@/modules/database-model/relative-dates";
 import { canGroupField } from "@/modules/database-model/database-groups";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import type { DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { findProperty } from "./mcp-properties";

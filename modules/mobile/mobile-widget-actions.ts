@@ -36,7 +36,7 @@ import { requireRow } from "@/modules/record-access/require-row";
 import { transcribe, transcriptionEnabled } from "@/modules/transcription/transcribe";
 import { sanitizeFileName, stripLocation, verifiedMime } from "@/modules/files/upload-safety";
 import { enforceUserStorage, maxUploadMbFor } from "@/modules/admin/user-limits";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { allDayRange } from "@/modules/database-model/capture-parse";
 import {
   finishFocus,

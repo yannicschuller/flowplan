@@ -2228,7 +2228,7 @@ function migrate(d: DatabaseSync) {
   // deleted or merged account's app passwords, hence the number.
   migrateWebdav(d);
   // Schema 224 – folders in end-to-end encrypted spaces (#1662,
-  // modules/folders/e2ee-folders.ts): files.cipher, file_versions.cipher and
+  // modules/encrypted-folders/e2ee-folders.ts): files.cipher, file_versions.cipher and
   // e2ee_file_thumbs. An older version would refuse such folders and restore
   // a version without its encrypted name, hence the number.
   migrateEncryptedFolders(d);

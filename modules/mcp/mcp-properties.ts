@@ -13,7 +13,7 @@ import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { database } from "@/modules/databases/database-row";
 import { databaseSnapshot } from "@/modules/databases/database-operations";
 import { holdsValues } from "@/modules/databases/removed-field-values";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { dateFormats, FORMULA_DATE_FORMAT, formulaFormats, numberFormats } from "@/modules/database-model/field-format";
 import { LINK_FORMAT, linkIconOffered } from "@/modules/database-model/cell-links";
 import { FORMULA_MAX_LENGTH, rewriteFormulaReferences, validateFormula } from "@/modules/shared/formula";

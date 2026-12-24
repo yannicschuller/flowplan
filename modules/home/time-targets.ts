@@ -18,7 +18,7 @@ import { ct } from "@/modules/platform/content-locale";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { doneRule, isDone } from "@/modules/database-model/database-settings-schema";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { pageAccess, rank, recentTimers, sourceEvents, url, type WidgetEvent } from "@/modules/mobile/mobile-widgets";
 import { archivedPageIds } from "@/modules/document-model/page-archive";
 import { rowRoleResolver } from "@/modules/record-access/row-access";

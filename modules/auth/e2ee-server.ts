@@ -126,7 +126,7 @@ const ALLOWED = new Set([
   "e2ee.append",
   "e2ee.compact",
   "e2ee.title",
-  // Files of folders (#1662, modules/folders/e2ee-folders.ts).
+  // Files of folders (#1662, modules/encrypted-folders/e2ee-folders.ts).
   "e2ee.file.meta",
   "e2ee.file.move",
   "e2ee.member.add",

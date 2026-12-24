@@ -1,6 +1,6 @@
 "use client";
 // The previews and the versions of files in an encrypted folder (#1662,
-// modules/folders/ui/encrypted-folder.tsx), from what this device decrypted.
+// modules/encrypted-folders/ui/encrypted-folder.tsx), from what this device decrypted.
 import { useCallback, useState } from "react";
 import { z } from "zod";
 import { ArrowCounterClockwise, DownloadSimple, Trash, UploadSimple } from "@phosphor-icons/react";
@@ -18,7 +18,7 @@ import { ImagesViewer } from "@/modules/editor-kit/ui/image-viewer";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 import { showToast } from "@/modules/ui/ui/toast";
 import { formatDateTime } from "@/modules/ui/clock";
-import type { SecretFile } from "@/modules/folders/encrypted-folder";
+import type { SecretFile } from "@/modules/encrypted-folders/encrypted-folder";
 import type { FileVersion, FileVersions } from "@/modules/file-versions/file-versions";
 import { folderChanged, FOLDER_CHANGED_EVENT } from "@/modules/folders/folder-client";
 import { localeTag } from "@/modules/i18n/i18n";

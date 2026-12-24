@@ -10,7 +10,7 @@ import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { database } from "@/modules/databases/database-row";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
 import { cellText } from "@/modules/shared/cell-text";
 import { norm, relationQueries, type CaptureProperty, type CaptureRecord } from "@/modules/database-model/capture-parse";

@@ -6,7 +6,7 @@ import { pageFileIds, serverImageLoader } from "@/modules/notebooks/notebook-lib
 import { withLookups, type Awaitable } from "@/modules/shared/resolve-ahead";
 import { workflowExportGraph } from "@/modules/workflows/archive";
 import { isFormattedText, toPlain } from "@/modules/shared/inline-markdown";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { visibleRows } from "@/modules/record-access/row-access";
 import { hiddenFileIds } from "@/modules/databases/row-files";
 import { fileUrls } from "@/modules/database-model/file-cells";

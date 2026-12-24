@@ -12,7 +12,7 @@ import { calendarRange } from "@/modules/database-model/database-calendar";
 import { calendarWindow } from "@/modules/database-model/calendar-window";
 import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { scheduleFields } from "@/modules/database-model/database-timeline";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { occurrenceDates, parseRecurrence } from "@/modules/shared/recurrence";
 import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";

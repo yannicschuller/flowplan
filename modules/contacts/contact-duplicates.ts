@@ -24,7 +24,7 @@ import { replaceRowDocument } from "@/modules/document-model/row-document";
 import { requireRow } from "@/modules/record-access/require-row";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { assertFieldsWritable } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { autoDatabaseSnapshot } from "@/modules/databases/database-operations";
 import { maintainRowOrders } from "@/modules/databases/row-order-server";
 import { rowChanged } from "@/modules/workflows/automations";

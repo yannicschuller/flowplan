@@ -15,7 +15,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-study-hidde
 const { id, run, one } = await import("../modules/platform/db");
 const { command, database, bootstrap } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
-const { visibleFields } = await import("../modules/record-access/visible-fields");
+const { visibleFields } = await import("../modules/database-model/visible-fields");
 const { queryDatabaseRows } = await import("../modules/databases/database-query");
 
 async function person(name: string): Promise<Identity> {

@@ -24,7 +24,7 @@ import { audit, one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { MANIFEST_FILE } from "@/modules/shared/plugin-protocol";
 import { checkedBundle } from "@/modules/flowlets/flowlet-bundle";
 import { BUNDLE_PATH, COMPATIBLE_FIELDS, PROPERTY_TYPES } from "@/modules/shared/flowlet-manifest";

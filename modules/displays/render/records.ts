@@ -10,7 +10,7 @@ import { one, sql } from "@/modules/platform/db";
 import { translate, localeTag } from "@/modules/i18n/i18n";
 import { queryDatabaseRows, type DatabaseQuery } from "@/modules/databases/database-query";
 import { restrictedFieldIds } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { relatedData } from "@/modules/database-model/related-data";
 import { calendarRange } from "@/modules/database-model/database-calendar";
 import { calendarWindow } from "@/modules/database-model/calendar-window";

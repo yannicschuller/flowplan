@@ -11,7 +11,7 @@ import type { MoveTarget } from "@/modules/database-model/move-targets";
 // split view: the workspace uploads them with its queue
 // (modules/files/ui/file-page-uploads.tsx).
 export const FOLDER_UPLOAD_EVENT = "flowplan:folder-upload";
-// An upload, a move or a ZIP of an encrypted folder began (modules/folders/ui/encrypted-files.ts).
+// An upload, a move or a ZIP of an encrypted folder began (modules/encrypted-folders/ui/encrypted-files.ts).
 export const SECRET_TRANSFER_EVENT = "flowplan:secret-transfer";
 // `tree`: whole folders (#1660, modules/folders/ui/folder-tree-uploads.tsx), dropped
 // or chosen in the browser's folder picker.
@@ -95,3 +95,8 @@ export const canPickFolders = () =>
 // in it. The first 13 characters of an id are enough there.
 export const folderZipUrl = (folderId: string, fileIds: readonly string[] = []) =>
   `/api/pages/${folderId}/zip${fileIds.length ? `?ids=${fileIds.map((id) => id.slice(0, 13)).join(",")}` : ""}`;
+
+// Files on their way where one side is encrypted (#1662): what the dialog that
+// asks for the target hands to modules/encrypted-folders/ui/encrypted-files.ts.
+export type Place = { folderId: string | null; spaceId: string; encrypted: boolean };
+export type Transfer = { mode: "move" | "copy"; files: readonly { id: string; name: string }[]; from: Place; to: Place & { folderId: string }; title: string; purge?: boolean };

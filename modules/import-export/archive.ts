@@ -19,7 +19,7 @@ import { MAX_TILES, parseTiles } from "@/modules/shared/dashboard-schema";
 import { whiteboardData, writeWhiteboard } from "@/modules/whiteboards/whiteboard";
 import { parseRecordLayout, recordLayoutSchema } from "@/modules/database-model/record-layout";
 import { hiddenRowIds, visibleRows } from "@/modules/record-access/row-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { readableTemplateCells } from "@/modules/record-access/template-cells";
 import { hiddenFileIds } from "@/modules/databases/row-files";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";

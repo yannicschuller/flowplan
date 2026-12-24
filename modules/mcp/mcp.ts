@@ -58,7 +58,7 @@ import { lockedPageIds, requireUnlocked } from "@/modules/page-locks/page-locks"
 import { looseCellValue } from "@/modules/databases/client-cells";
 import { validateCellPatch } from "@/modules/databases/database-operations";
 import { stripHiddenCells } from "@/modules/record-access/field-access";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { rowDocumentRevision, ensureRowDocument } from "@/modules/document-model/row-document";
 import { requireRow } from "@/modules/record-access/require-row";
 import { englishMessage } from "@/modules/i18n/i18n-errors";

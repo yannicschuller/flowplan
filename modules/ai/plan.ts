@@ -42,7 +42,7 @@ import { requireMember, requirePage, spaceRole } from "@/modules/workspaces/perm
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { requireRow } from "@/modules/record-access/require-row";
 import { readOnlyFieldIds } from "@/modules/record-access/field-access";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { markdownToHtml } from "@/modules/document-model/markdown-import";
 import { cleanHtml, htmlJson } from "@/modules/document-model/document-server";
 import { rewriteDocument } from "@/modules/document-model/document-rewrite";

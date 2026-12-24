@@ -266,7 +266,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   // else the workspace has. A cover or a comment's attachment is not an
   // entry of the folder.
   const folder = p.kind === "folder" && !encrypted && !purpose;
-  // Into an encrypted folder (#1662, modules/folders/e2ee-folders.ts): under the id its
+  // Into an encrypted folder (#1662, modules/encrypted-folders/e2ee-folders.ts): under the id its
   // content is bound to, with its encrypted name.
   if (sealedFolder && !claimed) throw new HttpError(400, "Ungültige Eingabe.");
   const cipher = sealedFolder ? await fileContainers().fileCipher(user, p, fields.get("cipher")) : undefined;

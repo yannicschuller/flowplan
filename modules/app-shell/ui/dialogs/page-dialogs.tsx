@@ -13,7 +13,7 @@ import { HideKeyboardButton } from "../hide-keyboard-button";
 import { MetaResolveDialog, moveIntro } from "@/modules/documents/ui/meta-scope";
 import { FilePageUploadDialog } from "@/modules/files/ui/file-page-uploads";
 import { FileVersionsHost } from "@/modules/file-versions/ui/file-versions";
-import { EncryptedTransfersHost } from "@/modules/folders/ui/encrypted-transfers-host";
+import { EncryptedTransfersHost } from "@/modules/encrypted-folders/ui/encrypted-transfers-host";
 import { E2eeSetupDialog, E2eeUnlockDialog, EncryptedSpaceMembers } from "@/modules/auth/ui/e2ee";
 import { formatDateTime } from "@/modules/ui/clock";
 import { MovePageDialog, PageExportDialog, CollectionEditor, WorkspaceWizard, ImportWizard, StudyAnkiImport, ItemQrDialog, InboxSort, PageReminderDialog, SheetDatabaseUpload, CoverPicker, FolderDrop, ShareDialog } from "../lazy-views";

@@ -5,7 +5,7 @@
 // (modules/auth/e2ee.ts encryptFolderFile), files.name is always "encrypted.bin", and
 // name, type and size lie encrypted in files.cipher, the small picture of a
 // photo in e2ee_file_thumbs. So the browser sorts, filters, searches, names
-// and previews (modules/folders/ui/encrypted-folder.tsx); here it only gets the
+// and previews (modules/encrypted-folders/ui/encrypted-folder.tsx); here it only gets the
 // folder's whole list.
 //
 // Content and name are bound to the space and the file's id, not to the
@@ -19,7 +19,7 @@ import { all, audit, one, run, sql, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { encryptedSpace, requireHolder, type SpaceFlags } from "@/modules/auth/e2ee-server";
-import { folderEdited, NOT_A_FOLDER, NOT_IN_FOLDER } from "./folders";
+import { folderEdited, NOT_A_FOLDER, NOT_IN_FOLDER } from "@/modules/folders/folders";
 import { assertSharingRight, pageRole, requirePage } from "@/modules/workspaces/permissions";
 import { pagesChanged } from "@/modules/workspaces/workspace-live";
 import { moduleOffIn, requireModuleIn } from "@/modules/feature-modules/workspace-modules";

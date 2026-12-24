@@ -22,7 +22,7 @@ const { handleMcpMessage } = await import("../modules/mcp/mcp");
 const { sourceText } = await import("../modules/ai/sources");
 const { exportMarkdown } = await import("../modules/import-export/markdown-export");
 const { hiddenFieldsFor, publicHiddenFieldIds } = await import("../modules/record-access/field-access");
-const { visibleFields } = await import("../modules/record-access/visible-fields");
+const { visibleFields } = await import("../modules/database-model/visible-fields");
 
 async function person(name: string): Promise<Identity> {
   const uid = id();

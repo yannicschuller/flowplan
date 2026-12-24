@@ -14,7 +14,7 @@ import { hiddenRowIds } from "@/modules/record-access/row-access";
 import { storedEntries, type RecordEntry } from "@/modules/databases/record-entries";
 import { linkedDated, type LinkedView } from "@/modules/databases/record-contact-server";
 import { serialMailHistory, type SerialSend } from "./serial-mail";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { instantOf, lastContact, nextStep, type ContentTask, type LinkedDated, type NextStep } from "@/modules/shared/record-contact";
 import type { Identity } from "@/modules/shared/types";

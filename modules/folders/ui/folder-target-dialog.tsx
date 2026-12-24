@@ -7,7 +7,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Info, LockKey, LockKeyOpen } from "@phosphor-icons/react";
 import { E2eeSetupDialog, E2eeUnlockDialog } from "@/modules/auth/ui/e2ee";
 import { useE2ee } from "@/modules/auth/ui/e2ee-store";
-import { transferFiles, type Place } from "./encrypted-files";
+import { slot } from "@/modules/ui/host-slots";
+import type { Place } from "@/modules/folders/folder-client";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, reportError } from "@/modules/ui/ui/ui";
 import { errorMessage } from "@/modules/platform/error-message";
@@ -194,7 +195,7 @@ export function FolderTargetDialog({
       rememberMoveTarget(workspaceId, value);
       if (route?.device) {
         // Goes on in the panel at the bottom, also with this dialog closed.
-        transferFiles({ mode, files, from: route.from, to: route.to, title, purge });
+        await slot("transferFiles")({ mode, files, from: route.from, to: route.to, title, purge });
         return onClose();
       }
       if (mode === "move") return onDone(await moveNow(files, fromId, targetId, title, t, route?.within), targetId);

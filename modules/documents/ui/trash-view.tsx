@@ -440,7 +440,7 @@ function FileTrash({
       const found = await api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`, undefined, {}, signal);
       if (!found.some((e) => e.cipher)) return found;
       // Of encrypted folders (#1662): named once this tab is unlocked.
-      const { trashedName } = await import("@/modules/folders/ui/encrypted-files");
+      const { trashedName } = await import("@/modules/encrypted-folders/ui/encrypted-files");
       return await Promise.all(
         found.map(async (e) => {
           if (!e.cipher || !e.spaceId) return e;

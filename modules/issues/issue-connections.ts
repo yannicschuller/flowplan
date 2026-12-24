@@ -35,7 +35,7 @@ import type { Field, FieldType, Identity, Page, User } from "@/modules/shared/ty
 import { mapAsync } from "@/modules/shared/each-async";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { database } from "@/modules/databases/database-row";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { completeStatusMap, CREATE_TYPE, ISSUE_FIELD_TYPES, ISSUE_FIELDS, newStatusOptions, type IssueField } from "./issue-sync-mapping";
 import { PUBLIC_HOST, authHeaders, checkedRepo, issueApi, issueEndpoint, issueSyncHosts, providerName, type Client, type Endpoint } from "./provider-api";

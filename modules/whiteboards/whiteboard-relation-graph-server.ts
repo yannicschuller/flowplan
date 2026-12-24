@@ -12,7 +12,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { pageRole, requirePage } from "@/modules/workspaces/permissions";
 import { journalLocked, requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { rowRoleResolver } from "@/modules/record-access/row-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { cellText } from "@/modules/shared/cell-text";
 import { relationPairs } from "@/modules/database-model/relation-sync";
 import {

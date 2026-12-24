@@ -93,7 +93,7 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
   const uploadSecret = (sid: string, folderId: string | null, source: TreeSource | { files: File[] }) => {
     if (folderId) foldPage(folderId, false);
     else foldSpace(sid, false);
-    runWorkspaceAction(import("@/modules/folders/ui/encrypted-files").then(({ asTreeFiles, uploadSecretFiles }) =>
+    runWorkspaceAction(import("@/modules/encrypted-folders/ui/encrypted-files").then(({ asTreeFiles, uploadSecretFiles }) =>
       uploadSecretFiles({
         workspaceId: boot.workspace.id,
         spaceId: sid,
@@ -215,7 +215,7 @@ export function useFilePageDrops({ foldPage, foldSpace, openPage, refreshInBackg
       return;
     }
     // Decrypted and packed here (#1662).
-    if (keysOpen()) (await import("@/modules/folders/ui/encrypted-files")).zipSecretFolder({ folderId: id, spaceId: page.space_id, title: page.title, pages: activePages });
+    if (keysOpen()) (await import("@/modules/encrypted-folders/ui/encrypted-files")).zipSecretFolder({ folderId: id, spaceId: page.space_id, title: page.title, pages: activePages });
   };
   // The file picker, from a click.
   // `databases`: a .csv, .xlsx or .numbers becomes a database ("Neue Seite", #779).

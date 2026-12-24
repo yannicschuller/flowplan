@@ -405,17 +405,17 @@ test("VECTOR_TABLE/TRIGGER/FUNCTIONS are recorded in modules/platform/vector-nam
 
 // visibleFields/readableDatabase moved out of
 // modules/record-access/field-access.ts into
-// modules/record-access/visible-fields.ts, the composition of field-access
+// modules/database-model/visible-fields.ts, the composition of field-access
 // with the guest tags: field-access no longer loads guest-tags, which leaves
 // the database runtime cycle. Their upstream origin is lib/field-access.ts:
 // an upstream edit to a moved name lands in visible-fields.ts; the name that
 // stayed (hiddenFieldsFor) keeps its file.
-test("visibleFields/readableDatabase are recorded in modules/record-access/visible-fields.ts at their upstream origin", async () => {
+test("visibleFields/readableDatabase are recorded in modules/database-model/visible-fields.ts at their upstream origin", async () => {
   const { readFileSync } = await import("node:fs");
   const conf = (name: string) => JSON.parse(readFileSync(`.claude/skills/sync-upstream/${name}`, "utf8"));
   const forkSets = new Map([
     ["modules/record-access/field-access.ts", ["hiddenFieldsFor", "stripCells"]],
-    ["modules/record-access/visible-fields.ts", ["visibleFields", "readableDatabase"]],
+    ["modules/database-model/visible-fields.ts", ["visibleFields", "readableDatabase"]],
   ]);
   const fork = { names: (p: string) => (forkSets.has(p) ? new Set(forkSets.get(p)) : null) };
   const file = "lib/field-access.ts";
@@ -445,8 +445,8 @@ test("visibleFields/readableDatabase are recorded in modules/record-access/visib
   assert.deepEqual(
     items.map((i) => [i.declaration, i.category, i.to]),
     [
-      ["visibleFields", "moved", "modules/record-access/visible-fields.ts"],
-      ["readableDatabase", "moved", "modules/record-access/visible-fields.ts"],
+      ["visibleFields", "moved", "modules/database-model/visible-fields.ts"],
+      ["readableDatabase", "moved", "modules/database-model/visible-fields.ts"],
       ["hiddenFieldsFor", "auto", undefined],
     ],
   );

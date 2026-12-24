@@ -1918,6 +1918,7 @@
 @source "../../app-shell/ui/sidebar/sidebar-toolbar.tsx";
 /* Folder pages, uploads of whole folders and the versions of a file. */
 @source "../../folders/ui";
+@source "../../encrypted-folders/ui";
 @source "../../file-versions/ui";
 /* The file list follows its own width, also beside a panel. */
 @custom-variant folder-narrow (@container folder (width <= 38.75rem));

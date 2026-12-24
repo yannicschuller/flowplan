@@ -33,7 +33,7 @@ import { ct } from "@/modules/platform/content-locale";
 import { taskKey } from "@/modules/tasks/doc-tasks";
 import { rewriteDocument, rewriteSchema } from "@/modules/document-model/document-rewrite";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { doneRule } from "@/modules/database-model/database-settings-schema";
 import { lockedPageIds, requireUnlocked } from "@/modules/page-locks/page-locks";

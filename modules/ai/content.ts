@@ -3,7 +3,7 @@
 // browser. Pages and records come as Markdown (the Markdown export), records
 // of a database view as a compact list of their properties.
 import { z } from "zod";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { HttpError } from "@/modules/platform/http-error";
 import { and, eq, inArray } from "drizzle-orm";
 import { orm } from "@/modules/platform/orm";

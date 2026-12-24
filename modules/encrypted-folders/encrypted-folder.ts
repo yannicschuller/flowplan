@@ -1,7 +1,7 @@
 // What the device does with the files of an encrypted folder once their names
 // are decrypted (#1662): kind, order, filter and search, which the server
-// does for other folders (modules/folders/folders.ts). Pure, for modules/folders/ui/encrypted-folder.tsx.
-import type { FolderLook } from "./folder-client";
+// does for other folders (modules/folders/folders.ts). Pure, for modules/encrypted-folders/ui/encrypted-folder.tsx.
+import type { FolderLook } from "@/modules/folders/folder-client";
 import type { EncryptedFolderFile } from "./e2ee-folders";
 import type { MediaKind } from "@/modules/files/media-library";
 import { isModelName } from "@/modules/files/model-formats";

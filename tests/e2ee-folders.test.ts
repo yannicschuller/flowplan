@@ -1,4 +1,4 @@
-// Folders in end-to-end encrypted spaces (#1662, modules/folders/e2ee-folders.ts): the
+// Folders in end-to-end encrypted spaces (#1662, modules/encrypted-folders/e2ee-folders.ts): the
 // server holds ciphertext only, moves and versions files without reading
 // them, and every way that needs their content refuses.
 import { test } from "node:test";
@@ -13,7 +13,7 @@ const { command, pageData } = await import("../modules/api/api");
 const { createWorkspace } = await import("../modules/workspaces/seed");
 const { acceptUpload } = await import("../modules/databases/upload-request");
 const { encryptedArchive, spaceKeys } = await import("../modules/auth/e2ee-server");
-const { encryptedThumbs, listEncryptedFolder } = await import("../modules/folders/e2ee-folders");
+const { encryptedThumbs, listEncryptedFolder } = await import("../modules/encrypted-folders/e2ee-folders");
 const versions = await import("../modules/file-versions/file-versions");
 const { listFolder, folderRevision } = await import("../modules/folders/folders");
 const { uploadPath } = await import("../modules/platform/storage");

@@ -8,7 +8,7 @@ import { all, one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { journalLocked, requireUnlocked } from "@/modules/page-locks/page-locks";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { queryDatabaseRows } from "./database-query";
 import { formatFieldNumber } from "@/modules/database-model/field-format";
 import { contentLocale } from "@/modules/platform/content-locale";

@@ -13,7 +13,7 @@ import { usersTable } from "@/modules/platform/db-schema/users";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { journalLocked } from "@/modules/page-locks/page-locks";
 import { hiddenRowIds } from "@/modules/record-access/row-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { cellText } from "@/modules/shared/cell-text";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { mentionColorField, mentionColorOf } from "@/modules/document-model/mention-colors";

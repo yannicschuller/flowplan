@@ -13,7 +13,7 @@
 import { z } from "zod";
 import { HttpError } from "@/modules/platform/http-error";
 import { all, one, sql } from "@/modules/platform/db";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { importKey, isRelationMatchField, type RelationMatchAnswer } from "./import-keys";
 import { journalLocked } from "@/modules/workspaces/page-lock-check";
 import { requirePage } from "@/modules/workspaces/permissions";

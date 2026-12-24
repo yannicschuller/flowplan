@@ -12,6 +12,7 @@ import { registerHosts, registerSlots } from "@/modules/ui/host-slots";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useSoftKeyboard } from "@/modules/app-shell/ui/mobile-tab-bar";
 import { undoFor } from "@/modules/app-shell/undo";
+import type { Transfer } from "@/modules/folders/folder-client";
 
 // The docked side panel (#392) loads with its first record.
 const SidePanel = lazy(() => import("@/modules/settings-kit/ui/side-panel"));
@@ -32,6 +33,10 @@ const PeoplePicker = lazy(() => loadView(() => import("@/modules/chat/ui/people-
 
 // "Collect files" of a folder (modules/folders/ui/folder-view.tsx, #1661): the links are built on the folders.
 const CollectDialog = lazy(() => loadView(() => import("@/modules/collect/ui/collect-dialog").then((m) => ({ default: m.CollectDialog }))));
+
+// Files into or out of an encrypted folder (modules/folders/ui/folder-target-dialog.tsx,
+// #1662): the encrypted folders are built on the folders.
+const transferFiles = async (transfer: Transfer) => (await import("@/modules/encrypted-folders/ui/encrypted-files")).transferFiles(transfer);
 
 declare module "@/modules/ui/host-slots" {
   interface Hosts {
@@ -57,6 +62,8 @@ declare module "@/modules/ui/host-slots" {
     HostChange: typeof HostChange;
     // The folder view's: the links that collect files into it.
     CollectDialog: typeof CollectDialog;
+    // The target dialog's: decrypts and encrypts files on this device.
+    transferFiles: typeof transferFiles;
   }
 }
 
@@ -65,4 +72,4 @@ registerHosts({
   databaseView: () => import("@/modules/screens/ui/database-view"),
 });
 
-registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, SendDisplay, PeoplePicker, SameNamesDialog, CalendarChanged, HostChange, CollectDialog });
+registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, SendDisplay, PeoplePicker, SameNamesDialog, CalendarChanged, HostChange, CollectDialog, transferFiles });

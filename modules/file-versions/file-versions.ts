@@ -83,7 +83,7 @@ type FileRow = {
   content_key: string | null;
   version: number;
   version_session: string | null;
-  // Its name and type, encrypted (#1662, modules/folders/e2ee-folders.ts).
+  // Its name and type, encrypted (#1662, modules/encrypted-folders/e2ee-folders.ts).
   cipher: string | null;
 };
 type VersionRow = {

@@ -25,7 +25,7 @@ import { all, audit, one } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { readableSource } from "@/modules/document-model/dashboard-tiles";
 import { databasesTable } from "@/modules/platform/db-schema/databases";

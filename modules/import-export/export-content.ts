@@ -7,7 +7,7 @@
 import { folderExportHtml } from "@/modules/folders/folder-export";
 import { linksFromChips } from "@/modules/document-model/page-chip";
 import { withLookups, type Awaitable } from "@/modules/shared/resolve-ahead";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { readFileSync, statSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { all, one, transaction } from "@/modules/platform/db";

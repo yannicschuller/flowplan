@@ -1,5 +1,5 @@
 // The properties of a database the capture shorthand may fill: those the
-// person may write (modules/record-access/visible-fields.ts readableDatabase
+// person may write (modules/database-model/visible-fields.ts readableDatabase
 // and modules/record-access/field-access.ts readOnlyFieldIds gate them; a
 // date goes into the database's due date,
 // modules/database-model/database-settings-schema.ts writableDueField). Cut
@@ -7,7 +7,7 @@
 // tasks and the AI capture suggestion read it without loading the desktop
 // capture (and the API it drives).
 import { database } from "@/modules/databases/database-row";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { readOnlyFieldIds } from "@/modules/record-access/field-access";
 import { writableDueField } from "@/modules/database-model/database-settings-schema";
 import { MAX_SHORTHAND_OPTIONS, type CaptureProperty } from "@/modules/database-model/capture-parse";

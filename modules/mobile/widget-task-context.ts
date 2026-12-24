@@ -24,7 +24,7 @@ import { z } from "zod";
 import { one } from "@/modules/platform/db";
 import { cellText } from "@/modules/shared/cell-text";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { isTagField } from "@/modules/shared/tag-field";
 import { pageTagNames } from "@/modules/documents/page-properties-server";
 import { hiddenRowIds } from "@/modules/record-access/row-access";

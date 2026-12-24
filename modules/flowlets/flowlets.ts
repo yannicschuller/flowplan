@@ -35,7 +35,7 @@ import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import { moduleOff, requireModule } from "@/modules/feature-modules/instance-modules";
 import { instanceSettings } from "@/modules/instance/instance-settings";
 import { visibleRows } from "@/modules/record-access/row-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { requirePlaintext } from "@/modules/auth/e2ee-server";
 import { storedFieldsSchema } from "@/modules/shared/stored-fields";

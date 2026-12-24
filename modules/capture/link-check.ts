@@ -22,7 +22,7 @@ import { probeUrl, type Probe } from "@/modules/platform/safe-fetch";
 import { pageRole, requirePage, rowRoleResolver } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { requirePlaintext } from "@/modules/auth/e2ee-server";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { readRestricted, unwritableFieldIds } from "@/modules/record-access/field-access";
 import type { Field, Identity, View } from "@/modules/shared/types";
 

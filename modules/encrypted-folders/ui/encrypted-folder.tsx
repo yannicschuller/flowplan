@@ -1,6 +1,6 @@
 "use client";
 // The page of a folder in an end-to-end encrypted space (#1662,
-// modules/folders/e2ee-folders.ts): what modules/folders/ui/folder-view.tsx shows of other
+// modules/encrypted-folders/e2ee-folders.ts): what modules/folders/ui/folder-view.tsx shows of other
 // folders, worked out on this device – names, order, search and pictures
 // from the decrypted list, previews from decrypted content. Shown by
 // modules/auth/ui/e2ee.tsx once the space is unlocked. Links to collect files, the
@@ -42,16 +42,16 @@ import { SecretPreview, SecretVersionsDialog, type Preview } from "./encrypted-f
 import { loadPictures, loadSecretFolder, pictureOf, readSecretFile, renameSecretFile, saveBlob, uploadSecretVersion, zipSecretFolder, type SecretListing } from "./encrypted-files";
 import { FileThumb } from "@/modules/files/ui/file-thumb";
 import { acceptedFor } from "@/modules/file-versions/ui/file-versions";
-import { FOLDER_PICKER } from "./folder-tree-uploads";
-import { FolderDrop, FolderTargetDialog } from "./folder-target-dialog";
-import { ACTIONS, FILTER, FILTERS, FOLDER, FOLDER_OVER, folderAction, folderEntry, folderLink, folderList, folderMeta, folderName, folderPerson, folderPicture, folderSelect, folderSize, LOOK_BUTTON, META_TEXT, NOTE, SEARCH, SELECTION_BAR, TOOLBAR, TOTAL } from "./folder-styles";
+import { FOLDER_PICKER } from "@/modules/folders/ui/folder-tree-uploads";
+import { FolderDrop, FolderTargetDialog } from "@/modules/folders/ui/folder-target-dialog";
+import { ACTIONS, FILTER, FILTERS, FOLDER, FOLDER_OVER, folderAction, folderEntry, folderLink, folderList, folderMeta, folderName, folderPerson, folderPicture, folderSelect, folderSize, LOOK_BUTTON, META_TEXT, NOTE, SEARCH, SELECTION_BAR, TOOLBAR, TOTAL } from "@/modules/folders/ui/folder-styles";
 import { useItemMenu } from "@/modules/ui/ui/item-menu";
 import { Select } from "@/modules/ui/ui/select";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
 import { showUndo } from "@/modules/ui/ui/toast";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { hasFolders, resolveDropped, takeDropped } from "@/modules/files/dropped-files";
-import { arrangeFiles, drawable, readableText, TEXT_PREVIEW_MAX, type SecretFile } from "@/modules/folders/encrypted-folder";
+import { arrangeFiles, drawable, readableText, TEXT_PREVIEW_MAX, type SecretFile } from "@/modules/encrypted-folders/encrypted-folder";
 import { carriesFiles } from "@/modules/files/file-page-uploads";
 import { FILE_NAME_MAX, fileNameProblemText, renamedFileName, splitFileName } from "@/modules/files/file-rename";
 import { canPickFolders, draggedFiles, FOLDER_CHANGED_EVENT, FOLDER_FILES_TYPE, FOLDER_LOOK_KEY, parseFolderLook, selectRange, uploadToFolder, type DraggedFiles, type FolderLook } from "@/modules/folders/folder-client";

@@ -55,7 +55,7 @@ export async function storeUploadFile(
   // sha256: the content hash when the caller has it already. folder: an
   // entry of the folder page (#1658, modules/folders/folders.ts). sourceSha256: the hash
   // as it was sent, when the server changed it (#1660). cipher: an entry of an
-  // encrypted folder (#1662, modules/folders/e2ee-folders.ts), its name in there.
+  // encrypted folder (#1662, modules/encrypted-folders/e2ee-folders.ts), its name in there.
   file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null; sourceSha256?: string | null; folder?: boolean; cipher?: string; collected?: Collected },
 ) {
   const sha256 = file.sha256 ?? (await sha256File(file.path));

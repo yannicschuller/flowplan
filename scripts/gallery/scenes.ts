@@ -11150,7 +11150,7 @@ async function openSecretFolder(page: Page, ctx: SceneContext, view: "list" | "t
   await page.getByText("Passport Anna.png").waitFor({ timeout: 20_000 });
   await folderDates(page);
 }
-const secretCovers = ["modules/folders/ui/encrypted-folder.tsx", "modules/folders/ui/encrypted-files.ts", "modules/folders/ui/folder.css"];
+const secretCovers = ["modules/encrypted-folders/ui/encrypted-folder.tsx", "modules/encrypted-folders/ui/encrypted-files.ts", "modules/folders/ui/folder.css"];
 const secretScenes: Scene[] = [
   {
     id: "encrypted-folder",
@@ -11172,7 +11172,7 @@ const secretScenes: Scene[] = [
     id: "encrypted-folder-versions",
     group: "Dialogs",
     title: "Versions of a file in an encrypted folder",
-    covers: ["modules/folders/ui/encrypted-folder-dialogs.tsx", "modules/file-versions/ui/file-versions.css"],
+    covers: ["modules/encrypted-folders/ui/encrypted-folder-dialogs.tsx", "modules/file-versions/ui/file-versions.css"],
     instanceSettings: {},
     steps: async (page, ctx) => {
       await openSecretFolder(page, ctx, "list");

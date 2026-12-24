@@ -46,7 +46,7 @@ import { ct } from "@/modules/platform/content-locale";
 import { cleanHtml, escaped } from "@/modules/document-model/document-server";
 import { rewriteDocument, rewriteSchema } from "@/modules/document-model/document-rewrite";
 import { openTasksEverywhere } from "@/modules/tasks/doc-tasks";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { enforceQuota } from "@/modules/instance/workspace-quota";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";
 import { captureTarget, subPage, type UploadFile } from "./mobile-widget-actions";

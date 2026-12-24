@@ -41,7 +41,7 @@ import { pageRole, requireMember, requirePage, spaceRole } from "@/modules/works
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { requireRow } from "@/modules/record-access/require-row";
 import { readOnlyFieldIds } from "@/modules/record-access/field-access";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { validateCellPatch } from "@/modules/databases/database-operations";
 import { markdownToHtml } from "@/modules/document-model/markdown-import";
 import { aiAnswerHref } from "./insert";

@@ -1,8 +1,8 @@
 // What the browser does with the decrypted list of an encrypted folder
-// (#1662, modules/folders/encrypted-folder.ts): kinds, order, filter and search.
+// (#1662, modules/encrypted-folders/encrypted-folder.ts): kinds, order, filter and search.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { arrangeFiles, drawable, readableText, secretKind, secretMime, type SecretFile } from "../modules/folders/encrypted-folder";
+import { arrangeFiles, drawable, readableText, secretKind, secretMime, type SecretFile } from "../modules/encrypted-folders/encrypted-folder";
 
 const file = (name: string, size: number, createdAt: string, person = "a", mime = ""): SecretFile => ({
   id: name,

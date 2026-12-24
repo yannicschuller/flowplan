@@ -1,5 +1,5 @@
 "use client";
-// The place of modules/folders/ui/encrypted-transfers.tsx in the app's shell: its
+// The place of modules/encrypted-folders/ui/encrypted-transfers.tsx in the app's shell: its
 // code, and the encryption's, load with the first transfer (#1662), not with
 // every page.
 import { useState } from "react";

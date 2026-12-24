@@ -1,6 +1,6 @@
 "use client";
 // Uploads, moves and ZIPs of encrypted folders on their way
-// (modules/folders/ui/encrypted-files.ts): one panel each at the bottom of the
+// (modules/encrypted-folders/ui/encrypted-files.ts): one panel each at the bottom of the
 // window, beside the other uploads.
 import { X } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -8,7 +8,7 @@ import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { useEventListener, useTimeout } from "@/modules/ui/ui/browser-effects";
 import { cn } from "@/modules/ui/cn";
 import { UploadBar } from "@/modules/ui/ui/upload-bar";
-import { HEAD, NAME_LIST, PANEL, STATUS } from "./transfer-styles";
+import { HEAD, NAME_LIST, PANEL, STATUS } from "@/modules/folders/ui/transfer-styles";
 import { cancelJob, closeJob, retryJob, useSecretJobs, type SecretJob } from "./encrypted-files";
 import { LOCALE_TAG } from "@/modules/i18n/locale-tag";
 

@@ -35,7 +35,7 @@ import { database } from "@/modules/databases/database-row";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { requireRow } from "@/modules/record-access/require-row";
 import { viewRowIds } from "@/modules/databases/view-rows";
 import { workspaceMembers } from "@/modules/workspaces/bootstrap-pages";

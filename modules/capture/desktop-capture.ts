@@ -49,7 +49,7 @@ import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { cleanHtml, escaped, htmlJson } from "@/modules/document-model/document-server";
 import { rewriteDocument, rewriteSchema } from "@/modules/document-model/document-rewrite";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { enforceQuota } from "@/modules/instance/workspace-quota";
 import { localToInstant, validDateValue, validZone } from "@/modules/shared/date-values";
 import { ALL_DAY_OFFSETS, TIMED_OFFSETS, reminderOffsets, reminderTarget } from "@/modules/database-model/date-reminder-options";

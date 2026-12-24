@@ -1,6 +1,6 @@
-import { hiddenFieldsFor } from "./field-access";
-import { guestTagOptions } from "./guest-tags";
-import { readablePickerFilters } from "@/modules/database-model/relation-default-filter-server";
+import { hiddenFieldsFor } from "@/modules/record-access/field-access";
+import { guestTagOptions } from "@/modules/record-access/guest-tags";
+import { readablePickerFilters } from "./relation-default-filter-server";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 
 // The properties a person sees, in order.

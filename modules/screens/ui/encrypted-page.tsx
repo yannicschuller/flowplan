@@ -12,7 +12,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { LockKey } from "@phosphor-icons/react";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { useT } from "@/modules/i18n/ui/i18n";
-import type { EncryptedFolderProps } from "@/modules/folders/ui/encrypted-folder";
+import type { EncryptedFolderProps } from "@/modules/encrypted-folders/ui/encrypted-folder";
 import type { SaveStatus } from "@/modules/document-model/save-status";
 import type { Page } from "@/modules/shared/types";
 import { E2eeSetupDialog, E2eeUnlockDialog, type TitledPage } from "@/modules/auth/ui/e2ee";
@@ -20,7 +20,7 @@ import { decryptedTitle, encryptTitle, loadIdentity, openSpace, useE2ee } from "
 import { PageTitleField } from "@/modules/documents/ui/page-title-field";
 import type { CommandAnswer } from "@/modules/shared/command-answer";
 
-const EncryptedFolder = dynamic(() => loadView(() => import("@/modules/folders/ui/encrypted-folder")), { ssr: false });
+const EncryptedFolder = dynamic(() => loadView(() => import("@/modules/encrypted-folders/ui/encrypted-folder")), { ssr: false });
 const EncryptedEditor = dynamic(() => loadView(() => import("./encrypted-editor")), { ssr: false });
 
 // ---- The page: setup, unlock or key missing, else the editor ----

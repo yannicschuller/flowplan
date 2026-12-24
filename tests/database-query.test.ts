@@ -19,7 +19,7 @@ const { relatedData } = await import("../modules/database-model/related-data");
 const { queryRows } = await import("../modules/database-model/database");
 const { queryDatabaseRows, filterSql } = await import("../modules/databases/database-query");
 const { visibleRows } = await import("../modules/record-access/row-access");
-const { visibleFields } = await import("../modules/record-access/visible-fields");
+const { visibleFields } = await import("../modules/database-model/visible-fields");
 const { operatorsFor } = await import("../modules/database-model/database-filters");
 
 async function person(name: string): Promise<Identity> {

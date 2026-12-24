@@ -1,6 +1,6 @@
 import { visibleRows } from "@/modules/record-access/row-access";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { eq } from "drizzle-orm";
 import { all } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";

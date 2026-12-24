@@ -16,7 +16,7 @@ import { visibleRows } from "@/modules/record-access/row-access";
 import { replaceRowDocument } from "@/modules/document-model/row-document";
 import { requireRow } from "@/modules/record-access/require-row";
 import { assertFieldsWritable } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { rowCreated } from "@/modules/workflows/automations";
 import { autoDatabaseSnapshot } from "@/modules/databases/database-operations";
 import { CONTACT_FIELDS } from "@/modules/database-model/database-setup";

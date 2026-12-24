@@ -33,7 +33,7 @@ import { limitAi } from "@/modules/platform/action-limits";
 import { all, one } from "@/modules/platform/db";
 import { database, rows as databaseRows } from "@/modules/databases/database-row";
 import { requireMember, spaceRole } from "@/modules/workspaces/permissions";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { visibleRows } from "@/modules/record-access/row-access";
 import { contextProperties, contextTags, pageMeta } from "@/modules/document-model/page-meta-read";
 import { propertyText } from "@/modules/document-model/page-properties";

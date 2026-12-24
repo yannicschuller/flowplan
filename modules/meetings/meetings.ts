@@ -97,7 +97,7 @@ import { resolveAi } from "@/modules/ai/resolve";
 import { AI_REASON_TEXT } from "@/modules/shared/features";
 import { registeredCommandRunner } from "@/modules/platform/command-runner";
 import { database } from "@/modules/databases/database-row";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { writableFields } from "@/modules/ai/actions";
 import { validateCellPatch } from "@/modules/databases/database-operations";
 import { recordingRoom } from "@/modules/notebooks/notebook-audio";

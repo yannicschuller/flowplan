@@ -7,7 +7,7 @@ import { cellText } from "@/modules/shared/cell-text";
 import { doneRule, dueDates, isDone, recordDueField, shownDue, type DatabaseSettings } from "@/modules/database-model/database-settings-schema";
 import { priorityField, priorityRank, type OrderedTask } from "@/modules/database-model/task-order";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { visibleRows } from "@/modules/record-access/row-access";
 import { assignedTo } from "@/modules/tasks/cross-records";
 import { lockedPageIds } from "@/modules/page-locks/page-locks";

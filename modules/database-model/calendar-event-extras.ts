@@ -11,7 +11,7 @@
 // back only into properties they may write. Addresses are never logged.
 import { isCellText } from "./empty-value";
 import { all, one } from "@/modules/platform/db";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { relatedData } from "./related-data";
 import { cellText } from "@/modules/shared/cell-text";

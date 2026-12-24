@@ -9,7 +9,7 @@ import { database } from "@/modules/databases/database-row";
 import { requirePage, pageRole } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { workspaceMembers } from "@/modules/workspaces/bootstrap-pages";
 import type { Identity } from "@/modules/shared/types";

@@ -2,7 +2,7 @@
 // The files of encrypted folders on this device (#1662): their names, content
 // and pictures decrypted with the keys of the open space
 // (modules/auth/ui/e2ee-store.ts), and everything that sends or fetches several
-// files as one job with its progress (modules/folders/ui/encrypted-transfers.tsx):
+// files as one job with its progress (modules/encrypted-folders/ui/encrypted-transfers.tsx):
 // uploading, moving to and from other spaces, a ZIP. What leaves the device
 // for an encrypted space is ciphertext (modules/auth/e2ee.ts).
 import { useSyncExternalStore } from "react";
@@ -10,10 +10,10 @@ import { z } from "zod";
 import { api, ApiError } from "@/modules/ui/ui/ui";
 import { encryptTitle, openSpace, spaceKey, stayUnlocked } from "@/modules/auth/ui/e2ee-store";
 import * as e2ee from "@/modules/auth/e2ee";
-import type { EncryptedFolderListing } from "@/modules/folders/e2ee-folders";
-import { drawable, secretKind, secretMime, SECRET_FILE_MAX, SECRET_ZIP_MAX, type SecretFile } from "@/modules/folders/encrypted-folder";
+import type { EncryptedFolderListing } from "@/modules/encrypted-folders/e2ee-folders";
+import { drawable, secretKind, secretMime, SECRET_FILE_MAX, SECRET_ZIP_MAX, type SecretFile } from "@/modules/encrypted-folders/encrypted-folder";
 import { sanitizeFileName } from "@/modules/shared/file-name";
-import { folderChanged, SECRET_TRANSFER_EVENT } from "@/modules/folders/folder-client";
+import { folderChanged, SECRET_TRANSFER_EVENT, type Transfer } from "@/modules/folders/folder-client";
 import { freeFileName } from "@/modules/folders/folder-names";
 import { folderKey, zipNames } from "@/modules/folders/folder-paths";
 import { idempotencyHeaders } from "@/modules/platform/idempotency-key";
@@ -92,7 +92,7 @@ export function saveBlob(blob: Blob, name: string) {
 // ---- Pictures ----
 
 const THUMB_WIDTH = 360;
-// As text at most 60,000 characters on the server (modules/folders/e2ee-folders.ts).
+// As text at most 60,000 characters on the server (modules/encrypted-folders/e2ee-folders.ts).
 const THUMB_BYTES = 40_000;
 async function drawThumb(bytes: Bytes, mime: string): Promise<Bytes | null> {
   const canvas = document.createElement("canvas");
@@ -436,12 +436,11 @@ export function uploadSecretVersion(spaceId: string, folderId: string, file: Pic
 
 // ---- Between spaces ----
 
-export type Place = { folderId: string | null; spaceId: string; encrypted: boolean };
 // Files into another folder where one side is encrypted, or a copy within
 // an encrypted space: read here (decrypted, if need be), sent anew (encrypted,
 // if need be). A move puts the original into the trash once its copy has
 // arrived; `purge` deletes it for good.
-export function transferFiles({ mode, files, from, to, title, purge }: { mode: "move" | "copy"; files: readonly { id: string; name: string }[]; from: Place; to: Place & { folderId: string }; title: string; purge?: boolean }) {
+export function transferFiles({ mode, files, from, to, title, purge }: Transfer) {
   startJob(
     to.encrypted ? t("Dateien verschlüsseln", "Encrypting files") : t("Dateien entschlüsseln", "Decrypting files"),
     async () => {

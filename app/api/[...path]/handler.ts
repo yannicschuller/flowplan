@@ -215,7 +215,7 @@ import { journalDayCompleted } from "@/modules/journal/journal-completed";
 import { existingAiSummary, existingSummary } from "@/modules/journal/journal-summary";
 import { wholeMonth } from "@/modules/shared/journal-nav";
 import { visibleRows } from "@/modules/record-access/row-access";
-import { readableDatabase } from "@/modules/record-access/visible-fields";
+import { readableDatabase } from "@/modules/database-model/visible-fields";
 import { listRowTrash } from "@/modules/databases/row-trash";
 import { trashCounts, trashDays } from "@/modules/documents/trash";
 import { listFileTrash } from "@/modules/files/file-trash";
@@ -1869,7 +1869,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         });
       // A folder's files and their small pictures (#1662).
       if (path.length === 4 && path[1] === "pages" && (path[3] === "folder" || path[3] === "thumbs")) {
-        const { encryptedThumbs, listEncryptedFolder } = await import("@/modules/folders/e2ee-folders");
+        const { encryptedThumbs, listEncryptedFolder } = await import("@/modules/encrypted-folders/e2ee-folders");
         const pageId = z.uuid().parse(path[2]);
         return Response.json(path[3] === "folder" ? await listEncryptedFolder(user, pageId) : await encryptedThumbs(user, pageId, url.searchParams.get("ids") || ""), { headers: { "Cache-Control": "private, no-store" } });
       }

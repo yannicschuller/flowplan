@@ -14,7 +14,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole } from "@/modules/workspaces/permissions";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { queryDatabaseRows } from "@/modules/databases/database-query";
 import { relatedData } from "@/modules/database-model/related-data";
 import { computeMetric } from "@/modules/databases/dashboard-metric";

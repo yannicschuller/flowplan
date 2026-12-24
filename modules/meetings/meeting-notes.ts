@@ -33,7 +33,7 @@ import { escaped, htmlState } from "@/modules/document-model/document-server";
 import { indexPageTasks } from "@/modules/tasks/doc-tasks";
 import { syncedAttendees, type Attendee } from "@/modules/database-model/synced-attendees";
 import { cellText } from "@/modules/shared/cell-text";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { contentLocale, ct } from "@/modules/platform/content-locale";
 import { localeTag } from "@/modules/i18n/i18n";
 import { displayTime, displayWeekdayDate } from "@/modules/shared/display-date";

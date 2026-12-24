@@ -1721,7 +1721,7 @@
     },
     {
       "from": "modules/record-access/field-access.ts",
-      "to": "modules/record-access/visible-fields.ts",
+      "to": "modules/database-model/visible-fields.ts",
       "names": [
         "visibleFields",
         "readableDatabase"
@@ -6141,6 +6141,13 @@
         "checkedOfficeServer",
         "OfficeServer",
         "officeServerFromEnv"
+      ]
+    },
+    {
+      "from": "modules/encrypted-folders/ui/encrypted-files.ts",
+      "to": "modules/folders/folder-client.ts",
+      "names": [
+        "Place"
       ]
     }
   ],

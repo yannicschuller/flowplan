@@ -47,7 +47,7 @@ import { validZone } from "@/modules/shared/date-values";
 import { openTasksEverywhere, taskKey } from "@/modules/tasks/doc-tasks";
 import { priorityField, priorityRank, sortTasks, type OrderedTask } from "@/modules/database-model/task-order";
 import { rewriteStoredDocument } from "@/modules/document-model/document-rewrite";
-import { visibleFields } from "@/modules/record-access/visible-fields";
+import { visibleFields } from "@/modules/database-model/visible-fields";
 import { formatFieldNumber } from "@/modules/database-model/field-format";
 import { localizedMessage } from "@/modules/i18n/i18n-errors";
 import { isLocale, localeTag, pickLocale, type Locale } from "@/modules/i18n/i18n";

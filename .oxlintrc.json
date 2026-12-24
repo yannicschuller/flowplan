@@ -1204,7 +1204,7 @@
       }
     },
     {
-      "files": ["modules/folders/ui/**", "modules/file-versions/ui/**", "modules/unsent/ui/**"],
+      "files": ["modules/folders/ui/**", "modules/encrypted-folders/ui/**", "modules/file-versions/ui/**", "modules/unsent/ui/**"],
       "rules": {
         "shadcn/no-unknown-classes": [
           "error",
