@@ -5,7 +5,8 @@
 // the Flowplan Marketplace (lib/marketplace-config.ts), and the image
 // library for covers (#831, #1128, lib/image-library.ts), and whether Google Drive,
 // Docs and Maps may be embedded (#1095, #1220, lib/embed-providers.ts), and
-// the Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts).
+// the Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts),
+// and the office server that edits office files (#1664, lib/office-server.ts).
 import { useT } from "../../i18n";
 import { SettingGroup, SettingRow } from "../../settings-ui";
 import { useAdminData } from "../admin-context";
@@ -14,6 +15,7 @@ import { AdminStatus, FixLink, InstanceSwitch, useDocs } from "./parts";
 import { ImageLibrarySettings, usedProvider } from "./image-library";
 import { NextcloudServers } from "./nextcloud-servers";
 import { FlowletAdminSettings } from "./flowlets";
+import { OfficeServerSettings } from "./office-server";
 
 export default function ExtensionsSection() {
   const t = useT();
@@ -49,6 +51,9 @@ export default function ExtensionsSection() {
           s.nextcloudServers.length
             ? { tone: "ok", label: t("Nextcloud-Einbettungen an", "Nextcloud embeds on") }
             : { tone: "off", label: t("Nextcloud-Einbettungen aus", "Nextcloud embeds off") },
+          (data.officeServerFixed ?? s.officeServerUrl)
+            ? { tone: "ok", label: t("Office-Server eingerichtet", "Office server set up") }
+            : { tone: "off", label: t("Ohne Office-Server", "No office server") },
           s.imageLibrary && data.imageLibrary && usedProvider(data.imageLibrary, s.imageLibraryProvider)
             ? { tone: "ok", label: t("Bildbibliothek an", "Image library on") }
             : { tone: "off", label: t("Bildbibliothek aus", "Image library off") },
@@ -158,6 +163,7 @@ export default function ExtensionsSection() {
           <FixLink href={docs("media-and-files", "nextcloud-einbettungen", "nextcloud-embeds")}>{t("Anleitung", "Guide")}</FixLink>
         </SettingRow>
       </SettingGroup>
+      <OfficeServerSettings />
       {data.imageLibrary && <ImageLibrarySettings view={data.imageLibrary} />}
     </>
   );

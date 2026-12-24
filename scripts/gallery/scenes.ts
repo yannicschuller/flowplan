@@ -1069,6 +1069,219 @@ const collectScenes: Scene[] = [
     },
   },
 ];
+// Editing office files (#1664). The gallery's server has no office server;
+// one for all would add its buttons to every other folder scene. So what the
+// app hears of it is made up here, scene by scene, and the editor is a sheet
+// of paper served from this origin.
+const officeCovers = ["components/office-edit-link.tsx", "lib/office-client.ts", "app/office-edit.css"];
+const officePageCovers = ["components/office-page.tsx", "app/office/[id]/page.tsx", "app/office-edit.css"];
+const OFFICE_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const OFFICE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+async function officeFiles(ctx: SceneContext, pageId: string) {
+  const { docx } = await import("../../tests/helpers/office-fixtures");
+  const upload = async (name: string, mimeType: string, buffer: Buffer) => {
+    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
+    if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+    return (await response.json()) as { id: string; url: string };
+  };
+  return {
+    letter: await upload("Letter to the landlord.docx", OFFICE_DOCX, await docx([{ heading: 1, text: "The kitchen" }, { text: "Dear Ms Jensen, we would like to renovate the kitchen in spring." }, { bullet: "New worktop" }, { bullet: "Tiles behind the sink" }])),
+    costs: await upload("Costs.xlsx", OFFICE_XLSX, await excelWorkbook({ Costs: [["Item", "Amount"], ["Paint", "240"], ["Tiles", "1180"]] })),
+  };
+}
+// Opens `hash` with an office server the app was told of.
+async function withOffice(page: Page, ctx: SceneContext, hash: string) {
+  const office = { edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], newFormat: "ooxml" };
+  const answer = async (route: Parameters<Parameters<Page["route"]>[1]>[0], patch: (json: any) => object) => {
+    const headers = { ...route.request().headers() };
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
+    if (!response.ok()) return route.fulfill({ response });
+    await route.fulfill({ response, json: patch(await response.json()) });
+  };
+  await page.route("**/api/bootstrap?*", (route) => answer(route, (boot) => ({ ...boot, instance: { ...boot.instance, office } })));
+  await page.route("**/api/pages/*/folder?*", (route) => answer(route, (listing) => ({ ...listing, office: true })));
+  await page.route("**/api/files/*/name", (route) => answer(route, (file) => ({ ...file, office: "edit" })));
+  await ctx.open("#tasks");
+  // The start page loads the bootstrap again, through this route.
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
+  await page.evaluate((h) => {
+    location.hash = h;
+  }, hash);
+}
+async function officeEditor(page: Page, ctx: SceneContext, title: string, { mode = "edit", minutes = 600 }: { mode?: "edit" | "view"; minutes?: number } = {}) {
+  const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title }));
+  await page.route("**/api/office/open", async (route) =>
+    route.fulfill({
+      json: { name: "Letter to the landlord.docx", mode, action: `${ctx.origin}/gallery-office-editor`, origin: ctx.origin, token: "gallery", ttl: (await page.evaluate(() => Date.now())) + minutes * 60_000 },
+    }),
+  );
+  await page.route("**/gallery-office-editor", (route) =>
+    route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: `<!doctype html><meta charset="utf-8"><title>Editor</title><style>body{margin:0;padding:24px;background:#d9d9d9;font:16px/1.6 sans-serif}article{max-width:560px;min-height:640px;margin:auto;padding:48px;background:#fff;color:#222}</style><article><h1>The kitchen</h1><p>Dear Ms Jensen, we would like to renovate the kitchen in spring.</p></article><script>parent.postMessage(JSON.stringify({MessageId:"App_LoadingStatus",Values:{Status:"Document_Loaded"}}),"*")</script>`,
+    }),
+  );
+  await ctx.open(`/office/${letter.id}`);
+  await page.frameLocator(".office-page-frame").getByRole("heading", { name: "The kitchen" }).waitFor();
+}
+const officeScenes: Scene[] = [
+  {
+    id: "office-folder-new",
+    group: "Pages",
+    title: "Folder with an office server: a new file",
+    covers: [...officeCovers, "components/folder-view.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (office)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).waitFor();
+      await folderDates(page);
+      await button(page, "New office file").click();
+      await page.getByRole("menuitem", { name: "Spreadsheet" }).waitFor();
+    },
+  },
+  {
+    id: "office-folder-menu",
+    group: "Pages",
+    title: "Folder with an office server: a file's menu",
+    covers: [...officeCovers, "components/folder-view.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (edit)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).waitFor();
+      await folderDates(page);
+      await button(page, "Actions for Letter to the landlord.docx").click();
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).waitFor();
+    },
+  },
+  {
+    id: "office-cards",
+    group: "Pages",
+    title: "Office files in a document, with Edit",
+    covers: [...officeCovers, "components/office-card.tsx", "components/sheet-card.tsx"],
+    steps: async (page, ctx) => {
+      const { letter, costs } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (files)" }));
+      const card = (kind: "office" | "sheet", url: string, name: string) => `<div data-${kind}-file="true" data-title="${name}" class="${kind}-block"><a href="${url}">${name}</a></div>`;
+      const id = await ctx.fixture({ title: "The kitchen", html: `<p>What we have so far:</p>${card("office", letter.url, "Letter to the landlord.docx")}${card("sheet", costs.url, "Costs.xlsx")}<p>Answer by Friday.</p>` });
+      await withOffice(page, ctx, `page=${id}`);
+      await page.locator("a.office-card-edit").nth(1).waitFor();
+    },
+  },
+  {
+    id: "office-viewer-edit",
+    group: "Dialogs",
+    title: "Preview of a text document, with Edit",
+    covers: [...officeCovers, "components/office-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (preview)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Letter to the landlord.docx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Letter to the landlord.docx" });
+      await viewer.getByText("New worktop").waitFor();
+      await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  {
+    id: "office-sheet-viewer-edit",
+    group: "Dialogs",
+    title: "Preview of a spreadsheet, with Edit",
+    covers: [...officeCovers, "components/sheet-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (sheet)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Costs.xlsx" });
+      await viewer.getByText("Tiles").waitFor();
+      await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  {
+    id: "office-record-files",
+    group: "Databases",
+    title: "Files property with office files, with Edit",
+    covers: [...officeCovers, "components/cell-input.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Renovation papers" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "papers", name: "Papers", type: "files" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [] }],
+      });
+      const { letter, costs } = await officeFiles(ctx, db);
+      const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "Kitchen", papers: [letter.url, costs.url] } })) as { id: string };
+      await withOffice(page, ctx, `page=${db}&row=${row.id}`);
+      await button(page, /^Papers: .*, change$/).click();
+      await page.getByRole("group", { name: "Papers", exact: true }).locator("[data-office-edit]").nth(1).waitFor();
+    },
+  },
+  {
+    id: "office-editor",
+    group: "Pages",
+    title: "Office editor",
+    covers: officePageCovers,
+    steps: async (page, ctx) => await officeEditor(page, ctx, "Renovation (editor)"),
+  },
+  {
+    // Only to look at, and shortly before the session ends.
+    id: "office-editor-ending",
+    group: "Pages",
+    title: "Office editor: view only, the session ends soon",
+    covers: officePageCovers,
+    steps: async (page, ctx) => {
+      await officeEditor(page, ctx, "Renovation (ending)", { mode: "view", minutes: 10 });
+      await page.getByText("This session ends in a few minutes.").waitFor();
+    },
+  },
+  {
+    id: "office-editor-refused",
+    group: "Pages",
+    title: "Office editor: a file that cannot be opened",
+    covers: officePageCovers,
+    steps: async (page, ctx) => {
+      // The gallery's server has no office server: its own answer.
+      const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (refused)" }));
+      await ctx.open(`/office/${letter.id}`);
+      await button(page, "Try again").waitFor();
+    },
+  },
+  {
+    // The connection test is made up; nothing is saved.
+    id: "admin-office-server",
+    group: "Admin",
+    title: "Extensions & domains: the office server",
+    covers: ["components/settings/admin/office-server.tsx", "components/settings/admin/extensions.tsx", "app/office-edit.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/office/test", (route) =>
+        route.fulfill({ json: { product: "collabora", edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], signed: true, host: "flowplan.example.org" } }),
+      );
+      await ctx.open("#settings/instance/extensions");
+      const group = page.locator("#office-server");
+      await group.scrollIntoViewIfNeeded();
+      await group.locator('input[type="url"]').fill("https://office.example.org");
+      await button(group, "Test connection").click();
+      await group.getByText("Collabora Online answers.").waitFor();
+    },
+  },
+];
 const treeCovers = ["components/folder-tree-upload.tsx", "components/folder-tree-uploads.tsx", "app/folder-tree.css"];
 const treeFiles = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Building site/Week ${1 + (i % 6)}/Report ${i + 1}.txt`, `Report ${i + 1}\n`.repeat(4000)]));
 const folderTreeScenes: Scene[] = [
@@ -10264,6 +10477,7 @@ export const SCENES: Scene[] = [
   ...folderScenes,
   ...folderTreeScenes,
   ...collectScenes,
+  ...officeScenes,
   ...fileVersionScenes,
   ...editorScenes,
   ...databaseScenes,

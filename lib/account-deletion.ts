@@ -418,6 +418,8 @@ async function removeAccount(userId: string, removed: { id: string }[], successo
   // Links to collect files (#1661) worked with this person's right and
   // storage: they go. Who sent the files that arrived stays with the files.
   await run("DELETE FROM collect_links WHERE created_by=?", userId);
+  // An office editor still open somewhere (#1664) reaches nothing any more.
+  await run("DELETE FROM office_tokens WHERE user_id=?", userId);
   await run("UPDATE invite_links SET created_by=NULL WHERE created_by=?", userId);
   // Pinned chat messages stay pinned, without who pinned them (#951).
   await run("UPDATE chat_messages SET pinned_by=NULL WHERE pinned_by=?", userId);

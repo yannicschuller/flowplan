@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 221;
+export const SCHEMA_VERSION = 222;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2248,6 +2248,11 @@ function migrate(d: DatabaseSync) {
   // person who uploaded a visitor's file and keep the visitors' addresses
   // for good, hence the number.
   migrateCollectLinks(d);
+  // Schema 222 – editing office files (#1664, lib/office-sessions.ts,
+  // lib/office-locks.ts): office_tokens and office_locks. An older version
+  // would leave the rights of an open editor standing when an account is
+  // deleted or merged, hence the number.
+  migrateOfficeEditing(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4552,6 +4557,24 @@ export function migrateCollectLinks(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS collect_visits_last ON collect_visits(last_at);
     CREATE TABLE IF NOT EXISTS collect_files(id TEXT PRIMARY KEY,visit_id TEXT NOT NULL REFERENCES collect_visits(id) ON DELETE CASCADE,file_id TEXT UNIQUE REFERENCES files(id) ON DELETE CASCADE,upload_id TEXT,name TEXT NOT NULL,size INTEGER NOT NULL,at INTEGER NOT NULL);
     CREATE INDEX IF NOT EXISTS collect_files_visit ON collect_files(visit_id);`);
+}
+// Schema 222 – editing office files over WOPI (#1664).
+// office_tokens: what an office server shows with every request
+//   (lib/office-sessions.ts). id is the SHA-256 of the token, which only the
+//   browser and the office server know; it opens one file for one person,
+//   as long as the web session it came from (session_hash, sessions.token)
+//   lasts. may_edit: opened for editing, never more than the person's right
+//   at the moment of a request. origin: the address the page was opened on.
+// office_locks: the WOPI lock of a file (lib/office-locks.ts), 30 minutes
+//   from the last request that keeps it. session: the saves under it become
+//   one version (files.version_session). version: the file's version the
+//   office server works on.
+export function migrateOfficeEditing(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS office_tokens(id TEXT PRIMARY KEY,file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,user_id TEXT NOT NULL,session_hash TEXT NOT NULL,may_edit INTEGER NOT NULL DEFAULT 0,origin TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS office_tokens_file ON office_tokens(file_id);
+    CREATE INDEX IF NOT EXISTS office_tokens_user ON office_tokens(user_id);
+    CREATE INDEX IF NOT EXISTS office_tokens_expires ON office_tokens(expires_at);
+    CREATE TABLE IF NOT EXISTS office_locks(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,lock_id TEXT NOT NULL,session TEXT NOT NULL,version INTEGER NOT NULL,expires_at INTEGER NOT NULL);`);
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

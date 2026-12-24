@@ -18,6 +18,7 @@
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Database, DownloadSimple, FileCsv, FileXls, Info, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { OfficeEditLink } from "./office-edit-link";
 import { useViewerDialog } from "./use-viewer-dialog";
 import { sheetAsDatabase } from "./sheet-as-database";
 import { localeTag } from "@/lib/i18n";
@@ -161,6 +162,7 @@ export default function SheetViewerDialog({ src, title, onClose }: { src: string
         <strong title={name}>{name}</strong>
         <span className="viewer3d-format">{kind === "csv" ? "CSV" : kind === "numbers" ? "Numbers" : "XLSX"}</span>
         <span className="viewer3d-actions">
+          <OfficeEditLink src={src} name={name} className="viewer3d-tool is-labelled office-edit-tool" view />
           {data?.asDatabase && (
             <button
               type="button"
