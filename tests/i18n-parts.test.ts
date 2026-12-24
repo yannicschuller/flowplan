@@ -115,7 +115,24 @@ test("the server serves the parts of a language, versioned, and the head of a ro
   assert.match(config.lazy.settings, /^\/i18n\/ja\/settings\.json\?v=[0-9a-f]{12}$/);
   assert.ok(config.all.length > Object.keys(parts.lazy).length);
   assert.equal(await catalogHead("de", "/login"), null);
-  assert.equal(await catalogHead("en-US", "/login"), null);
+  assert.equal(await catalogHead("en", "/login"), null);
+  // American English: the server writes "Customize", so the browser needs the
+  // spellings too, cut into the same parts as a whole catalogue.
+  const american = await catalogHead("en-US", "/w/home");
+  assert.ok(american);
+  assert.deepEqual(american.scripts.map((s) => s.replace(/\?v=[0-9a-f]{12}$/, "")), headPartsFor("/w/home").map((name) => `/i18n/en-US/${name}.js`));
+  const spellings = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(new URL("../locales/generated/en-US.json", import.meta.url), "utf8")));
+  const served = new Set<string>();
+  for (const name of [...HEAD_PARTS, ...Object.keys(parts.lazy)]) {
+    const part = await catalogPart("en-US", `${name}.json`);
+    assert.ok(part, name);
+    for (const [key, text] of Object.entries(z.record(z.string(), z.string()).parse(JSON.parse(part.body)))) {
+      assert.equal(text, spellings[key]);
+      served.add(key);
+    }
+  }
+  const inParts = new Set([...Object.values(parts.head).flat(), ...Object.values(parts.lazy).flat()]);
+  assert.deepEqual(Object.keys(spellings).filter((key) => inParts.has(key) && !served.has(key)), []);
 
   const ja = z.record(z.string(), z.string()).parse(JSON.parse(readFileSync(new URL("../locales/ja.json", import.meta.url), "utf8")));
   const json = await catalogPart("ja", "settings.json");

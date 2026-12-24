@@ -44,11 +44,13 @@ function slice(catalog: Catalog, keys: readonly string[]): Record<string, string
 }
 // Whether the parts file was written for the catalogue's texts (every
 // catalogue has every key, pnpm run i18n; scripts/i18n-parts.mjs textsVersion).
+// American English holds only the spellings that differ, never every key.
+const PARTIAL: readonly string[] = ["en-US"];
 const matches = (catalog: Catalog) =>
   createHash("sha256").update(Object.keys(catalog).sort().join("\n")).digest("hex").slice(0, 16) === parts.texts;
 function build(locale: string, catalog: Catalog): LocaleParts {
   const map = new Map<string, Built>();
-  const whole = process.env.NODE_ENV === "development" || !matches(catalog);
+  const whole = process.env.NODE_ENV === "development" || (!PARTIAL.includes(locale) && !matches(catalog));
   if (whole) {
     if (process.env.NODE_ENV !== "development")
       console.warn(`[i18n] modules/i18n/catalog-parts.json does not match the "${locale}" catalogue – pages load the whole catalogue. Run pnpm run i18n.`);
@@ -82,8 +84,8 @@ export function localeParts(locale: string): Promise<LocaleParts | null> {
 // each head part and the script that tells the code where the other parts
 // are (PartsConfig). null for languages without a catalogue.
 export async function catalogHead(pageLocale: string, pathname: string | null | undefined) {
-  // "fr-FR" shows the texts of "fr".
-  const locale = pageLocale.split("-")[0];
+  // "fr-FR" shows the texts of "fr"; "en-US" and "zh-Hant" have their own.
+  const locale = SERVER_CATALOGS.includes(pageLocale) ? pageLocale : pageLocale.split("-")[0];
   const result = await localeParts(locale);
   if (!result) return null;
   const at = (name: string, ext: "js" | "json") => `/i18n/${locale}/${name}.${ext}?v=${result.parts.get(name)!.version}`;

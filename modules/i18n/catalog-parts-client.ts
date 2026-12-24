@@ -5,7 +5,7 @@
 //   await loadCatalogParts(["settings", "shared"]);
 // (added by scripts/i18n-parts-loader.cjs in the build), so it runs only once
 // its texts are registered – the screen waits for them like for its code,
-// and never shows them in English first. German and English pages, the
+// and never shows them in English first. German and British pages, the
 // server and the development server have nothing to load.
 import { z } from "zod";
 import { registerCatalog, registeredCatalog, type Catalog } from "./i18n-catalogs";
