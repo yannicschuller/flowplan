@@ -1,4 +1,5 @@
 import { test, expect, type Browser, type Page, type TestInfo } from "@playwright/test";
+import { openShare } from "./page-top-bar";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
@@ -240,7 +241,7 @@ test("sharing with an unknown address without e-mail says so and offers the link
     const created = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Reiseplan" });
     await page.goto(`${origin}/#page=${created.id}`);
     await expect(page.locator(".tiptap")).toBeVisible({ timeout: LOAD });
-    await page.getByRole("button", { name: "Teilen" }).first().click();
+    await openShare(page);
     const dialog = page.getByRole("dialog", { name: "Seite teilen" });
     await dialog.getByLabel("E-Mail-Adresse der Person").fill("neu@example.test");
     await dialog.getByRole("button", { name: "Hinzufügen" }).click();
