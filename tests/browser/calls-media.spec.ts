@@ -128,6 +128,19 @@ async function more(panel: Locator, name: string) {
   await (await moreEntry(panel, name)).click();
 }
 
+// "Geräte und Einstellungen" (components/calls/call-settings.tsx): the dialog at one of its sections.
+async function settingsAt(p: Page, panel: Locator, section: "Audio" | "Video und Hintergrund") {
+  await panel.getByRole("button", { name: "Mehr", exact: true }).click();
+  await panel.getByRole("menu", { name: "Mehr" }).getByRole("menuitem", { name: "Geräte und Einstellungen" }).click();
+  const dialog = p.getByRole("dialog", { name: "Geräte und Einstellungen" });
+  await dialog.getByRole("tab", { name: section }).click();
+  return dialog;
+}
+async function closeSettings(p: Page) {
+  await p.keyboard.press("Escape");
+  await expect(p.getByRole("dialog", { name: "Geräte und Einstellungen" })).toHaveCount(0);
+}
+
 async function startCall(page: Page, boardId: string) {
   await open(page, boardId);
   await page.getByRole("button", { name: "Anruf starten" }).click();
@@ -155,17 +168,24 @@ test("background blur, a picture behind the person, the fallbacks and the enhanc
   expect(loaded).toEqual([]);
 
   // Blur: drawn at once (the oval), then the person segmentation from Flowplan itself.
-  await more(panel, "Geräte und Einstellungen");
-  const background = panel.locator("[data-effect-pipeline]");
-  await panel.getByRole("button", { name: "Leicht weichzeichnen" }).click();
+  let dialog = await settingsAt(page, panel, "Video und Hintergrund");
+  await expect(dialog.locator(".call-settings-preview video")).toHaveCount(1);
+  const background = dialog.locator("[data-effect-pipeline]");
+  await dialog.getByRole("button", { name: "Leicht weichzeichnen" }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
   await expect(background).toHaveAttribute("data-effect-pipeline", "segment", { timeout: 60_000 });
   expect(loaded).toEqual(expect.arrayContaining(["200 /calls-media/vision_wasm_internal.js", "200 /calls-media/vision_wasm_internal.wasm", "200 /call-effects/selfie-segmenter-landscape.tflite"]));
+  // Escape closes the dialog alone, the call's column stays.
+  await closeSettings(page);
+  await expect(panel).toBeVisible();
   await expect(await moreEntry(panel, "Hintergrund weichzeichnen")).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
 
   // A picture: the forest behind the (fake camera's) picture – its pale sky in the corner.
-  await panel.getByRole("button", { name: "Wald" }).click();
+  // The arrow beside the camera leads straight to the backgrounds.
+  await panel.getByRole("button", { name: "Video und Hintergrund" }).click();
+  await dialog.getByRole("button", { name: "Wald" }).click();
+  await closeSettings(page);
   await expect(await moreEntry(panel, "Virtueller Hintergrund")).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await expect
@@ -178,29 +198,89 @@ test("background blur, a picture behind the person, the fallbacks and the enhanc
   // Off: the camera as it comes again; on: the last effect.
   await more(panel, "Virtueller Hintergrund");
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
+  dialog = await settingsAt(page, panel, "Video und Hintergrund");
   await expect(background).toHaveAttribute("data-effect-pipeline", "none");
+  await closeSettings(page);
   await more(panel, "Virtueller Hintergrund");
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
-  await panel.getByRole("button", { name: "Aus", exact: true }).click();
+  dialog = await settingsAt(page, panel, "Video und Hintergrund");
+  await dialog.getByRole("button", { name: "Aus", exact: true }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: false, live: true });
+  await closeSettings(page);
 
   // The enhanced noise suppression: RNNoise from Flowplan itself, on and off.
   await panel.getByRole("button", { name: "Mikrofon an", exact: true }).click();
-  const sound = panel.locator("[data-noise]");
+  // The arrow beside the microphone leads straight to the sound.
+  await panel.getByRole("button", { name: "Audioeinstellungen" }).click();
+  const sound = dialog.locator("[data-noise]");
   await expect(sound).toHaveAttribute("data-noise", "off");
-  await panel.getByRole("checkbox", { name: "Rauschunterdrückung (verstärkt)" }).check();
+  await dialog.getByRole("checkbox", { name: "Rauschunterdrückung (verstärkt)" }).check();
   await expect(sound).toHaveAttribute("data-noise", "on", { timeout: 20_000 });
   // (The worklet's module is fetched by the audio worklet, which the page's responses do not list.)
   expect(loaded.some((l) => /^200 \/calls-media\/rnnoise(_simd)?\.wasm$/.test(l))).toBe(true);
+  await closeSettings(page);
   await expect(panel.getByRole("button", { name: "Stummschalten", exact: true })).toBeVisible();
   // Muted and on again: it comes back with the microphone.
   await panel.getByRole("button", { name: "Stummschalten", exact: true }).click();
+  await panel.getByRole("button", { name: "Audioeinstellungen" }).click();
   await expect(sound).toHaveAttribute("data-noise", "off");
+  await closeSettings(page);
   await panel.getByRole("button", { name: "Mikrofon an", exact: true }).click();
+  await panel.getByRole("button", { name: "Audioeinstellungen" }).click();
   await expect(sound).toHaveAttribute("data-noise", "on", { timeout: 20_000 });
-  await panel.getByRole("checkbox", { name: "Rauschunterdrückung (verstärkt)" }).uncheck();
+  await dialog.getByRole("checkbox", { name: "Rauschunterdrückung (verstärkt)" }).uncheck();
   await expect(sound).toHaveAttribute("data-noise", "off");
+  await closeSettings(page);
   await panel.getByRole("button", { name: "Auflegen" }).click();
+  expect(errors).toEqual([]);
+});
+
+test("the settings dialog leaves the call running: shortcuts, focus, camera, hanging up", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The same call screen on phones.");
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const { board } = await setup(page);
+  const panel = await startCall(page, board.id);
+  const cam = panel.getByRole("button", { name: /^Kamera (an|aus)$/, includeHidden: true });
+  const mic = panel.getByRole("button", { name: /^(Mikrofon an|Stummschalten)$/, includeHidden: true });
+  const dialogs = page.getByRole("dialog", { name: "Geräte und Einstellungen" });
+
+  // Opened with the keyboard from "Mehr": the camera stays off and the preview says so.
+  await panel.getByRole("button", { name: "Mehr", exact: true }).focus();
+  await page.keyboard.press("Enter");
+  await panel.getByRole("menu", { name: "Mehr" }).getByRole("menuitem", { name: "Geräte und Einstellungen" }).press("Enter");
+  await expect(dialogs).toBeVisible();
+  await dialogs.getByRole("tab", { name: "Audio" }).focus();
+  await page.keyboard.press("ArrowDown");
+  const preview = dialogs.locator(".call-settings-preview");
+  await expect(preview).toContainText("Kamera aus");
+  await expect(preview.locator("video")).toHaveCount(0);
+  await expect(cam).toHaveAttribute("aria-pressed", "false");
+
+  // Its shortcuts work meanwhile.
+  await page.keyboard.press("ControlOrMeta+e");
+  await expect(preview.locator("video")).toHaveCount(1);
+  await expect(cam).toHaveAttribute("aria-pressed", "true");
+  const muted = await mic.getAttribute("aria-pressed");
+  await page.keyboard.press("ControlOrMeta+d");
+  await expect(mic).toHaveAttribute("aria-pressed", muted === "true" ? "false" : "true");
+
+  // Escape: the focus is back where the dialog was opened from.
+  await closeSettings(page);
+  await expect(panel.getByRole("button", { name: "Mehr", exact: true })).toBeFocused();
+  const arrow = panel.getByRole("button", { name: "Audioeinstellungen" });
+  await arrow.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialogs).toBeVisible();
+  await closeSettings(page);
+  await expect(arrow).toBeFocused();
+
+  // The call ends while the dialog is open: it closes with it.
+  await arrow.press("Enter");
+  await expect(dialogs).toBeVisible();
+  await panel.getByRole("button", { name: "Auflegen", includeHidden: true }).dispatchEvent("click");
+  await expect(dialogs).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -217,13 +297,14 @@ test("without the model the oval stands in, with a notice; without the canvas's 
   const { board } = await setup(page);
   const panel = await startCall(page, board.id);
   await panel.getByRole("button", { name: "Kamera an", exact: true }).click();
-  await more(panel, "Geräte und Einstellungen");
-  await panel.getByRole("button", { name: "Stark weichzeichnen" }).click();
+  const dialog = await settingsAt(page, panel, "Video und Hintergrund");
+  await dialog.getByRole("button", { name: "Stark weichzeichnen" }).click();
   await expect.poll(() => ownTrack(page)).toMatchObject({ drawn: true, live: true });
-  await expect(panel.locator("[data-effect-pipeline]")).toHaveAttribute("data-effect-pipeline", "oval");
-  await expect(panel.getByText("Die Personenerkennung ließ sich nicht laden", { exact: false }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.locator("[data-effect-pipeline]")).toHaveAttribute("data-effect-pipeline", "oval");
+  await expect(dialog.getByText("Die Personenerkennung ließ sich nicht laden", { exact: false }).first()).toBeVisible({ timeout: 60_000 });
   // Frames keep coming.
   await expect.poll(async () => (await ownTrack(page)).width).toBeGreaterThan(0);
+  await closeSettings(page);
   await panel.getByRole("button", { name: "Auflegen" }).click();
   expect(errors).toEqual([]);
 });
@@ -259,8 +340,9 @@ test("screens are shared with their sound, two at once, and each side hears the 
       .toEqual(["live"]);
 
     // She shares too, without sound: two screens at once, on both sides.
-    await more(otherPanel, "Geräte und Einstellungen");
-    await otherPanel.getByRole("checkbox", { name: "Ton teilen" }).uncheck();
+    const herSettings = await settingsAt(other, otherPanel, "Audio");
+    await herSettings.getByRole("checkbox", { name: "Ton teilen" }).uncheck();
+    await closeSettings(other);
     await otherPanel.getByRole("button", { name: "Bildschirm teilen" }).click();
     const herAsk = (await other.evaluate(() => (window as unknown as { __display: { audio?: unknown }[] }).__display)) ?? [];
     expect(herAsk.at(-1)?.audio).toBeFalsy();
