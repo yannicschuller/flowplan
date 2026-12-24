@@ -1,17 +1,27 @@
 ---
 name: sync-upstream
-description: Bring new upstream commits (yannicschuller/flowplan) into this fork's modules/ layout – map new upstream files, read the port list, run the skill's sync-upstream.mjs, resolve conflicts and port changes into code the fork moved or rewrote, then reconcile UI with K-Note, verify Tailwind and interactions, check the lockfile, suite and boundaries baseline. Also says what a fork refactor must record so the next sync finds its code. Use when the user says "sync upstream", "merge upstream", "cập nhật upstream", "lấy commit upstream", asks what upstream changed, hands you a port list, or when `git fetch upstream` shows new commits.
+description: Bring new upstream commits (yannicschuller/flowplan) into this fork's modules/ layout – map new upstream files, read the port list, run the skill's sync-upstream.mjs, resolve conflicts and port changes into code the fork moved or rewrote, split new areas into modules, give new screens K-Note's Notion-style design, untangle the new modules, update the mapping, and verify with the full suite, browser specs and gallery pictures. Also says what a fork refactor must record so the next sync finds its code. Use when the user says "sync upstream", "merge upstream", "cập nhật upstream", "lấy commit upstream", asks what upstream changed, hands you a port list, or when `git fetch upstream` shows new commits.
 ---
 
 # /sync-upstream – upstream commits into the modules layout
 
 Upstream keeps its sources in `lib/` and `components/`; the fork moved them to `modules/<m>/` and has since cut some files apart. A plain `git merge` conflicts everywhere. [sync-upstream.mjs](sync-upstream.mjs) moves the merge base and the upstream tip the same way first, so only real content conflicts remain, and [port-list.mjs](port-list.mjs) says, per upstream declaration, where its change has to land in the fork.
 
-This folder holds the tools (`move.mjs`, `redirect-imports.mjs`, `sync-upstream.mjs`, `port-list.mjs`, `upstream-tests.mjs`, `moved-tree.mjs` (an upstream revision moved into the fork's layout, for `sync-upstream.mjs` and `upstream-tests.mjs`), `ts-parse.mjs`, the TypeScript parser the first two share, and `json-merge3.mjs`, the three-way merge of a conflicted JSON record: [reference.md § Conflict recipes](reference.md#conflict-recipes)), the mapping they read (`modules.json`, `renames.json`, `redirects.json`, `rewrites.json`), `test-file-names.mjs` (the names the lint rule `anti-slop/test-file-names` rejects, for the port list) and `upstream-tests.json` (upstream's test files at the last sync). Commands below run from the repository root.
+This folder holds the tools (`move.mjs`, `redirect-imports.mjs`, `sync-upstream.mjs`, `port-list.mjs`, `upstream-tests.mjs`, `unrecorded.mjs` (what the sync left different from upstream without a record), `gallery-sheets.mjs` (contact sheets of gallery pictures), `moved-tree.mjs` (an upstream revision moved into the fork's layout, for `sync-upstream.mjs` and `upstream-tests.mjs`), `ts-parse.mjs`, the TypeScript parser the first two share, and `json-merge3.mjs`, the three-way merge of a conflicted JSON record: [reference.md § Conflict recipes](reference.md#conflict-recipes)), the mapping they read (`modules.json`, `renames.json`, `redirects.json`, `rewrites.json`), `test-file-names.mjs` (the names the lint rule `anti-slop/test-file-names` rejects, for the port list) and `upstream-tests.json` (upstream's test files at the last sync). Commands below run from the repository root.
 
 The owner's rule (2026-12-07): refactors may cause conflicts; what must hold is that **every upstream change points at the exact place in the fork that needs it**. Your job is that every upstream change ends up in the right fork file, and every one that the tools could not place is named in your report.
 
 Vocabulary: `GLOSSARY.md`. Background: `docs/architecture/modules.md` §6, `docs/refactor-plan.md` (Bước 2, "Chiến lược sync"). Conflict recipes and the hand merge: [reference.md](reference.md).
+
+## The whole job
+
+"Sync upstream" means steps 1–10, each to its **Done when** line (owner, 2026-12-25). The owner does not have to ask for the module split, the design match, the untangle or the mapping update separately. Keep a checklist of the ten steps and report a step that could not be finished as open.
+
+**Agents.** Hand out what is independent, several agents in one message, and do the rest yourself:
+
+- step 4: hand items of the port list, grouped by fork module; step 4a: one new screen or area each; step 6: failing specs grouped by surface.
+- Each brief names the files the agent owns (no file has two owners), the port list items or spec names, the upstream diff to read (`git diff upstream-moved~1 upstream-moved -- <file>`, or the moved shas before the merge), and the checks to run. Agents edit files only: no `git add`, commit, stash, checkout or build. Shared files stay with you: the JSON records, `tailwind.css`, `.oxlintrc.json`, `app/globals.css`, `host-registration.ts`, `AGENTS.md`.
+- A report is a claim: read the diff of each agent before you commit it.
 
 ## When to stop and ask the owner
 
@@ -28,13 +38,19 @@ Announce and continue unless told otherwise: **upstream adds a new feature area*
 
 ## 1. Preconditions
 
+Work in a worktree of its own. Local `main` stays at the state before the sync until step 9, so `main` below is always "the fork before".
+
 ```bash
-git status --short                 # nothing staged or modified; untracked files are left alone
-fork_before=$(git rev-parse HEAD)    # retain through the sync, including follow-up commits
 git fetch upstream                 # remote `upstream` = yannicschuller/flowplan
+tip=$(git rev-parse --short=8 upstream/main)
+git worktree add "../knote-sync-$tip" -b "kuro/sync-$tip" main && cd "../knote-sync-$tip" && pnpm install --frozen-lockfile
+df -h .                            # the builds, test servers and pictures need about 15 GB
+pnpm exec oxlint --type-aware --config oxlint.strict.mjs -f json > "$TMPDIR/lint-before.json"   # for step 6
 git log --oneline HEAD..upstream/main | wc -l   # 0 → nothing to do, stop
 node .claude/skills/sync-upstream/port-list.mjs > "${TMPDIR:-/tmp}/port-list.md"   # last Upstream-Reviewed sha → upstream/main
 ```
+
+Every shell call may start in another folder: begin each with `cd` into the worktree.
 
 Read the counts line first (`rewritten 0 · moved 2 · … · auto 378`). Keep the file: the report quotes it. A declaration can have multiple rewrite destinations. Check each listed file and note. A `rewritten` or `moved` code item with several destinations (or a declaration of 150+ lines, such as `WorkspaceApp`) gets one `at: <hunk> → <file>:<line>` line per hunk: where the hunk's old lines, or for an addition its context, sit in the fork now; `(ambiguous)` lists up to three places, `not found` means search by hand. Sync stops before merging if classification fails or a path is unmapped.
 
@@ -46,6 +62,7 @@ Look at `## unmapped`. The preflight of `sync-upstream.mjs` only lists new **top
 - New folder `lib/<x>/` or `components/<x>/` → a line in `FOLDERS` in [move.mjs](move.mjs): `"lib/<x>": ["<module>", false]` (false: the folder name is dropped, `lib/calls/a.ts` → `modules/calls/a.ts`; `components/…` lands in `modules/<module>/ui/`).
 - `app/<name>.css` that upstream components import → `"app/<name>.css": "<module>"` in `modules.json`; it moves to `modules/<module>/ui/<name>.css`.
 - New feature area: folder and `lib/<x>*.ts` files form a new module named after the folder; it needs no `scripts/modules/layers.json` entry (feature is the default layer).
+- A part of a new area that changes for its own reason becomes a module of its own, even where upstream keeps it in an existing folder: the sync of `f8bbb720` made `collect`, `office` and `webdav` from new folders, and cut `encrypted-folders` out of upstream's folders and auth files (`7dcbe119e`). Whole files go there through `modules.json`; exports cut out of a file after the merge, through `redirects.json`. List each new module in `docs/architecture/modules.md`.
 - `rename needed: add it to renames.json` (a new upstream file whose name `anti-slop/test-file-names` rejects, e.g. `tests/image-providers-mock.ts`) → an entry in [renames.json](renames.json): `{ "from": "tests/image-providers-mock.ts", "to": "tests/image-providers.test-utils.ts", "note": "anti-slop/test-file-names: …" }` (a helper or mock is `<subject>.test-utils.ts`, test data `<subject>.fixture.ts`). Nothing to rename in the fork: the moved trees bring the file under its new name and upstream's imports of it already re-pointed.
 
 ```bash
@@ -54,6 +71,8 @@ git add .claude/skills/sync-upstream/modules.json .claude/skills/sync-upstream/m
 git commit                                             # chore: map upstream <area> to modules (cf. 01921b5f)
 node .claude/skills/sync-upstream/sync-upstream.mjs --dry-run       # needs the commit (clean tree); previews the conflicts
 ```
+
+**Done when** `unmapped` is 0 and every new area has a module or a reason why it joins an existing one.
 
 The dry run changes nothing. It must get past "add these upstream files"; its `CONFLICT` lines are the files step 4 will make you resolve.
 
@@ -78,7 +97,7 @@ Write down, before merging, the list of items that need a hand: every `moved`, `
 
 Use the same base and tip as the port list. Inspect changed components, stylesheets, tokens, assets, loading states, route imports and browser tests. Include consumers of changed shared selectors and tokens even when their TSX is unchanged. Compare the actual fork paths and inspect pending local UI work or relevant PRs for overlap. Integrate a PR only when authorized.
 
-For each affected surface note the existing K-Note control, the upstream behaviour to preserve, its destination and how to exercise it. Capture the pre-sync state before changing it, or reproduce it from `$fork_before` in isolation. Keep evidence outside tracked files. Use the repository's seeded fixtures, fixed clock, viewport, locale, theme and motion settings. Compare the corresponding upstream screen at the pinned tip. Its committed visual baselines are useful references when available. Label different locales, fixtures or platforms and avoid treating their pixel differences as regressions.
+For each affected surface note the existing K-Note control, the upstream behaviour to preserve, its destination and how to exercise it. Capture the pre-sync state before changing it, or reproduce it from `main` in isolation. Keep evidence outside tracked files. Use the repository's seeded fixtures, fixed clock, viewport, locale, theme and motion settings. Compare the corresponding upstream screen at the pinned tip. Its committed visual baselines are useful references when available. Label different locales, fixtures or platforms and avoid treating their pixel differences as regressions.
 
 ## 4. Merge
 
@@ -121,9 +140,11 @@ Upstream-Reviewed: <full 40-char tip sha>
 
 ## 4a. Reconcile the UI before accepting the merge
 
+New screens get K-Note's Notion-style design, written down in `DESIGN.md`: ui-kit controls (`modules/ui/ui/ui-kit/`), Tailwind utilities and the scale tokens, the product name "K-Note" in interface texts ("Flowplan" stays in `docs/`). Convert each new `modules/<m>/ui` folder in this sync: its upstream style sheet goes, and the records of the row "converts a module's styles to Tailwind" ([below](#when-the-fork-changes-code)) are made. **Done when** no new UI folder has a style sheet of its own without a reason in `rewrites.json`, and each new screen has a gallery scene.
+
 1. Separate data, permissions, accessibility and input behaviour from presentation. Map each new action onto the fork's current menu, panel, shortcut or touch equivalent. Keep existing defaults, focus, Escape/back, undo and per-view draft ownership. Check reading mode and read-only permissions separately. Preserve saved personal filters independently of shared filters.
 2. Reuse fork controls, tokens, icons and responsive conventions for new UI. Check `modules/ui/ui/tailwind.css`, the lint overrides, `css-partials.json` and `rewrites.json` for each affected element. Conversion is incremental. Restore emitted utilities on converted controls, including controls added to existing screens. Avoid a second CSS implementation. Keep genuinely shared, dynamic and feature-specific CSS scoped to its consumers. Check for dead selectors after renames, imported global resets, duplicate layout rules, desktop window insets and touch-only overrides.
-3. Review the complete stylesheet diff with `git diff --name-status "$fork_before" -- '*.css'` and `git diff "$fork_before" -- app/globals.css modules/ui/ui/tailwind.css src/routes/__root.tsx`. Include untracked additions. Report added, modified and deleted files separately. A file scanned by Tailwind may still use CSS. Inspect actual class names and computed styles. Keep the mappings and test ledger current in the same commit. Run `node scripts/partial-utilities.mjs --write` after partial conversions and `pnpm run cn` after changing the utility vocabulary. Tighten existing CSS limits with `node --import tsx scripts/css-scale.ts`. Never raise limits to hide regressions.
+3. Review the complete stylesheet diff with `git diff --name-status main -- '*.css'` and `git diff main -- app/globals.css modules/ui/ui/tailwind.css src/routes/__root.tsx`. Include untracked additions. Report added, modified and deleted files separately. A file scanned by Tailwind may still use CSS. Inspect actual class names and computed styles. Keep the mappings and test ledger current in the same commit. Run `node scripts/partial-utilities.mjs --write` after partial conversions and `pnpm run cn` after changing the utility vocabulary. Tighten existing CSS limits with `node --import tsx scripts/css-scale.ts`. Never raise limits to hide regressions.
 
 ## 5. Lockfile
 
@@ -165,9 +186,9 @@ Upstream's tests are the measure of the sync: they come in with the merge as ups
 node .claude/skills/sync-upstream/upstream-tests.mjs --write    # upstream-tests.json ← tests/ of the moved tip; prints the problems
 git add .claude/skills/sync-upstream/upstream-tests.json        # commit with the merge's follow-ups (chore: upstream-tests.json takes the tests of the upstream merge)
 merge=$(git log -1 --format=%H --grep='^Upstream-Reviewed:')    # the merge commit; ^1 is the fork before it
-touched=(${(f)"$(git diff --name-only "$merge^1" "$merge" -- 'tests/*.test.ts')"})
-for f in <the fork files of your moved and rewritten items>; do touched+=(${(f)"$(git grep -l -F "${f%.*}" -- 'tests/*.test.ts')"}); done
-node --import tsx --import ./tests/helpers/cleanup.mjs --test "${(u)touched[@]}"
+git diff --name-only --diff-filter=d "$merge^1" "$merge" -- 'tests/*.test.ts' > "$TMPDIR/touched"
+git grep -l -F -e <fork file of a hand item, without extension> -e <…> -- 'tests/*.test.ts' >> "$TMPDIR/touched"
+sort -u "$TMPDIR/touched" | xargs node --import tsx --import ./tests/helpers/cleanup.mjs --test
 ```
 
 `upstream-tests.mjs` lists the problems; `tests/upstream-tests.test.ts` fails on the same list, and when `upstream-tests.json` is not of the last `Upstream-Reviewed` sha (a short sha in that trailer fails too).
@@ -190,11 +211,15 @@ An upstream test that fails only on the fork's defaults is adapted, not the code
 
 For every affected screen, compare cropped screenshots of K-Note before the sync, upstream and the integrated build. Include desktop and phone, light and dark, narrow layouts and relevant open menus, hover, selected and focus states. Check shared navigation, settings, editor and database controls when global styles change. Inspect the actual images for clipping, overlap, stray borders, contrast and missing controls. Exercise the actions in browser tests, including keyboard, touch, view changes during pending saves and persistence after reload where applicable. Adapt outdated locators to the intended K-Note interaction while keeping assertions on the outcome. Reproduce and fix regressions, rebuild and rerun affected cases. Update only reviewed intentional screenshots on the repository's baseline platform. Preserve the original evidence.
 
+Upstream's new browser specs and gallery scenes drive upstream's controls, so some fail on K-Note's interface: [reference.md § K-Note's controls in upstream's specs and scenes](reference.md#k-notes-controls-in-upstreams-specs-and-scenes) has the equivalents. Pictures of every scene that is new or covers a changed screen:
+
 ```bash
-node --import tsx --test tests/{tailwind-converted,partial-utilities,cn,css-scale,css-tokens,port-list,upstream-tests}.test.ts
-# Run pnpm run test:browser --build with the affected spec paths after the production build exits.
-# After pnpm run build, also run pnpm test:contracts and pnpm run check:standalone.
+git diff main -- scripts/gallery/scenes.ts | grep -oE '^\+ +id: "[a-z0-9-]+"'     # the new scenes
+pnpm run gallery --out "$TMPDIR/gal" --scene <id>,<id>                            # uses dist: after pnpm run build
+node .claude/skills/sync-upstream/gallery-sheets.mjs "$TMPDIR/gal" "$TMPDIR/sheets"   # three scenes a sheet; look at every sheet
 ```
+
+A flaw in a picture: compare with `main` (`git diff main -- <the component and its style sheets>`). The merge caused it → fix it. It was there before → name it once in the report.
 
 If evidence is missing, identify the exact unverified surface and cause. A passing build or unchanged component alone cannot establish visual parity.
 
@@ -202,15 +227,22 @@ Accept: `node .claude/skills/sync-upstream/upstream-tests.mjs --accept <test fil
 
 Reading a failure of a touched upstream test: the test file is upstream's (or differs only as its note says), so the cause is in code. Code of a `moved`, `rewritten` or `gone` item from your list → missed port (step 4.2), the most likely case. Otherwise sort it as below.
 
-Then the whole suite:
+Then the whole suite, after the last edit of step 7 too. Within a group everything runs at the same time; a group starts when the one before has exited (specs started while `dist-e2e` is still being written fail without a cause):
 
 ```bash
-pnpm run typecheck
-pnpm test
-pnpm run i18n && git status --short locales    # must print nothing
-pnpm run check:fast
-pnpm run build && pnpm run check:standalone
+# 1
+pnpm run typecheck; pnpm lint; pnpm run check:fast; pnpm run i18n && git status --short locales   # locales: must print nothing
+pnpm run build && NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES=de pnpm run build:e2e
+# 2
+TZ=UTC pnpm test --test-reporter=tap > "$TMPDIR/suite.log"
+pnpm run check:standalone; pnpm test:contracts
+# 3: every spec file the merge touched and those of the changed screens
+TEST_SERVERS=4 TEST_BASE_URL=http://127.0.0.1:4710 FLOWPLAN_DATA_DIR=/tmp/flowplan-inline-e2e.sync NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES=de \
+  pnpm exec playwright test --reporter=line --output="$TMPDIR/pw" tests/browser/<name>.spec.ts …
+pnpm run test:browser --build tests/browser/e2ee.spec.ts       # starts its own server
 ```
+
+**Done when** every command passes apart from the known failures below, every failed spec has passed in a re-run, and every sheet has been looked at.
 
 Known failures that are not code: `docker-user` ×2, `sheet-numbers` ×3 (pass with `TZ=UTC`), `space-git-export` ×1 on macOS/JST, `task-reminders` "quick add" (upstream test: "today 00:01 UTC" must be past, so it fails from local midnight until 00:01 UTC, i.e. 00:00–09:01 JST; with `TZ=UTC` it fails only in the first minute of the UTC day); `db-rows-383` "a cached SELECT * follows a column added later" (upstream test race, fails on pristine upstream cca7948e too: the first `db()` starts the opening data steps in asynchronous transactions, and the test's first synchronous write lands while one holds the database; passes or fails by runner timing; drop this entry once upstream fixes it); flaky under load: `text-links`, `text-backlinks`, `reactions`, `study-custom`, `document-conversion-limits` (timing), `zip-import-batches`, `affine-large-import`, `mobile-widgets` "time this week…". `properties-yjs` "formatted text merges the same in any order" is a `todo` test: it shows as todo, never as a failure. `tests/cn.test.ts` "the committed tables are current" fails when upstream TSX brings a class group the tables lacked: `pnpm run cn`, commit `modules/ui/cn-tables.ts` with the merge's follow-ups. Any other failure: rerun that file alone three times (`node --import tsx --import ./tests/helpers/cleanup.mjs --test tests/<name>.test.ts`) before blaming anything.
 
@@ -220,7 +252,28 @@ Then sort each real failure:
 - **Missed port**: upstream changed code the fork moved or rewrote and the change did not arrive. Port it (step 4.2).
 - **Upstream behaviour**: it fails because of upstream's own code. Leave it; report it with the failing test and the upstream commit.
 
-## 7. Boundaries baseline
+## 7. Untangle the new modules
+
+With the merge committed and the suite green, run the `kuro-untangled` skill on the new modules and the ones they share a rule with. (Without that skill: list the imports between those modules with `scripts/modules/boundaries.mjs` and make the same cuts.)
+
+- Scan `HEAD` before the cuts and keep the JSON; scan again after each cut and compare the edges between modules: the predicted edge is gone, none is new, no runtime cycle.
+- Look first for a rule or a protocol value two modules spell out (a lock key, a header name): it gets one owner in the lowest module both may import. In `f8bbb720` that was `modules/files/file-locks.ts` for `office` and `webdav`. "No cut is worth it" is a valid result; write down why.
+- A bug found on the way is its own `fix(<module>)` commit with a test that fails without it.
+- Decision log and report go to `tmp/untangle-<name>/`, never into a commit.
+- Every cut is recorded in the same commit (`redirects.json`, `rewrites.json`; step 8 checks it).
+
+**Done when** the report renders and the suite of step 6 has passed again on the last commit.
+
+## 8. Mapping and boundaries baseline
+
+Upstream code changed in steps 4 to 7 without a record is lost for the next sync. **Done when** both of these end at 0:
+
+```bash
+node .claude/skills/sync-upstream/unrecorded.mjs        # declarations and CSS rules that differ from upstream unrecorded; about a minute
+node .claude/skills/sync-upstream/upstream-tests.mjs    # problems 0
+```
+
+Then the boundaries:
 
 ```bash
 node scripts/modules/boundaries.mjs --write-baseline
@@ -231,7 +284,14 @@ A sync may add entries (new upstream code). Group the added lines by cause – f
 
 Read upstream's change per module in fork paths: `git diff upstream-moved~1 upstream-moved -- modules/<m>`. The branch is local and created by the first sync after `6eab069f`; a hand merge updates it with the recipe's last step.
 
-## 8. Report
+## 9. Land and clean up
+
+1. Commit in parts: `refactor`, one `fix` per bug, `test(browser)`, `chore(sync)` for the records; both trailers of `CLAUDE.md`.
+2. In the main checkout: `git merge --ff-only kuro/sync-<tip8>`, then `pnpm install --frozen-lockfile`. If `main` moved meanwhile, merge it into the sync branch first and run step 6 again.
+3. Copy `tmp/untangle-<name>/` to the main checkout. Then remove what this sync made: the worktree (check that it holds nothing uncommitted), its branch, tags, `/tmp/flowplan-inline-e2e.sync*`.
+4. Push only when the owner asks. "Visual regression" on GitHub then fails for every screen the sync changed on purpose. Say so, and offer new baselines: run the workflow with `update` (on `main` they arrive on the branch `visual-baselines`), look at the differences, then merge.
+
+## 10. Report
 
 - UI by surface, with what stayed K-Note, what was adapted, new screens, CSS additions/modifications/deletions, cropped comparisons, interactions tested and gaps. Distinguish local integration from remote PR status.
 - Range: `<from 8>..<tip 8>`, commit count, merge commit sha.
@@ -242,9 +302,9 @@ Read upstream's change per module in fork paths: `git diff upstream-moved~1 upst
 - Verify suite: pass/fail per command; failures sorted into layout / missed port / upstream / known flake.
 - Strict lint: error count per rule before → after; every hit left in upstream code, with why.
 - Baseline: before → after (runtime, type-only) and the added entries by cause.
+- Untangle: the cuts, the edges gone, bugs fixed (say whether each was on `main` or came with the merge), and the path of the report.
+- What was not checked, and flaws that were there before.
 - Open questions for the owner.
-
-Do not push unless asked.
 
 ## When the fork changes code
 
@@ -256,7 +316,7 @@ The next sync can only point at fork code that is recorded. Any commit that move
 | moves a whole file to another module, same name | [modules.json](modules.json): the upstream path's value becomes the new module (`"lib/cell-text.ts": "shared"`, `16d7d37a`). A file in a `FOLDERS` folder gets an entry of its own, which wins over the folder rule; only the module segment changes (`"lib/restarts/history.ts": "admin"` → `modules/admin/restarts/history.ts`) | upstream's edits follow the file |
 | cuts exports out of a file into another (a knot cut) | [redirects.json](redirects.json) (`from`, `to`, `names`; optional `importers`: fork paths of the production importers the cut re-pointed, only for a cut whose origin file re-exports the names as a facade – every other importer, tests included, keeps the facade) | `redirect-imports.mjs` re-points upstream callers (with `importers`: only those files; without: all); edits show as `moved`. When `to` is a wrapper or a re-export, set `implementation` to the fork file containing the declaration so the port list points there. Run `tests/port-list.test.ts` to check destinations and importer paths. |
 | re-implements declarations instead of moving them | [rewrites.json](rewrites.json) (`from`, `names`, `to`, `note`) | edits show as `rewritten` with their diff |
-| converts a declaration's SQL to the query builder (`modules/platform/orm.ts`) | [rewrites.json](rewrites.json): one entry per file and conversion commit, `from` = `to` = the file, every converted top-level declaration in `names`, `note` starting "Drizzle:" and naming what stayed raw | upstream's SQL edits to those declarations show as `rewritten`; port the change into the Drizzle query (the column names are the SQL's) |
+| converts a declaration's SQL to the query builder (`modules/platform/orm.ts`; in a correlated subquery write the outer columns as `table.column`, because the builder renders them bare and the subquery then compares with itself) | [rewrites.json](rewrites.json): one entry per file and conversion commit, `from` = `to` = the file, every converted top-level declaration in `names`, `note` starting "Drizzle:" and naming what stayed raw | upstream's SQL edits to those declarations show as `rewritten`; port the change into the Drizzle query (the column names are the SQL's) |
 | converts a module's styles to Tailwind (removes its rules from a style sheet, or the whole sheet) | [rewrites.json](rewrites.json): a CSS entry per style sheet (`from` the sheet's fork path; `names: ["*"]` for the whole sheet, else `selectors`; `prefixes` = the module's class prefixes; `to` the TSX that now carries the utilities; `note` starting "Tailwind:"). In the same commit: the folder as `@source` in `modules/ui/ui/tailwind.css` and as an override turning the `shadcn/*` rules on in `.oxlintrc.json` (`files: ["<folder>/**"]`; while only some files of the folder are converted, each file instead, in both places); `tests/tailwind-converted.test.ts` checks the three agree; `pnpm run cn` | upstream's edits to those rules show as `rewritten` with their diff, rule by rule; a rule upstream adds anywhere with a converted prefix too. A rule that merged cleanly back into a style sheet fails `tests/tailwind-converted.test.ts` |
 | moves rules out of a shared style sheet into a fork-owned one (the facade's menus and dialogs: `app/globals.css` → `modules/ui/ui/facade.css`) | [rewrites.json](rewrites.json): a CSS entry with `from` the sheet, `names` the moved rules' keys as the port list prints them (`.modal`, `@media (max-width: 600px) › .modal`), `to` the new sheet, `note` starting "Tailwind:". No `prefixes`: the modules' own rules on those classes stay | upstream's edits to those rules show as `rewritten`; port them to the new sheet. A moved rule back in `from` (a conflict resolved to upstream's side) fails `tests/tailwind-converted.test.ts` |
 | changes or deletes an upstream file under `tests/` (other texts, the fork's layout, an assertion for its own behaviour) | [rewrites.json](rewrites.json): `from` = `to` = the test file, `names: []`, `note` saying why (the layout, the fork's feature or decision, the commit), then `upstream-tests.mjs --accept <file>`; again after every later edit of that file. Fork-added lines need it too; a fork-only test file does not | `tests/upstream-tests.test.ts` fails on an unrecorded or unaccepted difference; an upstream edit of a recorded file is a problem until someone checked the merge kept it |

@@ -14,7 +14,7 @@
     {
       "from": "app/mobile-ux.css",
       "selectors": [
-        "@media (max-width: 767.98px) › .sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:not(#sidebar-filter):has(input:placeholder-shown)"
+        ".sidebar[data-drawer-compact]:not([data-filter-open]) .sidebar-panel .tree-filter:not(#sidebar-filter):has(input:placeholder-shown)"
       ],
       "to": [
         "app/mobile-ux.css"
@@ -76194,8 +76194,8 @@
     {
       "from": "app/mobile-ux.css",
       "selectors": [
-        "@media (max-width: 767.98px) › .sidebar[data-drawer-compact] .workspace-switch",
-        "@media (max-width: 767.98px) › .app-shell:not(.keyboard-open, .focus-mode) .sidebar[data-drawer-compact] .workspace-switch"
+        ".sidebar[data-drawer-compact] .workspace-switch",
+        ".app-shell:not(.keyboard-open, .focus-mode) .sidebar[data-drawer-compact] .workspace-switch"
       ],
       "to": [
         "app/mobile-ux.css"
@@ -98074,7 +98074,7 @@
         ".ai-picture-error > span",
         ".ai-picture-error small",
         ".ai-picture .modal-actions",
-        "@media (max-width: 600px) › .ai-picture-actions > .button"
+        ".ai-picture-actions > .button"
       ],
       "to": [
         "app/globals.css"
@@ -98499,7 +98499,8 @@
         ".flowlet-caption > :first-child",
         ".flowlet-bind-button",
         ".flowlet-unbound",
-        ".flowlet-consent,\n.flowlet-bindings",
+        ".flowlet-consent",
+        ".flowlet-bindings",
         ".flowlet-consent-title",
         ".flowlet-consent-text",
         ".flowlet-consent-list",
@@ -98514,7 +98515,7 @@
         ".flowlet-version-actions",
         ".home-flowlet-missing",
         ".flowlet-host-note",
-        ".flowlet-notice,\n.flowlet-problem",
+        ".flowlet-notice",
         ".flowlet-problem",
         ".flowlet-muted",
         ".flowlet-files li.active",
@@ -104737,7 +104738,8 @@
     {
       "from": "app/mobile-ux.css",
       "selectors": [
-        ".sidebar :is(.main-nav > button, .page-nav-title, .favorite-nav, .add-space, .sidebar-more), .sidebar .nav-section-title > .space-toggle"
+        ".sidebar :is(.main-nav > button, .page-nav-title, .favorite-nav, .add-space, .sidebar-more)",
+        ".sidebar .nav-section-title > .space-toggle"
       ],
       "to": [
         "app/mobile-ux.css"

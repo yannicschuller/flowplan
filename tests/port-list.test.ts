@@ -690,6 +690,15 @@ const analyzeCss = (extra: Record<string, JsonValue | undefined> = {}): Item[] =
   analyzeCssFile({ file: CSS_FILE, status: "M", forkFile: CSS_FILE, baseRules: cssRulesOf(CSS_BASE), tipRules: cssRulesOf(CSS_TIP), hunks: cssHunks, forkExists: true, ...extra });
 const VIEWER_TSX = "modules/viewers/ui/html-viewer.tsx";
 
+// css-rules.mjs compares each selector of a rule on its own; a whole key
+// ("@media … › .a, .b") in `selectors` never matches and hides nothing.
+test("a style record names single selectors, without their media query", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { rewrites } = z.object({ rewrites: z.array(z.object({ from: z.string().optional(), selectors: z.array(z.string()).optional() })) }).parse(JSON.parse(readFileSync(".claude/skills/sync-upstream/rewrites.json", "utf8")));
+  const dead = rewrites.flatMap(({ from, selectors = [] }) => selectors.filter((selector) => selector.includes(" › ") || cssRulesOf(`${selector} {}`)[0]?.selectors.length !== 1).map((selector) => `${from}: ${selector}`));
+  assert.deepEqual(dead, []);
+});
+
 test("a style sheet's rules: selector keys inside their at-rules, comments right above, classes", () => {
   const rules = cssRulesOf(CSS_BASE);
   assert.deepEqual(

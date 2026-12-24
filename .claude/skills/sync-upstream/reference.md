@@ -155,6 +155,24 @@ The two host screens sit in their own layer, `screens` (`modules/screens/ui/edit
 - Upstream adds a type or value import from a host in a feature file (an upward edge into `screens`; `tests/host-loads.test.ts` fails on a runtime one): a type or small pure declaration is cut verbatim into a lower module and recorded in `redirects.json`, as `DatabaseData` and `ContactsData` were (`modules/database-model/database-data.ts`); `redirect-imports.mjs` then re-points upstream's import lines. A component or anything big: ask the owner.
 - An import of a feature in a host is a downward edge: nothing to do.
 
+## K-Note's controls in upstream's specs and scenes
+
+A new upstream spec (`tests/browser`) or gallery scene (`scripts/gallery/scenes.ts`) that times out on a control: change the locator to K-Note's control and keep what it asserts. A changed spec is recorded and accepted (SKILL.md step 6).
+
+| Upstream | K-Note |
+|---|---|
+| Share dialog, tab "Links" | tabs "Share" and "Publish"; links and "Collect files" open with the button "Advanced" |
+| Share dialog, button "Add" | "Invite" |
+| quick search, kind as radio buttons; phone "Search options" | "Add filter" → "Type" → the kind; phone: the filter row and "Sort order" |
+| click on a table column opens "Edit property" | the column's menu first, then "Edit property" (`editProperty` in the scenes) |
+| "Property" → menu → "New property …" | the dialog "New property" opens at once while the page has none |
+| settings search, region "Search results" | desktop: links in the dialog's side list; phone: the region |
+| a menu's `menuitemcheckbox` | `menuitem` in the Base UI dropdown |
+| a scene patches `"onboarding":false` in the page's HTML | the server writes JavaScript, not JSON: `onboarding:!1` |
+
+- A route with its own HTTP methods or headers is tested behind `createStartServer` (`scripts/start-server.mjs`), not a plain `node:http` server: the production adapter builds requests from `rawHeaders`, and WebDAV passed its tests while production answered 405 (`4bdacf79c`).
+- Upstream's American English comes from `en-US`, whose catalogue holds only the spellings that differ; a page that hydrates with other texts misses a head part (`modules/i18n/catalog-parts-server.ts`).
+
 ## Known limits of move.mjs
 
 Found in review, not on upstream today, left as they are. If a sync shows one, fix the fork's line by hand and say so in the report.
