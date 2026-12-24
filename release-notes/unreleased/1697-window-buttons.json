@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Desktop-App: Die Fensterknöpfe liegen nicht mehr über den Schaltflächen von Bildvorschau, PDF- und anderen Vollbild-Ansichten",
+  "en": "Desktop app: the window buttons no longer cover the buttons of the image preview, the PDF viewer and other full-window views",
+  "fr": "Application de bureau : les boutons de la fenêtre ne recouvrent plus ceux de l’aperçu d’image, du lecteur PDF et des autres vues plein écran",
+  "zh": "桌面应用：窗口按钮不再遮挡图片预览、PDF 查看器及其他全窗口视图中的按钮",
+  "issues": [
+    1697
+  ]
+}
