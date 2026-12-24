@@ -55,7 +55,14 @@ export function typeAhead(): TypedAhead {
   let moved = false;
   let done = false;
   const before = document.activeElement;
+  // Another field has the focus by now (the search, opened meanwhile): what
+  // is typed belongs there.
+  const otherField = () => {
+    const now = document.activeElement;
+    return !!now && now !== before && !now.closest(".np-dialog") && !now.matches(TITLE) && now.matches(FIELD);
+  };
   const keydown = (event: KeyboardEvent) => {
+    if (otherField()) return press();
     const key = typedKey(event);
     if (key === null) return;
     event.preventDefault();
@@ -64,6 +71,7 @@ export function typeAhead(): TypedAhead {
   };
   // On-screen keyboards name no key; what they insert comes here.
   const input = (event: InputEvent) => {
+    if (otherField()) return press();
     if (event.inputType !== "insertText" || !event.data || !event.cancelable) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -82,10 +90,9 @@ export function typeAhead(): TypedAhead {
   window.addEventListener("beforeinput", input, true);
   window.addEventListener("pointerdown", press, true);
   const elsewhere = () => {
-    const now = document.activeElement;
     // A dialog of the page itself (a draw.io template opens its editor).
     if ([...document.querySelectorAll('[role="dialog"]')].some((dialog) => !dialog.matches(".np-dialog"))) return true;
-    return moved || (!!now && now !== before && !now.closest(".np-dialog") && !now.matches(TITLE) && now.matches(FIELD));
+    return moved || otherField();
   };
   const finish = () => {
     done = true;

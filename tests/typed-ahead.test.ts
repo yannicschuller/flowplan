@@ -129,3 +129,24 @@ test("writing starts at the first empty line, never in front of text", () => {
   assert.equal(firstLine(editor.state.doc), 5);
   editor.destroy();
 });
+
+test("the search opened meanwhile keeps what is typed into it, and the caret", async () => {
+  const ahead = typeAhead();
+  type("Mil");
+  const { editor } = page("Einkauf", "<p></p>");
+  const search = document.createElement("input");
+  document.body.append(search);
+  search.focus();
+  const kept: boolean[] = [];
+  search.addEventListener("keydown", (event) => kept.push(!event.defaultPrevented));
+  type("Rom");
+  const insert = new InputEvent("beforeinput", { inputType: "insertText", data: "x", bubbles: true, cancelable: true });
+  search.dispatchEvent(insert);
+  assert.deepEqual([kept, insert.defaultPrevented], [[true, true, true], false]);
+  textLoaded(editor!.view.dom);
+  ahead.into("text", () => true);
+  await settle();
+  assert.equal(editor!.getText(), "Mil");
+  assert.equal(document.activeElement, search);
+  editor!.destroy();
+});

@@ -30,6 +30,8 @@ test("the input stays where it is while the results change", async ({ page }, in
   await expect(page.locator(".tiptap")).toBeVisible({ timeout: LOAD });
   await page.keyboard.press("ControlOrMeta+k");
   await expect(input(page)).toBeFocused();
+  // The window grows a little while it opens.
+  await search(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
   const top = async () => Math.round((await input(page).boundingBox())!.y);
   const start = await top();
   await input(page).fill(tag);
