@@ -160,13 +160,14 @@ if(prop("Erledigt"), "✓", concat(format(dateBetween(prop("Fällig"), today(), 
 
 - Bezüge mit `prop("Name")` bleiben beim Umbenennen der Eigenschaft gültig.
 - Syntaxfehler zeigen ihre Position und verhindern das Speichern.
-- Zahlenergebnisse stehen in Filtern, Sortierungen, Diagrammen und Spaltenberechnungen zur Verfügung.
+- Zahlenergebnisse lassen sich filtern, sortieren, in Diagrammen zeigen und je Spalte berechnen.
 - Datumsfunktionen rechnen ohne ausdrückliche Zone in UTC; `now()` und `today()` aktualisieren sich minütlich.
-- Ist ein Datum leer, liefern Datumsfunktionen ein leeres Ergebnis statt `#ERROR`. Bei Vergleichen zählt ein leerer Wert als 0 – `dateBetween(prop("Fällig"), today()) < 3` trifft also auch Einträge ohne Datum; dagegen hilft `!empty(prop("Fällig")) && dateBetween(prop("Fällig"), today()) < 3`.
-- **Erstellt am** und **Bearbeitet am** lesen Formeln als Zeitpunkt in UTC (etwa `2026-11-05T17:39:02Z`), sodass alle Datumsfunktionen damit rechnen, z. B. `formatDate(prop("Erstellt am"), "DD.MM.", "Europe/Berlin")`.
+- Ist ein Datum leer, liefern Datumsfunktionen ein leeres Ergebnis statt `#ERROR`. In Zahlenvergleichen zählt es als 0: `dateBetween(prop("Fällig"), today()) < 3` trifft auch Einträge ohne Datum, wenn nicht `!empty(prop("Fällig")) &&` davor steht.
+- Datumswerte lassen sich direkt vergleichen, und `and`, `or`, `not` gehen auch als Wörter: `prop("Fällig") < today() and not prop("Erledigt")`. Tage beginnen um Mitternacht UTC; ein leeres Datum ist weder früher noch später. {since=0.17.0}
+- **Erstellt am** und **Bearbeitet am** lesen Formeln als Zeitpunkt in UTC (etwa `2026-11-05T17:39:02Z`), z. B. `formatDate(prop("Erstellt am"), "DD.MM.", "Europe/Berlin")`.
 - Formeln führen kein JavaScript aus; Länge, Verschachtelung und Ergebnisgröße sind begrenzt.
 
-Liefert eine Formel eine Adresse, wähle als **Format** **Link**: Wie bei einer URL-Eigenschaft öffnet ein Klick sie in einem neuen Tab, auch auf Karten und im Markdown-Export – etwa bei `concat("https://shop.example/rechnungen/", prop("Vorname"), ".pdf")`. {since=0.14.1}
+Liefert eine Formel eine Adresse, wähle als **Format** **Link**: Ein Klick öffnet sie in einem neuen Tab, auch auf Karten und im Markdown-Export – etwa bei `concat("https://shop.example/rechnungen/", prop("Vorname"), ".pdf")`. {since=0.14.1}
 
 **Als Symbol** (Eigenschaftsdialog) zeigt URL-Eigenschaften und Link-Formeln als kleines Symbol nach Dateiendung – PDF, Bild, Office, Archiv, Audio, Video oder Link –, die Adresse im Tooltip; Exporte und API behalten sie. {since=0.14.2}
 
