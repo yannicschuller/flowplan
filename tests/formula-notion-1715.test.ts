@@ -6,7 +6,7 @@ import { notionFormula } from "../modules/import-export/importers/notion-props";
 // #1715: formulas from Notion write their operators as words and compare
 // dates directly.
 const now = { now: new Date("2026-12-24T11:00:00Z") };
-const value = (source: string, cells: Record<string, unknown> = {}) => {
+const value = (source: string, cells: Parameters<typeof evaluateFormula>[1] = {}) => {
   const result = evaluateFormula(source, cells, now);
   assert.ok(result.ok, `${source}: ${result.ok ? "" : result.error.message}`);
   return result.value;

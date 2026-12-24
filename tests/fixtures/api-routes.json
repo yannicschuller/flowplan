@@ -364,5 +364,19 @@
   "book/anna/intro": ["book/[...path]",{"path":["anna","intro"]}],
   "share/x1/share-image": null,
   "share/x1/share-image/p1": ["share/[token]/share-image/[pageId]",{"token":"x1","pageId":"p1"}],
-  "share/x1/share-image/p1/other": null
+  "share/x1/share-image/p1/other": null,
+  "collect": null,
+  "collect/t1": ["collect/[token]/[[...path]]",{"token":"t1"}],
+  "collect/t1/files": ["collect/[token]/[[...path]]",{"token":"t1","path":["files"]}],
+  "collect/t1/files/f1": ["collect/[token]/[[...path]]",{"token":"t1","path":["files","f1"]}],
+  "office": null,
+  "office/open": ["office/[action]",{"action":"open"}],
+  "office/open/x": null,
+  "webdav": ["webdav/[[...path]]",{}],
+  "webdav/a": ["webdav/[[...path]]",{"path":["a"]}],
+  "webdav/a/b.txt": ["webdav/[[...path]]",{"path":["a","b.txt"]}],
+  "wopi": null,
+  "wopi/files": null,
+  "wopi/files/x1": ["wopi/files/[id]/[[...path]]",{"id":"x1"}],
+  "wopi/files/x1/contents": ["wopi/files/[id]/[[...path]]",{"id":"x1","path":["contents"]}]
 }}

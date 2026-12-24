@@ -131,11 +131,12 @@ test("full-window views leave room for the window buttons (#1697)", async ({ pag
         root.toggleAttribute("data-desktop-fullscreen", !!full);
         root.style.setProperty("--desktop-titlebar-controls", "138px");
         root.style.setProperty("--desktop-titlebar-inset-left", "88px");
+        // The viewers' bars carry data-window-bar beside their padding utilities (K-Note).
         const views: [string, string][] = [
-          ["image-viewer expand-viewer", "expand-viewer-bar"],
-          ["pdf-viewer", "pdf-viewer-bar"],
-          ["viewer-state", "viewer-state-bar"],
-          ["wb-player", "wb-player-bar"],
+          ["image-viewer expand-viewer", "p-fixed-6"],
+          ["pdf-viewer", "pr-3 pl-4"],
+          ["viewer-state", "pr-3 pl-4"],
+          ["wb-player", "wb-player-bar px-2.5 py-2"],
           ["modal modal-full", "modal-heading"],
           ["modal modal-full modal-full-wide", "modal-heading"],
           ["modal modal-side", "modal-heading"],
@@ -146,6 +147,10 @@ test("full-window views leave room for the window buttons (#1697)", async ({ pag
           outer.className = view;
           const head = document.createElement("div");
           head.className = bar;
+          if (bar !== "modal-heading") {
+            outer.dataset.windowView = "";
+            head.dataset.windowBar = "";
+          }
           const first = document.createElement("button");
           first.textContent = "A";
           const gap = document.createElement("strong");

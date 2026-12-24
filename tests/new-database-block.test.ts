@@ -4,16 +4,24 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
-const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "location", "localStorage", "Node", "HTMLElement", "HTMLInputElement", "HTMLTextAreaElement", "HTMLIFrameElement", "Element", "Event", "CustomEvent", "KeyboardEvent", "InputEvent", "getComputedStyle", "MutationObserver", "DOMParser", "getSelection", "innerHeight", "innerWidth"]) {
-  const value = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
-  Object.defineProperty(g, key, { configurable: true, writable: true, value });
-}
-g.requestAnimationFrame ??= (fn: () => void) => setTimeout(fn, 0);
-g.IS_REACT_ACT_ENVIRONMENT = true;
+import type { SubPageCreator } from "../modules/ui/ui/sub-page-create";
 const views = [{ id: "table", type: "table" }, { id: "board", type: "board", groupBy: "status" }].map((v) => ({ ...v, name: v.type, filters: [], sorts: [] }));
-g.fetch = async () => new Response(JSON.stringify({ database: { views } }), { headers: { "content-type": "application/json" } });
+const win = new Window({
+  url: "https://flowplan.test/",
+  settings: { fetch: { interceptor: {
+    async beforeAsyncRequest() {
+      return new win.Response(JSON.stringify({ database: { views } }), { headers: { "content-type": "application/json" } });
+    },
+  } } },
+});
+const browser = {
+  window: win, document: win.document, navigator: win.navigator, location: win.location, localStorage: win.localStorage, fetch: win.fetch.bind(win),
+  Node: win.Node, Element: win.Element, HTMLElement: win.HTMLElement, HTMLInputElement: win.HTMLInputElement, HTMLTextAreaElement: win.HTMLTextAreaElement, HTMLIFrameElement: win.HTMLIFrameElement,
+  Event: win.Event, CustomEvent: win.CustomEvent, KeyboardEvent: win.KeyboardEvent, InputEvent: win.InputEvent, MutationObserver: win.MutationObserver, DOMParser: win.DOMParser,
+  getComputedStyle: win.getComputedStyle.bind(win), getSelection: win.getSelection.bind(win), requestAnimationFrame: win.requestAnimationFrame.bind(win), innerHeight: win.innerHeight, innerWidth: win.innerWidth,
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+for (const [key, value] of Object.entries(browser)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 after(async () => {
   await win.happyDOM.close();
 });
@@ -32,14 +40,16 @@ const setup = (made: { id: string; title: string } | null) => {
   document.body.innerHTML = "";
   const element = document.createElement("div");
   document.body.append(element);
-  const asked: unknown[] = [];
+  const asked: (Parameters<SubPageCreator["create"]> | Parameters<SubPageCreator["rename"]>)[] = [];
   setSubPageCreator({
     create: async (...args) => {
       asked.push(args);
       type("Spr");
       return made;
     },
-    rename: async (...args) => void asked.push(args),
+    rename: async (...args) => {
+      asked.push(args);
+    },
     open: () => {},
   });
   const editor = new Editor({ element, extensions: [StarterKit, LinkedDatabase], content: "<p>Plan</p><p></p>" });
@@ -66,7 +76,9 @@ test("the block shows the chosen view; its title takes the keys and is saved, En
   const input = host.querySelector("input")!;
   assert.equal(input.value, "Spr");
   assert.equal(document.activeElement, input);
-  await act(async () => void input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+  await act(async () => {
+    input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  });
   assert.deepEqual(named, ["Spr"], "once, not again when the field loses the focus");
   assert.deepEqual(asked.at(-1), ["db", "Spr"]);
   assert.equal(freshDatabase(node.attrs.id), undefined);

@@ -4,6 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-calm-start-"));
 
 // The calm start for new accounts (CALM_START_HIDDEN, modules/instance/feature-modules.ts):
@@ -19,10 +20,10 @@ const { createWorkspace } = await import("../modules/workspaces/seed");
 const { instanceSettings, saveInstanceSettings } = await import("../modules/instance/instance-settings");
 const { runDataSteps, CALM_START_STEP } = await import("../modules/api/data-steps");
 
-async function account(name: string) {
+async function account(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, `local:${uid}`, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 const stored = async (uid: string) => (await one<{ modules: string | null }>("SELECT modules FROM users WHERE id=?", uid))!.modules;
 const again = async () => {
@@ -33,7 +34,7 @@ const again = async () => {
 test("the everyday blocks stay visible, the special ones are hidden; the purpose only adds from those", () => {
   assert.deepEqual([...CALM_START_HIDDEN].sort(), ["calendar", "dashboards", "drawio", "flashcards", "forms", "marketplace", "meetings", "notebooks", "pdf", "timetracking", "workflows"]);
   const hidden = new Set<string>(CALM_START_HIDDEN);
-  for (const shown of ["whiteboards", "journal", "folders", "comments", "publishing", "ai", "views"]) assert.ok((FEATURE_MODULES as readonly string[]).includes(shown) && !hidden.has(shown), shown);
+  for (const shown of ["whiteboards", "journal", "folders", "comments", "publishing", "ai", "views"]) assert.ok(FEATURE_MODULES.some((m) => m === shown) && !hidden.has(shown), shown);
   // Nothing visible needs something hidden.
   for (const b of BLOCK_CORE) if (!hidden.has(b.id)) for (const need of b.requires) assert.ok(!hidden.has(need), `${b.id} needs ${need}`);
   for (const [goal, modules] of Object.entries(GOAL_MODULES)) for (const m of modules) assert.ok(hidden.has(m), `${goal}: ${m}`);
@@ -99,7 +100,7 @@ test("a new member of a team opens and edits what others share of a hidden block
   const wid = await createWorkspace(lead.id, "Team");
   const space = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", wid))!.id;
   const made: Record<string, string> = {};
-  for (const kind of ["notebook", "dashboard", "workflow"]) made[kind] = String(((await command(lead, { action: "page.create", workspaceId: wid, spaceId: space, title: kind, kind })) as { id: string }).id);
+  for (const kind of ["notebook", "dashboard", "workflow"]) made[kind] = createdResult(await command(lead, { action: "page.create", workspaceId: wid, spaceId: space, title: kind, kind })).id;
   const nele = await account("Nele");
   await run("INSERT INTO members VALUES(?,?,?)", wid, nele.id, "editor");
   const boot = await bootstrap(nele, wid);
@@ -115,7 +116,7 @@ test("sample content: nobody's work and nothing overdue, so My tasks starts empt
   assert.ok(rows.length >= 6);
   const today = new Date().toISOString().slice(0, 10);
   for (const row of rows) {
-    const cells = JSON.parse(row.cells) as { assignee?: string; date?: string };
+    const cells: { assignee?: string; date?: string } = JSON.parse(row.cells);
     assert.equal(cells.assignee, undefined);
     assert.ok(cells.date! > today, cells.date);
   }

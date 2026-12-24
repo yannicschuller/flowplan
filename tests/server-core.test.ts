@@ -10,7 +10,7 @@ process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-server-core
 
 // Small modules that never lead into the core.
 const EARLY = ["mail-relay-install", "webdav-install", "proxy-auth-config", "node-web-storage", "restarts/log-file", "cluster/processes", "build-info", "restarts/tracker", "cluster/runtime", "db-driver/pool-stats", "runtime-metrics", "i18n-catalogs-server", "i18n", "data-steps", "job-worker-start", "cluster/config", "tls-trust", "request-context"];
-const importsOf = (file: string) => [...readFileSync(file, "utf8").matchAll(/\bimport\("(\.[^"]+)"\)/g)].map((m) => m[1].replace(/^\.\/(modules\/(admin|api|auth|i18n|mail|platform)\/)?/, ""));
+const importsOf = (file: string) => [...readFileSync(file, "utf8").matchAll(/\bimport\("(\.[^"]+)"\)/g)].map((m) => m[1].replace(/^\.\/(modules\/(admin|api|auth|i18n|mail|platform|webdav)\/)?/, ""));
 
 test("instrumentation.ts loads the core through modules/api/server-core.ts, everything else is small", () => {
   const found = importsOf("instrumentation.ts");

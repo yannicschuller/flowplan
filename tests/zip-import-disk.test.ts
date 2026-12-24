@@ -310,7 +310,10 @@ test("Notion's current export: folders named by title alone, spread over part ZI
     assert.match(await pageHtml("勉強会 #14 Meetup"), /<img src="\/api\/files\//);
     assert.match(await pageHtml("画面（外部ID連携時)"), /<img src="\/api\/files\//);
     assert.equal(result.files, 2);
-    assert.equal(result.report?.total ?? 0, 0, JSON.stringify(result.report));
+    // The report names that one page, and nothing else (#1719).
+    assert.ok(result.report);
+    assert.deepEqual([result.report.total, result.report.counts], [1, { other: 1 }]);
+    assert.match(await pageHtml(byId.get(result.report.pageId)!.title), /「孫」の親ページを一意に特定できません/);
   } finally {
     rmSync(path, { force: true });
   }
@@ -894,8 +897,8 @@ test("attachments streamed from disk may be as large as the largest upload, also
   const data = randomBytes(11 * 1024 * 1024);
   const path = write("streamed.zip", oneEntryZip("film.mov", data, { method: 0 }));
   await assert.rejects(readZipFile(path, lazyOnly), /Größenlimit/);
-  const read = await readZipFile(path, { ...lazyOnly, lazyEntryBytes: 20 * 1024 * 1024 });
-  assert.equal(read.get("film.mov") && !Buffer.isBuffer(read.get("film.mov")) ? (read.get("film.mov") as { size: number }).size : 0, data.length);
+  const film = (await readZipFile(path, { ...lazyOnly, lazyEntryBytes: 20 * 1024 * 1024 })).get("film.mov");
+  assert.equal(film && !Buffer.isBuffer(film) ? film.size : 0, data.length);
   const text = write("streamed-text.zip", oneEntryZip("film.md", data, { method: 0 }));
   await assert.rejects(readZipFile(text, { maxEntries: 10, eager: () => true, lazyEntryBytes: 20 * 1024 * 1024 }), /Größenlimit/);
   rmSync(path, { force: true });

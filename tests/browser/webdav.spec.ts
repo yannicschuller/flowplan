@@ -1,5 +1,7 @@
-import { request } from "node:http";
+import { request, type OutgoingHttpHeaders } from "node:http";
 import { test, expect, type Page } from "@playwright/test";
+import { namedBootstrapEntry } from "../helpers/bootstrap-result";
+import { createdResult } from "../helpers/created-result";
 
 // Folders as a network drive (#1663): off, the address does not answer and
 // the settings do not mention it; the administration switches it on, an app
@@ -14,7 +16,7 @@ async function setup(page: Page) {
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -27,7 +29,10 @@ type Sent = { headers?: Record<string, string>; body?: Buffer; chunked?: boolean
 // A client of its own, without the browser's cookies.
 const dav = (method: string, path: string, { headers = {}, body, chunked = false }: Sent = {}) =>
   new Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: Buffer }>((done, failed) => {
-    const req = request(new URL(path, origin), { method, headers: { ...headers, ...(!body ? {} : chunked ? { "transfer-encoding": "chunked" } : { "content-length": String(body.length) }) } }, (res) => {
+    const sent: OutgoingHttpHeaders = { ...headers };
+    if (body && chunked) sent["transfer-encoding"] = "chunked";
+    else if (body) sent["content-length"] = String(body.length);
+    const req = request(new URL(path, origin), { method, headers: sent }, (res) => {
       const parts: Buffer[] = [];
       res.on("data", (part: Buffer) => parts.push(part));
       res.on("end", () => done({ status: res.statusCode || 0, headers: res.headers, body: Buffer.concat(parts) }));
@@ -40,17 +45,16 @@ const dav = (method: string, path: string, { headers = {}, body, chunked = false
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test("folders as a network drive: switched on, connected, written and read", async ({ page }, info) => {
-  test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { boot, command, webdav } = await setup(page);
   const run = `${info.project.name}${Date.now()}`;
-  const space = boot.spaces[0] as { id: string; name: string };
+  const space = namedBootstrapEntry(boot.spaces[0]);
   await webdav(false);
   // Room for the file below, which is larger than the 10 MB of a body that
   // passes proxy.ts.
   await command({ action: "admin.settings", settings: { maxUploadMb: 20 } });
-  const folder = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space.id, parentId: null, kind: "folder", title: `Baustelle ${run}` })).id as string;
+  const folder = createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space.id, parentId: null, kind: "folder", title: `Baustelle ${run}` })).id;
   try {
     // Off: no answer, and no section.
     expect((await dav("PROPFIND", "/api/webdav/", { headers: { depth: "0" } })).status).toBe(404);

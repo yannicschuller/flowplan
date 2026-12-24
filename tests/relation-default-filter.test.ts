@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Field, Identity, View } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import type { Field, FilterGroup, Identity, Page } from "../modules/shared/types";
 import { matchesFilterGroup } from "../modules/database-model/database-filters";
 import { copiedPickerFilter, initialPickerFilter, usableConditions, withoutPickerFilters, type PickerCondition, type PickerFilter } from "../modules/database-model/relation-default-filter";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-relation-default-"));
@@ -67,28 +68,44 @@ test("a copy keeps the property ids and names the copied records", () => {
 async function person(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
-  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const identity: Identity = { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  return identity;
 }
 const owner = await person("owner"),
   editor = await person("editor");
 const wid = await createWorkspace(owner.id, "Events");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
-const page = async (name: string, parentId?: string) => ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: name, kind: "database", ...(parentId ? { parentId } : {}) })) as { id: string }).id;
+type Command = Parameters<typeof command>[1];
+const made = async (user: Identity, body: Command) => createdResult(await command(user, body)).id;
+const page = (name: string, parentId?: string) => made(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: name, kind: "database", parentId });
 async function database(name: string, fields: Field[], parentId?: string) {
   const pid = await page(name, parentId);
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
   return pid;
 }
-type Schema = { fields: Field[]; views: View[]; version: number };
-const seen = async (user: Identity, pid: string) => ((await pageData(user, pid, { presence: false })) as unknown as { database: Schema }).database;
-const stored = async (pid: string) => (JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid))!.fields) as Field[]).find((f) => f.type === "relation")?.pickerFilter;
+const opened = async (user: Identity, pid: string) => {
+  const data = await pageData(user, pid, { presence: false });
+  if (!("database" in data) || !data.database) throw new Error("Expected a database");
+  return data;
+};
+const seen = async (user: Identity, pid: string) => {
+  const { database } = await opened(user, pid);
+  if (!database) throw new Error("Expected a database");
+  return database;
+};
+const stored = async (pid: string) => {
+  const fields: Field[] = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pid))!.fields);
+  return fields.find((f) => f.type === "relation")?.pickerFilter;
+};
+// A filter as a client may send it, also one the server refuses.
+type Sent = Omit<Field, "pickerFilter"> & { pickerFilter?: FilterGroup };
 // Saves the schema as this person has it, changed.
-async function save(user: Identity, pid: string, change: (fields: Field[]) => Field[], extra: Record<string, unknown> = {}) {
+async function save(user: Identity, pid: string, change: (fields: Field[]) => Sent[], extra: { optionRenames?: { field: string; from: string; to: string }[] } = {}) {
   const { fields, views, version } = await seen(user, pid);
   await command(user, { action: "database.update", pageId: pid, version, fields: change(structuredClone(fields)), views, ...extra });
 }
-const relationWith = (pickerFilter: unknown) => (fields: Field[]) => fields.map((f) => (f.type === "relation" ? ({ ...f, pickerFilter } as Field) : f));
+const relationWith = (pickerFilter: FilterGroup | undefined) => (fields: Field[]) => fields.map((f) => (f.type === "relation" ? { ...f, pickerFilter } : f));
 const setUp = async (rules: PickerFilter) => {
   const events = await database("Events", eventFields.slice(0, 4));
   const people = await database("People", [title, { id: "event", name: "Event", type: "relation", relationPage: events }]);
@@ -175,19 +192,19 @@ test("a duplicate filters by its own records", async () => {
   const rooms = await database("Rooms", [title]);
   const events = await database("Events", [...eventFields.slice(0, 4), { id: "room", name: "Room", type: "relation", relationPage: rooms }], rooms);
   const people = await database("People", [title, { id: "event", name: "Event", type: "relation", relationPage: events }], rooms);
-  const hall = ((await command(owner, { action: "row.create", pageId: rooms, cells: { title: "Hall" } })) as { id: string }).id;
+  const hall = await made(owner, { action: "row.create", pageId: rooms, cells: { title: "Hall" } });
   await save(owner, people, relationWith(filter(kind, secret, { field: "room", op: "eq", value: hall })));
 
   // The database alone: the same linked database, the same records.
-  const alone = ((await command(owner, { action: "page.duplicate", pageId: people })) as { id: string }).id;
+  const alone = await made(owner, { action: "page.duplicate", pageId: people });
   assert.deepEqual(await stored(alone), await stored(people));
   // By someone who does not see a property: without its condition.
-  const theirs = ((await command(editor, { action: "page.duplicate", pageId: people })) as { id: string }).id;
+  const theirs = await made(editor, { action: "page.duplicate", pageId: people });
   assert.deepEqual((await stored(theirs))?.rules.map((r) => r.field), ["kind", "room"]);
   for (const pid of [alone, theirs]) await command(owner, { action: "page.delete", pageId: pid });
 
   // With all the pages below: the copied database and its copied record.
-  const tree = ((await command(owner, { action: "page.duplicate", pageId: rooms })) as { id: string }).id;
+  const tree = await made(owner, { action: "page.duplicate", pageId: rooms });
   const copy = (await one<{ id: string }>("SELECT id FROM pages WHERE parent_id=? AND title='People'", tree))!.id;
   const copiedHall = (await one<{ id: string }>("SELECT id FROM rows WHERE page_id=?", tree))!.id;
   assert.notEqual(copiedHall, hall);
@@ -197,7 +214,7 @@ test("a duplicate filters by its own records", async () => {
 // A database that relates to itself: "Follows" offers talks of one series.
 async function sessions(name = "Sessions") {
   const pid = await database(name, [title, { id: "kind", name: "Kind", type: "select", options: ["Workshop", "Talk"] }]);
-  const first = ((await command(owner, { action: "row.create", pageId: pid, cells: { title: "Opening" } })) as { id: string }).id;
+  const first = await made(owner, { action: "row.create", pageId: pid, cells: { title: "Opening" } });
   await save(owner, pid, (fields) => [...fields, { id: "follows", name: "Follows", type: "relation", relationPage: pid, pickerFilter: filter(kind) }]);
   await save(owner, pid, relationWith(filter(kind, { field: "follows", op: "eq", value: first })));
   return { pid, first };
@@ -221,8 +238,8 @@ test("templates and imports keep the filter with their own records", async () =>
     assert.notEqual(record, first);
     assert.deepEqual((await stored(copy))?.rules.map((r) => [r.field, r.value]), [["kind", "Workshop"], ["follows", record]]);
   };
-  const template = ((await command(owner, { action: "template.save", pageId: pid, name: "Sessions" })) as { id: string }).id;
-  await check(((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "From template", templateId: template })) as { id: string }).id);
+  const template = await made(owner, { action: "template.save", pageId: pid, name: "Sessions" });
+  await check(await made(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: "From template", templateId: template }));
 
   // The ZIP archive, with the template in it, and the plain JSON export.
   const target = await createWorkspace(owner.id, "Restored");
@@ -231,23 +248,23 @@ test("templates and imports keep the filter with their own records", async () =>
   await check(await imported(target));
   const again = (await one<{ id: string }>("SELECT id FROM templates WHERE workspace_id=?", target))!.id;
   const place = (await bootstrap(owner, target)).spaces[0].id;
-  await check(((await command(owner, { action: "page.create", workspaceId: target, spaceId: place, title: "From template", templateId: again })) as { id: string }).id);
+  await check(await made(owner, { action: "page.create", workspaceId: target, spaceId: place, title: "From template", templateId: again }));
 
   const plain = await createWorkspace(owner.id, "From JSON");
-  const { page: source, rows, database: schema } = (await pageData(owner, pid, { presence: false })) as unknown as { page: { title: string }; rows: unknown[]; database: Schema };
+  const { page: source, rows, database: schema } = await opened(owner, pid);
   const backup = { format: "flowplan-1", pages: [{ id: pid, title: source.title, kind: "database", parent_id: null, data: { database: schema, rows } }] };
   await command(owner, { action: "workspace.import", workspaceId: plain, spaceId: (await bootstrap(owner, plain)).spaces[0].id, backup });
   await check(await imported(plain));
 });
 
 test("a renamed or deleted tag is followed", async () => {
-  const save_ = async (values: Record<string, unknown>) => (await command(owner, { action: "tag.save", workspaceId: wid, ...values })) as { id: string };
-  const tag = (await save_({ name: "Music" })).id;
+  const saveTag = (values: { name: string; tagId?: string }) => made(owner, { action: "tag.save", workspaceId: wid, ...values });
+  const tag = await saveTag({ name: "Music" });
   const events = await database("Tagged", [title]);
   await save(owner, events, (fields) => [...fields, { id: "tags", name: "Tags", type: "multiselect", tagOptions: true }]);
   const people = await database("People", [title, { id: "event", name: "Event", type: "relation", relationPage: events }]);
   await save(owner, people, relationWith(filter({ field: "tags", op: "any_of", values: ["Music"] })));
-  await save_({ tagId: tag, name: "Concert" });
+  await saveTag({ tagId: tag, name: "Concert" });
   assert.deepEqual((await stored(people))?.rules[0].values, ["Concert"]);
   await command(owner, { action: "tag.delete", workspaceId: wid, tagId: tag });
   assert.equal(await stored(people), undefined);
@@ -255,11 +272,11 @@ test("a renamed or deleted tag is followed", async () => {
 
 test("“this month” on the server, with a fixed clock", async () => {
   const { events, people } = await setUp(filter(month));
-  const february = ((await command(owner, { action: "row.create", pageId: events, cells: { title: "Course", when: "2026-02-10" } })) as { id: string }).id;
+  const february = await made(owner, { action: "row.create", pageId: events, cells: { title: "Course", when: "2026-02-10" } });
   await command(owner, { action: "row.create", pageId: events, cells: { title: "Later", when: "2026-03-10" } });
   const { fields } = await seen(editor, events);
   const group = initialPickerFilter((await seen(editor, people)).fields[1], fields);
-  const linked = (await one("SELECT * FROM pages WHERE id=?", events)) as never;
+  const linked = (await one<Page>("SELECT * FROM pages WHERE id=?", events))!;
   const found = await queryDatabaseRows(editor, linked, fields, { filters: [], filterGroup: group, sorts: [] }, { now: new Date("2026-02-20T12:00:00Z") });
   assert.deepEqual(found.rows.map((r) => r.id), [february]);
 });

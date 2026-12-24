@@ -65,7 +65,7 @@ test("the help menu offers Feedback: three links with diagnostic fields only", a
   const me = await session(browser, info);
   try {
     const menu = await openHelp(me.page);
-    await expect(menu.getByRole("menuitem")).toHaveText(["Tastenkürzel", "Dokumentation", "Fehler melden", "Idee vorschlagen", "Im Discord fragen", "Über Flowplan"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Tastenkürzel", "Dokumentation", "Fehler melden", "Idee vorschlagen", "Im Discord fragen", "Über K-Note"]);
     const feedback = menu.getByRole("group", { name: "Feedback" });
     await expect(feedback.getByRole("menuitem")).toHaveText(["Fehler melden", "Idee vorschlagen", "Im Discord fragen"]);
     const bug = feedback.getByRole("menuitem", { name: "Fehler melden" });
@@ -192,7 +192,7 @@ test("a form of the instance: prefilled for members, a message for others, hidde
     // Off: no entries, in the menu and in the quick search.
     await command(admin.page, { action: "admin.settings", settings: { feedback: "off" } });
     const off = await openHelp(member.page);
-    await expect(off.getByRole("menuitem")).toHaveText(["Tastenkürzel", "Dokumentation", "Über Flowplan"]);
+    await expect(off.getByRole("menuitem")).toHaveText(["Tastenkürzel", "Dokumentation", "Über K-Note"]);
     await member.page.keyboard.press("Escape");
     await member.page.locator("aside.sidebar .sidebar-search-nav").getByRole("button", { name: /^Suchen/ }).click();
     await member.page.keyboard.type("Fehler melden");

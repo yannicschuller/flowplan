@@ -2,33 +2,40 @@
 // shows only where there is something to filter by, conditions reach the
 // server, linked records it hides stay in the value, and Escape and the focus
 // stay in the picker's innermost layer.
-import { test } from "node:test";
-import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { after, test, type TestContext } from "node:test";
+import assert from "node:assert/strict";
 import { Window } from "happy-dom";
-import type { Field, FilterGroup } from "../modules/shared/types";
+import type { ComponentProps, ReactNode } from "react";
+import { z } from "zod";
+import { filterGroupSchema } from "../modules/database-model/database-filters";
+import type { Field, FilterGroup, Row } from "../modules/shared/types";
 
-const window = new Window({ url: "http://localhost/" });
-for (const name of ["document", "HTMLElement", "HTMLInputElement", "HTMLSelectElement", "HTMLOptGroupElement", "Element", "Node", "Event", "KeyboardEvent", "MouseEvent", "MutationObserver", "localStorage"])
-  Object.defineProperty(globalThis, name, { value: (window as unknown as Record<string, unknown>)[name], configurable: true, writable: true });
-Object.assign(globalThis, {
-  window,
-  getComputedStyle: window.getComputedStyle.bind(window),
-  requestAnimationFrame: (f: FrameRequestCallback) => setTimeout(() => f(0), 0),
-  cancelAnimationFrame: (id: number) => clearTimeout(id),
+const asked: FilterGroup[] = [];
+type Answer = { status?: number; body: z.core.util.JSONType };
+let answer: () => Answer | Promise<Answer> = () => ({ body: { ids: [] } });
+const win = new Window({
+  url: "http://localhost/",
+  settings: { fetch: { interceptor: {
+    async beforeAsyncRequest({ request }) {
+      asked.push(z.object({ filter: filterGroupSchema }).parse(JSON.parse(await request.text())).filter);
+      const { status, body } = await answer();
+      return new win.Response(JSON.stringify(body), { status: status ?? 200, headers: { "content-type": "application/json" } });
+    },
+  } } },
 });
-// Node has a navigator, but none that is online.
-Object.defineProperty(navigator, "onLine", { value: true, configurable: true });
-// Style sheets the components import, and Next's error boundary (its
-// catchError comes with Next's own build): nothing of them is drawn here.
-registerHooks({
-  resolve: (specifier, context, next) => (specifier === "next/error" ? { url: "stub:next-error", shortCircuit: true } : next(specifier, context)),
-  load: (url, context, next) => {
-    const source = url === "stub:next-error" ? "export const catchError = (view) => view; export default null;" : url.endsWith(".css") ? "" : null;
-    return source === null ? next(url, context) : { format: "module", shortCircuit: true, source };
-  },
-});
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+win.document.documentElement.lang = "de";
+const browser = {
+  window: win, document: win.document, location: win.location, localStorage: win.localStorage, navigator: win.navigator, fetch: win.fetch.bind(win),
+  Node: win.Node, Element: win.Element, HTMLElement: win.HTMLElement, HTMLInputElement: win.HTMLInputElement, HTMLSelectElement: win.HTMLSelectElement, HTMLOptGroupElement: win.HTMLOptGroupElement,
+  Event: win.Event, CustomEvent: win.CustomEvent, KeyboardEvent: win.KeyboardEvent, MouseEvent: win.MouseEvent, MutationObserver: win.MutationObserver,
+  getComputedStyle: win.getComputedStyle.bind(win), requestAnimationFrame: win.requestAnimationFrame.bind(win), cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+for (const [key, value] of Object.entries(browser)) Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+after(() => win.happyDOM.close());
+// Style sheets the components import: nothing of them is drawn here.
+registerHooks({ load: (url, context, next) => (url.endsWith(".css") ? { format: "module", shortCircuit: true, source: "" } : next(url, context)) });
 
 const { act, createElement } = await import("react");
 const { createRoot } = await import("react-dom/client");
@@ -36,43 +43,50 @@ const { CellInput } = await import("../modules/databases/ui/cell-input");
 const { InlineCellEditor } = await import("../modules/databases/ui/inline-cell-editor");
 const { RelationFilterBar } = await import("../modules/databases/ui/relation-filter-bar");
 const { RelationDefaultFilter } = await import("../modules/databases/ui/relation-default-filter");
-
-const asked: FilterGroup[] = [];
-let answer: () => Response = () => Response.json({ ids: [] });
-globalThis.fetch = (async (_url: string, init?: RequestInit) => {
-  asked.push((JSON.parse(String(init?.body)) as { filter: FilterGroup }).filter);
-  return answer();
-}) as typeof fetch;
+const { LocaleProvider } = await import("../modules/i18n/ui/i18n");
 
 const fields: Field[] = [
   { id: "title", name: "Name", type: "text" },
   { id: "state", name: "State", type: "select", options: ["Active", "Old"] },
 ];
-const rows = ["Acme", "Contoso", "Northwind"].map((title) => ({ id: title, cells: { title } }));
+const rows = ["Acme", "Contoso", "Northwind"].map((title): Row => ({ id: title, page_id: "p", cells: { title }, position: 0, created_at: "", updated_at: "", created_by: "", updated_by: "", version: 1 }));
 const wait = (ms: number) => act(async () => new Promise<void>((r) => setTimeout(r, ms)));
-async function picker(options: { filter?: boolean; value?: string[]; initial?: FilterGroup; disabled?: boolean } = {}) {
+// The app's texts in German, whatever the default language is.
+const german = (children: ReactNode) => {
+  const localized = { locale: "de", children } satisfies ComponentProps<typeof LocaleProvider>;
+  return createElement(LocaleProvider, localized);
+};
+function mount(t: TestContext) {
   const host = document.createElement("div");
   document.body.append(host);
-  const saved: unknown[] = [];
-  let closed = 0;
   const root = createRoot(host);
-  await act(async () =>
-    root.render(
-      createElement(InlineCellEditor, {
-        onClose: () => void closed++,
-        children: createElement(CellInput, {
-          field: { id: "customer", name: "Customer", type: "relation", relationPage: "p" },
-          value: options.value ?? [],
-          members: [],
-          related: { p: rows } as never,
-          relationCreate: { database: "Customers", create: async () => true },
-          relationFilter: options.filter === false ? undefined : { pageId: "p", fields, Bar: RelationFilterBar, initial: options.initial },
-          disabled: options.disabled,
-          onChange: (v: unknown) => void saved.push(v),
-        }),
-      }),
-    ),
-  );
+  // Also after a failure: a picker left behind would answer the next test.
+  const done = () =>
+    act(async () => {
+      root.unmount();
+      host.remove();
+    });
+  t.after(done);
+  return { host, root, done };
+}
+async function picker(t: TestContext, options: { filter?: boolean; value?: string[]; initial?: FilterGroup; disabled?: boolean } = {}) {
+  const { host, root, done } = mount(t);
+  const saved: Row["cells"][string][] = [];
+  let closed = 0;
+  const cell = createElement(CellInput, {
+    field: { id: "customer", name: "Customer", type: "relation", relationPage: "p" },
+    value: options.value ?? [],
+    members: [],
+    related: { p: rows },
+    relationCreate: { database: "Customers", create: async () => true },
+    relationFilter: options.filter === false ? undefined : { pageId: "p", fields, Bar: RelationFilterBar, initial: options.initial },
+    disabled: options.disabled,
+    onChange: (value) => {
+      saved.push(value);
+    },
+  });
+  const editor = { onClose: () => closed++, children: cell } satisfies ComponentProps<typeof InlineCellEditor>;
+  await act(async () => root.render(german(createElement(InlineCellEditor, editor))));
   const $ = <T extends HTMLElement>(selector: string) => host.querySelector<T>(selector)!;
   const choose = (el: HTMLSelectElement, value: string) =>
     act(async () => {
@@ -92,22 +106,25 @@ async function picker(options: { filter?: boolean; value?: string[]; initial?: F
         Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!.call(input, text);
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }),
-    key: (el: Element, key: string) => act(async () => void el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }))),
-    done: () => act(async () => (root.unmount(), host.remove())),
+    key: (el: Element, key: string) =>
+      act(async () => {
+        el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      }),
+    done,
   };
 }
 
-test("no filter where the picker is given none", async () => {
-  const p = await picker({ filter: false });
+test("no filter where the picker is given none", async (t) => {
+  const p = await picker(t, { filter: false });
   assert.equal(p.$(".relation-filter"), null);
   assert.deepEqual(p.labels(), ["Acme", "Contoso", "Northwind"]);
   await p.done();
 });
 
-test("a condition limits the list once it has a value; what is linked stays", async () => {
+test("a condition limits the list once it has a value; what is linked stays", async (t) => {
   asked.length = 0;
-  answer = () => Response.json({ ids: ["Acme"] });
-  const p = await picker({ value: ["Northwind"] });
+  answer = () => ({ body: { ids: ["Acme"] } });
+  const p = await picker(t, { value: ["Northwind"] });
   assert.equal(document.activeElement, p.$('input[type="search"]'));
   await p.click(".personal-filter-add");
   // The first property after the title, its control focused.
@@ -122,7 +139,7 @@ test("a condition limits the list once it has a value; what is linked stays", as
   await wait(300);
   assert.deepEqual(asked, [{ kind: "group", join: "and", rules: [{ kind: "condition", field: "state", op: "eq", value: "Active" }] }]);
   assert.deepEqual(p.labels(), ["Acme", "Northwind"]);
-  assert.match(p.$("small").textContent!, /^1 \S+ · 1 /);
+  assert.equal(p.$("small").textContent, "1 ausgewählt · 1 Treffer");
   assert.equal(p.$('.relation-options [role="group"] label').textContent, "Northwind");
 
   // Hidden by the filter, but there: no second one is offered.
@@ -156,15 +173,15 @@ test("a condition limits the list once it has a value; what is linked stays", as
   await p.done();
 });
 
-test("a filter the server refuses hides nothing and says so", async () => {
-  answer = () => Response.json({ error: "Eigenschaft nicht gefunden." }, { status: 400 });
-  const p = await picker();
+test("a filter the server refuses hides nothing and says so", async (t) => {
+  answer = () => ({ status: 400, body: { error: "Eigenschaft nicht gefunden." } });
+  const p = await picker(t);
   await p.click(".personal-filter-add");
   await p.choose(document.querySelectorAll<HTMLSelectElement>(".relation-filter-panel select")[2], "Old");
   await wait(300);
   assert.equal(p.labels().length, 3);
-  assert.ok(p.$('.relation-filter [role="alert"]'));
-  answer = () => Response.json({ ids: ["Contoso"] });
+  assert.match(p.$('.relation-filter [role="alert"]').textContent!, /Eigenschaft nicht gefunden\./);
+  answer = () => ({ body: { ids: ["Contoso"] } });
   await p.click('.relation-filter [role="alert"] button');
   await wait(300);
   assert.equal(p.$('.relation-filter [role="alert"]'), null);
@@ -174,29 +191,26 @@ test("a filter the server refuses hides nothing and says so", async () => {
 
 // #1709: the conditions of the property's settings.
 const active: FilterGroup = { kind: "group", join: "and", rules: [{ kind: "condition", field: "state", op: "eq", value: "Active" }] };
-test("the picker opens with the property's filter; changing it lasts until it closes", async () => {
+test("the picker opens with the property's filter; changing it lasts until it closes", async (t) => {
   asked.length = 0;
   let release = () => {};
   const held = new Promise<void>((r) => (release = r));
-  const fetched = globalThis.fetch;
-  globalThis.fetch = (async (...args: Parameters<typeof fetch>) => (await held, fetched(...args))) as typeof fetch;
-  answer = () => Response.json({ ids: ["Acme"] });
-  const p = await picker({ value: ["Northwind"], initial: active });
-  try {
-    assert.match(p.$(".toolbar-chip").textContent!, /Active/);
-    // Until the server has answered: no list that shrinks under the pointer,
-    // and Enter creates nothing.
-    assert.deepEqual(p.labels(), []);
-    assert.equal(p.$(".relation-options .muted"), null);
-    await p.type("Con");
-    await p.key(p.$('input[type="search"]'), "Enter");
-    assert.deepEqual(p.saved, []);
-    await p.type("");
-    release();
-    await wait(50);
-  } finally {
-    globalThis.fetch = fetched;
-  }
+  answer = async () => {
+    await held;
+    return { body: { ids: ["Acme"] } };
+  };
+  const p = await picker(t, { value: ["Northwind"], initial: active });
+  assert.match(p.$(".toolbar-chip").textContent!, /Active/);
+  // Until the server has answered: no list that shrinks under the pointer,
+  // and Enter creates nothing.
+  assert.deepEqual(p.labels(), []);
+  assert.equal(p.$(".relation-options .muted"), null);
+  await p.type("Con");
+  await p.key(p.$('input[type="search"]'), "Enter");
+  assert.deepEqual(p.saved, []);
+  await p.type("");
+  release();
+  await wait(50);
   assert.deepEqual(asked, [active]);
   assert.deepEqual(p.labels(), ["Acme", "Northwind"]);
   // Removed: every record again.
@@ -205,28 +219,31 @@ test("the picker opens with the property's filter; changing it lasts until it cl
   assert.equal(p.$(".toolbar-chip"), null);
   await p.done();
   // Opened again it is back.
-  const again = await picker({ initial: active });
+  const again = await picker(t, { initial: active });
   assert.ok(again.$(".toolbar-chip"));
   await wait(50);
   assert.deepEqual(again.labels(), ["Acme"]);
   await again.done();
 });
 
-test("a picker nobody may change is not filtered", async () => {
+test("a picker nobody may change is not filtered", async (t) => {
   asked.length = 0;
-  const p = await picker({ initial: active, disabled: true, value: ["Contoso"] });
+  const p = await picker(t, { initial: active, disabled: true, value: ["Contoso"] });
   await wait(50);
   assert.deepEqual([asked.length, p.labels().length], [0, 3]);
   await p.done();
 });
 
-test("the relation's settings show the same bar", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  let field = { id: "customer", name: "Customer", type: "relation", relationPage: "p", pickerFilter: active } as Field;
-  const render = (offered: Field[]) =>
-    root.render(createElement(RelationDefaultFilter, { field, fields: offered, members: [], onChange: (pickerFilter) => ((field = { ...field, pickerFilter }), render(offered)) }));
+test("the relation's settings show the same bar", async (t) => {
+  const { host, root } = mount(t);
+  let field: Field = { id: "customer", name: "Customer", type: "relation", relationPage: "p", pickerFilter: { kind: "group", join: "and", rules: [{ kind: "condition", field: "state", op: "eq", value: "Active" }] } };
+  const render = (offered: Field[]) => {
+    const onChange: ComponentProps<typeof RelationDefaultFilter>["onChange"] = (pickerFilter) => {
+      field = { ...field, pickerFilter };
+      render(offered);
+    };
+    root.render(german(createElement(RelationDefaultFilter, { field, fields: offered, members: [], onChange })));
+  };
   const draw = (offered: Field[]) => act(async () => render(offered));
   await draw(fields);
   assert.match(host.querySelector(".relation-default-filter .toolbar-chip")!.textContent!, /Active/);
@@ -238,5 +255,4 @@ test("the relation's settings show the same bar", async () => {
   // A linked database with nothing to filter by: no setting.
   await draw([fields[0]]);
   assert.equal(host.querySelector(".relation-default-filter"), null);
-  await act(async () => (root.unmount(), host.remove()));
 });

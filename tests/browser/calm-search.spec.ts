@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The quick search's window: its input stays where it is while the results
 // change; nothing found offers a page of that name and the hits a filter
@@ -9,13 +11,13 @@ async function setup(page: Page) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue | undefined>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const create = async (title: string, extra: Record<string, unknown> = {}) =>
-    (await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "document", ...extra })).id as string;
+  const create = async (title: string, extra: Record<string, JsonValue> = {}) =>
+    z.string().parse((await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "document", ...extra })).id);
   return { boot, command, create };
 }
 const search = (page: Page) => page.getByRole("dialog", { name: "Schnellsuche", exact: true });

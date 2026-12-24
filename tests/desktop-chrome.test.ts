@@ -75,7 +75,9 @@ test("the frame's CSS: only under the app's attributes, room at the top left, dr
   assert.match(css, /:is\(\.ask-panel-head, \.side-panel-head\) \{\s*-webkit-app-region: drag;\s*padding-right: max\(10px, calc\(var\(--desktop-titlebar-controls\)/);
   // Views over the whole window (#1697): every bar leaves the buttons' room,
   // the view above the top bar is no drag area.
-  for (const bar of ["expand-viewer-bar", "viewer3d-bar", "viewer-state-bar", "pdf-viewer-bar", "study-focus-bar", "wb-player-bar", "office-page-bar"]) assert.ok(css.split(`.${bar}`).length - 1 >= 6, bar);
+  // The fork's bars carry an attribute; their look is in utilities.
+  assert.ok(css.split("[data-window-bar]").length - 1 >= 6, "the bars");
+  for (const file of ["ui/ui/viewer-parts", "ui/ui/viewer-state", "pdf/ui/pdf-viewer-dialog", "study/ui/focus-core", "whiteboards/ui/prototype-player", "editor-kit/ui/expand-viewer", "office/ui/office-page"]) assert.match(read(`modules/${file}.tsx`), /data-window-bar/, file);
   assert.match(css, /--desktop-room-right: calc\(var\(--desktop-titlebar-controls\) \+ var\(--desktop-titlebar-inset-right\)\);/);
   // No style attributes anywhere (strict CSP): the app sets the properties through the CSSOM.
   assert.doesNotMatch(read("modules/ui/desktop-chrome.ts"), /style/);

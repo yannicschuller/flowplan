@@ -4,12 +4,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { z } from "zod";
+import type { JsonValue } from "../modules/shared/json-value";
 import { DOUBLE_L, ISE_STEMS, OUR_STEMS, americanEnglish } from "../modules/i18n/american-english.mjs";
 import { translate } from "../modules/i18n/i18n";
 import { catalogScript, ensureCatalog } from "../modules/i18n/i18n-catalogs-server";
 import { catalogFor } from "../modules/templates/template-catalogs";
 
-const json = (path: string) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8")) as Record<string, string>;
+const json = (path: string): Record<string, string> => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), "utf8"));
 const source = json("locales/en.json");
 const generated = json("locales/generated/en-US.json");
 
@@ -83,11 +85,13 @@ test("English (US) shows no British spelling", async () => {
     "a British word without a rule: add it to WORDS in modules/i18n/american-english.mjs",
   );
   const templates: [string, string][] = [];
-  const collect = (value: unknown, path: string) => {
-    if (typeof value === "string") templates.push([path, value]);
-    else if (value && typeof value === "object") for (const [key, inner] of Object.entries(value)) collect(inner, `${path}.${key}`);
+  const collect = (value: JsonValue, path: string) => {
+    const text = z.string().safeParse(value);
+    if (text.success) templates.push([path, text.data]);
+    else for (const [key, inner] of Object.entries(value ?? {})) collect(inner, `${path}.${key}`);
   };
-  collect(catalogFor("en-US"), "template");
+  collect(JSON.parse(JSON.stringify(catalogFor("en-US"))), "template");
+  assert.ok(templates.length > 0);
   assert.deepEqual(findIn(templates, BRITISH, (word) => NOT_BRITISH.has(word.toLowerCase())), []);
 });
 
@@ -140,10 +144,10 @@ test("templates in English (US): options, their colors and the records stay in s
   for (const key of Object.keys(us)) {
     assert.deepEqual(fields(us[key]).map((f) => f.id), fields(british[key]).map((f) => f.id), key);
     for (const [i, field] of fields(us[key]).entries()) {
-      const colors = (field as { optionColors?: Record<string, string> }).optionColors;
+      const colors = field.optionColors;
       if (!colors) continue;
       for (const name of Object.keys(colors)) assert.ok(field.options?.includes(name), `${key}: ${name}`);
-      assert.deepEqual(Object.values(colors), Object.values((fields(british[key])[i] as { optionColors?: Record<string, string> }).optionColors!), key);
+      assert.deepEqual(Object.values(colors), Object.values(fields(british[key])[i].optionColors!), key);
     }
   }
 });

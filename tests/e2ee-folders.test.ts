@@ -6,7 +6,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Identity } from "../modules/shared/types";
+import { createdResult } from "./helpers/created-result";
+import { hasStatus, rejectionMessage } from "./helpers/rejection";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-e2ee-folders-"));
 const { id, run, one, all } = await import("../modules/platform/db");
 const { command, pageData } = await import("../modules/api/api");
@@ -28,14 +31,14 @@ async function user(name: string): Promise<Identity> {
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
   return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
-const act = async (who: Identity, input: Record<string, unknown>) => (await command(who, input)) as Record<string, unknown>;
-const refused = (status: number, pattern: RegExp) => (e: unknown) => (e as { status?: number }).status === status && pattern.test((e as Error).message);
+const act = async (who: Identity, input: Parameters<typeof command>[1]) => await command(who, input);
+const refused = (status: number, pattern: RegExp) => (cause: Error) => hasStatus(cause, status) && pattern.test(rejectionMessage(cause));
 const NOT_HERE = /verschlüsselte/i;
 
 type Keys = Map<number, Awaited<ReturnType<typeof e2ee.spaceKeyFromRaw>>>;
 const ana = await user("ana"),
   ben = await user("ben");
-const workspaceId = (await createWorkspace(ana.id, "Team")) as string;
+const workspaceId = await createWorkspace(ana.id, "Team");
 await run("INSERT INTO members(workspace_id,user_id,role) VALUES(?,?,'editor')", workspaceId, ben.id);
 const setUp = async (who: Identity) => {
   const made = await e2ee.createIdentity("korrekt pferd batterie heftklammer");
@@ -55,12 +58,13 @@ async function open(spaceId: string): Promise<Keys> {
   for (const k of (await spaceKeys(ana, spaceId)).myKeys) keys.set(k.version, await e2ee.spaceKeyFromRaw(k.version, await e2ee.openKey(k.sealed, anaKey, e2ee.spaceKeyContext(spaceId, k.version, ana.id))));
   return keys;
 }
-const folder = async (spaceId: string, parentId: string | null = null, title = "Belege") => (await act(ana, { action: "page.create", workspaceId, spaceId, parentId, kind: "folder", title })).id as string;
+const folder = async (spaceId: string, parentId: string | null = null, title = "Belege") => createdResult(await act(ana, { action: "page.create", workspaceId, spaceId, parentId, kind: "folder", title })).id;
+const storedUpload = z.looseObject({ id: z.string(), name: z.string(), version: z.number().optional() });
 async function send(who: Identity, map: Record<string, string>, bytes: Uint8Array) {
   const path = join(incoming, id());
   writeFileSync(path, bytes);
   const fields = { get: (name: string) => map[name] ?? null, has: (name: string) => name in map };
-  return (await acceptUpload(who, fields as never, { name: "encrypted.bin", type: "application/octet-stream", path, size: bytes.length, head: Buffer.from(bytes).subarray(0, 64) } as never)) as { id: string; name: string; version?: number };
+  return storedUpload.parse(await acceptUpload(who, fields, { name: "encrypted.bin", type: "application/octet-stream", path, size: bytes.length, head: Buffer.from(bytes).subarray(0, 64) }));
 }
 const utf8 = (text: string) => new TextEncoder().encode(text);
 async function put(spaceId: string, pageId: string, name: string, text: string, key: Awaited<ReturnType<typeof e2ee.spaceKeyFromRaw>>) {
@@ -99,9 +103,9 @@ test("files, names and pictures of an encrypted folder are ciphertext", async ()
   await assert.rejects(e2ee.decryptFolderFile((v) => keys.get(v), id(), fileId, new Uint8Array(readFileSync(uploadPath(fileId)))), e2ee.DecryptError);
 
   // The page's data and the archive.
-  assert.ok(((await pageData(ana, pageId)) as { folder?: { revision: string } }).folder?.revision);
+  assert.ok(z.looseObject({ folder: z.looseObject({ revision: z.string() }) }).parse(await pageData(ana, pageId)).folder.revision);
   const archive = await encryptedArchive(ana, spaceId);
-  assert.equal((archive.pages.find((p) => p.id === pageId)?.files[0] as { cipher?: string }).cipher, list.files[0].cipher);
+  assert.equal(z.looseObject({ cipher: z.string() }).parse(archive.pages.find((p) => p.id === pageId)?.files[0]).cipher, list.files[0].cipher);
   // Whoever is not a member of the space sees nothing.
   await assert.rejects(listEncryptedFolder(ben, pageId), refused(403, /./));
   await assert.rejects(encryptedThumbs(ben, pageId, fileId), refused(403, /./));
@@ -207,7 +211,7 @@ test("what needs the server to read the files stays out", async () => {
     { action: "page.move", pageId, spaceId: plainSpace },
     { action: "e2ee.file.meta", pageId: plain, fileId, thumb: null },
   ])
-    await assert.rejects(act(ana, input), (e: unknown) => [400, 404, 409].includes((e as { status: number }).status), JSON.stringify(input));
+    await assert.rejects(act(ana, input), (cause: Error) => hasStatus(cause, 400, 404, 409), JSON.stringify(input));
   const { folderZipPlan } = await import("../modules/folders/folder-zip");
   await assert.rejects(folderZipPlan(ana, pageId, null), refused(409, NOT_HERE));
   const { officeModeOf } = await import("../modules/office/office-sessions");

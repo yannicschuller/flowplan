@@ -103,7 +103,7 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   if (phone) await (await openMenu(page)).getByRole("menuitem", { name: "Über K-Note" }).click();
   else {
     await sidebar(page).locator(".sidebar-tools").getByRole("button", { name: "Hilfe & Feedback", exact: true }).click();
-    await page.getByRole("menu", { name: "Hilfe" }).getByRole("menuitem", { name: "Über Flowplan" }).click();
+    await page.getByRole("menu", { name: "Hilfe" }).getByRole("menuitem", { name: "Über K-Note" }).click();
   }
   await expect(page).toHaveURL(/#settings\/about$/);
 

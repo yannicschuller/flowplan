@@ -7,9 +7,12 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createdResult } from "./helpers/created-result";
 import { inRequestScope } from "./helpers/next-request";
+import { hasStatus, rejectionMessage, rejectionStatus } from "./helpers/rejection";
+import type { z } from "zod";
 import { createHash, randomBytes } from "node:crypto";
-import type { Field, Filter, FilterGroup, Identity, Row } from "../modules/shared/types";
+import type { Field, Filter, FilterGroup, Identity } from "../modules/shared/types";
 import { searchRelation } from "../modules/databases/relation-search";
 import { relationFilterFields } from "../modules/database-model/relation-matching-schema";
 import { filterChipText } from "../modules/database-model/database-phone";
@@ -61,7 +64,8 @@ test("a chip names a linked record, not its id", () => {
 async function person(name: string) {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}@example.com`);
-  return { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  const identity: Identity = { id: uid, name, email: `${name}@example.com`, groups: [], isAdmin: false, disabled: 0, created_at: "" };
+  return identity;
 }
 const owner = await person("owner"),
   editor = await person("editor"),
@@ -70,11 +74,11 @@ const wid = await createWorkspace(owner.id, "Relations");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 const space = (await bootstrap(owner, wid)).spaces[0].id;
 async function database(name: string, fields: Field[]) {
-  const pid = ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: name, kind: "database" })) as { id: string }).id;
+  const pid = createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: space, title: name, kind: "database" })).id;
   await run("UPDATE databases SET fields=? WHERE page_id=?", JSON.stringify(fields), pid);
   return pid;
 }
-const create = async (pid: string, cells: Record<string, unknown>) => ((await command(owner, { action: "row.create", pageId: pid, cells })) as { id: string }).id;
+const create = async (pid: string, cells: Record<string, z.core.util.JSONType>) => createdResult(await command(owner, { action: "row.create", pageId: pid, cells })).id;
 
 const cities = await database("Cities", [title, { id: "people", name: "People", type: "number" }]);
 const berlin = await create(cities, { title: "Berlin", people: 3 }),
@@ -114,17 +118,20 @@ test("the conditions are judged like the database's own filters, joined with AND
 
 test("a hidden property is neither sent nor to be found out through the filter", async () => {
   const orders = await database("Orders", [title, { id: "customer", name: "Customer", type: "relation", relationPage: customers }]);
-  const offered = async (user: Identity) =>
-    relationFilterFields(((await pageData(user, orders, { presence: false })) as unknown as { relatedSchemas: Record<string, Field[]> }).relatedSchemas[customers]).map((f) => f.id);
+  const offered = async (user: Identity) => {
+    const data = await pageData(user, orders, { presence: false });
+    assert.ok("relatedSchemas" in data);
+    return relationFilterFields(data.relatedSchemas[customers]).map((f) => f.id);
+  };
   assert.ok((await offered(owner)).includes("revenue"));
   assert.ok(!(await offered(editor)).includes("revenue"));
 
   assert.deepEqual(await ids(owner, { field: "revenue", op: "gt", value: "100" }), [acme, northwind]);
-  const refusal = async (field: string) => {
-    let answer: unknown;
-    await assert.rejects(ids(editor, { field, op: "gt", value: "100" }), (e: { status: number; message: string }) => ((answer = [e.status, e.message]), true));
-    return answer;
-  };
+  const refusal = (field: string) =>
+    ids(editor, { field, op: "gt", value: "100" }).then(
+      () => assert.fail("Expected a refusal"),
+      (error) => [rejectionStatus(error), rejectionMessage(error)],
+    );
   // The same answer as for a property that is not there – also in a group.
   assert.deepEqual(await refusal("revenue"), [400, "Eigenschaft nicht gefunden."]);
   assert.deepEqual(await refusal("nowhere"), await refusal("revenue"));
@@ -143,7 +150,7 @@ test("records and databases the person may not see stay out", async () => {
   } finally {
     await run("UPDATE rows SET access='inherit' WHERE id=?", contoso);
   }
-  await assert.rejects(ids(stranger, { field: "state", op: "eq", value: "Active" }), (e: { status: number }) => e.status === 404 || e.status === 403);
+  await assert.rejects(ids(stranger, { field: "state", op: "eq", value: "Active" }), (error) => hasStatus(error, 403, 404));
 });
 
 test("the values of the database's own relations by title, only what the person sees", async () => {
@@ -157,20 +164,21 @@ test("the values of the database's own relations by title, only what the person 
 
 test("the database view still gets the linked records without their cells", async () => {
   const orders = await database("More orders", [title, { id: "customer", name: "Customer", type: "relation", relationPage: customers }]);
-  const { related } = (await pageData(owner, orders, { presence: false })) as unknown as { related: Record<string, Row[]> };
-  assert.deepEqual(related[customers].map((r) => Object.keys(r.cells)), [["title"], ["title"], ["title"]]);
+  const data = await pageData(owner, orders, { presence: false });
+  assert.ok("related" in data);
+  assert.deepEqual(data.related[customers].map((r) => Object.keys(r.cells)), [["title"], ["title"], ["title"]]);
 });
 
 test("POST /api/pages/{id}/matching answers, and only from the app itself", async () => {
   const token = randomBytes(16).toString("hex");
   await run("INSERT INTO sessions(token,user_id,groups_json,expires) VALUES(?,?,?,?)", createHash("sha256").update(token).digest("hex"), editor.id, "[]", Date.now() + 3600_000);
-  const post = async (body: unknown, origin = "http://localhost:3000") => {
+  const post = async (body: z.core.util.JSONType, origin = "http://localhost:3000") => {
     const req = new Request(`http://localhost:3000/api/pages/${customers}/matching`, {
       method: "POST",
       headers: { "Content-Type": "application/json", origin, host: "localhost:3000", cookie: `flowplan_session=${token}` },
       body: JSON.stringify(body),
     });
-    return (await inRequestScope(req, () => handler.POST(req, { params: Promise.resolve({ path: ["pages", customers, "matching"] }) }) as Promise<Response>)).value;
+    return (await inRequestScope(req, () => handler.POST(req, { params: Promise.resolve({ path: ["pages", customers, "matching"] }) }))).value;
   };
   const answer = await post({ filter: and({ field: "state", op: "eq", value: "Old" }) });
   assert.equal(answer.status, 200);

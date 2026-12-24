@@ -187,7 +187,7 @@ test("records: their own sub-pages are structure, not related pages", async () =
 test("similar titles: by telling words, not by “the” and “with”; a database leaves out its own records", async () => {
   const cities = await createWorkspace(admin.id, "Reisen");
   const home = (await one<{ id: string }>("SELECT id FROM spaces WHERE workspace_id=?", cities))!.id;
-  const page = (title: string, kind = "document") => createPage(cities, home, admin.id, title, kind as "document");
+  const page = (title: string, kind?: "database") => createPage(cities, home, admin.id, title, kind);
   const trip = await page("Trip to Lisbon with the whole family");
   const docs = await page("Revise the documentation");
   // The words of the text do not make a title similar.
@@ -195,7 +195,7 @@ test("similar titles: by telling words, not by “the” and “with”; a datab
   const hotels = await page("Lisbon: hotels and restaurants");
   const house = await page("Die ganze Dokumentation mit dem Team überarbeiten");
   const reading = await page("Reading list", "database");
-  const read = async (title: string) => ((await command(admin, { action: "row.create", pageId: reading, cells: { title } })) as { id: string }).id;
+  const read = async (title: string) => createdResult(await command(admin, { action: "row.create", pageId: reading, cells: { title } })).id;
   const dune = await read("Reading list for Lisbon");
   await read("Dune");
   const titles = async (id: string, row?: string) => (await relatedPages(admin, id, row)).items.map((i) => i.rowId || i.pageId);

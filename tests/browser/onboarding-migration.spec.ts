@@ -116,7 +116,7 @@ test("moving from Notion: guide, import with the terms, starters, sample space a
   await expect(list).toContainText("0 von 5");
   // A line starts what it names: "Suche …" opens the search, which ticks
   // the item. The list then folds to its head.
-  await list.getByRole("button", { name: /^Suche und Befehle ausprobieren/ }).focus();
+  await list.getByRole("button", { name: /^Suche und Befehle ausprobieren/ }).click();
   await expect(page.getByRole("dialog", { name: "Schnellsuche" })).toBeVisible();
   // (The sidebar is hidden from assistive technology while the search is open.)
   await expect(page.locator(".getting-started-count")).toHaveText("1 von 5");

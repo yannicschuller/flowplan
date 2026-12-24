@@ -9,11 +9,15 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "no
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import { onPostgres } from "./helpers/backend";
+import { createdResult } from "./helpers/created-result";
 import { solvedProof } from "./helpers/form-proof";
+import { mcpClient, mcpJson, type McpArguments } from "./helpers/mcp-response";
 import { diagramPng as png } from "./helpers/png";
+import { hasStatus, rejectionMessage } from "./helpers/rejection";
 import type { CollectLink, CollectSent } from "../modules/collect/collect-config";
-import type { FolderListing } from "../modules/folders/folders";
+import type { JsonMembers } from "../modules/shared/json-value";
 import type { Identity } from "../modules/shared/types";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-collect-"));
@@ -28,7 +32,7 @@ const { sessionUnlockKey } = await import("../modules/auth/auth");
 const { listCollectLinks, stateOf } = await import("../modules/collect/collect-links");
 const { collectPage, collectRound, QUIET_MS } = await import("../modules/collect/collect-visits");
 const { acceptsFile } = await import("../modules/collect/collect-types");
-const { COLLECT_TEXTS, COLLECT_EMAIL_DAYS, readCollectOptions, COLLECT_DEFAULTS } = await import("../modules/collect/collect-config");
+const { COLLECT_TEXTS, COLLECT_EMAIL_DAYS, COLLECT_STATES, collectOptions, readCollectOptions, COLLECT_DEFAULTS } = await import("../modules/collect/collect-config");
 const { listFolder } = await import("../modules/folders/folders");
 const { listFileVersions } = await import("../modules/file-versions/file-versions");
 const { uploadPath, uploadsDir } = await import("../modules/platform/storage");
@@ -39,7 +43,7 @@ const MB = 1024 * 1024,
 async function user(name: string): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, name, `${name}-${uid}@example.test`);
-  return { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false, unlockKey: sessionUnlockKey(uid) } as Identity;
+  return { id: uid, name, email: `${name}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false, unlockKey: sessionUnlockKey(uid) };
 }
 const owner = await user("Owner"),
   editor = await user("Editor"),
@@ -50,39 +54,42 @@ await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
 const page = async (title: string, parentId?: string, kind = "folder") =>
-  ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...(parentId ? { parentId } : {}) })) as { id: string }).id;
+  createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind, ...(!!parentId && { parentId }) })).id;
+const linkSchema = z.object({
+  id: z.string(), url: z.string(), title: z.string(), intro: z.string(), state: z.enum(COLLECT_STATES), password: z.boolean(), expiresAt: z.number().nullable(), options: collectOptions,
+  files: z.number(), bytes: z.number(), visits: z.number(), createdAt: z.number(), createdBy: z.object({ id: z.string(), name: z.string() }).nullable(),
+}) satisfies z.ZodType<CollectLink>;
 const SECRET_NAME = "Streng geheimer Ordner";
-const make = async (extra: Record<string, unknown> = {}, as = owner, pageId?: string) => {
+const make = async (extra: JsonMembers = {}, as = owner, pageId?: string) => {
   const folder = pageId ?? (await page(SECRET_NAME));
-  const link = (await command(as, { action: "collect.create", pageId: folder, title: "Fotos vom Fest", ...extra })) as CollectLink;
+  const link = linkSchema.parse(await command(as, { action: "collect.create", pageId: folder, title: "Fotos vom Fest", ...extra }));
   return { folder, link, token: link.url.split("/").pop()! };
 };
-const change = (as: Identity, folder: string, link: CollectLink, body: Record<string, unknown>, action = "update") => command(as, { action: `collect.${action}`, pageId: folder, id: link.id, ...body }) as Promise<CollectLink>;
+const change = async (as: Identity, folder: string, link: CollectLink, body: JsonMembers, action: "update" | "renew" = "update") => linkSchema.parse(await command(as, { action: `collect.${action}`, pageId: folder, id: link.id, ...body }));
+const removeLink = (as: Identity, folder: string, link: CollectLink) => command(as, { action: "collect.delete", pageId: folder, id: link.id });
 
 // The visitor, through the route.
 let nextAddress = 1;
 const newAddress = () => `198.51.${Math.floor(nextAddress / 250)}.${(nextAddress++ % 250) + 1}`;
 type Visitor = { token: string; key?: string; cookie?: string; address: string };
 type Answer<T> = { status: number; body: T & { error?: string }; headers: Headers };
-async function ask<T = Record<string, unknown>>(v: Visitor, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: unknown, origin = process.env.APP_URL!): Promise<Answer<T>> {
+async function ask<T = JsonMembers>(v: Visitor, method: "GET" | "POST" | "PUT" | "DELETE", path: string, body?: Uint8Array<ArrayBuffer> | JsonMembers, origin = process.env.APP_URL!): Promise<Answer<T>> {
   const raw = body instanceof Uint8Array;
-  const data = raw ? body : body === undefined ? undefined : JSON.stringify(body);
-  const req = new Request(`${process.env.APP_URL}/api/collect/${v.token}/${path}`, {
-    method,
-    headers: {
-      host: "flowplan.example.test",
-      "x-forwarded-for": v.address,
-      ...(method === "GET" ? {} : { origin }),
-      ...(v.key ? { "x-collect-visit": v.key } : {}),
-      ...(v.cookie ? { cookie: v.cookie } : {}),
-      ...(data === undefined ? {} : { "content-type": raw ? "application/octet-stream" : "application/json", "content-length": String(Buffer.byteLength(data as string)) }),
-    },
-    ...(data === undefined ? {} : { body: data as BodyInit, duplex: "half" }),
-  } as RequestInit);
-  const answer = (await route[method](req, { params: Promise.resolve({ token: v.token, path: path.split("?")[0].split("/") }) })) as Response;
-  return { status: answer.status, body: (await answer.json()) as T & { error?: string }, headers: answer.headers };
+  const data = raw ? body : body && JSON.stringify(body);
+  const headers = new Headers({ host: "flowplan.example.test", "x-forwarded-for": v.address });
+  if (method !== "GET") headers.set("origin", origin);
+  if (v.key) headers.set("x-collect-visit", v.key);
+  if (v.cookie) headers.set("cookie", v.cookie);
+  if (data !== undefined) {
+    headers.set("content-type", raw ? "application/octet-stream" : "application/json");
+    headers.set("content-length", String(Buffer.byteLength(data)));
+  }
+  const init = { method, headers, body: data, duplex: "half" } satisfies RequestInit & { duplex: "half" };
+  const answer = await route[method](new Request(`${process.env.APP_URL}/api/collect/${v.token}/${path}`, init), { params: Promise.resolve({ token: v.token, path: path.split("?")[0].split("/") }) });
+  const answered: T & { error?: string } = await answer.json();
+  return { status: answer.status, body: answered, headers: answer.headers };
 }
-async function visitor(token: string, who: Record<string, unknown> = { name: "Ada" }, extra: Partial<Visitor> = {}): Promise<Visitor> {
+async function visitor(token: string, who: { name?: string; email?: string } = { name: "Ada" }, extra: Partial<Visitor> = {}): Promise<Visitor> {
   const v: Visitor = { token, address: newAddress(), ...extra };
   const linkId = (await one<{ id: string }>("SELECT id FROM collect_links WHERE token=?", token))!.id;
   const answer = await ask<{ visit: string }>(v, "POST", "visit", { ...who, proof: await solvedProof(`collect:${linkId}`) });
@@ -91,8 +98,8 @@ async function visitor(token: string, who: Record<string, unknown> = { name: "Ad
 }
 async function send(v: Visitor, name: string, content: Buffer | string, type = "") {
   const bytes = new Uint8Array(Buffer.from(content));
-  const start = await ask<{ id: string; partSize: number }>(v, "POST", "files", { name, size: bytes.length, type });
-  if (start.status !== 200) return start as unknown as Answer<CollectSent>;
+  const start = await ask<CollectSent & { partSize: number }>(v, "POST", "files", { name, size: bytes.length, type });
+  if (start.status !== 200) return start;
   for (let at = 0; at < bytes.length; at += start.body.partSize) {
     const part = await ask(v, "PUT", `files/${start.body.id}?offset=${at}`, bytes.subarray(at, at + start.body.partSize));
     assert.equal(part.status, 200, part.body.error);
@@ -109,9 +116,9 @@ test("schema 221: the tables are made once, running it twice changes nothing", {
   migrateCollectLinks(db);
   db.exec("INSERT INTO collect_links(id,token,page_id,title,created_at,updated_at) VALUES('l','t','p','x',1,1); INSERT INTO collect_visits(id,link_id,key_hash,created_at,last_at) VALUES('v','l','h',1,1)");
   migrateCollectLinks(db);
-  assert.equal((db.prepare("SELECT COUNT(*) n FROM collect_links").get() as { n: number }).n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM collect_links").get()?.n, 1);
   db.exec("DELETE FROM collect_links");
-  assert.equal((db.prepare("SELECT link_id FROM collect_visits").get() as { link_id: null }).link_id, null, "who sent something stays with the file");
+  assert.equal(db.prepare("SELECT link_id FROM collect_visits").get()?.link_id, null, "who sent something stays with the file");
 });
 
 test("made, changed, paused, renewed and deleted by those who may share the folder", async () => {
@@ -121,7 +128,7 @@ test("made, changed, paused, renewed and deleted by those who may share the fold
   assert.deepEqual(link.options, COLLECT_DEFAULTS);
   await assert.rejects(change(viewer, folder, link, { title: "x" }), { status: 403 });
   await assert.rejects(listCollectLinks(viewer, folder), { status: 403 });
-  await assert.rejects(listCollectLinks(stranger, folder), (e: { status: number }) => [403, 404].includes(e.status));
+  await assert.rejects(listCollectLinks(stranger, folder), (e) => hasStatus(e, 403, 404));
   await assert.rejects(command(viewer, { action: "collect.create", pageId: folder, title: "x" }), { status: 403 });
   await assert.rejects(command(owner, { action: "collect.create", pageId: await page("Doc", undefined, "document"), title: "x" }), { status: 400 });
   await assert.rejects(command(owner, { action: "collect.create", pageId: folder, title: "  " }));
@@ -137,7 +144,7 @@ test("made, changed, paused, renewed and deleted by those who may share the fold
   const renewed = await change(owner, folder, link, {}, "renew");
   assert.notEqual(renewed.url, link.url);
   assert.equal((await collectPage(token, undefined)).state, "closed");
-  await change(owner, folder, link, {}, "delete");
+  await removeLink(owner, folder, link);
   assert.deepEqual((await listCollectLinks(owner, folder)).links, []);
   assert.equal((await collectPage(renewed.url.split("/").pop(), undefined)).state, "closed");
 });
@@ -151,7 +158,7 @@ test("every way a link ends reads the same, and the same as an address that neve
   const never = await closedOne(crypto.randomUUID());
   assert.deepEqual(never, [410, { error: COLLECT_TEXTS.closed }]);
   assert.deepEqual(await closedOne("not-a-token"), never);
-  const ended = async (why: string, end: (at: { folder: string; link: CollectLink; token: string }) => Promise<unknown>, state: string | null, as = owner) => {
+  const ended = async (why: string, end: (at: { folder: string; link: CollectLink; token: string }) => Promise<void>, state: string | null, as = owner) => {
     const made = await make({}, as);
     const v = await visitor(made.token);
     await end(made);
@@ -162,22 +169,22 @@ test("every way a link ends reads the same, and the same as an address that neve
     const row = await one<Parameters<typeof stateOf>[0]>("SELECT * FROM collect_links WHERE id=?", made.link.id);
     assert.equal(row ? (await stateOf(row)).state : null, state, why);
   };
-  await ended("paused", ({ folder, link }) => change(owner, folder, link, { enabled: false }), "paused");
-  await ended("end", ({ link }) => run("UPDATE collect_links SET expires_at=? WHERE id=?", Date.now() - 1, link.id), "ended");
-  await ended("trash", ({ folder }) => command(owner, { action: "page.delete", pageId: folder }), null);
-  await ended("archive", ({ folder }) => command(owner, { action: "page.archive", pageId: folder }), "folder");
-  await ended("lock", ({ folder }) => run("UPDATE pages SET locked=1 WHERE id=?", folder), "folder");
-  await ended("encrypted space", () => run("UPDATE spaces SET encrypted=1 WHERE id=?", team), "folder");
+  await ended("paused", async ({ folder, link }) => { await change(owner, folder, link, { enabled: false }); }, "paused");
+  await ended("end", async ({ link }) => { await run("UPDATE collect_links SET expires_at=? WHERE id=?", Date.now() - 1, link.id); }, "ended");
+  await ended("trash", async ({ folder }) => { await command(owner, { action: "page.delete", pageId: folder }); }, null);
+  await ended("archive", async ({ folder }) => { await command(owner, { action: "page.archive", pageId: folder }); }, "folder");
+  await ended("lock", async ({ folder }) => { await run("UPDATE pages SET locked=1 WHERE id=?", folder); }, "folder");
+  await ended("encrypted space", async () => { await run("UPDATE spaces SET encrypted=1 WHERE id=?", team); }, "folder");
   await assert.rejects(command(owner, { action: "collect.create", pageId: await one<{ id: string }>("SELECT id FROM pages WHERE space_id=? AND kind='folder' AND deleted_at IS NULL AND archived_at IS NULL", team).then((p) => p!.id), title: "x" }), { status: 409 });
   await run("UPDATE spaces SET encrypted=0 WHERE id=?", team);
-  await ended("no longer an editor", () => run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, editor.id), "creator", editor);
+  await ended("no longer an editor", async () => { await run("UPDATE members SET role='viewer' WHERE workspace_id=? AND user_id=?", wid, editor.id); }, "creator", editor);
   await run("UPDATE members SET role='editor' WHERE workspace_id=? AND user_id=?", wid, editor.id);
-  await ended("disabled account", () => run("UPDATE users SET disabled=1 WHERE id=?", editor.id), "creator", editor);
+  await ended("disabled account", async () => { await run("UPDATE users SET disabled=1 WHERE id=?", editor.id); }, "creator", editor);
   await run("UPDATE users SET disabled=0 WHERE id=?", editor.id);
   const { token } = await make();
   await setWorkspaceModules(owner, { workspaceId: wid, turnOff: ["publishing"] });
   assert.deepEqual(await closedOne(token), never);
-  await assert.rejects(make(), (e: { status: number }) => e.status === 403 || e.status === 409);
+  await assert.rejects(make(), (e) => hasStatus(e, 403, 409));
   await setWorkspaceModules(owner, { workspaceId: wid, turnOn: ["publishing"] });
   assert.equal((await collectPage(token, undefined)).state, "open");
 });
@@ -188,7 +195,8 @@ test("a visitor learns nothing about the folder", async () => {
   const before = await visitor(token);
   assert.equal((await send(before, "rechnung.txt", "eins")).status, 200);
   const view = await collectPage(token, undefined);
-  assert.deepEqual(Object.keys((view as { page: object }).page).sort(), ["bytes", "email", "expiresAt", "fileBytes", "files", "intro", "name", "title", "types"]);
+  assert.ok(view.state === "open");
+  assert.deepEqual(Object.keys(view.page).sort(), ["bytes", "email", "expiresAt", "fileBytes", "files", "intro", "name", "title", "types"]);
   const v = await visitor(token, { name: "Bob" });
   const second = await send(v, "rechnung.txt", "zwei");
   // Beside the one that has the name; the visitor reads their own name.
@@ -417,7 +425,7 @@ test("who sent a file: for those who edit the folder; the address goes after 90 
   const { folder, link, token } = await make({ options: { email: "required" } });
   const v = await visitor(token, { name: "Ada", email: "ada@example.test" });
   await send(v, "a.txt", "eins");
-  const listing = async (as: Identity, query = {}) => (await listFolder(as, folder, query)) as FolderListing;
+  const listing = (as: Identity, query: Parameters<typeof listFolder>[2] = {}) => listFolder(as, folder, query);
   const [file] = (await listing(owner)).files;
   assert.deepEqual([file.sentBy, file.createdBy], [{ name: "Ada", email: "ada@example.test" }, null]);
   const seen = await listing(viewer);
@@ -426,7 +434,7 @@ test("who sent a file: for those who edit the folder; the address goes after 90 
   assert.deepEqual([(await listing(owner, { person: "sent" })).files.length, (await listing(owner, { person: owner.id })).files.length, (await listing(owner)).sent], [1, 0, true]);
   const versions = await listFileVersions(owner, file.id);
   assert.ok(!JSON.stringify(versions).includes(owner.id), "not the link's owner as the one who uploaded it");
-  await change(owner, folder, link, {}, "delete");
+  await removeLink(owner, folder, link);
   assert.equal((await listing(owner)).files[0].sentBy!.name, "Ada", "deleting the link leaves who sent it");
   await collectRound(Date.now() + (COLLECT_EMAIL_DAYS + 1) * DAY);
   assert.deepEqual((await listing(owner)).files[0].sentBy, { name: "Ada", email: "" });
@@ -471,21 +479,23 @@ test("accounts: a merge moves the links, deleting the account ends them", async 
 });
 
 test("MCP: made, listed, changed and deleted; no end said is 30 days", async () => {
-  const { fileTools } = await import("../modules/mcp/mcp-files");
-  const call = async (name: string, input: Record<string, unknown>, as = owner) => {
-    const tool = fileTools.find((t) => t.name === name)!;
-    return (await tool.run(as, (tool.input as import("zod").ZodType).parse(input) as never)) as CollectLink & { links: CollectLink[] };
-  };
+  const { handleMcpMessage } = await import("../modules/mcp/mcp");
+  const { localizedMessage } = await import("../modules/i18n/i18n-errors");
+  const client = mcpClient(handleMcpMessage);
+  const answered = (name: string, input: McpArguments, as = owner) => client.call({ ...as, apiScope: "write" }, name, input);
+  const call = async (name: string, input: McpArguments) => mcpJson(await answered(name, input), linkSchema);
+  const listed = async (pageId: string) => mcpJson(await answered("list_collect_links", { pageId }), z.object({ links: z.array(linkSchema) })).links;
   const folder = await page("MCP");
   const link = await call("create_collect_link", { pageId: folder, title: "Belege", types: ["pdf"], visitFiles: 4 });
   assert.ok(Math.abs(link.expiresAt! - Date.now() - 30 * DAY) < 60_000);
   assert.deepEqual([link.options.types, link.options.visitFiles, link.options.files, link.password], [["pdf"], 4, COLLECT_DEFAULTS.files, false]);
   const paused = await call("update_collect_link", { pageId: folder, linkId: link.id, paused: true, endsAt: null, newAddress: true });
   assert.deepEqual([paused.state, paused.expiresAt, paused.title, paused.url === link.url], ["paused", null, "Belege", false]);
-  assert.equal((await call("list_collect_links", { pageId: folder })).links.length, 1);
-  await assert.rejects(call("list_collect_links", { pageId: folder }, viewer), { status: 403 });
-  await call("delete_collect_link", { pageId: folder, linkId: link.id });
-  assert.equal((await call("list_collect_links", { pageId: folder })).links.length, 0);
+  assert.equal((await listed(folder)).length, 1);
+  const refused = await answered("list_collect_links", { pageId: folder }, viewer);
+  await assert.rejects(listCollectLinks(viewer, folder), (e) => hasStatus(e, 403) && refused.error && refused.text === localizedMessage(rejectionMessage(e), "en"));
+  assert.equal((await answered("delete_collect_link", { pageId: folder, linkId: link.id })).error, false);
+  assert.equal((await listed(folder)).length, 0);
 });
 
 test("listed with everything shared and for administrators, who can end it; reported and taken down", async () => {

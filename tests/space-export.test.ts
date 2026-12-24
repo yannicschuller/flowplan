@@ -82,10 +82,10 @@ test("only who may read the space exports it, and only as a ZIP", async () => {
 
 // "Firma" (no pages of its own) → "Personal" → "Verträge"; beside them a
 // sub-space with own access only Ada sees, holding one shared with Ben.
-const sub = async (user: Identity, name: string, parentId: string | undefined, extra: Record<string, unknown> = {}) =>
-  createdResult(await as(user)({ action: "space.create", name, ...(parentId ? { parentId } : {}), ...extra })).id;
+const sub = async (user: Identity, name: string, parentId: string | undefined, extra: { private?: boolean } = {}) =>
+  createdResult(await as(user)({ action: "space.create", name, ...(!!parentId && { parentId }), ...extra })).id;
 const page = async (user: Identity, spaceId: string, title: string, html = "", parentId?: string) => {
-  const pid = createdResult(await as(user)({ action: "page.create", spaceId, title, kind: "document", ...(parentId ? { parentId } : {}) })).id;
+  const pid = createdResult(await as(user)({ action: "page.create", spaceId, title, kind: "document", ...(!!parentId && { parentId }) })).id;
   if (html) await write(pid, html);
   return pid;
 };
@@ -105,8 +105,8 @@ await page(ada, vault, "Kontonummer", "<p>TRESOR-KLARTEXT</p>");
 // No command makes an encrypted sub-space; if one exists, it stays closed.
 await run("UPDATE spaces SET encrypted=1 WHERE id=?", vault);
 const dirOf = (title: string, of: string) => `${title}-${of.slice(0, 8)}`;
-const zipOf = async (user: Identity, options: Record<string, unknown> = {}) =>
-  await readExportZip((await exportMarkdown(user, { spaceId: company, format: "zip", includeSubpages: false, ...options })).bytes as Buffer);
+const zipOf = async (user: Identity, options: Partial<Parameters<typeof exportMarkdown>[1]> = {}) =>
+  await readExportZip((await exportMarkdown(user, { spaceId: company, format: "zip", includeSubpages: false, ...options })).bytes);
 
 test("sub-spaces come along as nested folders, also when the space has no pages of its own", async () => {
   const files = await zipOf(ben);

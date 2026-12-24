@@ -3,12 +3,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { floatingMenuOpened, onOtherFloatingMenu, type FloatingMenu } from "../modules/editor-kit/floating-menu";
+import { installDom } from "./helpers/dom-window";
 
-test("a menu that opens closes the others of its text", () => {
-  const text = new EventTarget() as Element;
-  const other = new EventTarget() as Element;
+test("a menu that opens closes the others of its text", (t) => {
+  installDom(t, ["CustomEvent"]);
+  const text = document.createElement("div");
+  const other = document.createElement("div");
+  const menus: FloatingMenu[] = ["text", "block", "slash"];
   const closed: string[] = [];
-  const off = (["text", "block", "slash"] as FloatingMenu[]).map((menu) => onOtherFloatingMenu(text, menu, () => closed.push(menu)));
+  const off = menus.map((menu) => onOtherFloatingMenu(text, menu, () => closed.push(menu)));
   onOtherFloatingMenu(other, "text", () => closed.push("elsewhere"));
   floatingMenuOpened(text, "block");
   assert.deepEqual(closed.splice(0), ["text", "slash"]);

@@ -9,8 +9,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import { fakeOfficeServer, newProofPair, proofHeaders } from "./helpers/office-server";
-import type { OfficeSession } from "../modules/office/office-sessions";
 import type { Identity } from "../modules/shared/types";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-office-"));
@@ -46,7 +47,7 @@ async function person(name: string, groups: string[] = []): Promise<Person> {
     cookie = `cookie-${uid}`;
   await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, uid, name, `${name.replace(/\W/g, "")}-${uid}@example.test`);
   await run("INSERT INTO sessions(token,user_id,groups_json,expires,created_at) VALUES(?,?,?,?,?)", hash(cookie), uid, JSON.stringify(groups), Date.now() + 86_400_000, Date.now());
-  return { id: uid, name, email: "", disabled: 0, created_at: "", groups, isAdmin: false, unlockKey: sessionUnlockKey(hash(cookie)), cookie, session: hash(cookie) } as unknown as Person;
+  return { id: uid, name, email: "", disabled: 0, created_at: "", groups, isAdmin: false, unlockKey: sessionUnlockKey(hash(cookie)), cookie, session: hash(cookie) };
 }
 const owner = await person("Olga Öhm"),
   editor = await person("Emil"),
@@ -56,7 +57,7 @@ const wid = await createWorkspace(owner.id, "Office");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 const team = (await bootstrap(owner, wid)).spaces[0].id;
-const folder = async (title = "Ordner", kind = "folder") => ((await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })) as { id: string }).id;
+const folder = async (title = "Ordner", kind = "folder") => createdResult(await command(owner, { action: "page.create", workspaceId: wid, spaceId: team, title, kind })).id;
 // Something an office server might save: a ZIP archive with a text of ours.
 const content = (text: string) => Buffer.concat([blankOfficeFile("docx"), Buffer.from(text)]);
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -67,31 +68,49 @@ async function document(pageId: string, name = "Plan.docx", data = content("firs
   return file.id;
 }
 
-const ask = async <T>(who: Person | null, action: string, body: unknown, headers: Record<string, string> = {}) => {
+const officeAnswer = z.looseObject({ error: z.string().optional() });
+const officeSession = z.object({ mode: z.enum(["edit", "view"]), action: z.string(), origin: z.string(), token: z.string(), ttl: z.number() });
+const madeFile = z.object({ id: z.string(), name: z.string(), mime: z.string() });
+const officeCheck = z.object({ product: z.string(), signed: z.boolean() });
+const savedFile = z.object({ LastModifiedTime: z.string() });
+const fileState = z.object({ office: z.string().optional() });
+const ask = async (who: Person | null, action: string, body: Record<string, string | boolean>, headers: Record<string, string> = {}) => {
+  const sent = new Headers({ host: "flowplan.test", origin: "http://flowplan.test", "content-type": "application/json" });
+  if (who) sent.set("cookie", `flowplan_session=${who.cookie}`);
+  for (const [name, value] of Object.entries(headers)) sent.set(name, value);
   const req = new Request(`http://flowplan.test/api/office/${action}`, {
     method: "POST",
-    headers: { host: "flowplan.test", origin: "http://flowplan.test", "content-type": "application/json", ...(who ? { cookie: `flowplan_session=${who.cookie}` } : {}), ...headers },
+    headers: sent,
     body: JSON.stringify(body),
   });
-  const { value } = await inRequestScope(req, () => app.POST(req, { params: Promise.resolve({ action }) }) as Promise<Response>);
-  return { status: value.status, body: (await value.json()) as T & { error?: string } };
+  const { value } = await inRequestScope(req, () => app.POST(req, { params: Promise.resolve({ action }) }));
+  return { status: value.status, body: officeAnswer.parse(await value.json()) };
 };
 const opened = async (who: Person, fileId: string, extra = {}) => {
-  const answer = await ask<OfficeSession>(who, "open", { fileId, ...extra });
+  const answer = await ask(who, "open", { fileId, ...extra });
   assert.equal(answer.status, 200, answer.body.error);
-  return answer.body;
+  return officeSession.parse(answer.body);
 };
 type Sent = { method?: string; path?: string; token?: string; headers?: Record<string, string>; body?: Buffer | null; sign?: Parameters<typeof proofHeaders>[2] | null; at?: number; signedUrl?: string };
 async function send(fileId: string, { method = "GET", path = "", token = "", headers = {}, body = null, sign = keys, at, signedUrl }: Sent) {
   const url = `http://flowplan.test/api/wopi/files/${fileId}${path}?access_token=${token}`;
-  const req = new Request(url, { method, headers: { ...(sign ? proofHeaders(signedUrl ?? url, token, sign, at) : {}), ...headers }, ...(body ? { body: new Uint8Array(body), duplex: "half" } : {}) } as RequestInit);
+  const init: RequestInit & { duplex?: "half" } = { method, headers: sign ? { ...proofHeaders(signedUrl ?? url, token, sign, at), ...headers } : headers };
+  if (body) {
+    init.body = new Uint8Array(body);
+    init.duplex = "half";
+  }
+  const req = new Request(url, init);
   return await (method === "GET" ? wopi.GET : wopi.POST)(req, { params: Promise.resolve({ id: fileId, path: path ? path.slice(1).split("/") : undefined }) });
 }
-const info = async (fileId: string, token: string) => (await (await send(fileId, { token })).json()) as Record<string, unknown>;
+const info = async (fileId: string, token: string) => z.looseObject({}).parse(await (await send(fileId, { token })).json());
+const overriding = (override: string, lock: string | undefined, extra: Record<string, string>) => {
+  const headers = { "X-WOPI-Override": override, ...extra };
+  return lock === undefined ? headers : { "X-WOPI-Lock": lock, ...headers };
+};
 const op = (fileId: string, token: string, override: string, lock?: string, extra: Record<string, string> = {}) =>
-  send(fileId, { method: "POST", token, headers: { "X-WOPI-Override": override, ...(lock === undefined ? {} : { "X-WOPI-Lock": lock }), ...extra } });
+  send(fileId, { method: "POST", token, headers: overriding(override, lock, extra) });
 const put = (fileId: string, token: string, text: string | Buffer, lock?: string, extra: Record<string, string> = {}) =>
-  send(fileId, { method: "POST", path: "/contents", token, body: typeof text === "string" ? content(text) : text, headers: { "X-WOPI-Override": "PUT", ...(lock === undefined ? {} : { "X-WOPI-Lock": lock }), ...extra } });
+  send(fileId, { method: "POST", path: "/contents", token, body: Buffer.isBuffer(text) ? text : content(text), headers: overriding("PUT", lock, extra) });
 const read = async (fileId: string, token: string) => Buffer.from(await (await send(fileId, { token, path: "/contents" })).arrayBuffer());
 const versions = async (fileId: string) => (await listFileVersions(owner, fileId)).versions;
 async function upload(who: Identity, fileId: string, text: string) {
@@ -111,7 +130,7 @@ test("opening: the address of the office server, a token for this person, only i
   assert.ok(session.action.startsWith(`${fake.url}/browser/abc123/cool.html?WOPISrc=${encodeURIComponent(`http://flowplan.test/api/wopi/files/${file}`)}`));
   assert.ok(!session.action.includes(session.token), "the token goes in the form, not in the address");
   assert.ok(session.ttl > Date.now() + TOKEN_MS - 60_000 && session.ttl <= Date.now() + TOKEN_MS);
-  const rows = await all<Record<string, unknown>>("SELECT * FROM office_tokens WHERE file_id=?", file);
+  const rows = await all<{ id: string }>("SELECT * FROM office_tokens WHERE file_id=?", file);
   assert.equal(rows.length, 1);
   assert.ok(!JSON.stringify(rows).includes(session.token));
   assert.equal(rows[0].id, hash(session.token));
@@ -151,7 +170,7 @@ test("who may open: readers only to look at, strangers and other origins not at 
   assert.equal((await ask(owner, "open", { fileId: file }, { origin: "https://evil.example" })).status, 403);
   assert.equal((await ask(owner, "open", { fileId: id() })).status, 404);
   const { openOfficeFile } = await import("../modules/office/office-sessions");
-  await assert.rejects(openOfficeFile({ ...owner, apiScope: "write" } as Identity, owner.session, file, { origin: "x", language: "de" }), { status: 403 });
+  await assert.rejects(openOfficeFile({ ...owner, apiScope: "write" }, owner.session, file, { origin: "x", language: "de" }), { status: 403 });
   // A format the office server only shows, and one it does not know.
   const old = await document(page, "Alt.doc"),
     other = await document(page, "Tabelle.csv");
@@ -191,7 +210,9 @@ test("signatures: required where the office server signs, for this address, not 
   const before = fake.options.keys;
   const fresh = { current: newProofPair() };
   fake.options.keys = fresh;
-  const state = (globalThis as unknown as { flowplanOffice: Map<string, { at: number }> }).flowplanOffice;
+  const holder: typeof globalThis & { flowplanOffice?: Map<string, { at: number }> } = globalThis;
+  const state = holder.flowplanOffice;
+  assert.ok(state);
   for (const entry of state.values()) entry.at = Date.now() - 2 * 60_000;
   assert.equal((await send(file, { token, sign: fresh })).status, 200);
   const asked = fake.asked.length;
@@ -348,7 +369,7 @@ test("saving: only under the lock, one version per editing session", async () =>
   for (const [who, text] of [[token, "a"], [second.token, "b"], [token, "c"]]) {
     const saved = await put(file, who, text, "S1");
     assert.equal(saved.status, 200, text);
-    assert.equal(((await saved.json()) as { LastModifiedTime: string }).LastModifiedTime, (await info(file, token)).LastModifiedTime);
+    assert.equal(savedFile.parse(await saved.json()).LastModifiedTime, (await info(file, token)).LastModifiedTime);
   }
   let list = await versions(file);
   assert.equal(list.length, 2, "three saves by two people are one version");
@@ -372,8 +393,9 @@ test("a new version uploaded while the file is open is never lost", async () => 
   const { token } = await opened(owner, file);
   await op(file, token, "LOCK", "S");
   await put(file, token, "typed 1", "S");
+  // Saved a second ago, so the upload carries a time of its own.
+  await run("UPDATE files SET content_at=content_at-1000 WHERE id=?", file);
   const known = String((await info(file, token)).LastModifiedTime);
-  await new Promise((r) => setTimeout(r, 5));
   await upload(editor, file, "uploaded");
   // Collabora says which content it works on, and is told.
   const told = await put(file, token, "typed 2", "S", { "X-COOL-WOPI-Timestamp": known });
@@ -411,30 +433,30 @@ test("limits: size, quota, storage, and no empty or foreign content", async () =
 
 test("new files: named, stored in the folder, filled by the first editing session", async () => {
   const page = await folder("Neu");
-  type Made = { id: string; name: string; mime: string };
-  const made = await ask<Made>(owner, "new", { pageId: page, kind: "document", name: "Protokoll" });
-  assert.equal(made.status, 200, made.body.error);
-  assert.equal(made.body.name, "Protokoll.docx");
-  assert.equal(made.body.mime, DOCX);
-  const again = await ask<Made>(editor, "new", { pageId: page, kind: "document", name: "Protokoll.docx" });
-  assert.notEqual(again.body.name, "Protokoll.docx");
-  assert.match(again.body.name, /^Protokoll.+\.docx$/);
+  const answer = await ask(owner, "new", { pageId: page, kind: "document", name: "Protokoll" });
+  assert.equal(answer.status, 200, answer.body.error);
+  const made = madeFile.parse(answer.body);
+  assert.equal(made.name, "Protokoll.docx");
+  assert.equal(made.mime, DOCX);
+  const again = madeFile.parse((await ask(editor, "new", { pageId: page, kind: "document", name: "Protokoll.docx" })).body);
+  assert.notEqual(again.name, "Protokoll.docx");
+  assert.match(again.name, /^Protokoll.+\.docx$/);
   await saveInstanceSettings({ officeNewFormat: "odf" });
-  assert.equal((await ask<Made>(owner, "new", { pageId: page, kind: "sheet", name: "../Haus/halt" })).body.name.endsWith(".ods"), true);
+  assert.equal(madeFile.parse((await ask(owner, "new", { pageId: page, kind: "sheet", name: "../Haus/halt" })).body).name.endsWith(".ods"), true);
   await saveInstanceSettings({ officeNewFormat: "ooxml" });
   assert.equal((await listFolder(owner, page)).files.length, 3);
   assert.equal((await ask(viewer, "new", { pageId: page, kind: "document", name: "x" })).status, 403);
   assert.equal((await ask(owner, "new", { pageId: page, kind: "exe", name: "x" })).status, 400);
   assert.equal((await ask(owner, "new", { pageId: await folder("Doc", "document"), kind: "document", name: "x" })).status, 400);
 
-  const { token } = await opened(owner, made.body.id);
-  await op(made.body.id, token, "LOCK", "S");
-  await put(made.body.id, token, "written", "S");
-  assert.equal((await versions(made.body.id)).length, 1, "the empty content is no version");
-  await op(made.body.id, token, "UNLOCK", "S");
-  await op(made.body.id, token, "LOCK", "T");
-  await put(made.body.id, token, "more", "T");
-  assert.equal((await versions(made.body.id)).length, 1 + 1, "but every later session is one");
+  const { token } = await opened(owner, made.id);
+  await op(made.id, token, "LOCK", "S");
+  await put(made.id, token, "written", "S");
+  assert.equal((await versions(made.id)).length, 1, "the empty content is no version");
+  await op(made.id, token, "UNLOCK", "S");
+  await op(made.id, token, "LOCK", "T");
+  await put(made.id, token, "more", "T");
+  assert.equal((await versions(made.id)).length, 1 + 1, "but every later session is one");
 });
 
 test("what the app learns: the formats, whether this file can be edited, the connection test for administrators", async () => {
@@ -445,8 +467,8 @@ test("what the app learns: the formats, whether this file can be edited, the con
   assert.ok(!JSON.stringify(boot.instance).includes(fake.url), "not the address");
   const state = async (who: Person, fileId = file) => {
     const req = new Request(`http://flowplan.test/api/files/${fileId}/name`, { headers: { host: "flowplan.test", cookie: `flowplan_session=${who.cookie}` } });
-    const { value } = await inRequestScope(req, () => names.GET(req, { params: Promise.resolve({ id: fileId }) }) as Promise<Response>);
-    return ((await value.json()) as { office?: string }).office;
+    const { value } = await inRequestScope(req, () => names.GET(req, { params: Promise.resolve({ id: fileId }) }));
+    return fileState.parse(await value.json()).office;
   };
   assert.equal(await state(owner), "edit");
   assert.equal((await listFolder(owner, page)).office, true);
@@ -459,11 +481,11 @@ test("what the app learns: the formats, whether this file can be edited, the con
   await run("UPDATE pages SET protected_at=NULL WHERE id=?", page);
 
   assert.equal((await ask(owner, "test", {})).status, 403);
-  const { adminGroup } = (await import("../modules/auth/auth")) as unknown as { adminGroup?: () => string };
-  const admin = await person("Ada", [adminGroup?.() ?? process.env.ADMIN_GROUP ?? "admins"]);
-  const found = await ask<{ product: string; signed: boolean }>(admin, "test", {});
-  if (found.status === 200) assert.deepEqual([found.body.product, found.body.signed], ["collabora", true]);
-  else assert.fail(found.body.error);
+  const { adminGroup } = await import("../modules/auth/auth");
+  const admin = await person("Ada", [adminGroup()]);
+  const found = await ask(admin, "test", {});
+  assert.equal(found.status, 200, found.body.error);
+  assert.deepEqual(officeCheck.parse(found.body), { product: "collabora", signed: true });
 });
 
 test("cleaned up: ended tokens and locks, those of a deleted account, session or file", async () => {

@@ -10,14 +10,14 @@ function setup(answers: (method: string, path: string) => Response | Error = () 
   const calls: string[] = [];
   const api = collectApi("t", {
     visit: () => "v.s",
-    fetch: (async (url: string, init: RequestInit) => {
+    fetch: async (url, init = {}) => {
       init.signal?.throwIfAborted();
       const path = String(url).replace("/api/collect/t/", "");
-      calls.push(`${init.method} ${path} ${(init.headers as Record<string, string>)["x-collect-visit"]}`);
-      const answer = answers(init.method!, path);
+      calls.push(`${init.method} ${path} ${new Headers(init.headers).get("x-collect-visit")}`);
+      const answer = answers(init.method ?? "GET", path);
       if (answer instanceof Error) throw answer;
       return answer;
-    }) as typeof fetch,
+    },
   });
   return { api, calls };
 }

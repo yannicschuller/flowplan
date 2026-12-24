@@ -3500,7 +3500,8 @@
       "from": "modules/search/search-index.ts",
       "to": "modules/platform/search-store.ts",
       "names": [
-        "MARK_START"
+        "MARK_START",
+        "MARK_END"
       ],
       "importers": [
         "modules/documents/library-server.ts"
@@ -4483,7 +4484,8 @@
         "SYSTEM_FONT",
         "BUNDLED_FONTS",
         "BUNDLED_FONT_IDS",
-        "CUSTOM_PREFIX"
+        "CUSTOM_PREFIX",
+        "SYSTEM_SANS_FONT"
       ],
       "importers": []
     },
@@ -5990,7 +5992,8 @@
       "names": [
         "shownPageIcon",
         "hasOwnIcon",
-        "GENERIC"
+        "GENERIC",
+        "hasChosenIcon"
       ]
     },
     {

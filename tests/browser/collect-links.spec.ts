@@ -1,4 +1,6 @@
 import { test, expect, type Browser, type Page } from "@playwright/test";
+import { z } from "zod";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // Links to collect files (#1661): the owner makes one from the folder, a
 // visitor without an account gives a name, sends files, sees them arrive
@@ -8,18 +10,20 @@ import { test, expect, type Browser, type Page } from "@playwright/test";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64");
+const created = z.object({ id: z.string() });
+const listing = z.object({ files: z.array(z.object({ name: z.string(), sentBy: z.object({ name: z.string() }).nullish() })) });
 const text = (name: string, content = name) => ({ name, mimeType: "text/plain", buffer: Buffer.from(content) });
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const folder = async (title: string) => (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title })).id as string;
-  const files = async (pageId: string) => (await (await page.request.get(`/api/pages/${pageId}/folder`)).json()).files as { name: string; sentBy?: { name: string } }[];
+  const folder = async (title: string) => created.parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title })).id;
+  const files = async (pageId: string) => listing.parse(await (await page.request.get(`/api/pages/${pageId}/folder`)).json()).files;
   await command({ action: "profile.onboarded" });
   return { command, folder, files };
 }
@@ -39,7 +43,6 @@ const item = (page: Page, name: string) => page.getByRole("list", { name: "Deine
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 test("a link is made in the folder, a visitor sends files, the owner sees who", async ({ page, browser }, info) => {
-  test.setTimeout(90_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { command, folder, files } = await setup(page);
@@ -88,7 +91,6 @@ test("a link is made in the folder, a visitor sends files, the owner sees who", 
 });
 
 test("the wrong kind stays out, one is cancelled, one sent again", async ({ page, browser }, info) => {
-  test.setTimeout(90_000);
   const { command, folder, files } = await setup(page);
   const id = await folder(`Sammeln ${info.project.name}${Date.now()}`);
   const link = await command({ action: "collect.create", pageId: id, title: "Nur Texte", options: { name: "off", types: ["document"] } });

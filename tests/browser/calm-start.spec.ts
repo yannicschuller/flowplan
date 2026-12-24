@@ -3,7 +3,9 @@ import { openShare } from "./page-top-bar";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
+import { z } from "zod";
 import { CALM_START_HIDDEN } from "../../modules/instance/feature-modules";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The calm start of a new account. The test server's default shows every
 // feature (tests/browser/global-setup.ts), so these accounts get the calm
@@ -56,8 +58,8 @@ async function signedIn(browser: Browser, token: string, info: TestInfo) {
   return { context, page, errors };
 }
 const bootOf = async (page: Page) => (await page.request.get(`${origin}/api/bootstrap`)).json();
-const hiddenOf = async (page: Page) => [...((await bootOf(page)).modules.hidden as string[])].sort();
-const command = async (page: Page, data: Record<string, unknown>) => {
+const hiddenOf = async (page: Page) => z.array(z.string()).parse((await bootOf(page)).modules.hidden).sort();
+const command = async (page: Page, data: Record<string, JsonValue>) => {
   const response = await page.request.post(`${origin}/api/command`, { headers: { origin }, data });
   expect(response.ok(), await response.text()).toBe(true);
   return response.json();
@@ -67,18 +69,17 @@ const without = (...ids: string[]) => calm.filter((m) => !ids.includes(m));
 
 test("four steps; the purpose adds its blocks and changing it takes them back", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const { context, page, errors } = await signedIn(browser, account("Lea Neu", { fresh: true }), info);
   try {
     await page.goto(`${origin}/`);
-    const intro = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
+    const intro = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
     await expect(intro.getByRole("heading", { name: "Hallo Lea!" })).toBeVisible({ timeout: LOAD });
     await expect(intro.getByRole("list", { name: "Schritte" }).getByRole("listitem")).toHaveCount(4);
     const on = () => intro.getByRole("button", { name: "Weiter", exact: true }).click();
     await on();
     await expect(intro.getByRole("heading", { name: "Woher kommst du?" })).toBeFocused();
     await on();
-    const heading = intro.getByRole("heading", { name: "Wofür nutzt du Flowplan vor allem?" });
+    const heading = intro.getByRole("heading", { name: "Wofür nutzt du K-Note vor allem?" });
     await expect(heading).toBeFocused();
     const study = intro.getByRole("radio", { name: "Studium & Schreiben" });
     await expect(study).toHaveAccessibleDescription(/Dazu: Notizbücher & Handschrift, PDF-Anmerkungen, Lernkarten\./);
@@ -113,18 +114,17 @@ test("four steps; the purpose adds its blocks and changing it takes them back", 
 
 test("skipped: the calm start stays, the search switches a hidden feature on, nothing asks in the first session", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const { context, page, errors } = await signedIn(browser, account("Max Eilig", { fresh: true }), info);
   try {
     await page.goto(`${origin}/`);
-    const intro = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
+    const intro = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
     await expect(intro.getByRole("heading", { name: "Hallo Max!" })).toBeVisible({ timeout: LOAD });
     await intro.getByRole("button", { name: "Einführung überspringen" }).click();
     await expect(intro).toBeHidden();
     expect(await hiddenOf(page)).toEqual(calm);
     // The app sheet comes 1.5 s, the offline card 3 s after loading.
     await page.waitForTimeout(3500);
-    await expect(page.getByRole("dialog", { name: "Flowplan gibt es auch als App" })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: "K-Note gibt es auch als App" })).toHaveCount(0);
     await expect(page.getByRole("region", { name: "Auf diesem Gerät auch offline arbeiten?" })).toHaveCount(0);
     if (!isMobile(info)) {
       // Not beside "Erste Schritte", which has an entry for it.
@@ -147,11 +147,10 @@ test("skipped: the calm start stays, the search switches a hidden feature on, no
 
 test("a new administrator: who may create an account, nothing twice, no assistant in the way", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const { context, page, errors } = await signedIn(browser, account("Ada Admin", { fresh: true, groups: ["flowplan-admins"] }), info);
   try {
     await page.goto(`${origin}/`);
-    const intro = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
+    const intro = page.getByRole("dialog", { name: "Willkommen bei K-Note" });
     await expect(intro.getByRole("heading", { name: "Hallo Ada!" })).toBeVisible({ timeout: LOAD });
     await expect(intro.getByRole("list", { name: "Schritte" }).getByRole("listitem")).toHaveCount(5);
     const on = () => intro.getByRole("button", { name: "Weiter", exact: true }).click();
@@ -162,7 +161,7 @@ test("a new administrator: who may create an account, nothing twice, no assistan
     // Only what is red, without links that would end the introduction.
     for (const light of await intro.locator(".onboarding-setup li").all()) await expect(light).toHaveAttribute("data-light", "red");
     await expect(intro.locator(".onboarding-setup a")).toHaveCount(0);
-    for (const next of ["Woher kommst du?", "Wofür nutzt du Flowplan vor allem?", "Alles bereit!"]) {
+    for (const next of ["Woher kommst du?", "Wofür nutzt du K-Note vor allem?", "Alles bereit!"]) {
       await on();
       await expect(intro.getByRole("heading", { name: next })).toBeFocused();
     }
@@ -190,7 +189,6 @@ test("a new administrator: who may create an account, nothing twice, no assistan
 test("the page opened comes into view in the sidebar; one already visible does not move the list", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(isMobile(info), "The phone's drawer is closed while a page opens.");
-  test.setTimeout(120_000);
   const { context, page, errors } = await signedIn(browser, account("Tara Baum"), info);
   try {
     // The first page load gives a new account its workspace.
@@ -231,7 +229,6 @@ test("the page opened comes into view in the sidebar; one already visible does n
 
 test("sharing with an unknown address without e-mail says so and offers the link", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.setTimeout(120_000);
   const { context, page, errors } = await signedIn(browser, account("Tom Teilt"), info);
   try {
     // The first page load gives a new account its workspace.
@@ -244,7 +241,7 @@ test("sharing with an unknown address without e-mail says so and offers the link
     await openShare(page);
     const dialog = page.getByRole("dialog", { name: "Seite teilen" });
     await dialog.getByLabel("E-Mail-Adresse der Person").fill("neu@example.test");
-    await dialog.getByRole("button", { name: "Hinzufügen" }).click();
+    await dialog.getByRole("button", { name: "Einladen", exact: true }).click();
     await expect(dialog.locator(".page-people [role=status]")).toContainText("Diese Instanz verschickt keine E-Mails");
     const pending = dialog.locator(".page-people li").filter({ hasText: "neu@example.test" });
     await pending.getByRole("button", { name: "Einladungslink für neu@example.test kopieren" }).click();

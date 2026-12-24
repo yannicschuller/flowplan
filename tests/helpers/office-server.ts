@@ -4,8 +4,8 @@
 // signed the way they sign. Neither of them runs here.
 import { createServer, type Server } from "node:http";
 import { generateKeyPairSync, sign, type KeyObject } from "node:crypto";
-import type { AddressInfo } from "node:net";
 import { proofBytes, ticksOf } from "../../modules/office/office-proof";
+import { tcpAddress } from "./tcp-address";
 
 export type ProofPair = { privateKey: KeyObject; modulus: string; exponent: string };
 export function newProofPair(): ProofPair {
@@ -43,7 +43,8 @@ export async function fakeOfficeServer(options: FakeOptions = {}, port = 0): Pro
     const base = `http://${req.headers.host}`;
     if (req.url === "/hosting/discovery") {
       res.writeHead(200, { "Content-Type": "text/xml" });
-      return void res.end(discoveryXml(base, options));
+      res.end(discoveryXml(base, options));
+      return;
     }
     if (req.method === "POST" && /^\/(browser|hosting\/wopi)\//.test(req.url || "")) {
       let body = "";
@@ -61,7 +62,7 @@ export async function fakeOfficeServer(options: FakeOptions = {}, port = 0): Pro
   });
   await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
   return {
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
+    url: `http://127.0.0.1:${tcpAddress(server.address()).port}`,
     options,
     asked,
     close: () => new Promise((done) => (server.closeAllConnections(), server.close(() => done()))),

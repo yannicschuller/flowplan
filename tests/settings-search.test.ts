@@ -120,7 +120,7 @@ test("the best match comes first, whatever only contains the word last", () => {
 });
 
 test("other languages find them through their catalogues", () => {
-  const words: Record<string, Expect[]> = {
+  const words = {
     fr: [["mode sombre", "appearance/color-theme", 1], ["mot de passe", "account/password"], ["langue", "appearance/ui-language", 1], ["supprimer le compte", "account/delete-account", 1], ["clé API", "api/tokens", 1]],
     es: [["modo oscuro", "appearance/color-theme", 1], ["contraseña", "account/password"], ["idioma", "appearance/ui-language", 1], ["clave API", "api/tokens", 1]],
     pt: [["modo escuro", "appearance/color-theme", 1], ["idioma", "appearance/ui-language", 1]],
@@ -129,9 +129,9 @@ test("other languages find them through their catalogues", () => {
     hi: [["डार्क मोड", "appearance/color-theme", 1], ["भाषा", "appearance/ui-language", 1]],
     zh: [["深色模式", "appearance/color-theme", 1], ["忘记密码", "account/password"], ["语言", "appearance/ui-language", 1]],
     "zh-Hant": [["深色模式", "appearance/color-theme", 1], ["語言", "appearance/ui-language", 1]],
-  };
+  } satisfies Record<string, Expect[]>;
   for (const [locale, list] of Object.entries(words)) {
-    const catalogue = JSON.parse(readFileSync(`locales/${locale}.json`, "utf8")) as Record<string, string>;
+    const catalogue: Record<string, string> = JSON.parse(readFileSync(`locales/${locale}.json`, "utf8"));
     check(list, (text) => catalogue[text.en] || text.en);
   }
 });

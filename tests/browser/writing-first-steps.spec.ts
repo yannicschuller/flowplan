@@ -1,11 +1,15 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+import type { JsonValue } from "../../modules/shared/json-value";
 
 // The first minutes of writing: "Neue Seite" to the text without losing a
 // key, one floating menu at a time, and a database made right in the page.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+const made = z.object({ id: z.string() });
+const listed = z.object({ pages: z.array(z.object({ id: z.string(), title: z.string(), kind: z.string(), parent_id: z.string().nullable() })) });
 async function start(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: Record<string, JsonValue>) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -14,12 +18,12 @@ async function start(page: Page) {
   const boot = await (await page.request.get("/api/bootstrap")).json();
   const read = async (id: string) => (await page.request.get(`/api/pages/${id}`)).json();
   const document = async (title: string, html?: string) => {
-    const { id } = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title });
+    const { id } = made.parse(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title }));
     if (html) {
       const { htmlState } = await import("../../modules/document-model/document-server");
       await command({ action: "document.sync", pageId: id, generation: (await read(id)).generation, update: Buffer.from(htmlState(html)).toString("base64") });
     }
-    return id as string;
+    return id;
   };
   return { boot, command, read, document };
 }
@@ -34,7 +38,6 @@ async function newPage(page: Page) {
 }
 
 test("after the name, typing goes on in the text; without a name, in the title", async ({ page }) => {
-  test.setTimeout(120_000);
   await start(page);
   const name = `Einkauf ${Date.now()}`;
   let dialog = await newPage(page);
@@ -56,7 +59,6 @@ test("after the name, typing goes on in the text; without a name, in the title",
 });
 
 test("a named database has the caret at the end of its title", async ({ page }) => {
-  test.setTimeout(120_000);
   await start(page);
   const dialog = await newPage(page);
   await dialog.getByRole("radio", { name: "Datenbank", exact: true }).click();
@@ -69,7 +71,6 @@ test("a named database has the caret at the end of its title", async ({ page }) 
 
 test("text menu and block menu are never open together", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "The block handles of a mouse.");
-  test.setTimeout(120_000);
   const f = await start(page);
   await page.goto(`/#page=${await f.document(`Menüs ${Date.now()}`, "<p>Oben</p><p>Alpha Bravo Charlie</p><p>Ende</p>")}`);
   const line = content(page).getByText("Alpha Bravo Charlie", { exact: true });
@@ -103,7 +104,6 @@ test("text menu and block menu are never open together", async ({ page }, info) 
 });
 
 test("/kanban makes a database in the page, its title first", async ({ page }) => {
-  test.setTimeout(120_000);
   const f = await start(page);
   const id = await f.document(`Projekt ${Date.now()}`, "<p>Plan</p>");
   await page.goto(`/#page=${id}`);
@@ -122,7 +122,7 @@ test("/kanban makes a database in the page, its title first", async ({ page }) =
   await expect(block.locator(".linked-database-header")).toContainText("Sprint");
   await page.keyboard.type("Danach");
   await expect(content(page).locator(":scope > p").last()).toHaveText("Danach");
-  const pages = async () => ((await (await page.request.get("/api/bootstrap")).json()).pages as { id: string; title: string; kind: string; parent_id: string | null }[]).filter((p) => p.parent_id === id);
+  const pages = async () => listed.parse(await (await page.request.get("/api/bootstrap")).json()).pages.filter((p) => p.parent_id === id);
   await expect.poll(async () => (await pages()).map((p) => [p.kind, p.title])).toEqual([["database", "Sprint"]]);
   // The page itself stayed open.
   expect(page.url()).toContain(id);
@@ -131,7 +131,6 @@ test("/kanban makes a database in the page, its title first", async ({ page }) =
 
 test("\"Datenbank verknüpfen\" creates a new one as well; offline the menu says why not", async ({ page, context }, info) => {
   test.skip(info.project.name !== "desktop", "Same flow on phones.");
-  test.setTimeout(120_000);
   const f = await start(page);
   await page.goto(`/#page=${await f.document(`Verknüpfen ${Date.now()}`, "<p>Plan</p>")}`);
   await content(page).getByText("Plan", { exact: true }).click();

@@ -26,10 +26,10 @@ const time = (iso: string, text: string) => `<time datetime="${iso}">${text}</ti
 const select = (name: string) => `<span class="selected-value select-value-color-red">${name}</span>`;
 type Files = Record<string, string>;
 
-async function account() {
+async function account(): Promise<Identity> {
   const uid = id();
   await run("INSERT INTO users(id,subject,name,email) VALUES(?,?,?,?)", uid, uid, "Ada", `${uid.slice(0, 6)}@example.test`);
-  return { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" } as Identity;
+  return { id: uid, name: "Ada", email: "ada@example.test", groups: [], isAdmin: false, disabled: 0, created_at: "" };
 }
 type PageRow = { id: string; title: string; kind: string; parent_id: string | null; parent_row_id: string | null };
 async function imported(files: Files) {
@@ -42,14 +42,14 @@ async function imported(files: Files) {
   const page = (title: string) => pages.find((p) => p.title === title)!;
   const records = async (title: string) =>
     (await all<{ id: string; cells: string; html: string | null }>("SELECT r.id,r.cells,d.html FROM rows r LEFT JOIN row_documents d ON d.row_id=r.id WHERE r.page_id=? ORDER BY r.position", page(title).id)).map((r) => ({ ...r, cells: JSON.parse(r.cells) }));
-  const fields = async (title: string) => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page(title).id))!.fields) as { id: string; name: string; type: string }[];
+  const fields = async (title: string): Promise<{ id: string; name: string; type: string }[]> => JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page(title).id))!.fields);
   const body = async (title: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", page(title).id))!.html;
   return { result, pages, page, records, fields, body };
 }
 
 const task = (n: number, project: string, due: string, iso: string, text: string) =>
   html(n, "Préparer", `<p>${text}</p>`, property("text", "Projet", project) + property("date", "Échéance", time(iso, due)));
-const EXPORT: Files = {
+const EXPORT = {
   [`Accueil ${nid(1)}.html`]: html(1, "Accueil", `<p>${link(`Accueil/DB Projets/Projet Alpha ${nid(4)}.html`, "Alpha")}</p><p><a href="https://app.notion.com/p/Projet-Beta-${nid(5)}">Beta</a></p>`),
   [`Accueil/DB Projets ${nid(2)}.csv`]: "Nom,Début,Statut\nProjet Beta,1 février 2027,À faire\nProjet Alpha,4 janvier 2027,En cours\n",
   [`Accueil/DB Projets/Projet Alpha ${nid(4)}.html`]: html(4, "Projet Alpha", "<p>Contenu alpha</p>", property("date", "Début", time("2027-01-04", "4 janvier 2027")) + property("select", "Statut", select("En cours"))),
@@ -61,7 +61,7 @@ const EXPORT: Files = {
   [`Accueil/DB Tâches/Préparer ${nid(8)}.html`]: task(8, "Beta", "9 février 2027", "2027-02-09", "Dossier beta"),
   [`Accueil/Guide ${nid(9)}.html`]: html(9, "Guide", "<p>Guide</p>"),
   [`Accueil/Guide/Étapes ${nid(10)}.html`]: html(10, "Étapes", "<p>Étapes</p>"),
-};
+} satisfies Files;
 
 test("folders without ids: hierarchy, record contents, types and links (#1719)", async () => {
   const { result, pages, page, records, fields, body } = await imported(EXPORT);

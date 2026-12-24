@@ -5,12 +5,11 @@ import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
 const win = new Window({ url: "https://flowplan.test/" });
-const g = globalThis as Record<string, unknown>;
-for (const key of ["window", "document", "navigator", "Node", "HTMLElement", "HTMLTextAreaElement", "Element", "Event", "KeyboardEvent", "InputEvent", "getComputedStyle", "MutationObserver", "DOMParser", "getSelection", "innerHeight", "innerWidth"]) {
-  const value = key === "window" ? win : (win as unknown as Record<string, unknown>)[key];
-  Object.defineProperty(g, key, { configurable: true, writable: true, value });
+const GLOBALS = ["window", "document", "navigator", "Node", "HTMLElement", "HTMLTextAreaElement", "Element", "Event", "KeyboardEvent", "InputEvent", "getComputedStyle", "MutationObserver", "DOMParser", "getSelection", "innerHeight", "innerWidth", "requestAnimationFrame"] as const;
+for (const key of GLOBALS) {
+  const value = key === "window" ? win : key === "requestAnimationFrame" ? win.requestAnimationFrame.bind(win) : win[key];
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 }
-g.requestAnimationFrame ??= (fn: () => void) => setTimeout(fn, 0);
 after(async () => {
   await win.happyDOM.close();
 });

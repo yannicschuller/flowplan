@@ -235,7 +235,7 @@ test("the export of a space with sub-spaces comes back with them as pages (#1708
   const { command } = await import("../modules/api/api");
   const { exportMarkdown } = await import("../modules/import-export/markdown-export");
   const { htmlState } = await import("../modules/document-model/document-server");
-  const act = async (b: Record<string, unknown>) => (await command(owner, { workspaceId: wid, ...b })) as { id: string };
+  const act = async <Input extends { action: string }>(b: Input) => createdResult(await command(owner, { workspaceId: wid, ...b }));
   const source = (await act({ action: "space.create", name: "Firma" })).id;
   const hr = (await act({ action: "space.create", name: "Personal", parentId: source })).id;
   const deep = (await act({ action: "space.create", name: "Verträge", parentId: hr })).id;
@@ -248,7 +248,7 @@ test("the export of a space with sub-spaces comes back with them as pages (#1708
   await act({ action: "row.create", pageId: db, cells: { title: "Köchin" } });
   const link = `<p><a href="/#page=${letter}">Muster</a></p>`;
   await run("UPDATE documents SET html=?,state=? WHERE page_id=?", link, htmlState(link), top);
-  const bytes = (await exportMarkdown(owner, { spaceId: source, format: "zip", includeSubpages: true })).bytes as Buffer;
+  const bytes = (await exportMarkdown(owner, { spaceId: source, format: "zip", includeSubpages: true })).bytes;
   const target = (await act({ action: "space.create", name: "Ziel" })).id;
   await importZip(owner, wid, target, bytes);
   const list = await all<{ id: string; title: string; kind: string; parent_id: string | null }>("SELECT id,title,kind,parent_id FROM pages WHERE space_id=? AND deleted_at IS NULL", target);

@@ -8,6 +8,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fakeOfficeServer, newProofPair, proofHeaders } from "./helpers/office-server";
+import type { OfficeOffer } from "../modules/shared/office-formats";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-office-server-"));
 process.env.APP_URL = "http://flowplan.test";
@@ -29,7 +30,7 @@ const start = async (...args: Parameters<typeof fakeOfficeServer>) => {
   servers.push(server);
   return server;
 };
-const env = async (values: Record<string, string>, work: () => unknown) => {
+const env = async (values: Record<string, string>, work: () => void | Promise<void>) => {
   const before = { ...process.env };
   Object.assign(process.env, values);
   office.forgetDiscovery();
@@ -164,7 +165,7 @@ test("CSP: the office server's origin only on the page with the editor", async (
 });
 
 test("what is offered: by the discovery and the person's right", () => {
-  const offer = { edit: ["docx", "xlsx"], view: ["doc"], newFormat: "ooxml" } as never;
+  const offer = { edit: ["docx", "xlsx"], view: ["doc"], newFormat: "ooxml" } satisfies OfficeOffer;
   assert.equal(officeModeFor(offer, "A.DOCX"), "edit");
   assert.equal(officeModeFor(offer, "a.docx", false), "view");
   assert.equal(officeModeFor(offer, "a.doc"), "view");

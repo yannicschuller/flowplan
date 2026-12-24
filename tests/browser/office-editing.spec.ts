@@ -1,4 +1,6 @@
 import { test, expect, type Browser, type Frame, type Page } from "@playwright/test";
+import { z } from "zod";
+import { createdResult } from "../helpers/created-result";
 import { docx } from "../helpers/office.fixture";
 import { fakeOfficeServer, newProofPair, proofHeaders, type FakeOfficeServer } from "../helpers/office-server";
 
@@ -28,36 +30,40 @@ test.afterAll(async () => {
   await office.close();
 });
 
+const uploaded = z.object({ id: z.string(), url: z.string() });
 async function setup(page: Page) {
   // A step that hangs says which one, long before the test's own limit.
   page.context().setDefaultTimeout(15_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async <Input extends { action: string }>(data: Input) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  const folder = async (title: string) => (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title })).id as string;
+  const folder = async (title: string) => createdResult(await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, parentId: null, kind: "folder", title })).id;
   const upload = async (pageId: string, name: string, text: string) => {
     const response = await page.request.post("/api/upload", { headers: { origin }, multipart: { pageId, file: { name, mimeType: DOCX, buffer: await docx([{ text }]) } } });
     expect(response.ok(), await response.text()).toBe(true);
-    return (await response.json()) as { id: string; url: string };
+    return uploaded.parse(await response.json());
   };
   const useOffice = (address: string) => command({ action: "admin.settings", settings: { officeServerUrl: address } });
   await command({ action: "profile.onboarded" });
   return { command, folder, upload, useOffice };
 }
-type Given = { form: { access_token: string; access_token_ttl: string }; source: string };
+const givenToEditor = z.object({ form: z.object({ access_token: z.string(), access_token_ttl: z.string() }), source: z.string() });
+type Given = z.infer<typeof givenToEditor>;
 const editorFrame = async (tab: Page): Promise<Frame> => {
   await expect.poll(() => tab.frames().some((f) => f.url().startsWith(office.url)), { timeout: 20_000 }).toBe(true);
   return tab.frames().find((f) => f.url().startsWith(office.url))!;
 };
-const given = async (tab: Page) => (await (await editorFrame(tab)).evaluate(() => (window as unknown as { given: unknown }).given)) as Given;
+const given = async (tab: Page) => givenToEditor.parse(await (await editorFrame(tab)).evaluate("window.given"));
 // What the office server asks Flowplan, signed as it signs.
 async function wopi({ source, form }: Given, { method = "GET", path = "", headers = {}, body }: { method?: string; path?: string; headers?: Record<string, string>; body?: Buffer } = {}) {
   const url = `${source}${path}?access_token=${encodeURIComponent(form.access_token)}`;
-  return await fetch(url, { method, headers: { ...proofHeaders(url, form.access_token, keys), ...headers }, ...(body ? { body: new Uint8Array(body) } : {}) });
+  const init: RequestInit = { method, headers: { ...proofHeaders(url, form.access_token, keys), ...headers } };
+  if (body) init.body = new Uint8Array(body);
+  return await fetch(url, init);
 }
 const fits = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 async function openFrom(page: Page, name: string, item: string) {
@@ -67,7 +73,6 @@ async function openFrom(page: Page, name: string, item: string) {
 }
 
 test("the address: tested and saved in the settings; without one nothing is offered", async ({ page }, info) => {
-  test.setTimeout(90_000);
   const { command, folder, upload, useOffice } = await setup(page);
   await useOffice("");
   const id = await folder(`Ohne Office ${info.project.name}${Date.now()}`);
@@ -85,7 +90,7 @@ test("the address: tested and saved in the settings; without one nothing is offe
   await address.fill(`${office.url}/`);
   await group.getByRole("button", { name: "Verbindung testen" }).click();
   await expect(group.getByText("Collabora Online antwortet.")).toBeVisible();
-  await expect(group.getByText("Der Server signiert seine Anfragen, Flowplan prüft sie.")).toBeVisible();
+  await expect(group.getByText("Der Server signiert seine Anfragen, K-Note prüft sie.")).toBeVisible();
   expect(await fits(page)).toBe(true);
   await group.getByRole("button", { name: "Speichern" }).click();
   await expect(group.getByRole("button", { name: "Speichern" })).toHaveCount(0);
@@ -97,7 +102,6 @@ test("the address: tested and saved in the settings; without one nothing is offe
 });
 
 test("a file is edited in a tab of its own, by two people, and becomes one version", async ({ page, browser }, info) => {
-  test.setTimeout(120_000);
   const { command, folder, upload, useOffice } = await setup(page);
   await useOffice(office.url);
   try {
@@ -172,7 +176,6 @@ async function visitor(browser: Browser, page: Page) {
 }
 
 test("a new file in the folder; Edit in the preview and below the card in a document", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const { command, folder, upload, useOffice } = await setup(page);
   await useOffice(office.url);
   try {

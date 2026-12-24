@@ -286,5 +286,31 @@
     "canonical": null,
     "lang": null,
     "robots": null
+  },
+  "/collect/invalid": {
+    "status": 404,
+    "type": "text/html",
+    "location": null,
+    "title": "K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex,nofollow"
+  },
+  "/office/invalid": {
+    "status": 404,
+    "type": "text/html",
+    "location": null,
+    "title": "Page not found · K-Note",
+    "canonical": null,
+    "lang": "en",
+    "robots": "noindex"
+  },
+  "/office/00000000-0000-4000-8000-000000000000": {
+    "status": 307,
+    "location": "/api/auth/login?returnTo=%2Foffice%2F00000000-0000-4000-8000-000000000000",
+    "title": null,
+    "canonical": null,
+    "lang": null,
+    "robots": null
   }
 }

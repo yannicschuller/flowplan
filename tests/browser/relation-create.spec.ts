@@ -139,12 +139,14 @@ const customerFields = [
   { id: "since", name: "Seit", type: "date" },
 ];
 async function customersFor({ command, customers }: Awaited<ReturnType<typeof setup>>) {
-  const add = async (title: string, state: string, land: string) => (await command({ action: "row.create", pageId: customers, cells: { title, state, land, since: "2020-05-04" } })).id as string;
+  const add = async (title: string, state: string, land: string) => {
+    const { id }: { id: string } = await command({ action: "row.create", pageId: customers, cells: { title, state, land, since: "2020-05-04" } });
+    return id;
+  };
   return { acme: await add("Acme", "Aktiv", "Kiel"), contoso: await add("Contoso", "Aktiv", "Bonn"), nordwind: await add("Nordwind", "Ehemalig", "Kiel") };
 }
 
 test("the relation picker filters by the linked database's properties", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const db = await setup(page, `filter${info.project.name}${Date.now()}`, customerFields);
@@ -226,7 +228,6 @@ test("the relation picker filters by the linked database's properties", async ({
 
 test("the filter's controls keep a table cell's editor open", async ({ page }, info) => {
   test.skip(info.project.name !== "desktop", "Phones show the records as a list.");
-  test.setTimeout(120_000);
   const db = await setup(page, `filterzelle${Date.now()}`, customerFields);
   const { command, customers, orders, order } = db;
   await customersFor(db);
@@ -285,7 +286,6 @@ test("the filter's controls keep a table cell's editor open", async ({ page }, i
 
 // #1709: the filter kept in the relation's settings.
 test("the picker opens with the filter set on the property", async ({ page }, info) => {
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const db = await setup(page, `vorfilter${info.project.name}${Date.now()}`, customerFields);

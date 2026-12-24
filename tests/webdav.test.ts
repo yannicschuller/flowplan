@@ -6,6 +6,8 @@ import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
+import { z } from "zod";
+import { createdResult } from "./helpers/created-result";
 import type { Identity } from "../modules/shared/types";
 import type { WebdavSettings } from "../modules/webdav/webdav-shared";
 import { davRequest, webdavServer, type DavAnswer, type DavRequest } from "./helpers/webdav-server";
@@ -35,8 +37,9 @@ after(() => server.close());
 type Person = Identity;
 async function person(name: string): Promise<Person> {
   const uid = id();
-  await run("INSERT INTO users(id,subject,name,email,email_verified) VALUES(?,?,?,?,1)", uid, uid, name, `${name.toLowerCase()}@example.test`);
-  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false } as unknown as Person;
+  // The answers name German texts: the product's default language is Japanese.
+  await run("INSERT INTO users(id,subject,name,email,email_verified,locale) VALUES(?,?,?,?,1,'de')", uid, uid, name, `${name.toLowerCase()}@example.test`);
+  return { id: uid, name, email: `${name.toLowerCase()}@example.test`, disabled: 0, created_at: "", groups: [], isAdmin: false };
 }
 const owner = await person("Olga"),
   editor = await person("Emil"),
@@ -46,11 +49,11 @@ const wid = await createWorkspace(owner.id, "Firma");
 await run("INSERT INTO members VALUES(?,?,?)", wid, editor.id, "editor");
 await run("INSERT INTO members VALUES(?,?,?)", wid, viewer.id, "viewer");
 await createWorkspace(stranger.id, "Anderswo");
-const space = async (name: string, by = owner) => ((await command(by, { action: "space.create", workspaceId: wid, name, visibility: "team" })) as { id: string }).id;
+const space = async (name: string, by = owner) => createdResult(await command(by, { action: "space.create", workspaceId: wid, name, visibility: "team" })).id;
 const team = await space("Team"),
   other = await space("Archiv");
 const page = async (title: string, { kind = "folder", parentId, spaceId = team, by = owner }: { kind?: string; parentId?: string; spaceId?: string; by?: Person } = {}) =>
-  ((await command(by, { action: "page.create", workspaceId: wid, spaceId, title, kind, ...(parentId ? { parentId } : {}) })) as { id: string }).id;
+  createdResult(await command(by, { action: "page.create", workspaceId: wid, spaceId, title, kind, parentId })).id;
 const fileIn = async (pageId: string, name: string, data: string | Buffer, mime = "text/plain", by = owner) => {
   const file = { id: id(), name, mime, content: Buffer.from(data) };
   await storeUpload(by, { id: pageId, workspace_id: wid }, file);
@@ -58,10 +61,11 @@ const fileIn = async (pageId: string, name: string, data: string | Buffer, mime 
   return file.id;
 };
 
+const appPassword = z.object({ id: z.string(), password: z.string(), username: z.string(), address: z.string() });
 type Drive = (method: string, path: string, request?: DavRequest) => Promise<DavAnswer>;
 const basic = (password: string, name = "x") => `Basic ${Buffer.from(`${name}:${password}`).toString("base64")}`;
 async function drive(who: Person, scope: "read" | "write" = "write", spaces: string[] | null = null): Promise<Drive & { password: string; passwordId: string }> {
-  const made = (await command(who, { action: "webdav.create", name: "Test", scope, spaces })) as { id: string; password: string };
+  const made = appPassword.parse(await command(who, { action: "webdav.create", name: "Test", scope, spaces }));
   const send: Drive = (method, path, request = {}) => davRequest(server.port, method, `/api/webdav${path}`, { ...request, headers: { authorization: basic(made.password), ...request.headers } });
   return Object.assign(send, { password: made.password, passwordId: made.id });
 }
@@ -94,7 +98,7 @@ test("switched off nothing answers, and nobody makes an app password", async () 
 test("sign-in: only with an app password that is valid", async () => {
   const open = await davRequest(server.port, "PROPFIND", "/api/webdav/", { headers: { depth: "0" } });
   assert.equal(open.status, 401);
-  assert.match(open.headers["www-authenticate"]!, /^Basic realm="Flowplan"/);
+  assert.match(open.headers["www-authenticate"]!, /^Basic realm="K-Note"/);
   const options = await davRequest(server.port, "OPTIONS", "/api/webdav/");
   assert.equal(options.status, 200);
   assert.equal(options.headers.dav, "1, 2");
@@ -104,7 +108,7 @@ test("sign-in: only with an app password that is valid", async () => {
   assert.equal(windows.headers.dav, "1, 2");
 
   const at = (password: string) => davRequest(server.port, "PROPFIND", "/api/webdav/", { headers: { depth: "0", authorization: basic(password, "olga@example.test") } });
-  const made = (await command(owner, { action: "webdav.create", name: "Laptop", scope: "write", spaces: null, days: 1 })) as { id: string; password: string; username: string; address: string };
+  const made = appPassword.parse(await command(owner, { action: "webdav.create", name: "Laptop", scope: "write", spaces: null, days: 1 }));
   assert.equal(made.username, "olga@example.test");
   assert.equal(made.address, "http://flowplan.test/api/webdav/");
   assert.equal((await at(made.password)).status, 207);
@@ -128,7 +132,7 @@ test("sign-in: only with an app password that is valid", async () => {
 test("app passwords: at most 20, never for an API token or a space of others", async () => {
   const make = (by: Person, spaces: string[] | null = null) => command(by, { action: "webdav.create", name: "n", scope: "read", spaces });
   await assert.rejects(make(stranger, [team]), /Bereich/);
-  await assert.rejects(make({ ...owner, apiScope: "write" } as Person), /API-Token/);
+  await assert.rejects(make({ ...owner, apiScope: "write" }), /API-Token/);
   for (let i = 0; i < 20; i++) await make(stranger);
   await assert.rejects(make(stranger), /Höchstens 20/);
 });
@@ -465,7 +469,7 @@ test("as the Windows Explorer copies a file", async () => {
   assert.equal((await mine("PUT", path, { headers: agent, body: "" })).status, 201);
   const lock = await mine("LOCK", path, { headers: { ...agent, timeout: "Second-3600" }, body: LOCK_BODY() });
   assert.equal(lock.status, 200);
-  const held = { ...agent, if: `(${lock.headers["lock-token"]})` };
+  const held = { ...agent, if: `(${String(lock.headers["lock-token"])})` };
   const patch = (prop: string) => `<?xml version="1.0" encoding="utf-8" ?><D:propertyupdate xmlns:D="DAV:" xmlns:Z="urn:schemas-microsoft-com:"><D:set><D:prop>${prop}</D:prop></D:set></D:propertyupdate>`;
   const times = patch("<Z:Win32CreationTime>Thu, 01 Jan 2026 10:00:00 GMT</Z:Win32CreationTime><Z:Win32FileAttributes>00000000</Z:Win32FileAttributes>");
   assert.match((await mine("PROPPATCH", path, { headers: held, body: times })).text, /Win32CreationTime.*HTTP\/1.1 200 OK/);
@@ -572,7 +576,7 @@ test("names are kept as they were sent, or refused", async () => {
 
 test("another workspace: copied, not moved", async () => {
   const second = await createWorkspace(owner.id, "Verein");
-  const there = ((await command(owner, { action: "space.create", workspaceId: second, name: "Team", visibility: "team" })) as { id: string }).id;
+  const there = createdResult(await command(owner, { action: "space.create", workspaceId: second, name: "Team", visibility: "team" })).id;
   await command(owner, { action: "page.create", workspaceId: second, spaceId: there, title: "Ablage", kind: "folder" });
   assert.ok((await list(mine, "/")).includes("/Team (Verein)/"), "a second space of one name says where it is");
   const folder = await page("Hier");

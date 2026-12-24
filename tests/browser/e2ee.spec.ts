@@ -230,7 +230,6 @@ test("two people edit an encrypted page live; the server stores ciphertext only"
 // content, and a copy into a normal space says what it means first.
 test("a folder of an encrypted space holds files the server cannot read", async ({ browser }, info) => {
   test.skip(info.project.name !== "desktop", "One run covers it.");
-  test.setTimeout(120000);
   const dir = dataDir();
   await (await browser.newContext()).request.get(`${origin}/api/bootstrap`);
   const db = new DatabaseSync(join(dir, "flowplan.sqlite"));
@@ -253,11 +252,11 @@ test("a folder of an encrypted space holds files the server cannot read", async 
   await setUpKeys(page, "carla ihr langer satz");
   await create.getByRole("button", { name: "Bereich erstellen" }).click();
   await expect(create).toBeHidden();
-  const { id: safe } = db.prepare("SELECT id FROM spaces WHERE workspace_id=? AND name='Safe'").get(workspace) as { id: string };
+  const { id: safe } = z.looseObject({ id: z.string() }).parse(db.prepare("SELECT id FROM spaces WHERE workspace_id=? AND name='Safe'").get(workspace));
   const folder = async (spaceId: string, title: string, parentId: string | null = null) => {
     const made = await page.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "page.create", workspaceId: workspace, spaceId, parentId, kind: "folder", title } });
     expect(made.ok(), await made.text()).toBe(true);
-    return (await made.json()).id as string;
+    return createdResult(await made.json()).id;
   };
   const papers = await folder(safe, "Papiere"),
     inner = await folder(safe, "Verträge", papers),
@@ -274,7 +273,7 @@ test("a folder of an encrypted space holds files the server cannot read", async 
   const entry = (text: string) => list.getByRole("listitem").filter({ hasText: text });
   await expect(entry(name)).toBeVisible({ timeout: 20000 });
   await expect(entry("Scan.png")).toBeVisible({ timeout: 20000 });
-  const stored = db.prepare("SELECT name,mime,cipher FROM files WHERE page_id=?").all(papers) as { name: string; mime: string; cipher: string }[];
+  const stored = z.array(z.looseObject({ name: z.string(), mime: z.string(), cipher: z.string() })).parse(db.prepare("SELECT name,mime,cipher FROM files WHERE page_id=?").all(papers));
   expect(stored).toHaveLength(2);
   for (const row of stored) expect(row).toMatchObject({ name: "encrypted.bin", mime: "application/octet-stream" });
   await page.screenshot({ path: "test-results/e2ee-folder-list.png" });
@@ -301,7 +300,7 @@ test("a folder of an encrypted space holds files the server cannot read", async 
   await page.getByTestId("encrypted-version-input").evaluate((input) => input.addEventListener("click", (e) => e.preventDefault()));
   await actions(renamed, "Neue Version hochladen …");
   await page.getByTestId("encrypted-version-input").setInputFiles({ name: "neu.txt", mimeType: "text/plain", buffer: Buffer.from("Zweiter Stand") });
-  await expect.poll(() => (db.prepare("SELECT max(version) v FROM files WHERE page_id=?").get(papers) as { v: number }).v, { timeout: 15000 }).toBe(2);
+  await expect.poll(() => z.looseObject({ v: z.number() }).parse(db.prepare("SELECT max(version) v FROM files WHERE page_id=?").get(papers)).v, { timeout: 15000 }).toBe(2);
   await actions(renamed, "Versionen …");
   const versions = page.getByRole("dialog", { name: "Versionen" });
   await expect(versions.getByRole("listitem")).toHaveCount(2);

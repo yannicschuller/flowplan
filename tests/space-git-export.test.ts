@@ -321,7 +321,8 @@ test("the migration leaves exports that are already set up without sub-spaces (#
   db.exec("CREATE TABLE space_git_exports(space_id TEXT PRIMARY KEY); INSERT INTO space_git_exports VALUES('old')");
   migrateSpaceGitSubspaces(db);
   migrateSpaceGitSubspaces(db);
-  assert.equal((db.prepare("SELECT subspaces FROM space_git_exports WHERE space_id='old'").get() as { subspaces: number }).subspaces, 0);
+  const old: { subspaces?: number } | undefined = db.prepare("SELECT subspaces FROM space_git_exports WHERE space_id='old'").get();
+  assert.equal(old?.subspaces, 0);
   db.close();
 });
 

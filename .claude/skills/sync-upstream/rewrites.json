@@ -161,7 +161,7 @@
       "to": [
         "tests/personal-filters.test.ts"
       ],
-      "note": "Model optional record filters as FilterGroup or null. Use typed fixtures and narrow returned values instead of unchecked casts."
+      "note": "Model optional record filters as FilterGroup or null. Use typed fixtures and narrow returned values instead of unchecked casts. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/page-skeleton.test.ts",
@@ -858,7 +858,7 @@
       "to": [
         "tests/notification-sound.test.ts"
       ],
-      "note": "Read the browser action timestamp from the UI module that records API writes. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Infer the rejection callback result without changing invalid input coverage."
+      "note": "Read the browser action timestamp from the UI module that records API writes. Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Infer the rejection callback result without changing invalid input coverage. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/about.test.ts",
@@ -866,7 +866,7 @@
       "to": [
         "tests/about.test.ts"
       ],
-      "note": "Fork product: the sponsor link is removed from Settings → About (sponsorVisible, nativeAppAgent, hideSponsorInPage and aboutInfo's user agent are gone), and the source link is the fork's repository; upstream's sponsor tests and search words are dropped. Expect the K-Note display name or fork link in the user interface."
+      "note": "Fork product: the sponsor link is removed from Settings → About (sponsorVisible, nativeAppAgent, hideSponsorInPage and aboutInfo's user agent are gone), and the source link is the fork's repository; upstream's sponsor tests and search words are dropped. Expect the K-Note display name or fork link in the user interface. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/account-create.test.ts",
@@ -1095,7 +1095,7 @@
       "to": [
         "tests/browser/subspaces.spec.ts"
       ],
-      "note": "Fork fix (flaky spec): the drawer and the add-sub-space dialog are opened until they are, because a click before hydration is lost. Fork-added tests or assertions (upstream's stay): 2b6e97824 fix(tests): subspaces opens the drawer and the dialog once the shell reacts. Use createdResult in Playwright setup to check that space.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Fork fix (flaky spec): the drawer and the add-sub-space dialog are opened until they are, because a click before hydration is lost. Fork-added tests or assertions (upstream's stay): 2b6e97824 fix(tests): subspaces opens the drawer and the dialog once the shell reacts. Use createdResult in Playwright setup to check that space.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/test-servers.ts",
@@ -1359,7 +1359,7 @@
       "to": [
         "tests/emergency-access.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 9b37a9954 refactor(auth): emergency access and the dead man's switch use the Drizzle query builder. Use startsWith for literal string checks in place of anchored regular expressions. Infer the attempted commands and validate successful IDs and request details separately from the original denial and ownership checks."
+      "note": "Fork-added tests or assertions (upstream's stay): 9b37a9954 refactor(auth): emergency access and the dead man's switch use the Drizzle query builder. Use startsWith for literal string checks in place of anchored regular expressions. Infer the attempted commands and validate successful IDs and request details separately from the original denial and ownership checks. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/encryption.test.ts",
@@ -1655,7 +1655,7 @@
       "to": [
         "tests/limits-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. The golden holds the two settings of file versions."
+      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. The golden holds the two settings of file versions. Sync f8bbb720: the golden holds the settings officeServerUrl, officeNewFormat and webdav, and the calm start's modulesDefault that the data step writes on a new database."
     },
     {
       "from": "tests/list-indent.test.ts",
@@ -1991,7 +1991,7 @@
       "to": [
         "tests/page-share.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check Identity values without casts. Remove the redundant cast through unknown for User while retaining the target type. Require a string action in page-share as(user) command input while preserving fields for member.invite, page.create, page.share and other commands. Validate page creation and share replies in place and pass the original invitee identities to token and invitation handling."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added lines for the fork's own setup (registries of the api module, German test locale). Check complete fixtures against Identity without casting or changing their fields. Use variable annotations to check Identity values without casts. Remove the redundant cast through unknown for User while retaining the target type. Require a string action in page-share as(user) command input while preserving fields for member.invite, page.create, page.share and other commands. Validate page creation and share replies in place and pass the original invitee identities to token and invitation handling. Sync f8bbb720: the invitation link (no e-mail, owners only) is in, typed."
     },
     {
       "from": "tests/page-template-values.test.ts",
@@ -2143,7 +2143,7 @@
       "to": [
         "tests/settings-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. Sync cd3c8e4b: the golden lists the AI feature images. The golden holds the two limits of file versions."
+      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. Sync cd3c8e4b: the golden lists the AI feature images. The golden holds the two limits of file versions. Sync f8bbb720: the golden export lists officeServerUrl, officeNewFormat and webdav, and the calm start's modulesDefault that the data step writes on a new database."
     },
     {
       "from": "tests/settings-level.test.ts",
@@ -2151,7 +2151,7 @@
       "to": [
         "tests/settings-level.test.ts"
       ],
-      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Use the verified session identity and the shared Zod rejection check for settings changes. The settings dialog shows no level marks: the card's mark is guarded by `marked`."
+      "note": "Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is). Use the verified session identity and the shared Zod rejection check for settings changes. The settings dialog shows no level marks: the card's mark is guarded by `marked`. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/share-canvas.test.ts",
@@ -2175,7 +2175,7 @@
       "to": [
         "tests/share-requests.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Remove the redundant cast through unknown for User while retaining the target type. Require a string action in share-requests as(user) command input while preserving fields for share.request.decide, share.request, share.request.withdraw and other commands. Count only numeric 429 rejections towards the hourly limit. Check request replies without projecting away hidden keys, and retain the exact command failures and decision metadata."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Remove the redundant cast through unknown for User while retaining the target type. Require a string action in share-requests as(user) command input while preserving fields for share.request.decide, share.request, share.request.withdraw and other commands. Count only numeric 429 rejections towards the hourly limit. Check request replies without projecting away hidden keys, and retain the exact command failures and decision metadata. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/sheet-database.test.ts",
@@ -2207,7 +2207,7 @@
       "to": [
         "tests/space-export.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Drop redundant casts because TypeScript already infers Buffer. Require a string action in space-export as(user) command input while preserving fields for space.create, page.create, comment.create. Validate only creation IDs with the shared helper while retaining the original private space export cases."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Check complete fixtures against Identity without casting or changing their fields. Drop redundant casts because TypeScript already infers Buffer. Require a string action in space-export as(user) command input while preserving fields for space.create, page.create, comment.create. Validate only creation IDs with the shared helper while retaining the original private space export cases. Sync f8bbb720: the sub-space tests (#1708) are in, typed."
     },
     {
       "from": "tests/sso-mappings.test.ts",
@@ -2415,7 +2415,7 @@
       "to": [
         "tests/workspace-modules.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 6eb632d51 refactor(feature-modules): the module's SQL is the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations and contextual typing to check Identity values without casts. Require a string action in workspace-modules act input while preserving fields for page.create, page.duplicate, page.update and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. Send malformed settings directly and validate MCP and count results. Infer each permission and message callback result while keeping HTTP and validation rejection handling intact."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 6eb632d51 refactor(feature-modules): the module's SQL is the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations and contextual typing to check Identity values without casts. Require a string action in workspace-modules act input while preserving fields for page.create, page.duplicate, page.update and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. Send malformed settings directly and validate MCP and count results. Infer each permission and message callback result while keeping HTTP and validation rejection handling intact. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/workspace-theme.test.ts",
@@ -2431,7 +2431,7 @@
       "to": [
         "tests/zip-import.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Expect the K-Note display name or fork link in the user interface. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Buffer. Require a string action in zip-import act input while preserving fields for space.create, page.create, row.create. Validate the string id returned by successful space.create, page.create, row.create commands with createdResult before reading it. Build the mixed ZIP entries in insertion order, starting with the original folder note before binary parts."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Expect the K-Note display name or fork link in the user interface. Check complete fixtures against Identity without casting or changing their fields. Drop the redundant cast because TypeScript already infers Buffer. Require a string action in zip-import act input while preserving fields for space.create, page.create, row.create. Validate the string id returned by successful space.create, page.create, row.create commands with createdResult before reading it. Build the mixed ZIP entries in insertion order, starting with the original folder note before binary parts. Sync f8bbb720: the round trip of sub-spaces (#1708) is in, typed."
     },
     {
       "from": "modules/workspaces/workspace-live.ts",
@@ -4720,6 +4720,21 @@
       "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts). s (new) names stagedUploadsTable; the sums are sql<number | null> without mapWith (the driver's number, null without rows), the upsert uses onConflictDoUpdate with excluded. Nothing stays raw. Port an upstream SQL change into the query; the column names are the SQL's."
     },
     {
+      "from": "modules/search/search-index.ts",
+      "names": [
+        "spaceOf",
+        "ranOnce",
+        "markRan",
+        "indexPage",
+        "indexRow",
+        "indexExtra",
+        "withIcons",
+        "ensureSearchIndex",
+        "processSearchIndex"
+      ],
+      "to": [
+        "modules/search/search-index.ts"
+      ],
       "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over the generated schema (search_meta in modules/search/db-schema, the others in modules/platform/db-schema); spaceOf (new) is the SELECT space_id FROM pages of indexPage and indexExtra, ranOnce and markRan (new) read and write search_meta; the string concatenations of indexExtra are sql`` fragments; withIcons reads rows with inArray() instead of sql.jsonValues(); indexPage, indexRow and the file entry of indexExtra keep the old row types by assertion. Raw: the INSERT INTO search_dirty … SELECT statements of ensureSearchIndex (bulk data steps), every statement on search_index (FTS: termMatches, the candidates and snippets of searchWorkspace), searchWorkspace's and recentlyVisited's SELECT * / p.* FROM pages (read as a Page). Port an upstream SQL change into the query; the column names are the SQL's; processSearchIndex reads search_dirty raw (bound LIMIT: a negative limit keeps each database's answer)."
     },
     {
@@ -7735,7 +7750,7 @@
       "to": [
         "modules/workspaces/page-share.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); memberOf(), isMember(), isGuestOf(), workspaceName(), setPageGrant() and deletePageGrant() (new) are the repeated checks and the replaced own page grant; the left grants' resource_id IN (pages UNION spaces) is two IN lists joined by OR. Raw: canSharePage's SELECT * FROM spaces (read as a Space) and sharePage's notifications insert (NOTIFICATION_FIELDS is SQL text). Port an upstream SQL change into the query; the column names are the SQL's. Reuse the workspace role ranking and derive inputs and projections from the schemas and role contract. Retain guest caps, email redaction and grant updates under the same lock."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); memberOf(), isMember(), isGuestOf(), workspaceName(), setPageGrant() and deletePageGrant() (new) are the repeated checks and the replaced own page grant; the left grants' resource_id IN (pages UNION spaces) is two IN lists joined by OR. Raw: canSharePage's SELECT * FROM spaces (read as a Space) and sharePage's notifications insert (NOTIFICATION_FIELDS is SQL text). Port an upstream SQL change into the query; the column names are the SQL's. Reuse the workspace role ranking and derive inputs and projections from the schemas and role contract. Retain guest caps, email redaction and grant updates under the same lock. Sync f8bbb720: the token of a pending invitation is a correlated subquery whose outer columns are written qualified (invite_grants.*): unqualified ones resolve to the inner invites table and any invitation's token matches. Keep them qualified when porting."
     },
     {
       "from": "modules/workspaces/share-requests.ts",
@@ -21073,7 +21088,7 @@
       "to": [
         "tests/import-wizard.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/shared/stored-zip, modules/import-export/stored-zip). Only import paths and grouping differ. Copy ZIP byte views into Blob parts, set the default ZIP64 flag explicitly and pass the source label function directly."
+      "note": "Local main keeps its test imports after module splits (modules/shared/stored-zip, modules/import-export/stored-zip). Only import paths and grouping differ. Copy ZIP byte views into Blob parts, set the default ZIP64 flag explicitly and pass the source label function directly. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/journal-completed.test.ts",
@@ -21919,7 +21934,7 @@
       "to": [
         "tests/browser/workspace-menu.spec.ts"
       ],
-      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Sync f8bbb720: \"Über K-Note\" is in the help menu, on phones in the workspace menu; K-Note's order (design, about, what's new) and its \"Einstellungen\" in the first group replace upstream's \"Arbeitsbereich-Einstellungen\" row and the split row's position."
     },
     {
       "from": "tests/browser/sidebar-tools.ts",
@@ -22266,7 +22281,7 @@
       "to": [
         "tests/browser/onboarding.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. Sync f8bbb720: the four-step introduction is in, only the product name differs."
     },
     {
       "from": "tests/browser/record-quick-edits.spec.ts",
@@ -22348,7 +22363,7 @@
       "to": [
         "tests/toolbar-pref.test.ts"
       ],
-      "note": "Verify the contextual default and explicit pin across bootstrap and devices. Check complete fixtures against Identity without casting or changing their fields. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Match numeric 400 before checking the ZodError name for invalid input. The fork's default is hide (the fixed toolbar is opt-in, 4de62be92), so the expected defaults read hide and the 'only for that person' check moves after Anna chooses show, where it still tells the two people apart."
+      "note": "Verify the contextual default and explicit pin across bootstrap and devices. Check complete fixtures against Identity without casting or changing their fields. Use typed happy-dom keys and install only missing browser globals, including checks for inherited values. Match numeric 400 before checking the ZodError name for invalid input. The fork's default is hide (the fixed toolbar is opt-in, 4de62be92), so the expected defaults read hide and the 'only for that person' check moves after Anna chooses show, where it still tells the two people apart. Sync f8bbb720: upstream's step for accounts from before 0.17.0 (\"theme\") is tested, but they stay hidden like new ones, since K-Note never showed the toolbar by default."
     },
     {
       "from": "tests/browser/meeting-wizard.spec.ts",
@@ -22487,7 +22502,7 @@
       "to": [
         "tests/browser/slash-menu.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts). The slash menu groups follow Notion (Basisblöcke, Medien, Datenbank, ...), a query shows one flat \"Gefilterte Ergebnisse\" list and a \"Keine Ergebnisse\" row. \"/callout\" inserts a plain callout with an emoji instead of opening the five kinds as a second level; the spec finds \"Tipp\" by name inside it."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts). The slash menu groups follow Notion (Basisblöcke, Medien, Datenbank, ...), a query shows one flat \"Gefilterte Ergebnisse\" list and a \"Keine Ergebnisse\" row. \"/callout\" inserts a plain callout with an emoji instead of opening the five kinds as a second level; the spec finds \"Tipp\" by name inside it. Sync f8bbb720: upstream's list of first entries is checked in K-Note's \"Basisblöcke\" group (no \"Grundlagen\" group, recently used blocks come first)."
     },
     {
       "from": "tests/browser/suggestions.spec.ts",
@@ -27774,28 +27789,6 @@
       "from": "app/globals.css",
       "names": [
         ".onboarding-label"
-      ],
-      "to": [
-        "modules/onboarding/ui/onboarding.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".onboarding-name"
-      ],
-      "to": [
-        "modules/onboarding/ui/onboarding.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/globals.css",
-      "names": [
-        ".onboarding-push"
       ],
       "to": [
         "modules/onboarding/ui/onboarding.tsx"
@@ -37372,7 +37365,7 @@
       "to": [
         "tests/browser/english-us.spec.ts"
       ],
-      "note": "Check the ISO date in the Launch record’s grid cell while retaining US English detection and the Sunday start of the week. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Check the ISO date in the Launch record’s grid cell while retaining US English detection and the Sunday start of the week. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync f8bbb720: the American spelling checks are in; dates stay K-Note's ISO display, so only the head comment differs from upstream's."
     },
     {
       "from": "tests/browser/footnotes-rtl-markdown.spec.ts",
@@ -37444,7 +37437,7 @@
       "to": [
         "tests/browser/reactions.spec.ts"
       ],
-      "note": "Select paragraph text with a drag relative to the text. Open the desktop reaction popup from the compact menu and keep the direct checkbox action on mobile. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. The panel opens through openCommentsPanel (the button's Discussions popover on wide windows)."
+      "note": "Select paragraph text with a drag relative to the text. Open the desktop reaction popup from the compact menu and keep the direct checkbox action on mobile. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The comments panel opens from the Discussions popover: the top bar's button, then See all. The panel opens through openCommentsPanel (the button's Discussions popover on wide windows). Sync f8bbb720: upstream's smiley button \"Auf den Absatz reagieren\" is checked on the desktop, where K-Note's popup lists menuitem entries; on phones the reactions stand in the menu itself."
     },
     {
       "from": "tests/browser/space-icon-image.spec.ts",
@@ -39955,7 +39948,7 @@
       "to": [
         "tests/visual/global-setup.ts"
       ],
-      "note": "Fix edit times for the German K-Note welcome page and workflow alongside the other seeded pages so the home cards keep their order. Stop the test server and fail setup if a required title is missing or duplicated."
+      "note": "Fix edit times for the German K-Note welcome page and workflow alongside the other seeded pages so the home cards keep their order. Stop the test server and fail setup if a required title is missing or duplicated. Sync f8bbb720: upstream's profile.formattingToolbar \"show\" is left out, K-Note's baselines show the editor without the fixed toolbar."
     },
     {
       "from": "modules/import-export/archive.ts",
@@ -40370,7 +40363,7 @@
       "to": [
         "tests/database-query.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field[] values without casts. Remove the redundant cast through unknown for View while retaining the target type. Use guarded spreads to include the random time zone and optional query labels. Use Row cells and an inferred view, explicitly converting the same out-of-range decimal to Number."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field[] values without casts. Remove the redundant cast through unknown for View while retaining the target type. Use guarded spreads to include the random time zone and optional query labels. Use Row cells and an inferred view, explicitly converting the same out-of-range decimal to Number. Sync f8bbb720: upstream did not change it; only an import path moved (modules/database-model/visible-fields.ts, modules/shared/chunks.ts)."
     },
     {
       "from": "tests/database-recently-updated.test.ts",
@@ -40506,7 +40499,7 @@
       "to": [
         "tests/field-access.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful share.create and token.create results and keep the original object. Validate the string id returned by successful publication.copy commands with createdResult before reading it. Narrow database pages, validate capture IDs and use the MCP client contract. Type asynchronous field-access checks by their promise results while preserving status and message assertions for denied writes."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use tokenResult to check for a string token in successful share.create and token.create results and keep the original object. Validate the string id returned by successful publication.copy commands with createdResult before reading it. Narrow database pages, validate capture IDs and use the MCP client contract. Type asynchronous field-access checks by their promise results while preserving status and message assertions for denied writes. Sync f8bbb720: upstream did not change it; only an import path moved (modules/database-model/visible-fields.ts, modules/shared/chunks.ts)."
     },
     {
       "from": "tests/field-defaults.test.ts",
@@ -41382,7 +41375,7 @@
       "to": [
         "tests/row-window.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field[] values without casts. Remove the redundant cast through unknown for View[] while retaining the target type. Narrow window and ID responses and type view fixtures against View. Sync 2778fd2c: the footer's answer is narrowed instead of cast."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Field[] values without casts. Remove the redundant cast through unknown for View[] while retaining the target type. Narrow window and ID responses and type view fixtures against View. Sync 2778fd2c: the footer's answer is narrowed instead of cast. Sync f8bbb720: upstream did not change it; only an import path moved (modules/database-model/visible-fields.ts, modules/shared/chunks.ts)."
     },
     {
       "from": "tests/rows-import.test.ts",
@@ -41430,7 +41423,7 @@
       "to": [
         "tests/settings-lost-update.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Validate settings and toolbar rejection statuses. Only a missing settings status uses the Zod 400 or default 500 fallback. Validate raw workspace and toolbar replies and schedule each live tick after the same 5 ms delay."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Validate settings and toolbar rejection statuses. Only a missing settings status uses the Zod 400 or default 500 fallback. Validate raw workspace and toolbar replies and schedule each live tick after the same 5 ms delay. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/shared-live.test.ts",
@@ -41502,7 +41495,7 @@
       "to": [
         "tests/study-hidden-filter.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate card IDs and type the hidden-filter query."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Validate card IDs and type the hidden-filter query. Sync f8bbb720: upstream did not change it; only an import path moved (modules/database-model/visible-fields.ts, modules/shared/chunks.ts)."
     },
     {
       "from": "tests/study-tape.test.ts",
@@ -41944,7 +41937,7 @@
       "to": [
         "tests/zip-import-disk.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Use return types to check [string, Buffer] values without casts. Narrow lazy ZIP entries and PDF chunks while retaining corruption errors, byte hashes and the memory ceiling. Fork additions: Notion part ZIPs larger than 100 MB, an entry repeated byte for byte read once, attachments streamed from disk up to the largest upload, Notion's current export (folders named by title alone, twins told apart by a short id, \"#\" and \")\" in link paths) split over part ZIPs; its edge cases: a page in a database's folder no row takes, a folder of attachments alone, a title ending like a short id, a link to a heading, links in code, thousands of one title, a record page in both folders of its database, a CSV title in another Unicode form, indented code and fence closers, an image whose path begins like a page, link paths repaired only where the Markdown parser reads a link (\"=\" opening a paragraph, indented code after a list marker, an escaped \"[\" in an image's text), a record whose file name lost its title (beside the CSV, matched by its heading or as \"Untitled\" by an empty row title), a page whose name holds no title (its heading, else \"Untitled\" in the reader's language), a database's data sources named without Notion's ids (records in \"<DB>/<source>/\", a source copying the database's own CSV left out), a link of a scheme with a hyphen (chrome-extension:) not reported as a missing file, a source left out only where its CSV is the database's cell for cell (its record folder then the database's), rows taking pages by file name before any heading and the heading or empty-title fallback only for Notion records (name ending in an id), records of one title told apart by their exported properties across the databases beside them and by file name (whatever the ZIP's order), ambiguous ones kept as pages (a page of rows alike in every cell taking them only when as many), thousands of nameless records beside thousands of databases matched at once, thousands of rows of one title matched at once (directly and through the import), a folder of a twin's title alone a level deeper (\"Untitled/Team/\" for \"Untitled abcd-wxyz/Team <id>.md\") finding the twin's page, a record page without its database's CSV keeping its property lines as page properties (one \"Name: value\" line, prose between such lines, a repeated name, an empty value and CRLF files handled; lines no property keeps stay text)."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Use return types to check [string, Buffer] values without casts. Narrow lazy ZIP entries and PDF chunks while retaining corruption errors, byte hashes and the memory ceiling. Fork additions: Notion part ZIPs larger than 100 MB, an entry repeated byte for byte read once, attachments streamed from disk up to the largest upload, Notion's current export (folders named by title alone, twins told apart by a short id, \"#\" and \")\" in link paths) split over part ZIPs; its edge cases: a page in a database's folder no row takes, a folder of attachments alone, a title ending like a short id, a link to a heading, links in code, thousands of one title, a record page in both folders of its database, a CSV title in another Unicode form, indented code and fence closers, an image whose path begins like a page, link paths repaired only where the Markdown parser reads a link (\"=\" opening a paragraph, indented code after a list marker, an escaped \"[\" in an image's text), a record whose file name lost its title (beside the CSV, matched by its heading or as \"Untitled\" by an empty row title), a page whose name holds no title (its heading, else \"Untitled\" in the reader's language), a database's data sources named without Notion's ids (records in \"<DB>/<source>/\", a source copying the database's own CSV left out), a link of a scheme with a hyphen (chrome-extension:) not reported as a missing file, a source left out only where its CSV is the database's cell for cell (its record folder then the database's), rows taking pages by file name before any heading and the heading or empty-title fallback only for Notion records (name ending in an id), records of one title told apart by their exported properties across the databases beside them and by file name (whatever the ZIP's order), ambiguous ones kept as pages (a page of rows alike in every cell taking them only when as many), thousands of nameless records beside thousands of databases matched at once, thousands of rows of one title matched at once (directly and through the import), a folder of a twin's title alone a level deeper (\"Untitled/Team/\" for \"Untitled abcd-wxyz/Team <id>.md\") finding the twin's page, a record page without its database's CSV keeping its property lines as page properties (one \"Name: value\" line, prose between such lines, a repeated name, an empty value and CRLF files handled; lines no property keeps stay text). Sync f8bbb720: the report names the page whose parent is ambiguous (#1719), in Japanese."
     },
     {
       "from": "tests/browser/board-drop-slide.spec.ts",
@@ -42987,7 +42980,7 @@
       "to": [
         "tests/browser/collection-editor.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/collections.spec.ts",
@@ -42995,7 +42988,7 @@
       "to": [
         "tests/browser/collections.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/copy-refused.spec.ts",
@@ -44161,7 +44154,7 @@
       "to": [
         "tests/browser/search-tag-suggest.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/share-publish-reason.spec.ts",
@@ -46905,7 +46898,7 @@
       "to": [
         "tests/slash-commands.test.ts"
       ],
-      "note": "Name local bindings by role (shape -> commandIdsByGroup). Slash groups follow Notion (basic, media, database, advanced, layout, inline), items are ordered like Notion and a query returns one flat filtered section where name matches hide weaker ones."
+      "note": "Name local bindings by role (shape -> commandIdsByGroup). Slash groups follow Notion (basic, media, database, advanced, layout, inline), items are ordered like Notion and a query returns one flat filtered section where name matches hide weaker ones. Sync f8bbb720: upstream's \"common\" group (SLASH_COMMON) replaces the recently used blocks there; K-Note keeps the recents, the Notion groups and their tests. The new database and /whiteboard entries are checked."
     },
     {
       "from": "tests/upload-streaming.test.ts",
@@ -49784,7 +49777,7 @@
       "to": [
         "tests/browser/search-palette.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Fork quick search (Notion-style, kuro/notion-search): the empty list's groups are Heute, Gestern, Letzte 7 Tage, Früher (#palette-recent-today, no \"Zuletzt angesehen\" prefix), the grey line under a hit holds path, creator and .palette-date in every layout, and the count reads \"Suchergebnisse (N)\"."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Fork quick search (Notion-style, kuro/notion-search): the empty list's groups are Heute, Gestern, Letzte 7 Tage, Früher (#palette-recent-today, no \"Zuletzt angesehen\" prefix), the grey line under a hit holds path, creator and .palette-date in every layout, and the count reads \"Suchergebnisse (N)\". Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/ai-effort-workflow-tokens.spec.ts",
@@ -51694,7 +51687,7 @@
       "to": [
         "tests/db-driver.test.ts"
       ],
-      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock (at least two pool connections, a 10 s deadline inside the transaction), the next turn on SQLite. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Fork schema 208 (users.sidebar_layout, sidebar_layout_set: the Notion-style sidebar layout): the migrated version is 208; port an upstream number change as the fork's next one. Schema 212: upstream 208-211 come after the fork migrations (sync 80bc1288)."
+      "note": "Read SQLite result columns directly and validate numeric sequences and column names. Pass the unique violation predicate directly and retain the actual foreign key rejection as unknown for both classifier checks. no-fixed-sleep: Signals instead of sleeps: the update inside the transaction, pg_locks for the waiting lock (at least two pool connections, a 10 s deadline inside the transaction), the next turn on SQLite. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Fork schema 208 (users.sidebar_layout, sidebar_layout_set: the Notion-style sidebar layout): the migrated version is 208; port an upstream number change as the fork's next one. Schema 212: upstream 208-211 come after the fork migrations (sync 80bc1288). Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/number-unit.test.ts",
@@ -55696,7 +55689,7 @@
       "to": [
         "tests/scheduling.test.ts"
       ],
-      "note": "Type rejection callbacks and MCP arguments, validate the occurrence and schema table names, and pass a non-admin guest identity. Keep the meeting lookup and cross-workspace presence check."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Fork-added tests or assertions (upstream's stay): 9bce02af1 refactor(scheduling): the module's SQL is the Drizzle query builder. Untangle (scheduling): the poll test sends a known and an unknown slot and checks that nothing of it is stored. The free/busy test also checks `except` (a meeting being moved is not busy), which the edit dialog now sends. Pin waiting-room arrival times and compare same-millisecond guest positions with the moderator list; since upstream 2a23996b (e61e9109) knocks in the same millisecond keep their knock order, so the tied guests are expected in that order, not by id. Check complete fixtures against Identity without casting or changing their fields. Use variable annotations and contextual typing to check Mail and Identity values without casts. Require a string action in scheduling act input while preserving fields for scheduling.update, scheduling.respond, scheduling.freebusy and other commands. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "modules/document-model/block-captions.ts",
@@ -56873,7 +56866,7 @@
       "to": [
         "tests/instance-modules.test.ts"
       ],
-      "note": "Preserve each operation's return type while checking the original status and message from disabled modules."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use variable annotations to check Identity values without casts. Require a string action in instance-modules act input while preserving fields for workspace.modules, profile.modules, page.create and other commands. Validate the string id returned by successful page.create commands with createdResult before reading it. Check errors and MCP results and supply typed hook input. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/journal-completed.test.ts",
@@ -67236,7 +67229,7 @@
       "to": [
         "tests/admin-summary-1055.test.ts"
       ],
-      "note": "Type the hanging fetch and check its exact call count at the original 50 ms deadline."
+      "note": "Type the hanging fetch and check its exact call count at the original 50 ms deadline. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/admin-summary.test.ts",
@@ -67302,7 +67295,7 @@
       "to": [
         "tests/feature-assistant-apply.test.ts"
       ],
-      "note": "Check module lists against assistant input types and pass unrecognized answers directly to the normalizer."
+      "note": "Check module lists against assistant input types and pass unrecognized answers directly to the normalizer. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/feature-blocks.test.ts",
@@ -73938,7 +73931,6 @@
       ],
       "note": "Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
     },
-    {},
     {
       "from": "modules/publishing/web-manifest.ts",
       "names": [
@@ -74235,7 +74227,7 @@
       "to": [
         "tests/desktop-chrome.test.ts"
       ],
-      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/shared/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Check the inset on the K-Note sidebar toolbar. The overlay top bar's padding floor is K-Note's 14 px (upstream 27 px). Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ."
+      "note": "The fork's root layout is src/routes/__root.tsx (TanStack Start), which imports @/app/desktop-chrome.css; the meeting hash helpers come from modules/shared/meeting-rules.ts. The workspace's opt-in is a useLayoutSync that reads the bridge off window (optInDesktopChrome(desktopApp(window))). Strict lint: the optIn stub is typed and has a block body instead of void. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. Check the inset on the K-Note sidebar toolbar. The overlay top bar's padding floor is K-Note's 14 px (upstream 27 px). Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/chip-type-icons-1121.test.ts",
@@ -75640,7 +75632,7 @@
       "to": [
         "tests/ai-ask.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop the redundant cast because TypeScript already infers string. Use tokenResult to check for a string token in successful token.create results and keep the original object. Use startsWith for literal string checks in place of anchored regular expressions. Type scopes and oversized alternating history through AskInput and use partial instance settings. The help's sources are titled K-Note-Hilfe."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Use createdResult to verify a string id on row.create results while keeping each original object. Drop the redundant cast because TypeScript already infers string. Use tokenResult to check for a string token in successful token.create results and keep the original object. Use startsWith for literal string checks in place of anchored regular expressions. Type scopes and oversized alternating history through AskInput and use partial instance settings. The help's sources are titled K-Note-Hilfe. Sync f8bbb720: upstream did not change it; only an import path moved (modules/database-model/visible-fields.ts, modules/shared/chunks.ts)."
     },
     {
       "from": "tests/ai-database.test.ts",
@@ -75922,7 +75914,7 @@
       "to": [
         "tests/related-pages.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use partial instance AI settings for the related-page fixture without changing provider, semantic search or private-page filtering."
+      "note": "Use createdResult to verify a string id on page.create, row.create results while keeping each original object. Use partial instance AI settings for the related-page fixture without changing provider, semantic search or private-page filtering. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/sheet-numbers.test.ts",
@@ -76346,7 +76338,7 @@
       "to": [
         "tests/sidebar-tools-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. The workspace menu always has a Settings row now, so the shell no longer calls settingsInMenu."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. The workspace menu always has a Settings row now, so the shell no longer calls settingsInMenu. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "modules/app-shell/ui/workspace-app.tsx",
@@ -77485,7 +77477,7 @@
       "to": [
         "tests/browser/text-menu-mobile.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use the macOS end-of-line key when selecting text with Shift and arrows. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use the macOS end-of-line key when selecting text with Shift and arrows. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/text-menu-long-press.spec.ts",
@@ -77545,7 +77537,7 @@
       "to": [
         "tests/browser/text-menu-toolbar.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: upstream's order of the formats is in; the test runs with fixedToolbarTest because K-Note's fixed toolbar is opt-in."
     },
     {
       "from": "tests/browser/full-width-pages.spec.ts",
@@ -78088,7 +78080,7 @@
       "to": [
         "tests/browser/feature-blocks.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/frame-tabs.spec.ts",
@@ -78284,7 +78276,7 @@
       "to": [
         "tests/browser/split-page-chrome.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap space ID before use. Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap space ID before use. Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/split-selection.spec.ts",
@@ -79815,7 +79807,7 @@
       "to": [
         "tests/browser/onboarding-migration.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Focus main before the search shortcut so a click at its center does not open quick capture. Type the admin post helper's request data as JsonValue instead of unknown (no-unknown-parameters)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Focus main before the search shortcut so a click at its center does not open quick capture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: the four-step introduction is in; only the product name differs. (See missing: the click on the search entry.)"
     },
     {
       "from": "tests/comms-stats.test.ts",
@@ -85752,7 +85744,7 @@
       "to": [
         "tests/document-conversion-limits.test.ts"
       ],
-      "note": "The fork updates document-conversion-limits.test to validate values before consuming them."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Validate 413 and the conversion error messages without stringifying the rejection. Keep success checks for undefined errors. Validate the string id returned by successful page.import commands with createdResult before reading it. Keep conversion errors and timing thresholds intact, validate page IDs and await reference DOM cleanup. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/e2e-build.test.ts",
@@ -85872,7 +85864,7 @@
       "to": [
         "tests/i18n.test.ts"
       ],
-      "note": "The fork updates i18n.test to validate values before consuming them."
+      "note": "Japanese default (3c60a0169, 627db4d93): pickLocale falls back to Japanese and only ja and en are offered (offeredLocalesOnly), Russian keeps its catalogue but is not offered. Layout: reads modules/ (and app/) where upstream reads lib/ and components/, which the fork moved into modules/<m>/ (move.mjs leaves a whole root as is); server code is modules/ without modules/<m>/ui/. Fork setup (07582a060; owner, 2026-12-10: keep the fork's wording): pnpm, the fork's package manager, instead of npm in comments and messages. Remove the redundant cast through unknown for the Row fixture while retaining the target type. Run push in block callbacks and return undefined explicitly to preserve the inferred return type. Observe console.warn with a node:test spy that still logs instead of replacing it (no-test-doubles). no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Spanish (#1244) joins as a catalogue language, not an offered one: upstream's \"Spanish is offered\" test checks instead that Spanish is not offered (every Spanish browser and a Spanish cookie get Japanese, it-IT,es-US with en gets English), keeps its catalogue, es-ES dates, decimal comma and the English docs; the pickLocale case it-IT,es stays (es is not offered). Hindi (upstream merge ae7c54eb) likewise: upstream's \"Hindi is offered\" test checks that Hindi is not offered (Hindi browsers and a Hindi cookie get Japanese; with en or en-US in the header that wins), keeps its catalogue, hi-IN dates and digit grouping, the English docs and Devanagari export names. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/icon-weights.test.ts",
@@ -86792,7 +86784,7 @@
       "to": [
         "tests/browser/e2ee.spec.ts"
       ],
-      "note": "The fork updates e2ee.spec to validate values before consuming them."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A space's \"+\" makes an untitled page at once; Alt+click opens the dialog with the kind, which this spec needs. Sync f8bbb720: upstream's folder test is in, database rows and answers read with zod instead of casts, without its setTimeout."
     },
     {
       "from": "tests/browser/email-change.spec.ts",
@@ -86824,7 +86816,7 @@
       "to": [
         "tests/browser/feature-assistant.spec.ts"
       ],
-      "note": "The fork updates feature-assistant.spec to validate values before consuming them and check declared types at their source. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Shift on the sidebar's \"Neue Seite\" opens the dialog; the start page's \"Neue Seite\" makes an untitled page, so the spec clicks the sidebar button."
+      "note": "Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/feature-media.spec.ts",
@@ -86848,7 +86840,7 @@
       "to": [
         "tests/browser/feedback.spec.ts"
       ],
-      "note": "The fork updates feedback.spec to validate values before consuming them."
+      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/flowplan. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs. Use the desktop sidebar disclosure to reach the unpinned tools. Expect the K-Note display name or fork link in the user interface. Verify issue links against the fork’s current repository, preserving the template and privacy checks. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Settle restoration of the GitHub feedback setting so cleanup preserves the original test result. Sync f8bbb720: the help menu ends with \"Über K-Note\" (upstream \"Über Flowplan\")."
     },
     {
       "from": "tests/browser/file-pages.spec.ts",
@@ -86912,7 +86904,7 @@
       "to": [
         "tests/browser/home-optimistic.spec.ts"
       ],
-      "note": "The fork updates home-optimistic.spec to validate values before consuming them."
+      "note": "Hold scripts during reload to verify that server-rendered notes and both recent page layouts stay disabled until Home can handle input. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/home-track-undo.spec.ts",
@@ -87104,7 +87096,7 @@
       "to": [
         "tests/browser/journal-days.spec.ts"
       ],
-      "note": "The fork updates journal-days.spec to validate values before consuming them."
+      "note": "Append to the full wrapped title consistently on macOS and other platforms. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The graph label for today includes the year, as the app's long day title does (anti-slop/no-month-day-format). Fork quick search (Notion-style): \"Ohne Journaltage\" is switched on under the sliders icon at the bottom right (on a phone in \"Filter hinzufügen\") and shows as a chip while on. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/journal-nav.spec.ts",
@@ -87832,7 +87824,7 @@
       "to": [
         "tests/browser/setup-link.spec.ts"
       ],
-      "note": "The fork updates setup-link.spec to validate values before consuming them and check declared types at their source."
+      "note": "Expect the K-Note display name or fork link in the user interface. Check the full K-Note upgrade guidance for a newer setup format and verify that the error dialog never displays the supplied secret. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -87904,7 +87896,7 @@
       "to": [
         "tests/browser/sidebar-phone.spec.ts"
       ],
-      "note": "The fork updates sidebar-phone.spec to validate values before consuming them."
+      "note": "Wait for the reordered sidebar rows to finish moving before measuring the next touch drag. The DOM order changes before the rows reach their final positions. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. HTML and SVG elements both expose dataset. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/sidebar-tabs-arrange.spec.ts",
@@ -89659,7 +89651,7 @@
       "to": [
         "tests/cell-search.test.ts"
       ],
-      "note": "Strict lint: identities, fields and views use satisfies or contextual types, stored fields parse with storedFieldsSchema, created ids with createdResult, cells are Row[\"cells\"], windows are narrowed with assert.ok(\"rows\" in answer), no empty-object spread. Sync 2778fd2c: Strict lint: the footer's answer narrowed with assert.ok."
+      "note": "Strict lint: identities, fields and views use satisfies or contextual types, stored fields parse with storedFieldsSchema, created ids with createdResult, cells are Row[\"cells\"], windows are narrowed with assert.ok(\"rows\" in answer), no empty-object spread. Sync 2778fd2c: Strict lint: the footer's answer narrowed with assert.ok. Sync f8bbb720: upstream did not change it; only an import path moved (modules/database-model/visible-fields.ts, modules/shared/chunks.ts)."
     },
     {
       "from": "tests/expand-viewer-view-1139.test.ts",
@@ -89773,7 +89765,7 @@
       "to": [
         "tests/settings-sections.test.ts"
       ],
-      "note": "Lint: the section check uses some() instead of a widened cast, the fake app function takes a string and pushes in a block, and the unknown section comes from JSON into a typed declaration instead of `as never`; same assertions."
+      "note": "Narrow each legacy settings area before checking all existing destinations and redirects. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/discovery-folds.test.ts",
@@ -89805,7 +89797,7 @@
       "to": [
         "tests/browser/discovery-folds.spec.ts"
       ],
-      "note": "Lint: command bodies are JSON values, the space and page ids are typed declarations instead of casts, and the 120 s test timeout is dropped (the test runs within the default minute); same assertions. On retries and repeated runs only, reopen panels left folded on the shared demo account by the preceding attempt. The first run checks the untouched defaults."
+      "note": "Lint: command bodies are JSON values, the space and page ids are typed declarations instead of casts, and the 120 s test timeout is dropped (the test runs within the default minute); same assertions. On retries and repeated runs only, reopen panels left folded on the shared demo account by the preceding attempt. The first run checks the untouched defaults. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/sidebar-touch-highlight.spec.ts",
@@ -90614,7 +90606,7 @@
       "to": [
         "tests/visual/__screenshots__/command-palette.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Baseline of the fork's search palette (#16): filter row, results with path, author and time, the preview pane."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Baseline of the fork's search palette (#16): filter row, results with path, author and time, the preview pane. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
     },
     {
       "from": "tests/visual/__screenshots__/database-board-dark.png",
@@ -90622,7 +90614,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
     },
     {
       "from": "tests/visual/__screenshots__/database-board.png",
@@ -90630,7 +90622,7 @@
       "to": [
         "tests/visual/__screenshots__/database-board.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. Board columns are 276 px wide with 12 px gaps. Ubuntu Board snapshot includes the active tab menu and merged column widths. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
     },
     {
       "from": "tests/visual/__screenshots__/database-table-fr.png",
@@ -90638,7 +90630,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table-fr.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
     },
     {
       "from": "tests/visual/__screenshots__/database-table.png",
@@ -90646,7 +90638,7 @@
       "to": [
         "tests/visual/__screenshots__/database-table.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The desktop database toolbar now uses an icon strip and split New button with grouping in the settings panel. The table header also opens property visibility. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
     },
     {
       "from": "tests/visual/__screenshots__/document-en.png",
@@ -90694,7 +90686,7 @@
       "to": [
         "tests/visual/__screenshots__/phone-drawer-dark.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The compact drawer shows separate active tabs without an underline, matching the desktop sidebar. Verified in Linux Chromium with German fixtures."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. The compact drawer shows separate active tabs without an underline, matching the desktop sidebar. Verified in Linux Chromium with German fixtures. Sync f8bbb720: K-Note's own rendering stays the baseline; upstream's new picture shows upstream's look."
     },
     {
       "from": "tests/visual/__screenshots__/phone-home.png",
@@ -90918,7 +90910,7 @@
       "to": [
         "tests/browser/comments-module.spec.ts"
       ],
-      "note": "#1284: the open text comment step sits in the fork's commented() setup; the editor is typed via Editor (sync 80bc1288). The panel opens through openCommentsPanel (the button's Discussions popover on wide windows). Wait for the editor to take focus before sending its shortcut."
+      "note": "Give the Playwright send helper a generic input type that requires a string action and infers the remaining fields. Settle the module reset in teardown so restoring the comments module preserves the scenario outcome. Splits the instance switch and the person's own switch into two tests sharing commented() setup, instead of one test under a raised timeout. The comments panel opens from the Discussions popover: the top bar's button, then See all. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "modules/ai/dashboard-builder.ts",
@@ -91493,7 +91485,7 @@
       "to": [
         "tests/browser/formatting-toolbar-setting.spec.ts"
       ],
-      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The selection toolbar is a compact multi-row panel below the selection end (about 224px wide) without Footnote, Copy and Highlight buttons; those moved to the \"Weitere Formatierungen\" menu. \"Umwandeln in\" in that panel opens the block menu, whose block types are menuitemradio entries. Collapse the selection left by the colour action before selecting the same word again with the mouse."
+      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The selection toolbar is a compact multi-row panel below the selection end (about 224px wide) without Footnote, Copy and Highlight buttons; those moved to the \"Weitere Formatierungen\" menu. \"Umwandeln in\" in that panel opens the block menu, whose block types are menuitemradio entries. Collapse the selection left by the colour action before selecting the same word again with the mouse. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/sidebar-tap-no-scroll.spec.ts",
@@ -93357,7 +93349,7 @@
       "to": [
         "tests/browser/desktop-titlebar.spec.ts"
       ],
-      "note": "K-Note: the top bar's padding is 14 px (not 27), the sidebar head is .sidebar-toolbar (not .sidebar-top), the light and dark looks' --bg/--text are #fff/#252522 and #202020/#f0efed, and the legacy CSS sits in @layer legacy, so the overlay rule is looked for in nested rules. Strict lint: the app region is read with getPropertyValue (-webkit-app-region, app-region) instead of a cast to a widened CSSStyleDeclaration. #1543 looks for .sidebar-toolbar too."
+      "note": "K-Note: the top bar's padding is 14 px (not 27), the sidebar head is .sidebar-toolbar (not .sidebar-top), the light and dark looks' --bg/--text are #fff/#252522 and #202020/#f0efed, and the legacy CSS sits in @layer legacy, so the overlay rule is looked for in nested rules. Strict lint: the app region is read with getPropertyValue (-webkit-app-region, app-region) instead of a cast to a widened CSSStyleDeclaration. #1543 looks for .sidebar-toolbar too. Sync f8bbb720: the viewers of #1543 are in; the viewers' bars are built with K-Note's classes and data-window-view / data-window-bar."
     },
     {
       "from": "app/desktop-chrome.css",
@@ -94148,7 +94140,7 @@
       "to": [
         "tests/browser/mail-team.spec.ts"
       ],
-      "note": "Sync 2778fd2c: K-Note offers Mail as a \"+\" preset tab: the first visit adds it (tests/browser/mail-tab.ts) and reloads. Strict lint: answers are parsed with zod, the window global is set with Object.assign, no test.setTimeout."
+      "note": "Sync 2778fd2c: K-Note offers Mail as a \"+\" preset tab: the first visit adds it (tests/browser/mail-tab.ts) and reloads. Strict lint: answers are parsed with zod, the window global is set with Object.assign, no test.setTimeout. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/serial-mail.spec.ts",
@@ -94772,7 +94764,7 @@
       "to": [
         "tests/ui-themes.test.ts"
       ],
-      "note": "The default theme is K-Note with the fork's sizes, the CSS also sets K-Note's variables, the corners are K-Note's steps; the layout switches are kept in files but only formattingToolbar applies (default hidden); no switch store or app/ui-theme.css. Strict lint: hasStatus, zod, installDom."
+      "note": "The default theme is K-Note with the fork's sizes, the CSS also sets K-Note's variables, the corners are K-Note's steps; the layout switches are kept in files but only formattingToolbar applies (default hidden); no switch store or app/ui-theme.css. Strict lint: hasStatus, zod, installDom. Sync f8bbb720: the five new switches (pageStartersPlace, documentListButton, defaultPageIcon, subpageButton, quietTree) are checked as kept in the file, not as attributes or CSS."
     },
     {
       "from": "tests/marketplace-theme.test.ts",
@@ -94788,7 +94780,7 @@
       "to": [
         "tests/browser/themes.spec.ts"
       ],
-      "note": "A theme changes colours, sizes and the toolbar's default, not K-Note's sidebar, top bar or empty page; Lagune is applied because Klar's page is as white as K-Note's. No test.setTimeout."
+      "note": "A theme changes colours, sizes and the toolbar's default, not K-Note's sidebar, top bar or empty page; Lagune is applied because Klar's page is as white as K-Note's. No test.setTimeout. Sync f8bbb720: upstream's checks of pageStartersPlace, documentListButton, defaultPageIcon, subpageButton, quietTree and Klar's greeting are left out, because K-Note keeps these switches in a theme's file but does not apply them."
     },
     {
       "from": "tests/text-size-pref.test.ts",
@@ -95507,7 +95499,7 @@
       "to": [
         "tests/feature-modules.test.ts"
       ],
-      "note": "An entry point may ask featureShown as well as moduleShown: the Mail tab is in modules/app-shell/ui/sidebar/use-sidebar-tabs.ts (sync 0b56ce93)."
+      "note": "Use createdResult to verify a string id on page.create results while keeping each original object. Drop the redundant cast because TypeScript already infers (typeof FEATURE_MODULES)[number]. Check the original bulk command reply and distinguish validation errors without casts. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/zip-import-disk.test.ts",
@@ -95871,7 +95863,7 @@
       "to": [
         "tests/link-check.test.ts"
       ],
-      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's."
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/linked-preload.test.ts",
@@ -96733,7 +96725,7 @@
       "to": [
         "tests/displays-members.test.ts"
       ],
-      "note": "Typed fixtures and answers for the strict rules."
+      "note": "Typed fixtures and answers for the strict rules. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/displays-present.test.ts",
@@ -97662,7 +97654,7 @@
       "to": [
         "tests/browser/relation-create.spec.ts"
       ],
-      "note": "No raised test timeout (no-flake-masking); typed answers."
+      "note": "No raised test timeout (no-flake-masking); typed answers. Sync f8bbb720: upstream's tests of the picker's filter are in, with typed rows and fields."
     },
     {
       "from": "tests/browser/room-calendars.spec.ts",
@@ -97927,7 +97919,7 @@
       "to": [
         "tests/server-core.test.ts"
       ],
-      "note": "Sync ee1381b1: the early modules' paths below modules/; mail-relay-install loads its own mail-relay, not the api layer's server-core."
+      "note": "Sync ee1381b1: the early modules' paths below modules/; mail-relay-install loads its own mail-relay, not the api layer's server-core. Sync f8bbb720: webdav-install is among the early modules; the fork's list also has i18n, data-steps and job-worker-start."
     },
     {
       "from": "tests/browser/session-ended.spec.ts",
@@ -98195,7 +98187,7 @@
       "to": [
         "tests/space-git-export.test.ts"
       ],
-      "note": "Locate git-http-backend with git --exec-path on Linux and macOS. Provide a working copy for the disable test even when Git HTTP tests are skipped. Check complete fixtures against Identity without casting or changing their fields. Require a string action in space-git-export as(user) command input while preserving fields for space.gitExport, page.delete, space.create and other commands. Validate only creation IDs with the shared helper and type Git settings, raw run history and visible budget rows without changing access checks. Texts say K-Note instead of Flowplan."
+      "note": "Locate git-http-backend with git --exec-path on Linux and macOS. Provide a working copy for the disable test even when Git HTTP tests are skipped. Check complete fixtures against Identity without casting or changing their fields. Require a string action in space-git-export as(user) command input while preserving fields for space.gitExport, page.delete, space.create and other commands. Validate only creation IDs with the shared helper and type Git settings, raw run history and visible budget rows without changing access checks. Texts say K-Note instead of Flowplan. Sync f8bbb720: the sub-space switch and its tests (#1708) are in, typed."
     },
     {
       "from": "tests/instance-backup.test.ts",
@@ -100756,7 +100748,7 @@
       "to": [
         "tests/folder-trees.test.ts"
       ],
-      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only."
+      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/folder-zip.test.ts",
@@ -100772,7 +100764,7 @@
       "to": [
         "tests/folders.test.ts"
       ],
-      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only."
+      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/html-attributes.test.ts",
@@ -100932,7 +100924,7 @@
       "to": [
         "tests/browser/page-tree-empty-space.spec.ts"
       ],
-      "note": "Lint: no casts, no empty catch, no fixed waits."
+      "note": "Lint: no casts, no empty catch, no fixed waits. Sync f8bbb720: all of upstream's new lines are in."
     },
     {
       "from": "tests/browser/viewer-back.spec.ts",
@@ -102316,6 +102308,2474 @@
         "app/globals.css"
       ],
       "note": "Sync 59fc4c9c: in narrow days a bar over several days keeps its one line, its lane has a fixed height."
+    },
+    {
+      "from": "app/api/[...path]/handler.ts",
+      "names": [
+        "streamGuard"
+      ],
+      "to": [
+        "app/api/[...path]/handler.ts"
+      ],
+      "note": "Sync f8bbb720: a TanStack route handler: no runtime/dynamic exports, typed input; requests and answers are upstream's."
+    },
+    {
+      "from": "app/api/collect/[token]/[[...path]]/handler.ts",
+      "names": [
+        "refuse",
+        "error",
+        "run"
+      ],
+      "to": [
+        "app/api/collect/[token]/[[...path]]/handler.ts"
+      ],
+      "note": "Sync f8bbb720: a TanStack route handler: no runtime/dynamic exports, typed input; requests and answers are upstream's."
+    },
+    {
+      "from": "app/api/files/[id]/versions/[versionId]/restore/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/files/[id]/versions/[versionId]/restore/handler.ts"
+      ],
+      "note": "Sync f8bbb720: a TanStack route handler: no runtime/dynamic exports, typed input; requests and answers are upstream's."
+    },
+    {
+      "from": "app/api/office/[action]/handler.ts",
+      "names": [
+        "POST"
+      ],
+      "to": [
+        "app/api/office/[action]/handler.ts"
+      ],
+      "note": "Sync f8bbb720: a TanStack route handler: no runtime/dynamic exports, typed input; requests and answers are upstream's."
+    },
+    {
+      "from": "app/api/report/handler.ts",
+      "names": [
+        "statusOf"
+      ],
+      "to": [
+        "app/api/report/handler.ts"
+      ],
+      "note": "Sync f8bbb720: a TanStack route handler: no runtime/dynamic exports, typed input; requests and answers are upstream's."
+    },
+    {
+      "from": "modules/admin/instance-move.ts",
+      "names": [
+        "limits",
+        "hashes",
+        "jobs"
+      ],
+      "to": [
+        "modules/admin/instance-move.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/admin/ui/setup-link-dialog.tsx",
+      "names": [
+        "setupErrorText",
+        "SetupLinkDialog"
+      ],
+      "to": [
+        "modules/admin/ui/setup-link-dialog.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ai/actions.ts",
+      "names": [
+        "actionCatalog",
+        "executeAction"
+      ],
+      "to": [
+        "modules/ai/actions.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ai/content.ts",
+      "names": [
+        "aiDocumentMarkdown"
+      ],
+      "to": [
+        "modules/ai/content.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ai/dashboard-builder.ts",
+      "names": [
+        "fold",
+        "pick",
+        "plain",
+        "cleanTileText",
+        "Aggregate",
+        "aggregateOf",
+        "CHART_KINDS",
+        "DEFAULT_SIZE",
+        "dashboardMeta"
+      ],
+      "to": [
+        "modules/ai/dashboard-builder.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ai/database-context.ts",
+      "names": [
+        "databaseRecords"
+      ],
+      "to": [
+        "modules/ai/database-context.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ai/help.ts",
+      "names": [
+        "sections"
+      ],
+      "to": [
+        "modules/ai/help.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ai/plan-read.ts",
+      "names": [
+        "KIND",
+        "planInstruction"
+      ],
+      "to": [
+        "modules/ai/plan-read.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ai/ui/ai-database.tsx",
+      "names": [
+        "AiFieldEditor",
+        "DatabaseProposal",
+        "TYPE_NAMES",
+        "valueText"
+      ],
+      "to": [
+        "modules/ai/ui/ai-database.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "OWN_SETTINGS_READS"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/api/data-steps.ts",
+      "names": [
+        "sortsByNameForExistingViews",
+        "failedSteps"
+      ],
+      "to": [
+        "modules/api/data-steps.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/api/openapi.ts",
+      "names": [
+        "commandActionNames",
+        "idempotentOperations"
+      ],
+      "to": [
+        "modules/api/openapi.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/api/row-window.ts",
+      "names": [
+        "readableDatabase"
+      ],
+      "to": [
+        "modules/database-model/visible-fields.ts"
+      ],
+      "note": "Sync f8bbb720: readableDatabase is modules/database-model/visible-fields.ts."
+    },
+    {
+      "from": "modules/app-shell/ui/active-page-scroll.ts",
+      "names": [
+        "useActivePageInView"
+      ],
+      "to": [
+        "modules/app-shell/ui/active-page-scroll.ts"
+      ],
+      "note": "Sync f8bbb720: K-Note's shell; upstream's behaviour sits in its components."
+    },
+    {
+      "from": "modules/app-shell/ui/command-palette.tsx",
+      "names": [
+        "PaletteItem",
+        "CommandPaletteProps"
+      ],
+      "to": [
+        "modules/app-shell/ui/command-palette.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's palette: filters in its own row; \"show hits without the filter\" and \"create page\" are upstream's."
+    },
+    {
+      "from": "modules/app-shell/ui/help-menu.tsx",
+      "names": [
+        "FeedbackSheetPart"
+      ],
+      "to": [
+        "modules/app-shell/ui/help-menu.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's shell; upstream's behaviour sits in its components."
+    },
+    {
+      "from": "modules/app-shell/ui/palette-features.ts",
+      "names": [
+        "words",
+        "hiddenFeatureCommands"
+      ],
+      "to": [
+        "modules/app-shell/ui/palette-features.ts"
+      ],
+      "note": "Sync f8bbb720: K-Note's shell; upstream's behaviour sits in its components."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tabs.tsx",
+      "names": [
+        "CalendarTabDot"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tabs.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's shell; upstream's behaviour sits in its components."
+    },
+    {
+      "from": "modules/app-shell/ui/sidebar-tools.tsx",
+      "names": [
+        "SidebarTool"
+      ],
+      "to": [
+        "modules/app-shell/ui/sidebar-tools.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's shell; upstream's behaviour sits in its components."
+    },
+    {
+      "from": "modules/app-shell/ui/split-pane.tsx",
+      "names": [
+        "PaneData",
+        "SplitUnsupported"
+      ],
+      "to": [
+        "modules/app-shell/ui/split-pane.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's shell; upstream's behaviour sits in its components."
+    },
+    {
+      "from": "modules/appearance/theme-fonts.ts",
+      "names": [
+        "FALLBACK",
+        "SYSTEM_STACK"
+      ],
+      "to": [
+        "modules/appearance/theme-fonts.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/auth/auth.ts",
+      "names": [
+        "identityOfSession"
+      ],
+      "to": [
+        "modules/auth/auth.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/auth/demo.ts",
+      "names": [
+        "scheduleCleanup"
+      ],
+      "to": [
+        "modules/auth/demo.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/auth/e2ee-server.ts",
+      "names": [
+        "encryptedPageData"
+      ],
+      "to": [
+        "modules/auth/e2ee-server.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/auth/e2ee.ts",
+      "names": [
+        "utf8",
+        "generateKeyPair",
+        "sealKey",
+        "decryptFolderFile",
+        "decryptFileMeta",
+        "decryptThumb"
+      ],
+      "to": [
+        "modules/auth/e2ee.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/auth/local-auth.ts",
+      "names": [
+        "noteExistingAccount",
+        "failureOf",
+        "sendVerification",
+        "verifyingPasskeys",
+        "passkeyRegistrationOptions"
+      ],
+      "to": [
+        "modules/auth/local-auth.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/auth/ui/e2ee.tsx",
+      "names": [
+        "recoverySheet",
+        "TitledPage"
+      ],
+      "to": [
+        "modules/auth/ui/e2ee.tsx"
+      ],
+      "note": "Sync f8bbb720: the encrypted folder is a module of its own (modules/encrypted-folders)."
+    },
+    {
+      "from": "modules/auth/ui/e2ee.tsx",
+      "names": [
+        "EncryptedFolder"
+      ],
+      "to": [
+        "modules/encrypted-folders/ui/encrypted-folder.tsx"
+      ],
+      "note": "Sync f8bbb720: the encrypted folder is a module of its own (modules/encrypted-folders)."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-event-settings.tsx",
+      "names": [
+        "PropertyPicker"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-event-settings.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/capture/desktop-capture.ts",
+      "names": [
+        "url",
+        "KIND_TYPES",
+        "chipType"
+      ],
+      "to": [
+        "modules/capture/desktop-capture.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/collect/collect-config.ts",
+      "names": [
+        "EXTENSIONS",
+        "readCollectOptions"
+      ],
+      "to": [
+        "modules/collect/collect-config.ts"
+      ],
+      "note": "Sync f8bbb720: Drizzle queries or typed parsing; checks, limits and answers are upstream's."
+    },
+    {
+      "from": "modules/collect/collect-links.ts",
+      "names": [
+        "linkByToken",
+        "openLink",
+        "sharedFolder",
+        "listCollectLinks",
+        "collectCommand"
+      ],
+      "to": [
+        "modules/collect/collect-links.ts"
+      ],
+      "note": "Sync f8bbb720: Drizzle queries or typed parsing; checks, limits and answers are upstream's."
+    },
+    {
+      "from": "modules/collect/collect-queue.ts",
+      "names": [
+        "isOffline",
+        "collectApi",
+        "sendPart",
+        "sendFile"
+      ],
+      "to": [
+        "modules/collect/collect-queue.ts"
+      ],
+      "note": "Sync f8bbb720: Drizzle queries or typed parsing; checks, limits and answers are upstream's."
+    },
+    {
+      "from": "modules/collect/collect-types.ts",
+      "names": [
+        "zipTypes"
+      ],
+      "to": [
+        "modules/collect/collect-types.ts"
+      ],
+      "note": "Sync f8bbb720: Drizzle queries or typed parsing; checks, limits and answers are upstream's."
+    },
+    {
+      "from": "modules/collect/collect-visits.ts",
+      "names": [
+        "visitorError",
+        "visitorLink",
+        "collectPage",
+        "startVisit",
+        "visitOf",
+        "dropHolds",
+        "startFile",
+        "fileOf",
+        "filePart",
+        "cancelFile",
+        "completeFile",
+        "dispatch"
+      ],
+      "to": [
+        "modules/collect/collect-visits.ts"
+      ],
+      "note": "Sync f8bbb720: Drizzle queries or typed parsing; checks, limits and answers are upstream's."
+    },
+    {
+      "from": "modules/collect/ui/collect-client.tsx",
+      "names": [
+        "CollectClient"
+      ],
+      "to": [
+        "modules/collect/ui/collect-client.tsx"
+      ],
+      "note": "Sync f8bbb720: the collect page and dialog are Tailwind utilities (styles.ts) on K-Note's controls; steps, texts and requests are upstream's."
+    },
+    {
+      "from": "modules/collect/ui/collect-dialog.tsx",
+      "names": [
+        "CollectDialog",
+        "CollectForm"
+      ],
+      "to": [
+        "modules/collect/ui/collect-dialog.tsx"
+      ],
+      "note": "Sync f8bbb720: the collect page and dialog are Tailwind utilities (styles.ts) on K-Note's controls; steps, texts and requests are upstream's."
+    },
+    {
+      "from": "modules/collect/ui/collect-frame.tsx",
+      "names": [
+        "CollectFrame"
+      ],
+      "to": [
+        "modules/collect/ui/collect-frame.tsx"
+      ],
+      "note": "Sync f8bbb720: the collect page and dialog are Tailwind utilities (styles.ts) on K-Note's controls; steps, texts and requests are upstream's."
+    },
+    {
+      "from": "modules/contacts/contact-duplicates.ts",
+      "names": [
+        "duplicateGroups"
+      ],
+      "to": [
+        "modules/contacts/contact-duplicates.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/contacts/ui/contacts.tsx",
+      "names": [
+        "LdapMarker"
+      ],
+      "to": [
+        "modules/contacts/ui/contacts.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/database-model/personal-filters.ts",
+      "names": [
+        "EMPTY_PERSONAL"
+      ],
+      "to": [
+        "modules/database-model/personal-filters.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/database-model/related-data.ts",
+      "names": [
+        "creatableRelations"
+      ],
+      "to": [
+        "modules/database-model/related-data.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/database-model/relation-default-filter-server.ts",
+      "names": [
+        "readTarget",
+        "followInPickerFilters"
+      ],
+      "to": [
+        "modules/database-model/relation-default-filter-server.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/database-model/relation-default-filter.ts",
+      "names": [
+        "withoutType",
+        "usableConditions",
+        "withPickerRules",
+        "copiedPickerFilter",
+        "changePickerFilters"
+      ],
+      "to": [
+        "modules/database-model/relation-default-filter.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/file-rename-server.ts",
+      "names": [
+        "fileChange",
+        "officeStateOf"
+      ],
+      "to": [
+        "modules/databases/file-rename-server.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/import-relations.ts",
+      "names": [
+        "RelationMatcher",
+        "relationMatcher",
+        "previewRelationMatch",
+        "applyRelationMatch"
+      ],
+      "to": [
+        "modules/databases/import-relations.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/option-renames.ts",
+      "names": [
+        "renameCondition",
+        "renameInViews"
+      ],
+      "to": [
+        "modules/databases/option-renames.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/personal-filters-server.ts",
+      "names": [
+        "viewsAt",
+        "setPersonalFilters"
+      ],
+      "to": [
+        "modules/databases/personal-filters-server.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/relation-matching.ts",
+      "names": [
+        "matchingRecords",
+        "relationTitles"
+      ],
+      "to": [
+        "modules/databases/relation-matching.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/relation-search.ts",
+      "names": [
+        "searchRelation"
+      ],
+      "to": [
+        "modules/databases/relation-search.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/ui/cell-input.tsx",
+      "names": [
+        "useRichTextEditor"
+      ],
+      "to": [
+        "modules/databases/ui/cell-input.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/ui/database-filter-editor.tsx",
+      "names": [
+        "newFilterCondition"
+      ],
+      "to": [
+        "modules/databases/ui/database-filter-editor.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/ui/linked-database.tsx",
+      "names": [
+        "LinkedEditorContext"
+      ],
+      "to": [
+        "modules/databases/ui/linked-database.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/ui/new-database-block.tsx",
+      "names": [
+        "insertNewDatabase",
+        "NewDatabaseTitle"
+      ],
+      "to": [
+        "modules/databases/ui/new-database-block.tsx"
+      ],
+      "note": "Sync f8bbb720: Tailwind utilities; the draft and its creation are upstream's."
+    },
+    {
+      "from": "modules/databases/ui/personal-filters.tsx",
+      "names": [
+        "PersonalFilterBar"
+      ],
+      "to": [
+        "modules/databases/ui/personal-filters.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/ui/record-property-value.tsx",
+      "names": [
+        "RecordPropertyValue"
+      ],
+      "to": [
+        "modules/databases/ui/record-property-value.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/databases/ui/relation-default-filter.tsx",
+      "names": [
+        "RelationDefaultFilter"
+      ],
+      "to": [
+        "modules/databases/ui/relation-default-filter.tsx"
+      ],
+      "note": "Sync f8bbb720: Tailwind utilities on K-Note's toolbar chips; the rules and who sees them are upstream's."
+    },
+    {
+      "from": "modules/databases/ui/relation-filter-bar.tsx",
+      "names": [
+        "Titles",
+        "RelationFilterBar"
+      ],
+      "to": [
+        "modules/databases/ui/relation-filter-bar.tsx"
+      ],
+      "note": "Sync f8bbb720: Tailwind utilities on K-Note's toolbar chips; the rules and who sees them are upstream's."
+    },
+    {
+      "from": "modules/databases/ui/use-relation-filter.ts",
+      "names": [
+        "useRelationFilter"
+      ],
+      "to": [
+        "modules/databases/ui/use-relation-filter.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/displays/render/records.ts",
+      "names": [
+        "wholeRecords"
+      ],
+      "to": [
+        "modules/displays/render/records.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/document-model/ui/color-label.ts",
+      "names": [
+        "colorLabel"
+      ],
+      "to": [
+        "modules/document-model/ui/color-label.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/documents/related-pages.ts",
+      "names": [
+        "similarByTitle",
+        "similarTitles"
+      ],
+      "to": [
+        "modules/documents/related-pages.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/documents/ui/document-block-controls.tsx",
+      "names": [
+        "Drag",
+        "cachedFit"
+      ],
+      "to": [
+        "modules/documents/ui/document-block-controls.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/documents/ui/link-preview.tsx",
+      "names": [
+        "IssueCard"
+      ],
+      "to": [
+        "modules/documents/ui/link-preview.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/documents/ui/trash-view.tsx",
+      "names": [
+        "Act"
+      ],
+      "to": [
+        "modules/documents/ui/trash-view.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/editor-kit/floating-menu.ts",
+      "names": [
+        "onOtherFloatingMenu"
+      ],
+      "to": [
+        "modules/editor-kit/floating-menu.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/editor-kit/typed-ahead.ts",
+      "names": [
+        "textLoaded",
+        "typeAhead"
+      ],
+      "to": [
+        "modules/editor-kit/typed-ahead.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/feature-modules/ui/feature-assistant.tsx",
+      "names": [
+        "Progress",
+        "TargetChoice",
+        "protectiveText",
+        "Checklist",
+        "ProposalView",
+        "setupSourceText",
+        "SetupLinkBanner",
+        "FeatureAssistantDialog"
+      ],
+      "to": [
+        "modules/feature-modules/ui/feature-assistant.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/file-versions/file-versions.ts",
+      "names": [
+        "INKED",
+        "restoreFileVersion",
+        "listFileVersions"
+      ],
+      "to": [
+        "modules/file-versions/file-versions.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/file-versions/ui/file-versions-dialog.tsx",
+      "names": [
+        "kindOf"
+      ],
+      "to": [
+        "modules/file-versions/ui/file-versions-dialog.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/files/file-trash.ts",
+      "names": [
+        "FileRow",
+        "listFileTrash"
+      ],
+      "to": [
+        "modules/files/file-trash.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/files/multipart-stream.ts",
+      "names": [
+        "receiveBody"
+      ],
+      "to": [
+        "modules/files/multipart-stream.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/files/office-edit.ts",
+      "names": [
+        "OfficeMode",
+        "NEW",
+        "newOfficeExtension"
+      ],
+      "to": [
+        "modules/files/office-edit.ts"
+      ],
+      "note": "Sync f8bbb720: the formats live in modules/shared/office-formats.ts."
+    },
+    {
+      "from": "modules/files/office-edit.ts",
+      "names": [
+        "OOXML",
+        "ODF"
+      ],
+      "to": [
+        "modules/shared/office-formats.ts"
+      ],
+      "note": "Sync f8bbb720: the formats live in modules/shared/office-formats.ts."
+    },
+    {
+      "from": "modules/files/webdav-mime.ts",
+      "names": [
+        "TYPES",
+        "typeByName"
+      ],
+      "to": [
+        "modules/files/webdav-mime.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/flowlets/flowlets.ts",
+      "names": [
+        "networkAllowList",
+        "setGroupRights",
+        "requireFlowletRow",
+        "runningVersion",
+        "activateFlowletVersion",
+        "deleteFlowletVersion",
+        "forgetBundle",
+        "storedConsent",
+        "consentState",
+        "approveFlowlet",
+        "flowletVersions",
+        "boundSource",
+        "outValue",
+        "toFilterGroup",
+        "compareValues",
+        "RecordsOptions",
+        "inValue",
+        "queryRecords",
+        "flowletContext",
+        "bindingOptions",
+        "served",
+        "blockFlowlet"
+      ],
+      "to": [
+        "modules/flowlets/flowlets.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/folders/folders.ts",
+      "names": [
+        "present"
+      ],
+      "to": [
+        "modules/folders/folders.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/folders/office-new.ts",
+      "names": [
+        "newOfficeFile"
+      ],
+      "to": [
+        "modules/folders/office-new.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/folders/ui/folder-target-dialog.tsx",
+      "names": [
+        "Spaces",
+        "routeOf",
+        "DeviceEffects"
+      ],
+      "to": [
+        "modules/folders/ui/folder-target-dialog.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/folders/ui/folder-tree-upload.tsx",
+      "names": [
+        "send"
+      ],
+      "to": [
+        "modules/folders/ui/folder-tree-upload.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/folders/ui/folder-tree-uploads.tsx",
+      "names": [
+        "FOLDER_PICKER"
+      ],
+      "to": [
+        "modules/folders/ui/folder-tree-uploads.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/folders/ui/folder-view.tsx",
+      "names": [
+        "NEW_ICONS",
+        "FolderViewProps"
+      ],
+      "to": [
+        "modules/folders/ui/folder-view.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/forms/forms.ts",
+      "names": [
+        "richAnswers",
+        "plainAnswers"
+      ],
+      "to": [
+        "modules/forms/forms.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/home/home-widgets.ts",
+      "names": [
+        "rank",
+        "calendarMonth"
+      ],
+      "to": [
+        "modules/home/home-widgets.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/home/time-targets.ts",
+      "names": [
+        "rankTimeSuggestions"
+      ],
+      "to": [
+        "modules/home/time-targets.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/home/ui/home-editor.tsx",
+      "names": [
+        "Choice",
+        "StudyFields",
+        "LinkFields",
+        "AppearanceDialog"
+      ],
+      "to": [
+        "modules/home/ui/home-editor.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/i18n/i18n-errors.ts",
+      "names": [
+        "localizedMessage"
+      ],
+      "to": [
+        "modules/i18n/i18n-errors.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/import-export/archive.ts",
+      "names": [
+        "recordInkArchive",
+        "ZipFileOptions"
+      ],
+      "to": [
+        "modules/import-export/archive.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/import-export/export-content.ts",
+      "names": [
+        "recordWord",
+        "partPage"
+      ],
+      "to": [
+        "modules/import-export/export-content.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/import-export/importers/html.ts",
+      "names": [
+        "renderNodes"
+      ],
+      "to": [
+        "modules/import-export/importers/html.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/import-export/importers/notion-props.ts",
+      "names": [
+        "notionCsvColumns"
+      ],
+      "to": [
+        "modules/import-export/importers/notion-props.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/import-export/pdf-template-render.ts",
+      "names": [
+        "templateDiagnostics"
+      ],
+      "to": [
+        "modules/import-export/pdf-template-render.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/import-export/ui/import-wizard.tsx",
+      "names": [
+        "DropZone",
+        "SourceStep",
+        "sourceNote",
+        "Warnings",
+        "ZipPreview",
+        "FilesPreview",
+        "SheetPreview",
+        "TrackerPreview",
+        "NotionChoice",
+        "Target",
+        "OptionRow",
+        "ProgressLine",
+        "ImportStep",
+        "Aside",
+        "Done"
+      ],
+      "to": [
+        "modules/import-export/ui/import-wizard.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/import-export/zip-import-fields.ts",
+      "names": [
+        "monthOf"
+      ],
+      "to": [
+        "modules/import-export/zip-import-fields.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/import-export/zip-import.ts",
+      "names": [
+        "markdownProperties"
+      ],
+      "to": [
+        "modules/import-export/zip-import.ts"
+      ],
+      "note": "Sync f8bbb720: Markdown record pages find their row by recordRows (property lines and titles), not by markdownProperties."
+    },
+    {
+      "from": "modules/journal/journal-extras.ts",
+      "names": [
+        "pinSetter",
+        "journalLockPasskey",
+        "icsEventsOn"
+      ],
+      "to": [
+        "modules/journal/journal-extras.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/marketplace/plugins.ts",
+      "names": [
+        "pinnedFlowlet"
+      ],
+      "to": [
+        "modules/marketplace/plugins.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/mcp/mcp-files.ts",
+      "names": [
+        "collectBody",
+        "UPLOAD_FILE_DESCRIPTION"
+      ],
+      "to": [
+        "modules/mcp/mcp-files.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/mcp/mcp-properties.ts",
+      "names": [
+        "propertySettings"
+      ],
+      "to": [
+        "modules/mcp/mcp-properties.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/mcp/mcp-structure.ts",
+      "names": [
+        "filterFrom",
+        "groupFrom",
+        "hiddenConditions",
+        "save",
+        "createSpaceInput",
+        "spaceAnswer",
+        "updateSpace",
+        "duplicateSpaceInput",
+        "duplicateSpaceTool"
+      ],
+      "to": [
+        "modules/mcp/mcp-structure.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/mcp/mcp.ts",
+      "names": [
+        "CONTENT_NOTE",
+        "thirdPartyText",
+        "BLOCK_DIRECTIVES",
+        "pageMarkdown",
+        "documentTasks",
+        "fieldInfo",
+        "queryDatabase",
+        "saveCollection",
+        "removeCollection",
+        "writeRecordDocument",
+        "movePage",
+        "duplicatePage",
+        "restoreHint",
+        "trashPage",
+        "trashRecord",
+        "setTask",
+        "propertyAnswer",
+        "deletePropertyTool",
+        "prompts",
+        "serverInfo",
+        "instructions"
+      ],
+      "to": [
+        "modules/mcp/mcp.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/meetings/meeting-notes.ts",
+      "names": [
+        "whenText"
+      ],
+      "to": [
+        "modules/meetings/meeting-notes.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/meetings/meetings.ts",
+      "names": [
+        "readMeetingSettings",
+        "moveSummaryTasks"
+      ],
+      "to": [
+        "modules/meetings/meetings.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/meetings/ui/meeting-block.tsx",
+      "names": [
+        "MeetingContext",
+        "meetingNode",
+        "MeetingTranscriptView",
+        "MeetingCiteView"
+      ],
+      "to": [
+        "modules/meetings/ui/meeting-block.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/mobile/mobile-capture.ts",
+      "names": [
+        "rank",
+        "url"
+      ],
+      "to": [
+        "modules/mobile/mobile-capture.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/mobile/mobile-widget-actions.ts",
+      "names": [
+        "rank"
+      ],
+      "to": [
+        "modules/mobile/mobile-widget-actions.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/notifications/mail.ts",
+      "names": [
+        "mailConfig",
+        "runtime",
+        "smtpOptions",
+        "instanceName",
+        "layout"
+      ],
+      "to": [
+        "modules/notifications/mail.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/notifications/ui/messenger-settings.tsx",
+      "names": [
+        "TelegramModes"
+      ],
+      "to": [
+        "modules/notifications/ui/messenger-settings.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/office/office-server.ts",
+      "names": [
+        "ENTITIES",
+        "unescape",
+        "kept",
+        "editorUrl"
+      ],
+      "to": [
+        "modules/office/office-server.ts"
+      ],
+      "note": "Sync f8bbb720: the address rules live in modules/instance/office-server-address.ts; the rest is typed."
+    },
+    {
+      "from": "modules/office/office-server.ts",
+      "names": [
+        "Env",
+        "isLocalName",
+        "overHttps",
+        "warned",
+        "warnOnce",
+        "serverAt"
+      ],
+      "to": [
+        "modules/instance/office-server-address.ts"
+      ],
+      "note": "Sync f8bbb720: the address rules live in modules/instance/office-server-address.ts; the rest is typed."
+    },
+    {
+      "from": "modules/office/ui/office-page.tsx",
+      "names": [
+        "OfficePage"
+      ],
+      "to": [
+        "modules/office/ui/office-page.tsx"
+      ],
+      "note": "Sync f8bbb720: Tailwind utilities, the title bar by data-window-bar; the session and its end are upstream's."
+    },
+    {
+      "from": "modules/office/ui/office-page.tsx",
+      "names": [
+        "iconOf"
+      ],
+      "to": [
+        "modules/office/ui/office-page.tsx"
+      ],
+      "note": "Sync f8bbb720: Tailwind utilities, the title bar by data-window-bar; the session and its end are upstream's."
+    },
+    {
+      "from": "modules/office/wopi.ts",
+      "names": [
+        "json",
+        "putFile"
+      ],
+      "to": [
+        "modules/office/wopi.ts"
+      ],
+      "note": "Sync f8bbb720: the address rules live in modules/instance/office-server-address.ts; the rest is typed."
+    },
+    {
+      "from": "modules/offline/offline-offer.ts",
+      "names": [
+        "OFFLINE_OFFER_KEY"
+      ],
+      "to": [
+        "modules/offline/offline-offer.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/onboarding/onboarding-goals.ts",
+      "names": [
+        "starterCommand",
+        "GOAL_MODULES"
+      ],
+      "to": [
+        "modules/onboarding/onboarding-goals.ts"
+      ],
+      "note": "Sync f8bbb720: K-Note's introduction; the goals and the features they add are upstream's (ui/onboarding-purpose.tsx)."
+    },
+    {
+      "from": "modules/pdf/ui/pdf-annotations.tsx",
+      "names": [
+        "useFirstPageSize",
+        "AnnotateBar",
+        "PdfNotice"
+      ],
+      "to": [
+        "modules/pdf/ui/pdf-annotations.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/platform/db.ts",
+      "names": [
+        "migrateAppointmentCalendars",
+        "migrateAppointmentExtras",
+        "migrateAppointmentTeams",
+        "migrateAppointmentSites",
+        "migrateCallGuestLinks",
+        "migrateSuspendedNewCards",
+        "migrateIssueProviders",
+        "migrateEncryptedFolders",
+        "migrateSpaceGitSubspaces",
+        "columnNames",
+        "auditListeners",
+        "auditHolder"
+      ],
+      "to": [
+        "modules/platform/db.ts"
+      ],
+      "note": "Sync f8bbb720: the migration steps are typed or run on the fork's driver; tables and columns are upstream's."
+    },
+    {
+      "from": "modules/platform/idempotency.ts",
+      "names": [
+        "displayPrincipal"
+      ],
+      "to": [
+        "modules/platform/idempotency.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/platform/notification-kinds.ts",
+      "names": [
+        "notificationOn"
+      ],
+      "to": [
+        "modules/platform/notification-kinds.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/publishing/content-reports.ts",
+      "names": [
+        "instanceLabel"
+      ],
+      "to": [
+        "modules/publishing/content-reports.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/publishing/ui/report-form.tsx",
+      "names": [
+        "ReportForm",
+        "ReportDone"
+      ],
+      "to": [
+        "modules/publishing/ui/report-form.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/publishing/ui/share-dialog.tsx",
+      "names": [
+        "Tab",
+        "PublicationLook"
+      ],
+      "to": [
+        "modules/publishing/ui/share-dialog.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "DatabaseFeed",
+        "fieldNames",
+        "viewTypeNames",
+        "viewTypeHints",
+        "MoreRows",
+        "watchRecordWidth",
+        "PropertyRow",
+        "RelationBacklinks"
+      ],
+      "to": [
+        "modules/screens/ui/database-view.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's screens; upstream's behaviour is ported into them."
+    },
+    {
+      "from": "modules/screens/ui/editor.tsx",
+      "names": [
+        "emojiIcon"
+      ],
+      "to": [
+        "modules/screens/ui/editor.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's screens; upstream's behaviour is ported into them."
+    },
+    {
+      "from": "modules/search/search-index.ts",
+      "names": [
+        "SearchResult",
+        "queryResults"
+      ],
+      "to": [
+        "modules/search/search-index.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/settings-kit/settings-sections.ts",
+      "names": [
+        "SETTINGS_SECTIONS",
+        "settingsHash"
+      ],
+      "to": [
+        "modules/settings-kit/settings-sections.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/settings/settings-search.ts",
+      "names": [
+        "SEARCH_WORDS",
+        "searchSettings"
+      ],
+      "to": [
+        "modules/settings/settings-search.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/settings/ui/admin-context.tsx",
+      "names": [
+        "AdminView"
+      ],
+      "to": [
+        "modules/settings/ui/admin-context.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/admin/extensions.tsx",
+      "names": [
+        "ExtensionsSection"
+      ],
+      "to": [
+        "modules/settings/ui/admin/extensions.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/admin/office-server.tsx",
+      "names": [
+        "OfficeServerSettings"
+      ],
+      "to": [
+        "modules/settings/ui/admin/office-server.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/admin/room-calendar.tsx",
+      "names": [
+        "errorText",
+        "WritesToggle"
+      ],
+      "to": [
+        "modules/settings/ui/admin/room-calendar.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/admin/security-center.tsx",
+      "names": [
+        "Verdict",
+        "MyAlerts",
+        "IncidentItem",
+        "IncidentActions",
+        "EndSessions",
+        "DisableAccount",
+        "Counts",
+        "BlockAddress",
+        "Addresses",
+        "Sessions"
+      ],
+      "to": [
+        "modules/settings/ui/admin/security-center.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/registry.tsx",
+      "names": [
+        "PRELOAD",
+        "preloadSection"
+      ],
+      "to": [
+        "modules/settings/ui/registry.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/settings.tsx",
+      "names": [
+        "SECTION_VIEWS",
+        "default"
+      ],
+      "to": [
+        "modules/settings/ui/settings.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/start.tsx",
+      "names": [
+        "time",
+        "UsageCard",
+        "StartTiles",
+        "StartRows",
+        "AllSections",
+        "WorkspaceGlance",
+        "InstanceCard"
+      ],
+      "to": [
+        "modules/settings/ui/start.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/user/drive.tsx",
+      "names": [
+        "CopyValue",
+        "DriveSection",
+        "Passwords",
+        "NewPassword"
+      ],
+      "to": [
+        "modules/settings/ui/user/drive.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/user/drive.tsx",
+      "names": [
+        "day"
+      ],
+      "to": [
+        "modules/settings/ui/user/drive.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/user/sharing.tsx",
+      "names": [
+        "ShareRow"
+      ],
+      "to": [
+        "modules/settings/ui/user/sharing.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/settings/ui/user/workspace-look.tsx",
+      "names": [
+        "BrandAssets"
+      ],
+      "to": [
+        "modules/settings/ui/user/workspace-look.tsx"
+      ],
+      "note": "Sync f8bbb720: K-Note's settings screens as Tailwind utilities; settings and requests are upstream's."
+    },
+    {
+      "from": "modules/shared/toolbar-pref.ts",
+      "names": [
+        "DEFAULT_FORMATTING_TOOLBAR",
+        "formattingToolbarOf",
+        "storedFormattingToolbar"
+      ],
+      "to": [
+        "modules/shared/toolbar-pref.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/shared/types.ts",
+      "names": [
+        "Filter",
+        "View",
+        "Database"
+      ],
+      "to": [
+        "modules/shared/types.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/study/ui/custom-study.tsx",
+      "names": [
+        "CustomStudyDialog",
+        "keyOf"
+      ],
+      "to": [
+        "modules/study/ui/custom-study.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/study/ui/focus-core.tsx",
+      "names": [
+        "sidePlain",
+        "FocusDone"
+      ],
+      "to": [
+        "modules/study/ui/focus-core.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/templates/template-catalogs.ts",
+      "names": [
+        "withColors",
+        "american"
+      ],
+      "to": [
+        "modules/templates/template-catalogs.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ui/ui/pointer-drag.ts",
+      "names": [
+        "scrollers",
+        "boxOf"
+      ],
+      "to": [
+        "modules/ui/ui/pointer-drag.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ui/ui/select.tsx",
+      "names": [
+        "visibleArea"
+      ],
+      "to": [
+        "modules/ui/ui/select.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/ui/ui/viewer-state.tsx",
+      "names": [
+        "ViewerFrame",
+        "ViewerLoading"
+      ],
+      "to": [
+        "modules/ui/ui/viewer-state.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/viewers/ui/office-viewer-dialog.tsx",
+      "names": [
+        "Picture"
+      ],
+      "to": [
+        "modules/viewers/ui/office-viewer-dialog.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/webdav/webdav-install.ts",
+      "names": [
+        "EmitterPrototype",
+        "installWebdavMethods"
+      ],
+      "to": [
+        "modules/webdav/webdav-install.ts"
+      ],
+      "note": "Sync f8bbb720: typed XML, paths and errors in place of casts, Drizzle for the passwords; methods, statuses and locks are upstream's."
+    },
+    {
+      "from": "modules/webdav/webdav-passwords.ts",
+      "names": [
+        "createWebdavPassword",
+        "revokeWebdavPassword",
+        "chosen"
+      ],
+      "to": [
+        "modules/webdav/webdav-passwords.ts"
+      ],
+      "note": "Sync f8bbb720: typed XML, paths and errors in place of casts, Drizzle for the passwords; methods, statuses and locks are upstream's."
+    },
+    {
+      "from": "modules/webdav/webdav-tree.ts",
+      "names": [
+        "namesOf"
+      ],
+      "to": [
+        "modules/webdav/webdav-tree.ts"
+      ],
+      "note": "Sync f8bbb720: typed XML, paths and errors in place of casts, Drizzle for the passwords; methods, statuses and locks are upstream's."
+    },
+    {
+      "from": "modules/webdav/webdav-xml.ts",
+      "names": [
+        "ENTITIES",
+        "decode"
+      ],
+      "to": [
+        "modules/webdav/webdav-xml.ts"
+      ],
+      "note": "Sync f8bbb720: typed XML, paths and errors in place of casts, Drizzle for the passwords; methods, statuses and locks are upstream's."
+    },
+    {
+      "from": "modules/webdav/webdav.ts",
+      "names": [
+        "WEBDAV_TEXTS",
+        "plain",
+        "locate",
+        "inFolder",
+        "inTurn",
+        "store",
+        "read",
+        "put",
+        "bodyUpTo",
+        "changing",
+        "trashFolder",
+        "transferFile",
+        "moveFolder",
+        "copyFolder",
+        "folderEntry",
+        "entriesAt",
+        "HANDLERS",
+        "CHALLENGE",
+        "handleWebdav",
+        "answerError"
+      ],
+      "to": [
+        "modules/webdav/webdav.ts"
+      ],
+      "note": "Sync f8bbb720: typed XML, paths and errors in place of casts, Drizzle for the passwords; methods, statuses and locks are upstream's."
+    },
+    {
+      "from": "modules/webdav/webdav.ts",
+      "names": [
+        "isInput"
+      ],
+      "to": [
+        "modules/webdav/webdav.ts"
+      ],
+      "note": "Sync f8bbb720: typed XML, paths and errors in place of casts, Drizzle for the passwords; methods, statuses and locks are upstream's."
+    },
+    {
+      "from": "modules/whiteboards/ui/mindmap.tsx",
+      "names": [
+        "OPPOSITE",
+        "useMindView",
+        "useMindMap"
+      ],
+      "to": [
+        "modules/whiteboards/ui/mindmap.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/whiteboards/ui/prototype-player.tsx",
+      "names": [
+        "PrototypeBadges"
+      ],
+      "to": [
+        "modules/whiteboards/ui/prototype-player.tsx"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/workflows/catalog.ts",
+      "names": [
+        "conditionGroupSchema"
+      ],
+      "to": [
+        "modules/workflows/catalog.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/workspaces/sharing-overview.ts",
+      "names": [
+        "inList",
+        "sharingOverview"
+      ],
+      "to": [
+        "modules/workspaces/sharing-overview.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "modules/workspaces/subspaces.ts",
+      "names": [
+        "exportedSubspaces"
+      ],
+      "to": [
+        "modules/workspaces/subspaces.ts"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "scripts/gallery/run.ts",
+      "names": [
+        "HELP"
+      ],
+      "to": [
+        "scripts/gallery/run.ts"
+      ],
+      "note": "Sync f8bbb720: typed fixtures and the fork's file paths in covers."
+    },
+    {
+      "from": "scripts/gallery/scenes.ts",
+      "names": [
+        "FlowletInfo",
+        "exampleFlowlet",
+        "flowletTasks",
+        "packingList",
+        "packingDocument",
+        "relationFilterExample",
+        "studyDeck",
+        "productPhotos",
+        "publishedNextcloud",
+        "richTextForm",
+        "folderFixture",
+        "folderCovers",
+        "folderScenes",
+        "versionCovers",
+        "versionedPdf",
+        "pickTree",
+        "collectOwnerCovers",
+        "collectPageCovers",
+        "collectLink",
+        "collectAnswers",
+        "collectScenes",
+        "officeCovers",
+        "officePageCovers",
+        "officeFiles",
+        "officeScenes",
+        "treeCovers",
+        "folderTreeScenes",
+        "commentsAbove",
+        "Boot",
+        "calmStart",
+        "checklist",
+        "routeHomeMonth",
+        "loadingScenes",
+        "driveScenes",
+        "openAppointmentSettings",
+        "appointmentSettingsCovers",
+        "appointmentScenes",
+        "appointmentCovers",
+        "errorScenes",
+        "crmContact",
+        "THEME_COVERS",
+        "themeScenes",
+        "secretFolderFixture",
+        "secretCovers",
+        "secretScenes"
+      ],
+      "to": [
+        "scripts/gallery/scenes.ts"
+      ],
+      "note": "Sync f8bbb720: typed fixtures and the fork's file paths in covers."
+    },
+    {
+      "from": "scripts/quality-check.mjs",
+      "names": [
+        "launch"
+      ],
+      "to": [
+        "scripts/quality-check.mjs"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "scripts/spam-guard.mjs",
+      "names": [
+        "github"
+      ],
+      "to": [
+        "scripts/spam-guard.mjs"
+      ],
+      "note": "Sync f8bbb720: typed declarations, schemas (zod) or instanceof in place of upstream's casts, texts name K-Note; the behaviour is upstream's."
+    },
+    {
+      "from": "tests/browser/global-setup.ts",
+      "names": [],
+      "to": [
+        "tests/browser/global-setup.ts"
+      ],
+      "note": "K-Note's fixed formatting toolbar is opt-in, so the demo account keeps it hidden and only the specs that need it switch it on (tests/browser/fixed-toolbar.ts); upstream switches it on for every spec. Its other new line (modulesDefault: []) is in."
+    },
+    {
+      "from": "tests/pointer-drag-frames.test.ts",
+      "names": [],
+      "to": [
+        "tests/pointer-drag-frames.test.ts"
+      ],
+      "note": "Save the named drag globals using literal keys and assign hit testing directly while keeping the window binding. Run delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use the fixture card type for the preview div created in pointer-drag.ts. The existing assertion narrows the nullable happy-dom result. Create and query drag elements through the mounted document and require HTMLElement instances for the handle, card and preview before checking movement and transforms. The drag runs on happy-dom's animation frames, awaited per frame, instead of hand-run stand-in frames (no-test-doubles). Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Sync f8bbb720: all of upstream's new lines are in."
+    },
+    {
+      "from": "tests/american-english.test.ts",
+      "names": [],
+      "to": [
+        "tests/american-english.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/browser/calm-search.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/calm-search.spec.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/browser/calm-start.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/calm-start.spec.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. The introduction names K-Note; the raised timeouts are gone."
+    },
+    {
+      "from": "tests/browser/collect-links.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/collect-links.spec.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/browser/office-editing.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/office-editing.spec.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/browser/webdav.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/webdav.spec.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/browser/writing-first-steps.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/writing-first-steps.spec.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/calm-start.test.ts",
+      "names": [],
+      "to": [
+        "tests/calm-start.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/collect-links.test.ts",
+      "names": [],
+      "to": [
+        "tests/collect-links.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/collect-page.test.ts",
+      "names": [],
+      "to": [
+        "tests/collect-page.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. Happy DOM comes from tests/helpers/dom-window.ts and every test unmounts what it rendered."
+    },
+    {
+      "from": "tests/collect-queue.test.ts",
+      "names": [],
+      "to": [
+        "tests/collect-queue.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/e2ee-folders.test.ts",
+      "names": [],
+      "to": [
+        "tests/e2ee-folders.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. Paths of modules/encrypted-folders."
+    },
+    {
+      "from": "tests/floating-menu.test.ts",
+      "names": [],
+      "to": [
+        "tests/floating-menu.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/formula-notion-1715.test.ts",
+      "names": [],
+      "to": [
+        "tests/formula-notion-1715.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/helpers/office-server.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/office-server.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/helpers/webdav-server.ts",
+      "names": [],
+      "to": [
+        "tests/helpers/webdav-server.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/new-database-block.test.ts",
+      "names": [],
+      "to": [
+        "tests/new-database-block.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/notion-export-folders.test.ts",
+      "names": [],
+      "to": [
+        "tests/notion-export-folders.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/office-editing.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-editing.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/office-server.test.ts",
+      "names": [],
+      "to": [
+        "tests/office-server.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. The address rules are in modules/instance/office-server-address.ts, the proxy is routeHttp."
+    },
+    {
+      "from": "tests/relation-default-filter.test.ts",
+      "names": [],
+      "to": [
+        "tests/relation-default-filter.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/relation-filter-picker.test.ts",
+      "names": [],
+      "to": [
+        "tests/relation-filter-picker.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/relation-filter.test.ts",
+      "names": [],
+      "to": [
+        "tests/relation-filter.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/settings-search.test.ts",
+      "names": [],
+      "to": [
+        "tests/settings-search.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/typed-ahead.test.ts",
+      "names": [],
+      "to": [
+        "tests/typed-ahead.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+    },
+    {
+      "from": "tests/webdav.test.ts",
+      "names": [],
+      "to": [
+        "tests/webdav.test.ts"
+      ],
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. Accounts are German (Japanese is the default); the realm names K-Note."
+    },
+    {
+      "from": "tests/browser/global-setup.ts",
+      "names": [],
+      "to": [
+        "tests/browser/global-setup.ts"
+      ],
+      "note": "Sync f8bbb720: K-Note hid the fixed formatting toolbar by default before the sync, and its specs are written without it: upstream's \"show\" for the test account stays out."
+    },
+    {
+      "from": "modules/collect/ui/collect.css",
+      "names": [
+        "*"
+      ],
+      "prefixes": [
+        "collect-"
+      ],
+      "to": [
+        "modules/collect/ui/styles.ts",
+        "modules/collect/ui/collect-client.tsx",
+        "modules/collect/ui/collect-dialog.tsx",
+        "modules/collect/ui/collect-frame.tsx"
+      ],
+      "note": "Tailwind: the whole sheet is utilities in the components; shared ones in styles.ts."
+    },
+    {
+      "from": "modules/office/ui/office-edit.css",
+      "names": [
+        "*"
+      ],
+      "prefixes": [
+        "office-page-",
+        "office-server-"
+      ],
+      "to": [
+        "modules/office/ui/office-page.tsx",
+        "modules/files/ui/office-edit-link.tsx",
+        "modules/settings/ui/admin/office-server.tsx"
+      ],
+      "note": "Tailwind: the whole sheet is utilities in the components."
+    },
+    {
+      "from": "modules/settings/ui/network-drive.css",
+      "names": [
+        "*"
+      ],
+      "prefixes": [
+        "drive-"
+      ],
+      "to": [
+        "modules/settings/ui/user/drive.tsx"
+      ],
+      "note": "Tailwind: the whole sheet is utilities in the component."
+    },
+    {
+      "from": "app/command-palette.css",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync f8bbb720: K-Note keeps its palette (one row of filters; utilities in modules/app-shell/ui/command-palette.tsx, shared rules in app/globals.css); upstream's new sheet for the phone layout and the search options dialog is not taken over."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".relation-filter",
+        ".relation-filter-chips",
+        ".relation-filter .toolbar-chip",
+        ".relation-filter .toolbar-chip:is(:hover, .open)",
+        ".relation-filter-panel",
+        ".relation-filter-panel .filter-field",
+        ".relation-filter-panel :is(.fp-select, input:not([type=\"checkbox\"]))",
+        ".relation-filter-panel .filter-values",
+        ".relation-filter-panel .relative-filter-options",
+        ".relation-filter-panel .relative-filter-options label, .relation-filter-panel .filter-values label",
+        ".relation-filter-panel > p",
+        "@media (pointer: coarse) › .relation-filter :is(.toolbar-chip, .personal-filter-add)",
+        "@media (pointer: coarse) › .relation-filter .personal-filter-remove"
+      ],
+      "to": [
+        "modules/databases/ui/relation-filter-bar.tsx"
+      ],
+      "note": "Tailwind: the rules are utilities in the component."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".relation-default-filter",
+        ".relation-default-filter-title",
+        ".relation-default-filter > small"
+      ],
+      "to": [
+        "modules/databases/ui/relation-default-filter.tsx"
+      ],
+      "note": "Tailwind: the rules are utilities in the component."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".linked-database-title"
+      ],
+      "to": [
+        "modules/databases/ui/new-database-block.tsx"
+      ],
+      "note": "Tailwind: the rule is utilities in the component."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".modal-heading h2:has(> .modal-subtitle)"
+      ],
+      "to": [
+        "modules/ui/ui/facade.css"
+      ],
+      "note": "Tailwind: the dialog heading's rules are in the fork-owned sheet."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".text-menu-reactions :is(button, [role=\"menuitemcheckbox\"])",
+        ".text-menu-reactions :is(button, [role=\"menuitemcheckbox\"]):is(:hover, :focus-visible, [data-highlighted])",
+        "@media (hover: hover) and (pointer: fine) › .text-menu-reactions :is(button, [role=\"menuitemcheckbox\"]):hover",
+        ".text-menu-reactions .active",
+        ".text-menu-format .text-menu-react-button",
+        ".text-menu-sub .text-menu-reactions"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync f8bbb720: K-Note's text menu keeps its rows (reactions above, marks, turn into); upstream's one-row layout with the reactions behind an icon is not taken over."
+    },
+    {
+      "from": "app/globals.css",
+      "selectors": [
+        ".text-menu.selection",
+        ".text-menu.selection.rich-text-bar",
+        ".text-menu-format .text-menu-turn-button",
+        ".text-menu-sub"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync f8bbb720: K-Note's text menu keeps its rows (reactions above, marks, turn into); upstream's one-row layout with the reactions behind an icon is not taken over."
+    },
+    {
+      "from": "app/globals.css",
+      "selectors": [
+        ".relation-picker:focus"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync f8bbb720: the same declaration, without upstream's section comment."
+    },
+    {
+      "from": "app/desktop-chrome.css",
+      "names": [
+        "html[data-desktop-titlebar=\"overlay\"]:not([data-desktop-fullscreen]) .meeting-block.meeting-expanded",
+        "html[data-desktop-titlebar=\"inset\"]:not([data-desktop-fullscreen]) .meeting-block.meeting-expanded"
+      ],
+      "to": [
+        "app/desktop-chrome.css"
+      ],
+      "note": "Sync f8bbb720: full-window views are found by [data-window-view] and their bars by [data-window-bar], not by class lists."
+    },
+    {
+      "from": "app/desktop-chrome.css",
+      "selectors": [
+        "html[data-desktop-titlebar=\"overlay\"]:not([data-desktop-fullscreen]) .modal-full > .modal-heading",
+        "html[data-desktop-titlebar=\"inset\"]:not([data-desktop-fullscreen]) .modal-full > .modal-heading"
+      ],
+      "to": [
+        "app/desktop-chrome.css"
+      ],
+      "note": "Sync f8bbb720: full-window views are found by [data-window-view] and their bars by [data-window-bar], not by class lists."
+    },
+    {
+      "from": "app/onboarding-migrate.css",
+      "names": [
+        ".onboarding-purpose",
+        ".onboarding-purpose label",
+        ".onboarding-purpose input",
+        ".onboarding-purpose label:has(input:focus-visible)",
+        ".onboarding-purpose svg",
+        ".onboarding-purpose label[data-active]",
+        ".onboarding-purpose label[data-active] svg",
+        ".onboarding-purpose small"
+      ],
+      "to": [
+        "modules/onboarding/ui/onboarding-purpose.tsx"
+      ],
+      "note": "Tailwind: the choice of a goal is utilities in the component."
+    },
+    {
+      "from": "app/ui-theme.css",
+      "names": [
+        "[data-ui-tree=\"quiet\"] .sidebar .nav-section-title > .space-toggle",
+        "[data-ui-tree=\"quiet\"] .sidebar .space-toggle .space-name",
+        "[data-ui-tree=\"quiet\"] .sidebar .space-toggle .space-caret",
+        "@media (hover: hover) and (not (any-pointer: coarse)) › [data-ui-tree=\"quiet\"] .sidebar .page-nav:not(:has(> .page-select)) > button.tree-toggle",
+        "@media (hover: hover) and (not (any-pointer: coarse)) › [data-ui-tree=\"quiet\"] .sidebar .page-nav:not(:has(> .page-select)):is(:hover, :focus-visible) > button.tree-toggle",
+        "@media (hover: hover) and (not (any-pointer: coarse)) › [data-ui-tree=\"quiet\"] .sidebar .page-nav:not(:has(> .page-select)):is(:hover, :focus-visible) > button.tree-toggle ~ .page-nav-title > :first-child",
+        ".document-header.no-icon:not(.icon-inline) .page-header-actions",
+        "[data-ui-default-icon=\"hidden\"] .sk-head .sk-icon-box",
+        "[data-ui-starters=\"bottom\"] article:has(> .page-starters):has(.document-editor .is-editor-empty)",
+        "[data-ui-starters=\"bottom\"] article:has(> .page-starters) .editor-wrapper:not(.embedded) :is(.document-writing-surface, .editor-content-holder, .block-editor-surface, :has(> .document-editor)):has(.document-editor .is-editor-empty), [data-ui-starters=\"bottom\"] article:has(> .page-starters) .editor-wrapper:not(.embedded):has(.document-editor .is-editor-empty)",
+        "[data-ui-starters=\"bottom\"] article:has(> .page-starters) .document-editor:has(.is-editor-empty)",
+        "@media (max-width: 767.98px) › [data-ui-starters=\"bottom\"] .page-layout.with-comments:has(> article > .page-starters):has(.document-editor .is-editor-empty)",
+        "@media (max-width: 767.98px) › [data-ui-starters=\"bottom\"] .page-layout.with-comments > article:has(> .page-starters):has(.document-editor .is-editor-empty)",
+        "@media (max-width: 767.98px) › [data-ui-starters=\"bottom\"] .page-layout > article.page-content:has(> .page-starters):has(.document-editor .is-editor-empty)"
+      ],
+      "to": [
+        "app/ui-theme.css"
+      ],
+      "note": "Sync f8bbb720: upstream's theme switches quietTree, defaultPageIcon and pageStartersPlace are not taken over: K-Note's tree, icons and starters are fixed (the owner's decision)."
+    },
+    {
+      "from": "app/mobile-ux.css",
+      "selectors": [
+        ".sidebar :is(.main-nav > button, .page-nav-title, .favorite-nav, .add-space, .sidebar-more), .sidebar .nav-section-title > .space-toggle"
+      ],
+      "to": [
+        "app/mobile-ux.css"
+      ],
+      "note": "Sync f8bbb720: upstream's change is in; the rest of the rule is K-Note's spacing and tokens."
+    },
+    {
+      "from": "app/notebook-panels.css",
+      "selectors": [
+        ".paper-dialog-templates label"
+      ],
+      "to": [
+        "app/notebook-panels.css"
+      ],
+      "note": "Sync f8bbb720: upstream's change is in; the rest of the rule is K-Note's spacing and tokens."
+    },
+    {
+      "from": "app/page-properties.css",
+      "selectors": [
+        ".property-form label:where(:not(.checkbox-label))"
+      ],
+      "to": [
+        "app/page-properties.css"
+      ],
+      "note": "Sync f8bbb720: upstream's change is in; the rest of the rule is K-Note's spacing and tokens."
+    },
+    {
+      "from": "app/database-phone.css",
+      "selectors": [
+        ".record-dialog-phone .related-pages-toggle"
+      ],
+      "to": [
+        "app/database-phone.css"
+      ],
+      "note": "Sync f8bbb720: upstream's change is in; the rest of the rule is K-Note's spacing and tokens."
     }
   ]
 }
