@@ -644,7 +644,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
                 }}
               >
                 {t("Neue Office-Datei", "New office file")}
-                <CaretDown size={12} aria-hidden="true" />
+                <CaretDown size={12} className="ms-1" aria-hidden="true" />
               </Button>
             )}
             {canEdit && onAddFolder && (

@@ -673,14 +673,15 @@ export function TextMenu({
     if (tr) applyBlockChange(editor, tr);
     editor.commands.focus();
   };
-  // Underline, strikethrough and highlight only where the toolbar is not
-  // shown (#210): it has them, and they keep their shortcuts. Without the
-  // toolbar (focus mode, or hidden in the settings, #235) the menu is the
-  // full set: "Umwandeln in", every mark, colour, formula, clearing, and
-  // the toolbar's rarer actions in "…".
+  // Over a selection made with a mouse or keys: every mark, "Umwandeln in"
+  // and colour. A right click and a touch selection next to the toolbar have
+  // the quick formats only (#210): the toolbar has the others, and they keep
+  // their shortcuts. Without the toolbar (hidden, or focus mode, #235)
+  // formula, clearing and its rarer actions in "…" join them.
   const full = !toolbarOf(editor);
   const compact = editable && full && !!tools && place.mode === "selection" && !place.touch;
-  const marks = new Set(textMenuMarks(!full, toolbarLayout().hidden));
+  const rich = full || (place.mode === "selection" && !place.touch);
+  const marks = new Set(textMenuMarks(!rich, toolbarLayout().hidden));
   const run = (fn: () => void) => () => {
     fn();
     close();
@@ -935,7 +936,7 @@ export function TextMenu({
     />
   );
   const colorButton =
-    full &&
+    rich &&
     subMenu({
       label: t("Text- und Hintergrundfarbe", "Text and background colour"),
       title: t("Farbe", "Colour"),
@@ -975,7 +976,7 @@ export function TextMenu({
       ),
     });
   const turnButton =
-    full &&
+    rich &&
     current &&
     subMenu({
       label: t(`Umwandeln in: ${currentLabel}`, `Turn into: ${currentLabel}`),
