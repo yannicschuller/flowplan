@@ -18,7 +18,7 @@
 // leave (Android). The page tells the app whether there is a step back
 // (`FlowplanApp.backState`), so the iOS gesture is only there when it does
 // something – and, with the person's "Wischen vom linken Rand" on "Seitenleiste
-// öffnen" (the default, #285), not at all: the edge opens the sidebar then
+// öffnen" (#285), not at all: the edge opens the sidebar then
 // (`FlowplanApp.edgeSwipe`, lib/edge-swipe.ts). backProgress() previews the step while Android's predictive
 // back gesture is under way (lib/back-preview.ts). Sheets dragged down to
 // close (components/sheet-drag.ts) close through the dialog's own close, as
@@ -99,41 +99,83 @@ export function parentLocation(fragment: string, stack: readonly string[], befor
 // Open layers that close with Escape: Radix dialogs and menus (components/
 // ui.tsx Modal, dropdown menus) and other modal dialogs. The topmost one is
 // the last in the document (portals go to the end of <body>).
-const LAYERS = '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"]';
-function topLayer(): HTMLElement | null {
-  const all = document.querySelectorAll<HTMLElement>(LAYERS);
-  for (let i = all.length - 1; i >= 0; i--) {
-    const el = all[i];
-    if (el.isConnected && !el.closest("[hidden], [inert]")) return el;
-  }
-  return null;
-}
+const LAYERS =
+  '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"]';
+const openLayerElements = () => [...document.querySelectorAll<HTMLElement>(LAYERS)].filter((el) => el.isConnected && !el.closest("[hidden], [inert]"));
+const topLayer = (): HTMLElement | null => openLayerElements().at(-1) ?? null;
 const isOpen = (el: HTMLElement) => el.isConnected && el.getAttribute("data-state") !== "closed";
 
 // Parts of the interface that close on back but are no dialog (the
 // navigation drawer on phones): registered while open, the last one first.
-const closers: (() => void)[] = [];
-let changed: () => void = () => {};
+// `under`: the layers open at that moment – one opened later (a menu in the
+// drawer) lies above it and closes first.
+const closers: { close: () => void; under: WeakSet<Element> }[] = [];
+const listeners = new Set<() => void>();
+const changed = () => listeners.forEach((listener) => listener());
 
 export function addBackCloser(close: () => void) {
-  closers.push(close);
+  const closer = { close, under: new WeakSet<Element>(typeof document === "undefined" ? [] : openLayerElements()) };
+  closers.push(closer);
   changed();
   return () => {
-    const i = closers.lastIndexOf(close);
+    const i = closers.lastIndexOf(closer);
     if (i >= 0) closers.splice(i, 1);
     changed();
+  };
+}
+// What lies on top: a layer, or a part that registered itself.
+function topmost(): { layer: HTMLElement } | { close: () => void } | null {
+  const closer = closers.at(-1);
+  const layer = topLayer();
+  if (closer && (!layer || closer.under.has(layer))) return { close: closer.close };
+  return layer ? { layer } : null;
+}
+export const openLayerCount = () => closers.length + openLayerElements().length;
+
+// Closes what lies on top; `stubborn` is called when it is a dialog that
+// Escape does not close. False: nothing is open.
+export function closeTopmost(stubborn?: () => void): boolean {
+  const top = topmost();
+  if (!top) return false;
+  if ("close" in top) {
+    top.close();
+    return true;
+  }
+  const { layer } = top;
+  layer.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
+  setTimeout(() => {
+    if (isOpen(layer) && topLayer() === layer) stubborn?.();
+  }, 150);
+  return true;
+}
+
+// Tells when something opened or closed: the parts above, and dialogs and
+// menus, which come and go as children of <body> (portals) and change their
+// data-state. (Two observers: the whole tree only for those attributes, not
+// for every change of the editor.)
+export function watchLayers(listener: () => void): () => void {
+  listeners.add(listener);
+  const portals = new MutationObserver(listener),
+    states = new MutationObserver(listener);
+  portals.observe(document.body, { childList: true });
+  states.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-state", "aria-modal"] });
+  return () => {
+    listeners.delete(listener);
+    portals.disconnect();
+    states.disconnect();
   };
 }
 
 // What back would close, for the preview of Android's predictive back
 // (lib/back-preview.ts): the drawer, the top sheet or dialog, else the page.
 function backTarget(stack: readonly string[]): BackTarget {
-  if (closers.length) {
+  const top = topmost();
+  if (top && "close" in top) {
     const drawer = document.querySelector<HTMLElement>(".nav-open .sidebar");
     return drawer ? { kind: "drawer", el: drawer } : null;
   }
-  const layer = topLayer();
-  if (layer) {
+  if (top) {
+    const { layer } = top;
     // A sheet (components/sheet-drag.ts) while it stands on the bottom edge.
     const sheet = layer.hasAttribute("data-sheet-drag") && Math.abs(layer.getBoundingClientRect().bottom - innerHeight) < 2;
     return { kind: sheet ? "sheet" : "dialog", el: layer };
@@ -182,24 +224,9 @@ export function installAppBack(): () => void {
     location.replace(`#${step.hash}`);
     return true;
   };
-  const back = () => {
-    const close = closers[closers.length - 1];
-    if (close) {
-      close();
-      return true;
-    }
-    const layer = topLayer();
-    if (layer) {
-      layer.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true }));
-      // A layer that does not close on Escape is left by its route instead.
-      setTimeout(() => {
-        if (isOpen(layer) && topLayer() === layer) routeBack();
-      }, 150);
-      return true;
-    }
-    return routeBack();
-  };
-  const canGoBack = () => closers.length > 0 || !!topLayer() || parentLocation(location.hash, stack, placeBefore()) !== null;
+  // A layer that does not close on Escape is left by its route instead.
+  const back = () => closeTopmost(routeBack) || routeBack();
+  const canGoBack = () => topmost() !== null || parentLocation(location.hash, stack, placeBefore()) !== null;
   // Tells the app (once per change) whether back would do something.
   let last: boolean | null = null,
     frame = 0;
@@ -214,22 +241,15 @@ export function installAppBack(): () => void {
       app.backState(value);
     } catch {}
   };
-  changed = () => {
+  const soon = () => {
     if (!frame) frame = requestAnimationFrame(report);
   };
   const onHash = () => {
     remember(stack, location.hash);
-    changed();
+    soon();
   };
   window.addEventListener("hashchange", onHash);
-  // Dialogs and menus come and go as children of <body> (portals) and
-  // change their data-state.
-  // (Two observers: the whole tree only for those attributes, not for every
-  // change of the editor.)
-  const portals = new MutationObserver(changed),
-    states = new MutationObserver(changed);
-  portals.observe(document.body, { childList: true });
-  states.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-state", "aria-modal"] });
+  const unwatch = watchLayers(soon);
   const preview = createBackPreview(() => backTarget(stack));
   const backProgress = (phase: BackPhase, progress?: number, edge?: BackEdge) => {
     try {
@@ -242,13 +262,11 @@ export function installAppBack(): () => void {
   const canGoForward = () => historySteps().forward.length > 0;
   const navigation: Navigation = { back, canGoBack, forward, canGoForward, backProgress };
   (window as unknown as { FlowplanNavigation?: Navigation }).FlowplanNavigation = navigation;
-  changed();
+  soon();
   return () => {
     window.removeEventListener("hashchange", onHash);
-    portals.disconnect();
-    states.disconnect();
+    unwatch();
     if (frame) cancelAnimationFrame(frame);
-    changed = () => {};
     const w = window as unknown as { FlowplanNavigation?: Navigation };
     if (w.FlowplanNavigation === navigation) delete w.FlowplanNavigation;
   };

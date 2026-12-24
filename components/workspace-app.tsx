@@ -13,6 +13,7 @@ import { connectDesktop, goBack, goForward, installHistory, installMouseButtons,
 import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-buttons";
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
+import { installPhoneBack } from "@/lib/phone-back";
 import { firstRun, installAppShortcuts } from "@/lib/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, nativeSignedIn, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
 import { ownDragImage } from "@/lib/drag-image";
@@ -2021,8 +2022,9 @@ export default function WorkspaceApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // "Back" in the apps (swipe from the edge, Android's back): closes what is
-  // open, then goes up and to the place before (lib/app-back.ts).
-  useEffect(() => (nativeApp() ? installAppBack() : undefined), []);
+  // open, then goes up and to the place before (lib/app-back.ts). In a
+  // browser on phones the same for what is open (lib/phone-back.ts).
+  useEffect(() => (nativeApp() ? installAppBack() : installPhoneBack()), []);
   useEffect(() => nativeSignedIn(), []);
   // Back and forward (#125, lib/history-nav.ts): the arrows in the top bar
   // follow the tab's history; the desktop app's menu, swipe and mouse
@@ -2963,8 +2965,11 @@ export default function WorkspaceApp({
       setDark(isDark);
       setTheme(choice);
     });
+    let opening = true;
     const navigate = () => {
-      const fragment = location.hash.slice(1);
+      // The plain address is the start page's too: back to it from a page
+      // shows it (as the app opens, it is on the screen already).
+      const fragment = location.hash.slice(1) || (opening ? "" : "home");
       // The address changed by a workspace switch in the sidebar: the
       // drawer on phones stays open (go, goStart).
       const keepNav = keepNavOnce.current;
@@ -3142,6 +3147,7 @@ export default function WorkspaceApp({
     };
     // What the app opens with comes without a transition.
     withoutViewTransition(navigate);
+    opening = false;
     // The address names no other place (or one that does not open): the
     // start page is the right one. Otherwise the layout effect below ends
     // the wait with the commit that draws the place.
