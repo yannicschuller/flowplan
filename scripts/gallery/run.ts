@@ -236,7 +236,7 @@ async function main() {
     // The e2e build: a fake mail server for the mail scenes, which the
     // relay of that build reaches (scripts/gallery/mail-seed.ts).
     const mail = e2e && scenes.some((s) => s.e2eBuild) ? await startGalleryMail() : null;
-    server = await startProductionServer({ distDir: options.dist, env: mail ? galleryMailEnv() : {} });
+    server = await startProductionServer({ distDir: options.dist, env: { SPACE_GIT_EXPORT: "true", ...(mail ? galleryMailEnv() : {}) } });
     if (mail) {
       const stop = server!.stop;
       server!.stop = async () => {

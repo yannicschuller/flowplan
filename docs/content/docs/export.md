@@ -98,7 +98,9 @@ Als Datei heißen die Exporte `<Titel>.jira.txt` und `<Titel>.confluence.xhtml`.
 
 - Jede Seite der obersten Ebene liegt mit allem, was darunter hängt, in einem eigenen Ordner `<Titel>-<Kennung>/` – derselbe Aufbau wie beim [geplanten Markdown-Export](/markdown-git-export). Darin gilt das Format von **Markdown mit Dateien (.zip)**.
 - `index.md` oben listet die Seiten des Bereichs; Links zwischen Seiten des Bereichs sind relativ, Links in andere Bereiche zeigen weiter auf Flowplan.
+- {since=0.17.0} **[Unterbereiche](/subspaces)** sind immer dabei, soweit du sie lesen darfst, in jeder Tiefe: Im ZIP hat jeder einen Ordner `<Name>-<Kennung>/` im Ordner seines übergeordneten Bereichs, mit eigener `index.md`, die der übergeordnete Bereich unter „Unterbereiche“ verlinkt. In PDF und E-Book werden sie eigene Teile hinter den Seiten des Bereichs, in der Reihenfolge der Seitenleiste. Unterbereiche, die du nicht sehen darfst, fehlen ohne Erwähnung.
 - Exportieren darf jede Person, die den Bereich lesen kann, ohne Administrator. Enthalten ist nur, was sie lesen darf: private Einträge und Journale mit PIN anderer bleiben draußen, private Bereiche anderer lassen sich nicht exportieren.
 - **Kommentare und frühere Versionen einschließen** wie beim Seitenexport; es gelten dieselben Grenzen, für den ganzen Bereich.
+- {since=0.17.0} Das ZIP fasst höchstens 500 Seiten je Bereich und 2.000 mit allen Unterbereichen, PDF und E-Book 200 Seiten insgesamt. Ist es mehr, exportierst du die Unterbereiche einzeln.
 - Für Skripte mit einem Lese-Token: `{"spaceId":"…","format":"zip","history":true}` an `/api/markdown-export` (siehe [API-Tokens](/api-and-webhooks)). Die Kennung des Bereichs steht im Export-Dialog.
 - Regelmäßig in ein Git-Repository, ohne eigenes Skript: der [Git-Export eines Bereichs](/markdown-git-export#git-export-eines-bereichs), den die Eigentümerin oder der Eigentümer des Bereichs einrichtet.

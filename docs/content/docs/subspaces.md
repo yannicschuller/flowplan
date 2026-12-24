@@ -51,6 +51,10 @@ Die Rechte ändert, wer den Unterbereich verwaltet: Eigentümer des Arbeitsberei
 > [!NOTE]
 > Verschiebst du eine Seite in einen Unterbereich mit eigenen Rechten, sehen sie danach nur noch die Berechtigten; verschiebst du sie hinaus, sehen sie alle, die das Ziel sehen. Verschieben darf, wer in beiden Bereichen bearbeiten darf – wie zwischen Bereichen.
 
+## Unterbereiche exportieren {since=0.17.0}
+
+Exportierst du einen [ganzen Bereich](/export#einen-ganzen-bereich-exportieren) als Markdown-ZIP, PDF oder E-Book, sind alle Unterbereiche dabei, die du lesen darfst – im ZIP als verschachtelte Ordner, sonst als eigene Teile. Beim [Git-Export](/markdown-git-export#git-export-eines-bereichs) entscheidet der Schalter **Unterbereiche einschließen**. Nur einen Unterbereich exportierst du über **⋯ → Als Markdown exportieren …** an ihm.
+
 ## Die Übersichtsseite {since=0.13.0}
 
 Ein Klick auf einen Unterbereich öffnet seine Übersicht. Wie sie aussieht, wählst du in den Einstellungen unter **Übersichtsseite**:

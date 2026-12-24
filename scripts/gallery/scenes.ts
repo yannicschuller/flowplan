@@ -7390,6 +7390,24 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Manage space");
     },
   },
+  // Git export of a space (#35) with its switch for sub-spaces (#1708).
+  {
+    id: "space-git-export",
+    group: "Dialogs",
+    title: "Space settings: Git export",
+    covers: ["components/space-git-export.tsx"],
+    steps: async (page, ctx) => {
+      const name = `Runbooks ${ctx.variant.id}`;
+      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await button(page, `Manage space ${name}`).click();
+      await page.getByRole("menuitem", { name: "Edit space …" }).click();
+      await waitDialog(page, "Manage space");
+      await page.getByText("Git export", { exact: true }).click();
+      await page.getByRole("checkbox", { name: /Include sub-spaces/ }).scrollIntoViewIfNeeded();
+    },
+  },
   {
     // The content manager of a space (#806): pages that need upkeep.
     id: "content-manager",
@@ -7454,8 +7472,14 @@ const dialogScenes: Scene[] = [
     path: "#home",
     covers: ["components/space-export.tsx"],
     steps: async (page, ctx) => {
+      // With a sub-space: the dialog says that it comes along (#1708).
+      const name = `Handbook export ${ctx.variant.id}`;
+      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name })).id as string;
+      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name: "Safety", parentId: spaceId });
+      await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await button(page, "Export Teamspace as Markdown").click();
+      await button(page, `Manage space ${name}`).click();
+      await page.getByRole("menuitem", { name: "Export as Markdown …" }).click();
       await page.getByRole("dialog").last().waitFor();
     },
   },

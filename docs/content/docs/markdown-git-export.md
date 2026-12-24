@@ -52,6 +52,7 @@ Im Bereich trägt die Eigentümerin oder der Eigentümer ein:
 - **Repository-Adresse** (`https://`, ohne Zugangsdaten), **Branch** (Standard `main`), **Benutzername** und ein **Zugangstoken mit Schreibrechten** (GitLab: Benutzername `oauth2`);
 - **Häufigkeit**: täglich oder wöchentlich, dazu **Jetzt ausführen**;
 - auf Wunsch **Kommentare und frühere Versionen** (`<Datei>.comments.md`, `<Datei>.versions/`).
+- **Unterbereiche einschließen** {since=0.17.0}: überträgt auch alle [Unterbereiche](/subspaces), die du lesen darfst, als Ordner im Ordner ihres übergeordneten Bereichs – auch solche mit eigenen Rechten und später angelegte. Bei neuen Git-Exporten ist es an. Ein Export, der schon vor 0.17.0 eingerichtet war, überträgt weiter nur die eigenen Seiten des Bereichs, bis du es einschaltest.
 
 Was dabei passiert:
 

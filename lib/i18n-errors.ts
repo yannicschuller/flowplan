@@ -2854,6 +2854,11 @@ const patterns: [RegExp, string][] = [
   [/^Ein Notizbuch hat höchstens (\d+) Anhänge\.$/, "A notebook has at most $1 attachments."],
   [/^Unbekannte Eigenschaft: (.+)$/s, "Unknown property: $1"],
   [/^Unbekannte Eigenschaft im KI-Prompt: (.+)$/, "Unknown property in the AI prompt: $1"],
+  [/^Der Bereich hat mit seinen Unterbereichen mehr als (\d+) Seiten\. Bitte exportiere die Unterbereiche einzeln\.$/, "The space has more than $1 pages with its sub-spaces. Please export the sub-spaces one by one."],
+  [
+    /^Der Bereich hat mit seinen Unterbereichen mehr als (\d+) Seiten, zu viele für einen (.+)-Export\. Bitte exportiere die Unterbereiche einzeln oder den Bereich als Markdown\.$/,
+    "The space has more than $1 pages with its sub-spaces, too many for one $2 export. Please export the sub-spaces one by one, or the space as Markdown.",
+  ],
   [/^Bitte höchstens (\d+) Seiten je (.+)-Export auswählen\.$/, "Please select at most $1 pages per $2 export."],
   [/^Bitte höchstens (.+) Datensätze je (.+)-Export auswählen\.$/, "Please select at most $1 records per $2 export."],
   [/^Bitte höchstens (.+) Einträge je (.+)-Export auswählen\.$/, "Please select at most $1 records per $2 export."],
