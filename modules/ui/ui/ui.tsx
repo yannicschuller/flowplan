@@ -292,8 +292,10 @@ export function Modal({
     if (content.current?.contains(document.activeElement)) return false;
     const event = new CustomEvent("focusScope.autoFocusOnMount", { cancelable: true });
     // Dispatched on the dialog, as Radix does: a caller finds it in currentTarget.
-    if (onOpenAutoFocus) content.current?.addEventListener(event.type, onOpenAutoFocus, { once: true });
-    content.current?.dispatchEvent(event);
+    if (onOpenAutoFocus) {
+      content.current?.addEventListener(event.type, onOpenAutoFocus, { once: true });
+      content.current?.dispatchEvent(event);
+    }
     if (event.defaultPrevented) return false;
     if (!usingKeyboard()) {
       // Opened by a tap or click: the dialog itself takes the focus (its

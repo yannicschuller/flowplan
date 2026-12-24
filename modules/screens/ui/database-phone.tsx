@@ -931,13 +931,18 @@ export function PhoneQuickAdd<SaveResult>({
     setTitle("");
     setValues({});
   };
+  // Each opening is a draft of its own: a slow save of an earlier one must
+  // not empty or close the one being typed.
+  const opening = useRef(0);
   const save = async (next: boolean) => {
     if (!title.trim() || busy) return;
+    const mine = opening.current;
     setBusy(true);
     const result = await onSave(title, values).catch((error) => {
       reportDatabaseError(error);
       return null;
     });
+    if (mine !== opening.current) return;
     setBusy(false);
     if (!result) return;
     // A record made: the tick a completed one gets.
@@ -949,6 +954,8 @@ export function PhoneQuickAdd<SaveResult>({
   };
   const field = fields.find((f) => f.id === editing);
   useRegisterPhoneNew(() => {
+    opening.current++;
+    setBusy(false);
     reset();
     setSaved(0);
     setOpen(true);

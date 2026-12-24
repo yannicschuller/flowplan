@@ -1,7 +1,7 @@
 // Found in the review of the sync with upstream 59fc4c9c: the booking
 // calendar loads the month it shows, a failed read of kept changes is not
 // "nothing kept", and a new file version cancelled while it is checked is
-// not sent.
+// not sent. A slow save of one new record leaves the next draft alone.
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { after, test, type TestContext } from "node:test";
@@ -38,6 +38,8 @@ const { act, createElement: h } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { SlotPicker } = await import("../modules/appointments/ui/slot-picker");
 const { NewVersionDialog } = await import("../modules/file-versions/ui/file-versions-dialog");
+const { PhoneQuickAdd } = await import("../modules/screens/ui/database-phone");
+const { phoneNewAction } = await import("../modules/ui/ui/phone-new-action");
 const { readPart } = await import("../modules/unsent/ui/unsent-store");
 hooks.deregister();
 
@@ -117,4 +119,34 @@ test("a new file version cancelled while it is checked is not sent", async (t) =
   checked.resolve(Response.json({ id: "f1", name: "a.txt", mime: "text/plain", canChange: true, linkedPages: 0, limits: { max: 10, days: 0 }, versions: [{ id: null, annotated: false, mime: "text/plain", name: "a.txt" }] }));
   await settle();
   assert.equal(sent, 0);
+});
+
+test("a slow save of a closed phone sheet leaves the next draft alone", async (t) => {
+  const first = Promise.withResolvers<boolean>();
+  const titles: string[] = [];
+  const onSave = (title: string) => {
+    titles.push(title);
+    return first.promise;
+  };
+  await mount(t, h(PhoneQuickAdd<boolean>, { fields: [], titleName: "Name", editor: () => null, preview: () => null, onSave }));
+  const open = () => act(async () => phoneNewAction()?.run());
+  const input = () => document.querySelector<HTMLInputElement>(".phone-quick-title");
+  const type = (text: string) =>
+    act(async () => {
+      const field = input();
+      assert.ok(field);
+      Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype, "value")?.set?.call(field, text);
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  await open();
+  await type("A");
+  const save = Array.from(document.querySelectorAll("button")).find((b) => b.textContent.trim() === "Save");
+  assert.ok(save);
+  await act(async () => save.click());
+  assert.deepEqual(titles, ["A"]);
+  await open();
+  await type("B");
+  first.resolve(true);
+  await settle();
+  assert.equal(input()?.value, "B");
 });
