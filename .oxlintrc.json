@@ -470,7 +470,7 @@
     "node_modules/**", ".next/**", "dist/**", "dist-e2e/**", "src/routeTree.gen.ts", "build/**",
     "integrations/n8n/dist/**", ".claude/**", ".agents/**",
     "modules/*/db-schema/**", "modules/ui/cn-tables.ts", "modules/workflows/node-icon-paths.ts", "sdk/typescript/flowplan.ts",
-    "public/display/**", "sdk/flowlet-cli/dist/**"
+    "public/display/**", "sdk/flowlet-cli/dist/**", "official-flowlets/**"
   ],
   "settings": {
     "tailwindcss": { "entryPoint": "modules/ui/ui/tailwind.css", "exclude": { "variablePatterns": ["^styles?$"] } },
@@ -2838,18 +2838,6 @@
       ],
       "rules": {
         "anti-slop/no-shape-in-symbol-names": "off"
-      }
-    },
-    // Upstream's Flowlets: plain scripts of the sandboxed frame, without a build, types or a schema library.
-    {
-      "files": ["official-flowlets/**/*.js"],
-      "rules": {
-        "anti-slop/no-conditional-empty-object-spread": "off",
-        "anti-slop/no-empty-catch-handler": "off",
-        "anti-slop/no-runtime-typeof": "off",
-        "anti-slop/no-void": "off",
-        "typescript/no-floating-promises": "off",
-        "unicorn/no-useless-spread": "off"
       }
     },
     {

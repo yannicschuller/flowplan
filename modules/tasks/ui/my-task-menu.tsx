@@ -37,6 +37,8 @@ import { isMenuKey, type StatusOption } from "@/modules/tasks/my-task-menu";
 import { nextStatus, type TaskStatus } from "@/modules/document-model/task-status";
 import { eventMatches, isMacPlatform } from "@/modules/ui/keymap";
 import { scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
+import { useMedia } from "@/modules/ui/ui/use-media";
+import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
 
 export type TaskMenuStatus =
   | { kind: "task"; current: TaskStatus; onChoose: (status: TaskStatus) => void }
@@ -91,7 +93,9 @@ export function useTaskMenu() {
   // (#1189).
   const [state, setState] = useState<{ id: number; target: TaskMenuTarget; anchor: Anchor; scroll: ScrollSnapshot; focus: HTMLElement | null; keyboard?: boolean; touch?: number } | null>(null);
   const [content, setContent] = useState<HTMLDivElement | null>(null);
-  useFollowScroll(content, state?.scroll);
+  // On phones the menu is a sheet at the bottom edge: nothing to follow.
+  const phone = useMedia(SHEET_MEDIA);
+  useFollowScroll(content, phone ? null : state?.scroll);
   const opened = useRef(0);
   // A finger is down (a long press opens the menu, not the browser's
   // "contextmenu" that Android sends as well), the press that opened it

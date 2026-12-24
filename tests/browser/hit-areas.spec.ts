@@ -417,7 +417,7 @@ test("switches, arrows and info buttons reach 44 × 44 px on a phone", async ({ 
   await expect(page.locator(".ProseMirror").first()).toBeVisible({ timeout: 30_000 });
   await openShare(page);
   const dialog = page.getByRole("dialog", { name: "Seite teilen" });
-  await dialog.getByRole("tab", { name: "Web" }).click();
+  await dialog.getByRole("tab", { name: "Veröffentlichen" }).click();
   await dialog.getByRole("switch", { name: "Im Web veröffentlichen" }).click();
   const hints = dialog.locator(".sh-hint").filter({ visible: true });
   await expect(hints.first()).toBeVisible();

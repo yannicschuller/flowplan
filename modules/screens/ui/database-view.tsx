@@ -7981,6 +7981,9 @@ function DatabaseViewBody({
           </button>
         </div>
       )}
+      {/* Outside the cross-fade below: the "+" tapped while it runs opens a
+          sheet that stays when the new view takes over. */}
+      {phoneBar && phoneQuickAdd()}
       {/* Switching views cross-fades (React view transitions, started by the
           tabs; browsers without the API switch instantly): only the old
           view takes part and fades out over the new one. While a
@@ -7990,7 +7993,6 @@ function DatabaseViewBody({
       <ViewTransition key={view.id} enter="none" exit="db-view-out" default="none">
       <>
       {phoneCards && phoneList()}
-      {phoneBar && phoneQuickAdd()}
       {view.type === "table" && !phoneCards && (
         <ScrollFade
           className="data-table-scroll pinned-table-scroll"

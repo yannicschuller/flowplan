@@ -108,8 +108,10 @@ async function sendDocument(userId: string, entry: UnsentEntry): Promise<SendRes
 async function sendPart(userId: string, entry: UnsentEntry): Promise<SendResult> {
   const { pageId, rowId, generation, surface, spaceId } = entry;
   if (entry.kind === "board" || entry.kind === "workflow") {
-    const part = await readPart<BoardPart>(entry.key);
-    if (!part) return { empty: true };
+    const read = await readPart<BoardPart>(entry.key);
+    if (!read) return { wait: true };
+    if (!read.part) return { empty: true };
+    const part = read.part;
     const { update } = part.content;
     const answer = await request(userId, "/api/command", { action: entry.kind === "board" ? "whiteboard.sync" : "workflow.sync", pageId, generation, update: base64(update) });
     if (answer.ok) return { done: true };
@@ -121,8 +123,10 @@ async function sendPart(userId: string, entry: UnsentEntry): Promise<SendResult>
     return { refused: now && now !== generation ? "replaced" : "readonly" };
   }
   if (entry.kind === "ink") {
-    const part = await readPart<InkPart & { items: InkItem[] }>(entry.key);
-    if (!part) return { empty: true };
+    const read = await readPart<InkPart & { items: InkItem[] }>(entry.key);
+    if (!read) return { wait: true };
+    if (!read.part) return { empty: true };
+    const part = read.part;
     const { base, items } = part.content;
     const doc = emptyInk();
     if (items.length) doc.pages[surface!] = items;
@@ -132,8 +136,10 @@ async function sendPart(userId: string, entry: UnsentEntry): Promise<SendResult>
   }
   // An encrypted page: the ciphertext as it is; only a renewed space key
   // needs this device unlocked, to encrypt it anew.
-  const part = await readPart<SealedPart>(entry.key);
-  if (!part) return { empty: true };
+  const read = await readPart<SealedPart>(entry.key);
+  if (!read) return { wait: true };
+  if (!read.part) return { empty: true };
+  const part = read.part;
   const sealed = part.content;
   const append = (version: number, data: string, key: string) => request(userId, "/api/command", { action: "e2ee.append", pageId, version, data }, key);
   let answer = await append(sealed.version, sealed.data, part.rev);

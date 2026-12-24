@@ -68,6 +68,7 @@ import { formatFieldDate } from "@/modules/database-model/field-format";
 import { useClockVersion } from "@/modules/ui/use-clock";
 import type { Field, Row, View } from "@/modules/shared/types";
 import { serverMessage } from "@/modules/i18n/server-message";
+import { cn } from "@/modules/ui/cn";
 
 const PX = 1; // One elapsed minute per pixel; DST days have 23/24/25 real hours.
 type Drag = {
@@ -669,7 +670,8 @@ export default function DatabaseCalendar<CreateResult, ScheduleResult, ViewResul
         )}
         {tools && (
           <button
-            className="calendar-edit shrink-0 display-grid place-items-center min-w-fixed-24 p-fixed-2"
+            // Not in narrow days (#1569): the entry is its name alone, the date changes in the record.
+            className={cn("calendar-edit shrink-0 display-grid place-items-center min-w-fixed-24 p-fixed-2", variant === "grid" && "@max-[760px]/calendar-month:hidden")}
             aria-label={t(
               `Termin für ${title(row)} bearbeiten`,
               `Edit date of ${title(row)}`,

@@ -21903,7 +21903,7 @@
       "to": [
         "tests/browser/hit-areas.spec.ts"
       ],
-      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). The share dialog's tab is \"Veröffentlichen\", not \"Web\"."
     },
     {
       "from": "tests/browser/instance-settings.spec.ts",
@@ -75117,7 +75117,7 @@
       "to": [
         "tests/browser/pages-to-records.spec.ts"
       ],
-      "note": "Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern)."
+      "note": "Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). \"Seiten auswählen\" is an entry of the space's … menu, not a header button."
     },
     {
       "from": "tests/browser/sheet-drag.spec.ts",
@@ -93357,7 +93357,7 @@
       "to": [
         "tests/browser/desktop-titlebar.spec.ts"
       ],
-      "note": "K-Note: the top bar's padding is 14 px (not 27), the sidebar head is .sidebar-toolbar (not .sidebar-top), the light and dark looks' --bg/--text are #fff/#252522 and #202020/#f0efed, and the legacy CSS sits in @layer legacy, so the overlay rule is looked for in nested rules. Strict lint: the app region is read with getPropertyValue (-webkit-app-region, app-region) instead of a cast to a widened CSSStyleDeclaration."
+      "note": "K-Note: the top bar's padding is 14 px (not 27), the sidebar head is .sidebar-toolbar (not .sidebar-top), the light and dark looks' --bg/--text are #fff/#252522 and #202020/#f0efed, and the legacy CSS sits in @layer legacy, so the overlay rule is looked for in nested rules. Strict lint: the app region is read with getPropertyValue (-webkit-app-region, app-region) instead of a cast to a widened CSSStyleDeclaration. #1543 looks for .sidebar-toolbar too."
     },
     {
       "from": "app/desktop-chrome.css",
@@ -102296,6 +102296,26 @@
         "modules/ui/ui/upload-bar.tsx"
       ],
       "note": "Sync 59fc4c9c: Takes a className."
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        "@container calendar-month (max-width: 760px) › .calendar-grid:not(.compact) .calendar-edit"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Tailwind: the date button hides itself in narrow days in modules/screens/ui/database-calendar.tsx (@max-[760px]/calendar-month:hidden), its display is a utility."
+    },
+    {
+      "from": "app/globals.css",
+      "selectors": [
+        ".calendar-grid:not(.compact) .calendar-event"
+      ],
+      "to": [
+        "app/globals.css"
+      ],
+      "note": "Sync 59fc4c9c: in narrow days a bar over several days keeps its one line, its lane has a fixed height."
     }
   ]
 }

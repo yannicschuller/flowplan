@@ -14,6 +14,8 @@ import { STATUS_SYMBOL, TASK_STATUSES, continuedOn, shownStatusOf, statusName, u
 import { setTaskStatus } from "@/modules/document-model/task-status-commands";
 import { formatCombo, isMacPlatform } from "@/modules/ui/keymap";
 import { scrollSnapshot, useFollowScroll } from "@/modules/ui/scroll-follow";
+import { useMedia } from "@/modules/ui/ui/use-media";
+import { SHEET_MEDIA } from "@/modules/ui/sheet-media";
 
 export type TaskStatusTarget = { pos: number; anchor: DOMRect };
 
@@ -62,7 +64,9 @@ export function TaskStatusMenu({ editor, target, onClose }: { editor: Editor | n
   // menu moves with the text from there while the page scrolls (#1189).
   const [content, setContent] = useState<HTMLDivElement | null>(null);
   const scroll = useMemo(() => (target && editor && !editor.isDestroyed ? scrollSnapshot(editor.view.dom) : null), [target, editor]);
-  useFollowScroll(content, scroll);
+  // On phones the menu is a sheet at the bottom edge: nothing to follow.
+  const phone = useMedia(SHEET_MEDIA);
+  useFollowScroll(content, phone ? null : scroll);
   if (!editor || !target) return null;
   const node = editor.state.doc.nodeAt(target.pos);
   if (node?.type.name !== "taskItem") return null;

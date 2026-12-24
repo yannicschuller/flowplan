@@ -132,7 +132,7 @@ test("the traffic lights' room stays when React builds the page anew (#1543)", a
     early.observe(document, { childList: true });
   });
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const head = page.locator("aside.sidebar .sidebar-top");
+  const head = page.locator("aside.sidebar .sidebar-toolbar");
   const room = () => head.evaluate((el) => getComputedStyle(el).paddingLeft);
 
   await page.goto("/#home");

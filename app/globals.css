@@ -5109,12 +5109,10 @@ tr:hover .row-open,
   user-select: none;
 }
 /* Narrow days (a tablet in portrait, a split view, #1569): the whole entry
-   is its name, on up to three lines; the date changes in the record. */
+   is its name, on up to three lines; the date changes in the record. A bar
+   over several days keeps its one line, its lane has a fixed height. */
 @container calendar-month (max-width: 760px) {
-  .calendar-grid:not(.compact) .calendar-edit {
-    display: none;
-  }
-  .calendar-grid:not(.compact) .calendar-event {
+  .calendar-grid:not(.compact) .calendar-chip:not(.calendar-span) .calendar-event {
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
@@ -37589,6 +37587,17 @@ td > span > .required-missing:only-child {
   align-items: center;
   min-height: 34px;
   padding: 5px 8px;
+}
+/* Phones stack the title and the properties: both start on the left (#1602). */
+@media (max-width: 600px) {
+  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
+    align-items: flex-start;
+  }
+}
+@container main (max-width: 600px) {
+  .record-list-item > button:not(.row-order-handle):not(.row-timer) {
+    align-items: flex-start;
+  }
 }
 .record-list-item > .record-list-body {
   display: flex;

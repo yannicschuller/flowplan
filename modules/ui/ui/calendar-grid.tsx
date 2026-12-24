@@ -12,6 +12,7 @@
 // arithmetic is in modules/shared/date-grid.ts.
 import { useMemo, useRef, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { useLayoutSync } from "./effects";
+import { useLiveRef } from "./use-live-ref";
 import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { shortWeekdays } from "@/modules/i18n/i18n";
@@ -64,7 +65,7 @@ export function CalendarGrid({
   onSelect: (day: string) => void;
   dayState?: (day: string) => DayState | undefined;
   onEscape?: () => void;
-  // The month shown changed (YYYY-MM).
+  // The month shown (YYYY-MM): the first one, and each change however it came.
   onMonthChange?: (month: string) => void;
   // The focused day takes the focus on mount.
   autoFocus?: boolean;
@@ -83,13 +84,7 @@ export function CalendarGrid({
     const first = [focusDay, selected, range?.from, today].find((d) => isDay(d)) ?? today;
     return clampDay(first, min, max);
   };
-  const [focus, setFocusDay] = useState(start);
-  // The month shown changes with the focused day: told to the caller here,
-  // where the change happens.
-  const setFocus = (day: string) => {
-    setFocusDay(day);
-    if (monthOf(day) !== monthOf(focus)) onMonthChange?.(monthOf(day));
-  };
+  const [focus, setFocus] = useState(start);
   // Only a move by keyboard (or autoFocus) moves the browser's focus; the
   // month buttons keep it where it is.
   const moveDom = useRef(autoFocus);
@@ -101,7 +96,7 @@ export function CalendarGrid({
   const [seenPicked, setSeenPicked] = useState(pickedKey);
   if (seenPicked !== pickedKey) {
     setSeenPicked(pickedKey);
-    if (picked) setFocusDay(clampDay(picked, min, max));
+    if (picked) setFocus(clampDay(picked, min, max));
   }
   useLayoutSync(() => {
     if (!moveDom.current) return;
@@ -110,6 +105,8 @@ export function CalendarGrid({
   }, [focus]);
 
   const month = monthOf(focus);
+  const tellMonth = useLiveRef(onMonthChange);
+  useLayoutSync(() => tellMonth.current?.(month), [month, tellMonth]);
   const weeks = useMemo(() => monthWeeks(month, weekStart), [month, weekStart]);
   const formats = useMemo(
     () => ({

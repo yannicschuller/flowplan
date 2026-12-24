@@ -55,7 +55,7 @@ async function recentDecks(user: Identity, workspaceId: string, readable: Map<st
 
 async function replacedFiles(user: Identity, workspaceId: string, readable: Map<string, Page>, since: number) {
   const rows = await all<{ id: string; page_id: string }>(
-    "SELECT f.id,f.page_id FROM files f JOIN pages p ON p.id=f.page_id WHERE f.content_at>=? AND f.deleted_at IS NULL AND p.workspace_id=? ORDER BY f.content_at DESC,f.id LIMIT 5000",
+    "SELECT f.id,f.page_id FROM files f JOIN pages p ON p.id=f.page_id WHERE f.content_at>=? AND f.deleted_at IS NULL AND p.workspace_id=? ORDER BY f.content_at DESC,f.id",
     since,
     workspaceId,
   );

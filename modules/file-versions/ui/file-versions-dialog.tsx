@@ -215,6 +215,8 @@ export function NewVersionDialog({ file, chosen, quiet, onClose }: { file: Versi
   const [error, setError] = useState("");
   const request = useRef<{ cancel(): void } | null>(null);
   const started = useRef(false);
+  // Closed while the file was still being checked: nothing is sent any more.
+  const cancelled = useRef(false);
   const annotated = !!info?.versions[0]?.annotated;
   async function send() {
     setState("sending");
@@ -252,6 +254,7 @@ export function NewVersionDialog({ file, chosen, quiet, onClose }: { file: Versi
     started.current = true;
     try {
       const found = await api<FileVersions>(`/api/files/${file.id}/versions`);
+      if (cancelled.current) return;
       setInfo(found);
       if (chosen.type && !sameFileKind(found, { name: chosen.name, mime: chosen.type })) {
         setError(
@@ -273,7 +276,11 @@ export function NewVersionDialog({ file, chosen, quiet, onClose }: { file: Versi
   });
   useAbortableTask(begin, { onError: reportError });
   const sending = state === "sending" || state === "checking";
-  const cancel = () => (state === "sending" ? request.current?.cancel() : onClose());
+  const cancel = () => {
+    if (state === "sending") return request.current?.cancel();
+    cancelled.current = true;
+    onClose();
+  };
   const share = progress.total > 0 ? Math.min(1, progress.loaded / progress.total) : 0;
   return (
     <Modal
