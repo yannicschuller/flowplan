@@ -1,6 +1,7 @@
 "use client";
 import { mailCardNode } from "./mail-card-view";
 import { announcePageSaved } from "@/lib/page-saved";
+import { flushSync } from "react-dom";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { safeCollisionPadding } from "./safe-area";
 import { TaskStatusMenu, type TaskStatusTarget } from "./task-status-menu";
@@ -146,7 +147,7 @@ import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { useToolbarLayout } from "@/lib/toolbar-layout-client";
 import { moduleShownIn, SLASH_MODULE, VIEW_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
-import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, phoneToolbarLayout, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/lib/toolbar-layout";
+import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, phoneToolbar, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem, type PhoneToolbarContext } from "@/lib/toolbar-layout";
 import { toolbarGroupLabel } from "@/lib/toolbar-layout-labels";
 import { collaborationCursors } from "@/lib/collaboration-cursors";
 import { registerSave, takeRide, type Ride } from "@/lib/cursor-ride";
@@ -192,10 +193,10 @@ import { TagSuggest, useTagSuggest } from "./tag-mention-suggest";
 import { TagMentionView, useMentionTags } from "./tag-mention-view";
 import { tagsForPage } from "@/lib/tag-mention";
 import { useTagOptions } from "./tag-options-context";
-import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
+import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, ToolbarMoreMenu, type ToolbarGroupEntry } from "./format-menus";
 import { slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
 import type { SaveStatus } from "@/lib/save-status";
-import { Fragment, memo, type ReactNode, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, type FocusEvent as ReactFocusEvent, type ReactNode, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import {
@@ -484,15 +485,32 @@ function DocumentEditor({
     setToolbarResting(!!target.closest(".linked-database"));
   };
   // Its buttons as the person chose them (#292, lib/toolbar-layout.ts); on
-  // a touch phone the default starts with what is used most there.
-  const chosenLayout = useToolbarLayout();
-  const layout = useMemo(() => (touchPhone ? phoneToolbarLayout(chosenLayout) : chosenLayout), [touchPhone, chosenLayout]);
+  // a touch phone the default is a short bar for what one is doing.
+  const layout = useToolbarLayout();
   // With the keyboard open a record's toolbar docks above it (and offers the
   // button) only while one writes in that record (app/globals.css,
   // .row-document … :focus-within, .record-toolbar); a document's is docked
   // anyway. Focus in the toolbar's own menus counts (React's focus events
   // come through portals).
   const [focusInside, setFocusInside] = useState(false);
+  // On a phone the bar shows only while one writes: the focus in the text or
+  // one of its fields, or in the bar's own menus and sheets (they are
+  // portals, outside the wrapper) opened from there. Ticking a task off
+  // while reading brings no bar.
+  const [writing, setWriting] = useState(false);
+  const writingEnds = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const followWriting = (event: ReactFocusEvent<HTMLElement>) => {
+    if (writingEnds.current) clearTimeout(writingEnds.current);
+    writingEnds.current = null;
+    const target = event.target;
+    const into = event.type === "focus" || event.type === "focusin";
+    if (into && !event.currentTarget.contains(target)) return;
+    if (into && target.closest(".editor-toolbar")) return;
+    if (into && (target.isContentEditable || target.matches("textarea, input:not([type=checkbox], [type=radio], [type=button], [type=file])"))) return setWriting(true);
+    // A moment later: the focus may only be on its way into a menu.
+    writingEnds.current = setTimeout(() => setWriting(false), 150);
+  };
+  useEffect(() => () => void (writingEnds.current && clearTimeout(writingEnds.current)), []);
   // For the live channel's "ready" (its effect does not restart for it).
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
@@ -3302,7 +3320,11 @@ function DocumentEditor({
       setSlashActive(0);
       return;
     }
-    setSlash(null);
+    // The phone's sheet is gone before the text takes the focus again (its
+    // focus trap would keep it), still within the tap: iOS opens the
+    // keyboard only then.
+    if (menu.mode === "button") flushSync(() => setSlash(null));
+    else setSlash(null);
     if (menu.mode === "inline" && editor) {
       // The command is an undo step of its own (#464): less than half a
       // second after typing or another change, Yjs merged it with that, and
@@ -3495,6 +3517,17 @@ function DocumentEditor({
   const imageSelected = useEditorState({
     editor,
     selector: ({ editor: current }) => !!current?.isActive("image"),
+  });
+  // What the phone's short bar is for right now (lib/toolbar-layout.ts).
+  const phoneContext = useEditorState({
+    editor,
+    selector: ({ editor: current }): PhoneToolbarContext => {
+      if (!current) return "text";
+      const { selection } = current.state;
+      if (current.isActive("image") || current.isActive("media")) return "media";
+      if (!selection.empty && selection instanceof TextSelection) return "selection";
+      return ["taskItem", "listItem"].some((name) => current.isActive(name)) ? "list" : "text";
+    },
   });
   // The toolbar follows the selection for the width of videos and embeds.
   const selectedMediaWidth = useEditorState({
@@ -3788,15 +3821,23 @@ function DocumentEditor({
   return (
     <div
       ref={embedded ? undefined : outline.anchorRef}
-      className={`editor-wrapper${embedded ? " embedded" : ""}${!embedded && outline.docked ? " with-outline" : ""}${!embedded && commentMargin ? " with-comment-margin" : ""}${rowId && focusInside ? " focus-inside" : ""}`}
+      className={`editor-wrapper${embedded ? " embedded" : ""}${!embedded && outline.docked ? " with-outline" : ""}${!embedded && commentMargin ? " with-comment-margin" : ""}${rowId && focusInside ? " focus-inside" : ""}${touchPhone && writing ? " writing" : ""}`}
       onPointerDownCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
       onFocusCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
       onKeyDownCapture={editable && !embedded && !touchPhone && toolbarResting ? noteInteraction : undefined}
-      onFocus={rowId ? () => setFocusInside(true) : undefined}
-      onBlur={
-        rowId
+      onFocus={
+        rowId || touchPhone
           ? (event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusInside(false);
+              if (rowId) setFocusInside(true);
+              if (touchPhone) followWriting(event);
+            }
+          : undefined
+      }
+      onBlur={
+        rowId || touchPhone
+          ? (event) => {
+              if (touchPhone) followWriting(event);
+              if (rowId && !event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusInside(false);
             }
           : undefined
       }
@@ -3879,6 +3920,56 @@ function DocumentEditor({
                   </button>
                 );
               };
+              const rememberSelection = () => {
+                // The menu takes focus; colours apply to the remembered text.
+                if (!editor) return;
+                const { from, to } = editor.state.selection;
+                colorSelection.current = { from, to };
+              };
+              const colourItems = () => (
+                <>
+                  <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
+                  <div className="color-swatches">
+                    {textColors.map(([id, color]) => (
+                      <Dropdown.Item
+                        key={color}
+                        className="color-swatch"
+                        aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
+                        title={colorNames[id]}
+                        style={{ color }}
+                        onSelect={() => colorChain()?.setTextColor(color).run()}
+                      >
+                        A
+                      </Dropdown.Item>
+                    ))}
+                  </div>
+                  <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
+                  <div className="color-swatches">
+                    {highlightColors.map(([id, color]) => (
+                      <Dropdown.Item
+                        key={color}
+                        className="color-swatch"
+                        aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
+                        title={colorNames[id]}
+                        style={{ background: color }}
+                        onSelect={() =>
+                          editor?.chain().focus().setHighlight({ color }).run()
+                        }
+                      >
+                        A
+                      </Dropdown.Item>
+                    ))}
+                  </div>
+                  <Dropdown.Item
+                    className="dropdown-item"
+                    onSelect={() =>
+                      colorChain()?.unsetTextColor().unsetHighlight().run()
+                    }
+                  >
+                    {t("Farben entfernen", "Remove colours")}
+                  </Dropdown.Item>
+                </>
+              );
               const buttons: Record<ToolbarButton, () => ReactNode> = {
                 undo: () => (
                   <button
@@ -3985,13 +4076,7 @@ function DocumentEditor({
                 // A finger opens it with a tap, a swipe scrolls the bar (#784).
                 color: () => (
                   <ToolbarDropdown
-                    onOpen={() => {
-                      // The menu takes focus; colours apply to the remembered text.
-                      if (editor) {
-                        const { from, to } = editor.state.selection;
-                        colorSelection.current = { from, to };
-                      }
-                    }}
+                    onOpen={rememberSelection}
                     trigger={
                       <button type="button" className="toolbar-menu-button" title={t("Farbe", "Colour")} aria-label={t("Text- und Hintergrundfarbe", "Text and background colour")}>
                         <Palette />
@@ -4005,46 +4090,7 @@ function DocumentEditor({
                         sideOffset={6}
                         onCloseAutoFocus={(event) => event.preventDefault()}
                       >
-                        <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
-                        <div className="color-swatches">
-                          {textColors.map(([id, color]) => (
-                            <Dropdown.Item
-                              key={color}
-                              className="color-swatch"
-                              aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
-                              title={colorNames[id]}
-                              style={{ color }}
-                              onSelect={() => colorChain()?.setTextColor(color).run()}
-                            >
-                              A
-                            </Dropdown.Item>
-                          ))}
-                        </div>
-                        <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
-                        <div className="color-swatches">
-                          {highlightColors.map(([id, color]) => (
-                            <Dropdown.Item
-                              key={color}
-                              className="color-swatch"
-                              aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
-                              title={colorNames[id]}
-                              style={{ background: color }}
-                              onSelect={() =>
-                                editor?.chain().focus().setHighlight({ color }).run()
-                              }
-                            >
-                              A
-                            </Dropdown.Item>
-                          ))}
-                        </div>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() =>
-                            colorChain()?.unsetTextColor().unsetHighlight().run()
-                          }
-                        >
-                          {t("Farben entfernen", "Remove colours")}
-                        </Dropdown.Item>
+                        {colourItems()}
                       </MenuContent>
                     </Dropdown.Portal>
                   </ToolbarDropdown>
@@ -4284,6 +4330,46 @@ function DocumentEditor({
                 const Icon = command?.icon ?? Plus;
                 return { label: command?.name ?? "", icon: <Icon />, run: () => insertBlock(item), disabled: !!command?.disabled };
               };
+              // On a phone about eight buttons for what one is doing, the
+              // rest behind "Mehr" (lib/toolbar-layout.ts).
+              const compact = touchPhone ? phoneToolbar(layout, phoneContext ?? "text", applies) : null;
+              if (compact) {
+                const own: Partial<Record<ToolbarButton, () => ReactNode>> = {
+                  heading: () => <HeadingMenu editor={editor} row />,
+                  list: () => <ListMenu editor={editor} row />,
+                  align: () => <AlignMenu editor={editor} row />,
+                  color: colourItems,
+                };
+                const single: Partial<Record<ToolbarButton, Omit<ToolbarGroupEntry, "key">>> = {
+                  ...grouped,
+                  outline: { label: t("Inhaltsverzeichnis", "Table of contents"), icon: <TreeView />, run: () => outline.toggle() },
+                  taskDue: {
+                    label: t("Fälligkeit setzen", "Set due date"),
+                    icon: <CalendarBlank />,
+                    run: () => {
+                      const anchor = editor?.view.dom.closest(".editor-wrapper")?.querySelector<HTMLElement>(".toolbar-more-button");
+                      if (editor && anchor) pickTaskDue(editor.view, anchor);
+                    },
+                  },
+                };
+                const titles = { format: t("Formatierung", "Formatting"), paragraph: t("Absatz", "Paragraph"), page: t("Seite", "Page") };
+                return (
+                  <>
+                    {compact.bar.map((item) => (
+                      <Fragment key={item}>{isToolbarBlock(item) ? blockButton(item) : buttons[item]()}</Fragment>
+                    ))}
+                    <ToolbarMoreMenu
+                      onOpen={rememberSelection}
+                      sections={compact.more.map(({ group, items }) => ({
+                        key: group,
+                        title: titles[group],
+                        nodes: items.flatMap((item) => (own[item] ? [{ key: item, node: own[item]!() }] : [])),
+                        entries: items.flatMap((item) => (single[item] ? [{ key: item, ...single[item]! }] : [])),
+                      }))}
+                    />
+                  </>
+                );
+              }
               return toolbarEntries(layout, applies).map((entry, i) =>
                 entry === TOOLBAR_DIVIDER ? (
                   <span key={`divider-${i}`} className="toolbar-separator" role="separator" />
@@ -4575,6 +4661,7 @@ function DocumentEditor({
             }
           }}
           scrollAnchor={editor && !editor.isDestroyed ? editor.view.dom : null}
+          sheet={touchPhone && slash.mode === "button"}
           search={slash.mode === "button" ? slash.query : undefined}
           focusSearch={!slash.touch}
           parent={slashParent}

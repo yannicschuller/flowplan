@@ -1839,3 +1839,76 @@ label.hit-check {
     inset: calc((var(--control-touch) - 24px) / -2);
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Writing on a phone (components/editor.tsx, lib/toolbar-layout.ts): the
+   formatting bar shows only while one writes. */
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .editor-wrapper:not(.writing) > .document-writing-surface > .editor-toolbar,
+  .page-layout .sk-toolbar {
+    display: none;
+  }
+}
+/* "Mehr" of that bar: headings, rows of icons for what is a choice (styles,
+   lists, alignment), the rest in two columns. */
+.toolbar-more-label {
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--secondary);
+}
+.toolbar-more-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.toolbar-more-row {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+}
+.toolbar-more-row .toolbar-more-choice[role="menuitemradio"] {
+  flex: 1;
+  justify-content: center;
+  border: 1px solid var(--border);
+}
+.toolbar-more-row .toolbar-more-choice[role="menuitemradio"][aria-checked="true"] {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+}
+.toolbar-more-row .toolbar-more-choice[role="menuitemradio"]::after {
+  content: none;
+}
+.toolbar-more .color-swatches {
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+}
+.toolbar-more .color-swatches .color-swatch {
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+/* The blocks behind the bar's "+" as a sheet: the sheet scrolls, the search
+   stays in sight. */
+.slash-menu.slash-menu-in-sheet {
+  position: static;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  animation: none;
+}
+.slash-menu-in-sheet > input {
+  position: sticky;
+  top: var(--modal-heading-bottom, 0);
+  z-index: 1;
+  background: var(--bg);
+}
+.slash-menu-in-sheet > .slash-menu-list {
+  overflow: visible;
+  padding-inline: 0;
+}

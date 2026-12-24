@@ -7,6 +7,7 @@ import type { SlashCommand, SlashGroup, SlashSection } from "@/lib/slash-command
 import { placeAtCaret, visibleArea, type Area, type Placement } from "@/lib/caret-popover";
 import { followShift, sameSnapshot, scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { safeInsets } from "./safe-area";
+import { Modal } from "./ui";
 import { onKeyboardMove, remeasureKeyboard } from "./mobile-tab-bar";
 
 export type SlashItem = SlashCommand & {
@@ -65,23 +66,7 @@ export function popoverArea(menu?: Element | null): Area {
 // after "/", arrow keys move across the sections, Enter chooses. From the
 // toolbar button it brings its own search field. An entry with a second
 // level (the callout kinds) opens that level in place.
-export function SlashMenu({
-  sections,
-  active,
-  anchor: givenAnchor,
-  measureAnchor,
-  search,
-  focusSearch = true,
-  parent,
-  onBack,
-  onSearch,
-  onKey,
-  onPick,
-  onHover,
-  onClose,
-  container,
-  scrollAnchor,
-}: {
+type SlashMenuProps = {
   container?: HTMLElement | null;
   // An element in the text around the "/" (the editor): the menu moves with
   // the containers that scroll it, in the same frame (#1189).
@@ -99,20 +84,55 @@ export function SlashMenu({
   focusSearch?: boolean;
   // The entry whose second level is shown.
   parent?: SlashItem | null;
+  // From the toolbar's "+" on a phone: a sheet from the bottom instead of a
+  // panel at the caret.
+  sheet?: boolean;
   onBack?: () => void;
   onSearch?: (value: string) => void;
   onKey?: (event: React.KeyboardEvent) => void;
   onPick: (index: number) => void;
   onHover: (index: number) => void;
   onClose: () => void;
-}) {
+};
+
+export function SlashMenu(props: SlashMenuProps) {
+  return props.sheet ? <SlashSheet {...props} /> : <SlashPopover {...props} />;
+}
+
+function SlashSheet(props: SlashMenuProps) {
+  const t = useT();
+  const id = useId();
+  return (
+    <Modal open sheet title={t("Block hinzufügen", "Add block")} className="slash-sheet" onClose={props.onClose}>
+      {/* A swipe on it near the left edge is not the sidebar's swipe. */}
+      <div className="slash-menu slash-menu-in-sheet" data-no-edge-swipe="">
+        <SlashMenuBody {...props} id={id} />
+      </div>
+    </Modal>
+  );
+}
+
+function SlashPopover({
+  sections,
+  active,
+  anchor: givenAnchor,
+  measureAnchor,
+  search,
+  focusSearch = true,
+  parent,
+  onBack,
+  onSearch,
+  onKey,
+  onPick,
+  onHover,
+  onClose,
+  container,
+  scrollAnchor,
+}: SlashMenuProps) {
   const t = useT();
   const id = useId();
   const anchor = measureAnchor?.() ?? givenAnchor;
   const box = useRef<HTMLDivElement>(null);
-  const groupLabel = slashGroupLabels(t);
-  const count = sections.reduce((sum, section) => sum + section.items.length, 0);
-  const activeId = count ? `${id}-option-${active}` : undefined;
   // The chosen entry stays visible while moving with the arrow keys.
   useEffect(() => {
     box.current
@@ -240,7 +260,6 @@ export function SlashMenu({
     maxHeight: place?.maxHeight ?? 360,
   };
   const label = t("Block hinzufügen", "Add block");
-  let index = 0;
   return createPortal(
     <div
       ref={box}
@@ -258,6 +277,34 @@ export function SlashMenu({
           event.preventDefault();
       }}
     >
+      <SlashMenuBody {...{ sections, active, search, focusSearch, parent, onBack, onSearch, onKey, onPick, onHover, id }} />
+    </div>,
+    container || document.body,
+  );
+}
+
+// The search field, the way back from a second level and the list.
+function SlashMenuBody({
+  sections,
+  active,
+  search,
+  focusSearch,
+  parent,
+  onBack,
+  onSearch,
+  onKey,
+  onPick,
+  onHover,
+  id,
+}: Pick<SlashMenuProps, "sections" | "active" | "search" | "focusSearch" | "parent" | "onBack" | "onSearch" | "onKey" | "onPick" | "onHover"> & { id: string }) {
+  const t = useT();
+  const label = t("Block hinzufügen", "Add block");
+  const groupLabel = slashGroupLabels(t);
+  const count = sections.reduce((sum, section) => sum + section.items.length, 0);
+  const activeId = count ? `${id}-option-${active}` : undefined;
+  let index = 0;
+  return (
+    <>
       {search !== undefined && (
         <input
           autoFocus={focusSearch}
@@ -336,7 +383,6 @@ export function SlashMenu({
           <p className="slash-menu-empty">{t("Kein passender Block", "No matching block")}</p>
         )}
       </div>
-    </div>,
-    container || document.body,
+    </>
   );
 }
