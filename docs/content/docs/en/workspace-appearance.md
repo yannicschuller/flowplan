@@ -47,7 +47,7 @@ Flowplan comes with four themes:
 | Theme | Look |
 | --- | --- |
 | **Flowplan** | Flowplan's own look (the default); here the workspace's appearance above applies |
-| **Clear** | a white sheet, one blue, large calm type, a plain sidebar and tools only when you need them |
+| **Clear** | a white sheet, one blue, large calm type, a plain sidebar, the system typeface and tools only when you need them |
 | **Lagoon** | cool, light surfaces, a fresh cyan, the system typeface, floating formatting |
 | **Atelier** | almost black and white with a clear blue, Inter at 15 px and round panels |
 
@@ -58,6 +58,8 @@ Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colo
 **Your own themes:** **Duplicate and edit** turns any theme into a copy you adjust. The controls are on the left – colours for light and dark, typefaces, sizes, density, corners, spacing and switches – and on the right a preview shows the sidebar, a document, a table, a card, a calendar, a menu, a dialog, buttons and fields in light and dark. The app changes only with **Save and apply**. If a text is too faint (below 4.5:1) or light and dark are swapped, the editor names the place and doesn't save; Flowplan makes the accent readable by itself. Your own theme belongs to you, to the workspace (owners) or to the instance (admins).
 
 **Switches:** a plain sidebar (one head row with the inbox and a new page, Home and Meetings as tabs), the workspace at the bottom of the sidebar, the active row grey and bold, the formatting toolbar only on demand (your own setting wins), “+ Tag / + Property” only when pointing at the page's head, the tools of database views as icons beside the tabs, a quiet top bar with “Edited … ago” and “Copy link”, and **Get started with** on empty pages. No switch removes a function; what it moves stays reachable.
+
+**Calmer still:** four more switches, all used by **Clear**: **Get started with** stands at the bottom of an empty page, and the writing area reaches down to it. The document list's button is left out while the list is closed (the shortcut and the quick search open it). Pages without an icon of their own show none; **Add icon** appears when you point at the page's head. **Add sub-page** below the page is gone, the **+** in the sidebar stays. {since=0.17.0}
 
 **Sharing:** **Export as a file** saves a theme as a JSON file, **Import a theme from a file …** opens such a file in the editor. **Publish …** submits it to the [marketplace](/marketplace), with four preview pictures Flowplan draws from the theme – [straight from the dialog](/marketplace#submitting-straight-from-flowplan) if you like. {since=0.16.1}
 

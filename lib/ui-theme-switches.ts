@@ -31,6 +31,18 @@ export const SWITCH_DEFAULTS = {
   // An empty document offers "Loslegen mit" – database, templates, import,
   // more – below its first line.
   emptyPageStarters: false,
+  // Where they stand: right below the first line, or at the page's bottom,
+  // with the writing area reaching down to them (#1699).
+  pageStartersPlace: "text" as "text" | "bottom",
+  // The top bar's button for the document list. Off, it shows only while the
+  // list is open; the shortcut and the quick search open the list (#1699).
+  documentListButton: true,
+  // The icon of a page's kind (top bar, above the title) for a page without
+  // an icon of its own; off, "Symbol hinzufügen" stands with "Cover
+  // hinzufügen" (#1699).
+  defaultPageIcon: true,
+  // "Unterseite hinzufügen" below a page; the sidebar's "+" stays (#1699).
+  subpageButton: true,
 };
 export type ThemeSwitches = typeof SWITCH_DEFAULTS;
 export const SWITCH_IDS = Object.keys(SWITCH_DEFAULTS) as (keyof ThemeSwitches)[];
@@ -47,6 +59,8 @@ export function switchAttributes(raw?: Partial<ThemeSwitches> | null): Record<st
   if (s.propertyRow !== "always") out["data-ui-property-row"] = s.propertyRow;
   if (s.viewTools !== "row") out["data-ui-view-tools"] = s.viewTools;
   if (s.topbar !== "classic") out["data-ui-topbar"] = s.topbar;
+  if (s.pageStartersPlace !== "text") out["data-ui-starters"] = s.pageStartersPlace;
+  if (!s.defaultPageIcon) out["data-ui-default-icon"] = "hidden";
   return out;
 }
-export const SWITCH_ATTRIBUTES = ["data-ui-sidebar", "data-ui-sidebar-footer", "data-ui-active-row", "data-ui-property-row", "data-ui-view-tools", "data-ui-topbar"] as const;
+export const SWITCH_ATTRIBUTES = ["data-ui-sidebar", "data-ui-sidebar-footer", "data-ui-active-row", "data-ui-property-row", "data-ui-view-tools", "data-ui-topbar", "data-ui-starters", "data-ui-default-icon"] as const;

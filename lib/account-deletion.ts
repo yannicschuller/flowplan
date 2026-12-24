@@ -41,6 +41,10 @@ const PERSONAL = [
   // AI properties waiting to be computed on this person's behalf.
   "ai_cell_jobs",
   "api_tokens",
+  // App passwords for WebDAV and what they left for a moment (#1663).
+  "webdav_passwords",
+  "webdav_scratch",
+  "webdav_aside",
   "auth_tokens",
   // A pending deletion for an unconfirmed address (#436).
   "unconfirmed_deletions",

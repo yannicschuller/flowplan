@@ -67,6 +67,10 @@ Zieh Dateien auf einen anderen Ordner, in der Ansicht oder in der Seitenleiste, 
 
 Verschieben lassen sich nur Dateien aus Ordnern. Eine Datei aus einem Dokument kopierst du in einen Ordner; die Kopie ist eine eigene Datei mit eigener Adresse und belegt eigenen Speicher.
 
+## Im Finder oder Explorer öffnen {since=0.17.0}
+
+Ist es auf deiner Instanz eingeschaltet, öffnest du deine Ordner auch als [Netzlaufwerk](/network-drive) auf dem Computer, mit einem App-Passwort aus den Einstellungen.
+
 ## Rechte und Teilen {since=0.17.0}
 
 Wer den Ordner lesen darf, sieht und lädt seine Dateien. Wer ihn bearbeiten darf, lädt hoch, benennt um, verschiebt und löscht, auch als eingeladener Gast. Auf einem gesperrten Ordner geht nur Lesen. Mehr dazu unter [Teilen](/sharing).

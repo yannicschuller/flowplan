@@ -31,7 +31,7 @@ import { listedSubPages } from "@/lib/linked-pages";
 import { iconPixels, imageFileId, type PageImage } from "@/lib/page-appearance";
 import { coverCredit } from "@/lib/cover-credit";
 import { usePageIconPref } from "@/lib/page-icon-pref-client";
-import { shownPageIcon } from "@/lib/page-link-icons";
+import { hasChosenIcon, shownPageIcon } from "@/lib/page-link-icons";
 import type { PageMeta } from "@/lib/page-properties";
 import type { AiRoute } from "@/lib/ai/device";
 import { dismissTitleHint, looksLikeFileName, titleHintDismissed } from "@/lib/title-hint";
@@ -95,9 +95,13 @@ export function PageHeader({
   onTitleState,
   title,
   aiTitle,
+  hideDefaultIcon,
 }: {
   page: Page;
   readOnly: boolean;
+  // The theme shows no icon for a page without one of its own
+  // (defaultPageIcon, docs/specs/themes.md): "Symbol hinzufügen" instead.
+  hideDefaultIcon?: boolean;
   // Switched off for the instance (#386): read-only with a notice.
   kindOff: boolean;
   // Opens the icon picker; without it the icon only shows.
@@ -139,13 +143,21 @@ export function PageHeader({
   }, [titles, page.id]);
   const shownTitle = applied?.pageId === page.id ? applied.title : page.title;
   const chip = titles && !!aiTitle?.hasContent && !suggest && !dismissed && !page.journal_date && looksLikeFileName(shownTitle);
+  const noIcon = !!hideDefaultIcon && !hasChosenIcon(page.icon, page.kind);
   return (
-    <div className={`document-header${iconPlace === "inline" ? " icon-inline" : ""}`}>
-      <button className="large-page-icon" title={t("Seitensymbol ändern", "Change page icon")} onClick={() => onIcon?.()}>
-        <PageIcon name={shownPageIcon(page.icon, page.kind)} size={iconPixels[page.icon_size || ""]} />
-      </button>
-      {((onAddCover && !page.cover) || onAddComment) && (
+    <div className={`document-header${iconPlace === "inline" ? " icon-inline" : ""}${noIcon ? " no-icon" : ""}`}>
+      {!noIcon && (
+        <button className="large-page-icon" title={t("Seitensymbol ändern", "Change page icon")} onClick={() => onIcon?.()}>
+          <PageIcon name={shownPageIcon(page.icon, page.kind)} size={iconPixels[page.icon_size || ""]} />
+        </button>
+      )}
+      {((noIcon && onIcon) || (onAddCover && !page.cover) || onAddComment) && (
         <div className="page-header-actions">
+          {noIcon && onIcon && (
+            <button className="add-icon text-button" onClick={onIcon}>
+              {t("Symbol hinzufügen", "Add icon")}
+            </button>
+          )}
           {onAddCover && !page.cover && (
             <button className="add-cover text-button" onClick={onAddCover}>
               {t("Cover hinzufügen", "Add cover")}

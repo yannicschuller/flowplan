@@ -67,6 +67,10 @@ Drag files onto another folder, in the view or in the sidebar, or use **Move …
 
 Only files from folders can be moved. Copy a file from a document into a folder instead; the copy is a file of its own with its own address and takes up its own storage.
 
+## Open in Finder or Explorer {since=0.17.0}
+
+If it is switched on for your instance, you can also open your folders as a [network drive](/network-drive) on your computer, with an app password from the settings.
+
 ## Permissions and sharing {since=0.17.0}
 
 Whoever may read the folder sees and downloads its files. Whoever may edit it uploads, renames, moves and deletes, invited guests included. A locked folder is read-only. More under [Sharing](/sharing).

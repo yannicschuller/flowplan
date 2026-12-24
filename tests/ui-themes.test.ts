@@ -141,7 +141,7 @@ test("a theme becomes variables on the root, corners only without the person's o
   assert.deepEqual([...css.matchAll(/url\(([^)]*)\)/g)].map((m) => m[1]).filter((u) => !u.startsWith('"/fonts/theme/')), []);
   // Clear's greeting and entrances in its sans display face, set bold; the
   // Flowplan look keeps its serif at the regular weight (app/globals.css).
-  assert.match(css, /--font-display:"Inter", ui-sans-serif/);
+  assert.match(css, /--font-display:system-ui, -apple-system/);
   assert.match(css, /--font-display-weight:700/);
   assert.doesNotMatch(T.uiThemeCss(T.LAGOON_THEME), /--font-display/);
   assert.match(readFileSync("app/globals.css", "utf8"), /\n  --font-display-weight: 400;/);
@@ -169,6 +169,8 @@ test("switches: data attributes only off Flowplan's layout, mirrored on <html>",
     "data-ui-property-row": "hover",
     "data-ui-view-tools": "icons",
     "data-ui-topbar": "quiet",
+    "data-ui-starters": "bottom",
+    "data-ui-default-icon": "hidden",
   });
   const root = document.documentElement;
   client.setUiSwitchesLocal(T.CLEAR_THEME.switches, T.themeBackground(T.CLEAR_THEME));
@@ -203,6 +205,13 @@ test("every switch is a real option of the components and the style sheet", () =
   assert.match(css, /\[data-ui-topbar="quiet"\] \.breadcrumb-workspace/);
   assert.match(app, /ui\.emptyPageStarters && data\.page\.kind === "document"/);
   assert.match(css, /article:has\(\.document-editor \.is-editor-empty\) \.page-starters/);
+  // pageStartersPlace, documentListButton, defaultPageIcon, subpageButton (#1699):
+  // an open list keeps its button, a page without an icon offers one.
+  assert.match(css, /\[data-ui-starters="bottom"\] article/);
+  assert.match(app, /\(ui\.documentListButton \|\| docList\) && <button/);
+  assert.match(app, /editable && ui\.subpageButton \?/);
+  assert.equal(app.split("hideDefaultIcon={!ui.defaultPageIcon}").length - 1, 2);
+  assert.match(readFileSync("components/page-chrome.tsx", "utf8"), /noIcon && onIcon && \(/);
   // Each switch id is documented.
   const spec = readFileSync("docs/specs/themes.md", "utf8");
   for (const s of T.SWITCH_IDS) assert.ok(spec.includes(`\`${s}\``), `${s} in docs/specs/themes.md`);

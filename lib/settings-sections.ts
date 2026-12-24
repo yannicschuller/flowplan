@@ -548,6 +548,22 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     ],
   },
   {
+    // Folders over WebDAV (#1663, components/settings/user/drive.tsx); left
+    // out by settingsWithoutDrive while the instance has it switched off.
+    id: "drive",
+    area: "settings",
+    level: "normal",
+    group: "connections",
+    icon: "HardDrives",
+    title: { de: "Netzlaufwerk", en: "Network drive" },
+    description: { de: "Ordner in Finder, Windows-Explorer und anderen Apps öffnen, mit App-Passwörtern.", en: "Open folders in Finder, Windows Explorer and other apps, with app passwords." },
+    keywords: { de: "netzlaufwerk webdav finder explorer laufwerk ordner dateien verbinden einbinden rclone davfs app-passwort synchronisieren", en: "network drive webdav finder explorer folder files connect mount rclone davfs app password sync" },
+    entries: [
+      { title: { de: "Adresse des Netzlaufwerks", en: "Address of the network drive" }, keywords: { de: "webdav url server verbinden", en: "webdav url server connect" }, anchor: "drive" },
+      { title: { de: "App-Passwörter", en: "App passwords" }, keywords: { de: "webdav passwort erstellen widerrufen gerät", en: "webdav password create revoke device" }, anchor: "drive-passwords" },
+    ],
+  },
+  {
     id: "clipper",
     area: "settings",
     level: "beginner",
@@ -1086,7 +1102,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "services",
     icon: "PuzzlePiece",
     title: { de: "Erweiterungen & Domains", en: "Extensions & domains" },
-    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace, Google- und Nextcloud-Einbettungen, der Office-Server und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace, Google and Nextcloud embeds, the office server and the image library." },
+    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace, Google- und Nextcloud-Einbettungen, der Office-Server, Netzlaufwerke und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace, Google and Nextcloud embeds, the office server, network drives and the image library." },
     keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen google drive docs maps nextcloud einbettungen bildbibliothek pexels pixabay openverse fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates google drive docs maps nextcloud embeds image library pexels pixabay openverse photos cover" },
     entries: [
       { title: { de: "Block-Erweiterungen von jeder HTTPS-Adresse", en: "Block extensions from any HTTPS address" }, anchor: "plugins" },
@@ -1096,6 +1112,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Google-Einbettungen erlauben", en: "Allow Google embeds" }, keywords: { de: "google drive docs tabellen präsentationen formulare maps karten einbetten datenschutz", en: "google drive docs sheets slides forms maps my maps embed privacy" }, anchor: "google-embeds" },
       { title: { de: "Nextcloud-Server", en: "Nextcloud servers" }, keywords: { de: "nextcloud freigabe freigabelink cloud einbetten selbst gehostet dateien", en: "nextcloud share share link cloud embed self-hosted files" }, anchor: "nextcloud-embeds" },
       { title: { de: "Office-Dateien bearbeiten", en: "Editing office files" }, keywords: { de: "office collabora onlyoffice wopi word excel powerpoint opendocument docx xlsx pptx odt bearbeiten office-server", en: "office collabora onlyoffice wopi word excel powerpoint opendocument docx xlsx pptx odt edit office server" }, anchor: "office-server" },
+      { title: { de: "Ordner als Netzlaufwerk (WebDAV)", en: "Folders as a network drive (WebDAV)" }, keywords: { de: "webdav netzlaufwerk finder explorer rclone laufwerk app-passwort", en: "webdav network drive finder explorer rclone mount app password" }, anchor: "webdav" },
       { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels pixabay openverse anbieter fotos cover titelbild api-schlüssel lizenz", en: "pexels pixabay openverse provider photos cover api key license" }, anchor: "image-library" },
     ],
   },
@@ -1424,6 +1441,10 @@ const DEVICES_WITHOUT_DISPLAYS: Text = { de: "Inhalte auf diesem Gerät für die
 export function settingsWithoutDisplays<S extends SectionMeta>(sections: S[]): S[] {
   return sections.map((s) => (s.area === "settings" && s.id === "devices" ? { ...s, description: DEVICES_WITHOUT_DISPLAYS, entries: s.entries?.filter((e) => e.anchor !== "displays") } : s));
 }
+
+// Folders as a network drive (#1663): no section while the instance has it
+// switched off (bootstrap's instance.webdav).
+export const settingsWithoutDrive = <S extends SectionMeta>(sections: S[]): S[] => sections.filter((s) => !(s.area === "settings" && s.id === "drive"));
 
 // The address of a route; `tail` as parseSettingsHash returns it.
 export function settingsHash(route: { area: SettingsArea; section?: string | null; anchor?: string | null; tail?: string }) {

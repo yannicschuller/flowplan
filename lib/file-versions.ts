@@ -165,6 +165,9 @@ export type ReplaceOptions = {
   session?: string | null;
   // The version that is brought back (restoreFileVersion).
   restore?: VersionRow;
+  // Saved under the same name over WebDAV (#1663): what the file is follows
+  // from its extension, whatever its content is just now (empty, for one).
+  sameName?: boolean;
 };
 export type Replaced = { id: string; url: string; name: string; mime: string; size: number; version: number; unchanged?: boolean; placeholder?: { w: number; h: number; hash?: string } };
 
@@ -194,7 +197,7 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
       const file = await one<FileRow>(`SELECT * FROM files WHERE id=?${sql.forUpdate()}`, fileId);
       if (!file) throw new HttpError(404, "Datei fehlt.");
       if (options.expected !== undefined && options.expected !== null && options.expected !== file.version) throw new HttpError(409, VERSION_CONFLICT);
-      if (!restore && !sameFileKind(file, next)) throw new HttpError(409, VERSION_KIND);
+      if (!restore && !options.sameName && !sameFileKind(file, next)) throw new HttpError(409, VERSION_KIND);
       // The same content again (a save without a change): nothing to keep.
       if (!restore && file.sha256 && file.sha256 === sha256 && Number(file.size) === next.size) return { ...answer(file), unchanged: true };
       if (file.in_folder) await requireModuleIn("folders", page.workspace_id);

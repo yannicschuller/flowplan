@@ -21,6 +21,10 @@ export const securityKinds = {
   "account.2fa_off": { severity: "warn", de: "Zwei-Faktor ausgeschaltet", en: "Two-factor turned off" },
   "account.token_created": { severity: "info", de: "API-Token erstellt", en: "API token created" },
   "account.token_revoked": { severity: "info", de: "API-Token widerrufen", en: "API token revoked" },
+  // App passwords for folders over WebDAV (#1663, lib/webdav-passwords.ts).
+  "account.webdav_created": { severity: "info", de: "WebDAV-Passwort erstellt", en: "WebDAV password created" },
+  "account.webdav_revoked": { severity: "info", de: "WebDAV-Passwort widerrufen", en: "WebDAV password revoked" },
+  "webdav.refused": { severity: "warn", de: "WebDAV-Anmeldung abgewiesen", en: "WebDAV sign-in refused" },
   "account.messenger_added": { severity: "info", de: "Chat-App verbunden", en: "Chat app connected" },
   "account.messenger_removed": { severity: "info", de: "Chat-App getrennt", en: "Chat app disconnected" },
   // A dormant account woken up (lib/dormant-accounts.ts): by the e-mail
