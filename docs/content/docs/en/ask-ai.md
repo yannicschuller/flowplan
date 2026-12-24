@@ -64,9 +64,9 @@ In addition to full text, Flowplan can store content as vectors ("embeddings"). 
 
 Below a page and in a database record, **Related pages** shows up to eight pages and records that belong with it. It also works without AI:
 
-- **Without semantic search**, it counts links from the page, links to the page, pages with the same links, the same tags (multi-select) for records, and similar titles in the full-text index.
+- **Without semantic search**, it counts links from the page, links to the page, pages with the same links, the same tags (multi-select) for records, and similar titles. Among titles, shared words count more the rarer they are in the workspace; words such as “with” or “whole” do not count. {since=0.17.0}
 - **With semantic search**, pages with similar content are added ("by meaning"). Only the vectors already stored are compared – no request goes to the provider, no text leaves the server. The open page must be readable for the AI; every hit passes the same rules as **Ask AI**.
 
-Only what you may read is shown – no private spaces of others, no hidden records, nothing from the trash or locked journals.
+Only what you may read is shown – no private spaces of others, no hidden records, nothing from the trash or locked journals. A database does not list its own records; when nothing fits, the whole section is left out. {since=0.17.0}
 
 Below a page, the arrow before **Related pages · 3** folds and unfolds the list, like **Unlinked mentions**. Open is the default; Flowplan remembers your choice for all pages in your account, on all devices. Below a record's properties the choice is per database. {since=0.15.0}
