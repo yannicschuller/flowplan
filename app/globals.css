@@ -2451,6 +2451,8 @@ a.icon-button {
 }
 .document-editor ul[data-type="taskList"] > li > div {
   flex: 1;
+  /* A long link breaks within the line instead of widening the task. */
+  min-width: 0;
 }
 /* Only the done task's own text: its subtasks show their own state. An open
    task has no strike-through at all – not even a transparent one: Chrome and
