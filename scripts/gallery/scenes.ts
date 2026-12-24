@@ -3532,6 +3532,40 @@ const editorScenes: Scene[] = [
       await page.locator(".slash-menu").waitFor();
     },
   },
+  // A database made right in the page, its title ready to type.
+  {
+    id: "new-database-in-page",
+    group: "Documents & editor",
+    title: "New database in the page (/kanban)",
+    covers: ["components/new-database-block.tsx", "components/linked-database.tsx", "components/sub-page-create.ts"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await caretAfter(page, "Bravo");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/kanban");
+      await page.locator(".slash-menu").waitFor();
+      await page.keyboard.press("Enter");
+      await page.getByRole("textbox", { name: "Database title" }).waitFor({ timeout: 20_000 });
+      await page.locator(".linked-database-body").first().waitFor({ timeout: 20_000 });
+      await ctx.settle();
+    },
+  },
+  {
+    id: "link-database",
+    group: "Documents & editor",
+    title: "Link database, or create a new one",
+    covers: ["components/editor.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await caretAfter(page, "Bravo");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/linked database");
+      await page.locator(".slash-menu").waitFor();
+      await page.keyboard.press("Enter");
+      await page.getByRole("dialog", { name: "Link database", exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
   ...(
     [
       ["footnote", "footnote", "Footnote", "Insert footnote", ""],
@@ -3658,6 +3692,19 @@ const editorScenes: Scene[] = [
     },
   },
   {
+    id: "text-menu-reactions",
+    group: "Documents & editor",
+    title: "Reactions in the text menu",
+    devices: ["desktop"],
+    covers: ["components/text-menu.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await selectText(page, "We ship the new version in the autumn.");
+      await page.locator(".text-menu.selection").getByRole("button", { name: "React to the paragraph" }).click();
+      await page.getByRole("menuitemcheckbox", { name: "React with 🎉" }).waitFor();
+    },
+  },
+  {
     id: "text-menu-context",
     group: "Documents & editor",
     title: "Text menu on right click (cut, copy, paste)",
@@ -3702,7 +3749,7 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
-      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "Link", exact: true }).click();
+      await page.locator(".text-menu.selection").getByRole("button", { name: "Link", exact: true }).click();
       await waitDialog(page, "Insert link");
     },
   },
@@ -4391,6 +4438,20 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await button(page, "Property").first().click();
+    },
+  },
+  // The radio buttons stand beside their labels, not above them.
+  {
+    id: "property-new",
+    group: "Documents & editor",
+    title: "New property",
+    covers: ["components/page-properties.tsx", "app/page-properties.css"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await button(page, "Property").first().click();
+      await menu(page).getByRole("menuitem", { name: "New property …", exact: true }).click();
+      await page.getByRole("dialog", { name: "New property", exact: true }).waitFor();
+      await ctx.settle();
     },
   },
   {

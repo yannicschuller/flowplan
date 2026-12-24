@@ -7,7 +7,7 @@ filter: true
 
 Jeder Eintrag des Blockmenüs mit `/` – was du eintippst, um ihn zu finden, und was er einfügt.
 
-Am Zeilenanfang oder nach einem Leerzeichen öffnet `/` das Menü; wie es sich bedienen lässt, steht unter [Das Blockmenü mit /](/documents#das-blockmenue-mit). Weitertippen filtert nach Name, Kürzel und Beschreibung, der beste Treffer steht oben: Statt der Kürzel in der Tabelle geht also auch der Name, auf Deutsch wie auf Englisch. Ohne Eingabe stehen die fünf zuletzt benutzten Blöcke zuoberst. Blöcke von [Block-Erweiterungen](/plugins) erscheinen unter **Erweiterungen** mit ihrem eigenen Namen.
+Am Zeilenanfang oder nach einem Leerzeichen öffnet `/` das Menü; wie es sich bedienen lässt, steht unter [Das Blockmenü mit /](/documents#das-blockmenue-mit). Weitertippen filtert nach Name, Kürzel und Beschreibung, der beste Treffer steht oben: Statt der Kürzel in der Tabelle geht also auch der Name, auf Deutsch wie auf Englisch. Ohne Eingabe stehen unter **Grundlagen** die häufigsten zuerst: Text, Überschriften, Listen, Aufgabenliste, Tabelle, Bild, Seite und Datenbank. {since=0.17.0} Blöcke von [Block-Erweiterungen](/plugins) erscheinen unter **Erweiterungen** mit ihrem eigenen Namen.
 
 Die Liste wird aus dem Editor von Flowplan erzeugt. Das Feld über den Tabellen filtert sie.
 

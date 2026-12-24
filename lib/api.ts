@@ -597,7 +597,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // "Nextcloud-Einbettungen immer laden" (#1274, lib/nextcloud-embeds-pref.ts).
     nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
-    // Never chosen: the theme's default (switch formattingToolbar).
+    // Never chosen: the theme's switch formattingToolbar, else the account's
+    // default (hidden for accounts created since 0.17.0).
     formattingToolbar: await userFormattingToolbar(user.id, themeToolbarDefault(shownTheme)),
     // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
     // The layout, the default it falls back to (the instance's, else the

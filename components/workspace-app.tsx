@@ -433,6 +433,7 @@ import { setEmbedConsent } from "@/lib/embed-consent";
 import { setOfficeOffer } from "@/lib/office-client";
 import { setNextcloudConsent } from "@/lib/nextcloud-consent";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
+import { typeAhead } from "@/lib/typed-ahead";
 import { setToolbarLayoutFromServer } from "@/lib/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/lib/sidebar-tools-pref-client";
 import { isSidebarToolId, moreSheetOf, setSidebarToolShown, settingsInMenu, helpInMenu, toolRowOf } from "@/lib/sidebar-tools-pref";
@@ -2553,16 +2554,19 @@ export default function WorkspaceApp({
         backgroundRefresh.current = false;
       });
   }, [boot.taskDay, refresh]);
-  const focusTitleOf = useRef<string | null>(null);
-  useEffect(() => {
-    if (!shownPage || focusTitleOf.current !== shownPage) return;
-    focusTitleOf.current = null;
-    const title = document.querySelector<HTMLTextAreaElement>("textarea.page-title");
-    title?.focus();
-    // "Ohne Titel" (a page from "/Seite", #444): typing replaces it.
-    if (title && title.value === t("Ohne Titel", "Untitled")) title.select();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownPage]);
+  // Whether a page just made is on the screen (lib/typed-ahead.ts): null
+  // once another one was opened instead.
+  const newPageShown = (id: string) => {
+    let opened = false;
+    const until = Date.now() + 3000;
+    return () => {
+      const here = screenRef.current === "page" && currentId.current === id;
+      opened ||= here;
+      // The page before stays for a moment until this one opens.
+      if (!here) return opened || Date.now() > until ? null : false;
+      return dataRef.current?.page.id === id;
+    };
+  };
   useEffect(() => {
     if (!shownPage || screenRef.current !== "page") return;
     setBoot((b) => ({
@@ -4580,8 +4584,10 @@ export default function WorkspaceApp({
   // and pages of encrypted spaces need the connection), encrypted titles
   // as there – and opened where the editor is, its title focused.
   const subPageImpl = useRef<SubPageCreator | null>(null);
+  // Those of spaces with encrypted titles, by their space.
+  const encryptedSubPages = useRef(new Map<string, string>());
   subPageImpl.current = {
-    create: async (hostId, rowId) => {
+    create: async (hostId, rowId, kind = "document") => {
       // A page the list does not have yet (made elsewhere a moment ago): asked for.
       const host =
         activePages.find((p) => p.id === hostId) ??
@@ -4590,7 +4596,7 @@ export default function WorkspaceApp({
       const title = t("Ohne Titel", "Untitled");
       const space = boot.spaces.find((s) => s.id === host.space_id) as { encrypted?: number; encrypt_titles?: number } | undefined;
       if (deviceOffline() || isPendingPage(host.id)) {
-        if (rowId || space?.encrypted || space?.encrypt_titles) {
+        if (rowId || kind === "database" || space?.encrypted || space?.encrypt_titles) {
           showNotice(offlineNoteText());
           return null;
         }
@@ -4622,10 +4628,12 @@ export default function WorkspaceApp({
         parentId: host.id,
         ...(rowId ? { parentRowId: rowId } : {}),
         title: encrypted ? ENCRYPTED_TITLE : title,
-        kind: "document",
+        kind,
+        ...(kind === "database" ? { databaseKind: "tasks" } : {}),
       });
       const id = result?.id ? String(result.id) : null;
       if (!id) return null;
+      if (encrypted) encryptedSubPages.current.set(id, host.space_id);
       if (encrypted)
         try {
           await openSpace(host.space_id);
@@ -4636,18 +4644,27 @@ export default function WorkspaceApp({
       window.dispatchEvent(new Event("flowplan:pages-changed"));
       return { id, title };
     },
+    rename: async (id, title) => {
+      const sid = encryptedSubPages.current.get(id);
+      if (sid) await openSpace(sid);
+      await act(sid ? { action: "e2ee.title", pageId: id, cipher: await encryptTitle(sid, id, title) } : { action: "page.update", pageId: id, patch: { title } });
+      window.dispatchEvent(new Event("flowplan:pages-changed"));
+    },
     open: (id, origin) => {
       // In another frame than the main one it stays there.
       const from = frameOfElement(origin);
       if (tabs.on && from && tabs.openPlace(`page=${id}`, "here", from)) return;
-      focusTitleOf.current = id;
+      // "Ohne Titel" (#444) is selected: typing replaces it.
+      const typing = typeAhead();
       location.hash = pageLocationHash({ pageId: id });
+      typing.into("title", newPageShown(id));
     },
   };
   useEffect(
     () =>
       setSubPageCreator({
-        create: (hostId, rowId) => subPageImpl.current!.create(hostId, rowId),
+        create: (hostId, rowId, kind) => subPageImpl.current!.create(hostId, rowId, kind),
+        rename: (id, title) => subPageImpl.current!.rename(id, title),
         open: (id, origin) => subPageImpl.current!.open(id, origin),
       }),
     [],
@@ -9152,6 +9169,7 @@ export default function WorkspaceApp({
                     <DocumentEditor
                       key={`${data.page.id}-${data.generation}-${epoch}`}
                       draft={editorDraft}
+                      templateDraft={!!data.templateDraft}
                       generation={data.generation}
                       pageId={data.page.id}
                       place={data.page}
@@ -9960,6 +9978,11 @@ export default function WorkspaceApp({
         onError={notifyError}
         onSubmit={async (e) => {
           e.preventDefault();
+          // Where the caret goes once the page is open: with a name into the
+          // first line of the text – of a page without one (a database, a
+          // whiteboard …) to the end of the title – without a name into the
+          // title.
+          const caretFor = (kind: string) => (!newTitle.trim() ? "title" : kind === "document" ? "text" : "title-end");
           // Offline – or below a page made offline that the server does not
           // have yet – the page is made on this device and created once the
           // connection is back (#370). Not offline: journals, dashboards,
@@ -10003,8 +10026,9 @@ export default function WorkspaceApp({
             setCreate(false);
             setAiCreate(false);
             setAiProposal(null);
-            focusTitleOf.current = id;
+            const typing = typeAhead();
             void openPage(id);
+            typing.into(caretFor(kind), newPageShown(id));
             return;
           }
           // A failure shows inside this dialog, with "Retry" submitting again.
@@ -10013,6 +10037,7 @@ export default function WorkspaceApp({
           // gets its title encrypted in the browser.
           const titleEncrypted = !!(boot.spaces.find((s) => s.id === spaceId) as { encrypt_titles?: number } | undefined)?.encrypt_titles;
           if (titleEncrypted && !e2eeState.unlocked) return setE2eeDialog("unlock");
+          const typing = typeAhead();
           const result = await act({
             action: "page.create",
             workspaceId: boot.workspace.id,
@@ -10058,8 +10083,12 @@ export default function WorkspaceApp({
             setCreate(false);
             setAiCreate(false);
             setAiProposal(null);
-            focusTitleOf.current = String(result.id);
             void openPage(String(result.id));
+            typing.into(caretFor(starterTemplate ? (catalogNow()[starterTemplate]?.kind ?? newKind) : newKind), newPageShown(String(result.id)));
+          } else {
+            // Not created: the words typed on go into the name's field.
+            const typed = typing.cancel();
+            if (typed) setNewTitle(newTitle + typed);
           }
         }}
       />

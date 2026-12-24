@@ -21,6 +21,7 @@ import { TaskStatusMenu, type TaskStatusTarget } from "./task-status-menu";
 import Placeholder from "@tiptap/extension-placeholder";
 import Highlight from "@tiptap/extension-highlight";
 import { FlowCode } from "@/lib/text-marks";
+import { textLoaded } from "@/lib/typed-ahead";
 import Collaboration from "@tiptap/extension-collaboration";
 import { RemoteSelection } from "@/lib/remote-selection";
 import { TableCell, TableHeader, TableRow } from "@tiptap/extension-table";
@@ -214,6 +215,9 @@ export default function EncryptedEditor({
     [doc, editable],
   );
   useEffect(() => () => doc.destroy(), [doc]);
+  useEffect(() => {
+    if (editor && loaded) textLoaded(editor.view.dom);
+  }, [editor, loaded]);
   copyBlockLink.current = (pos: number) => {
     if (!editor) return;
     const block = linkableBlocks(editor.state.doc).find((b) => b.pos === pos);

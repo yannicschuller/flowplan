@@ -146,7 +146,7 @@ Zoomed far out, the dot grid stays visible: it shows only every 5th (later every
 
 ## Embed and export
 
-- With `/board` in a document, a whiteboard becomes part of a page; the button at the top right opens it large.
+- With `/whiteboard` in a document, a whiteboard becomes part of a page; the button at the top right opens it large.
 - **Export as PNG** or **Export as SVG** saves the whole whiteboard as a picture. {since=0.11.4}
 - **Export … (PNG, SVG, PDF)** opens the export dialog: what (**Whole board**, **Selection** or a single frame), the format and, for PNG, the **Resolution** 1×, 2× or 4×. As a **PDF** the board comes **Everything on one page** or with **One page per frame** in presentation order (hidden frames left out). The export is made in the browser; the server sees nothing of it.
 - In the [Markdown export](/export), every whiteboard comes along as an SVG automatically.

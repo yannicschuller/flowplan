@@ -9,6 +9,9 @@ import { testServers } from "./test-servers";
 // spec opened. Marked as done here once, the specs no longer depend on which
 // one runs first. Specs about the introduction open it themselves or use
 // an account of their own. With TEST_SERVERS, on every worker's server.
+// It keeps the fixed formatting toolbar, hidden for new accounts since
+// 0.17.0: the specs were written with it, as accounts from before see it.
+// tests/browser/formatting-toolbar-setting.spec.ts covers it hidden.
 export default async function globalSetup() {
   const servers = testServers();
   const origins = servers.length ? servers.map((server) => server.origin) : [process.env.TEST_BASE_URL || "http://127.0.0.1:3000"];
@@ -28,6 +31,7 @@ async function onboard(baseURL: string) {
       // The sidebar's "App installieren" card (#1374) stays out of the way of
       // the other specs; tests/browser/workspace-menu.spec.ts switches it on.
       await context.post("/api/command", { data: { action: "profile.installHint", installHint: "never" } });
+      await context.post("/api/command", { data: { action: "profile.formattingToolbar", formattingToolbar: "show" } });
     }
   } catch {
     // No server yet or no demo sign-in: the specs report that themselves.

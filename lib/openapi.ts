@@ -884,7 +884,7 @@ export const commandActions: ActionDoc[] = [
   {
     action: "profile.formattingToolbar",
     summary: "Show or hide the fixed formatting toolbar of pages and records",
-    description: "For the caller, on all devices: show (the default) or hide. Hidden, the text menu over a selection offers the whole formatting set; on a phone the formatting row on the keyboard stays.",
+    description: "For the caller, on all devices: show or hide (the default for accounts created since 0.17.0; accounts from before keep it shown). Hidden, the text menu over a selection offers the whole formatting set; on a phone the formatting row on the keyboard stays.",
     input: z.object({ action: z.literal("profile.formattingToolbar"), formattingToolbar: formattingToolbarSchema }),
     result: z.object({ formattingToolbar: formattingToolbarSchema }),
   },

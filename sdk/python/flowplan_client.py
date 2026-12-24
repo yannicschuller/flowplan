@@ -1565,7 +1565,7 @@ CommandProfileNextcloudEmbedsAutoResult = TypedDict("CommandProfileNextcloudEmbe
     "nextcloudEmbedsAuto": Required[bool],
 }, total=False)
 
-# Show or hide the fixed formatting toolbar of pages and records. For the caller, on all devices: show (the default) or hide. Hidden, the text menu over a selection offers the whole formatting set; on a phone the formatting row on the keyboard stays.
+# Show or hide the fixed formatting toolbar of pages and records. For the caller, on all devices: show or hide (the default for accounts created since 0.17.0; accounts from before keep it shown). Hidden, the text menu over a selection offers the whole formatting set; on a phone the formatting row on the keyboard stays.
 CommandProfileFormattingToolbar = TypedDict("CommandProfileFormattingToolbar", {
     "action": Required[Literal["profile.formattingToolbar"]],
     "formattingToolbar": Required[Literal["show", "hide"]],
