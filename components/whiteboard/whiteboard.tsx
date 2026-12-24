@@ -4197,7 +4197,8 @@ export default function Whiteboard({
   // share one button ("draw", the one used last), the stamp waits in the
   // "+" panel. Every shortcut works as before (onKeyDown above). Phones keep
   // the most used of them in the dock, the rest come first in its sheet.
-  const drawKeys: Tool[] = ["pen", "eraser", "laser"];
+  // Read-only boards have only the laser pointer of them.
+  const drawKeys: Tool[] = editable ? ["pen", "eraser", "laser"] : ["laser"];
   const isDraw = (key: Tool) => editable && drawKeys.includes(key);
   const railKeys: (Tool | "draw")[] = editable
     ? ["select", "hand", "sticky", "text", "shape", "connector", "draw", "frame", "table", ...(commentsShown ? (["comment"] as const) : [])]
