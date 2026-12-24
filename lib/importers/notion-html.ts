@@ -212,10 +212,11 @@ export function notionHtmlPage(source: string): NotionPage {
         });
       return items.length ? `<ul data-type="taskList">${items.join("")}</ul>` : "";
     }
-    if (tag === "figure" && hasClass(el, "callout")) {
+    // <aside> with its icon in an attribute since 2026 (#1719).
+    if ((tag === "figure" || tag === "aside") && hasClass(el, "callout")) {
       const parts = children(el).filter((c) => c.name === "div");
       const iconPart = parts.length > 1 ? parts[0] : undefined;
-      const iconText = iconPart ? DomUtils.textContent(iconPart).trim() : "";
+      const iconText = attr(el, "data-notion-callout-icon") || (iconPart ? DomUtils.textContent(iconPart).trim() : "");
       const icon = calloutIcon(iconText);
       const color = notionColor(el, "block-color-");
       const content = parts.length > 1 ? parts.slice(1).flatMap((p) => p.children) : el.children.filter((c) => c !== iconPart);
@@ -257,6 +258,48 @@ export function notionHtmlPage(source: string): NotionPage {
     for (const link of find(el, (e) => e.name === "a" && /^https?:/i.test(attr(e, "href")) && !hasClass(e, "bookmark")))
       if (findOne(el, (e) => hasClass(e, "source"))) notes.push({ kind: "embed", detail: attr(link, "href").slice(0, 300) });
   return { title, html, notes };
+}
+
+// The rows of a database's HTML table: Notion's id of each record and its
+// title, in the table's order (which is the CSV's).
+export function notionTableRows(source: string): { id: string; title: string }[] {
+  if (!source.includes("collection-content")) return [];
+  const table = findOne(parseHtml(source).children, (e) => e.name === "table" && hasClass(e, "collection-content"));
+  const tbody = table && findOne(table, byTag("tbody"));
+  return (tbody ? children(tbody).filter((e) => e.name === "tr") : []).map((tr) => {
+    const cell = children(tr).find((c) => c.name === "td" && hasClass(c, "cell-title"));
+    const link = cell && findOne(cell, byTag("a"));
+    const id = attr(tr, "id") || (link ? attr(link, "data-notion-page-id") : "") || /([0-9a-f]{32})\.html?$/i.exec(link ? attr(link, "href") : "")?.[1] || "";
+    return { id: id.replaceAll("-", "").toLowerCase(), title: cell ? DomUtils.textContent(cell).replace(/\s+/g, " ").trim() : "" };
+  });
+}
+
+// The properties above a record page, as text.
+export function notionPageProperties(source: string) {
+  const properties = new Map<string, string>();
+  if (!source.includes("property-row")) return properties;
+  const clean = (el: ChildNode) => DomUtils.textContent(el).replace(/\s+/g, " ").trim();
+  const table = findOne(parseHtml(source).children, (e) => e.name === "table" && hasClass(e, "properties"));
+  for (const row of table ? find(table, byTag("tr")) : []) {
+    const [head, cell] = [children(row).find((c) => c.name === "th"), children(row).find((c) => c.name === "td")];
+    if (!head || !cell) continue;
+    const box = findOne(cell, (c) => hasClass(c, "checkbox"));
+    // Options stand one after the other; the CSV separates them.
+    const options = find(cell, (c) => hasClass(c, "selected-value"));
+    properties.set(clean(head), box ? (hasClass(box, "checkbox-on") ? "Yes" : "No") : options.length ? options.map(clean).join(", ") : clean(cell));
+  }
+  return properties;
+}
+
+// The dates of a page as Notion writes them in the reader's language ("1
+// février 2027") → <time datetime="2027-02-01">.
+export function notionTimes(source: string, into = new Map<string, string>()) {
+  if (!source.includes("datetime=")) return into;
+  for (const el of find(parseHtml(source).children, (e) => e.name === "time" && !!attr(e, "datetime"))) {
+    const shown = DomUtils.textContent(el).replace(/\s+/g, " ").replace(/^@/, "").trim();
+    if (shown && !into.has(shown)) into.set(shown, attr(el, "datetime"));
+  }
+  return into;
 }
 
 // Notion's own page files (an export may hold other HTML too): a
