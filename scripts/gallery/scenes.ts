@@ -5755,7 +5755,7 @@ const databaseScenes: Scene[] = [
     id: "home-flowlet-widget",
     group: "Pages",
     title: "Start page: a Flowlet widget and one whose Flowlet is gone",
-    covers: ["components/home/widgets.tsx", "components/home/meta.ts", "components/flowlet-block.ts", "components/plugin-block.ts", "app/flowlets.css"],
+    covers: ["components/home/widgets.tsx", "components/home/meta.ts", "components/flowlet-menu.tsx", "components/flowlet-block.ts", "components/plugin-block.ts", "app/flowlets.css"],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
       const bindings = await flowletTasks(ctx);
@@ -5797,7 +5797,7 @@ const databaseScenes: Scene[] = [
     id: "flowlet-dashboard",
     group: "Pages",
     title: "Dashboard: a Flowlet tile and one whose Flowlet is gone",
-    covers: ["components/flowlet-host.tsx", "components/dashboard-view.tsx", "app/flowlets.css"],
+    covers: ["components/flowlet-host.tsx", "components/flowlet-menu.tsx", "components/dashboard-view.tsx", "app/flowlets.css"],
     steps: async (page, ctx) => {
       const flowlet = await exampleFlowlet(ctx);
       const bindings = JSON.stringify(await flowletTasks(ctx));
@@ -5815,6 +5815,9 @@ const databaseScenes: Scene[] = [
       await ctx.open(`#page=${id}`);
       await page.frameLocator(".flowlet-host .plugin-block-frame").first().getByText("Record the demo video").waitFor();
       await page.locator(".flowlet-host-note").waitFor();
+      // The Flowlet's menu in the tile's heading (#1730).
+      await page.locator(".dashboard-tile .flowlet-menu-button").first().click();
+      await page.getByRole("menuitem").first().waitFor();
     },
   },
   {

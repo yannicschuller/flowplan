@@ -39,7 +39,11 @@ In der Auswahl stehen sie in vier Gruppen: **Überblick**, **Planen**, **Schreib
 
 ## Flowlets {since=0.16.0}
 
-Jeder Block der [Flowlets](/flowlets#auf-der-startseite) des Arbeitsbereichs kann ein Widget sein: Wähle ihn in der Auswahl unter **Flowlets**. Überschrift, Größe und welches Flowlet es zeigt, stellst du wie bei jedem Widget im Zahnrad ein; seine Datenquellen verknüpfst du im Widget selbst mit **Datenquellen**, wie in einem Dokument.
+Jeder Block der [Flowlets](/flowlets#auf-der-startseite) des Arbeitsbereichs kann ein Widget sein: Wähle ihn in der Auswahl unter **Flowlets**. Überschrift, Größe und welches Flowlet es zeigt, stellst du wie bei jedem Widget im Zahnrad ein; seine Datenquellen verknüpfst du im Widget selbst.
+
+### Das Menü im Kopf {since=0.17.0}
+
+Das Widget ist der Rahmen des Flowlets: ein Titel, keine zweite Umrandung, keine Fußzeile. **Datenquellen** und **Bearbeiten** stehen im Menü **⋯** neben dem Titel. Es erscheint, sobald du auf das Widget zeigst oder es mit der Tastatur erreichst; auf dem Handy ist es immer da. Auf Dashboards ist es genauso.
 
 Das Widget zeigt das Flowlet im selben abgeschotteten Rahmen wie in einem Dokument, mit derselben Freigabe und nur deinen Rechten, aber ohne Seite: Ein Flowlet erfährt hier keinen Seitentitel. Wurde das Flowlet entfernt, ausgeschaltet oder gesperrt, zeigt das Widget einen kurzen Hinweis und behält seine Einstellungen, bis es zurück ist.
 
