@@ -24,8 +24,9 @@ export async function webdavServer(handler: Handler, port = 0) {
       if (!answer.body || method === "HEAD") return void res.end();
       await pipeline(Readable.fromWeb(answer.body as Parameters<typeof Readable.fromWeb>[0]), res);
     } catch (error) {
+      console.error(error);
       if (!res.headersSent) res.writeHead(500);
-      res.end(String(error));
+      res.end();
     }
   });
   server.listen(port, "127.0.0.1");

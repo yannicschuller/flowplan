@@ -225,7 +225,7 @@ test("PUT: new, over it a version, in chunks, with conditions", async () => {
   // A large one in chunks, byte for byte.
   const large = Buffer.alloc(12 * 1024 * 1024, "flowplan ");
   assert.equal((await mine("PUT", "/Team/Schreiben/gro%C3%9F.bin", { body: large, chunked: true })).status, 201);
-  assert.ok((await mine("GET", "/Team/Schreiben/groß.bin".replace("ß", "%C3%9F"))).body.equals(large));
+  assert.ok((await mine("GET", "/Team/Schreiben/gro%C3%9F.bin")).body.equals(large));
   const part = await mine("GET", "/Team/Schreiben/gro%C3%9F.bin", { headers: { range: "bytes=9-16" } });
   assert.deepEqual([part.status, part.text], [206, "flowplan"]);
 
