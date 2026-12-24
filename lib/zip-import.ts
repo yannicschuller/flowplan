@@ -230,7 +230,10 @@ function flowplanDays(nodes: Map<string, Node>, text: (path: string) => string) 
 // every page below it side by side, with "## Unterseiten" lists naming each
 // page's children; a database is pages/<title>-<id>.md plus tables/<id>.csv
 // and its record documents records/<id>/*.md. A space export holds one such
-// folder (<title>-<id>/) per top-level page and an index.md listing them.
+// folder (<title>-<id>/) per top-level page and an index.md listing them;
+// a sub-space (#1708) is a folder of the same layout inside, its index.md
+// naming the space in the frontmatter – it becomes a page with the
+// sub-space's pages below it.
 // Returns each page's parent and title from that structure, the records of
 // each database, and leaves out what is no page (the space's list, comments
 // and versions of the history option).
@@ -238,12 +241,30 @@ const SUBPAGES = /\n+## (?:Unterseiten|Sub-pages)\n([\s\S]*)$/;
 function flowplanLayout(entries: Map<string, ZipData>, nodes: Map<string, Node>, text: (path: string) => string) {
   const readme = entries.get("README.txt");
   if (!entries.has("index.md") || !/^﻿?Flowplan Markdown/.test(readme ? zipText(readme) : "")) return null;
-  const units = [...nodes.keys()].filter((key) => /^[^/]+\/index$/.test(key)).map((key) => key.slice(0, -"index".length));
+  const folderIndex = /^((?:[^/]+\/)*)[^/]+\/index$/;
+  // The folders of sub-spaces ("" the space itself), then the folders of
+  // the top-level pages directly in one of them.
+  const spaces = new Set([""]);
+  for (const key of [...nodes.keys()].filter((key) => folderIndex.test(key)).sort((a, b) => a.split("/").length - b.split("/").length)) {
+    const flowplan = spaces.has(folderIndex.exec(key)![1]) && nodes.get(key)!.kind === "document" ? splitFrontmatter(text(nodes.get(key)!.path)).data.flowplan : null;
+    if (flowplan && typeof flowplan === "object" && "space" in flowplan) spaces.add(key.slice(0, -"index".length));
+  }
+  const units = [...nodes.keys()]
+    .filter((key) => folderIndex.test(key) && spaces.has(folderIndex.exec(key)![1]))
+    .map((key) => key.slice(0, -"index".length))
+    // The nearest folder first (unitOf).
+    .sort((a, b) => b.length - a.length);
   // A space export: the space's own list is no page.
   if (units.length) nodes.delete("index");
   else units.push("");
   const unitOf = (key: string) => units.find((unit) => key.startsWith(unit));
-  const parents = new Map<string, string>(),
+  // What lies in a sub-space's folder goes below its page.
+  const parents = new Map<string, string>(
+      units.flatMap((unit) => {
+        const above = folderIndex.exec(`${unit}index`)?.[1];
+        return above ? [[`${unit}index`, `${above}index`] as const] : [];
+      }),
+    ),
     records = new Map<string, string[]>(),
     recordTitles = new Map<string, string>(),
     databases = new Map<string, string>(),

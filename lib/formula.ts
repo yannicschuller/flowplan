@@ -222,6 +222,22 @@ export function compileFormula(source: string): Compiled {
     const peek = () => tokens[at];
     const symbol = (value: string) =>
       peek().kind === "symbol" && peek().text === value;
+    // The operators as words, as Notion writes them: "a and b", "a or b" and
+    // "not a". After a value an identifier can be nothing else; "not" is one
+    // only where a value follows. and(…), or(…) and not(…) stay functions,
+    // and properties of these names stay properties.
+    const operator = () => {
+      const { kind, text } = peek();
+      if (kind === "symbol") return text;
+      return kind !== "identifier" ? "" : text === "and" ? "&&" : text === "or" ? "||" : "";
+    };
+    const negates = (token: Token) =>
+      token.kind === "identifier" &&
+      token.text === "not" &&
+      (["string", "number", "property"].includes(peek().kind) ||
+        symbol("!") ||
+        (peek().kind === "identifier" &&
+          (!operator() || tokens[at + 1]?.text === "(")));
     function expression(min = 0, depth = 0): Node {
       if (depth > 50)
         fail("Die Formel ist zu tief verschachtelt.", peek(), "#LIMIT");
@@ -237,13 +253,13 @@ export function compileFormula(source: string): Compiled {
         if (!symbol(")")) fail("Die schließende Klammer ) fehlt.", peek());
         at++;
       } else if (
-        token.kind === "symbol" &&
-        ["-", "+", "!"].includes(token.text)
+        (token.kind === "symbol" && ["-", "+", "!"].includes(token.text)) ||
+        negates(token)
       ) {
         const child = expression(7, depth + 1);
         left = {
           kind: "unary",
-          op: token.text,
+          op: token.kind === "identifier" ? "!" : token.text,
           child,
           start: token.start,
           end: child.end,
@@ -312,12 +328,13 @@ export function compileFormula(source: string): Compiled {
             end: token.end,
           };
       } else fail("Hier wird ein Wert oder eine Eigenschaft erwartet.", token);
-      while (peek().kind === "symbol" && (precedence[peek().text] || 0) > min) {
-        const op = tokens[at++];
-        const right = expression(precedence[op.text], depth + 1);
+      while ((precedence[operator()] || 0) > min) {
+        const op = operator();
+        at++;
+        const right = expression(precedence[op], depth + 1);
         left = {
           kind: "binary",
-          op: op.text,
+          op,
           left,
           right,
           start: left.start,
@@ -623,6 +640,24 @@ export function evaluateFormula(
       ? instant(valueDate, node).toZonedDateTimeISO(name)
       : Temporal.PlainDate.from(valueDate).toZonedDateTime(name);
   }
+  // <, >, <= and >=: two dates by their instants (a day starts at midnight
+  // UTC, as in dateBetween), everything else as numbers. An empty date is
+  // neither before nor after another one.
+  function ordered(
+    left: unknown,
+    right: unknown,
+    node: Span,
+    holds: (a: number, b: number) => boolean,
+  ): boolean {
+    const dates = [validDateValue(left), validDateValue(right)];
+    if (dates[0] && dates[1])
+      return holds(
+        instant(left, node).epochMilliseconds,
+        instant(right, node).epochMilliseconds,
+      );
+    if ((dates[0] && blank(right)) || (dates[1] && blank(left))) return false;
+    return holds(num(left, node), num(right, node));
+  }
   function unit(
     value: unknown,
     node: Span,
@@ -706,16 +741,16 @@ export function evaluateFormula(
           value = left !== right;
           break;
         case ">":
-          value = num(left, node) > num(right, node);
+          value = ordered(left, right, node, (a, b) => a > b);
           break;
         case "<":
-          value = num(left, node) < num(right, node);
+          value = ordered(left, right, node, (a, b) => a < b);
           break;
         case ">=":
-          value = num(left, node) >= num(right, node);
+          value = ordered(left, right, node, (a, b) => a >= b);
           break;
         case "<=":
-          value = num(left, node) <= num(right, node);
+          value = ordered(left, right, node, (a, b) => a <= b);
           break;
       }
       return guard(value, node);

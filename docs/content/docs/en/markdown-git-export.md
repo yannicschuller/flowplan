@@ -52,6 +52,7 @@ In the space, the owner enters:
 - the **repository address** (`https://`, without credentials), **branch** (default `main`), **user name** and an **access token with write access** (GitLab: user name `oauth2`);
 - the **frequency**: daily or weekly, plus **Run now**;
 - optionally **comments and earlier versions** (`<file>.comments.md`, `<file>.versions/`).
+- **Include sub-spaces** {since=0.17.0}: also pushes all [sub-spaces](/subspaces) you may read, as folders inside the folder of the space they sit in – including those with their own access and ones added later. It is on for new Git exports. An export set up before 0.17.0 keeps pushing only the space's own pages until you turn it on.
 
 What happens:
 

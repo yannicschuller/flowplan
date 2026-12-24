@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Formeln vergleichen Datumswerte direkt (Fällig < today()) und verstehen „and“, „or“ und „not“ als Wörter. Damit kommen mehr Formeln beim Notion-Import als Formel an",
+  "en": "Formulas compare dates directly (Due < today()) and understand “and”, “or” and “not” as words, so more formulas arrive as formulas when you import from Notion",
+  "fr": "Les formules comparent directement les dates (Échéance < today()) et comprennent « and », « or » et « not » en toutes lettres. Davantage de formules restent ainsi des formules lors de l’import depuis Notion",
+  "zh": "公式可以直接比较日期（截止日期 < today()），并支持单词形式的 and、or 和 not，从 Notion 导入时更多公式会保留为公式",
+  "issues": [
+    1715
+  ]
+}

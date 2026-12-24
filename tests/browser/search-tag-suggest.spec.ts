@@ -27,8 +27,9 @@ async function setup(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  // Letters only, so the tags are this run's alone.
-  const s = Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("");
+  // Letters only, so the tags are this run's alone, and no vowels: "iblaue"
+  // once came out, and tag-look.spec.ts found these tags by "Blau".
+  const s = Array.from({ length: 6 }, () => "bcdfghjklmnpqrstvwxz"[Math.floor(Math.random() * 20)]).join("");
   const home = boot.spaces[0] as { id: string; name: string };
   for (const name of [`${s}projekt`, `${s}pro`, `Alt ${s}prozess`, `${s}archiv`]) await command({ action: "tag.save", name, spaceId: home.id });
   for (const title of [`Notiz ${s} eins`, `Notiz ${s} zwei`]) await command({ action: "page.create", spaceId: home.id, title, kind: "document" });

@@ -23,6 +23,7 @@ type Status =
       tokenSet: boolean;
       frequency: "daily" | "weekly";
       history: boolean;
+      subspaces: boolean;
       last: Run | null;
       next: number | null;
       running: boolean;
@@ -38,6 +39,7 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
     [token, setToken] = useState(""),
     [frequency, setFrequency] = useState<"daily" | "weekly">("daily"),
     [history, setHistory] = useState(false),
+    [subspaces, setSubspaces] = useState(true),
     [busy, setBusy] = useState(false);
   const take = (next: Status) => {
     setStatus(next);
@@ -47,6 +49,7 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
     setUsername(next.username);
     setFrequency(next.frequency);
     setHistory(next.history);
+    setSubspaces(next.subspaces);
     setToken("");
   };
   useEffect(() => {
@@ -71,7 +74,7 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
   };
   const save = () =>
     act(() =>
-      api<Status>("/api/command", { action: "space.gitExport", spaceId, enabled: true, url: url.trim(), branch: branch.trim(), username: username.trim(), ...(token.trim() ? { token: token.trim() } : {}), frequency, history }),
+      api<Status>("/api/command", { action: "space.gitExport", spaceId, enabled: true, url: url.trim(), branch: branch.trim(), username: username.trim(), ...(token.trim() ? { token: token.trim() } : {}), frequency, history, subspaces }),
     );
   const when = (at: number) => formatDateTime(new Date(at), LOCALE_TAG);
   const last = status.last;
@@ -134,6 +137,18 @@ export function SpaceGitExport({ spaceId, onError }: { spaceId: string; onError:
         <label className="checkbox-label">
           <input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} disabled={busy} />
           <span>{t("Kommentare und frühere Versionen mitnehmen", "Include comments and earlier versions")}</span>
+        </label>
+        <label className="checkbox-label">
+          <input type="checkbox" checked={subspaces} onChange={(e) => setSubspaces(e.target.checked)} disabled={busy} />
+          <span>
+            {t("Unterbereiche einschließen", "Include sub-spaces")}
+            <small className="muted">
+              {t(
+                "Überträgt auch alle Unterbereiche, die du lesen darfst, als Ordner im Ordner ihres übergeordneten Bereichs – auch solche mit eigenen Rechten und später angelegte. Ausgeschaltet landen nur die eigenen Seiten dieses Bereichs im Repository.",
+                "Also pushes all sub-spaces you may read, as folders inside the folder of the space they sit in – including those with their own access and ones added later. When off, only this space's own pages go into the repository.",
+              )}
+            </small>
+          </span>
         </label>
       </div>
       {status.configured && (

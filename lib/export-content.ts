@@ -13,6 +13,7 @@ import { resolve } from "node:path";
 import { all, one, transaction } from "./db";
 import { HttpError, appUrl } from "./auth";
 import { requirePage, pageRole, spaceRole } from "./permissions";
+import { exportedSubspaces } from "./subspaces";
 import { lockedPageIds, requireUnlocked } from "./journal-extras";
 import { requirePlaintext, requirePlaintextSpace } from "./e2ee-server";
 import { database, rows } from "./api";
@@ -71,6 +72,9 @@ export type ExportSelection = {
 };
 export type ExportPage = {
   page: Page;
+  // A sub-space of the exported space (#1708) as a part of the document: a
+  // heading above its pages, `page` stands in for it with the space's id.
+  part?: boolean;
   // 0 for the root page or a top-level page of the space.
   depth: number;
   title: string;
@@ -203,20 +207,41 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
     "SELECT * FROM pages WHERE workspace_id=? AND deleted_at IS NULL AND synced=0 ORDER BY position,id",
     workspaceId,
   ), async (page) => !locked.has(page.id) && await pageRole(user, page));
-  const roots = space ? visible.filter((page) => page.space_id === space.id && !page.parent_id) : [root!];
   // Depth first, in the order of the page tree.
-  const selected: { page: Page; depth: number }[] = [];
+  type Chosen = { page: Page; depth: number; part?: boolean; encrypted?: boolean };
+  let selected: Chosen[] = [];
+  // The sub-spaces that come along, each checked on its own.
+  const subspaces = space ? await exportedSubspaces(user, space) : [];
   const seen = new Set<string>();
   const walk = (page: Page, depth: number) => {
     if (seen.has(page.id)) return;
     seen.add(page.id);
     selected.push({ page, depth });
-    if (selected.length > options.maxPages)
-      throw new HttpError(413, `Bitte höchstens ${options.maxPages} Seiten je ${options.format}-Export auswählen.`);
+    if (seen.size > options.maxPages)
+      throw new HttpError(
+        413,
+        subspaces.length
+          ? `Der Bereich hat mit seinen Unterbereichen mehr als ${options.maxPages} Seiten, zu viele für einen ${options.format}-Export. Bitte exportiere die Unterbereiche einzeln oder den Bereich als Markdown.`
+          : `Bitte höchstens ${options.maxPages} Seiten je ${options.format}-Export auswählen.`,
+      );
     if (options.children || space)
       for (const child of visible) if (child.parent_id === page.id) walk(child, depth + 1);
   };
-  for (const page of roots) walk(page, 0);
+  // As in the sidebar: a space's own pages, then its sub-spaces with theirs
+  // one level deeper. A sub-space without anything to read is left out.
+  const walkSpace = (spaceId: string, depth: number) => {
+    for (const page of visible) if (page.space_id === spaceId && !page.parent_id) walk(page, depth);
+    for (const { space: sub, parentId, encrypted } of subspaces) {
+      if (parentId !== spaceId) continue;
+      const before = selected;
+      selected = [];
+      if (!encrypted) walkSpace(sub.id, depth + 1);
+      if (selected.length || encrypted) before.push({ page: partPage(sub), depth, part: true, encrypted }, ...selected);
+      selected = before;
+    }
+  };
+  if (space) walkSpace(space.id, 0);
+  else walk(root!, 0);
   const pageCache = new Map<string, Page | null>();
   const readable = async (idOrUrl: string) => {
     let id = idOrUrl;
@@ -405,7 +430,17 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
       .map(([key, value]) => ({ name: key, value: Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? ct("Ja", "Yes") : ct("Nein", "No")) : String(value) }));
     return { tags, properties };
   };
-  const pages = (await mapAsync(selected, async ({ page, depth }): Promise<ExportPage | ExportPage[]> => {
+  const pages = (await mapAsync(selected, async ({ page, depth, part, encrypted }): Promise<ExportPage | ExportPage[]> => {
+    if (part)
+      return {
+        page,
+        depth,
+        part,
+        title: page.title,
+        html: encrypted ? `<p><em>${escaped(ct("Dieser Unterbereich ist Ende-zu-Ende verschlüsselt und nicht in diesem Export.", "This sub-space is end-to-end encrypted and not in this export."))}</em></p>` : "",
+        svg: null,
+        cover: null,
+      };
     // A cropped or turned cover (#804) as the address the server draws.
     const cover = page.cover.startsWith("/api/files/") && await fileInfo(page.cover) ? viewSource(page.cover, splitViewSource(page.cover).view, "?") : null;
     if (page.kind === "whiteboard") return { page, depth, title: page.title, html: "", svg: await boardSvg(page.id), cover };
@@ -504,6 +539,26 @@ async function collect(user: Identity, options: ExportSelection): Promise<Collec
   };
   return { root, space, name, pages, fileInfo, file, readable, pageUrl, boardSvg, ink };
 }
+
+// A sub-space as the heading of its part: an empty document with its name.
+const partPage = (space: Space): Page => ({
+  id: space.id,
+  workspace_id: space.workspace_id,
+  space_id: space.id,
+  parent_id: null,
+  title: space.name,
+  icon: space.icon,
+  cover: "",
+  kind: "document",
+  position: 0,
+  deleted_at: null,
+  created_by: space.owner_id,
+  updated_at: "",
+  locked: 0,
+  public_token: null,
+  full_width: 0,
+  font: "",
+} as Page);
 
 // A property as data (#1206): what propertyText() shows, as JSON values.
 async function propertyValue(

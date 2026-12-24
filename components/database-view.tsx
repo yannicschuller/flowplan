@@ -411,6 +411,8 @@ import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { RelationFilterBar } from "./relation-filter-bar";
 import { relationFilterFields } from "@/lib/relation-matching-schema";
+import { initialPickerFilter } from "@/lib/relation-default-filter";
+import { RelationDefaultFilter } from "./relation-default-filter";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
@@ -1074,6 +1076,7 @@ function DatabaseViewBody({
   const [relationTarget, setRelationTarget] = useState<{
     id: string;
     version?: number;
+    fields?: Field[];
     error?: string;
   }>();
   const [orderBusy, setOrderBusy] = useState(false),
@@ -2685,6 +2688,7 @@ function DatabaseViewBody({
           setRelationTarget({
             id: targetId,
             version: target.database.version,
+            fields: target.database.fields,
             error:
               target.role === "viewer"
                 ? t("Für Rückrelationen brauchst du Bearbeitungsrechte auf beide Datenbanken.", "Two-way relations need edit rights on both databases.")
@@ -3698,7 +3702,7 @@ function DatabaseViewBody({
     const target = f.type === "relation" ? f.relationPage : undefined;
     if (!target) return undefined;
     const offered = relationFilterFields(target === page.id ? fields : data.relatedSchemas?.[target]);
-    return offered.length ? { pageId: target, fields: offered, Bar: RelationFilterBar } : undefined;
+    return offered.length ? { pageId: target, fields: offered, Bar: RelationFilterBar, initial: initialPickerFilter(f, offered) } : undefined;
   };
   function openFieldSettings(f: Field) {
     setFieldDraft({
@@ -8378,6 +8382,8 @@ function DatabaseViewBody({
                 formulaFields,
                 "store",
               );
+            // Conditions still without a value are left out (#1709).
+            if (draft.pickerFilter) draft.pickerFilter = readyPersonal(draft.pickerFilter) as typeof draft.pickerFilter;
             // Options edited as text: a renamed option takes its records
             // along, an existing name written in its place merges it. That
             // changes records, so it is confirmed first (`carry`); declining
@@ -8485,11 +8491,12 @@ function DatabaseViewBody({
                   e.target.value === "@ai"
                     ? { ...f, type: AI_OUTPUT_TYPES.includes(f.type) ? f.type : "text", parent: undefined, ai: { prompt: f.ai?.prompt || "" } }
                     : e.target.value === "@parent"
-                    ? { ...f, type: "relation", parent: true, relationPage: page.id, ai: undefined }
+                    ? { ...f, type: "relation", parent: true, relationPage: page.id, pickerFilter: undefined, ai: undefined }
                     : {
                         ...f,
                         type: e.target.value as FieldType,
                         parent: undefined,
+                        pickerFilter: undefined,
                         ai: undefined,
                         ...(() => {
                           const options = optionsOfValues(e.target.value as FieldType, f);
@@ -8985,6 +8992,8 @@ function DatabaseViewBody({
                     setFieldDraft((f) => ({
                       ...f,
                       relationPage: e.target.value,
+                      // Its conditions name properties of the database before (#1709).
+                      pickerFilter: undefined,
                     }))
                   }
                 >
@@ -9041,6 +9050,19 @@ function DatabaseViewBody({
                 </p>
               )}
             </>
+          )}
+          {/* The conditions the picker opens with (#1709); also for the parent record of subtasks. */}
+          {fieldDraft.type === "relation" && editable && allowFieldChanges && (
+            <RelationDefaultFilter
+              field={fieldDraft}
+              fields={
+                fieldDraft.relationPage === page.id
+                  ? fields
+                  : (relationTarget?.id === fieldDraft.relationPage && relationTarget?.fields) || data.relatedSchemas?.[fieldDraft.relationPage || ""]
+              }
+              members={members}
+              onChange={(pickerFilter) => setFieldDraft((f) => ({ ...f, pickerFilter }))}
+            />
           )}
           {fieldDraft.type === "rollup" && (
             <>

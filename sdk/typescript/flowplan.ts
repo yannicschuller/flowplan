@@ -633,6 +633,23 @@ export type Field = {
   optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
   formula?: string;
   relationPage?: string;
+  /** Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before. */
+  pickerFilter?: {
+    kind: "group";
+    join: "and";
+    rules: ({
+      field: string;
+      op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+      value: string;
+      timeZone?: string;
+      days?: number;
+      values?: string[];
+      to?: string;
+      kind: "condition";
+      /** The property's type when the condition was set; written by the server. */
+      type?: string;
+    })[];
+  };
   relationField?: string;
   rollupField?: string;
   aggregate?: "count" | "show_original" | "show_unique" | "count_values" | "count_unique" | "count_empty" | "count_not_empty" | "percent_empty" | "percent_not_empty" | "sum" | "average" | "median" | "min" | "max" | "range" | "count_checked" | "count_unchecked" | "percent_checked" | "percent_unchecked" | "earliest_date" | "latest_date" | "date_range";
@@ -5047,6 +5064,23 @@ export type CommandDatabaseUpdate = {
     optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
     formula?: string;
     relationPage?: string;
+    /** Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before. */
+    pickerFilter?: {
+      kind: "group";
+      join: "and";
+      rules: ({
+        field: string;
+        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        value: string;
+        timeZone?: string;
+        days?: number;
+        values?: string[];
+        to?: string;
+        kind: "condition";
+        /** The property's type when the condition was set; written by the server. */
+        type?: string;
+      })[];
+    };
     relationField?: string;
     rollupField?: string;
     aggregate?: "count" | "show_original" | "show_unique" | "count_values" | "count_unique" | "count_empty" | "count_not_empty" | "percent_empty" | "percent_not_empty" | "sum" | "average" | "median" | "min" | "max" | "range" | "count_checked" | "count_unchecked" | "percent_checked" | "percent_unchecked" | "earliest_date" | "latest_date" | "date_range";
@@ -9517,12 +9551,12 @@ export class FlowplanClient {
     return this.request("GET", `/api/export/confluence`, { query }, options);
   }
 
-  /** A page with sub-pages or a whole space as one print view — Reads only. Either `page` (with `children=1` its sub-pages) or `space`. Answers with an HTML print view (cover, table of contents, one chapter per page) that a browser turns into a PDF; at most 200 pages. (GET /api/export/pdf) */
+  /** A page with sub-pages or a whole space as one print view — Reads only. Either `page` (with `children=1` its sub-pages) or `space`. Answers with an HTML print view (cover, table of contents, one chapter per page) that a browser turns into a PDF; at most 200 pages. A space comes with every sub-space you may read, each as a part of its own. (GET /api/export/pdf) */
   async exportPrintView(query?: { page?: string; children?: "0" | "1"; space?: string }, options?: RequestOptions): Promise<Response> {
     return this.request("GET", `/api/export/pdf`, { query }, options);
   }
 
-  /** A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `template` names a PDF template (`pdfTemplate.list`) to use instead of the standard layout – for a page, a record or records, not with `children` or `space`; it gets the data as `/data.json` (schema 1: page, database, records with every readable property's text and value, relations, files, content). `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file) */
+  /** A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `template` names a PDF template (`pdfTemplate.list`) to use instead of the standard layout – for a page, a record or records, not with `children` or `space`; it gets the data as `/data.json` (schema 1: page, database, records with every readable property's text and value, relations, files, content). `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures; a space comes with its sub-spaces, each as a part of its own. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file) */
   async exportPdfFile(query?: { page?: string; children?: "0" | "1"; space?: string; row?: string; view?: string; q?: string; print?: string; template?: string }, options?: RequestOptions): Promise<Response> {
     return this.request("GET", `/api/export/pdf-file`, { query }, options);
   }
@@ -9606,12 +9640,12 @@ export class FlowplanClient {
     return this.request("POST", `/api/pdf-templates/preview`, { json: body }, options);
   }
 
-  /** A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. (GET /api/export/epub) */
+  /** A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. A space comes with every sub-space you may read, each as a part of its own. (GET /api/export/epub) */
   async exportEpub(query?: { page?: string; children?: "0" | "1"; space?: string }, options?: RequestOptions): Promise<Response> {
     return this.request("GET", `/api/export/epub`, { query }, options);
   }
 
-  /** Export a page, record or space as Markdown — Reads only, so read tokens may use it. `markdown` answers with one file, `zip` with an archive (files, sub-pages, history). Code blocks are fenced with their language id as in VS Code/Shiki (```typescript, ```python, ```terraform …); the Markdown import also understands older ids and aliases (js, ts, py, sh, yml). A block's options follow the language: ```ts {3-5} showLineNumbers startLine=10, view=preview|split|code, collapsed, collapsedLines=15. (POST /api/markdown-export) */
+  /** Export a page, record or space as Markdown — Reads only, so read tokens may use it. `markdown` answers with one file, `zip` with an archive (files, sub-pages, history). With `spaceId` the archive holds the whole space with every sub-space you may read, as nested folders; end-to-end encrypted ones are only named. Code blocks are fenced with their language id as in VS Code/Shiki (```typescript, ```python, ```terraform …); the Markdown import also understands older ids and aliases (js, ts, py, sh, yml). A block's options follow the language: ```ts {3-5} showLineNumbers startLine=10, view=preview|split|code, collapsed, collapsedLines=15. (POST /api/markdown-export) */
   async markdownExport(body: MarkdownExportOptions, options?: RequestOptions): Promise<Response> {
     return this.request("POST", `/api/markdown-export`, { json: body }, options);
   }

@@ -4,6 +4,7 @@ import { pageRole } from "./permissions";
 import { formulaReferences } from "./formula";
 import type { Field, Identity, Page, Role } from "./types";
 import { guestTagOptions } from "./tag-fields";
+import { readablePickerFilters } from "./relation-default-filter-server";
 
 // Field-level permissions: a property may be readable or writable only for
 // some people. Rules, per property (`Field.access`):
@@ -203,7 +204,9 @@ export async function hiddenFieldsFor(
 // records they see (lib/tag-fields.ts).
 export async function visibleFields(user: Identity, page: Page, fields: Field[]) {
   const hidden = await hiddenFieldsFor(user, page, fields);
-  return await guestTagOptions(user, page, hidden.size ? fields.filter((f) => !hidden.has(f.id)) : fields);
+  // Filters of relation pickers (#1709): without conditions on properties of
+  // the linked database that this person does not see.
+  return await readablePickerFilters(user, await guestTagOptions(user, page, hidden.size ? fields.filter((f) => !hidden.has(f.id)) : fields));
 }
 // Ids of the properties not everyone with access to the database reads, with
 // what is worked out from them, also in related databases: left out where

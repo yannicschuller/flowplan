@@ -15,6 +15,7 @@ import { MAX_ORDERED_ROWS } from "./row-order";
 import { LIST_TITLE_MAX, LIST_TITLE_MIN } from "./list-title-width";
 import { rollupAggregates } from "./rollups";
 import { calculationsSchema } from "./database-summary";
+import { pickerFilterSchema } from "./relation-default-filter";
 import { fieldDefaultSchema } from "./field-defaults";
 const str = z.string().min(1).max(500);
 // Field-level permissions (lib/field-access.ts).
@@ -69,6 +70,12 @@ export const field = z.object({
     .optional(),
   formula: z.string().max(2000).optional(),
   relationPage: z.string().optional(),
+  // "Filter beim Auswählen" (#1709, lib/relation-default-filter.ts).
+  pickerFilter: pickerFilterSchema
+    .optional()
+    .describe(
+      "Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.",
+    ),
   relationField: z.string().optional(),
   rollupField: z.string().optional(),
   aggregate: z.enum(rollupAggregates).optional(),

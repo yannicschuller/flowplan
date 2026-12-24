@@ -1,10 +1,10 @@
 ---
-keywords: Word, Excel, PowerPoint, OpenDocument, docx, xlsx, pptx, odt, ods, odp, edit office files, Collabora Online, OnlyOffice, WOPI, office server, edit together, new file
+keywords: Word, Excel, PowerPoint, OpenDocument, docx, xlsx, pptx, odt, ods, odp, edit office files, Collabora Online, OnlyOffice, Euro-Office, WOPI, office server, edit together, new file
 ---
 
 # Editing office files
 
-You edit Word, Excel, PowerPoint and OpenDocument files right in Flowplan, several people at once too. For this the administrators run an office server of their own: Collabora Online or OnlyOffice.
+You edit Word, Excel, PowerPoint and OpenDocument files right in Flowplan, several people at once too. For this the administrators run an office server of their own: Collabora Online, OnlyOffice or its fork Euro-Office.
 
 Without an office server nothing changes: the files open in the [preview](/file-previews) as before or can be downloaded.
 
@@ -117,6 +117,38 @@ volumes:
 You create the value of `ONLYOFFICE_JWT_SECRET` yourself, for instance with `openssl rand -hex 32`, and put it into the `.env` file next to it. Flowplan doesn't need it.
 
 OnlyOffice converts OpenDocument and the old `.xls` for editing. Details of the layout can get lost on the way.
+
+### Euro-Office
+
+[Euro-Office](https://github.com/Euro-Office/DocumentServer) is a fork of OnlyOffice. Flowplan talks to it as it does to OnlyOffice, which is why the connection test calls it that too. Tried with version 9.3.10: Word, Excel, PowerPoint and OpenDocument files open, and a Word document was edited and saved.
+
+```yaml
+services:
+  euro-office:
+    image: ghcr.io/euro-office/documentserver
+    restart: unless-stopped
+    stop_grace_period: 60s
+    environment:
+      WOPI_ENABLED: "true"
+      # The address of Flowplan: only it may open files.
+      NODE_CONFIG: '{"services":{"CoAuthoring":{"ipfilter":{"rules":[{"address":"flowplan.example.com","allowed":true},{"address":"*","allowed":false}]}}}}'
+      # Only if Flowplan has an internal address for Euro-Office:
+      # ALLOW_PRIVATE_IP_ADDRESS: "true"
+      JWT_SECRET: ${EURO_OFFICE_JWT_SECRET}
+    volumes:
+      # The key pair Euro-Office signs with is in here too.
+      - euro-office-data:/var/www/euro-office/Data
+      - euro-office-lib:/var/lib/euro-office
+    ports:
+      - "127.0.0.1:8080:80"
+volumes:
+  euro-office-data:
+  euro-office-lib:
+```
+
+After the first start it takes a minute or two until the server answers.
+
+Two things to know first: the project itself calls its container images builds for testing. And the maker of OnlyOffice and Euro-Office disagree on whether the fork keeps to the licence terms. If in doubt, read the project's licence.
 
 ### Entering it in Flowplan
 

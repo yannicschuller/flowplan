@@ -6,6 +6,7 @@ import { templateCategoryIds } from "./template-categories";
 import { quotaCheckpoint } from "./instance-ops";
 import { applyAppearance } from "./page-covers";
 import { remapViewReferences } from "./view-references";
+import { copiedPickerFilter } from "./relation-default-filter";
 import { templateFlowlets } from "./flowlet-copy";
 import { instantiateTemplateFiles } from "./template-files";
 import {
@@ -264,10 +265,10 @@ export async function applyPageTemplate(
         "Doppelte Eigenschaft, Ansicht oder Datensatz-ID in Vorlage.",
       );
     const rowMap = new Map(source.rows.map((r) => [r.id, id()]));
-    const nextFields = await mapAsync(fields, async (f) => {
+    const nextFields = await mapAsync(fields, async (f): Promise<Field> => {
       if (!f.relationPage) return f;
       if (f.relationPage === source.database.page_id)
-        return { ...f, relationPage: page.id };
+        return copiedPickerFilter({ ...f, relationPage: page.id }, rowMap);
       try {
         const related = await requirePage(user, f.relationPage);
         if (
@@ -278,7 +279,7 @@ export async function applyPageTemplate(
       } catch {
         /* inaccessible external relations are not copied */
       }
-      return { ...f, relationPage: undefined };
+      return copiedPickerFilter({ ...f, relationPage: undefined });
     });
     const rewriteHtml = (html: string) =>
       cleanHtml(html, (tagName, attribs) => {
