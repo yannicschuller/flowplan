@@ -9,6 +9,7 @@ import { FileDoc, FilePpt } from "@phosphor-icons/react";
 import { isPresentationKind, officeKindOf } from "@/lib/office-files";
 import { openOffice } from "./office-viewer";
 import { useT } from "./i18n";
+import { OfficeEditLink } from "./office-edit-link";
 import { fileBlockDisplay } from "@/lib/file-blocks";
 import { useLiveFileName } from "./file-live-names";
 
@@ -47,6 +48,8 @@ export function OfficeCard({ node, selected }: NodeViewProps) {
           </span>
         </button>
       )}
+      {/* Without a preview of its own the office server at least shows it (#1664). */}
+      <OfficeEditLink src={src} name={name} className="file-preview-button office-card-edit" view={kind === "ppt" || kind === "doc"} />
     </NodeViewWrapper>
   );
 }

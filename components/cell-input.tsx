@@ -43,6 +43,7 @@ import { fileImageProps } from "./file-image-viewer";
 import { FileNameField } from "./file-name-field";
 import { onFileRenamed } from "./file-rename";
 import { openFileVersions } from "./file-versions";
+import { OfficeEditLink } from "./office-edit-link";
 // The records of a relation's database that can be made in its picker (#1517):
 // the database's name and what creates one there; true once it is there. The
 // id is the picker's, so trying the same title again never makes a second one.
@@ -952,6 +953,10 @@ function FilesInput({
                   <Eye size={13} aria-hidden />
                   {t("Vorschau", "Preview")}
                 </button>
+              )}
+              {/* An office server edits it (#1664), or shows what has no preview here. */}
+              {fileIdOf(url) && (
+                <OfficeEditLink src={url} name={fileLabel(url, names)} className="file-preview-button" view={!isPreviewableOffice(fileLabel(url, names)) && !isPreviewableSheet(fileLabel(url, names))} />
               )}
               {/* Its stored name (#1138): an uploaded file of this database. */}
               {!disabled && renaming !== url && fileIdOf(url) && names.has(url) && (

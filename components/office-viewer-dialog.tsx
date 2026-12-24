@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CaretLeft, CaretRight, DownloadSimple, FileDoc, FilePpt, ImageBroken, Info, X } from "@phosphor-icons/react";
 import { useLocale, useT } from "./i18n";
+import { OfficeEditLink } from "./office-edit-link";
 import { useViewerDialog } from "./use-viewer-dialog";
 import { localeTag } from "@/lib/i18n";
 import { isPresentationKind, listNumbers, officeImageUrl, officeKindOf, officePreviewUrl, type OfficeBlock, type OfficePreview } from "@/lib/office-files";
@@ -181,6 +182,7 @@ export default function OfficeViewerDialog({ src, title, onClose }: { src: strin
         <strong title={name}>{name}</strong>
         <span className="viewer3d-format">{format}</span>
         <span className="viewer3d-actions">
+          <OfficeEditLink src={src} name={name} className="viewer3d-tool is-labelled office-edit-tool" view />
           <a className="icon-button" href={src} download={name} aria-label={t("Herunterladen", "Download")} title={t("Original herunterladen", "Download the original")}>
             <DownloadSimple size={18} />
           </a>

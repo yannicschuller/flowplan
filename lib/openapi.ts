@@ -4555,6 +4555,8 @@ export const routesOutsideSpec: Record<string, string> = {
   "app/api/pages/[id]/link-check/handler.ts": "“Check links” of a database (#1176): the server asks foreign addresses, a few at a time for the dialog that shows them; internal to the browser app",
   "app/api/health/live/handler.ts": "Liveness probe for orchestrators (Kubernetes, load balancers); /api/health is the documented check",
   "app/api/health/ready/handler.ts": "Readiness probe for orchestrators (database, and in cluster mode Redis and object storage); /api/health is the documented check",
+  "app/api/office/[action]/handler.ts": "The office editor of the browser app (#1664): its tokens are tied to a browser session, never to an API token; the connection test is administration",
+  "app/api/wopi/files/[id]/[[...path]]/handler.ts": "WOPI (#1664): the instance's office server only, with a token for one file and its signature; never API tokens",
   "app/api/issue-sync/hook/[token]/handler.ts": "GitHub/GitLab/Forgejo issue webhooks, verified by their own token and signature",
   "app/api/issue-sync/preview/handler.ts": "Hover cards of issue links in the browser app; signed-in browser sessions only, never API tokens (no proxy to the providers' APIs)",
   "app/api/admin/instance-backup/handler.ts": "Administration only; tokens never administer",

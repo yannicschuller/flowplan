@@ -207,6 +207,9 @@ export function LinkPreview({
         "a[href], span[data-mention]",
       );
       if (!target || target.closest(".sidebar, .link-preview")) return;
+      // "Edit" below a file's card (#1664, office-edit-link.tsx) is a control,
+      // no text: the browser opens its tab.
+      if (target.matches("a[data-office-edit]")) return;
       // A link to a page of a PDF opens the side panel (pdf-viewer.tsx).
       if (pdfPageLink(target.getAttribute("href") || "")) return;
       // Opening a page removes the link before the pointer can leave it, so
