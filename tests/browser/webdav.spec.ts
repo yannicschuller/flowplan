@@ -47,6 +47,9 @@ test("folders as a network drive: switched on, connected, written and read", asy
   const run = `${info.project.name}${Date.now()}`;
   const space = boot.spaces[0] as { id: string; name: string };
   await webdav(false);
+  // Room for the file below, which is larger than the 10 MB of a body that
+  // passes proxy.ts.
+  await command({ action: "admin.settings", settings: { maxUploadMb: 20 } });
   const folder = (await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: space.id, parentId: null, kind: "folder", title: `Baustelle ${run}` })).id as string;
   try {
     // Off: no answer, and no section.
@@ -118,6 +121,7 @@ test("folders as a network drive: switched on, connected, written and read", asy
     expect(errors).toEqual([]);
   } finally {
     await webdav(false);
+    await command({ action: "admin.settings", settings: { maxUploadMb: 10 } });
     await command({ action: "page.delete", pageId: folder });
   }
 });
