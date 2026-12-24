@@ -69,6 +69,10 @@ test("the frame's CSS: only under the app's attributes, room at the top left, dr
   assert.match(css, /--desktop-titlebar-color: var\(--bg\);\s*--desktop-titlebar-symbol-color: var\(--text\);/);
   assert.match(css, /html\[data-desktop-titlebar="overlay"\]:not\(\[data-desktop-fullscreen\]\) \.topbar \{\s*padding-right: max\(27px, calc\(var\(--desktop-titlebar-controls\) \+ var\(--desktop-titlebar-inset-right\)\)\);/);
   assert.match(css, /:is\(\.ask-panel-head, \.side-panel-head\) \{\s*-webkit-app-region: drag;\s*padding-right: max\(10px, calc\(var\(--desktop-titlebar-controls\)/);
+  // Views over the whole window (#1697): every bar leaves the buttons' room,
+  // the view above the top bar is no drag area.
+  for (const bar of ["expand-viewer-bar", "viewer3d-bar", "viewer-state-bar", "pdf-viewer-bar", "study-focus-bar", "wb-player-bar"]) assert.equal(css.split(`.${bar}`).length - 1, 6, bar);
+  assert.match(css, /--desktop-room-right: calc\(var\(--desktop-titlebar-controls\) \+ var\(--desktop-titlebar-inset-right\)\);/);
   // No style attributes anywhere (strict CSP): the app sets the properties through the CSSOM.
   assert.doesNotMatch(read("lib/desktop-chrome.ts"), /style/);
 });

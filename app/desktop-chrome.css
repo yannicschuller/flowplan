@@ -118,6 +118,103 @@ html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
   -webkit-app-region: no-drag;
 }
 
+/* Views over the whole window (#1697): file viewers, study mode, the
+   prototype player, a large call, records as a page or a side panel, the
+   whiteboard in full screen … cover the top bar, but not the system's
+   buttons, which stay on top of everything. Their own bar is the title bar
+   then: it leaves the same room and drags the window. The views themselves
+   are no drag area: the top bar below them still is one, whatever lies
+   over it, and would take the clicks on their buttons. */
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
+  :is(.expand-viewer, .viewer3d, .viewer-state, .pdf-viewer, .study-focus, .wb-player, .wb-fullscreen, .presentation, .notebook-presentation, .present-remote-overlay, .meeting-expanded, .call-full, .modal) {
+  -webkit-app-region: no-drag;
+}
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading) {
+  -webkit-app-region: drag;
+}
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading)
+  :is(button, a, input, select, textarea, label, summary, [role], [tabindex], [contenteditable], .fp-select) {
+  -webkit-app-region: no-drag;
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
+  :is(.expand-viewer, .viewer3d, .viewer-state, .pdf-viewer, .study-focus, .wb-player, .wb-fullscreen, .presentation, .notebook-presentation, .present-remote-overlay, .meeting-expanded, .call-full, .modal) {
+  -webkit-app-region: no-drag;
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading) {
+  -webkit-app-region: drag;
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar, .call-full .side-panel-head, .modal-full > .modal-heading, .modal-side > .modal-heading, .drawio-maximized > .modal-heading)
+  :is(button, a, input, select, textarea, label, summary, [role], [tabindex], [contenteditable], .fp-select) {
+  -webkit-app-region: no-drag;
+}
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) {
+  --desktop-room-right: calc(var(--desktop-titlebar-controls) + var(--desktop-titlebar-inset-right));
+}
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar) {
+  padding-right: max(12px, var(--desktop-room-right));
+}
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .call-full .side-panel-head {
+  padding-right: max(10px, var(--desktop-room-right));
+}
+/* A record as a page is centred: only what reaches under the buttons. */
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .modal-full > .modal-heading {
+  padding-right: max(0px, calc(var(--desktop-room-right) - 23px - max(0px, (100vw - 1100px) / 2)));
+}
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen])
+  :is(.modal-full-wide, .modal-side, .drawio-maximized) > .modal-heading {
+  padding-right: max(0px, calc(var(--desktop-room-right) - 8px));
+}
+/* The traffic lights at the left (macOS). */
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen])
+  :is(.expand-viewer-bar, .viewer3d-bar, .viewer-state-bar, .pdf-viewer-bar, .study-focus-bar, .wb-player-bar) {
+  padding-left: max(16px, var(--desktop-inset));
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .call-full .side-panel-head {
+  padding-left: max(14px, var(--desktop-inset));
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .modal-full > .modal-heading {
+  padding-left: max(0px, calc(var(--desktop-inset) - 23px - max(0px, (100vw - 1100px) / 2)));
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) :is(.modal-full-wide, .drawio-maximized) > .modal-heading {
+  padding-left: max(0px, calc(var(--desktop-inset) - 8px));
+}
+/* A side panel reaches the left edge only in a window as narrow as itself. */
+@media (max-width: 708px) {
+  html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .modal-side > .modal-heading {
+    padding-left: max(0px, calc(var(--desktop-inset) - 20px));
+  }
+}
+/* Views with controls in both corners start below the buttons. */
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) {
+  --desktop-room-top: env(titlebar-area-height, 56px);
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) {
+  --desktop-room-top: 44px;
+}
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .whiteboard.wb-fullscreen {
+  --wb-inset-top: var(--desktop-room-top);
+}
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .meeting-block.meeting-expanded {
+  top: var(--desktop-room-top);
+}
+html[data-desktop-titlebar="overlay"]:not([data-desktop-fullscreen]) .present-remote-overlay {
+  padding-top: var(--desktop-room-top);
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .whiteboard.wb-fullscreen {
+  --wb-inset-top: var(--desktop-room-top);
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .meeting-block.meeting-expanded {
+  top: var(--desktop-room-top);
+}
+html[data-desktop-titlebar="inset"]:not([data-desktop-fullscreen]) .present-remote-overlay {
+  padding-top: var(--desktop-room-top);
+}
+
 /* data-desktop-material="mica" (Windows 11): the window's background is
    transparent and Mica shows wherever the page leaves it so – behind the
    sidebar only. The sidebar keeps a wash of its own colour, so its text
