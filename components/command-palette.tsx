@@ -698,7 +698,7 @@ function PaletteBody({
             }
           }}
         />
-        <kbd>esc</kbd>
+        {!phone && <kbd>esc</kbd>}
         {phone && (
           <button
             type="button"
