@@ -76,12 +76,12 @@ const SHOTS = {
   journal: { who: "alex", ...BIG, go: `page=${pageOf("alex", /^Journal$/)}` },
   "notebook-ipad-light": { who: "mia", ...BIG, go: `page=${I.notebook}`, run: notebookView },
   "pdf-annotate": { who: "mia", ...BIG, go: `page=${I.reading}`, run: openPdf },
-  "home-customize": { who: "mia", ...BIG, go: "", run: (p) => p.getByRole("button", { name: "Customize" }).click().then(() => sleep(1500)) },
+  "home-customize": { who: "mia", ...BIG, go: "", run: (p) => p.getByRole("button", { name: "Customise" }).click().then(() => sleep(1500)) },
   "mobile-board": { who: "alex", ...PHONE, go: `page=${pageOf("alex", /^Projects$/)}`, run: (p) => view(p, "Board") },
   "mobile-journal": { who: "alex", ...PHONE, go: `page=${pageOf("alex", /^Journal$/)}` },
   // The docs.
   "docs-notebook": { who: "mia", viewport: { width: 1440, height: 964 }, scale: 1.5, go: `page=${I.notebook}`, run: notebookView },
-  "docs-home-customize": { who: "mia", viewport: { width: 1440, height: 1060 }, scale: 1.5, go: "", run: (p) => p.getByRole("button", { name: "Customize" }).click().then(() => sleep(1500)) },
+  "docs-home-customize": { who: "mia", viewport: { width: 1440, height: 1060 }, scale: 1.5, go: "", run: (p) => p.getByRole("button", { name: "Customise" }).click().then(() => sleep(1500)) },
   "docs-draw-block": {
     who: "mia",
     viewport: { width: 1280, height: 900 },

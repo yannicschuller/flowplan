@@ -1,0 +1,183 @@
+/* The quick search (components/command-palette.tsx): where its window sits.
+   Its rows are in app/globals.css (.palette-…). Anchored at the top, so the
+   input stays where it is while the results below grow and shrink; only the
+   list scrolls. Tablets keep this window, with less room above it. */
+.modal.command-palette {
+  --palette-top: clamp(16px, 10dvh, 96px);
+  display: flex;
+  flex-direction: column;
+  width: min(640px, calc(100% - 32px));
+  max-height: calc(100dvh - var(--safe-top, 0px) - var(--safe-bottom, 0px) - 2 * var(--palette-top));
+  margin: var(--palette-top) auto auto;
+  overflow: hidden;
+}
+.command-palette > * {
+  flex-shrink: 0;
+}
+.command-palette > .palette-list {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.command-palette .palette-option {
+  min-height: var(--control-touch);
+}
+/* Under "Seite „…“ erstellen": where it goes; under the filter hint: which. */
+.command-palette .command-actions .palette-path {
+  display: block;
+}
+.command-palette > .search-filters {
+  justify-content: flex-start;
+}
+/* The options' sheet and its scrim lie over the search. */
+.modal.command-palette ~ .modal-overlay {
+  z-index: var(--z-modal);
+}
+@media (pointer: coarse) {
+  .modal.command-palette {
+    --palette-top: 16px;
+  }
+  /* The on-screen keyboard: the results end above it (components/
+     mobile-tab-bar.tsx sets where the visible area starts and ends). */
+  html.keyboard-docked .modal.command-palette {
+    top: calc(var(--keyboard-visible-top, 0px) + var(--safe-top, 0px));
+    bottom: auto;
+    max-height: calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px) - var(--safe-top, 0px) - 2 * var(--palette-top));
+  }
+}
+/* A phone held sideways is wider than the phone layout but has no room for
+   a list of its own: the window scrolls as a whole. */
+@media (max-height: 500px) and (min-width: 768px) {
+  .modal.command-palette {
+    display: block;
+    overflow: auto;
+  }
+  .command-palette > .palette-list {
+    max-height: none;
+  }
+}
+
+/* ===== Phones: the whole screen ===== */
+@media (max-width: 767.98px) {
+  .modal.command-palette {
+    --modal-edge: 0px;
+    --modal-pad-bottom: 0px;
+    --palette-top: 0px;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: auto;
+    max-height: none;
+    margin: 0;
+    padding: calc(max(var(--safe-top, 0px), var(--desktop-room-top, 0px)) + var(--space-1)) calc(var(--space-3) + var(--safe-right, 0px)) 0 calc(var(--space-3) + var(--safe-left, 0px));
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+    animation: fade-in var(--motion-fast) var(--ease-standard) backwards;
+  }
+  html.keyboard-docked .modal.command-palette {
+    top: var(--keyboard-visible-top, 0px);
+    bottom: auto;
+    height: calc(var(--keyboard-visible-end) - var(--keyboard-visible-top, 0px));
+    max-height: none;
+  }
+  /* "Back" and the input's placeholder say what this is; the dialog keeps
+     its name for screen readers. */
+  .command-palette > .modal-heading {
+    display: none;
+  }
+  .command-palette > .command-search {
+    gap: var(--space-1);
+    margin: 0;
+    padding-bottom: var(--space-1);
+  }
+  .command-palette > .command-search input {
+    min-width: 0;
+    height: var(--control-touch);
+  }
+  .command-palette > .command-search > .icon-button {
+    flex: none;
+    justify-content: center;
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+  .command-palette .palette-options-button.active {
+    background: var(--blue-light);
+    color: var(--blue);
+  }
+  /* The kinds in one row, sideways to the screen's edges. */
+  .command-palette > .search-filters {
+    display: block;
+    margin: 0 calc(-1 * var(--space-3));
+  }
+  .command-palette > .search-filters > [role="radiogroup"] {
+    flex-wrap: nowrap;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .command-palette > .search-filters > [role="radiogroup"]::-webkit-scrollbar {
+    display: none;
+  }
+  .command-palette > .search-filters .chip {
+    position: relative;
+    flex: none;
+    min-height: var(--control-lg);
+    padding-inline: var(--space-3);
+    white-space: nowrap;
+  }
+  .command-palette > .search-filters .chip::after {
+    content: "";
+    position: absolute;
+    inset: -4px 0;
+  }
+  .command-palette > :is(.search-tokens, .palette-split-hint) {
+    margin-bottom: 0;
+  }
+  .command-palette > .palette-list {
+    flex: 1 1 0;
+    max-height: none;
+    margin: 0 calc(-1 * var(--space-1));
+    padding-bottom: calc(var(--space-3) + var(--safe-bottom, 0px));
+    overscroll-behavior-y: contain;
+  }
+  /* Room for "Tastatur ausblenden" (components/hide-keyboard-button.tsx). */
+  html.keyboard-docked .command-palette > .palette-list {
+    padding-bottom: 60px;
+  }
+
+  /* ---- Search options ---- */
+  .palette-options > .palette-options-field {
+    display: grid;
+    gap: var(--space-1);
+    margin-bottom: var(--space-3);
+    color: var(--secondary);
+    font-size: var(--text-sm);
+  }
+  .palette-options .search-tag-filter {
+    display: flex;
+  }
+  .palette-options :is(.fp-select, .search-tag-filter > input) {
+    width: 100%;
+    min-height: var(--control-touch);
+  }
+  .palette-options > :is(.chip, .button) {
+    width: 100%;
+    min-height: var(--control-touch);
+    justify-content: center;
+    margin-top: var(--space-2);
+  }
+  .palette-options > .chip {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--secondary);
+    font-size: var(--text-base);
+  }
+  .palette-options > .chip.active {
+    border-color: var(--blue);
+    background: var(--blue-light);
+    color: var(--blue);
+  }
+}

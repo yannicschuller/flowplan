@@ -403,7 +403,7 @@ export function MailAiBar({ envelope, mail, onDraftReply }: { envelope: ListedEn
     <section className="mail-ai" aria-label={t("KI für diese Mail", "AI for this mail")}>
       <div className="mail-ai-buttons">
         <Button size="sm" variant="ghost" icon={<Sparkle size={16} />} loading={busy === "summarize"} onClick={() => go("summarize")}>
-          {t("Zusammenfassen", "Summarize")}
+          {t("Zusammenfassen", "Summarise")}
         </Button>
         <Button size="sm" variant="ghost" icon={<ListChecks size={16} />} loading={busy === "tasks"} onClick={() => go("tasks")}>
           {t("Aufgaben vorschlagen", "Suggest tasks")}

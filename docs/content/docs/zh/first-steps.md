@@ -20,7 +20,7 @@ keywords: 入门, 开始, 账户, 界面, 主页, 帮助
 
 ## 引导
 
-创建账户后，Flowplan 会带你走一遍最重要的设置：语言和外观、（管理员）实例的设置、（如果需要）从你之前使用的工具迁移、第一批页面、**你需要什么？**（你会看到哪些功能，见 [Choosing features](/feature-assistant)）、通知，以及在这台设备上离线使用。每一步都可以跳过；之后，侧边栏中的 **入门** 清单会继续帮助你。各个步骤的详细说明见 [Introduction and settings](/settings#the-introduction)。
+创建账户后，Flowplan 会带你走一遍最重要的设置：语言和外观、从你之前使用的工具迁移，以及你用 Flowplan 做什么。从 0.17.0 版本起，引导只有四步，新账户先只显示日常功能，其他功能可在需要时开启（见 [Show and hide features](/settings#show-and-hide-features)）。每一步都可以跳过；之后，侧边栏中的 **入门** 清单会继续帮助你。各个步骤的详细说明见 [Introduction and settings](/settings#the-introduction)。
 
 从 Notion、AFFiNE、Obsidian、Evernote、Confluence 或 Google Docs 迁移过来？你可以在引导中（**你从哪里来？** 这一步）导入页面，也可以随时在 **设置 → 导入与导出** 中导入。会导入哪些内容、怎样做最好，见 [Moving to Flowplan](/migrate)。
 

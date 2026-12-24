@@ -1,8 +1,8 @@
 // The "/" block menu: filtering ("/h2", "/todo" or "/tab" find their block by
 // name, short alias or description; the best match comes first so Enter picks
-// it), the sections of the menu and the recently used blocks.
+// it) and the sections of the menu.
 export type SlashGroup =
-  | "recent"
+  | "common"
   | "ai"
   | "text"
   | "lists"
@@ -16,8 +16,12 @@ export type SlashGroup =
 // "extensions": block types of the workspace's block extensions (lib/plugins.ts).
 export const SLASH_GROUPS: SlashGroup[] = ["ai", "text", "lists", "blocks", "media", "math", "database", "extensions", "advanced"];
 
+// Without a query the ones used most come first, in this order (they do not
+// appear a second time in their own group).
+export const SLASH_COMMON = ["text", "h1", "h2", "h3", "bullets", "numbered", "todo", "table", "file", "subpage", "database"];
+
 export type SlashCommand = {
-  // Stable identifier, remembered as recently used ("h2", "callout-tip" …).
+  // Stable identifier ("h2", "callout-tip" …).
   id?: string;
   name: string;
   description: string;
@@ -77,25 +81,20 @@ export function flattenCommands<T extends SlashCommand>(commands: T[]): T[] {
   return commands.flatMap((command) => [command, ...((command.children as T[] | undefined) || [])]);
 }
 
-// The sections of the menu. Without a query: the recently used blocks first,
-// then every group in its order. With a query: the matches (second-level
+// The sections of the menu. Without a query: the common blocks first, then
+// the others, every group in its order. With a query: the matches (second-level
 // entries included, so "/tip" finds the tip callout right away) grouped, the
 // groups ordered by their best match, so the first entry is the best one.
 export function slashSections<T extends SlashCommand>(
   commands: T[],
   query: string,
-  recents: string[] = [],
 ): SlashSection<T>[] {
   if (!query.trim()) {
     const sections: SlashSection<T>[] = [];
-    const all = flattenCommands(commands);
-    const recent = recents
-      .map((id) => all.find((command) => command.id === id))
-      .filter((command): command is T => !!command)
-      .slice(0, MAX_RECENTS);
-    if (recent.length) sections.push({ group: "recent", items: recent });
+    const common = SLASH_COMMON.map((id) => commands.find((command) => command.id === id)).filter((command): command is T => !!command);
+    if (common.length) sections.push({ group: "common", items: common });
     for (const group of SLASH_GROUPS) {
-      const items = commands.filter((command) => (command.group || "advanced") === group);
+      const items = commands.filter((command) => (command.group || "advanced") === group && !common.includes(command));
       if (items.length) sections.push({ group, items });
     }
     return sections;
@@ -109,25 +108,6 @@ export function slashSections<T extends SlashCommand>(
     else sections.push({ group, items: [command] });
   }
   return sections;
-}
-
-// Recently used blocks, kept in this browser.
-export const MAX_RECENTS = 5;
-const RECENTS_KEY = "flowplan.slash-recents";
-export function readSlashRecents(): string[] {
-  try {
-    const stored = JSON.parse(localStorage.getItem(RECENTS_KEY) || "[]");
-    return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string").slice(0, MAX_RECENTS) : [];
-  } catch {
-    return [];
-  }
-}
-export function rememberSlashCommand(id: string, current = readSlashRecents()): string[] {
-  const next = [id, ...current.filter((other) => other !== id)].slice(0, MAX_RECENTS);
-  try {
-    localStorage.setItem(RECENTS_KEY, JSON.stringify(next));
-  } catch {}
-  return next;
 }
 
 // "/Seite" (#444): a new sub-page of this page (of a record: below the

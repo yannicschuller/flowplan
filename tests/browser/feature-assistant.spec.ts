@@ -11,42 +11,38 @@ import { keepInstanceAi } from "./instance-ai";
 
 keepInstanceAi();
 
-// #838: the feature assistant – "Was brauchst du?" in a new account's
-// introduction, "Assistent öffnen" in Settings → Funktionen, the
-// administrator's step "Was braucht deine Instanz?" and the AI free text.
+// #838: the feature assistant – "Was brauchst du?" in Settings → Funktionen
+// ("Assistent öffnen"), "Was braucht deine Instanz?" in Administration →
+// Instanz and the AI free text. The introduction has neither of them any
+// more (tests/browser/onboarding.spec.ts, calm-start.spec.ts).
 //
 // Test plan
-//   1. A new account (desktop and phone): the goal "Studium & Schreiben"
-//      pre-ticks "Lernen"; one question answered by keyboard (focus on the
-//      question's heading, Tab, Space); the proposal shows "n von <all blocks>
-//      Funktionen für dich" (n as lib/feature-assistant computes it: the
-//      opt-in blocks – chat, calls … – stay off while the workspace has
-//      not switched them on, OPT_IN_MODULES) and the
-//      reasons ("Weil du „Lernen“ gewählt hast: Lernkarten an", "… KI aus");
-//      a switch changed says "Von dir umgestellt" and the count follows;
-//      "Übernehmen" saves only the own list and goes on; Settings →
-//      Funktionen and "Neue Seite" follow (no whiteboard). On the phone:
-//      tiles in one column, the actions stay in view.
-//   2. Skipped: "Schritt überspringen" changes nothing; the introduction
-//      opened again has no such step.
+//   1. A person (desktop and phone): "Lernen"; one question answered by
+//      keyboard (focus on the question's heading, Tab, Space); the proposal
+//      shows "n von <all blocks> Funktionen für dich" (n as
+//      lib/feature-assistant computes it: the opt-in blocks – chat, calls …
+//      – stay off while the workspace has not switched them on,
+//      OPT_IN_MODULES) and the reasons ("Weil du „Lernen“ gewählt hast:
+//      Lernkarten an", "… KI aus"); a switch changed says "Von dir
+//      umgestellt" and the count follows; "Übernehmen" saves only the own
+//      list; the cards and "Neue Seite" follow (no whiteboard). On the
+//      phone: tiles in one column, the actions stay in view.
 //   3. Settings → Funktionen → "Assistent öffnen": a block the workspace
-//      switched off is greyed and keeps its value; hiding flashcards with a
-//      deck asks first ("Du hast 1 Stapel – …"), "Abbrechen" saves nothing;
-//      afterwards the sidebar has no "Lernen".
-//   4. A new administrator's introduction: "Was braucht deine Instanz?"
-//      with the admin questions, "Nur für neue Konten ausblenden", the
-//      protective settings unticked – only the ticked one changes; the
-//      person's step then starts at the proposal with those answers.
+//      switched off is greyed and keeps its value; hiding flashcards asks
+//      nothing, also with a deck (it deletes nothing); afterwards the
+//      sidebar has no "Lernen".
+//   4. The instance's assistant for new accounts: the admin questions, "Nur
+//      für neue Konten ausblenden", the protective settings unticked – only
+//      the ticked one changes.
 //   5. Administration → Instanz → "Assistent öffnen": "Für alle abschalten"
 //      asks first and switches off for the instance.
 //   6. AI free text against a stub OpenAI-compatible provider: the prompt
 //      carries the text between markers, the cards show "Vorschlag der KI",
 //      nothing changes before "Übernehmen"; an unusable answer shows an
 //      error and the questions keep working; AI off: no field.
-//   7. English: the whole person step in English.
+//   7. English: the person's assistant in English.
 //   8. "Ohne KI" on the first screen (#1374): AI off for the person (their
-//      AI settings, the block "KI" hidden), no AI field in the questions,
-//      "Möchtest du KI nutzen?" answered "Nein".
+//      AI settings, the block "KI" hidden), and no feature assistant.
 // Screenshots for the review with ASSISTANT_SHOTS (a folder): light and
 // dark, desktop and phone (the projects), German and English (7.).
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -92,11 +88,14 @@ const command = async (page: Page, data: Record<string, unknown>) => {
 const bootOf = async (page: Page) => await (await page.request.get(`${origin}/api/bootstrap`)).json();
 const modulesOf = async (page: Page) => (await bootOf(page)).modules as { hidden: string[]; own: boolean };
 const adminSettings = async (page: Page) => (await (await page.request.get(`${origin}/api/admin`)).json()).settings as Record<string, unknown>;
-// "Einführung überspringen" after the first screen asks first (#1374).
-async function skipIntroduction(page: Page, intro: ReturnType<Page["getByRole"]>) {
-  await intro.getByRole("button", { name: "Einführung überspringen" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Einführung beenden" }).click();
-  await expect(intro).toBeHidden();
+// "Assistent öffnen" in Settings → Funktionen.
+async function openAssistant(page: Page, language: "de" | "en" = "de") {
+  await page.goto("about:blank");
+  await page.goto(`${origin}/#settings/features`);
+  await page.locator("#modules").getByRole("button", { name: language === "de" ? "Assistent öffnen" : "Open assistant" }).click({ timeout: LOAD });
+  const assistant = page.getByRole("dialog", { name: language === "de" ? "Was brauchst du?" : "What do you need?" });
+  await expect(assistant).toBeVisible();
+  return assistant;
 }
 const PROTECTED = ["modulesOff", "modulesDefault", "allowSignup", "publicMinAgeDays", "publicDailyLimit"] as const;
 const pick = (settings: Record<string, unknown>) => Object.fromEntries(PROTECTED.map((k) => [k, settings[k]]));
@@ -118,31 +117,19 @@ async function answer(scope: ReturnType<Page["getByRole"]>, labels: string[], ne
   await scope.getByRole("button", { name: next, exact: true }).click();
 }
 
-test("a new account: questions, the proposal with reasons, Übernehmen – settings and Neue Seite follow", async ({ browser }, info) => {
+test("questions, the proposal with reasons, Übernehmen – settings and Neue Seite follow", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.setTimeout(180_000);
   const mobile = isMobile(info);
-  const lea = account("Lea Neu", { fresh: true });
+  const lea = account("Lea Neu");
   const { context, page, errors } = await signedIn(browser, lea.token, info);
   try {
-    await page.goto(`${origin}/`);
-    const intro = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-    await expect(intro.getByRole("heading", { name: "Hallo Lea!" })).toBeVisible({ timeout: LOAD });
-    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Woher kommst du?" })).toBeVisible();
-    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Womit möchtest du starten?" })).toBeVisible();
-    await intro.getByRole("radiogroup", { name: "Wofür nutzt du Flowplan vor allem?" }).getByText("Studium & Schreiben").click();
-    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-
-    // The step: its heading first, then the questions.
-    const heading = intro.getByRole("heading", { name: "Was brauchst du?", level: 2 });
-    await expect(heading).toBeFocused();
+    const intro = await openAssistant(page);
     // Ten questions until "Allein" skips the three about chat, calls and
     // guests.
     await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 10" })).toBeVisible();
     await expect(intro.getByRole("list", { name: "Fortschritt" }).getByRole("listitem")).toHaveCount(11);
-    // The goal answered the first question already.
+    await intro.locator(".assistant-tile", { hasText: "Lernen" }).click();
     await expect(intro.getByRole("checkbox", { name: "Lernen" })).toBeChecked();
     await expect(intro.getByRole("checkbox", { name: "Arbeit & Projekte" })).not.toBeChecked();
     await expect(intro.getByText("Mehrere Antworten möglich – oder keine.")).toBeVisible();
@@ -154,12 +141,7 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
       expect(Math.abs(b!.x - a!.x)).toBeLessThan(2);
     }
     await shot(page, info, "838-onboarding-q1");
-    // The bar at the top moves on with every question (#1374).
-    const fill = intro.locator(".onboarding-steps .onboarding-step-fill");
-    const before = (await fill.boundingBox())!.width;
-    await expect(intro.getByRole("button", { name: "Schritt überspringen" })).toBeVisible();
     await intro.getByRole("button", { name: "Nächste Frage", exact: true }).click();
-    await expect.poll(async () => (await fill.boundingBox())!.width).toBeGreaterThan(before);
 
     // By keyboard: the question's heading has the focus, Tab reaches the
     // first answer, Space chooses it.
@@ -201,7 +183,7 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     await intro.locator('[data-block="flashcards"]').scrollIntoViewIfNeeded();
     if (mobile) {
       // The actions stay in view while the cards scroll.
-      const bar = intro.locator(".onboarding-actions");
+      const bar = intro.locator(".modal-actions");
       const box = await bar.boundingBox();
       expect(box!.y + box!.height).toBeLessThanOrEqual(845);
       await expect(bar.getByRole("button", { name: "Übernehmen" })).toBeInViewport();
@@ -210,22 +192,15 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
     // Nothing is saved before "Übernehmen".
     expect((await modulesOf(page)).own).toBe(false);
     await intro.getByRole("button", { name: "Übernehmen" }).click();
-    // The new account's sample pages may hold a form: hiding it asks first.
-    const ask = page.getByRole("alertdialog");
-    if (await ask.waitFor({ timeout: 3000 }).then(() => true, () => false)) {
-      await expect(ask).toContainText("trotzdem ausblenden?");
-      await ask.getByRole("button", { name: "Ausblenden" }).click();
-    }
-    await expect(intro.getByRole("heading", { name: "Was Flowplan anders macht" })).toBeVisible();
+    // Hiding deletes nothing: no question.
+    await expect(intro).toBeHidden();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     // Chat and calls are locked while the workspace has them off: their
     // stored value stays (nothing hidden), whatever the proposal says.
     const expected = personChange({ chosenOff: off.filter((m) => m !== "journal"), hidden: [], workspaceOff }).hidden;
     await expect.poll(() => modulesOf(page)).toEqual(expect.objectContaining({ own: true, hidden: expected }));
-    await skipIntroduction(page, intro);
 
     // Settings → Funktionen shows the result.
-    await page.goto("about:blank");
-    await page.goto(`${origin}/#settings/features`);
     const cards = page.locator("#modules");
     await expect(cards).toBeVisible({ timeout: LOAD });
     await expect(cards.getByRole("switch", { name: "Whiteboards", exact: true })).not.toBeChecked();
@@ -247,43 +222,7 @@ test("a new account: questions, the proposal with reasons, Übernehmen – setti
   }
 });
 
-test("skipped: nothing changes, and the introduction opened again has no such step", async ({ browser }, info) => {
-  test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
-  test.skip(isMobile(info), "The skip itself is the same on the phone (1. covers the layout).");
-  test.setTimeout(120_000);
-  const max = account("Max Eilig", { fresh: true });
-  const { context, page, errors } = await signedIn(browser, max.token, info);
-  try {
-    await page.goto(`${origin}/`);
-    const intro = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-    await expect(intro.getByRole("heading", { name: "Hallo Max!" })).toBeVisible({ timeout: LOAD });
-    for (let i = 0; i < 3; i++) await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Was brauchst du?" })).toBeVisible();
-    await intro.locator(".assistant-tile", { hasText: "Persönliches" }).click();
-    await intro.getByRole("button", { name: "Schritt überspringen" }).click();
-    await expect(intro.getByRole("heading", { name: "Was Flowplan anders macht" })).toBeVisible();
-    // Back: the step is still there, with the answer.
-    await intro.getByRole("button", { name: "Zurück" }).click();
-    await expect(intro.getByRole("checkbox", { name: "Persönliches" })).toBeChecked();
-    await intro.getByRole("button", { name: "Schritt überspringen" }).click();
-    await skipIntroduction(page, intro);
-    expect(await modulesOf(page)).toEqual(expect.objectContaining({ own: false, hidden: [] }));
-
-    // Opened again (Settings → Darstellung & Sprache): no "Was brauchst du?".
-    await page.goto("about:blank");
-    await page.goto(`${origin}/#settings/appearance/introduction`);
-    await page.getByRole("button", { name: "Einführung starten" }).click();
-    await expect(intro.getByRole("heading", { name: /^Hallo / })).toBeVisible();
-    for (let i = 0; i < 3; i++) await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Was Flowplan anders macht" })).toBeVisible();
-    await expect(intro.getByRole("heading", { name: "Was brauchst du?" })).toHaveCount(0);
-    expect(errors).toEqual([]);
-  } finally {
-    await context.close();
-  }
-});
-
-test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, content asks first, the sidebar follows", async ({ browser }, info) => {
+test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, hiding asks nothing, the sidebar follows", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.setTimeout(150_000);
   const mobile = isMobile(info);
@@ -296,13 +235,7 @@ test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, conte
     await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "database", databaseKind: "flashcards", title: "Vokabeln" });
     // The owner (Ida) switches draw.io off for the workspace.
     await command(page, { action: "workspace.modules", workspaceId: boot.workspace.id, off: ["drawio"] });
-    const counted = page.waitForResponse((r) => r.url().includes("/api/command") && !!r.request().postData()?.includes("features.counts"));
-    await page.goto("about:blank");
-    await page.goto(`${origin}/#settings/features`);
-    await counted;
-    await page.locator("#modules").getByRole("button", { name: "Assistent öffnen" }).click();
-    const assistant = page.getByRole("dialog", { name: "Was brauchst du?" });
-    await expect(assistant).toBeVisible();
+    const assistant = await openAssistant(page);
     await shot(page, info, "838-settings-q1");
     await answer(assistant, ["Persönliches"]);
     // purpose answered; team, talk, video, guests, writing, planning, mail, automation follow (#956).
@@ -316,18 +249,11 @@ test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, conte
     await expect(drawio).not.toContainText("vorerst aus");
     await expect(assistant.locator('[data-block="flashcards"]')).toContainText("Lernkarten: vorerst aus – jederzeit einschaltbar");
     await shot(page, info, "838-settings-proposal");
-    // A deck exists: it asks; "Abbrechen" saves nothing.
+    // A deck exists: hiding deletes nothing, so it does not ask.
     await assistant.getByRole("button", { name: "Übernehmen" }).click();
-    const ask = page.getByRole("alertdialog");
-    await expect(ask).toContainText("Du hast 1 Stapel – „Lernkarten“ trotzdem ausblenden?");
-    await shot(page, info, "838-settings-warning");
-    await ask.getByRole("button", { name: "Abbrechen" }).click();
-    await expect(assistant).toBeVisible();
-    expect((await modulesOf(page)).own).toBe(false);
-    await assistant.getByRole("button", { name: "Übernehmen" }).click();
-    await page.getByRole("alertdialog").getByRole("button", { name: "Ausblenden" }).click();
     await expect(assistant).toBeHidden();
     await expect.poll(async () => (await modulesOf(page)).hidden).toContain("flashcards");
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     const hidden = (await modulesOf(page)).hidden;
     expect(hidden).not.toContain("drawio");
     expect(hidden).not.toContain("journal");
@@ -352,22 +278,19 @@ test("Settings → Funktionen → Assistent öffnen: locked blocks greyed, conte
   }
 });
 
-test("a new administrator: the instance's step, hidden for new accounts, only the ticked protective setting changes", async ({ browser }, info) => {
+test("Administration → Instanz → Assistent öffnen: hidden for new accounts, only the ticked protective setting changes", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.setTimeout(180_000);
-  const ada = account("Ada Admin", { fresh: true, groups: ["flowplan-admins"] });
+  const ada = account("Ada Admin", { groups: ["flowplan-admins"] });
   const { context, page, errors } = await signedIn(browser, ada.token, info);
   let before: Record<string, unknown> | null = null;
   try {
     before = pick(await adminSettings(page));
     await command(page, { action: "admin.settings", settings: { allowSignup: false, publicMinAgeDays: 0, publicDailyLimit: 0, modulesDefault: [] } });
-    await page.goto(`${origin}/`);
-    const intro = page.getByRole("dialog", { name: "Willkommen bei Flowplan" });
-    await expect(intro.getByRole("heading", { name: "Hallo Ada!" })).toBeVisible({ timeout: LOAD });
-    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Instanz einrichten" })).toBeVisible();
-    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Was braucht deine Instanz?" })).toBeFocused();
+    await page.goto(`${origin}/#settings/instance/general/modules-off`);
+    await page.locator("#modules-off").getByRole("button", { name: "Assistent öffnen" }).click({ timeout: LOAD });
+    const intro = page.getByRole("dialog", { name: "Was braucht deine Instanz?" });
+    await expect(intro).toBeVisible();
     await expect(intro.locator(".assistant-count", { hasText: "Frage 1 von 12" })).toBeVisible();
     await answer(intro, ["Verein & Gemeinschaft"]);
     await answer(intro, ["Mit einem Team"]);
@@ -404,22 +327,13 @@ test("a new administrator: the instance's step, hidden for new accounts, only th
     await checklist.scrollIntoViewIfNeeded();
     await shot(page, info, "838-admin-checklist");
     await intro.getByRole("button", { name: "Übernehmen" }).click();
-    await expect(intro.getByRole("heading", { name: "Woher kommst du?" })).toBeVisible();
+    await expect(intro).toBeHidden();
     const saved = await adminSettings(page);
     expect(saved.modulesDefault).toEqual((instanceChange({ chosenOff: off, target: "default", modulesOff: before.modulesOff as never, modulesDefault: [] }) as { modulesDefault: string[] }).modulesDefault);
     expect(saved.modulesOff).toEqual(before.modulesOff);
     expect(saved.publicDailyLimit).toBe(10);
     expect(saved.publicMinAgeDays).toBe(0);
     expect(saved.allowSignup).toBe(false);
-
-    // The person's step starts at the proposal with the admin's answers.
-    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Was brauchst du?" })).toBeVisible();
-    await expect(intro.getByRole("status").filter({ hasText: "Funktionen für dich" })).toBeVisible();
-    await expect(intro.getByRole("button", { name: "Antworten ändern" })).toBeVisible();
-    await intro.getByRole("button", { name: "Schritt überspringen" }).click();
-    await skipIntroduction(page, intro);
     expect(errors).toEqual([]);
   } finally {
     if (before) await page.request.post(`${origin}/api/command`, { headers: { origin }, data: { action: "admin.settings", settings: before } });
@@ -514,12 +428,7 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
           { id: "jetpack", on: true, reason: "unknown" },
         ],
       });
-    const counted = page.waitForResponse((r) => r.url().includes("/api/command") && !!r.request().postData()?.includes("features.counts"));
-    await page.goto("about:blank");
-    await page.goto(`${origin}/#settings/features`);
-    await counted;
-    await page.locator("#modules").getByRole("button", { name: "Assistent öffnen" }).click();
-    const assistant = page.getByRole("dialog", { name: "Was brauchst du?" });
+    const assistant = await openAssistant(page);
     const field = assistant.getByRole("textbox", { name: "Beschreib kurz, wofür du Flowplan nutzt" });
     await expect(field).toBeVisible();
     await field.fill("Ich studiere Medizin und lerne mit Karteikarten. Automatische Abläufe brauche ich nicht.");
@@ -572,10 +481,9 @@ test("AI free text: a proposal from the stub, marked as the AI's, applied only w
 });
 
 // #1374: AI is a choice on the first screen. "Ohne KI" switches AI off for
-// the person (their AI settings and the block "KI"), before any step that
-// uses it: no free text in "Was brauchst du?", and "Möchtest du KI nutzen?"
-// is answered with "Nein".
-test("Ohne KI on the first screen: AI off for the person, no AI field in the questions", async ({ browser, page: admin }, info) => {
+// the person (their AI settings and the block "KI"), and with it the feature
+// assistant.
+test("Ohne KI on the first screen: AI off for the person, no assistant", async ({ browser, page: admin }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.skip(isMobile(info), "The choice is the same on the phone (1. covers the layout).");
   test.setTimeout(150_000);
@@ -596,17 +504,14 @@ test("Ohne KI on the first screen: AI off for the person, no AI field in the que
     await expect.poll(async () => (await modulesOf(page)).hidden).toContain("ai");
     await expect.poll(async () => (await bootOf(page)).ai?.features?.assistant?.reason).toBe("user-off");
     await shot(page, info, "1374-welcome-without-ai");
-    for (let i = 0; i < 3; i++) await intro.getByRole("button", { name: "Weiter", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Was brauchst du?", level: 2 })).toBeVisible();
-    // No AI field, and the AI question is answered already.
-    await expect(intro.locator(".assistant-ai")).toHaveCount(0);
-    await expect(intro.getByRole("textbox")).toHaveCount(0);
-    // purpose, team, talk, video, guests, writing, planning, mail, automation, ai.
-    for (let i = 0; i < 9; i++) await intro.getByRole("button", { name: "Nächste Frage", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "Möchtest du KI nutzen?" })).toBeVisible();
-    await expect(intro.getByRole("radio", { name: "Nein", exact: true })).toBeChecked();
-    await intro.getByRole("button", { name: "Schritt überspringen" }).click();
-    await expect(intro.getByRole("heading", { name: "Was Flowplan anders macht" })).toBeVisible();
+    await intro.getByRole("button", { name: "Weiter", exact: true }).click();
+    await intro.getByRole("button", { name: "Einführung überspringen" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Einführung beenden" }).click();
+    await expect(intro).toBeHidden();
+    await page.goto("about:blank");
+    await page.goto(`${origin}/#settings/features`);
+    await expect(page.locator("#modules").getByRole("switch", { name: "KI", exact: true })).not.toBeChecked({ timeout: LOAD });
+    await expect(page.getByRole("button", { name: "Assistent öffnen" })).toHaveCount(0);
     expect(mock.prompts).toHaveLength(0);
     expect(errors).toEqual([]);
   } finally {
@@ -615,24 +520,18 @@ test("Ohne KI on the first screen: AI off for the person, no AI field in the que
   }
 });
 
-test("English: the person's step in English", async ({ browser }, info) => {
+test("English: the person's assistant in English", async ({ browser }, info) => {
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server data directory.");
   test.setTimeout(150_000);
-  const eve = account("Eve New", { fresh: true });
+  const eve = account("Eve New");
   const { context, page, errors } = await signedIn(browser, eve.token, info, "en");
   try {
-    await page.goto(`${origin}/`);
-    const intro = page.getByRole("dialog", { name: "Welcome to Flowplan" });
-    await expect(intro.getByRole("heading", { name: "Hello Eve!" })).toBeVisible({ timeout: LOAD });
-    await shot(page, info, "838-en-welcome");
-    await intro.getByRole("button", { name: "Continue", exact: true }).click();
-    await intro.getByRole("button", { name: "Continue", exact: true }).click();
-    await intro.getByRole("radiogroup", { name: "What do you mainly use Flowplan for?" }).getByText("Team & knowledge").click();
-    await intro.getByRole("button", { name: "Continue", exact: true }).click();
-    await expect(intro.getByRole("heading", { name: "What do you need?", level: 2 })).toBeFocused();
+    const intro = await openAssistant(page, "en");
+    await intro.locator(".assistant-tile", { hasText: "Work & projects" }).click();
     await expect(intro.getByRole("checkbox", { name: "Work & projects" })).toBeChecked();
     await shot(page, info, "838-en-q1");
     await intro.getByRole("button", { name: "Next question", exact: true }).click();
+    await intro.locator(".assistant-tile", { hasText: "As a team" }).click();
     await expect(intro.getByRole("radio", { name: "As a team" })).toBeChecked();
     await shot(page, info, "838-en-q2");
     for (let i = 0; i < 8; i++) await intro.getByRole("button", { name: "Next question", exact: true }).click();
@@ -645,7 +544,7 @@ test("English: the person's step in English", async ({ browser }, info) => {
     await intro.locator('[data-block="flashcards"]').scrollIntoViewIfNeeded();
     await shot(page, info, "838-en-cards");
     await intro.getByRole("button", { name: "Apply" }).click();
-    await expect(intro.getByRole("heading", { name: "What makes Flowplan different" })).toBeVisible();
+    await expect(intro).toBeHidden();
     // What the workspace has off (appointments) is not saved as hidden, too.
     const expected = personChange({ chosenOff: off, hidden: [], workspaceOff: [...OPT_IN_MODULES] }).hidden;
     await expect.poll(() => modulesOf(page)).toEqual(expect.objectContaining({ own: true, hidden: expected }));

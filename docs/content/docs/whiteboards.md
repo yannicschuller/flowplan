@@ -146,7 +146,7 @@ Weit herausgezoomt bleibt das Punktraster sichtbar: Es zeigt dann nur jeden 5. (
 
 ## Einbetten und exportieren
 
-- Mit `/board` im Dokument wird ein Whiteboard Teil einer Seite; der Knopf oben rechts öffnet es groß.
+- Mit `/whiteboard` im Dokument wird ein Whiteboard Teil einer Seite; der Knopf oben rechts öffnet es groß.
 - **Als PNG exportieren** oder **Als SVG exportieren** speichert das ganze Whiteboard als Bild. {since=0.11.4}
 - **Exportieren … (PNG, SVG, PDF)** öffnet den Export-Dialog: Was (**Ganzes Board**, **Auswahl** oder ein einzelner Rahmen), Format und bei PNG die **Auflösung** 1×, 2× oder 4×. Als **PDF** kommt das Board **Alles auf einer Seite** oder mit **Eine Seite pro Rahmen** in der Reihenfolge der Präsentation (ausgeblendete Rahmen fehlen). Der Export entsteht im Browser; der Server sieht davon nichts.
 - Im [Markdown-Export](/export) kommt jedes Whiteboard automatisch als SVG mit.

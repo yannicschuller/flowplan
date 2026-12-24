@@ -23,9 +23,8 @@ async function selectWord(page: Page, paragraph: Locator, word: string) {
 
 // #210: a short line right under the formatting toolbar – the text menu
 // opened above the selection and covered the toolbar. It opens below there,
-// above where there is room, and leaves underline, strikethrough and
-// highlight to the toolbar.
-test("the text menu does not cover the formatting toolbar and leaves underline, strikethrough and highlight to it", async ({ page }, info) => {
+// above where there is room. It has every format, also next to the toolbar.
+test("the text menu does not cover the formatting toolbar and starts with every format", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "selecting with a mouse");
   test.setTimeout(120_000);
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -63,12 +62,20 @@ test("the text menu does not cover the formatting toolbar and leaves underline, 
   expect(box.y).toBeGreaterThanOrEqual(word.bottom);
   expect(box.y - word.bottom).toBeLessThan(20);
 
-  // Quick formatting at the text: bold, italic, code, link – no underline,
-  // strikethrough or highlight (the toolbar has them).
+  // Formats first, the reactions behind the last icon.
   const format = menu.getByRole("group", { name: "Formatieren" });
-  await expect(format.locator("button")).toHaveCount(4);
-  for (const name of ["Fett", "Kursiv", "Code", "Link"]) await expect(format.getByLabel(name, { exact: true })).toHaveCount(1);
-  for (const name of ["Unterstrichen", "Durchgestrichen", "Markieren"]) await expect(format.getByLabel(name, { exact: true })).toHaveCount(0);
+  expect(await format.locator("button").evaluateAll((list) => list.map((b) => b.getAttribute("aria-label")))).toEqual([
+    "Fett",
+    "Kursiv",
+    "Unterstrichen",
+    "Durchgestrichen",
+    "Code",
+    "Link",
+    "Umwandeln in: Text",
+    "Text- und Hintergrundfarbe",
+    "Markieren",
+    "Auf den Absatz reagieren",
+  ]);
   await expect(menu.getByRole("menuitem", { name: "Kommentieren" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Kopieren" })).toBeVisible();
   await format.getByLabel("Fett", { exact: true }).click();

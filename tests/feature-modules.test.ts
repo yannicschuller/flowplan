@@ -130,7 +130,8 @@ const stored = async (uid: string) => (await one<{ modules: string | null }>("SE
 // (#953) off until its owners switch them on.
 const optIn = { workspaceOff: ["calls", "scheduling", "guestlinks", "appointments"], workspaceOffBy: null };
 test("new accounts follow the instance's default; an own choice wins and stays", async () => {
-  assert.deepEqual((await instanceSettings()).modulesDefault, []);
+  // The calm start (tests/calm-start.test.ts) aside: nothing hidden at first.
+  await saveInstanceSettings({ modulesDefault: [] });
   const anna = await account("Anna");
   const wid = await createWorkspace(anna.id, "Funktionen");
   // Chat is off until a workspace switches it on (#951): on here.

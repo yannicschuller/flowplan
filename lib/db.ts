@@ -1371,7 +1371,8 @@ function migrate(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "nextcloud_embeds"))
     d.exec("ALTER TABLE users ADD COLUMN nextcloud_embeds INTEGER");
   // "Formatierungsleiste" per person (#235, lib/toolbar-pref.ts):
-  // users.formatting_toolbar, NULL = the default ('show'), or 'hide'. An
+  // users.formatting_toolbar, NULL = never chosen, 'theme' = never chosen by
+  // an account from before 0.17.0 (lib/data-steps.ts), or 'show'/'hide'. An
   // older version ignores the column, so the schema number stays.
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "formatting_toolbar"))
     d.exec("ALTER TABLE users ADD COLUMN formatting_toolbar TEXT");

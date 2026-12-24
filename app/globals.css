@@ -436,6 +436,16 @@ label textarea,
   width: 100%;
   font-weight: 400;
 }
+/* A checkbox or radio button stands beside its text, never above it. As
+   weak as the rule for fields above, so every class still decides. */
+label:where(:has(> input:is([type="checkbox"], [type="radio"]))) {
+  flex-direction: row;
+  align-items: center;
+}
+label input:where([type="radio"]) {
+  width: auto;
+  flex-shrink: 0;
+}
 kbd,
 .keycap {
   font-size: var(--text-xs);
@@ -13559,6 +13569,19 @@ tr.order-drop-after > td {
 .linked-database-header a {
   color: var(--blue);
 }
+/* The title of a database just made in the page, written in the header. */
+.linked-database-title {
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 600;
+}
 .linked-database-body {
   min-width: 0;
 }
@@ -13576,6 +13599,21 @@ tr.order-drop-after > td {
 }
 .linked-related-choice {
   margin-top: 12px;
+}
+/* "Neu erstellen" above the databases there are. */
+.linked-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.linked-create > span {
+  color: var(--muted);
+}
+.linked-create > small {
+  flex-basis: 100%;
+  color: var(--muted);
 }
 .linked-source-list {
   display: grid;
@@ -26774,22 +26812,24 @@ h3 .block-reactions {
   padding-bottom: 4px;
   border-bottom: 1px solid var(--border);
 }
-.text-menu-reactions button {
+.text-menu-reactions :is(button, [role="menuitemcheckbox"]) {
+  display: grid;
+  place-items: center;
   width: 30px;
   height: 30px;
   border-radius: var(--radius-md);
   font-size: var(--text-lg);
   transition: transform var(--motion-fast) var(--ease-out);
 }
-.text-menu-reactions button:hover {
+.text-menu-reactions :is(button, [role="menuitemcheckbox"]):is(:hover, :focus-visible, [data-highlighted]) {
   background: var(--hover);
 }
 @media (hover: hover) and (pointer: fine) {
-  .text-menu-reactions button:hover {
+  .text-menu-reactions :is(button, [role="menuitemcheckbox"]):hover {
     transform: scale(1.15);
   }
 }
-.text-menu-reactions button.active {
+.text-menu-reactions .active {
   background: var(--blue-light);
 }
 .text-menu-format button {
@@ -26828,20 +26868,16 @@ h3 .block-reactions {
   color: var(--blue);
   background: var(--blue-light);
 }
-/* The full menu without the toolbar (#235): "Turn into" at its start
-   shows the block's type ("Text ⌄"), set apart from the marks. */
+/* "Turn into" after the marks shows the block's type ("Text ⌄"). */
 .text-menu-format .text-menu-turn-button {
   display: inline-flex;
   gap: 4px;
   width: auto;
   padding: 0 7px 0 8px;
-  margin-right: 3px;
   font-size: var(--text-md);
   font-weight: 500;
   white-space: nowrap;
   color: var(--text);
-  box-shadow: 1px 0 0 var(--border);
-  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
 }
 .text-menu-format .text-menu-turn-button svg {
   color: var(--muted);
@@ -26850,7 +26886,15 @@ h3 .block-reactions {
   background: var(--hover);
   color: var(--text);
 }
-/* Its lists: Turn into, colour, "…". */
+/* The paragraph's reactions, behind one icon at the end of the row. */
+.text-menu-format .text-menu-react-button {
+  margin-inline-start: auto;
+}
+.text-menu-sub .text-menu-reactions {
+  padding: 2px;
+  border-bottom: 0;
+}
+/* Its lists: Turn into, colour, reactions, "…". */
 .text-menu-sub {
   z-index: 90;
   min-width: 200px;
@@ -26882,10 +26926,6 @@ h3 .block-reactions {
   gap: 2px;
   padding-top: 4px;
   border-top: 1px solid var(--border);
-}
-.text-menu.selection .text-menu-actions {
-  border-top: 0;
-  padding-top: 0;
 }
 .text-menu-actions button {
   display: inline-flex;
@@ -27082,31 +27122,15 @@ h3 .block-reactions {
   font: 600 var(--text-xs) var(--font-ui);
   vertical-align: 1px;
 }
+/* The formats in one row, the actions below; as wide as they need. */
 .text-menu.selection {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
   max-width: min(560px, calc(100vw - 16px));
 }
-.text-menu.selection .text-menu-reactions {
-  padding: 0 4px 0 0;
-  border-bottom: 0;
-  border-right: 1px solid var(--border);
+.text-menu.selection.rich-text-bar {
+  flex-flow: row wrap;
+  align-items: center;
 }
 @media (max-width: 700px) {
-  .text-menu.selection {
-    flex-direction: column;
-    align-items: stretch;
-    /* As wide as its rows need, up to the screen: without it the width
-       stops at the space right of the selection's middle (the menu is
-       moved left only afterwards), cutting a calculation's result short. */
-    width: max-content;
-  }
-  .text-menu.selection .text-menu-reactions {
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-    padding: 0 0 4px;
-  }
   /* A phone is narrower than the rows: they wrap instead of leaving the
      screen. */
   .text-menu.selection .text-menu-reactions,
@@ -34053,9 +34077,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   font-size: var(--text-md);
   color: var(--secondary);
 }
-.onboarding-name {
-  margin: 12px 0 4px;
-}
 .onboarding-starters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -34090,16 +34111,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-card[aria-pressed="true"] svg {
   color: var(--blue);
 }
-.onboarding-email {
-  margin: 14px 0;
-}
-.onboarding-email small {
-  display: block;
-  color: var(--secondary);
-}
-.onboarding-push {
-  margin-top: 12px;
-}
 .onboarding-keys {
   display: grid;
   gap: 8px;
@@ -34115,90 +34126,22 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-actions .text-button {
   margin-right: auto;
 }
-/* The bar within the assistant's steps: one part per question (#1374). */
-.onboarding-steps li[data-partial] {
-  position: relative;
-  overflow: hidden;
-  background: var(--border);
-}
-.onboarding-step-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--blue);
-  transition: width 0.2s ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .onboarding-step-fill {
-    transition: none;
-  }
-}
 /* "KI" on the first screen (#1374). */
 .onboarding-ai .muted {
   margin: 6px 0 0;
   line-height: 1.45;
 }
-/* "Schritt überspringen" above the step's button, a link; "Einführung
-   überspringen" stays quiet on the left (#1374). */
 .onboarding-actions {
   flex-wrap: wrap;
 }
-.onboarding-skip-row {
-  display: flex;
-  flex-basis: 100%;
-  justify-content: flex-end;
-}
-.onboarding-skip-step {
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--blue);
-  font: inherit;
-  font-size: var(--text-md);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.onboarding-skip-step:hover:not(:disabled) {
-  text-decoration-thickness: 2px;
-}
 .onboarding-actions .onboarding-skip-all {
   font-size: var(--text-sm);
-}
-/* "Was Flowplan anders macht" (#1374): five points, no tour. */
-.onboarding-points {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.onboarding-points li {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.onboarding-points li > svg {
-  flex: none;
-  color: var(--blue);
-}
-.onboarding-points span {
-  display: grid;
-  gap: 2px;
-}
-.onboarding-points small {
-  color: var(--secondary);
-  line-height: 1.45;
 }
 .onboarding-terms-later {
   margin-top: 12px;
 }
 @media (max-width: 640px) {
-  .onboarding-starters,
-  .onboarding-points {
+  .onboarding-starters {
     grid-template-columns: 1fr;
   }
   .onboarding-body {
@@ -34394,7 +34337,7 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .two-factor p {
   margin: 0;
 }
-.two-factor label {
+.two-factor label:where(:not(.checkbox-label)) {
   display: grid;
   gap: 4px;
   font-size: var(--text-md);

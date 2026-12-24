@@ -15,10 +15,13 @@
 // translated yet (shown in English).
 // locales/reference/de.json gives the German text of every key, for
 // translators (generated, not a catalogue).
+// locales/generated/en-US.json holds the American spelling of the English
+// texts that need one (generated from lib/american-english.mjs).
 import { readFileSync, readdirSync, statSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "@babel/parser";
+import { americanEnglish } from "../lib/american-english.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 // Repository-relative path with "/" on every platform (TABLE_FILES and the
@@ -132,6 +135,13 @@ if (!check) write(join(localesDir, "en.json"), Object.fromEntries(sorted.map((k)
 if (!check) {
   mkdirSync(join(localesDir, "reference"), { recursive: true });
   write(join(localesDir, "reference", "de.json"), Object.fromEntries(sorted.map((k) => [k, german.get(k) ?? ""])));
+}
+// "English (US)": only the texts that differ, by rule – never edited by hand.
+// The English text shows for every other one.
+if (!check) {
+  mkdirSync(join(localesDir, "generated"), { recursive: true });
+  const american = sorted.map((k) => [k, americanEnglish(k.split("||")[0])]).filter(([k, us]) => us !== k.split("||")[0]);
+  write(join(localesDir, "generated", "en-US.json"), Object.fromEntries(american));
 }
 if (added && !existsSync(join(localesDir, `${added}.json`))) write(join(localesDir, `${added}.json`), {});
 

@@ -597,7 +597,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // "Nextcloud-Einbettungen immer laden" (#1274, lib/nextcloud-embeds-pref.ts).
     nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
-    // Never chosen: the theme's default (switch formattingToolbar).
+    // Never chosen: the theme's switch formattingToolbar, else the account's
+    // default (hidden for accounts created since 0.17.0).
     formattingToolbar: await userFormattingToolbar(user.id, themeToolbarDefault(shownTheme)),
     // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
     // The layout, the default it falls back to (the instance's, else the
@@ -1379,14 +1380,17 @@ async function runCommand(
   const afterCommit: (() => unknown)[] = [];
   // A page shared with a person (page.share, an approved request): the
   // invitation or the e-mail goes out once committed.
+  // `mailed` says whether one does (not without SMTP): the dialog then
+  // offers the invitation's link instead (pageShares, `inviteToken`).
   const sharedWithMail = (shared: Awaited<ReturnType<typeof sharePage>>) => {
     if (shared.status === "invited") {
       const { mail, send, ...rest } = shared;
-      if (send)
+      const mailed = send && !!mailConfig();
+      if (mailed)
         afterCommit.push(async () => {
           if (await queueInviteMail(mail)) void dispatchMail();
         });
-      return rest;
+      return { ...rest, mailed };
     }
     if (shared.mailed) afterCommit.push(() => void dispatchMail());
     return shared;

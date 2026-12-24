@@ -3,10 +3,12 @@
 // introduction a short list of first things to do. Items tick themselves
 // when the server sees them happen (a page, a task, an invitation, an
 // import) or the browser does (the app, the search); every item can also be
-// ticked by hand. Folded or open is remembered in this browser; "Ausblenden"
+// ticked by hand: only the box ticks, the line itself starts what it names.
+// Folds to its one-line head once the first item is done, unless the person
+// opened or closed it themselves. Folded or open is remembered in this browser; "Ausblenden"
 // hides the list for good (the command palette shows it again). Loaded
 // only when there is a list (components/workspace-app.tsx).
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, CaretDown, CheckCircle, Confetti, X } from "@phosphor-icons/react";
 import type { ChecklistItem, ChecklistView } from "@/lib/getting-started-items";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
@@ -28,7 +30,9 @@ export default function GettingStarted({
 }) {
   const t = useT();
   const searchKey = useKeyboardHints().action("search");
-  const [open, setOpen] = useState(true);
+  // Until the person chooses: open while nothing is done yet.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const open = chosen ?? state.doneCount === 0;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
   // A tick shows at once; the list from the server replaces it.
@@ -36,11 +40,19 @@ export default function GettingStarted({
   useEffect(() => setTicked({}), [state]);
   useEffect(() => {
     try {
-      if (localStorage.getItem(FOLDED) === "1") setOpen(false);
+      const stored = localStorage.getItem(FOLDED);
+      if (stored) setChosen(stored === "0");
     } catch {}
   }, []);
+  // The list folding away under the focus leaves it on the head.
+  const toggle = useRef<HTMLButtonElement>(null);
+  const focusInside = useRef(false);
+  useEffect(() => {
+    if (!open && focusInside.current && document.activeElement === document.body) toggle.current?.focus({ preventScroll: true });
+    if (!open) focusInside.current = false;
+  }, [open]);
   const fold = (value: boolean) => {
-    setOpen(value);
+    setChosen(value);
     try {
       localStorage.setItem(FOLDED, value ? "0" : "1");
     } catch {}
@@ -71,7 +83,7 @@ export default function GettingStarted({
   return (
     <section className="getting-started" aria-labelledby="getting-started-title">
       <div className="getting-started-head">
-        <button type="button" className="getting-started-toggle" aria-expanded={open} aria-controls="getting-started-list" onClick={() => fold(!open)}>
+        <button ref={toggle} type="button" className="getting-started-toggle" aria-expanded={open} aria-controls="getting-started-list" onClick={() => fold(!open)}>
           <CaretDown size={13} aria-hidden data-open={open || undefined} />
           <span id="getting-started-title">{t("Erste Schritte", "Getting started")}</span>
           <span className="getting-started-count">{t(`${state.doneCount} von ${total}`, `${state.doneCount} of ${total}`)}</span>
@@ -89,7 +101,13 @@ export default function GettingStarted({
       </div>
       <progress className="getting-started-progress" max={total || 1} value={state.doneCount} aria-hidden />
       {open && (
-        <div id="getting-started-list">
+        <div
+          id="getting-started-list"
+          onFocus={() => (focusInside.current = true)}
+          onBlur={(e) => {
+            if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) focusInside.current = false;
+          }}
+        >
           {all && (
             <p className="getting-started-all">
               <Confetti size={16} aria-hidden /> {t("Geschafft – du kennst dich aus!", "Done – you know your way around!")}
@@ -98,9 +116,10 @@ export default function GettingStarted({
           <ul>
             {state.items.map((item) => (
               <li key={item.id} data-done={(ticked[item.id] ?? item.done) || undefined}>
-                <label>
+                <label className="getting-started-tick">
                   <input
                     type="checkbox"
+                    aria-label={t(`„${text[item.id].label}“ abhaken`, `Tick off “${text[item.id].label}”`)}
                     checked={ticked[item.id] ?? item.done}
                     onChange={(e) => {
                       const done = e.target.checked;
@@ -114,13 +133,11 @@ export default function GettingStarted({
                       );
                     }}
                   />
-                  <span>{text[item.id].label}</span>
                 </label>
-                {!item.done && (
-                  <button type="button" className="icon-button" title={text[item.id].action} aria-label={text[item.id].action} onClick={() => onAction(item.id)}>
-                    <ArrowRight size={13} />
-                  </button>
-                )}
+                <button type="button" className="getting-started-go" title={text[item.id].action} onClick={() => onAction(item.id)}>
+                  <span>{text[item.id].label}</span>
+                  {!item.done && <ArrowRight size={13} aria-hidden />}
+                </button>
               </li>
             ))}
           </ul>

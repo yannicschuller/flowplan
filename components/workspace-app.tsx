@@ -61,6 +61,7 @@ import { MaintenanceBanner } from "./maintenance-banner";
 import type { MaintenanceNotice } from "@/lib/admin-ops";
 import { LimitsNotice } from "./limits-notice";
 import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
+import { useActivePageInView } from "./active-page-scroll";
 import { AppPromo } from "./app-promo";
 import { InstallHint } from "./install-hint";
 import { OpenInApp } from "./open-in-app";
@@ -433,6 +434,7 @@ import { setEmbedConsent } from "@/lib/embed-consent";
 import { setOfficeOffer } from "@/lib/office-client";
 import { setNextcloudConsent } from "@/lib/nextcloud-consent";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
+import { typeAhead } from "@/lib/typed-ahead";
 import { setToolbarLayoutFromServer } from "@/lib/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/lib/sidebar-tools-pref-client";
 import { isSidebarToolId, moreSheetOf, setSidebarToolShown, settingsInMenu, helpInMenu, toolRowOf } from "@/lib/sidebar-tools-pref";
@@ -2553,16 +2555,19 @@ export default function WorkspaceApp({
         backgroundRefresh.current = false;
       });
   }, [boot.taskDay, refresh]);
-  const focusTitleOf = useRef<string | null>(null);
-  useEffect(() => {
-    if (!shownPage || focusTitleOf.current !== shownPage) return;
-    focusTitleOf.current = null;
-    const title = document.querySelector<HTMLTextAreaElement>("textarea.page-title");
-    title?.focus();
-    // "Ohne Titel" (a page from "/Seite", #444): typing replaces it.
-    if (title && title.value === t("Ohne Titel", "Untitled")) title.select();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shownPage]);
+  // Whether a page just made is on the screen (lib/typed-ahead.ts): null
+  // once another one was opened instead.
+  const newPageShown = (id: string) => {
+    let opened = false;
+    const until = Date.now() + 3000;
+    return () => {
+      const here = screenRef.current === "page" && currentId.current === id;
+      opened ||= here;
+      // The page before stays for a moment until this one opens.
+      if (!here) return opened || Date.now() > until ? null : false;
+      return dataRef.current?.page.id === id;
+    };
+  };
   useEffect(() => {
     if (!shownPage || screenRef.current !== "page") return;
     setBoot((b) => ({
@@ -4352,6 +4357,29 @@ export default function WorkspaceApp({
     setNewTitle("");
     setCreate(true);
   }
+  // "Seite „…“ erstellen" in the quick search, where nothing was found: the
+  // page at once, in the space of the open page when the reader may write
+  // there, else where "Neue Seite" puts it – never one they cannot write in.
+  const namedPageSpaces = boot.spaces.filter((s) => !s.deleted_at && writesIn(s.id));
+  const namedPageSpace =
+    (screen === "page" && data && ["editor", "owner"].includes(data.role) ? namedPageSpaces.find((s) => s.id === data.page.space_id) : undefined) ??
+    namedPageSpaces.find((s) => s.visibility === "team") ??
+    namedPageSpaces[0];
+  const createNamedPage = async (title: string) => {
+    if (!namedPageSpace) return;
+    // Offline and in an encrypted space the dialog knows the way.
+    if (deviceOffline() || isSecretSpace(namedPageSpace.id)) {
+      addPage("document", null, namedPageSpace.id);
+      setNewTitle(title);
+      return;
+    }
+    const typing = typeAhead();
+    const result = await act({ action: "page.create", workspaceId: boot.workspace.id, spaceId: namedPageSpace.id, title, kind: "document" }, () => void createNamedPage(title));
+    if (!result?.id) return void typing.cancel();
+    const id = String(result.id);
+    void openPage(id);
+    typing.into("text", newPageShown(id));
+  };
   // Files uploaded straight into a space (#569, components/file-page-uploads.tsx):
   // each file a page of its own, at the top level of the space or below a
   // page – dropped on the tree, "Datei hochladen …" ("Neue Seite", a
@@ -4580,8 +4608,10 @@ export default function WorkspaceApp({
   // and pages of encrypted spaces need the connection), encrypted titles
   // as there – and opened where the editor is, its title focused.
   const subPageImpl = useRef<SubPageCreator | null>(null);
+  // Those of spaces with encrypted titles, by their space.
+  const encryptedSubPages = useRef(new Map<string, string>());
   subPageImpl.current = {
-    create: async (hostId, rowId) => {
+    create: async (hostId, rowId, kind = "document") => {
       // A page the list does not have yet (made elsewhere a moment ago): asked for.
       const host =
         activePages.find((p) => p.id === hostId) ??
@@ -4590,7 +4620,7 @@ export default function WorkspaceApp({
       const title = t("Ohne Titel", "Untitled");
       const space = boot.spaces.find((s) => s.id === host.space_id) as { encrypted?: number; encrypt_titles?: number } | undefined;
       if (deviceOffline() || isPendingPage(host.id)) {
-        if (rowId || space?.encrypted || space?.encrypt_titles) {
+        if (rowId || kind === "database" || space?.encrypted || space?.encrypt_titles) {
           showNotice(offlineNoteText());
           return null;
         }
@@ -4622,10 +4652,12 @@ export default function WorkspaceApp({
         parentId: host.id,
         ...(rowId ? { parentRowId: rowId } : {}),
         title: encrypted ? ENCRYPTED_TITLE : title,
-        kind: "document",
+        kind,
+        ...(kind === "database" ? { databaseKind: "tasks" } : {}),
       });
       const id = result?.id ? String(result.id) : null;
       if (!id) return null;
+      if (encrypted) encryptedSubPages.current.set(id, host.space_id);
       if (encrypted)
         try {
           await openSpace(host.space_id);
@@ -4636,18 +4668,27 @@ export default function WorkspaceApp({
       window.dispatchEvent(new Event("flowplan:pages-changed"));
       return { id, title };
     },
+    rename: async (id, title) => {
+      const sid = encryptedSubPages.current.get(id);
+      if (sid) await openSpace(sid);
+      await act(sid ? { action: "e2ee.title", pageId: id, cipher: await encryptTitle(sid, id, title) } : { action: "page.update", pageId: id, patch: { title } });
+      window.dispatchEvent(new Event("flowplan:pages-changed"));
+    },
     open: (id, origin) => {
       // In another frame than the main one it stays there.
       const from = frameOfElement(origin);
       if (tabs.on && from && tabs.openPlace(`page=${id}`, "here", from)) return;
-      focusTitleOf.current = id;
+      // "Ohne Titel" (#444) is selected: typing replaces it.
+      const typing = typeAhead();
       location.hash = pageLocationHash({ pageId: id });
+      typing.into("title", newPageShown(id));
     },
   };
   useEffect(
     () =>
       setSubPageCreator({
-        create: (hostId, rowId) => subPageImpl.current!.create(hostId, rowId),
+        create: (hostId, rowId, kind) => subPageImpl.current!.create(hostId, rowId, kind),
+        rename: (id, title) => subPageImpl.current!.rename(id, title),
         open: (id, origin) => subPageImpl.current!.open(id, origin),
       }),
     [],
@@ -5502,6 +5543,8 @@ export default function WorkspaceApp({
   // positions measured at the drop).
   const treeRoot = useRef<HTMLDivElement>(null),
     treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number } | null>(null);
+  // The page just opened or created: its row in view.
+  useActivePageInView(treeRoot, screen === "page" ? pageId : null);
   const treeItems = () =>
     [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])];
   function markTreeMove() {
@@ -6252,6 +6295,7 @@ export default function WorkspaceApp({
       { label: t("Neues Notizbuch", "New notebook"), keywords: t("handschrift stift zeichnen heft goodnotes pdf", "handschrift stift zeichnen heft goodnotes pdf handwriting pencil notebook sketch"), icon: NotePencil, run: () => addPage("notebook"), module: PAGE_KIND_MODULE.notebook },
       ...(boot.workspace.guest ? [] : [{ label: t("Neuer Workflow", "New workflow"), keywords: t("automation ablauf regel auslöser", "automation ablauf regel auslöser automation flow rule trigger workflow"), icon: FlowArrow, run: () => addPage("workflow"), module: PAGE_KIND_MODULE.workflow }]),
       { label: t("Neues Dashboard", "New dashboard"), keywords: t("übersicht kennzahlen kacheln", "übersicht kennzahlen kacheln overview metrics tiles dashboard"), icon: Gauge, run: () => addPage("dashboard"), module: PAGE_KIND_MODULE.dashboard },
+      { label: t("Neue Sammlung", "New collection"), keywords: t("sammlungen suche filter speichern", "sammlungen suche filter speichern collections saved search"), icon: FunnelSimple, run: () => newCollection() },
       { label: t("Auf der Seite suchen", "Find on page"), keywords: t("finden text treffer strg f", "finden text treffer strg f find text match ctrl f"), icon: MagnifyingGlass, run: () => setFind((f) => ({ open: true, key: f.key + 1 })) },
       { label: t("Einführung ansehen", "Show introduction"), keywords: t("onboarding tour hilfe willkommen", "onboarding tour hilfe willkommen help welcome"), icon: Compass, run: () => { setOnboardingStep(undefined); setOnboarding(true); } },
       // The checklist after the introduction, hidden earlier (lib/getting-started.ts).
@@ -6278,8 +6322,8 @@ export default function WorkspaceApp({
         : []),
       { label: t("Zur Startseite", "Go to home"), keywords: "home start", icon: House, run: () => go("home") },
       {
-        label: t("Startseite anpassen", "Customize home page"),
-        keywords: t("widgets anordnen personalisieren dashboard", "widgets anordnen personalisieren dashboard arrange personalize customize home"),
+        label: t("Startseite anpassen", "Customise home page"),
+        keywords: t("widgets anordnen personalisieren dashboard", "widgets anordnen personalisieren dashboard arrange personalise personalize customise customize home"),
         icon: SlidersHorizontal,
         run: () => {
           go("home");
@@ -7368,9 +7412,12 @@ export default function WorkspaceApp({
               onNewDirect={() => setNewChat("direct")}
             />
           )}
-          {!filterMatches && !branchPage && (
+          {/* Without a collection no section: the first one is made with "Neue
+              Sammlung" in the command palette or "Als Sammlung speichern" in
+              the quick search. */}
+          {!filterMatches && !branchPage && !!boot.collections?.length && (
             <CollectionsNav
-              collections={boot.collections ?? []}
+              collections={boot.collections}
               current={screen === "collection" ? collectionId : null}
               onOpen={openCollection}
               onNew={() => newCollection()}
@@ -7837,13 +7884,14 @@ export default function WorkspaceApp({
         {!touchPhone && (
           <div className="sidebar-bottom">
             {offlineCopyWarning}
-            {/* "App installieren" in the browser (#1374, lib/install-hint.ts). */}
-            <InstallHint
+            {/* "App installieren" in the browser (#1374, lib/install-hint.ts);
+                "Erste Schritte" has an entry for it, so not beside that list. */}
+            {!gettingStarted && <InstallHint
               count={boot.installHint}
               guest={!!boot.workspace.guest}
               demo={!!boot.user.demo}
               onStep={(installHint) => void mutate({ action: "profile.installHint", installHint }).catch(() => {})}
-            />
+            />}
             {gettingStarted}
             {/* Less used places as one row of symbols (in a narrow window
                 behind "Mehr"): the page tree above keeps the height. Who is
@@ -9152,6 +9200,7 @@ export default function WorkspaceApp({
                     <DocumentEditor
                       key={`${data.page.id}-${data.generation}-${epoch}`}
                       draft={editorDraft}
+                      templateDraft={!!data.templateDraft}
                       generation={data.generation}
                       pageId={data.page.id}
                       place={data.page}
@@ -9601,7 +9650,7 @@ export default function WorkspaceApp({
       {/* The docked side panel's place (components/side-panel.tsx). */}
       <div id="side-dock-root" className="side-dock-root" />
       {!signedOut && <CallHost self={{ id: boot.user.id, name: boot.user.name, admin: !!boot.user.isAdmin }} />}
-      <AppPromo paused={onboarding} />
+      <AppPromo paused={onboarding} firstSession={!!initial.onboarding} />
       {/* Offline use on a device the introduction did not run on (#295):
           for people who went through the introduction (it asks there), once
           per device, not while it is open. */}
@@ -9842,6 +9891,7 @@ export default function WorkspaceApp({
         onCommand={runPaletteCommand}
         onOpen={openPaletteHit}
         onAsk={openAsk}
+        newPage={namedPageSpace ? { place: namedPageSpace.name, create: (title) => void createNamedPage(title) } : null}
         onSaveCollection={(query, name) => {
           newCollection(query);
           setCollectionDraft((d) => d && { ...d, name });
@@ -9960,6 +10010,11 @@ export default function WorkspaceApp({
         onError={notifyError}
         onSubmit={async (e) => {
           e.preventDefault();
+          // Where the caret goes once the page is open: with a name into the
+          // first line of the text – of a page without one (a database, a
+          // whiteboard …) to the end of the title – without a name into the
+          // title.
+          const caretFor = (kind: string) => (!newTitle.trim() ? "title" : kind === "document" ? "text" : "title-end");
           // Offline – or below a page made offline that the server does not
           // have yet – the page is made on this device and created once the
           // connection is back (#370). Not offline: journals, dashboards,
@@ -10003,8 +10058,9 @@ export default function WorkspaceApp({
             setCreate(false);
             setAiCreate(false);
             setAiProposal(null);
-            focusTitleOf.current = id;
+            const typing = typeAhead();
             void openPage(id);
+            typing.into(caretFor(kind), newPageShown(id));
             return;
           }
           // A failure shows inside this dialog, with "Retry" submitting again.
@@ -10013,6 +10069,7 @@ export default function WorkspaceApp({
           // gets its title encrypted in the browser.
           const titleEncrypted = !!(boot.spaces.find((s) => s.id === spaceId) as { encrypt_titles?: number } | undefined)?.encrypt_titles;
           if (titleEncrypted && !e2eeState.unlocked) return setE2eeDialog("unlock");
+          const typing = typeAhead();
           const result = await act({
             action: "page.create",
             workspaceId: boot.workspace.id,
@@ -10058,8 +10115,12 @@ export default function WorkspaceApp({
             setCreate(false);
             setAiCreate(false);
             setAiProposal(null);
-            focusTitleOf.current = String(result.id);
             void openPage(String(result.id));
+            typing.into(caretFor(starterTemplate ? (catalogNow()[starterTemplate]?.kind ?? newKind) : newKind), newPageShown(String(result.id)));
+          } else {
+            // Not created: the words typed on go into the name's field.
+            const typed = typing.cancel();
+            if (typed) setNewTitle(newTitle + typed);
           }
         }}
       />

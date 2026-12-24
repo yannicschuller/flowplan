@@ -18,13 +18,14 @@ async function setup(page: Page) {
   };
   // The account is shared with a run before (a retry).
   for (const panel of ["related", "backlinks"]) await command({ action: "profile.discoveryFold", panel, collapsed: false });
-  const stamp = `${Date.now()}`;
+  // A word of letters: pages are related by the words of their titles, and a
+  // number alone does not make them so (lib/title-words.ts).
+  const stamp = [...`${Date.now()}`].map((digit) => "abcdefghij"[Number(digit)]).join("");
   const spaceId = boot.spaces[0].id as string;
   const create = async (title: string) => (await command({ action: "page.create", spaceId, title, kind: "document" })).id as string;
   const first = await create(`Erste ${stamp}`);
   const second = await create(`Zweite ${stamp}`);
   const source = await create(`Quelle ${stamp}`);
-  // One tag on all three: related to each other.
   const tag = await command({ action: "tag.save", name: `Falten-${stamp}`, spaceId });
   for (const id of [first, second, source]) await command({ action: "page.properties", pageId: id, addTags: [tag.id] });
   // The source links to both: each lists it under "Verlinkt von".

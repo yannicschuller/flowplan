@@ -135,7 +135,7 @@ It stays quiet during **Do not disturb** in the chat, the app or the system's Fo
 
 ## AI in the mail client {since=0.16.0}
 
-When the admins have switched on **AI for mail**, an open mail offers **Summarize**, **Suggest tasks** (you tick which ones are created) and **Draft a reply** (friendly, short or formal); while writing, **Write or improve with AI** helps. Before the first action on a mail you see: “This mail is sent to the instance's AI service. Flowplan does not store it.” **Don't ask again** switches the notice off. Only the tokens count towards the [AI quota](/ai).
+When the admins have switched on **AI for mail**, an open mail offers **Summarise**, **Suggest tasks** (you tick which ones are created) and **Draft a reply** (friendly, short or formal); while writing, **Write or improve with AI** helps. Before the first action on a mail you see: “This mail is sent to the instance's AI service. Flowplan does not store it.” **Don't ask again** switches the notice off. Only the tokens count towards the [AI quota](/ai).
 
 ## Offline {since=0.16.0}
 

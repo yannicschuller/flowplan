@@ -1,53 +1,45 @@
 "use client";
-// The introduction after creating an account: a few settings (language,
-// appearance), for administrators the state of the instance (mail, SSO,
-// backup, AI, HTTPS), where the person comes from – with the export guide,
-// the import and the tool's terms in Flowplan –, what they use Flowplan for
-// with matching pages to start with and a sample space to try things, a
-// short tour and notifications. Shown once (users.onboarded_at); Settings →
-// Appearance & language and the command palette open it again. Finishing
-// or skipping starts the checklist "Erste Schritte" (lib/getting-started.ts).
-// The feature assistant (#838, components/feature-assistant.tsx): "Was
-// brauchst du?" after the goal, only in a new account's first
-// introduction, and for administrators "Was braucht deine Instanz?" after
-// the instance's traffic light (lib/feature-assistant/onboarding.ts). Both
-// can be skipped ("Schritt überspringen" changes nothing); the footer
-// drives their questions and "Übernehmen", and the bar at the top moves on
-// with every question (#1374).
-// AI is a choice on the first screen (#1374), before any step that uses
-// it: "Ohne KI" switches AI off for this person – their AI settings
-// (ai.settings, "user-off") and the block "KI" hidden (profile.modules) –,
-// so no AI field shows in the introduction or later. Nothing of the
-// instance or the workspace changes.
+// The introduction after creating an account, about four screens: language
+// and appearance (and "Ohne KI", #1374); where the person comes from, with
+// the export guide and the import; one question about what they use Flowplan
+// for; done. An administrator's first introduction has one more, what the
+// instance really needs decided (components/onboarding-admin.tsx). Shown
+// once (users.onboarded_at); Settings → Appearance & language and the
+// command palette open it again. Finishing or skipping starts the checklist
+// "Erste Schritte" (lib/getting-started.ts).
+// A new account starts calm (CALM_START_HIDDEN, lib/feature-modules.ts):
+// the everyday building blocks only. The purpose adds the blocks that go
+// with it (GOAL_MODULES) when going on and never takes any away; skipping
+// keeps the calm start. Everything else stays in Settings → Features, with
+// the assistant ("Was brauchst du?", #838); the instance's assistant is in
+// Administration → Instance.
+// "Ohne KI" switches AI off for this person – their AI settings
+// (ai.settings, "user-off") and the block "KI" hidden (profile.modules).
+// Nothing of the instance or the workspace changes.
 // "Einführung überspringen" ends the whole introduction: after the first
-// screen it asks first; "Schritt überspringen" (the assistant's steps) sits
-// apart, above the step's own button.
+// screen it asks first.
 // Loaded only when shown (components/workspace-app.tsx).
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { useInFlowplanApp } from "@/lib/native-app";
 import { useEffect, useRef, useState } from "react";
 import {
-  Bell,
   BookOpen,
   Briefcase,
   CheckCircle,
   CheckSquare,
   Circle,
   CircleHalf,
-  CloudArrowDown,
   Compass,
   FileText,
   Flask,
   GraduationCap,
   HardDrives,
   Kanban,
-  LockKey,
   Moon,
   Notebook,
   PresentationChart,
   Prohibit,
   Sparkle,
-  SquaresFour,
   Sun,
   Table,
   Translate,
@@ -58,25 +50,23 @@ import {
 import { LANGUAGES, LOCALES, docsLanguage, isLocale, type Locale } from "@/lib/i18n";
 import type { ThemeChoice } from "@/lib/theme";
 import { ONBOARDING_GOALS, type OnboardingGoal, type OnboardingSource } from "@/lib/getting-started-items";
-import { STARTERS, starterCommand, startersFor, type StarterId } from "@/lib/onboarding-goals";
+import { GOAL_MODULES, STARTERS, starterCommand, startersFor, type StarterId } from "@/lib/onboarding-goals";
 import { migrationSource } from "@/lib/migration-sources";
 import { clearLocale, setLocale, useLocale, useT } from "./i18n";
 import { Modal } from "./ui";
 import { Select } from "./select";
-import PushSettings from "./push-settings";
 import { ImportPanel, SourcePicker, TermsTable } from "./onboarding-import";
 import { AdminSetup } from "./onboarding-admin";
-import { OfflineOfferPanel, useOfflineOffer } from "./offline-offer";
 import { readOfferAnswer, saveOfferAnswer } from "@/lib/offline-offer";
 import { importLimitOf, type ImportOutcome } from "./import-client";
 import { suggestedLevel, type SettingsLevel } from "@/lib/settings-level";
 import { setOwnSettingsLevel } from "@/lib/settings-level-client";
 import type { AiStatus } from "@/lib/ai/features";
-import { aiUsable } from "@/lib/ai/client";
-import { assistantSteps, seedAnswers } from "@/lib/feature-assistant";
-import { saveFeatureModules, useFeatureModules } from "@/lib/feature-modules-client";
+import { switchBlock } from "@/lib/feature-block-graph";
+import { blockLabel } from "@/lib/feature-block-texts";
+import type { FeatureModule } from "@/lib/feature-modules";
+import { featureModules, saveFeatureModules, useFeatureModules } from "@/lib/feature-modules-client";
 import { resolveLevels } from "@/lib/feature-levels";
-import { FeatureAssistantView, useFeatureAssistant } from "./feature-assistant";
 import { confirmAsk } from "./confirm-dialog";
 
 export type OnboardingBoot = {
@@ -85,7 +75,6 @@ export type OnboardingBoot = {
   spaces: { id: string; name: string; deleted_at?: string | null }[];
   pages?: { id: string; title: string }[];
   language?: Locale | null;
-  instance?: { mail?: boolean };
   sampleSpace?: { spaceId: string; name: string; pages: number; trashed: boolean } | null;
   settingsLevel?: { level: string; own: boolean };
   // The largest import (#855): a larger file is refused before uploading.
@@ -93,7 +82,7 @@ export type OnboardingBoot = {
   ai?: AiStatus | null;
 };
 
-const STEPS = ["welcome", "setup", "instanceFeatures", "source", "terms", "start", "features", "tour", "notify", "offline", "done"] as const;
+const STEPS = ["welcome", "setup", "source", "start", "done"] as const;
 export type OnboardingStep = (typeof STEPS)[number];
 
 export function Onboarding({
@@ -120,7 +109,7 @@ export function Onboarding({
   onClose: () => void;
   initialStep?: OnboardingStep;
   // A new account's first introduction (the bootstrap's `onboarding`): only
-  // then "Was brauchst du?" (#838).
+  // then an administrator passes "Instanz einrichten" on the way.
   firstRun?: boolean;
 }) {
   const t = useT();
@@ -128,16 +117,13 @@ export function Onboarding({
   // Inside the apps "automatic" follows the device, not a browser.
   const inApp = useInFlowplanApp();
   const locale = useLocale();
-  const owner = boot.workspace.role === "owner";
   const canCreate = boot.workspace.role !== "viewer" && !boot.workspace.guest;
   const space = boot.spaces.find((s) => !s.deleted_at);
-  const [name, setName] = useState(boot.workspace.name);
   const [goal, setGoal] = useState<OnboardingGoal | null>(null);
   const [starters, setStarters] = useState<StarterId[]>([]);
   const [source, setSource] = useState<OnboardingSource | null>(null);
   const [imported, setImported] = useState<(ImportOutcome & { source: OnboardingSource }) | null>(null);
   const [importing, setImporting] = useState(false);
-  const [email, setEmail] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<{ id: string; title: string }[]>([]);
@@ -145,24 +131,13 @@ export function Onboarding({
   // show the other pages in English with a note (#367).
   const docs = (slug: string) => `https://docs.flowplan.org/${docsLanguage(locale)}/${slug}`;
   const tool = source && source !== "fresh" ? migrationSource(source) : null;
-  // Offline use on this device (#295, lib/offline-offer.ts): asked here on
-  // the device the introduction runs on.
-  const offerOffline = useOfflineOffer(boot.user.id, !!boot.workspace.guest, !!boot.user.demo, false);
-  const assistantShown = assistantSteps({ firstRun, isAdmin: !!boot.user.isAdmin, demo: !!boot.user.demo, initialStep });
-  const steps = STEPS.filter(
-    (s) =>
-      (s !== "setup" || !!boot.user.isAdmin) &&
-      (s !== "instanceFeatures" || assistantShown.instance) &&
-      (s !== "features" || assistantShown.person) &&
-      (s !== "terms" || !!tool) &&
-      (s !== "start" || canCreate || owner) &&
-      (s !== "offline" || !!offerOffline),
-  );
+  // "Instanz einrichten" from the command palette is that one screen.
+  const setupOnly = initialStep === "setup" && !!boot.user.isAdmin;
+  const steps = setupOnly
+    ? (["setup"] as OnboardingStep[])
+    : STEPS.filter((s) => (s !== "setup" || (firstRun && !!boot.user.isAdmin && !boot.user.demo)) && (s !== "start" || !boot.workspace.guest));
   const [step, setStep] = useState(() => Math.max(0, initialStep ? steps.indexOf(initialStep) : 0));
   const current = steps[step];
-  // The feature assistant (#838): the person's and the instance's. The free
-  // text with AI where the person may use it (instance AI, the feature
-  // "assistant", "KI" not hidden).
   const ownModules = useFeatureModules();
   // "Mit KI-Vorschlägen" / "Ohne KI" (#1374): offered where the instance has
   // AI and neither it nor the workspace switched the block "KI" off. It
@@ -174,21 +149,14 @@ export function Onboarding({
   const aiOffered = (!!boot.ai?.enabled || aiUserOff) && !boot.user.demo && !boot.workspace.guest && !aiLocked;
   const [aiChosen, setAiChosen] = useState<"with" | "without" | null>(null);
   const withoutAi = aiChosen ? aiChosen === "without" : aiUserOff || ownModules.hidden.includes("ai");
-  const assistantAi = aiUsable(boot.ai, "assistant") && !boot.user.demo && !ownModules.effective.includes("ai") && !withoutAi;
-  const personAssistant = useFeatureAssistant({ mode: "person", mutate, ai: assistantAi, workspaceId: boot.workspace.id, active: current === "features" });
-  const instanceAssistant = useFeatureAssistant({ mode: "instance", mutate, ai: assistantAi, workspaceId: boot.workspace.id, active: current === "instanceFeatures" });
-  const assistant = current === "features" ? personAssistant : current === "instanceFeatures" ? instanceAssistant : null;
-  // "Was brauchst du?" starts with what is known: the goal, an
-  // administrator's answers for the instance (then at the proposal).
-  const seeded = useRef(false);
-  useEffect(() => {
-    if (current !== "features" || seeded.current) return;
-    seeded.current = true;
-    // The choice on the first screen answers "Möchtest du KI nutzen?".
-    const given = seedAnswers(aiChosen ? { ai: [aiChosen === "with" ? "yes" : "no"] } : {}, { goal, answers: instanceAssistant.answers });
-    if (Object.keys(given).length) personAssistant.seed(given, instanceAssistant.applied);
-    // Once, when the step is first reached.
-  }, [current]);
+  // What the purpose adds: only blocks this person has hidden, and none an
+  // administrator or the workspace's owners switched off.
+  const locked = resolveLevels({ instanceOff: ownModules.off, workspaceOff: ownModules.workspaceOff }).workspace;
+  // Switched on here before (going back and choosing something else takes
+  // exactly these away again).
+  const added = useRef<FeatureModule[]>([]);
+  const addsFor = (g: OnboardingGoal) => GOAL_MODULES[g].filter((m) => (ownModules.hidden.includes(m) || added.current.includes(m)) && !locked.includes(m));
+  const adds = goal ? addsFor(goal) : [];
   // Each step starts at its heading, not at the Close button: screen readers
   // hear what the step is about first.
   const heading = useRef<HTMLHeadingElement>(null);
@@ -213,56 +181,15 @@ export function Onboarding({
     roadmap: { icon: Compass, title: t("Produkt-Roadmap", "Product roadmap"), text: t("Themen nach Quartal und Status, mit Board und Timeline für die Planung.", "Topics by quarter and status, with a board and a timeline for planning.") },
     brief: { icon: FileText, title: t("Projektsteckbrief", "Project brief"), text: t("Ziel, Umfang, Beteiligte und Risiken eines Projekts auf einer Seite.", "Goal, scope, people and risks of a project on one page.") },
   };
-  const goals: Record<OnboardingGoal, { icon: Icon; title: string }> = {
-    personal: { icon: User, title: t("Persönlich", "Personal") },
-    team: { icon: UsersThree, title: t("Team & Wissen", "Team & knowledge") },
-    projects: { icon: Kanban, title: t("Projekte & Tickets", "Projects & tickets") },
-    study: { icon: GraduationCap, title: t("Studium & Schreiben", "Study & writing") },
-    other: { icon: Circle, title: t("Etwas anderes", "Something else") },
+  const goals: Record<OnboardingGoal, { icon: Icon; title: string; text: string }> = {
+    personal: { icon: User, title: t("Persönlich", "Personal"), text: t("Notizen, Aufgaben und ein Journal für dich.", "Notes, tasks and a journal for yourself.") },
+    team: { icon: UsersThree, title: t("Team & Wissen", "Team & knowledge"), text: t("Wissen sammeln und Besprechungen festhalten.", "Collect knowledge and keep minutes of meetings.") },
+    projects: { icon: Kanban, title: t("Projekte & Tickets", "Projects & tickets"), text: t("Aufgaben mit Status, Terminen und Überblick.", "Tasks with a status, dates and an overview.") },
+    study: { icon: GraduationCap, title: t("Studium & Schreiben", "Study & writing"), text: t("Mitschreiben, lesen und lernen.", "Take notes, read and study.") },
+    other: { icon: Circle, title: t("Etwas anderes", "Something else"), text: t("Erst einmal mit dem Wichtigsten anfangen.", "Start with the essentials for now.") },
   };
-  // "Was Flowplan anders macht" (#1374): only what sets Flowplan apart –
-  // not a tour of what every notes app does.
-  const features: { icon: Icon; title: string; text: string; slug: string }[] = [
-    {
-      icon: HardDrives,
-      title: t("Deine Daten, dein Server", "Your data, your server"),
-      text: t(
-        "Open Source: selbst gehostet oder auf app.flowplan.org, ohne Tracking. Alles lässt sich jederzeit exportieren.",
-        "Open source: self-hosted or on app.flowplan.org, without tracking. Everything can be exported at any time.",
-      ),
-      slug: "installation",
-    },
-    {
-      icon: LockKey,
-      title: t("Verschlüsselte Bereiche", "Encrypted spaces"),
-      text: t("Für Vertrauliches: Ende-zu-Ende verschlüsselt, der Server sieht nur Chiffretext.", "For anything confidential: end-to-end encrypted, the server only sees ciphertext."),
-      slug: "encrypted-spaces",
-    },
-    {
-      icon: SquaresFour,
-      title: t("Alles an einem Ort", "All in one place"),
-      text: t(
-        "Dokumente, Datenbanken, Whiteboards, Journal, Chat und Anrufe in einem Seitenbaum – gemeinsam und live.",
-        "Documents, databases, whiteboards, a journal, chat and calls in one page tree – together and live.",
-      ),
-      slug: "pages-and-spaces",
-    },
-    {
-      icon: CloudArrowDown,
-      title: t("Offline und als App", "Offline and as an app"),
-      text: t("Apps für Desktop und Handy; auf Wunsch arbeitest du auch ohne Verbindung weiter.", "Apps for desktop and phone; work on without a connection too, if you like."),
-      slug: "offline-and-apps",
-    },
-    {
-      icon: Sparkle,
-      title: t("KI nur, wenn du willst", "AI only if you want it"),
-      text: t("KI ist optional und lässt sich ganz ausschalten – auf Wunsch komplett lokal.", "AI is optional and can be switched off entirely – fully local if you like."),
-      slug: "ai",
-    },
-  ];
-
   const levelFor = (g: OnboardingGoal | null): SettingsLevel | null =>
-    g && g !== "other" && !boot.user.demo && !boot.settingsLevel?.own ? suggestedLevel(g) : null;
+    g && g !== "other" && !boot.user.demo && !boot.settingsLevel?.own && suggestedLevel(g) !== boot.settingsLevel?.level ? suggestedLevel(g) : null;
   const levelNames: Record<SettingsLevel, string> = {
     beginner: t("Einsteiger", "Beginner"),
     normal: t("Normal", "Normal"),
@@ -273,8 +200,12 @@ export function Onboarding({
   // Ends the introduction and starts "Erste Schritte" with the answers
   // (not when only the instance's setup was opened from the command palette).
   const finish = async () => {
+    // Offline use is in "Erste Schritte" and the settings; its card
+    // (components/offline-offer.tsx) waits a week instead of following the
+    // introduction right away.
+    if (firstRun && !readOfferAnswer()) saveOfferAnswer("later");
     try {
-      if (!boot.user.demo && initialStep !== "setup") await mutate({ action: "gettingStarted.start", goal, source, imported: !!imported });
+      if (!boot.user.demo && !setupOnly) await mutate({ action: "gettingStarted.start", goal, source, imported: !!imported });
     } catch {}
     try {
       await mutate({ action: "profile.onboarded" });
@@ -320,7 +251,12 @@ export function Onboarding({
     setError("");
     try {
       if (current === "start") {
-        if (owner && name.trim() && name.trim() !== boot.workspace.name) await mutate({ action: "workspace.update", name: name.trim() });
+        if (goal) {
+          const hidden = [...new Set([...featureModules().hidden, ...added.current])];
+          const next = adds.reduce((off, m) => switchBlock(off, m, true).off, hidden);
+          if (next.length !== featureModules().hidden.length || next.some((m) => !featureModules().hidden.includes(m))) await saveFeatureModules(mutate, next);
+          added.current = hidden.filter((m) => !next.includes(m));
+        }
         if (space && canCreate) {
           const made: { id: string; title: string }[] = [];
           for (const kind of starters) {
@@ -336,10 +272,7 @@ export function Onboarding({
         const level = levelFor(goal);
         if (level) await setOwnSettingsLevel(mutate, level);
       }
-      if (current === "notify" && boot.instance?.mail) await mutate({ action: "notification.email", email });
-      // Going on without an answer: the card asks again on this device in a week.
-      if (current === "offline" && !readOfferAnswer()) saveOfferAnswer("later");
-      if (current === "done") return void (await finish());
+      if (current === "done" || setupOnly) return void (await finish());
       setStep((s) => Math.min(steps.length - 1, s + 1));
     } catch (e) {
       setError((e as Error).message);
@@ -362,29 +295,25 @@ export function Onboarding({
   const title = (id: string, fallback: string) => boot.pages?.find((p) => p.id === id)?.title || fallback;
   const importedPages = imported ? imported.rootIds.slice(0, 5).map((id) => ({ id, title: title(id, t("Importierte Seite", "Imported page")) })) : [];
   const stopped = busy || importing;
-  // The bar at the top: within the assistant's steps it moves on with
-  // every question (#1374), the proposal fills it.
-  const within = assistant && !assistant.inProposal ? (assistant.index + 1) / (assistant.questions.length + 1) : 1;
   return (
     <Modal sheet={false}
       open
       wide
       className="onboarding"
-      title={t("Willkommen bei Flowplan", "Welcome to Flowplan")}
+      title={setupOnly ? t("Instanz einrichten", "Set up the instance") : t("Willkommen bei Flowplan", "Welcome to Flowplan")}
       onClose={() => !importing && void finish()}
       onOpenAutoFocus={(e) => {
         e.preventDefault();
         heading.current?.focus({ preventScroll: true });
       }}
     >
-      <ol className="onboarding-steps" aria-label={t("Schritte", "Steps")}>
+      {!setupOnly && <ol className="onboarding-steps" aria-label={t("Schritte", "Steps")}>
         {steps.map((s, index) => (
-          <li key={s} aria-current={index === step ? "step" : undefined} data-done={index < step || undefined} data-partial={(index === step && within < 1) || undefined}>
+          <li key={s} aria-current={index === step ? "step" : undefined} data-done={index < step || undefined}>
             <span className="sr-only">{t(`Schritt ${index + 1} von ${steps.length}`, `Step ${index + 1} of ${steps.length}`)}</span>
-            {index === step && within < 1 && <span className="onboarding-step-fill" style={{ width: `${Math.round(within * 100)}%` }} aria-hidden />}
           </li>
         ))}
-      </ol>
+      </ol>}
       <div className="onboarding-body">
         {current === "welcome" && (
           <section aria-labelledby="onboarding-welcome">
@@ -392,8 +321,8 @@ export function Onboarding({
             <h2 id="onboarding-welcome" tabIndex={-1} ref={heading}>{t(`Hallo ${boot.user.name.split(" ")[0]}!`, `Hello ${boot.user.name.split(" ")[0]}!`)}</h2>
             <p>
               {t(
-                "Flowplan ist dein Ort für Dokumente, Datenbanken, Whiteboards und ein Journal – in einem Seitenbaum, gemeinsam und live. In zwei Minuten richten wir das Wichtigste ein; alles lässt sich später in den Einstellungen ändern.",
-                "Flowplan is your place for documents, databases, whiteboards and a journal – in one page tree, together and live. Let's set up the essentials in two minutes; everything can be changed later in the settings.",
+                "Flowplan ist dein Ort für Dokumente, Datenbanken, Aufgaben und mehr. Ein paar kurze Fragen, dann geht es los; alles lässt sich später in den Einstellungen ändern.",
+                "Flowplan is your place for documents, databases, tasks and more. A few short questions, then you can start; everything can be changed later in the settings.",
               )}
             </p>
             <div className="onboarding-fields">
@@ -455,12 +384,12 @@ export function Onboarding({
                   <p id="onboarding-ai-hint" className="muted small">
                     {withoutAi
                       ? t(
-                          "Alle KI-Funktionen sind für dich aus – auch in dieser Einführung. Einschalten kannst du sie jederzeit unter Einstellungen → Funktionen.",
-                          "All AI features are off for you – in this introduction too. You can switch them on any time under Settings → Features.",
+                          "Alle KI-Funktionen sind für dich aus. Einschalten kannst du sie jederzeit unter Einstellungen → Funktionen.",
+                          "All AI features are off for you. You can switch them on any time under Settings → Features.",
                         )
                       : t(
-                          "KI kann Vorschläge machen, etwa welche Funktionen zu dir passen. Sie schlägt nur vor; ausschalten geht jederzeit unter Einstellungen → Funktionen.",
-                          "AI can make suggestions, such as which features suit you. It only suggests; you can switch it off any time under Settings → Features.",
+                          "KI hilft beim Schreiben, Suchen und Zusammenfassen. Sie schlägt nur vor; ausschalten geht jederzeit unter Einstellungen → Funktionen.",
+                          "AI helps with writing, searching and summaries. It only suggests; you can switch it off any time under Settings → Features.",
                         )}
                   </p>
                 </div>
@@ -472,26 +401,7 @@ export function Onboarding({
           <section aria-labelledby="onboarding-setup">
             <HardDrives size={28} weight="duotone" className="onboarding-mark" aria-hidden />
             <h2 id="onboarding-setup" tabIndex={-1} ref={heading}>{t("Instanz einrichten", "Set up the instance")}</h2>
-            <p>
-              {t(
-                "Du bist Administrator. So steht es um die Grundlagen dieser Instanz – Rot zuerst angehen, Gelb ist optional oder einen Blick wert. Diese Übersicht findest du wieder über die Befehlspalette („Instanz einrichten“).",
-                "You are an administrator. This is where the basics of this instance stand – tackle red first, yellow is optional or worth a look. You find this overview again in the command palette (“Set up the instance”).",
-              )}
-            </p>
-            <AdminSetup onOpenSection={(hash) => void leaveTo(hash)} />
-          </section>
-        )}
-        {current === "instanceFeatures" && (
-          <section aria-labelledby="onboarding-instance-features">
-            <SquaresFour size={28} weight="duotone" className="onboarding-mark" aria-hidden />
-            <h2 id="onboarding-instance-features" tabIndex={-1} ref={heading}>{t("Was braucht deine Instanz?", "What does your instance need?")}</h2>
-            <p>
-              {t(
-                "Ein paar Fragen dazu, wofür die Instanz da ist und wer sie nutzt. Dann schlagen wir vor, welche Funktionen sie anbietet – für alle abgeschaltet oder nur für neue Konten ausgeblendet – und welche Schutz-Einstellungen passen. Geändert wird erst mit „Übernehmen“; später unter Administration → Instanz.",
-                "A few questions about what the instance is for and who uses it. Then we propose which features it offers – switched off for everyone or hidden for new accounts only – and which protective settings fit. Nothing changes until “Apply”; later under Administration → Instance.",
-              )}
-            </p>
-            <FeatureAssistantView a={instanceAssistant} />
+            <AdminSetup short={!setupOnly} mutate={mutate} onOpenSection={(hash) => void leaveTo(hash)} />
           </section>
         )}
         {current === "source" && (
@@ -521,64 +431,73 @@ export function Onboarding({
                 }}
               />
             )}
-          </section>
-        )}
-        {current === "terms" && tool && (
-          <section aria-labelledby="onboarding-terms">
-            <h2 id="onboarding-terms" tabIndex={-1} ref={heading}>{t("So heißt das hier", "What it's called here")}</h2>
-            <p>{t(`Was du aus ${tool.name} kennst – und wie es in Flowplan heißt.`, `What you know from ${tool.name} – and what it is called in Flowplan.`)}</p>
-            <TermsTable source={tool.id} />
-            <p className="muted small onboarding-terms-later">
-              {t(
-                "Du musst dir das nicht merken: Die Übersicht findest du jederzeit unter Einstellungen → Über Flowplan → Begriffe für Umsteiger.",
-                "No need to remember this: you find the overview any time under Settings → About Flowplan → Terms for switchers.",
-              )}{" "}
-              <a href={docs("migrate-glossary")} target="_blank" rel="noreferrer">
-                {t("In der Dokumentation", "In the documentation")}
-              </a>
-            </p>
+            {tool && (
+              <details className="onboarding-more">
+                <summary>{t(`Was du aus ${tool.name} kennst – und wie es in Flowplan heißt.`, `What you know from ${tool.name} – and what it is called in Flowplan.`)}</summary>
+                <TermsTable source={tool.id} />
+                <p className="muted small onboarding-terms-later">
+                  {t(
+                    "Du findest die Übersicht jederzeit unter Einstellungen → Über Flowplan → Begriffe für Umsteiger.",
+                    "You find the overview any time under Settings → About Flowplan → Terms for switchers.",
+                  )}{" "}
+                  <a href={docs("migrate-glossary")} target="_blank" rel="noreferrer">
+                    {t("In der Dokumentation", "In the documentation")}
+                  </a>
+                </p>
+              </details>
+            )}
           </section>
         )}
         {current === "start" && (
           <section aria-labelledby="onboarding-start">
-            <h2 id="onboarding-start" tabIndex={-1} ref={heading}>{t("Womit möchtest du starten?", "What would you like to start with?")}</h2>
-            {owner && (
-              <label className="onboarding-name">
-                {t("Name deines Arbeitsbereichs", "Name of your workspace")}
-                <input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder={t("z. B. Familie, Team, Verein", "e.g. Family, Team, Club")} />
-              </label>
+            <h2 id="onboarding-start" tabIndex={-1} ref={heading}>{t("Wofür nutzt du Flowplan vor allem?", "What do you mainly use Flowplan for?")}</h2>
+            <p>
+              {t(
+                "Wir schalten ein, was dazu passt. Alles andere findest du jederzeit unter Einstellungen → Funktionen.",
+                "We switch on what goes with it. You find everything else any time under Settings → Features.",
+              )}
+            </p>
+            <div className="onboarding-purpose" role="radiogroup" aria-labelledby="onboarding-start">
+              {ONBOARDING_GOALS.map((g) => {
+                const Glyph = goals[g].icon;
+                const more = addsFor(g);
+                return (
+                  <label key={g} data-active={goal === g || undefined}>
+                    <input
+                      type="radio"
+                      name="onboarding-goal"
+                      aria-label={goals[g].title}
+                      aria-describedby={`onboarding-goal-${g}`}
+                      checked={goal === g}
+                      onChange={() => {
+                        setGoal(g);
+                        // Choices that the new proposal still has stay chosen.
+                        setStarters((list) => list.filter((k) => startersFor(g).includes(k)));
+                      }}
+                    />
+                    <Glyph size={20} aria-hidden />
+                    <span>
+                      <strong>{goals[g].title}</strong>
+                      <small id={`onboarding-goal-${g}`}>
+                        {goals[g].text}
+                        {more.length > 0 && <> {t(`Dazu: ${more.map((m) => blockLabel(t, m)).join(", ")}.`, `Adds: ${more.map((m) => blockLabel(t, m)).join(", ")}.`)}</>}
+                      </small>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            {suggested && (
+              <p className="muted onboarding-level-hint">
+                {t(
+                  `Die Einstellungen zeigen dir danach die Stufe „${levelNames[suggested]}“. Mehr Einstellungen bekommst du jederzeit oben in den Einstellungen.`,
+                  `Settings then show you the level “${levelNames[suggested]}”. You can switch to more settings any time at the top of Settings.`,
+                )}
+              </p>
             )}
             {space && canCreate && (
-              <>
-                <span className="onboarding-label" id="onboarding-goal-label">{t("Wofür nutzt du Flowplan vor allem?", "What do you mainly use Flowplan for?")}</span>
-                <div className="segmented onboarding-goals" role="radiogroup" aria-labelledby="onboarding-goal-label">
-                  {ONBOARDING_GOALS.map((g) => {
-                    const Glyph = goals[g].icon;
-                    return (
-                      <label key={g} data-active={goal === g}>
-                        <input
-                          type="radio"
-                          name="onboarding-goal"
-                          checked={goal === g}
-                          onChange={() => {
-                            setGoal(g);
-                            // Choices that the new proposal still has stay chosen.
-                            setStarters((list) => list.filter((k) => startersFor(g).includes(k)));
-                          }}
-                        />
-                        <Glyph size={15} aria-hidden /> {goals[g].title}
-                      </label>
-                    );
-                  })}
-                </div>
-                {suggested && (
-                  <p className="muted onboarding-level-hint">
-                    {t(
-                      `Die Einstellungen zeigen dir danach die Stufe „${levelNames[suggested]}“. Mehr Einstellungen bekommst du jederzeit oben in den Einstellungen.`,
-                      `Settings then show you the level “${levelNames[suggested]}”. You can switch to more settings any time at the top of Settings.`,
-                    )}
-                  </p>
-                )}
+              <details className="onboarding-more">
+                <summary>{t("Gleich Seiten anlegen (optional)", "Create pages right away (optional)")}</summary>
                 <p className="muted">
                   {t(`Wir erstellen die gewählten Seiten im Bereich „${space.name}“. Du kannst auch einfach leer anfangen.`, `We create the chosen pages in the space “${space.name}”. You can also simply start empty.`)}
                 </p>
@@ -623,80 +542,8 @@ export function Onboarding({
                     </button>
                   </div>
                 )}
-              </>
+              </details>
             )}
-          </section>
-        )}
-        {current === "features" && (
-          <section aria-labelledby="onboarding-features">
-            <SquaresFour size={28} weight="duotone" className="onboarding-mark" aria-hidden />
-            <h2 id="onboarding-features" tabIndex={-1} ref={heading}>{t("Was brauchst du?", "What do you need?")}</h2>
-            <p>
-              {t(
-                "Sechs kurze Fragen, dann schlagen wir vor, welche Funktionen du siehst – mit dem Grund für jede. Ausgeblendetes bleibt erhalten und ist unter Einstellungen → Funktionen einen Klick entfernt.",
-                "Six short questions, then we propose which features you see – with the reason for each. Hidden things are kept and one click away under Settings → Features.",
-              )}
-            </p>
-            <FeatureAssistantView a={personAssistant} />
-          </section>
-        )}
-        {current === "tour" && (
-          <section aria-labelledby="onboarding-tour" className="onboarding-tour">
-            <h2 id="onboarding-tour" tabIndex={-1} ref={heading}>{t("Was Flowplan anders macht", "What makes Flowplan different")}</h2>
-            <ul className="onboarding-points">
-              {features.map((f) => (
-                <li key={f.slug}>
-                  <f.icon size={24} weight="duotone" aria-hidden />
-                  <span>
-                    <strong>{f.title}</strong>
-                    <small>
-                      {f.text}{" "}
-                      <a href={docs(f.slug)} target="_blank" rel="noreferrer" aria-label={t(`Mehr zu „${f.title}“ in der Dokumentation`, `More on “${f.title}” in the documentation`)}>
-                        {t("Mehr", "More")}
-                      </a>
-                    </small>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {current === "notify" && (
-          <section aria-labelledby="onboarding-notify">
-            <Bell size={28} weight="duotone" className="onboarding-mark" aria-hidden />
-            <h2 id="onboarding-notify" tabIndex={-1} ref={heading}>{t("Wie möchtest du benachrichtigt werden?", "How would you like to be notified?")}</h2>
-            <p className="muted">
-              {t(
-                "Erwähnungen, Kommentare, Fälligkeiten und Einladungen landen immer im Posteingang. Je Art lässt sich das später unter Einstellungen → Benachrichtigungen genauer einstellen.",
-                "Mentions, comments, due dates and invitations always land in the inbox. You can fine-tune this per kind later under Settings → Notifications.",
-              )}
-            </p>
-            {boot.instance?.mail && (
-              <label className="checkbox-label onboarding-email">
-                <input type="checkbox" checked={email} onChange={(e) => setEmail(e.target.checked)} />
-                <span>
-                  {t("E-Mail-Zusammenfassung ungelesener Benachrichtigungen", "E-mail summary of unread notifications")}
-                  <small>{t("Kommt nur, wenn du etwas verpasst hast.", "Only arrives when you missed something.")}</small>
-                </span>
-              </label>
-            )}
-            <div className="onboarding-push">
-              <PushSettings />
-            </div>
-          </section>
-        )}
-        {current === "offline" && (
-          <section aria-labelledby="onboarding-offline">
-            <CloudArrowDown size={28} weight="duotone" className="onboarding-mark" aria-hidden />
-            <h2 id="onboarding-offline" tabIndex={-1} ref={heading}>{t("Auch ohne Verbindung arbeiten?", "Work without a connection too?")}</h2>
-            <OfflineOfferPanel
-              userId={boot.user.id}
-              workspaceId={boot.workspace.id}
-              headingId="onboarding-offline"
-              onAnswered={(answer) => {
-                if (answer !== "enabled") setStep((s) => Math.min(steps.length - 1, s + 1));
-              }}
-            />
           </section>
         )}
         {current === "done" && (
@@ -754,7 +601,10 @@ export function Onboarding({
             </ul>
             )}
             <p className="muted">
-              {t("Diese Einführung findest du wieder unter Einstellungen → Darstellung & Sprache.", "You find this introduction again under Settings → Appearance & language.")}
+              {t(
+                "Weitere Funktionen wie Notizbücher, Lernkarten oder Workflows schaltest du unter Einstellungen → Funktionen ein. Diese Einführung findest du wieder unter Darstellung & Sprache.",
+                "You switch on more features such as notebooks, flashcards or workflows under Settings → Features. You find this introduction again under Appearance & language.",
+              )}
             </p>
           </section>
         )}
@@ -764,47 +614,26 @@ export function Onboarding({
           </p>
         )}
       </div>
-      <div className={`modal-actions onboarding-actions${assistant ? " sticky" : ""}`}>
-        {/* "Schritt überspringen" (#1374): above the step's own button, apart
-            from "Einführung überspringen", which ends everything. */}
-        {assistant && (
-          <div className="onboarding-skip-row">
-            <button type="button" className="onboarding-skip-step" disabled={stopped} onClick={() => setStep((s) => s + 1)}>
-              {t("Schritt überspringen", "Skip step")}
-            </button>
-          </div>
-        )}
-        {current !== "done" && (
+      <div className="modal-actions onboarding-actions">
+        {current !== "done" && !setupOnly && (
           <button type="button" className="text-button onboarding-skip-all" disabled={stopped} onClick={() => void skipAll()}>
             {t("Einführung überspringen", "Skip introduction")}
           </button>
         )}
-        {(assistant?.back || step > 0) && (
-          <button type="button" className="button" disabled={stopped || !!assistant?.busy} onClick={() => (assistant?.back ? assistant.back() : setStep((s) => s - 1))}>
+        {step > 0 && (
+          <button type="button" className="button" disabled={stopped} onClick={() => setStep((s) => s - 1)}>
             {t("Zurück", "Back")}
           </button>
         )}
-        {assistant ? (
-          <button
-            type="button"
-            className="button primary"
-            disabled={stopped || assistant.primary.disabled}
-            onClick={async () => {
-              if (!assistant.inProposal) return void assistant.primary.run();
-              if (await assistant.apply()) setStep((s) => Math.min(steps.length - 1, s + 1));
-            }}
-          >
-            {assistant.primary.label}
-          </button>
-        ) : (
-          <button type="button" className="button primary" disabled={stopped} onClick={() => void next()}>
-            {current === "done"
+        <button type="button" className="button primary" disabled={stopped} onClick={() => void next()}>
+          {setupOnly
+            ? t("Fertig", "Done")
+            : current === "done"
               ? t("Los geht's", "Let's go")
               : current === "start" && starters.length
                 ? t(`${starters.length} erstellen und weiter`, `Create ${starters.length} and continue`)
                 : t("Weiter", "Continue")}
-          </button>
-        )}
+        </button>
       </div>
     </Modal>
   );

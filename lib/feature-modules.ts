@@ -15,7 +15,8 @@ import type { HomeWidgetKind } from "./home-layout-schema";
 //                  Administration → Instanz)
 // Accounts from before #378 got "[]" once (lib/data-steps.ts), so nothing
 // they knew disappears when an administrator changes the default; new
-// accounts follow the default until they choose themselves. "Allen
+// accounts follow the default until they choose themselves. The default
+// starts calm (CALM_START_HIDDEN below). "Allen
 // bestehenden Konten zuweisen" sets every account back to NULL.
 //
 // A feature a later version adds is not in anyone's list: it shows.
@@ -76,6 +77,26 @@ export const OPT_IN_MODULES: readonly FeatureModule[] = ["chat", "calls", "sched
 // instance's network, so the operator decides. The catalogue marks them
 // (`adminOptIn`, lib/feature-assistant/catalog.ts).
 export const INSTANCE_OPT_IN_MODULES: readonly FeatureModule[] = ["mail"];
+
+// The calm start: what a new account does not see until it switches it on
+// (its answer in the introduction, Settings → Funktionen, the search). The
+// value the instance's default (modulesDefault) starts with – written once by
+// lib/data-steps.ts (CALM_START_STEP), so an administrator changes it like
+// any default. In FEATURE_MODULES' order; a block another one needs is not
+// here ("views": boards and calendars belong to databases).
+export const CALM_START_HIDDEN: readonly FeatureModule[] = [
+  "flashcards",
+  "notebooks",
+  "dashboards",
+  "workflows",
+  "drawio",
+  "forms",
+  "meetings",
+  "pdf",
+  "calendar",
+  "timetracking",
+  "marketplace",
+];
 
 const known = new Set<string>(FEATURE_MODULES);
 export const isFeatureModule = (value: unknown): value is FeatureModule => typeof value === "string" && known.has(value);

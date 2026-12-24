@@ -5,7 +5,7 @@ new: beim-uebersetzen-helfen 2026-11-17
 
 # Sprachen und Übersetzungen
 
-Flowplan gibt es in {{facts.languages|word}} Sprachen: **Deutsch, Englisch, Spanisch** (Español), **Französisch, Hindi** (हिन्दी), **Polnisch** (Polski), **europäisches Portugiesisch** (Português), **vereinfachtes Chinesisch** (简体中文), **Russisch** (Русский) **und traditionelles Chinesisch** (繁體中文, [Übersetzung in Arbeit](#traditionelles-chinesisch)). Englisch gibt es zusätzlich als **English (US)**: dieselben Texte, aber Datumsangaben mit dem Monat zuerst und Wochen ab Sonntag. Weitere Sprachen lassen sich ohne Änderungen am Code der App hinzufügen – mit jedem Übersetzungswerkzeug, das JSON-Dateien versteht.
+Flowplan gibt es in {{facts.languages|word}} Sprachen: **Deutsch, Englisch, Spanisch** (Español), **Französisch, Hindi** (हिन्दी), **Polnisch** (Polski), **europäisches Portugiesisch** (Português), **vereinfachtes Chinesisch** (简体中文), **Russisch** (Русский) **und traditionelles Chinesisch** (繁體中文, [Übersetzung in Arbeit](#traditionelles-chinesisch)). Englisch ist britisches Englisch und zusätzlich gibt es **English (US)**: Datumsangaben mit dem Monat zuerst, Wochen ab Sonntag und die Oberfläche in [amerikanischer Schreibweise](#englisch-britisch-oder-amerikanisch). Weitere Sprachen lassen sich ohne Änderungen am Code der App hinzufügen – mit jedem Übersetzungswerkzeug, das JSON-Dateien versteht.
 
 > [!TIP]
 > Hilf mit, Flowplan in deine Sprache zu bringen: Auf [translate.flowplan.org](https://translate.flowplan.org) übersetzt du direkt im Browser, angemeldet mit GitHub – [so geht’s](#beim-uebersetzen-helfen).
@@ -33,6 +33,20 @@ Was du selbst anlegst – Seiten, Datenbanken, Eigenschaften –, bleibt in der 
 ### Traditionelles Chinesisch {since=0.14.2}
 
 Traditionelles Chinesisch (繁體中文) ist eine eigene Sprache mit eigenem Katalog, keine Variante des vereinfachten Chinesisch. Die Übersetzung ist **in Arbeit**: Noch nicht übersetzte Texte erscheinen auf Englisch, nie in Kurzzeichen – in der Web-App ebenso wie in E-Mails, Push-Hinweisen und Meldungen des Servers. Vorerst gilt das für die Web-App; die App für iPhone, iPad und Android und die Desktop-App folgen. Die KI-Funktionen, die Versionshinweise und diese Dokumentation nutzen dafür Englisch. Beim Übersetzen kannst du auf [translate.flowplan.org](#beim-uebersetzen-helfen) helfen.
+
+### Englisch: britisch oder amerikanisch {since=0.17.0}
+
+**English** schreibt durchgehend britisch, **English (US)** durchgehend amerikanisch:
+
+| | English | English (US) |
+| --- | --- | --- |
+| Schreibweise | colour, favourite, centre, licence, cancelled | color, favorite, center, license, canceled |
+| Endungen | customise, organise, summarise | customize, organize, summarize |
+| Wörter | tick off, on holiday | check off, on vacation |
+| Datum | 26 Nov 2026 | Nov 26, 2026 |
+| Wochenbeginn | Montag | Sonntag |
+
+Das gilt für die Oberfläche, E-Mails, Push-Hinweise, Meldungen des Servers, „Was ist neu“ und mitgelieferte Vorlagen. Was du selbst schreibst, bleibt, wie es ist. Diese Dokumentation nennt die britischen Beschriftungen.
 
 ## Beim Übersetzen helfen
 

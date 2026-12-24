@@ -15,6 +15,10 @@ export default async function globalSetup() {
   // the screens are about other things, and it shows only in the browser.
   const hint = await api.post("/api/command", { headers: { origin: server.origin }, data: { action: "profile.installHint", installHint: "never" } });
   if (!hint.ok()) throw new Error(`profile.installHint: ${hint.status()}`);
+  // The baselines show the editor with its fixed formatting toolbar, as
+  // accounts from before 0.17.0 have it (new ones start without).
+  const toolbar = await api.post("/api/command", { headers: { origin: server.origin }, data: { action: "profile.formattingToolbar", formattingToolbar: "show" } });
+  if (!toolbar.ok()) throw new Error(`profile.formattingToolbar: ${toolbar.status()}`);
   fixEditTimes(server.data);
   mkdirSync(dirname(STORAGE_FILE), { recursive: true });
   await api.storageState({ path: STORAGE_FILE });

@@ -10,7 +10,7 @@ import { HttpError } from "./auth";
 import { ct } from "./content-locale";
 import { requireAdmin, requireMember } from "./permissions";
 import { FONT_SLOTS, customFontId } from "./theme-fonts";
-import { BUILTIN_THEMES, BUILTIN_THEME_IDS, DEFAULT_THEME_ID, THEME_LIMITS, ThemeError, resolveTheme, switchesOf, themeBackground, validateTheme, type ThemeEntry, type ThemeFile, type ThemeScope } from "./ui-theme";
+import { BUILTIN_THEMES, BUILTIN_THEME_IDS, DEFAULT_THEME_ID, THEME_LIMITS, ThemeError, resolveTheme, themeBackground, validateTheme, type ThemeEntry, type ThemeFile, type ThemeScope } from "./ui-theme";
 import { workspaceFonts } from "./workspace-fonts";
 import type { ThemeFont } from "./workspace-theme";
 import type { Identity } from "./types";
@@ -79,8 +79,9 @@ export async function bootTheme(userId: string, workspaceId: string): Promise<Bo
   const fonts = custom.size ? (await workspaceFonts(workspaceId)).filter((f) => custom.has(f.id)) : [];
   return { id: entry.id, source, theme: entry.theme, ...choices, background: themeBackground(entry.theme), fonts };
 }
-// The theme's default for the formatting toolbar (lib/user-formatting-toolbar.ts).
-export const themeToolbarDefault = (boot: Pick<BootTheme, "theme">) => switchesOf(boot.theme?.switches).formattingToolbar;
+// The theme's default for the formatting toolbar (lib/user-formatting-toolbar.ts),
+// undefined where the theme leaves it to the account's own default.
+export const themeToolbarDefault = (boot: Pick<BootTheme, "theme">) => boot.theme?.switches?.formattingToolbar;
 
 // The settings' list: every theme with whether this person may change it.
 export async function themesView(user: Identity, workspaceId: string) {

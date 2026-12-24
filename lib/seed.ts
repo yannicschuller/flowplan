@@ -93,7 +93,9 @@ export async function seedWelcome(wid: string, sid: string, user: string) {
   );
   return home;
 }
-// The built-in examples: a product roadmap and a team handbook.
+// The built-in examples: a product roadmap and a team handbook. Examples
+// are nobody's work: no assignee and nothing overdue, so "My tasks" and the
+// reminders of a new account start empty.
 export async function seedExamples(wid: string, sid: string, user: string) {
   const project = await createPage(wid, sid, user, ct("Produkt-Roadmap", "Product roadmap"), "database");
   await run("UPDATE pages SET icon=? WHERE id=?", "rocket", project);
@@ -108,7 +110,7 @@ export async function seedExamples(wid: string, sid: string, user: string) {
   const [status, priority] = [defaultFields()[1].options!, defaultFields()[2].options!];
   await forEachAsync(titles, async (title, i) => {
     const date = new Date();
-    date.setDate(date.getDate() + i * 2 - 2);
+    date.setDate(date.getDate() + 7 + i * 3);
     await run(
       "INSERT INTO rows(id,page_id,cells,position,created_by,updated_by) VALUES(?,?,?,?,?,?)",
       id(),
@@ -118,7 +120,6 @@ export async function seedExamples(wid: string, sid: string, user: string) {
         status: i === 4 ? status[2] : i % 2 ? status[0] : status[1],
         priority: priority[i % 3],
         date: date.toISOString().slice(0, 10),
-        assignee: user,
         tags: [i % 2 ? ct("Produkt", "Product") : "Design"],
       }),
       i,

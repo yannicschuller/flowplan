@@ -9,16 +9,27 @@
 // Administrators set the level per person (admin.updateNotes, Administration
 // → Benutzer); the person sees it and can still change it.
 import { z } from "zod";
+import { americanEnglish } from "./american-english.mjs";
 import { HttpError } from "./auth";
 import { buildInfo } from "./build-info";
+import { contentLocale } from "./content-locale";
 import { one, run } from "./db";
 import { instanceSettings } from "./instance-settings";
 import { CHANGELOG_URL, isVersion, loadReleaseNotes, notesBetween, notesForLevel } from "./release-notes";
 import { compareVersions } from "./update-check";
-import { updateNotesLevelOf, updateNotesLevelSchema, type ReleaseNotes, type UpdateNotesBoot, type UpdateNotesLevel } from "./update-notes-pref";
+import { RELEASE_NOTE_SECTIONS, updateNotesLevelOf, updateNotesLevelSchema, type ReleaseNotes, type UpdateNotesBoot, type UpdateNotesLevel } from "./update-notes-pref";
 import type { Identity } from "./types";
 
 type Row = { seen_version: string | null; update_notes: string | null; onboarded_at: number | null; last_open_at: number | null };
+// The notes are written in British English; "English (US)" reads them in
+// American spelling, here on the server so the app does not carry the rules.
+function inReadersEnglish(versions: ReleaseNotes[]): ReleaseNotes[] {
+  if (contentLocale() !== "en-US") return versions;
+  return versions.map((notes) => ({
+    ...notes,
+    ...Object.fromEntries(RELEASE_NOTE_SECTIONS.flatMap((s) => (notes[s] ? [[s, notes[s].map((item) => ({ ...item, en: americanEnglish(item.en) }))]] : []))),
+  }));
+}
 type Options = { current?: string; notes?: ReleaseNotes[] };
 
 // The level that applies: the own one, without one the instance's default.
@@ -55,7 +66,7 @@ export async function userUpdateNotes(user: Identity, options: Options = {}): Pr
     skipped = notesBetween(all, null, current).slice(0, 1);
   } else skipped = notesBetween(all, row.seen_version, current);
   const pending = notesForLevel(skipped, level);
-  if (pending.length) return { level, pending, changelog: CHANGELOG_URL };
+  if (pending.length) return { level, pending: inReadersEnglish(pending), changelog: CHANGELOG_URL };
   if (row.seen_version === null || compareVersions(current, row.seen_version) > 0) await markSeen(user.id, current);
   return { level };
 }
@@ -101,5 +112,5 @@ export function recentReleaseNotes(input: unknown, options: Options = {}) {
   const all = options.notes ?? loadReleaseNotes();
   // A build without a release version (development): the newest files.
   const versions = isVersion(current) ? notesBetween(all, null, current) : all;
-  return { current: current || null, versions: versions.slice(0, limit ?? 5), changelog: CHANGELOG_URL };
+  return { current: current || null, versions: inReadersEnglish(versions.slice(0, limit ?? 5)), changelog: CHANGELOG_URL };
 }
