@@ -38,8 +38,8 @@ Das Menü `…` oben rechts auf jeder Seite beginnt wie das Menü im Seitenbaum 
 
 | Aktion | Wirkung |
 | --- | --- |
-| Icon ändern, Cover ändern | **Emoji**, **Symbole** (Symbolbibliothek in zehn Farben), **Bild** oder **Symbol entfernen** {since=0.12.4}; Titelbild hochladen, ein vorhandenes Bild wählen oder mit **Zeichnen** selbst eines zeichnen (Stifte, Farben, Radierer; ein gezeichnetes Cover öffnet **Zeichnung bearbeiten** wieder {since=0.11.3}), die Position einstellen, es [zuschneiden oder drehen](/media-and-files#bilder-dateien-und-einbettungen) {since=0.13.0}. |
-| Volle Breite | Inhalt nutzt die ganze Fensterbreite – für alle, die die Seite öffnen. Wer unter **Einstellungen → Darstellung & Sprache → Editor** [Seiten in voller Breite anzeigen](/offline-and-apps#hell-und-dunkel) eingeschaltet hat, sieht jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6} |
+| Icon ändern, Cover ändern | **Emoji**, **Symbole** (Symbolbibliothek in zehn Farben), **Bild** oder **Symbol entfernen** {since=0.12.4}; Titelbild hochladen, wählen oder **Zeichnen** (**Zeichnung bearbeiten** öffnet es wieder {since=0.11.3}), Position, [zuschneiden oder drehen](/media-and-files#bilder-dateien-und-einbettungen) {since=0.13.0}. |
+| Volle Breite | Inhalt nutzt die ganze Fensterbreite – für alle. Mit [Seiten in voller Breite anzeigen](/offline-and-apps#hell-und-dunkel) unter **Einstellungen → Darstellung & Sprache → Editor** siehst du jede Seite so; dann steht hier „Deine Einstellung“. {since=0.9.6} |
 | Schrift wechseln | Standard, Serif oder Mono für diese Seite. |
 | Seite sperren | Schützt vor versehentlichen Änderungen, bis jemand entsperrt ([Details](/workspaces-and-permissions#seiten-sperren-und-schuetzen)). |
 | Duplizieren | Kopie samt Unterseiten, Datenbanken und Dateien; interne Links zeigen auf die Kopien. |
