@@ -91,6 +91,10 @@ The misses that came back in review and CI again and again:
 
 ## Issues
 
+- **Every new feature needs Yannic's yes before it is built** (his decision of 2026-12-24), small ones
+  too: put it to him with an honest recommendation, "won't implement" and "later" included, and say
+  what it adds to the interface. Until then the issue is `status: needs maintainer input`. Bugs are
+  fixed directly.
 - `status: wontfix` only with his OK (proposing it is fine).
 - Close `status: needs reporter info` issues after 30 days without an answer, with a friendly note
   that reopening is welcome.
