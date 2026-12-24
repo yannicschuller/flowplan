@@ -131,7 +131,8 @@ async function dragHandle(page: Page, from: string, to: string, drift: number) {
     end = await box(to);
   const x = start.x + start.width / 2,
     y0 = start.y + start.height / 2,
-    y1 = end.y + end.height / 2 + 8;
+    // Its lower half: a task is taller than its line of text.
+    y1 = end.y + end.height / 2 + 16;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: y0, id: 1 }] });
   await page.waitForTimeout(500);
