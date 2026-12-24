@@ -10572,6 +10572,8 @@ function secretFolderFixture(ctx: SceneContext) {
         },
       });
       if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+      // The app draws the small picture when it uploads.
+      if (mimeType.startsWith("image/")) await ctx.command({ action: "e2ee.file.meta", pageId: id, fileId, version: 1, thumb: await e2ee.encryptThumb(key, spaceId, fileId, new Uint8Array(bytes)) });
     }
     return { id, contracts };
   })());

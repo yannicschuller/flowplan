@@ -189,11 +189,10 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
     });
   }, [files]);
   useEffect(() => {
-    if (view !== "tiles") return;
     const controller = new AbortController();
     void loadPictures(folderId, spaceId, files, controller.signal, () => setPictures((n) => n + 1)).catch(() => {});
     return () => controller.abort();
-  }, [view, files, folderId, spaceId]);
+  }, [files, folderId, spaceId]);
 
   const canEdit = editable && listing?.canEdit !== false;
   const chosen = files.filter((f) => selected.has(f.id));
@@ -404,7 +403,7 @@ export default function EncryptedFolder({ page, editable, revision, spaces, page
     </li>
   );
   const picture = (file: SecretFile) => {
-    const url = view === "tiles" ? pictureOf(file) : undefined;
+    const url = pictureOf(file);
     // eslint-disable-next-line @next/next/no-img-element
     if (url) return <img src={url} alt="" />;
     // An icon: the address of the file itself holds ciphertext.

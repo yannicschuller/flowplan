@@ -79,7 +79,13 @@ button.folder-file-link {
   background: none;
   font: inherit;
   text-align: start;
+  justify-content: flex-start;
   cursor: pointer;
+}
+/* Without "Collect files" the buttons leave room beside them: the search
+   stays with the filters, as in every folder. */
+.folder-view[data-encrypted] .folder-actions {
+  flex-basis: 100%;
 }
 .folder-entry[aria-busy="true"] {
   opacity: 0.6;
