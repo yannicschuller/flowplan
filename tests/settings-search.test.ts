@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { SETTINGS_SECTIONS, searchSettings, type Text } from "../lib/settings-sections";
+import { SETTINGS_SECTIONS, type Text } from "../lib/settings-sections";
+import { searchSettings } from "../lib/settings-search";
 
 const personal = SETTINGS_SECTIONS.filter((s) => s.area === "settings");
 const place = (r: { section: { area: string; id: string }; anchor?: string }) => `${r.section.area === "admin" ? "instance/" : ""}${r.section.id}${r.anchor ? `/${r.anchor}` : ""}`;
