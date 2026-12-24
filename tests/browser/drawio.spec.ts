@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 
 // draw.io diagrams (#110): inserted from the slash menu, edited in draw.io's
 // embed mode, stored as diagram and cleaned picture, edited again, undone
@@ -80,6 +81,7 @@ test("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete"
   );
   await page.goto(`/#page=${f.host.id}`);
 
+  await startWriting(page);
   await page.getByRole("button", { name: "Block hinzufügen", exact: true }).click();
   await page.locator(".slash-menu").getByRole("option", { name: /^draw\.io-Diagramm/ }).first().click();
   const dialog = page.getByRole("dialog", { name: "draw.io-Diagramm", exact: true });
@@ -164,6 +166,7 @@ test("draw.io editor: maximize and restore, remembered on the device, changes ke
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`/#page=${f.host.id}`);
+  await startWriting(page);
   await page.getByRole("button", { name: "Block hinzufügen", exact: true }).click();
   await page.locator(".slash-menu").getByRole("option", { name: /^draw\.io-Diagramm/ }).first().click();
   const dialog = page.getByRole("dialog", { name: "draw.io-Diagramm", exact: true });

@@ -51,7 +51,7 @@ async function recordWithContent(page: Page) {
   return { db, row, dialog, editor };
 }
 
-test("a document's toolbar docks on the tab bar (control)", async ({ page }) => {
+test("a document's toolbar shows while one writes, at the bottom edge (control)", async ({ page }) => {
   test.setTimeout(120_000);
   const boot = await signIn(page);
   const doc = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Notiz ${Date.now()}`, kind: "document" });
@@ -59,8 +59,7 @@ test("a document's toolbar docks on the tab bar (control)", async ({ page }) => 
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toBeVisible();
   const toolbar = page.getByRole("toolbar", { name: "Textformatierung" });
-  const tabBar = page.locator(".mobile-tab-bar");
-  await expect.poll(async () => (await bottomOf(toolbar)) - Math.round((await box(tabBar)).y)).toBe(0);
+  await expect(toolbar).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/document.png` });
   await editor.tap();
   await page.keyboard.type("Hallo");
@@ -130,7 +129,7 @@ test("a record's toolbar docks at the bottom of its sheet, also while one writes
   await expect.poll(() => bottomOf(toolbar)).toBe(844);
 });
 
-test("on the record's own page the toolbar docks on the tab bar", async ({ page }) => {
+test("on the record's own page the toolbar shows while one writes", async ({ page }) => {
   test.setTimeout(120_000);
   const { db, row } = await recordWithContent(page);
   await page.goto(`/#page=${db.id}&row=${row.id}&full=1`);
@@ -138,8 +137,7 @@ test("on the record's own page the toolbar docks on the tab bar", async ({ page 
   const editor = record.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toContainText("Kartons besorgen");
   const toolbar = record.getByRole("toolbar", { name: "Textformatierung" });
-  const tabBar = page.locator(".mobile-tab-bar");
-  await expect.poll(async () => (await bottomOf(toolbar)) - Math.round((await box(tabBar)).y)).toBe(0);
+  await expect(toolbar).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/record-page.png` });
   await editor.tap();
   await page.keyboard.type("!");

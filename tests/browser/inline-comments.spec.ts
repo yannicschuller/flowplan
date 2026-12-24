@@ -895,6 +895,8 @@ test("formatted comments support keyboard mentions, links, lists and rich edits 
           const toolbar = document.querySelector(".editor-toolbar")!,
             panel = document.querySelector(".inline-comment-panel")!;
           const bar = toolbar.getBoundingClientRect();
+          // Not there at all while nobody writes in the text.
+          if (getComputedStyle(toolbar).display === "none") return true;
           if (getComputedStyle(toolbar).position === "fixed")
             return bar.top >= panel.querySelector("header")!.getBoundingClientRect().bottom;
           return bar.bottom <= panel.getBoundingClientRect().top + 1;

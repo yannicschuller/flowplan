@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 
 test("record documents embed linked database views", async ({
   page,
@@ -38,6 +39,7 @@ test("record documents embed linked database views", async ({
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   const content = entry.getByLabel("Dokumentinhalt", { exact: true });
   await content.click();
+  await startWriting(page, entry);
   await entry
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();

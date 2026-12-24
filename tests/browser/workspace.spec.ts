@@ -4,6 +4,7 @@ import { openShare } from "./page-top-bar";
 import { formProof } from "./form-proof";
 import { addViewButton, openAdvancedFilter, openView, phoneNewRecord, searchView } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
+import { startWriting } from "./phone-bar";
 
 test("workspace, documents, databases and mobile navigation", async ({
   page,
@@ -36,6 +37,7 @@ test("workspace, documents, databases and mobile navigation", async ({
   await page.waitForTimeout(2500);
   await page.reload();
   await expect(page.locator(".tiptap")).toContainText("Gemeinsam planen");
+  await startWriting(page);
   await page
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();

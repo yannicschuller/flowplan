@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 async function fixture(page: Page, suffix: string) {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -61,6 +62,7 @@ test("linked databases insert, filter independently, edit source records, add vi
   const f = await fixture(page, `${info.project.name} ${Date.now()}`);
   await page.goto(`/#page=${f.host.id}`);
   const insert = async () => {
+    await startWriting(page);
     await page
       .getByRole("button", { name: "Block hinzufügen", exact: true })
       .click();

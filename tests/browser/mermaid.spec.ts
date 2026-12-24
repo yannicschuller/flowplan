@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DEFAULT_DIAGRAM } from "../../lib/mermaid-source";
+import { startWriting } from "./phone-bar";
 async function fixture(page: Page, title: string, kind = "document") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -44,6 +45,7 @@ test("Mermaid diagrams validate, render several types, edit, undo, persist and r
     }),
   );
   await page.goto(`/#page=${f.host.id}`);
+  await startWriting(page);
   await page
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();
