@@ -7291,7 +7291,7 @@
         "src/routes/__root.tsx",
         "modules/i18n/catalog-parts-server.ts"
       ],
-      "note": "The catalogue script /i18n/<code> became the catalogue parts of the page's route (catalogHead: base + route part as scripts, an inline config with the addresses of the lazy parts)."
+      "note": "The catalogue script /i18n/<code> became the catalogue parts of the page's route (catalogHead: base + route part as scripts, an inline config with the addresses of the lazy parts). American English (en-US), a catalogue of only the spellings that differ, is cut into the same parts."
     },
     {
       "from": "proxy.ts",
@@ -21934,7 +21934,7 @@
       "to": [
         "tests/browser/workspace-menu.spec.ts"
       ],
-      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Sync f8bbb720: \"Über K-Note\" is in the help menu, on phones in the workspace menu; K-Note's order (design, about, what's new) and its \"Einstellungen\" in the first group replace upstream's \"Arbeitsbereich-Einstellungen\" row and the split row's position."
+      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Sync f8bbb720: \"Über K-Note\" is in the help menu, on phones in the workspace menu; K-Note's order (design, about, what's new) and its \"Einstellungen\" in the first group replace upstream's \"Arbeitsbereich-Einstellungen\" row and the split row's position. The desktop menu starts with the design, not with the workspace's settings."
     },
     {
       "from": "tests/browser/sidebar-tools.ts",
@@ -22502,7 +22502,7 @@
       "to": [
         "tests/browser/slash-menu.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts). The slash menu groups follow Notion (Basisblöcke, Medien, Datenbank, ...), a query shows one flat \"Gefilterte Ergebnisse\" list and a \"Keine Ergebnisse\" row. \"/callout\" inserts a plain callout with an emoji instead of opening the five kinds as a second level; the spec finds \"Tipp\" by name inside it. Sync f8bbb720: upstream's list of first entries is checked in K-Note's \"Basisblöcke\" group (no \"Grundlagen\" group, recently used blocks come first)."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts). The slash menu groups follow Notion (Basisblöcke, Medien, Datenbank, ...), a query shows one flat \"Gefilterte Ergebnisse\" list and a \"Keine Ergebnisse\" row. \"/callout\" inserts a plain callout with an emoji instead of opening the five kinds as a second level; the spec finds \"Tipp\" by name inside it. Sync f8bbb720: upstream's list of first entries is checked in K-Note's \"Basisblöcke\" group (no \"Grundlagen\" group, recently used blocks come first). K-Note keeps \"Zuletzt verwendet\" first and its own groups, so upstream's \"Grundlagen\" expectations are left out."
     },
     {
       "from": "tests/browser/suggestions.spec.ts",
@@ -37365,7 +37365,7 @@
       "to": [
         "tests/browser/english-us.spec.ts"
       ],
-      "note": "Check the ISO date in the Launch record’s grid cell while retaining US English detection and the Sunday start of the week. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync f8bbb720: the American spelling checks are in; dates stay K-Note's ISO display, so only the head comment differs from upstream's."
+      "note": "Check the ISO date in the Launch record’s grid cell while retaining US English detection and the Sunday start of the week. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync f8bbb720: the American spelling checks are in; dates stay K-Note's ISO display, so the head comment differs from upstream's. The spelling is checked on \"Accent color\" of the workspace's look, because K-Note's page opening setting has no \"Centred\"."
     },
     {
       "from": "tests/browser/footnotes-rtl-markdown.spec.ts",
@@ -42988,7 +42988,7 @@
       "to": [
         "tests/browser/collections.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Sync f8bbb720: On phones \"Als Sammlung speichern\" stands in the filter row, not behind \"Suchoptionen\"."
     },
     {
       "from": "tests/browser/copy-refused.spec.ts",
@@ -44154,7 +44154,7 @@
       "to": [
         "tests/browser/search-tag-suggest.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Sync f8bbb720: The tag filter stands in the window on phones too, not behind \"Suchoptionen\"."
     },
     {
       "from": "tests/browser/share-publish-reason.spec.ts",
@@ -49777,7 +49777,7 @@
       "to": [
         "tests/browser/search-palette.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Fork quick search (Notion-style, kuro/notion-search): the empty list's groups are Heute, Gestern, Letzte 7 Tage, Früher (#palette-recent-today, no \"Zuletzt angesehen\" prefix), the grey line under a hit holds path, creator and .palette-date in every layout, and the count reads \"Suchergebnisse (N)\". Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Fork quick search (Notion-style, kuro/notion-search): the empty list's groups are Heute, Gestern, Letzte 7 Tage, Früher (#palette-recent-today, no \"Zuletzt angesehen\" prefix), the grey line under a hit holds path, creator and .palette-date in every layout, and the count reads \"Suchergebnisse (N)\". Sync f8bbb720: On phones the order stands above the hits, not behind \"Suchoptionen\"."
     },
     {
       "from": "tests/browser/ai-effort-workflow-tokens.spec.ts",
@@ -77477,7 +77477,7 @@
       "to": [
         "tests/browser/text-menu-mobile.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use the macOS end-of-line key when selecting text with Shift and arrows. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use the macOS end-of-line key when selecting text with Shift and arrows. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: The reactions stay a row (role group) in the menu of a right click."
     },
     {
       "from": "tests/browser/text-menu-long-press.spec.ts",
@@ -77537,7 +77537,7 @@
       "to": [
         "tests/browser/text-menu-toolbar.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: upstream's order of the formats is in; the test runs with fixedToolbarTest because K-Note's fixed toolbar is opt-in."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync f8bbb720: upstream's order of the formats is in; the test runs with fixedToolbarTest because K-Note's fixed toolbar is opt-in. The formats are checked in K-Note's order, type first, without the reaction button."
     },
     {
       "from": "tests/browser/full-width-pages.spec.ts",
@@ -87096,7 +87096,7 @@
       "to": [
         "tests/browser/journal-days.spec.ts"
       ],
-      "note": "Append to the full wrapped title consistently on macOS and other platforms. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The graph label for today includes the year, as the app's long day title does (anti-slop/no-month-day-format). Fork quick search (Notion-style): \"Ohne Journaltage\" is switched on under the sliders icon at the bottom right (on a phone in \"Filter hinzufügen\") and shows as a chip while on. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Append to the full wrapped title consistently on macOS and other platforms. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The graph label for today includes the year, as the app's long day title does (anti-slop/no-month-day-format). Fork quick search (Notion-style): \"Ohne Journaltage\" is switched on under the sliders icon at the bottom right (on a phone in \"Filter hinzufügen\") and shows as a chip while on. Sync f8bbb720: On phones \"Ohne Journaltage\" is in \"Filter hinzufügen\", not behind \"Suchoptionen\"."
     },
     {
       "from": "tests/browser/journal-nav.spec.ts",
@@ -94780,7 +94780,7 @@
       "to": [
         "tests/browser/themes.spec.ts"
       ],
-      "note": "A theme changes colours, sizes and the toolbar's default, not K-Note's sidebar, top bar or empty page; Lagune is applied because Klar's page is as white as K-Note's. No test.setTimeout. Sync f8bbb720: upstream's checks of pageStartersPlace, documentListButton, defaultPageIcon, subpageButton, quietTree and Klar's greeting are left out, because K-Note keeps these switches in a theme's file but does not apply them."
+      "note": "A theme changes colours, sizes and the toolbar's default, not K-Note's sidebar, top bar or empty page; Lagune is applied because Klar's page is as white as K-Note's. No test.setTimeout. Sync f8bbb720: upstream's checks of pageStartersPlace, documentListButton, defaultPageIcon, subpageButton, quietTree and Klar's greeting are left out, because K-Note keeps these switches in a theme's file but does not apply them. The test of the quiet page tree is left out with quietTree (#1704)."
     },
     {
       "from": "tests/text-size-pref.test.ts",
@@ -97654,7 +97654,7 @@
       "to": [
         "tests/browser/relation-create.spec.ts"
       ],
-      "note": "No raised test timeout (no-flake-masking); typed answers. Sync f8bbb720: upstream's tests of the picker's filter are in, with typed rows and fields."
+      "note": "No raised test timeout (no-flake-masking); typed answers. Sync f8bbb720: upstream's tests of the picker's filter are in, with typed rows and fields. A column's head opens K-Note's column menu first; the property dialog is its \"Eigenschaft bearbeiten\"."
     },
     {
       "from": "tests/browser/room-calendars.spec.ts",
@@ -102323,8 +102323,7 @@
       "from": "app/api/collect/[token]/[[...path]]/handler.ts",
       "names": [
         "refuse",
-        "error",
-        "run"
+        "error"
       ],
       "to": [
         "app/api/collect/[token]/[[...path]]/handler.ts"
@@ -102724,7 +102723,6 @@
       "from": "modules/collect/collect-queue.ts",
       "names": [
         "isOffline",
-        "collectApi",
         "sendPart",
         "sendFile"
       ],
@@ -104079,8 +104077,7 @@
     {
       "from": "modules/webdav/webdav-install.ts",
       "names": [
-        "EmitterPrototype",
-        "installWebdavMethods"
+        "EmitterPrototype"
       ],
       "to": [
         "modules/webdav/webdav-install.ts"
@@ -104326,7 +104323,7 @@
       "to": [
         "tests/browser/calm-search.spec.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts; upstream's assertions stay."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts. K-Note's search has no radios for the kinds and no sheet \"Suchoptionen\": a kind is chosen in \"Filter hinzufügen\" › \"Typ\" and shows as a chip; on phones the window stays inside the screen instead of filling it."
     },
     {
       "from": "tests/browser/calm-start.spec.ts",
@@ -104334,7 +104331,7 @@
       "to": [
         "tests/browser/calm-start.spec.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay. The introduction names K-Note; the raised timeouts are gone."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts. The introduction names K-Note; the raised timeouts are gone. In the sidebar \"Neue Seite\" makes a page at once; with Shift it asks for the kind."
     },
     {
       "from": "tests/browser/collect-links.spec.ts",
@@ -104342,7 +104339,7 @@
       "to": [
         "tests/browser/collect-links.spec.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts; upstream's assertions stay."
+      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts, no raised timeouts. Waits until the file input is enabled (hydrated) before choosing files."
     },
     {
       "from": "tests/browser/office-editing.spec.ts",
@@ -104438,7 +104435,7 @@
       "to": [
         "tests/helpers/webdav-server.ts"
       ],
-      "note": "Sync f8bbb720: typed setup and parsed answers (zod, createdResult) in place of casts; upstream's assertions stay."
+      "note": "Runs the handler behind the adapter of the production server (createStartServer of scripts/start-server.mjs), which builds its requests from rawHeaders; typed in place of casts."
     },
     {
       "from": "tests/new-database-block.test.ts",
@@ -104776,6 +104773,78 @@
         "app/database-phone.css"
       ],
       "note": "Sync f8bbb720: upstream's change is in; the rest of the rule is K-Note's spacing and tokens."
+    },
+    {
+      "from": "modules/webdav/webdav-install.ts",
+      "names": [
+        "installWebdavMethods"
+      ],
+      "to": [
+        "modules/webdav/webdav-install.ts"
+      ],
+      "note": "The fork's production server (scripts/start-server.mjs, @hono/node-server) builds the route's request from rawHeaders, so the method header is removed from and set in both headers and rawHeaders."
+    },
+    {
+      "from": "modules/webdav/webdav-locks.ts",
+      "names": [
+        "takeLock"
+      ],
+      "to": [
+        "modules/webdav/webdav-locks.ts",
+        "modules/files/file-locks.ts"
+      ],
+      "note": "Untangle locks: a file's turn (fileLockTurn) and the question who has it open in the office editor (officeLocked) are in modules/files/file-locks.ts, shared with the office server's locks."
+    },
+    {
+      "from": "modules/office/office-locks.ts",
+      "names": [
+        "inTurn"
+      ],
+      "to": [
+        "modules/office/office-locks.ts",
+        "modules/files/file-locks.ts"
+      ],
+      "note": "Untangle locks: the turn per file is fileLockTurn of modules/files/file-locks.ts, shared with the network drive's locks."
+    },
+    {
+      "from": "modules/collect/collect-queue.ts",
+      "names": [
+        "collectApi"
+      ],
+      "to": [
+        "modules/collect/collect-queue.ts"
+      ],
+      "note": "Typed parsing; the visit's header is COLLECT_VISIT_HEADER of modules/collect/collect-config.ts, which the route reads too. Checks, limits and answers are upstream's."
+    },
+    {
+      "from": "app/api/collect/[token]/[[...path]]/handler.ts",
+      "names": [
+        "run"
+      ],
+      "to": [
+        "app/api/collect/[token]/[[...path]]/handler.ts"
+      ],
+      "note": "A TanStack route handler: no runtime/dynamic exports, typed input; the visit's header is COLLECT_VISIT_HEADER of modules/collect/collect-config.ts. Requests and answers are upstream's."
+    },
+    {
+      "from": "modules/documents/ui/text-menu.tsx",
+      "names": [
+        "TextMenu"
+      ],
+      "to": [
+        "modules/documents/ui/text-menu.tsx"
+      ],
+      "note": "Sync f8bbb720 (#1704): over a selection made with a mouse or keys every mark, \"Umwandeln in\" and colour also next to the toolbar (`rich`), in K-Note's order with the type first; the reactions stay a row of their own instead of a button behind the formats."
+    },
+    {
+      "from": "modules/encrypted-folders/ui/encrypted-files.ts",
+      "names": [
+        "transferFiles"
+      ],
+      "to": [
+        "modules/encrypted-folders/ui/encrypted-files.ts"
+      ],
+      "note": "Fork fix: the steps of a move run through resumable() (modules/encrypted-folders/resumable.ts): Retry after a failed purge no longer trashes the original a second time (404), which left the readable file in the trash (tests/encrypted-transfer-retry.test.ts)."
     }
   ]
 }

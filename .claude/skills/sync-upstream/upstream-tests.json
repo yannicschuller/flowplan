@@ -3044,11 +3044,11 @@
     },
     "tests/browser/calm-search.spec.ts": {
       "upstream": "985e1ea07dd02ac9982b0d0ed03deb5a4d4e5f4a",
-      "fork": "6015a546ff5beb2b1ad5aedba79c3d7d49b54566"
+      "fork": "9b480aeba98e5c1df355b01309f455757570fd05"
     },
     "tests/browser/calm-start.spec.ts": {
       "upstream": "65c17b76dc054607e990a54bbac72700b248c4aa",
-      "fork": "3ae5f0670d531d05d44429d3eeb2c954c536b023"
+      "fork": "002bfc9bdba8865b2f3d8a8f1ccca106663ce817"
     },
     "tests/browser/capture-improve.spec.ts": {
       "upstream": "eab4763af290fa2eff66d55d6146d2dfaee23e71",
@@ -3132,7 +3132,7 @@
     },
     "tests/browser/collect-links.spec.ts": {
       "upstream": "1bb973120dfc552d0f2f16afee6888cd941b98fb",
-      "fork": "62bfca908f814909842afac714ee63b183797b91"
+      "fork": "d2e9172ab7a2ce9204359a75b247fefe479436cd"
     },
     "tests/browser/collection-editor.spec.ts": {
       "upstream": "f72ee1af88c56a2e2d41ffed6d96f83ab25f1474",
@@ -3144,7 +3144,7 @@
     },
     "tests/browser/collections.spec.ts": {
       "upstream": "8b6a49d227cafd9393dd5a35c174e26e87b9951b",
-      "fork": "7d67c48d1790bca56c1733b1d47b72b0e682a2a7"
+      "fork": "8ec407ab74342f81fd150a9f7d1c9ad5613cfdc0"
     },
     "tests/browser/column-header-menu.spec.ts": {
       "upstream": "4a472881a63fc675aa58c1fe7f6ea1679d819701",
@@ -3476,7 +3476,7 @@
     },
     "tests/browser/english-us.spec.ts": {
       "upstream": "b6ff15bd3db9c5aefc08b0c71f50a688481260ba",
-      "fork": "da420f31a85849a4f703e734d13c90a3b668620c"
+      "fork": "67b065f096278906a92225b100849872f638652f"
     },
     "tests/browser/error-details.spec.ts": {
       "upstream": "af913d564745fbb36c5c7688efa66bb6bcf8f102",
@@ -3912,7 +3912,7 @@
     },
     "tests/browser/journal-days.spec.ts": {
       "upstream": "d11cca259c6020db4acfb264a9ef8393c328c9b4",
-      "fork": "6763e90d7dc6f34cbbaf4c43441e01f00ffb1b5c"
+      "fork": "392f3c4feee1bd656f08593b59458431d945017d"
     },
     "tests/browser/journal-extras.spec.ts": {
       "upstream": "dfdba01d03a3be33f94126b5f7731f48660fcb39",
@@ -4452,7 +4452,7 @@
     },
     "tests/browser/onboarding.spec.ts": {
       "upstream": "c8caabe0f415dcb59b3ac5d1e892fd081c341fcc",
-      "fork": "376911024884be64d8cf8ed79cb9b86b5338efaf"
+      "fork": "1a58766ebb8483ef0a6727a353945cec6d137398"
     },
     "tests/browser/optimistic-cells.spec.ts": {
       "upstream": "2b4fd250ebace5249fd04973ceb17765e2cc60c5",
@@ -4868,7 +4868,7 @@
     },
     "tests/browser/relation-create.spec.ts": {
       "upstream": "1686e13be429394292d7677a93331c640343a463",
-      "fork": "4a82d251edbdcd404bc755b4ee9944e99f30369d"
+      "fork": "8282475e13ddd27efe5241cb4268b5f6f245f7b3"
     },
     "tests/browser/relation-navigation.spec.ts": {
       "upstream": "a3fbf2699df9e2eda0ba444c9f3ac9768db65feb",
@@ -4920,11 +4920,11 @@
     },
     "tests/browser/search-palette.spec.ts": {
       "upstream": "446431a46bd27f8e6f4270aca6d32b3588e19107",
-      "fork": "d0645f835a942ba5ce2f209b66132bb0abfa2a8f"
+      "fork": "4c972a6e298f216573034b74cc0cffe7775e1fce"
     },
     "tests/browser/search-tag-suggest.spec.ts": {
       "upstream": "651061e31c085683a9de58ea3cf90913f6affe89",
-      "fork": "a76daa36cb9adb6d91a6ee34a5eb4585c99c9090"
+      "fork": "65f279ca8775ef7f763460761fd0be45262e61ac"
     },
     "tests/browser/search.spec.ts": {
       "upstream": "e028cad01d500137441efc0bc7c92b7d19414aa0",
@@ -5152,7 +5152,7 @@
     },
     "tests/browser/slash-menu.spec.ts": {
       "upstream": "0a1dbcc2b11291b5b796016cb60cf9d40d3ef0de",
-      "fork": "0246609994bfaf3deee6c85f4de98c0a393e4418"
+      "fork": "8f4cb70c021e158d596479127b6f1c43608600fa"
     },
     "tests/browser/space-copy.spec.ts": {
       "upstream": "bb7273f151383cb59cfe60840b6dc37b7e59ce58",
@@ -5436,11 +5436,11 @@
     },
     "tests/browser/text-menu-mobile.spec.ts": {
       "upstream": "32e619443179aaaa78a308eec39596da1a6b54aa",
-      "fork": "58ca76c8dd7d7bf2daa1a521e4040774b7e96e03"
+      "fork": "ae0475f5ccd8ec0003ca8638371fa850fb9e05e0"
     },
     "tests/browser/text-menu-toolbar.spec.ts": {
       "upstream": "f1d11d261e18f23f676a45701b512fb9b2363407",
-      "fork": "06daa2abad64081292310a015a727231b7eaa7a4"
+      "fork": "20f7137794465856102fa00452d4ef9bd4a80ac8"
     },
     "tests/browser/text-selection.spec.ts": {
       "upstream": "f1fa1429ee1727e359aaf34e6a335aace7d7d097",
@@ -5456,7 +5456,7 @@
     },
     "tests/browser/themes.spec.ts": {
       "upstream": "82784bf759cbc60bd552d3a8bc7feb0c6f88eab8",
-      "fork": "82ac0aea2b04148fbbe0a0d4d4f198596671d494"
+      "fork": "52dd657d972389e6b8c3de03eee19e93f7b36e91"
     },
     "tests/browser/this-record-filter.spec.ts": {
       "upstream": "b1bbb169c295dc0cfb2d8db1aaef22f96416da5f",
@@ -5832,7 +5832,7 @@
     },
     "tests/browser/workspace-menu.spec.ts": {
       "upstream": "d5c297409749ad4bfd3c8e22c0acad7d02315c63",
-      "fork": "ca32008684c35b432e3e3617201a413bdce360b8"
+      "fork": "7809b92500ba481b4bba8ac49a2ae4e1e5a684f3"
     },
     "tests/browser/workspace-modules.ts": {
       "upstream": "f5ebe87282d54725d9e0be917988394f2c9ccc94",
@@ -7168,7 +7168,7 @@
     },
     "tests/helpers/webdav-server.ts": {
       "upstream": "e8ce2e7e09bf997b97de347faef896a5f57106c9",
-      "fork": "7e7a4ee02904527a18e18113eb6850a88c8556be"
+      "fork": "d43ceb96389de0d1f33173586eddf79c6a8e663c"
     },
     "tests/helpers/workflow-instance.ts": {
       "upstream": "71c51f5871f9be44cd3ea1d726da7fca104ec9ae",
