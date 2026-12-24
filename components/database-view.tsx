@@ -5331,8 +5331,22 @@ function DatabaseViewBody({
         ? t("Erledigt", "Done||state")
         : change.kind === "reopen"
           ? t("Wieder öffnen", "Reopen")
-          : `${change.field.name}: ${String(change.value)}`;
-    return { label, done: change.kind !== "reopen", run: () => void phoneSwipe(r, change) };
+          : t(`Auf „${String(change.value)}“ setzen`, `Set to “${String(change.value)}”`);
+    // The ⋯ menu names actions: ticking off or reopening; the next status is
+    // only the swipe's, the menu has "Status ändern …" with every choice.
+    const menu = change.kind === "complete" ? t("Als erledigt markieren", "Mark as done") : change.kind === "reopen" ? label : undefined;
+    return { label, menu, done: change.kind !== "reopen", run: () => void phoneSwipe(r, change) };
+  }
+  // The database's status (a choice): in the ⋯ menu as "Status ändern …".
+  const phoneStatusField = [doneRule(fields, data.database.settings)?.field, ...phoneFields].find((f) => f?.type === "select" && !f.ai && !phoneReadOnly.includes(f.id));
+  function phoneStatus(r: Row) {
+    const f = phoneStatusField;
+    if (!f || !rowEditable(r) || phoneLocked || fieldLocked(r, f)) return null;
+    return {
+      name: f.name,
+      label: f.name.trim().toLowerCase() === "status" ? t("Status ändern …", "Change status …") : t(`„${f.name}“ ändern …`, `Change “${f.name}” …`),
+      editor: (done: () => void) => phoneQuickEditor(f.id, r.cells[f.id], (value) => void updateCell(r, f, value), done),
+    };
   }
   async function phoneSwipe(r: Row, change: SwipeChange) {
     const before = r.cells[change.field.id];
@@ -5378,6 +5392,7 @@ function DatabaseViewBody({
         selecting={selection.size > 0}
         docked={dockedId === r.id}
         primary={phonePrimary(r)}
+        status={phoneStatus(r)}
         actions={cardActions(t, {
           move: canChange ? () => setTransfer({ rowIds: [r.id], mode: "move" }) : undefined,
           duplicate: editable && !phoneLocked ? () => void recordsAction([r.id], "duplicate") : undefined,

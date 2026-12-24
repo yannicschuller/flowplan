@@ -438,7 +438,7 @@ import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
 import { typeAhead } from "@/lib/typed-ahead";
 import { setToolbarLayoutFromServer } from "@/lib/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/lib/sidebar-tools-pref-client";
-import { isSidebarToolId, moreSheetOf, setSidebarToolShown, settingsInMenu, helpInMenu, toolRowOf } from "@/lib/sidebar-tools-pref";
+import { isSidebarToolId, moreSheetOf, setSidebarToolShown, helpInMenu, toolRowOf } from "@/lib/sidebar-tools-pref";
 import { setSettingsLevelFromServer } from "@/lib/settings-level-client";
 import { primeFeatureModules, setFeatureModulesFromServer, useFeatureModules } from "@/lib/feature-modules-client";
 import { moduleShownIn, PAGE_KIND_MODULE, type FeatureModule } from "@/lib/feature-modules";
@@ -6880,7 +6880,7 @@ export default function WorkspaceApp({
                 signed in, the workspaces, then the account's entries (on
                 phones too: "Mehr" holds the tools alone, #613) and signing
                 out last, apart. */}
-            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" align="start" sideOffset={4}>
+            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" sheetTitle={t("Arbeitsbereich & Konto", "Workspace & account")} align="start" sideOffset={4}>
               <Dropdown.Label className="workspace-menu-person">
                 <Avatar name={boot.user.name} userId={boot.user.id} small />
                 <span className="workspace-menu-person-name">
@@ -6897,10 +6897,10 @@ export default function WorkspaceApp({
                 onSwitch={(id) => void switchWorkspace(id, { fromSidebar: true })}
                 onReorder={reorderWorkspaces}
               />
-              {/* Right below the workspaces, without a line: a button in
-                  the accent, plainly not one more workspace (#1374). */}
+              {/* Right below the workspaces, without a line; an entry like
+                  the others (interface rules, 2026-12-24). */}
               {boot.instance?.allowWorkspaceCreation !== false && (
-                <Dropdown.Item className="dropdown-item workspace-menu-create" onSelect={() => setNewWorkspace(true)}>
+                <Dropdown.Item className="dropdown-item" onSelect={() => setNewWorkspace(true)}>
                   <Plus />
                   {t("Arbeitsbereich erstellen", "Create workspace")}
                 </Dropdown.Item>
@@ -6916,14 +6916,12 @@ export default function WorkspaceApp({
               )}
               <Dropdown.Separator className="dropdown-separator" />
               <Dropdown.Group aria-label={t("Konto", "Account")}>
-                {/* Settings hidden from the row (#589): here instead, so the
-                    choice can always be undone in one step. */}
-                {settingsInMenu(hiddenTools) && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => go("settings")}>
-                    <GearSix />
-                    {t("Einstellungen", "Settings")}
-                  </Dropdown.Item>
-                )}
+                {/* The person's own settings: always, also when they are
+                    hidden from the tools' row (#589). */}
+                <Dropdown.Item className="dropdown-item" onSelect={() => go("settings")}>
+                  <GearSix />
+                  {t("Einstellungen", "Settings")}
+                </Dropdown.Item>
                 {accountRows.map((row) => {
                   const items = row.map(({ id, label, icon: ItemIcon, href, external, onSelect, iconOnly }) => {
                     const className = `dropdown-item${iconOnly ? " workspace-menu-icon-only" : ""}`;
