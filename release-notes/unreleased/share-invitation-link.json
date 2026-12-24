@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Teilst du eine Seite mit einer Adresse ohne Konto und die Instanz verschickt keine E-Mails, sagt Flowplan das und bietet den Einladungslink zum Kopieren an",
+  "en": "When you share a page with an address that has no account and the instance sends no e-mail, Flowplan says so and offers the invitation link to copy",
+  "fr": "Si vous partagez une page avec une adresse sans compte et que l’instance n’envoie pas d’e-mails, Flowplan le signale et propose de copier le lien d’invitation",
+  "zh": "与没有账户的地址共享页面时，如果实例不发送邮件，Flowplan 会给出提示，并提供可复制的邀请链接",
+  "issues": []
+}

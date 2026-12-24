@@ -34,6 +34,7 @@ import { LOCALE_TAG } from "@/lib/locale-tag";
 import { useLocale, useT } from "./i18n";
 import { Modal, PageIcon, api, deviceOffline } from "./ui";
 import { ago } from "./page-activity";
+import { hiddenFeatureCommands } from "./palette-features";
 import { Select } from "./select";
 import { SearchTagFilter, useTagSuggest } from "./tag-suggestions";
 import { isPdfName, openPdfPanel } from "./pdf-viewer";
@@ -411,7 +412,7 @@ function PaletteBody({
   const commandsOnly = query.startsWith(">");
   const shownActions =
     commandsOnly || commandQuery.length >= 2
-      ? commands(query, decks)
+      ? [...commands(query, decks), ...(commandQuery ? hiddenFeatureCommands(t) : [])]
           .filter((a) => !commandQuery || normalizeCommand(`${a.label} ${a.keywords}`).includes(commandQuery))
           .slice(0, commandsOnly ? 20 : 4)
       : [];

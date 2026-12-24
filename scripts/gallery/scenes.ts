@@ -6,6 +6,7 @@ import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
+import { CALM_START_HIDDEN } from "../../lib/feature-modules";
 import { diagramPng } from "../../tests/helpers/png";
 import { fakeDisplay } from "./present-display";
 import type { State as DisplayState } from "../../lib/displays/web/client/model";
@@ -1527,7 +1528,8 @@ async function commentsAbove(page: Page, ctx: SceneContext, id: string) {
   // "Seitenkommentare: über dem Text" (#1282).
   await withBootstrap(page, ctx, id, { pageComments: "above" });
 }
-async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: Record<string, unknown>) {
+type Boot = { modules: Record<string, unknown>; [key: string]: unknown };
+async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: Record<string, unknown> | ((boot: Boot) => Record<string, unknown>)) {
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
@@ -1535,7 +1537,8 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
     delete headers["if-none-match"];
     const response = await route.fetch({ headers });
     if (!response.ok()) return route.fulfill({ response });
-    await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
+    const boot = (await response.json()) as Boot;
+    await route.fulfill({ response, json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) } });
   });
   await ctx.open(`#page=${id}`);
   await documentReady(page);
@@ -1550,6 +1553,15 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
   }, `page=${id}`);
   await documentReady(page);
 }
+
+// What a new account sees: the calm start (CALM_START_HIDDEN), in this
+// browser only – the seeded account shows every feature.
+const calmStart = (boot: Boot) => ({ modules: { ...boot.modules, hidden: CALM_START_HIDDEN, own: true } });
+// The checklist "Getting started" with `done` of its six steps ticked.
+const checklist = (...done: string[]) => {
+  const items = ["page", "task", "invite", "app", "search", "import"].map((id) => ({ id, done: done.includes(id) }));
+  return { gettingStarted: { hidden: false, goal: "personal", source: null, items, doneCount: done.length } };
+};
 
 // "/query" + Enter in an empty line of a page of its own: the dialog of a
 // block that asks before it is inserted.
@@ -6998,6 +7010,60 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // A feature the person has hidden is found by name and switched on
+    // right there (a new account starts with the everyday ones).
+    id: "command-palette-hidden-feature",
+    group: "Dialogs",
+    title: "Quick search: switch on a hidden feature",
+    covers: ["components/command-palette.tsx", "components/palette-features.ts"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), calmStart);
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill("flashcards");
+      await dialog(page, "Quick search").getByText("Switch on “Flashcards”").waitFor();
+    },
+  },
+  {
+    // A new account's kinds, with the way to the others.
+    id: "new-page-calm",
+    group: "Dialogs",
+    title: "New page: a new account, with “More features …”",
+    covers: ["components/new-page-dialog.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), calmStart);
+      await page.evaluate(() => {
+        location.hash = "new";
+      });
+      await waitDialog(page, "New page");
+      await dialog(page, "New page").getByRole("link", { name: "More features …" }).waitFor();
+    },
+  },
+  {
+    // The checklist after the introduction: each line starts what it names,
+    // only the box ticks it off.
+    id: "getting-started",
+    group: "Pages",
+    title: "Sidebar – getting started, open",
+    covers: ["components/getting-started.tsx", "components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), checklist());
+      if (ctx.phone) await openDrawer(page);
+      await page.locator(".getting-started").getByRole("button", { name: "Write a first page" }).waitFor();
+    },
+  },
+  {
+    // Folded to one line after the first step.
+    id: "getting-started-folded",
+    group: "Pages",
+    title: "Sidebar – getting started, folded after the first step",
+    covers: ["components/getting-started.tsx", "components/active-page-scroll.ts"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), checklist("page"));
+      if (ctx.phone) await openDrawer(page);
+      await page.locator(".getting-started-toggle[aria-expanded=false]").waitFor();
+    },
+  },
+  {
     id: "new-page",
     group: "Dialogs",
     title: "New page",
@@ -7207,6 +7273,30 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Share page");
     },
   },
+  // An address without an account, on an instance without e-mail: the
+  // invitation's link to pass on. A stand-in answers, so no invitation of the
+  // seeded workspace stays behind.
+  {
+    id: "share-invite-link",
+    group: "Dialogs",
+    title: "Share page: invited without e-mail, copy the link",
+    covers: ["components/page-people.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Travel plan" });
+      const shares = { manage: true, people: [], pending: [{ email: "lena@example.com", role: "viewer", inviteToken: "example" }] };
+      await page.route("**/api/command", async (route) => {
+        const body = route.request().postDataJSON() as { action?: string } | null;
+        if (body?.action !== "page.share") return route.fallback();
+        await route.fulfill({ json: { ...shares, status: "invited", mailed: false } });
+      });
+      await ctx.open(`#page=${id}`);
+      await openShare(page, ctx);
+      const share = dialog(page, "Share page");
+      await share.getByLabel("The person's e-mail address").fill("lena@example.com");
+      await button(share, "Add").click();
+      await share.getByRole("button", { name: "Copy the invitation link for lena@example.com" }).waitFor();
+    },
+  },
   // The Web tab of a page published with its sub-pages: the side bar
   // switch among the options (lib/public-site.ts).
   {
@@ -7373,22 +7463,74 @@ const dialogScenes: Scene[] = [
     },
   },
   {
-    // What sets Flowplan apart (#1374): five points instead of a tour.
-    id: "onboarding-points",
+    // Coming from another tool: where its export is, the import and, folded,
+    // what things are called here.
+    id: "onboarding-source",
     group: "Dialogs",
-    title: "Introduction: what makes Flowplan different",
+    title: "Introduction: where you come from",
     path: "#settings/appearance/introduction",
     covers: ["components/onboarding.tsx"],
     steps: async (page) => {
       await button(page, "Start introduction").click();
       const intro = dialog(page, "Welcome to Flowplan");
       await intro.waitFor();
-      const heading = intro.getByRole("heading", { name: "What makes Flowplan different" });
-      for (let i = 0; i < 8 && !(await heading.isVisible()); i++) {
-        const create = intro.getByRole("button", { name: /^Create \d+ and continue$/ });
-        await ((await create.isVisible()) ? create : button(intro, "Continue")).click();
-      }
-      await heading.waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("radio", { name: "Notion" }).check();
+      await intro.getByText(/^What you know from Notion/).waitFor();
+    },
+  },
+  {
+    // The one question about the purpose: what each answer switches on.
+    id: "onboarding-purpose",
+    group: "Dialogs",
+    title: "Introduction: what you use Flowplan for",
+    path: "#settings/appearance/introduction",
+    covers: ["components/onboarding.tsx"],
+    steps: async (page) => {
+      await button(page, "Start introduction").click();
+      const intro = dialog(page, "Welcome to Flowplan");
+      await intro.waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("heading", { name: "Where are you coming from?" }).waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("radio", { name: "Projects & tickets" }).check();
+    },
+  },
+  {
+    // A new administrator's step: who may create an account, and what is
+    // still red. The seeded account has been through the introduction, so the
+    // page's own data says it has not.
+    id: "onboarding-setup",
+    group: "Dialogs",
+    title: "Introduction: set up the instance (first administrator)",
+    covers: ["components/onboarding-admin.tsx", "components/onboarding.tsx"],
+    steps: async (page, ctx) => {
+      await page.route((url) => url.pathname === "/", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace(/(\\?"onboarding\\?":)false/g, "$1true") });
+      });
+      await ctx.open("/");
+      const intro = dialog(page, "Welcome to Flowplan");
+      await intro.waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("radiogroup", { name: "Who may create an account?" }).waitFor();
+    },
+  },
+  {
+    // "Set up the instance" from the quick search: the whole list on one
+    // screen, with the way to the feature assistant.
+    id: "onboarding-setup-all",
+    group: "Dialogs",
+    title: "Set up the instance (from the quick search)",
+    path: "#home",
+    covers: ["components/onboarding-admin.tsx"],
+    steps: async (page) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill(">Set up the instance");
+      await page.getByLabel("Search or command").press("Enter");
+      const setup = dialog(page, "Set up the instance");
+      await setup.waitFor();
+      await button(setup, "Open assistant").waitFor();
     },
   },
   {
@@ -7547,9 +7689,11 @@ const dialogScenes: Scene[] = [
     covers: ["components/collection-editor.tsx"],
     // The quick conditions: a name, a "Type is Document" chip, the picker
     // of "Last changed" open below the chips; "Advanced" folded.
-    steps: async (page, ctx) => {
-      if (ctx.phone) await openDrawer(page);
-      await button(page, "New collection").click();
+    steps: async (page) => {
+      // The sidebar has the section once there is a collection.
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill(">New collection");
+      await page.getByLabel("Search or command").press("Enter");
       const editor = page.getByRole("dialog").last();
       await editor.waitFor();
       await editor.getByLabel("Name", { exact: true }).fill("Projects");

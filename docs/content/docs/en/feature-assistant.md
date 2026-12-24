@@ -38,11 +38,10 @@ Admins also set which features **new accounts** start with ([Features for new ac
 
 ## Where the assistant shows {since=0.13.0}
 
-- **In a new account's introduction** as the step **What do you need?**, after **What would you like to start with?** ([The introduction](/settings#the-introduction)). The answer there already answers the first question, for example **Study & writing** → **Learning**. Accounts that went through the introduction do not see the step – not even when they open the introduction again.
 - **Any time** under **Settings → Features → Feature assistant → Open assistant** – while **AI** is on; with the AI off the assistant is not there ([Show and hide features](/settings#show-and-hide-features)). {since=0.16.0}
-- **For admins** as the step **What does your instance need?** – see [For the whole instance](#for-the-whole-instance).
+- **For admins** as **What does your instance need?** – see [For the whole instance](#for-the-whole-instance).
 
-**Skip step** (in the introduction) or **Cancel** changes nothing.
+**Cancel** changes nothing. A new account's introduction only asks one question: what you mainly use Flowplan for ([The introduction](/settings#the-introduction)). {since=0.17.0}
 
 ## The questions {since=0.13.0}
 
@@ -71,7 +70,7 @@ With the keyboard: ++tab++ reaches the answers, ++space++ picks one; **Next ques
 
 The building blocks appear as cards in their groups, as under **Settings → Features**. Each says why it is on or off, for example "Because you chose “Learning”: Flashcards on" or "Whiteboards: off for now – you can switch it on any time". What a block needs comes along ("More views on, because Calendar sync needs it"). Without any answer, everything stays on – the assistant never hides what nobody asked about. At the top you see how many there are – for example **6 of 24 features for you**.
 
-Adjust the proposal with the switches; a card you changed says **Changed by you**. **Change answers** goes back to the questions. **Apply** hides what is off for your account – only for you, on all devices. If you already have something of a block, Flowplan asks first ("You have 3 decks – hide “Flashcards” anyway?").
+Adjust the proposal with the switches; a card you changed says **Changed by you**. **Change answers** goes back to the questions. **Apply** hides what is off for your account – only for you, on all devices. Hiding deletes nothing, so Flowplan does not ask. {since=0.17.0}
 
 What the administration switched off for the instance or the owners for the workspace is greyed out, names the reason and cannot be switched on; the assistant leaves it as it is.
 
@@ -83,7 +82,7 @@ Admins switch the feature off under **Settings → Instance → AI**, you yourse
 
 ## For the whole instance {since=0.13.0}
 
-In the introduction, admins see the step **What does your instance need?** after **Set up the instance**; any time it is under **Settings → Instance → Name & version → Features → Features of this instance → Open assistant** {since=0.14.1}. Two questions join them:
+Admins open **What does your instance need?** under **Settings → Instance → Name & version → Features → Features of this instance → Open assistant** {since=0.14.1} or from the overview [Set up the instance](/administration#set-up-the-instance) {since=0.17.0}. Two questions join them:
 
 - **Who can sign up on your instance?** Invited people only, or anyone.
 - **Roughly how many people will use it?** Up to 10, up to 100 or more than 100.
@@ -99,8 +98,6 @@ Below are the **Protective settings** your answers suggest, each with its value 
 - **Open sign-up to everyone** or **Close sign-up – by invitation only**, as you answered.
 
 Only what changes something and is stricter than before is proposed; only what you tick is changed. Every change is in the [activity log](/administration#activity-log) as usual.
-
-Afterwards your own step **What do you need?** starts right at the proposal with your answers.
 
 ## Pass it on as a link {since=0.13.0}
 

@@ -61,6 +61,7 @@ import { MaintenanceBanner } from "./maintenance-banner";
 import type { MaintenanceNotice } from "@/lib/admin-ops";
 import { LimitsNotice } from "./limits-notice";
 import { UnconfirmedDeletionNotice } from "./unconfirmed-deletion-notice";
+import { useActivePageInView } from "./active-page-scroll";
 import { AppPromo } from "./app-promo";
 import { InstallHint } from "./install-hint";
 import { OpenInApp } from "./open-in-app";
@@ -5502,6 +5503,8 @@ export default function WorkspaceApp({
   // positions measured at the drop).
   const treeRoot = useRef<HTMLDivElement>(null),
     treeMove = useRef<{ at: Map<string, Point>; order: string[]; time: number } | null>(null);
+  // The page just opened or created: its row in view.
+  useActivePageInView(treeRoot, screen === "page" ? pageId : null);
   const treeItems = () =>
     [...(treeRoot.current?.querySelectorAll<HTMLElement>(".page-nav[data-page-id]") || [])];
   function markTreeMove() {
@@ -6252,6 +6255,7 @@ export default function WorkspaceApp({
       { label: t("Neues Notizbuch", "New notebook"), keywords: t("handschrift stift zeichnen heft goodnotes pdf", "handschrift stift zeichnen heft goodnotes pdf handwriting pencil notebook sketch"), icon: NotePencil, run: () => addPage("notebook"), module: PAGE_KIND_MODULE.notebook },
       ...(boot.workspace.guest ? [] : [{ label: t("Neuer Workflow", "New workflow"), keywords: t("automation ablauf regel auslöser", "automation ablauf regel auslöser automation flow rule trigger workflow"), icon: FlowArrow, run: () => addPage("workflow"), module: PAGE_KIND_MODULE.workflow }]),
       { label: t("Neues Dashboard", "New dashboard"), keywords: t("übersicht kennzahlen kacheln", "übersicht kennzahlen kacheln overview metrics tiles dashboard"), icon: Gauge, run: () => addPage("dashboard"), module: PAGE_KIND_MODULE.dashboard },
+      { label: t("Neue Sammlung", "New collection"), keywords: t("sammlungen suche filter speichern", "sammlungen suche filter speichern collections saved search"), icon: FunnelSimple, run: () => newCollection() },
       { label: t("Auf der Seite suchen", "Find on page"), keywords: t("finden text treffer strg f", "finden text treffer strg f find text match ctrl f"), icon: MagnifyingGlass, run: () => setFind((f) => ({ open: true, key: f.key + 1 })) },
       { label: t("Einführung ansehen", "Show introduction"), keywords: t("onboarding tour hilfe willkommen", "onboarding tour hilfe willkommen help welcome"), icon: Compass, run: () => { setOnboardingStep(undefined); setOnboarding(true); } },
       // The checklist after the introduction, hidden earlier (lib/getting-started.ts).
@@ -7368,9 +7372,12 @@ export default function WorkspaceApp({
               onNewDirect={() => setNewChat("direct")}
             />
           )}
-          {!filterMatches && !branchPage && (
+          {/* Without a collection no section: the first one is made with "Neue
+              Sammlung" in the command palette or "Als Sammlung speichern" in
+              the quick search. */}
+          {!filterMatches && !branchPage && !!boot.collections?.length && (
             <CollectionsNav
-              collections={boot.collections ?? []}
+              collections={boot.collections}
               current={screen === "collection" ? collectionId : null}
               onOpen={openCollection}
               onNew={() => newCollection()}
@@ -7837,13 +7844,14 @@ export default function WorkspaceApp({
         {!touchPhone && (
           <div className="sidebar-bottom">
             {offlineCopyWarning}
-            {/* "App installieren" in the browser (#1374, lib/install-hint.ts). */}
-            <InstallHint
+            {/* "App installieren" in the browser (#1374, lib/install-hint.ts);
+                "Erste Schritte" has an entry for it, so not beside that list. */}
+            {!gettingStarted && <InstallHint
               count={boot.installHint}
               guest={!!boot.workspace.guest}
               demo={!!boot.user.demo}
               onStep={(installHint) => void mutate({ action: "profile.installHint", installHint }).catch(() => {})}
-            />
+            />}
             {gettingStarted}
             {/* Less used places as one row of symbols (in a narrow window
                 behind "Mehr"): the page tree above keeps the height. Who is
@@ -9601,7 +9609,7 @@ export default function WorkspaceApp({
       {/* The docked side panel's place (components/side-panel.tsx). */}
       <div id="side-dock-root" className="side-dock-root" />
       {!signedOut && <CallHost self={{ id: boot.user.id, name: boot.user.name, admin: !!boot.user.isAdmin }} />}
-      <AppPromo paused={onboarding} />
+      <AppPromo paused={onboarding} firstSession={!!initial.onboarding} />
       {/* Offline use on a device the introduction did not run on (#295):
           for people who went through the introduction (it asks there), once
           per device, not while it is open. */}

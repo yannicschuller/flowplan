@@ -1,5 +1,5 @@
-// "Beispielbereich" (components/onboarding.tsx, step "Womit möchtest du
-// starten?"): a private space with a few example pages to try things on,
+// "Beispielbereich" (components/onboarding.tsx, step "Wofür nutzt du
+// Flowplan vor allem?"): a private space with a few example pages to try things on,
 // created with one click and removed with one click. sample_spaces keeps
 // which space it is and which pages it made, so removing it takes exactly
 // those: pages the person added to the space themself stay (with the

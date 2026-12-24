@@ -21,7 +21,7 @@ When you sign in for the first time, Flowplan creates a private workspace with e
 
 ## The introduction
 
-After creating an account, Flowplan walks you through the essentials once: language and appearance, for admins the setup of the instance, if you like the move from the tool you used so far, first pages, **What do you need?** – which features you see ([Choosing features](/feature-assistant)) {since=0.13.0} –, notifications and offline on this device. Every step can be skipped, and afterwards the **Getting started** list in the sidebar helps you on. The steps in detail are in [Introduction and settings](/settings#the-introduction). {since=0.9.7}
+After creating an account, Flowplan walks you through the essentials in four steps: language and appearance, the move from the tool you used so far, what you use Flowplan for, done. New accounts start calm: you switch on notebooks, flashcards or workflows when you need them ([Show and hide features](/settings#show-and-hide-features)). {since=0.17.0} Every step can be skipped, and afterwards the **Getting started** list in the sidebar helps you on. The steps in detail are in [Introduction and settings](/settings#the-introduction). {since=0.9.7}
 
 > [!TIP]
 > Moving from Notion, AFFiNE, Obsidian, Evernote, Confluence or Google Docs? You can do it in the introduction (step **Where are you coming from?**) and at any time under **Settings → Import & export**. What comes along and how best to go about it is in [Moving to Flowplan](/migrate).

@@ -34053,9 +34053,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
   font-size: var(--text-md);
   color: var(--secondary);
 }
-.onboarding-name {
-  margin: 12px 0 4px;
-}
 .onboarding-starters {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -34090,16 +34087,6 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-card[aria-pressed="true"] svg {
   color: var(--blue);
 }
-.onboarding-email {
-  margin: 14px 0;
-}
-.onboarding-email small {
-  display: block;
-  color: var(--secondary);
-}
-.onboarding-push {
-  margin-top: 12px;
-}
 .onboarding-keys {
   display: grid;
   gap: 8px;
@@ -34115,90 +34102,22 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 .onboarding-actions .text-button {
   margin-right: auto;
 }
-/* The bar within the assistant's steps: one part per question (#1374). */
-.onboarding-steps li[data-partial] {
-  position: relative;
-  overflow: hidden;
-  background: var(--border);
-}
-.onboarding-step-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  background: var(--blue);
-  transition: width 0.2s ease;
-}
-@media (prefers-reduced-motion: reduce) {
-  .onboarding-step-fill {
-    transition: none;
-  }
-}
 /* "KI" on the first screen (#1374). */
 .onboarding-ai .muted {
   margin: 6px 0 0;
   line-height: 1.45;
 }
-/* "Schritt überspringen" above the step's button, a link; "Einführung
-   überspringen" stays quiet on the left (#1374). */
 .onboarding-actions {
   flex-wrap: wrap;
 }
-.onboarding-skip-row {
-  display: flex;
-  flex-basis: 100%;
-  justify-content: flex-end;
-}
-.onboarding-skip-step {
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--blue);
-  font: inherit;
-  font-size: var(--text-md);
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-.onboarding-skip-step:hover:not(:disabled) {
-  text-decoration-thickness: 2px;
-}
 .onboarding-actions .onboarding-skip-all {
   font-size: var(--text-sm);
-}
-/* "Was Flowplan anders macht" (#1374): five points, no tour. */
-.onboarding-points {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.onboarding-points li {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.onboarding-points li > svg {
-  flex: none;
-  color: var(--blue);
-}
-.onboarding-points span {
-  display: grid;
-  gap: 2px;
-}
-.onboarding-points small {
-  color: var(--secondary);
-  line-height: 1.45;
 }
 .onboarding-terms-later {
   margin-top: 12px;
 }
 @media (max-width: 640px) {
-  .onboarding-starters,
-  .onboarding-points {
+  .onboarding-starters {
     grid-template-columns: 1fr;
   }
   .onboarding-body {
