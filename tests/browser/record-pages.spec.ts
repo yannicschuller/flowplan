@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { recordAction } from "./phone-record";
 
 test("records open as full pages, can be favourited and restored from the trash", async ({
   page,
@@ -32,18 +33,23 @@ test("records open as full pages, can be favourited and restored from the trash"
   const mobile = testInfo.project.name === "mobile";
   await page.goto(`/#page=${p.id}&row=${row.id}`);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
-  // "Als Seite öffnen": the record as a page of its own (#231).
-  await entry.getByRole("link", { name: "Als Seite öffnen", exact: true }).click();
-  const recordPage = page.locator(".record-page");
-  await expect(recordPage).toBeVisible();
-  await expect(entry).toHaveCount(0);
-  await recordPage.getByRole("button", { name: "Zu Favoriten" }).click();
-  await expect(
-    recordPage.getByRole("button", { name: "Aus Favoriten entfernen" }),
-  ).toBeVisible();
-  await recordPage.getByRole("button", { name: "Zurück zur Ansicht „Mittig“", exact: true }).click();
-  await expect(entry).toBeVisible();
-  await expect(recordPage).toHaveCount(0);
+  if (mobile) {
+    // One way of showing a record; favourite from its sheet.
+    await recordAction(page, entry, "Zu Favoriten");
+  } else {
+    // "Als Seite öffnen": the record as a page of its own (#231).
+    await entry.getByRole("link", { name: "Als Seite öffnen", exact: true }).click();
+    const recordPage = page.locator(".record-page");
+    await expect(recordPage).toBeVisible();
+    await expect(entry).toHaveCount(0);
+    await recordPage.getByRole("button", { name: "Zu Favoriten" }).click();
+    await expect(
+      recordPage.getByRole("button", { name: "Aus Favoriten entfernen" }),
+    ).toBeVisible();
+    await recordPage.getByRole("button", { name: "Zurück zur Ansicht „Mittig“", exact: true }).click();
+    await expect(entry).toBeVisible();
+    await expect(recordPage).toHaveCount(0);
+  }
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   if (mobile) {
     await page.locator(".topbar").getByRole("button", { name: "Navigation öffnen" }).click();
@@ -61,7 +67,7 @@ test("records open as full pages, can be favourited and restored from the trash"
   ).toBeVisible();
 
   await page.goto(`/#page=${p.id}&row=${row.id}`);
-  await entry.getByRole("button", { name: "Eintrag löschen" }).click();
+  await recordAction(page, entry, "In den Papierkorb");
   await expect
     .poll(
       async () =>

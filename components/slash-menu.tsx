@@ -2,11 +2,12 @@
 import { useT } from "./i18n";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
-import { CaretLeft, CaretRight, ClockCounterClockwise } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight } from "@phosphor-icons/react";
 import type { SlashCommand, SlashGroup, SlashSection } from "@/lib/slash-commands";
 import { placeAtCaret, visibleArea, type Area, type Placement } from "@/lib/caret-popover";
 import { followShift, sameSnapshot, scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/lib/scroll-follow";
 import { safeInsets } from "./safe-area";
+import { Modal } from "./ui";
 import { onKeyboardMove, remeasureKeyboard } from "./mobile-tab-bar";
 
 export type SlashItem = SlashCommand & {
@@ -21,13 +22,13 @@ export type SlashItem = SlashCommand & {
 
 type T = (de: string, en: string) => string;
 export const slashGroupLabels = (t: T): Record<SlashGroup, string> => ({
-  recent: t("Zuletzt verwendet", "Recently used"),
+  common: t("Grundlagen", "Basics"),
   ai: t("KI", "AI"),
   text: t("Text", "Text"),
   lists: t("Listen", "Lists"),
   blocks: t("Blöcke", "Blocks"),
   media: t("Medien", "Media"),
-  math: t("Mathematik", "Math"),
+  math: t("Mathematik", "Maths"),
   database: t("Datenbank & Einbettungen", "Database & embeds"),
   extensions: t("Erweiterungen", "Extensions"),
   advanced: t("Weitere", "More"),
@@ -65,23 +66,7 @@ export function popoverArea(menu?: Element | null): Area {
 // after "/", arrow keys move across the sections, Enter chooses. From the
 // toolbar button it brings its own search field. An entry with a second
 // level (the callout kinds) opens that level in place.
-export function SlashMenu({
-  sections,
-  active,
-  anchor: givenAnchor,
-  measureAnchor,
-  search,
-  focusSearch = true,
-  parent,
-  onBack,
-  onSearch,
-  onKey,
-  onPick,
-  onHover,
-  onClose,
-  container,
-  scrollAnchor,
-}: {
+type SlashMenuProps = {
   container?: HTMLElement | null;
   // An element in the text around the "/" (the editor): the menu moves with
   // the containers that scroll it, in the same frame (#1189).
@@ -99,20 +84,55 @@ export function SlashMenu({
   focusSearch?: boolean;
   // The entry whose second level is shown.
   parent?: SlashItem | null;
+  // From the toolbar's "+" on a phone: a sheet from the bottom instead of a
+  // panel at the caret.
+  sheet?: boolean;
   onBack?: () => void;
   onSearch?: (value: string) => void;
   onKey?: (event: React.KeyboardEvent) => void;
   onPick: (index: number) => void;
   onHover: (index: number) => void;
   onClose: () => void;
-}) {
+};
+
+export function SlashMenu(props: SlashMenuProps) {
+  return props.sheet ? <SlashSheet {...props} /> : <SlashPopover {...props} />;
+}
+
+function SlashSheet(props: SlashMenuProps) {
+  const t = useT();
+  const id = useId();
+  return (
+    <Modal open sheet title={t("Block hinzufügen", "Add block")} className="slash-sheet" onClose={props.onClose}>
+      {/* A swipe on it near the left edge is not the sidebar's swipe. */}
+      <div className="slash-menu slash-menu-in-sheet" data-no-edge-swipe="">
+        <SlashMenuBody {...props} id={id} />
+      </div>
+    </Modal>
+  );
+}
+
+function SlashPopover({
+  sections,
+  active,
+  anchor: givenAnchor,
+  measureAnchor,
+  search,
+  focusSearch = true,
+  parent,
+  onBack,
+  onSearch,
+  onKey,
+  onPick,
+  onHover,
+  onClose,
+  container,
+  scrollAnchor,
+}: SlashMenuProps) {
   const t = useT();
   const id = useId();
   const anchor = measureAnchor?.() ?? givenAnchor;
   const box = useRef<HTMLDivElement>(null);
-  const groupLabel = slashGroupLabels(t);
-  const count = sections.reduce((sum, section) => sum + section.items.length, 0);
-  const activeId = count ? `${id}-option-${active}` : undefined;
   // The chosen entry stays visible while moving with the arrow keys.
   useEffect(() => {
     box.current
@@ -240,7 +260,6 @@ export function SlashMenu({
     maxHeight: place?.maxHeight ?? 360,
   };
   const label = t("Block hinzufügen", "Add block");
-  let index = 0;
   return createPortal(
     <div
       ref={box}
@@ -258,6 +277,34 @@ export function SlashMenu({
           event.preventDefault();
       }}
     >
+      <SlashMenuBody {...{ sections, active, search, focusSearch, parent, onBack, onSearch, onKey, onPick, onHover, id }} />
+    </div>,
+    container || document.body,
+  );
+}
+
+// The search field, the way back from a second level and the list.
+function SlashMenuBody({
+  sections,
+  active,
+  search,
+  focusSearch,
+  parent,
+  onBack,
+  onSearch,
+  onKey,
+  onPick,
+  onHover,
+  id,
+}: Pick<SlashMenuProps, "sections" | "active" | "search" | "focusSearch" | "parent" | "onBack" | "onSearch" | "onKey" | "onPick" | "onHover"> & { id: string }) {
+  const t = useT();
+  const label = t("Block hinzufügen", "Add block");
+  const groupLabel = slashGroupLabels(t);
+  const count = sections.reduce((sum, section) => sum + section.items.length, 0);
+  const activeId = count ? `${id}-option-${active}` : undefined;
+  let index = 0;
+  return (
+    <>
       {search !== undefined && (
         <input
           autoFocus={focusSearch}
@@ -299,7 +346,6 @@ export function SlashMenu({
               <div key={section.group} role="group" aria-labelledby={parent ? undefined : headingId} className="slash-menu-group">
                 {!parent && (
                   <div id={headingId} className="slash-menu-heading" role="presentation">
-                    {section.group === "recent" && <ClockCounterClockwise size={12} aria-hidden />}
                     {groupLabel[section.group]}
                   </div>
                 )}
@@ -337,7 +383,6 @@ export function SlashMenu({
           <p className="slash-menu-empty">{t("Kein passender Block", "No matching block")}</p>
         )}
       </div>
-    </div>,
-    container || document.body,
+    </>
   );
 }

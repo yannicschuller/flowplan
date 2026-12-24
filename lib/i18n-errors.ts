@@ -439,8 +439,8 @@ const exact: Record<string, string> = {
   "Der Termin liegt in der Vergangenheit.": "The event is in the past.",
   "Für Termine in verschlüsselten Bereichen lässt sich kein Raum buchen.": "No room can be booked for events in encrypted spaces.",
   "Dieser Eintrag gehört zu einem Meeting. Den Raum buchst du dort.": "This record belongs to a meeting. Book the room there.",
-  "Nur wer den Termin organisiert, kann Titel und Name im Raum zeigen.": "Only the event's organizer can show title and name in the room.",
-  "Nur wer den Termin organisiert, kann die Notizen im Raum zeigen.": "Only the event's organizer can show the notes in the room.",
+  "Nur wer den Termin organisiert, kann Titel und Name im Raum zeigen.": "Only the event's organiser can show title and name in the room.",
+  "Nur wer den Termin organisiert, kann die Notizen im Raum zeigen.": "Only the event's organiser can show the notes in the room.",
   "Höchstens 500 Räume.": "At most 500 rooms.",
   "Für dieses Meeting läuft keine Terminabstimmung.": "There is no poll running for this meeting.",
   "Diese Zeit steht nicht zur Wahl.": "This time is not one of the choices.",
@@ -2649,6 +2649,10 @@ const exact: Record<string, string> = {
   "Ein Verbinder braucht from und to.": "A connector needs from and to.",
   "from und to gibt es nur bei Verbindern.": "Only connectors have from and to.",
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
+  "Ein Bild braucht file: ein Bild, das mit upload_file hochgeladen wurde.": "An image needs file: a picture uploaded with upload_file.",
+  "file gibt es nur bei Bildern.": "Only images have file.",
+  "Die Datei ist kein Bild.": "The file is not an image.",
+  "Das Whiteboard lässt sich gerade nicht als Bild zeichnen.": "The whiteboard cannot be drawn as an image right now.",
 };
 const patterns: [RegExp, string][] = [
   // Meeting rooms (#1472, lib/rooms/notify.ts): the notification's text.
@@ -2854,6 +2858,11 @@ const patterns: [RegExp, string][] = [
   [/^Ein Notizbuch hat höchstens (\d+) Anhänge\.$/, "A notebook has at most $1 attachments."],
   [/^Unbekannte Eigenschaft: (.+)$/s, "Unknown property: $1"],
   [/^Unbekannte Eigenschaft im KI-Prompt: (.+)$/, "Unknown property in the AI prompt: $1"],
+  [/^Der Bereich hat mit seinen Unterbereichen mehr als (\d+) Seiten\. Bitte exportiere die Unterbereiche einzeln\.$/, "The space has more than $1 pages with its sub-spaces. Please export the sub-spaces one by one."],
+  [
+    /^Der Bereich hat mit seinen Unterbereichen mehr als (\d+) Seiten, zu viele für einen (.+)-Export\. Bitte exportiere die Unterbereiche einzeln oder den Bereich als Markdown\.$/,
+    "The space has more than $1 pages with its sub-spaces, too many for one $2 export. Please export the sub-spaces one by one, or the space as Markdown.",
+  ],
   [/^Bitte höchstens (\d+) Seiten je (.+)-Export auswählen\.$/, "Please select at most $1 pages per $2 export."],
   [/^Bitte höchstens (.+) Datensätze je (.+)-Export auswählen\.$/, "Please select at most $1 records per $2 export."],
   [/^Bitte höchstens (.+) Einträge je (.+)-Export auswählen\.$/, "Please select at most $1 records per $2 export."],

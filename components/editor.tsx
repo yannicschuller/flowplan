@@ -1,6 +1,7 @@
 "use client";
 import { mailCardNode } from "./mail-card-view";
 import { announcePageSaved } from "@/lib/page-saved";
+import { flushSync } from "react-dom";
 import { useKeyboardHints } from "@/lib/keyboard-hints";
 import { safeCollisionPadding } from "./safe-area";
 import { TaskStatusMenu, type TaskStatusTarget } from "./task-status-menu";
@@ -130,6 +131,7 @@ import { readTable, tableTitle } from "@/lib/table-read";
 import { TABLE_DATABASE_LIMITS } from "@/lib/table-database";
 import { flushOpenDocuments, registerDocumentFlush } from "@/lib/document-flush";
 import { subPageCreator } from "./sub-page-create";
+import { insertNewDatabase, type NewDatabaseView } from "./new-database-block";
 import { HeadingFolds } from "@/lib/heading-folds-plugin";
 import { togglesAround, withTitleFocus } from "@/lib/toggle-view";
 import { toggleDocumentKey } from "@/lib/toggle-memory";
@@ -140,10 +142,12 @@ import { ShortcutBlockquote } from "@/lib/quote-shortcut";
 import { quoteShortcut } from "@/lib/quote-shortcut-pref-client";
 import { useFormattingToolbar } from "@/lib/toolbar-pref-client";
 import { showsFormattingToolbar } from "@/lib/toolbar-pref";
+import { textLoaded } from "@/lib/typed-ahead";
+import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { useToolbarLayout } from "@/lib/toolbar-layout-client";
-import { moduleShownIn, SLASH_MODULE } from "@/lib/feature-modules";
+import { moduleShownIn, SLASH_MODULE, VIEW_MODULE } from "@/lib/feature-modules";
 import { useHiddenModules } from "@/lib/feature-modules-client";
-import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, phoneToolbarLayout, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/lib/toolbar-layout";
+import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, phoneToolbar, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem, type PhoneToolbarContext } from "@/lib/toolbar-layout";
 import { toolbarGroupLabel } from "@/lib/toolbar-layout-labels";
 import { collaborationCursors } from "@/lib/collaboration-cursors";
 import { registerSave, takeRide, type Ride } from "@/lib/cursor-ride";
@@ -189,10 +193,10 @@ import { TagSuggest, useTagSuggest } from "./tag-mention-suggest";
 import { TagMentionView, useMentionTags } from "./tag-mention-view";
 import { tagsForPage } from "@/lib/tag-mention";
 import { useTagOptions } from "./tag-options-context";
-import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "./format-menus";
-import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
+import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, ToolbarMoreMenu, type ToolbarGroupEntry } from "./format-menus";
+import { slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/lib/slash-commands";
 import type { SaveStatus } from "@/lib/save-status";
-import { Fragment, memo, type ReactNode, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, type FocusEvent as ReactFocusEvent, type ReactNode, type SyntheticEvent, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as Y from "yjs";
 import { IndexeddbPersistence } from "y-indexeddb";
 import {
@@ -268,6 +272,7 @@ import {
   Columns as ColumnsIcon,
   Kanban,
   VideoCamera,
+  Database as DatabaseIcon,
 } from "@phosphor-icons/react";
 import { Cloze } from "@/lib/cloze-mark";
 import { canShiftText, pressTab } from "@/lib/block-indent";
@@ -390,6 +395,7 @@ function DocumentEditor({
   source = false,
   sourceNotice,
   readOnlyHint,
+  templateDraft,
   onSourceClose,
   draft,
   captionNumbers = false,
@@ -414,6 +420,8 @@ function DocumentEditor({
   // offline queue created it. `journal`: a journal day (files need the
   // server there).
   draft?: { ensure: () => Promise<boolean>; journal?: boolean };
+  // The draft of a template: it cannot hold a database of its own.
+  templateDraft?: boolean;
   // "Als Markdown bearbeiten": the page as Markdown instead of the editor.
   source?: boolean;
   // Why the source can only be read (locked page …), if so.
@@ -477,15 +485,32 @@ function DocumentEditor({
     setToolbarResting(!!target.closest(".linked-database"));
   };
   // Its buttons as the person chose them (#292, lib/toolbar-layout.ts); on
-  // a touch phone the default starts with what is used most there.
-  const chosenLayout = useToolbarLayout();
-  const layout = useMemo(() => (touchPhone ? phoneToolbarLayout(chosenLayout) : chosenLayout), [touchPhone, chosenLayout]);
+  // a touch phone the default is a short bar for what one is doing.
+  const layout = useToolbarLayout();
   // With the keyboard open a record's toolbar docks above it (and offers the
   // button) only while one writes in that record (app/globals.css,
   // .row-document … :focus-within, .record-toolbar); a document's is docked
   // anyway. Focus in the toolbar's own menus counts (React's focus events
   // come through portals).
   const [focusInside, setFocusInside] = useState(false);
+  // On a phone the bar shows only while one writes: the focus in the text or
+  // one of its fields, or in the bar's own menus and sheets (they are
+  // portals, outside the wrapper) opened from there. Ticking a task off
+  // while reading brings no bar.
+  const [writing, setWriting] = useState(false);
+  const writingEnds = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const followWriting = (event: ReactFocusEvent<HTMLElement>) => {
+    if (writingEnds.current) clearTimeout(writingEnds.current);
+    writingEnds.current = null;
+    const target = event.target;
+    const into = event.type === "focus" || event.type === "focusin";
+    if (into && !event.currentTarget.contains(target)) return;
+    if (into && target.closest(".editor-toolbar")) return;
+    if (into && (target.isContentEditable || target.matches("textarea, input:not([type=checkbox], [type=radio], [type=button], [type=file])"))) return setWriting(true);
+    // A moment later: the focus may only be on its way into a menu.
+    writingEnds.current = setTimeout(() => setWriting(false), 150);
+  };
+  useEffect(() => () => void (writingEnds.current && clearTimeout(writingEnds.current)), []);
   // For the live channel's "ready" (its effect does not restart for it).
   const onStatusRef = useRef(onStatus);
   onStatusRef.current = onStatus;
@@ -586,8 +611,6 @@ function DocumentEditor({
       sub?: string | null;
     } | null>(null),
     [slashActive, setSlashActive] = useState(0),
-    // Recently used blocks of this browser, shown first in the menu.
-    [slashRecents, setSlashRecents] = useState<string[]>([]),
     [link, setLink] = useState(false),
     [linkUrl, setLinkUrl] = useState(""),
     // The link's text, edited together with its address (#530).
@@ -710,6 +733,8 @@ function DocumentEditor({
   const [syncedPicker, setSyncedPicker] = useState<
     { id: string; preview: string; origin: string }[] | null
   >(null);
+  // A database being made in the page: the title gets the focus afterwards.
+  const addingDatabase = useRef(false);
   const [linkedPicker, setLinkedPicker] = useState(false),
     [linking, setLinking] = useState(false),
     [linkedSearch, setLinkedSearch] = useState(""),
@@ -1408,7 +1433,6 @@ function DocumentEditor({
           if (menu === "slash") {
             setSlash({ from, mode: "inline", query: "" });
             setSlashActive(0);
-            setSlashRecents(readSlashRecents());
           } else if (menu === "mention") {
             referenceByAt.current = true;
             setReferenceTask(!!taskLineAt(view.state));
@@ -1529,7 +1553,6 @@ function DocumentEditor({
           if (event.key === "/" && editable && _view.state.selection.empty) {
             setSlash({ from: _view.state.selection.from, mode: "inline", query: "" });
             setSlashActive(0);
-            setSlashRecents(readSlashRecents());
           }
           return false;
         },
@@ -2106,6 +2129,7 @@ function DocumentEditor({
       htmlStale.current = false;
       onHtml(lastHtml.current);
       ready.current = true;
+      textLoaded(editor.view.dom);
       // Only what this device has beyond the server's state needs a save
       // right away (changes kept in IndexedDB, content set from the HTML):
       // opening an unchanged document asks nothing.
@@ -2500,6 +2524,41 @@ function DocumentEditor({
   // by choosing the entry or found directly when typing. Entries of a
   // switched-off feature (#378, lib/feature-modules.ts) are left out – and
   // with them their toolbar buttons; blocks already in the page stay.
+  // The kinds of a new database in the page; "Weitere Ansichten" switched
+  // off leaves the table.
+  const newDatabases = (
+    [
+      ["table", t("Datenbank als Tabelle", "Database as a table"), t("Tabelle", "Table"), ["table", "tabelle", "datenbank", "database"], TableIcon],
+      ["board", t("Datenbank als Board", "Database as a board"), t("Board", "Board"), ["kanban", "board", "datenbank", "database"], Kanban],
+      ["calendar", t("Datenbank als Kalender", "Database as a calendar"), t("Kalender", "Calendar"), ["calendar", "kalender", "datenbank", "database"], CalendarBlank],
+    ] as const
+  )
+    .map(([type, name, short, keywords, icon]) => ({ type, name, short, keywords: [...keywords], icon }))
+    .filter(({ type }) => moduleShownIn(hiddenModules, VIEW_MODULE[type]));
+  // Made on the server, as a sub-page: where that cannot be, the entry says so.
+  const databaseBlocked = templateDraft
+    ? t("Eine Vorlage kann keine eigene Datenbank enthalten.", "A template cannot hold a database of its own.")
+    : deviceOffline() || isPendingPage(pageId) ? t("Eine neue Datenbank braucht eine Verbindung.", "A new database needs a connection.") : "";
+  const canAddDatabase = editable && canCreatePages && !embedded && !draft?.journal && !!subPageCreator();
+  async function addDatabase(type: NewDatabaseView) {
+    if (!editor || addingDatabase.current) return;
+    addingDatabase.current = true;
+    try {
+      await insertNewDatabase({
+        editor,
+        pageId,
+        rowId: rowId ?? null,
+        type,
+        save: flushOpenDocuments,
+        onNoRoom: () =>
+          onError(t("Hier passt keine Datenbank hinein. Sie liegt als Unterseite bereit.", "A database does not fit here. It is ready as a sub-page.")),
+      });
+    } catch (error) {
+      onError((error as Error).message);
+    } finally {
+      addingDatabase.current = false;
+    }
+  }
   const allCommands: SlashItem[] = [
     ...(aiWrite !== "hidden" && !embedded
       ? [
@@ -2802,7 +2861,7 @@ function DocumentEditor({
       group: "math",
       name: t("Inline-Formel", "Inline formula"),
       keywords: ["inlinemath"],
-      description: t("Mathematik direkt im Satz", "Math right inside a sentence"),
+      description: t("Mathematik direkt im Satz", "Maths right inside a sentence"),
       icon: FunctionIcon,
       run: () => openInlineMath(),
     },
@@ -2916,6 +2975,29 @@ function DocumentEditor({
               : t("Neue Unterseite erstellen und hier verlinken", "Create a sub-page and link it here"),
             icon: FilePlus,
             run: () => void addSubPage.current(),
+          } satisfies SlashItem,
+          // A database right in the page, with the view that is asked for
+          // (components/new-database-block.tsx); "/kanban", "/calendar" …
+          // find the kinds directly.
+          {
+            id: "database",
+            group: "database" as const,
+            name: t("Datenbank", "Database"),
+            keywords: ["datenbank", "database"],
+            description: databaseBlocked || t("Neu in dieser Seite, als Tabelle, Board oder Kalender", "New in this page, as a table, board or calendar"),
+            icon: DatabaseIcon,
+            disabled: !!databaseBlocked,
+            run: () => {},
+            children: newDatabases.map(({ type, name, keywords, icon }) => ({
+              id: `database-${type}`,
+              group: "database" as const,
+              name,
+              keywords,
+              description: databaseBlocked || t("Neue Datenbank in dieser Seite", "New database in this page"),
+              icon,
+              disabled: !!databaseBlocked,
+              run: () => void addDatabase(type),
+            })),
           } satisfies SlashItem,
         ]
       : []),
@@ -3216,14 +3298,14 @@ function DocumentEditor({
       : []),
   ];
   const commands = allCommands.filter((command) => moduleShownIn(hiddenModules, SLASH_MODULE[command.id]));
-  // The sections shown: a second level alone, or recents and groups
+  // The sections shown: a second level alone, or the common blocks and groups
   // (filtered by the typed query). Arrow keys move over the flat list.
   const slashParent = slash?.sub ? commands.find((command) => command.id === slash.sub) || null : null;
   const slashSectionList: SlashSection<SlashItem>[] = !slash
     ? []
     : slashParent
       ? [{ group: slashParent.group || "blocks", items: slashParent.children || [] }]
-      : slashSections(commands, slash.query, slashRecents);
+      : slashSections(commands, slash.query);
   const slashMatches = slashSectionList.flatMap((section) => section.items);
   slashItems.current = slashMatches;
   // Runs a block command; typed "/…" text is removed first. An entry with a
@@ -3238,8 +3320,11 @@ function DocumentEditor({
       setSlashActive(0);
       return;
     }
-    setSlash(null);
-    setSlashRecents(rememberSlashCommand(item.id));
+    // The phone's sheet is gone before the text takes the focus again (its
+    // focus trap would keep it), still within the tap: iOS opens the
+    // keyboard only then.
+    if (menu.mode === "button") flushSync(() => setSlash(null));
+    else setSlash(null);
     if (menu.mode === "inline" && editor) {
       // The command is an undo step of its own (#464): less than half a
       // second after typing or another change, Yjs merged it with that, and
@@ -3256,7 +3341,7 @@ function DocumentEditor({
   slashBack.current = () => {
     const menu = slashState.current;
     if (!menu?.sub) return;
-    const parentIndex = slashSections(commands, menu.query, slashRecents)
+    const parentIndex = slashSections(commands, menu.query)
       .flatMap((section) => section.items)
       .findIndex((item) => item.id === menu.sub);
     setSlash({ ...menu, sub: null });
@@ -3267,6 +3352,14 @@ function DocumentEditor({
     if (slash?.mode === "inline" && slash.query && !slashMatches.length)
       setSlash(null);
   }, [slash, slashMatches.length]);
+  // One floating menu at a time (lib/floating-menu.ts).
+  const slashOpen = !!slash;
+  useEffect(() => {
+    if (!slashOpen || !editor || editor.isDestroyed) return;
+    const { dom } = editor.view;
+    floatingMenuOpened(dom, "slash");
+    return onOtherFloatingMenu(dom, "slash", () => setSlash(null));
+  }, [slashOpen, editor]);
   // While the page scrolls the menu follows the "/" on its own
   // (components/slash-menu.tsx, #1189) – the editor does not render again.
   let slashAnchor: { left: number; top: number; bottom: number } | null =
@@ -3424,6 +3517,17 @@ function DocumentEditor({
   const imageSelected = useEditorState({
     editor,
     selector: ({ editor: current }) => !!current?.isActive("image"),
+  });
+  // What the phone's short bar is for right now (lib/toolbar-layout.ts).
+  const phoneContext = useEditorState({
+    editor,
+    selector: ({ editor: current }): PhoneToolbarContext => {
+      if (!current) return "text";
+      const { selection } = current.state;
+      if (current.isActive("image") || current.isActive("media")) return "media";
+      if (!selection.empty && selection instanceof TextSelection) return "selection";
+      return ["taskItem", "listItem"].some((name) => current.isActive(name)) ? "list" : "text";
+    },
   });
   // The toolbar follows the selection for the width of videos and embeds.
   const selectedMediaWidth = useEditorState({
@@ -3717,15 +3821,23 @@ function DocumentEditor({
   return (
     <div
       ref={embedded ? undefined : outline.anchorRef}
-      className={`editor-wrapper${embedded ? " embedded" : ""}${!embedded && outline.docked ? " with-outline" : ""}${!embedded && commentMargin ? " with-comment-margin" : ""}${rowId && focusInside ? " focus-inside" : ""}`}
+      className={`editor-wrapper${embedded ? " embedded" : ""}${!embedded && outline.docked ? " with-outline" : ""}${!embedded && commentMargin ? " with-comment-margin" : ""}${rowId && focusInside ? " focus-inside" : ""}${touchPhone && writing ? " writing" : ""}`}
       onPointerDownCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
       onFocusCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
       onKeyDownCapture={editable && !embedded && !touchPhone && toolbarResting ? noteInteraction : undefined}
-      onFocus={rowId ? () => setFocusInside(true) : undefined}
-      onBlur={
-        rowId
+      onFocus={
+        rowId || touchPhone
           ? (event) => {
-              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusInside(false);
+              if (rowId) setFocusInside(true);
+              if (touchPhone) followWriting(event);
+            }
+          : undefined
+      }
+      onBlur={
+        rowId || touchPhone
+          ? (event) => {
+              if (touchPhone) followWriting(event);
+              if (rowId && !event.currentTarget.contains(event.relatedTarget as Node | null)) setFocusInside(false);
             }
           : undefined
       }
@@ -3788,7 +3900,6 @@ function DocumentEditor({
                 if (!editor || !command || command.disabled) return;
                 if (!BLOCKS_AT_CARET.has(block) && !BLOCKS_IN_PLACE.has(block)) placeNewBlock();
                 if (command.children) return openSlash(event, command.id);
-                setSlashRecents(rememberSlashCommand(command.id));
                 editor.commands.focus();
                 command.run();
               };
@@ -3809,6 +3920,56 @@ function DocumentEditor({
                   </button>
                 );
               };
+              const rememberSelection = () => {
+                // The menu takes focus; colours apply to the remembered text.
+                if (!editor) return;
+                const { from, to } = editor.state.selection;
+                colorSelection.current = { from, to };
+              };
+              const colourItems = () => (
+                <>
+                  <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
+                  <div className="color-swatches">
+                    {textColors.map(([id, color]) => (
+                      <Dropdown.Item
+                        key={color}
+                        className="color-swatch"
+                        aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
+                        title={colorNames[id]}
+                        style={{ color }}
+                        onSelect={() => colorChain()?.setTextColor(color).run()}
+                      >
+                        A
+                      </Dropdown.Item>
+                    ))}
+                  </div>
+                  <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
+                  <div className="color-swatches">
+                    {highlightColors.map(([id, color]) => (
+                      <Dropdown.Item
+                        key={color}
+                        className="color-swatch"
+                        aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
+                        title={colorNames[id]}
+                        style={{ background: color }}
+                        onSelect={() =>
+                          editor?.chain().focus().setHighlight({ color }).run()
+                        }
+                      >
+                        A
+                      </Dropdown.Item>
+                    ))}
+                  </div>
+                  <Dropdown.Item
+                    className="dropdown-item"
+                    onSelect={() =>
+                      colorChain()?.unsetTextColor().unsetHighlight().run()
+                    }
+                  >
+                    {t("Farben entfernen", "Remove colours")}
+                  </Dropdown.Item>
+                </>
+              );
               const buttons: Record<ToolbarButton, () => ReactNode> = {
                 undo: () => (
                   <button
@@ -3915,13 +4076,7 @@ function DocumentEditor({
                 // A finger opens it with a tap, a swipe scrolls the bar (#784).
                 color: () => (
                   <ToolbarDropdown
-                    onOpen={() => {
-                      // The menu takes focus; colours apply to the remembered text.
-                      if (editor) {
-                        const { from, to } = editor.state.selection;
-                        colorSelection.current = { from, to };
-                      }
-                    }}
+                    onOpen={rememberSelection}
                     trigger={
                       <button type="button" className="toolbar-menu-button" title={t("Farbe", "Colour")} aria-label={t("Text- und Hintergrundfarbe", "Text and background colour")}>
                         <Palette />
@@ -3935,46 +4090,7 @@ function DocumentEditor({
                         sideOffset={6}
                         onCloseAutoFocus={(event) => event.preventDefault()}
                       >
-                        <div className="color-menu-label">{t("Textfarbe", "Text colour")}</div>
-                        <div className="color-swatches">
-                          {textColors.map(([id, color]) => (
-                            <Dropdown.Item
-                              key={color}
-                              className="color-swatch"
-                              aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
-                              title={colorNames[id]}
-                              style={{ color }}
-                              onSelect={() => colorChain()?.setTextColor(color).run()}
-                            >
-                              A
-                            </Dropdown.Item>
-                          ))}
-                        </div>
-                        <div className="color-menu-label">{t("Hintergrund", "Background")}</div>
-                        <div className="color-swatches">
-                          {highlightColors.map(([id, color]) => (
-                            <Dropdown.Item
-                              key={color}
-                              className="color-swatch"
-                              aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
-                              title={colorNames[id]}
-                              style={{ background: color }}
-                              onSelect={() =>
-                                editor?.chain().focus().setHighlight({ color }).run()
-                              }
-                            >
-                              A
-                            </Dropdown.Item>
-                          ))}
-                        </div>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() =>
-                            colorChain()?.unsetTextColor().unsetHighlight().run()
-                          }
-                        >
-                          {t("Farben entfernen", "Remove colours")}
-                        </Dropdown.Item>
+                        {colourItems()}
                       </MenuContent>
                     </Dropdown.Portal>
                   </ToolbarDropdown>
@@ -4214,6 +4330,46 @@ function DocumentEditor({
                 const Icon = command?.icon ?? Plus;
                 return { label: command?.name ?? "", icon: <Icon />, run: () => insertBlock(item), disabled: !!command?.disabled };
               };
+              // On a phone about eight buttons for what one is doing, the
+              // rest behind "Mehr" (lib/toolbar-layout.ts).
+              const compact = touchPhone ? phoneToolbar(layout, phoneContext ?? "text", applies) : null;
+              if (compact) {
+                const own: Partial<Record<ToolbarButton, () => ReactNode>> = {
+                  heading: () => <HeadingMenu editor={editor} row />,
+                  list: () => <ListMenu editor={editor} row />,
+                  align: () => <AlignMenu editor={editor} row />,
+                  color: colourItems,
+                };
+                const single: Partial<Record<ToolbarButton, Omit<ToolbarGroupEntry, "key">>> = {
+                  ...grouped,
+                  outline: { label: t("Inhaltsverzeichnis", "Table of contents"), icon: <TreeView />, run: () => outline.toggle() },
+                  taskDue: {
+                    label: t("Fälligkeit setzen", "Set due date"),
+                    icon: <CalendarBlank />,
+                    run: () => {
+                      const anchor = editor?.view.dom.closest(".editor-wrapper")?.querySelector<HTMLElement>(".toolbar-more-button");
+                      if (editor && anchor) pickTaskDue(editor.view, anchor);
+                    },
+                  },
+                };
+                const titles = { format: t("Formatierung", "Formatting"), paragraph: t("Absatz", "Paragraph"), page: t("Seite", "Page") };
+                return (
+                  <>
+                    {compact.bar.map((item) => (
+                      <Fragment key={item}>{isToolbarBlock(item) ? blockButton(item) : buttons[item]()}</Fragment>
+                    ))}
+                    <ToolbarMoreMenu
+                      onOpen={rememberSelection}
+                      sections={compact.more.map(({ group, items }) => ({
+                        key: group,
+                        title: titles[group],
+                        nodes: items.flatMap((item) => (own[item] ? [{ key: item, node: own[item]!() }] : [])),
+                        entries: items.flatMap((item) => (single[item] ? [{ key: item, ...single[item]! }] : [])),
+                      }))}
+                    />
+                  </>
+                );
+              }
               return toolbarEntries(layout, applies).map((entry, i) =>
                 entry === TOOLBAR_DIVIDER ? (
                   <span key={`divider-${i}`} className="toolbar-separator" role="separator" />
@@ -4505,6 +4661,7 @@ function DocumentEditor({
             }
           }}
           scrollAnchor={editor && !editor.isDestroyed ? editor.view.dom : null}
+          sheet={touchPhone && slash.mode === "button"}
           search={slash.mode === "button" ? slash.query : undefined}
           focusSearch={!slash.touch}
           parent={slashParent}
@@ -4721,12 +4878,34 @@ function DocumentEditor({
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          editor?.commands.focus();
+          if (!addingDatabase.current) editor?.commands.focus();
         }}
       >
         <p>
           {t("Einträge bleiben in der Quelldatenbank. Filter und Darstellung gelten nur für diese Einbettung.", "Records stay in the source database. Filters and layout only apply to this embed.")}
         </p>
+        {canAddDatabase && (
+          <div className="linked-create" role="group" aria-label={t("Neu erstellen", "Create new")}>
+            <span>{t("Neu erstellen", "Create new")}</span>
+            {newDatabases.map(({ type, short, icon: Icon }) => (
+              <button
+                key={type}
+                type="button"
+                className="button compact"
+                disabled={linking || !!databaseBlocked}
+                title={databaseBlocked || undefined}
+                onClick={() => {
+                  setLinkedPicker(false);
+                  void addDatabase(type);
+                }}
+              >
+                <Icon size={15} aria-hidden />
+                {short}
+              </button>
+            ))}
+            {databaseBlocked && <small>{databaseBlocked}</small>}
+          </div>
+        )}
         <input
           aria-label={t("Datenquelle suchen", "Search data source")}
           autoFocus

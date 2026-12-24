@@ -57,7 +57,10 @@ test.describe("on an iPhone", () => {
     await page.goto(`/#page=${db}&row=${first}`);
     const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
     const group = entry.getByRole("group", { name: "Eigenschaften", exact: true });
-    // Six properties: folded by default on a phone.
+    // Open on the full screen until folded by hand.
+    const toggle = group.getByRole("button", { name: "Eigenschaften", exact: true });
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await toggle.click();
     const summary = group.getByRole("button", { name: /^Eigenschaften ausklappen/ });
     await expect(summary).toBeVisible();
     await expect(summary).toHaveAttribute("aria-expanded", "false");
@@ -68,7 +71,6 @@ test.describe("on an iPhone", () => {
     if (shots) await page.screenshot({ path: `${shots}/186-iphone-collapsed.png` });
     // Unfold: the values are there and editable; focus on the chevron.
     await summary.click();
-    const toggle = group.getByRole("button", { name: "Eigenschaften", exact: true });
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(toggle).toBeFocused();
     if (shots) await page.screenshot({ path: `${shots}/186-iphone-expanded.png` });

@@ -64,9 +64,9 @@ Zusätzlich zum Volltext kann Flowplan Inhalte als Vektoren („Embeddings“) s
 
 Unter einer Seite und im Eintrag einer Datenbank zeigt **Verwandte Seiten** bis zu acht Seiten und Einträge, die dazugehören. Das funktioniert auch ohne KI:
 
-- **Ohne Suche nach Bedeutung** zählen Links von der Seite, Links auf die Seite, Seiten mit denselben Verweisen, bei Einträgen gleiche Tags (Mehrfachauswahl) und ähnliche Titel im Volltextindex.
+- **Ohne Suche nach Bedeutung** zählen Links von der Seite, Links auf die Seite, Seiten mit denselben Verweisen, bei Einträgen gleiche Tags (Mehrfachauswahl) und ähnliche Titel. Bei Titeln zählen gemeinsame Wörter umso mehr, je seltener sie im Arbeitsbereich sind; Wörter wie „mit“ oder „ganz“ zählen nicht. {since=0.17.0}
 - **Mit Suche nach Bedeutung** kommen Seiten mit ähnlichem Inhalt dazu („nach Bedeutung“). Dafür werden nur die schon gespeicherten Vektoren verglichen – es geht keine Anfrage an den Anbieter, kein Text verlässt den Server. Die geöffnete Seite muss für die KI lesbar sein; jeder Treffer durchläuft dieselben Regeln wie bei **KI fragen**.
 
-Angezeigt wird nur, was du lesen darfst – keine privaten Bereiche anderer, keine verborgenen Einträge, nichts aus dem Papierkorb oder gesperrten Journalen.
+Angezeigt wird nur, was du lesen darfst – keine privaten Bereiche anderer, keine verborgenen Einträge, nichts aus dem Papierkorb oder gesperrten Journalen. Die eigenen Einträge einer Datenbank fehlen unter ihr; passt nichts, fehlt der ganze Abschnitt. {since=0.17.0}
 
 Unter einer Seite klappt der Pfeil vor **Verwandte Seiten · 3** die Liste zu und wieder auf, wie bei **Nicht verlinkte Erwähnungen**. Offen ist der Standard; Flowplan merkt sich deine Wahl für alle Seiten in deinem Konto, auf allen Geräten. Unter den Eigenschaften eines Eintrags gilt die Wahl je Datenbank. {since=0.15.0}

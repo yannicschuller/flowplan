@@ -38,11 +38,10 @@ Admins legen außerdem fest, mit welchen Funktionen **neue Konten** starten ([Fu
 
 ## Wo der Assistent erscheint {since=0.13.0}
 
-- **In der Einführung eines neuen Kontos** als Schritt **Was brauchst du?**, nach **Womit möchtest du starten?** ([Die Einführung](/settings#die-einfuehrung)). Die Antwort dort beantwortet schon die erste Frage, etwa **Studium & Schreiben** → **Lernen**. Konten, die die Einführung schon hinter sich haben, sehen den Schritt nicht – auch nicht, wenn sie die Einführung noch einmal öffnen.
 - **Jederzeit** unter **Einstellungen → Funktionen → Funktionsassistent → Assistent öffnen** – solange **KI** an ist; mit KI aus fehlt der Assistent dort ([Funktionen ein- und ausblenden](/settings#funktionen-ein-und-ausblenden)). {since=0.16.0}
-- **Für Admins** als Schritt **Was braucht deine Instanz?** – siehe [Für die ganze Instanz](#fuer-die-ganze-instanz).
+- **Für Admins** als **Was braucht deine Instanz?** – siehe [Für die ganze Instanz](#fuer-die-ganze-instanz).
 
-**Schritt überspringen** (in der Einführung) oder **Abbrechen** ändert nichts.
+**Abbrechen** ändert nichts. Die Einführung eines neuen Kontos stellt nur noch eine Frage: wofür du Flowplan vor allem nutzt ([Die Einführung](/settings#die-einfuehrung)). {since=0.17.0}
 
 ## Die Fragen {since=0.13.0}
 
@@ -71,7 +70,7 @@ Mit der Tastatur: ++tab++ erreicht die Antworten, ++space++ wählt eine; **Näch
 
 Die Bausteine erscheinen als Karten in ihren Gruppen, wie unter **Einstellungen → Funktionen**. Unter jeder steht, warum sie an oder aus ist, etwa „Weil du „Lernen“ gewählt hast: Lernkarten an“ oder „Whiteboards: vorerst aus – jederzeit einschaltbar“. Was ein Baustein braucht, kommt mit („Weitere Ansichten an, weil Kalender-Abgleich es braucht“). Ohne jede Antwort bleibt alles an – der Assistent blendet nie aus, wonach niemand gefragt hat. Oben steht, wie viele es sind – etwa **6 von 24 Funktionen für dich**.
 
-Mit den Schaltern passt du den Vorschlag an; eine umgestellte Karte sagt **Von dir umgestellt**. **Antworten ändern** führt zurück zu den Fragen. **Übernehmen** blendet für dein Konto aus, was aus ist – nur für dich, auf allen Geräten. Hast du von einem Baustein schon etwas, fragt Flowplan vorher nach („Du hast 3 Stapel – „Lernkarten“ trotzdem ausblenden?“).
+Mit den Schaltern passt du den Vorschlag an; eine umgestellte Karte sagt **Von dir umgestellt**. **Antworten ändern** führt zurück zu den Fragen. **Übernehmen** blendet für dein Konto aus, was aus ist – nur für dich, auf allen Geräten. Ausblenden löscht nichts, deshalb fragt Flowplan nicht nach. {since=0.17.0}
 
 Was die Administration für die Instanz oder die Eigentümer für den Arbeitsbereich ausgeschaltet haben, ist ausgegraut, nennt den Grund und lässt sich nicht einschalten; der Assistent ändert daran nichts.
 
@@ -83,7 +82,7 @@ Admins schalten die Funktion unter **Einstellungen → Instanz → KI** ab, du s
 
 ## Für die ganze Instanz {since=0.13.0}
 
-Admins sehen in der Einführung nach **Instanz einrichten** den Schritt **Was braucht deine Instanz?**; jederzeit geht es unter **Einstellungen → Instanz → Name & Version → Funktionen → Funktionen dieser Instanz → Assistent öffnen** {since=0.14.1}. Zu den Fragen kommen zwei:
+Admins öffnen **Was braucht deine Instanz?** unter **Einstellungen → Instanz → Name & Version → Funktionen → Funktionen dieser Instanz → Assistent öffnen** {since=0.14.1} oder aus der Übersicht [Instanz einrichten](/administration#instanz-einrichten) {since=0.17.0}. Zu den Fragen kommen zwei:
 
 - **Wer kann sich auf deiner Instanz registrieren?** Nur eingeladene Personen oder jeder.
 - **Wie viele Personen werden sie ungefähr nutzen?** Bis 10, bis 100 oder mehr als 100.
@@ -99,8 +98,6 @@ Darunter stehen die **Schutz-Einstellungen**, die deine Antworten nahelegen, jed
 - **Registrierung für alle öffnen** oder **Registrierung schließen – nur mit Einladung**, je nach Antwort.
 
 Vorgeschlagen wird nur, was etwas ändert und strenger ist als bisher; geändert wird nur, was du anhakst. Jede Änderung steht wie sonst im [Aktivitätsprotokoll](/administration#aktivitaetsprotokoll).
-
-Danach startet dein eigener Schritt **Was brauchst du?** gleich beim Vorschlag mit deinen Antworten.
 
 ## Als Link weitergeben {since=0.13.0}
 

@@ -136,6 +136,7 @@ import { editCaption } from "./block-captions-view";
 import { useBlockHandlesAlways } from "@/lib/block-handle-prefs";
 import { shortcutLetter } from "@/lib/keymap";
 import { serverMessage } from "@/lib/server-message";
+import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { LINKED_SEARCH_EVENT, linkedBlockOptions } from "@/lib/linked-block-options";
 type Positioned = DocumentBlock & {
   left: number;
@@ -1256,6 +1257,16 @@ export function DocumentBlockControls({
         handle.focus({ preventScroll: true });
     });
   }
+  // Only one floating menu at a time (lib/floating-menu.ts).
+  const menuOpen = !!menu;
+  const closeMenuLive = useRef(closeMenu);
+  closeMenuLive.current = closeMenu;
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !menuOpen) return;
+    const dom = editor.view.dom;
+    floatingMenuOpened(dom, "block");
+    return onOtherFloatingMenu(dom, "block", () => closeMenuLive.current());
+  }, [editor, menuOpen]);
   function startPicking() {
     pickingRef.current = true;
     setPicking(true);

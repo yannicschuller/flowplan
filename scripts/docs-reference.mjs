@@ -115,7 +115,7 @@ function slashCommands() {
       current.keywords = strings(list);
     }
     const description = line.match(/^\s*description: (.+),\s*$/);
-    if (description && !current.description) current.description = pair(description[1]);
+    if (description && !current.description) current.description = pair(description[1].replace(/^databaseBlocked \|\| /, ""));
     // A description chosen by a condition over several lines
     // (`description: rowId\n ? t(…)\n : t(…),`): the general one, the last.
     if (/^\s*description: [^,]*$/.test(line) && !current.description) current.pendingDescription = true;
@@ -125,6 +125,17 @@ function slashCommands() {
         current.description = pair(alt[1]);
         delete current.pendingDescription;
       }
+    }
+    // The kinds of a new database: the rows of `newDatabases`, above the list.
+    if (current.id === "database" && /children: newDatabases\.map/.test(line)) {
+      const block = editor.slice(editor.indexOf("const newDatabases = ("), start);
+      current.children = [...block.matchAll(/^\s*\["(\w+)", (t\([^)]*\)), t\([^)]*\), \[([^\]]*)\], \w+\],$/gm)].map((m) => ({
+        id: `database-${m[1]}`,
+        name: pair(m[2]),
+        keywords: strings(m[3]),
+        description: ["Neue Datenbank in dieser Seite", "New database in this page"],
+      }));
+      if (current.children.length !== 3) fail("the kinds of a new database are missing");
     }
     // The callout kinds: the second level of "callout".
     if (current.id === "callout" && /children: CALLOUT_TYPES\.map/.test(line)) {

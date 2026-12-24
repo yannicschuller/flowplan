@@ -5,7 +5,7 @@ new: help-translate 2026-11-17
 
 # Languages and translations
 
-Flowplan is available in {{facts.languages|word}} languages: **German, English, Spanish** (Español), **French, Hindi** (हिन्दी), **Polish** (Polski), **European Portuguese** (Português), **Simplified Chinese** (简体中文), **Russian** (Русский) **and Traditional Chinese** (繁體中文, [translation in progress](#traditional-chinese)). English also comes as **English (US)**: the same texts, but dates with the month first and weeks starting on Sunday. Further languages can be added without changing the app's code – with any translation tool that understands JSON files.
+Flowplan is available in {{facts.languages|word}} languages: **German, English, Spanish** (Español), **French, Hindi** (हिन्दी), **Polish** (Polski), **European Portuguese** (Português), **Simplified Chinese** (简体中文), **Russian** (Русский) **and Traditional Chinese** (繁體中文, [translation in progress](#traditional-chinese)). English is British English, and there is also **English (US)**: dates with the month first, weeks starting on Sunday and the interface in [American spelling](#english-british-or-american). Further languages can be added without changing the app's code – with any translation tool that understands JSON files.
 
 > [!TIP]
 > Help bring Flowplan to your language: at [translate.flowplan.org](https://translate.flowplan.org) you translate right in the browser, signed in with GitHub – [here’s how](#help-translate).
@@ -33,6 +33,20 @@ What you create yourself – pages, databases, properties – stays in the langu
 ### Traditional Chinese {since=0.14.2}
 
 Traditional Chinese (繁體中文) is a language of its own with its own catalogue, not a variant of Simplified Chinese. Its translation is **in progress**: texts not translated yet show in English, never in Simplified Chinese – in the web app as well as in e-mails, push notifications and messages from the server. For now it covers the web app; the app for iPhone, iPad and Android and the desktop app follow. The AI features, the release notes and this documentation use English for it. You can help translate at [translate.flowplan.org](#help-translate).
+
+### English: British or American {since=0.17.0}
+
+**English** is British throughout, **English (US)** American throughout:
+
+| | English | English (US) |
+| --- | --- | --- |
+| Spelling | colour, favourite, centre, licence, cancelled | color, favorite, center, license, canceled |
+| Endings | customise, organise, summarise | customize, organize, summarize |
+| Words | tick off, on holiday | check off, on vacation |
+| Dates | 26 Nov 2026 | Nov 26, 2026 |
+| Week start | Monday | Sunday |
+
+This covers the interface, e-mails, push notifications, messages from the server, “What's new” and the templates that come with Flowplan. What you write yourself stays as it is. This documentation names the British labels.
 
 ## Help translate
 

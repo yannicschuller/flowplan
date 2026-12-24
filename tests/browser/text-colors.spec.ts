@@ -1,4 +1,8 @@
 import { test, expect } from "@playwright/test";
+import { wholeBar } from "./phone-bar";
+
+// Every button on the bar, on a phone too (its own default is short).
+test.afterEach(({ page }) => wholeBar(page, false));
 
 test("text gets colours, highlight colours and super/subscript", async ({
   page,
@@ -25,6 +29,7 @@ test("text gets colours, highlight colours and super/subscript", async ({
   const html = async () =>
     (await (await page.request.get(`/api/pages/${p.id}`)).json())
       .html as string;
+  await wholeBar(page, true);
   await page.goto(`/#page=${p.id}`);
   const content = page.getByLabel("Dokumentinhalt", { exact: true });
   await content.click();

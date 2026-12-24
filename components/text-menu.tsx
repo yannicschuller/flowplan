@@ -9,12 +9,14 @@
 // (formatting, comment) take over. The right click (a long press where the
 // browser reports it as one, e.g. Android) opens it in every mode – after a
 // long press only once the browser's selection has settled, below it (#917).
-// Reactions for the paragraph, quick formatting (bold, italic, code, link –
-// the toolbar has all of it), calculating a selected
-// expression (insert or copy the result), a comment, copying. "Umwandeln in" changes the type
-// of the line (text, heading, list, quote, code) and keeps its text; it is
-// offered on right-click, so the menu over a selection stays small. The
-// right click (with a mouse – a long press has the system's own bar) also
+// Formatting comes first: over a selection every mark, link, "Umwandeln in"
+// and colour, whether or not the fixed toolbar is shown; next to the
+// toolbar a right click has bold, italic, code and link, with "Umwandeln
+// in" as a row of its own. The paragraph's reactions are behind one icon at
+// the end. Then calculating a selected expression (insert or copy the
+// result), a comment, copying. After a touch selection the menu keeps to
+// the quick formats and shows the reactions right away: the toolbar on the
+// keyboard has the rest. The right click (with a mouse – a long press has the system's own bar) also
 // has cut, copy and paste as small icons (lib/text-menu-clipboard.ts): the
 // editor's own clipboard handling, as with the keys. In the
 // desktop app a right click on a misspelled word adds the spell checker's
@@ -60,6 +62,7 @@ import {
   CaretDown,
   CaretRight,
   DotsThree,
+  Smiley,
   Function as FunctionIcon,
   Info,
   Palette,
@@ -82,6 +85,7 @@ import {
 } from "@phosphor-icons/react";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
 import { MenuContent } from "./menu-sheet";
+import { NodeSelection } from "@tiptap/pm/state";
 import { CellSelection } from "@tiptap/pm/tables";
 import { blockToMath, blockToToggle } from "@/lib/block-turn";
 import { highlightColors, textColors } from "@/lib/text-marks";
@@ -103,6 +107,7 @@ import { safeCollisionPadding, safeInsets } from "./safe-area";
 import { textMenuMarks, textMenuSide, touchMenuTop, type MenuRect } from "@/lib/text-menu-placement";
 import { cutOrCopy, emptyContent, pasteContent, pasteSource, readClipboard, type ClipboardCommand } from "@/lib/text-menu-clipboard";
 import { toolbarLayout } from "@/lib/toolbar-layout-client";
+import { floatingMenuOpened, onOtherFloatingMenu } from "@/lib/floating-menu";
 import { followScroll, inView, keepInside, stopFollowing } from "@/lib/scroll-follow";
 
 const reactions = ["👍", "❤️", "🎉", "😄", "👀", "✅", "🙏", "🔥"];
@@ -261,6 +266,9 @@ export function TextMenu({
       if (empty || !editor.view.hasFocus()) return;
       // Selected table cells have their own menu (#240, components/table-controls.tsx).
       if (editor.state.selection instanceof CellSelection) return;
+      // A whole block (as after moving it) is no selected text. A click into
+      // another line has it still for a moment, and the menu would lie there.
+      if (editor.state.selection instanceof NodeSelection) return;
       if (!editor.state.doc.textBetween(from, to, " ").trim()) return;
       setPlace({ ...selectionBox(), mode: "selection", ...(touch ? { touch } : {}) });
     };
@@ -414,9 +422,19 @@ export function TextMenu({
       document.removeEventListener("touchcancel", onTouchEnd, true);
     };
   }, [editor]);
+  // Only one floating menu at a time (lib/floating-menu.ts).
+  const open = !!place;
+  useEffect(() => {
+    if (!open || !editor || editor.isDestroyed) return;
+    const dom = editor.view.dom;
+    floatingMenuOpened(dom, "text");
+    return onOtherFloatingMenu(dom, "text", close);
+  }, [open, editor, close]);
   useEffect(() => {
     if (!place) return;
     const outside = (event: MouseEvent) => {
+      // A finger's press may begin a scroll or drag a handle.
+      if (event.type === "pointerdown" && (event as PointerEvent).pointerType !== "mouse") return;
       const target = event.target as HTMLElement | null;
       // Its lists open beside it (components/text-menu.tsx subMenu).
       if (!menu.current?.contains(target) && !target?.closest?.(".text-menu-sub")) close();
@@ -428,6 +446,8 @@ export function TextMenu({
       if (place.mode === "selection" && !event.shiftKey && event.key.length === 1) close();
     };
     document.addEventListener("mousedown", outside, true);
+    // A block handle cancels the press, so no mousedown follows it.
+    document.addEventListener("pointerdown", outside, true);
     document.addEventListener("keydown", key);
     document.addEventListener("keydown", typing);
     // A selection menu follows its text (also the one a long press opened,
@@ -443,6 +463,7 @@ export function TextMenu({
     window.addEventListener("resize", close);
     return () => {
       document.removeEventListener("mousedown", outside, true);
+      document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", key);
       document.removeEventListener("keydown", typing);
       window.removeEventListener("scroll", moved, true);
@@ -607,13 +628,14 @@ export function TextMenu({
     if (tr) applyBlockChange(editor, tr);
     editor.commands.focus();
   };
-  // Underline, strikethrough and highlight only where the toolbar is not
-  // shown (#210): it has them, and they keep their shortcuts. Without the
-  // toolbar (focus mode, or hidden in the settings, #235) the menu is the
-  // full set: "Umwandeln in", every mark, colour, formula, clearing, and
-  // the toolbar's rarer actions in "…".
+  // Over a selection made with a mouse or keys: every mark, "Umwandeln in"
+  // and colour. A right click and a touch selection next to the toolbar have
+  // the quick formats only (#210): the toolbar has the others, and they keep
+  // their shortcuts. Without the toolbar (hidden, or focus mode, #235)
+  // formula, clearing and its rarer actions in "…" join them.
   const full = !toolbarOf(editor);
-  const marks = new Set(textMenuMarks(!full, toolbarLayout().hidden));
+  const rich = full || (place.mode === "selection" && !place.touch);
+  const marks = new Set(textMenuMarks(!rich, toolbarLayout().hidden));
   const run = (fn: () => void) => () => {
     fn();
     close();
@@ -848,7 +870,7 @@ export function TextMenu({
           </button>
         </div>
       )}
-      {editable && block !== null && userId && (
+      {place.touch && editable && block !== null && userId && (
         <div className="text-menu-reactions" role="group" aria-label={t("Auf den Absatz reagieren", "React to the paragraph")}>
           {reactions.map((emoji) => (
             <button
@@ -867,7 +889,17 @@ export function TextMenu({
       )}
       {editable && (
         <div className={`text-menu-format${full ? " full" : ""}`} role="group" aria-label={t("Formatieren", "Format")}>
-          {full &&
+          {mark("bold", t("Fett", "Bold"), <TextB size={16} />, () => editor.chain().focus().toggleBold().run())}
+          {mark("italic", t("Kursiv", "Italic"), <TextItalic size={16} />, () => editor.chain().focus().toggleItalic().run())}
+          {marks.has("underline") &&
+            mark("underline", t("Unterstrichen", "Underline"), <TextUnderline size={16} />, () => editor.chain().focus().toggleUnderline().run())}
+          {marks.has("strike") &&
+            mark("strike", t("Durchgestrichen", "Strikethrough"), <TextStrikethrough size={16} />, () => editor.chain().focus().toggleStrike().run())}
+          {mark("code", "Code", <Code size={16} />, () => editor.chain().focus().toggleCode().run())}
+          <button type="button" aria-label="Link" title="Link" onClick={run(onLink)}>
+            <LinkSimple size={16} />
+          </button>
+          {rich &&
             current &&
             subMenu({
               label: t(`Umwandeln in: ${currentLabel}`, `Turn into: ${currentLabel}`),
@@ -897,16 +929,7 @@ export function TextMenu({
                 </>
               ),
             })}
-          {mark("bold", t("Fett", "Bold"), <TextB size={16} />, () => editor.chain().focus().toggleBold().run())}
-          {mark("italic", t("Kursiv", "Italic"), <TextItalic size={16} />, () => editor.chain().focus().toggleItalic().run())}
-          {marks.has("underline") &&
-            mark("underline", t("Unterstrichen", "Underline"), <TextUnderline size={16} />, () => editor.chain().focus().toggleUnderline().run())}
-          {marks.has("strike") &&
-            mark("strike", t("Durchgestrichen", "Strikethrough"), <TextStrikethrough size={16} />, () => editor.chain().focus().toggleStrike().run())}
-          {mark("code", "Code", <Code size={16} />, () => editor.chain().focus().toggleCode().run())}
-          {marks.has("highlight") &&
-            mark("highlight", t("Markieren", "Highlight"), <HighlighterCircle size={16} />, () => editor.chain().focus().toggleHighlight().run())}
-          {full &&
+          {rich &&
             subMenu({
               label: t("Text- und Hintergrundfarbe", "Text and background colour"),
               title: t("Farbe", "Colour"),
@@ -961,9 +984,8 @@ export function TextMenu({
                 </div>
               ),
             })}
-          <button type="button" aria-label="Link" title="Link" onClick={run(onLink)}>
-            <LinkSimple size={16} />
-          </button>
+          {marks.has("highlight") &&
+            mark("highlight", t("Markieren", "Highlight"), <HighlighterCircle size={16} />, () => editor.chain().focus().toggleHighlight().run())}
           {full && tools && (
             <button
               type="button"
@@ -1024,6 +1046,32 @@ export function TextMenu({
                   {subItem(t("Autoren anzeigen", "Show authors"), <UsersThree size={16} />, () => tools.setAuthors(!tools.authors), tools.authors)}
                   {subItem(t("Inhaltsverzeichnis", "Table of contents"), <TreeView size={16} />, () => tools.outline())}
                 </>
+              ),
+            })}
+          {!place.touch &&
+            block !== null &&
+            userId &&
+            subMenu({
+              label: t("Auf den Absatz reagieren", "React to the paragraph"),
+              className: "text-menu-react-button",
+              trigger: <Smiley size={16} />,
+              children: (
+                <div className="text-menu-reactions" role="group">
+                  {reactions.map((emoji) => (
+                    <Dropdown.CheckboxItem
+                      key={emoji}
+                      checked={mine.has(emoji)}
+                      aria-label={t(`Mit ${emoji} reagieren`, `React with ${emoji}`)}
+                      className={mine.has(emoji) ? "active" : ""}
+                      onSelect={() => {
+                        setReactions(editor.view, block, emoji, userId);
+                        close();
+                      }}
+                    >
+                      {emoji}
+                    </Dropdown.CheckboxItem>
+                  ))}
+                </div>
               ),
             })}
         </div>

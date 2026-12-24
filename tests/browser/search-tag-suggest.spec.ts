@@ -27,8 +27,9 @@ async function setup(page: Page) {
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
-  // Letters only, so the tags are this run's alone.
-  const s = Array.from({ length: 6 }, () => String.fromCharCode(97 + Math.floor(Math.random() * 26))).join("");
+  // Letters only, so the tags are this run's alone, and no vowels: "iblaue"
+  // once came out, and tag-look.spec.ts found these tags by "Blau".
+  const s = Array.from({ length: 6 }, () => "bcdfghjklmnpqrstvwxz"[Math.floor(Math.random() * 20)]).join("");
   const home = boot.spaces[0] as { id: string; name: string };
   for (const name of [`${s}projekt`, `${s}pro`, `Alt ${s}prozess`, `${s}archiv`]) await command({ action: "tag.save", name, spaceId: home.id });
   for (const title of [`Notiz ${s} eins`, `Notiz ${s} zwei`]) await command({ action: "page.create", spaceId: home.id, title, kind: "document" });
@@ -43,7 +44,13 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   await page.goto("/#home");
   const input = await openPalette(page);
   const dialog = page.getByRole("dialog", { name: "Schnellsuche" });
-  const filter = dialog.getByRole("combobox", { name: "Nach Tag filtern" });
+  const filter = page.getByRole("combobox", { name: "Nach Tag filtern" });
+  // On phones in the search options, which a chosen tag closes.
+  const phone = info.project.name === "mobile";
+  const openFilter = async () => {
+    if (phone) await dialog.getByRole("button", { name: "Suchoptionen" }).click();
+  };
+  await openFilter();
   await expect(filter).toHaveAttribute("aria-expanded", "false");
   await filter.click();
   await filter.pressSequentially(`${s.toUpperCase()}PRO`);
@@ -55,14 +62,24 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   // For all spaces, each with its space's name as a hint (#136).
   await expect(list.locator(".tag-suggest-hint").first()).toHaveText(`, ${home.name}`);
   if (shots) await page.screenshot({ path: `${shots}/filter-${info.project.name}-${scheme}.png` });
+  // Next to its field, also in a phone's sheet once that has slid in and
+  // made room for "Tastatur ausblenden".
+  await expect
+    .poll(async () => {
+      const field = (await filter.boundingBox())!,
+        box = (await list.boundingBox())!;
+      return Math.round(Math.min(Math.abs(box.y - field.y - field.height), Math.abs(field.y - box.y - box.height)));
+    })
+    .toBeLessThan(12);
   await filter.press("ArrowDown");
   await filter.press("ArrowDown");
   await expect(list.getByRole("option", { name: `#Alt ${s}prozess` })).toHaveAttribute("aria-selected", "true");
   await filter.press("Enter");
   await expect(input).toHaveValue(`#"Alt ${s}prozess" `);
   await expect(dialog.locator(".search-token", { hasText: `Alt ${s}prozess` })).toBeVisible();
-  await expect(filter).toHaveValue("");
   await expect(list).toHaveCount(0);
+  await openFilter();
+  await expect(filter).toHaveValue("");
 
   // Nothing matches: says so.
   await filter.fill(`${s}nichts`);
@@ -70,7 +87,7 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   // Escape closes the list, not the search.
   await filter.press("Escape");
   await expect(page.getByRole("listbox", { name: "Tags", exact: true })).toHaveCount(0);
-  await expect(dialog).toBeVisible();
+  await expect(filter).toBeVisible();
 
   // A tap or click picks as well.
   await filter.fill(`${s}arch`);

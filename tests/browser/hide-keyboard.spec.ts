@@ -148,15 +148,15 @@ test("iOS: the toolbar sits above a keyboard that only shrinks the visual viewpo
   await keyboard(page, KEYBOARD, 120);
   await expect.poll(async () => Math.round((await toolbar.boundingBox())!.y + (await toolbar.boundingBox())!.height)).toBe(120 + visibleBottom);
 
-  // The button closes the keyboard; the toolbar goes back onto the tab bar.
+  // The button closes the keyboard, and the toolbar goes with it.
   await hide.tap();
   await keyboard(page, 0);
   await expect(page.locator(".app-shell")).not.toHaveClass(/keyboard-open/);
   await expect(page.locator(".mobile-tab-bar")).toBeVisible();
   // It slides back in (#777): measured where it comes to rest.
   await expect.poll(() => page.locator(".mobile-tab-bar").evaluate((el) => getComputedStyle(el).transform)).toBe("none");
-  const bar = (await page.locator(".mobile-tab-bar").boundingBox())!;
-  await expect.poll(async () => Math.round((await toolbar.boundingBox())!.y + (await toolbar.boundingBox())!.height)).toBe(Math.round(bar.y));
+  // Nobody writes any more: the bar is gone.
+  await expect(toolbar).toBeHidden();
   await expect(editor).toHaveText("Hello World");
 });
 
@@ -257,9 +257,8 @@ test("iOS: a record's content docks its toolbar with the hide button above the k
   await expect(editor).toBeVisible();
   const toolbar = dialog.getByRole("toolbar", { name: "Textformatierung" });
   const hide = dialog.getByRole("button", { name: "Tastatur ausblenden" });
-  // Docked at the bottom edge (#648), without the button while nobody
-  // writes in the record.
-  await expect.poll(async () => Math.round((await toolbar.boundingBox())!.y + (await toolbar.boundingBox())!.height)).toBe(844);
+  // No bar while nobody writes in the record.
+  await expect(toolbar).toBeHidden();
   await expect(hide).toHaveCount(0);
   await editor.scrollIntoViewIfNeeded();
   await editor.tap();
@@ -290,10 +289,9 @@ test("iOS: a record's content docks its toolbar with the hide button above the k
   await expect.poll(() => activeIs(page, ".ProseMirror")).toBe(false);
   await keyboard(page, 0);
   await expect(hide).toHaveCount(0);
-  // The dialog stays open, the toolbar goes back to the bottom edge, the
-  // text stays.
+  // The dialog stays open, the toolbar goes, the text stays.
   await expect(dialog).toBeVisible();
-  await expect.poll(async () => Math.round((await toolbar.boundingBox())!.y + (await toolbar.boundingBox())!.height)).toBe(844);
+  await expect(toolbar).toBeHidden();
   await expect(editor).toHaveText("Im Eintrag");
 });
 
@@ -412,12 +410,12 @@ test("iOS: in a document only the toolbar's hide button shows", async ({ page },
   await expect(page.locator(".page-layout .editor-toolbar .editor-hide-keyboard")).toBeVisible();
   await page.waitForTimeout(500);
   await expect(fab(page)).toHaveCount(0);
-  // The page's title: the docked toolbar is there with its button already.
+  // The page's title: the toolbar is the text's, so the floating button.
   await page.getByLabel("Seitentitel", { exact: true }).tap();
   await expect.poll(() => activeIs(page, "textarea.page-title")).toBe(true);
   await page.waitForTimeout(500);
   await expect(hide).toHaveCount(1);
-  await expect(fab(page)).toHaveCount(0);
+  await expect(fab(page)).toHaveCount(1);
   await hide.tap();
   await expect.poll(() => activeIs(page, "textarea.page-title")).toBe(false);
   await keyboard(page, 0);

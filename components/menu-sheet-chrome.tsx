@@ -17,6 +17,19 @@ function dismissMenu(menu: Element | null) {
   menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
 }
 
+// The words of a button without a label of its own, apart from each other
+// ("My workspace 1 member", not "MMy workspace1 member"): decoration, small
+// print and shortcuts do not name it.
+function triggerText(trigger: Element) {
+  const words: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) words.push(node.nodeValue ?? "");
+    else if (node instanceof Element && !node.matches("[aria-hidden=true], svg, small, kbd")) node.childNodes.forEach(walk);
+  };
+  walk(trigger);
+  return words.join(" ");
+}
+
 export function MenuSheetChrome({ element, label, sheetTitle }: { element: HTMLDivElement | null; label: string | undefined; sheetTitle: string | undefined }) {
   const t = useT();
   const [title, setTitle] = useState(sheetTitle ?? label ?? "");
@@ -24,7 +37,7 @@ export function MenuSheetChrome({ element, label, sheetTitle }: { element: HTMLD
     if (!element) return;
     // The button that opened it names the menu (aria-controls is Radix's).
     const trigger = element.id ? document.querySelector(`[aria-controls="${CSS.escape(element.id)}"]`) : null;
-    setTitle(menuSheetTitle({ sheetTitle, label, trigger: trigger?.getAttribute("aria-label") ?? trigger?.textContent ?? null }, t("Menü", "Menu")));
+    setTitle(menuSheetTitle({ sheetTitle, label, trigger: trigger ? (trigger.getAttribute("aria-label") ?? triggerText(trigger)) : null }, t("Menü", "Menu")));
   }, [element, sheetTitle, label, t]);
   // A menu opened by a long press appears under the finger that is still
   // down (the page tree, a card, a row): when it lifts, the browser's

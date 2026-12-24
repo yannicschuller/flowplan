@@ -428,6 +428,7 @@ Field = TypedDict("Field", {
     "optionColors": dict[str, Literal["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"]],
     "formula": str,
     "relationPage": str,
+    "pickerFilter": dict[str, Any],  # Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.
     "relationField": str,
     "rollupField": str,
     "aggregate": Literal["count", "show_original", "show_unique", "count_values", "count_unique", "count_empty", "count_not_empty", "percent_empty", "percent_not_empty", "sum", "average", "median", "min", "max", "range", "count_checked", "count_unchecked", "percent_checked", "percent_unchecked", "earliest_date", "latest_date", "date_range"],
@@ -1564,7 +1565,7 @@ CommandProfileNextcloudEmbedsAutoResult = TypedDict("CommandProfileNextcloudEmbe
     "nextcloudEmbedsAuto": Required[bool],
 }, total=False)
 
-# Show or hide the fixed formatting toolbar of pages and records. For the caller, on all devices: show (the default) or hide. Hidden, the text menu over a selection offers the whole formatting set; on a phone the formatting row on the keyboard stays.
+# Show or hide the fixed formatting toolbar of pages and records. For the caller, on all devices: show or hide (the default for accounts created since 0.17.0; accounts from before keep it shown). Hidden, the text menu over a selection offers the whole formatting set; on a phone the formatting row on the keyboard stays.
 CommandProfileFormattingToolbar = TypedDict("CommandProfileFormattingToolbar", {
     "action": Required[Literal["profile.formattingToolbar"]],
     "formattingToolbar": Required[Literal["show", "hide"]],
@@ -5932,7 +5933,7 @@ class FlowplanClient:
         return self._json("GET", "/api/pages/" + _p(page_id) + "/preview", query=dict(query) if query else None, headers=headers)
 
     def page_shares(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
-        """Who has access to exactly this page — `requests`: open requests for someone (`share.request`), grouped by address – for those who may add people; `mayRequest` and `mine`: whether you may ask, and your own open requests. (GET /api/pages/{pageId}/shares)"""
+        """Who has access to exactly this page — `requests`: open requests for someone (`share.request`), grouped by address – for those who may add people; `mayRequest` and `mine`: whether you may ask, and your own open requests. `pending`: invited addresses without an account; with `inviteToken` (the invitation link is `/?invite=<token>`) for owners of the workspace while the instance sends no e-mail. (GET /api/pages/{pageId}/shares)"""
         return self._json("GET", "/api/pages/" + _p(page_id) + "/shares", headers=headers)
 
     def unlinked_mentions(self, page_id: str, headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
@@ -6252,11 +6253,11 @@ class FlowplanClient:
         return self._bytes("GET", "/api/export/confluence", query=dict(query) if query else None, headers=headers)
 
     def export_print_view(self, query: Optional["ExportPrintViewQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
-        """A page with sub-pages or a whole space as one print view — Reads only. Either `page` (with `children=1` its sub-pages) or `space`. Answers with an HTML print view (cover, table of contents, one chapter per page) that a browser turns into a PDF; at most 200 pages. (GET /api/export/pdf)"""
+        """A page with sub-pages or a whole space as one print view — Reads only. Either `page` (with `children=1` its sub-pages) or `space`. Answers with an HTML print view (cover, table of contents, one chapter per page) that a browser turns into a PDF; at most 200 pages. A space comes with every sub-space you may read, each as a part of its own. (GET /api/export/pdf)"""
         return self._bytes("GET", "/api/export/pdf", query=dict(query) if query else None, headers=headers)
 
     def export_pdf_file(self, query: Optional["ExportPdfFileQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
-        """A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `template` names a PDF template (`pdfTemplate.list`) to use instead of the standard layout – for a page, a record or records, not with `children` or `space`; it gets the data as `/data.json` (schema 1: page, database, records with every readable property's text and value, relations, files, content). `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file)"""
+        """A page, record, view or space as a PDF file — Reads only, so read tokens may use it. A real PDF made on the server (Typst) in the standard layout – no browser needed. Either `page` (with `children=1` its sub-pages, as a book with title page and contents; for a database `row` picks one record and `view` the records a view shows, with its filters and sorts, searched with `q`) or `space`. `template` names a PDF template (`pdfTemplate.list`) to use instead of the standard layout – for a page, a record or records, not with `children` or `space`; it gets the data as `/data.json` (schema 1: page, database, records with every readable property's text and value, relations, files, content). `print` holds the print options as JSON, as for `/api/export/pdf` (`paper`, `pageNumbers`, `titlePage`, `toc`, `cover`, `tags`, `properties`, `titleSize`, `bodyFont`, `headingFont`, `links`). Only what you may read goes in: pages, records, properties and pictures; a space comes with its sub-spaces, each as a part of its own. At most 200 pages, 1000 records and 2500 PDF pages; 413 beyond, or when the PDF takes too long. (GET /api/export/pdf-file)"""
         return self._bytes("GET", "/api/export/pdf-file", query=dict(query) if query else None, headers=headers)
 
     def export_pdf_file_post(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> bytes:
@@ -6272,11 +6273,11 @@ class FlowplanClient:
         return self._bytes("POST", "/api/pdf-templates/preview", json_body=body, headers=headers)
 
     def export_epub(self, query: Optional["ExportEpubQuery"] = None, headers: Optional[dict[str, str]] = None) -> bytes:
-        """A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. (GET /api/export/epub)"""
+        """A page tree or a whole space as an e-book — Reads only. Either `page` (with `children=1` its sub-pages) or `space`; EPUB 3 with one chapter per page, at most 200 pages. A space comes with every sub-space you may read, each as a part of its own. (GET /api/export/epub)"""
         return self._bytes("GET", "/api/export/epub", query=dict(query) if query else None, headers=headers)
 
     def markdown_export(self, body: "MarkdownExportOptions", headers: Optional[dict[str, str]] = None) -> bytes:
-        """Export a page, record or space as Markdown — Reads only, so read tokens may use it. `markdown` answers with one file, `zip` with an archive (files, sub-pages, history). Code blocks are fenced with their language id as in VS Code/Shiki (```typescript, ```python, ```terraform …); the Markdown import also understands older ids and aliases (js, ts, py, sh, yml). A block's options follow the language: ```ts {3-5} showLineNumbers startLine=10, view=preview|split|code, collapsed, collapsedLines=15. (POST /api/markdown-export)"""
+        """Export a page, record or space as Markdown — Reads only, so read tokens may use it. `markdown` answers with one file, `zip` with an archive (files, sub-pages, history). With `spaceId` the archive holds the whole space with every sub-space you may read, as nested folders; end-to-end encrypted ones are only named. Code blocks are fenced with their language id as in VS Code/Shiki (```typescript, ```python, ```terraform …); the Markdown import also understands older ids and aliases (js, ts, py, sh, yml). A block's options follow the language: ```ts {3-5} showLineNumbers startLine=10, view=preview|split|code, collapsed, collapsedLines=15. (POST /api/markdown-export)"""
         return self._bytes("POST", "/api/markdown-export", json_body=body, headers=headers)
 
     def export_backup(self, query: "ExportBackupQuery", headers: Optional[dict[str, str]] = None) -> bytes:
@@ -6724,7 +6725,7 @@ class FlowplanClient:
         return self._json("POST", "/api/device-calendars/unlink", json_body=body, headers=headers)
 
     def mcp(self, body: "McpRequest", headers: Optional[dict[str, str]] = None) -> "McpResponse":
-        """MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp)"""
+        """MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, render_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp)"""
         return self._json("POST", "/api/mcp", json_body=body, headers=headers)
 
 

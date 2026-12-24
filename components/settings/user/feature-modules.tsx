@@ -15,7 +15,7 @@ import type { FeatureModule } from "@/lib/feature-modules";
 import { resolveLevels } from "@/lib/feature-levels";
 import { saveFeatureModules, useFeatureModules } from "@/lib/feature-modules-client";
 import { useT } from "../../i18n";
-import { FeatureCards, useFeatureCounts } from "../../feature-cards";
+import { FeatureCards } from "../../feature-cards";
 import { SaveState, SettingGroup, SettingRow, useSaveState } from "../../settings-ui";
 import { useUserSettings } from "../user-context";
 import { Sparkle } from "@phosphor-icons/react";
@@ -32,7 +32,6 @@ export function FeatureModulesSettings() {
   // The feature assistant (#838): the questions and the proposal again.
   const [assistant, setAssistant] = useState(false);
   const [status, run] = useSaveState();
-  const counts = useFeatureCounts(mutate, { scope: "me" });
   const save = (hidden: FeatureModule[] | null) => void run(() => saveFeatureModules(mutate, hidden));
   const resolved = resolveLevels({ instanceOff: state.off, workspaceOff: state.workspaceOff, hidden: state.hidden });
   return (
@@ -83,7 +82,7 @@ export function FeatureModulesSettings() {
           </button>
         )}
       </SettingRow>
-      <FeatureCards level="person" off={state.hidden} resolved={resolved} onChange={save} counts={counts} workspaceBy={state.workspaceOffBy} />
+      <FeatureCards level="person" off={state.hidden} resolved={resolved} onChange={save} workspaceBy={state.workspaceOffBy} />
     </SettingGroup>
   );
 }

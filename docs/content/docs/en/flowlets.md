@@ -38,7 +38,7 @@ A later version that asks for nothing more loads without asking. One that asks f
 
 ## On the home page {since=0.16.0}
 
-A Flowlet's block also works as a [home page widget](/home-widgets#flowlets): under **Customize → Add widget** each block of the workspace's Flowlets is a tile in the group **Flowlets**. The widget runs in the same frame with the same checks as in a document, and the approval is the same one, once per version for the workspace.
+A Flowlet's block also works as a [home page widget](/home-widgets#flowlets): under **Customise → Add widget** each block of the workspace's Flowlets is a tile in the group **Flowlets**. The widget runs in the same frame with the same checks as in a document, and the approval is the same one, once per version for the workspace.
 
 What differs from a page:
 

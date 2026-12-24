@@ -23,6 +23,7 @@
 // export (an import would name other people's accounts); instance backups
 // have it like every table.
 import { all, one, run, sql, inSavepoint } from "./db";
+import { readerThread } from "./db-driver/context";
 import { HttpError } from "./auth";
 import { requireRow } from "./row-documents";
 import { hiddenFieldsFor } from "./field-access";
@@ -172,8 +173,12 @@ export async function drainRowActivity(limit = 500) {
   }
 }
 // Before a commit: a failure is logged and leaves the notes for later,
-// the command itself goes through.
+// the command itself goes through. A worker thread (lib/worker-pool.ts) only
+// reads: there the notes stay for the main thread. On PostgreSQL the queue's
+// FOR UPDATE is refused in its read-only transaction, which would also drop
+// the connection as after a failover.
 export async function drainRowActivitySafely() {
+  if (readerThread()) return;
   try {
     await inSavepoint(() => drainRowActivity());
   } catch (error) {

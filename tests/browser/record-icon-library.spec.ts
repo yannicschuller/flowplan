@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { recordAction } from "./phone-record";
 
 // One way to give a record a symbol (#788): the record icon dialog has the
 // page icon dialog's tabs Emoji · Symbole · Bild; the emoji tab no longer
@@ -45,7 +46,7 @@ test("records get a library symbol in a colour; legacy symbols stay", async ({ p
   await page.goto(`/#page=${p.id}&row=${row.id}`);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(entry).toBeVisible();
-  await entry.getByRole("button", { name: "Symbol hinzufügen" }).click();
+  await recordAction(page, entry, "Symbol hinzufügen");
   const iconDialog = page.getByRole("dialog", { name: "Symbol des Eintrags", exact: true });
   // The same tabs as the page icon dialog, in the same order.
   await expect(iconDialog.getByRole("tab")).toHaveText(["Emoji", "Symbole", "Bild"]);
@@ -62,7 +63,7 @@ test("records get a library symbol in a colour; legacy symbols stay", async ({ p
   // The record header …
   await expect(entry.locator('h2 svg.row-title-icon[fill="#d44c47"]')).toBeVisible();
   // … and opened again: on the Symbole tab with the symbol chosen.
-  await entry.getByRole("button", { name: "Symbol ändern" }).click();
+  await recordAction(page, entry, "Symbol ändern");
   await expect(iconDialog.getByRole("tab", { name: "Symbole", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(iconDialog.getByRole("option", { name: "Symbol Target" })).toHaveAttribute("aria-selected", "true");
   await expect(iconDialog.getByRole("radio", { name: "Farbe Rot" })).toHaveAttribute("aria-checked", "true");
@@ -84,7 +85,7 @@ test("records get a library symbol in a colour; legacy symbols stay", async ({ p
   await page.goto(`/#page=${p.id}&row=${legacy.id}`);
   await expect(entry).toBeVisible();
   await expect(entry.locator('h2 svg.row-title-icon[fill="currentColor"]')).toBeVisible();
-  await entry.getByRole("button", { name: "Symbol ändern" }).click();
+  await recordAction(page, entry, "Symbol ändern");
   await expect(iconDialog.getByRole("tab", { name: "Emoji", exact: true })).toHaveAttribute("aria-selected", "true");
   await iconDialog.getByRole("tab", { name: "Symbole", exact: true }).click();
   await expect(iconDialog.getByRole("option").first()).toBeVisible();

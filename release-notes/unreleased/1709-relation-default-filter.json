@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Relationen: In den Einstellungen der Eigenschaft lässt sich ein „Filter beim Auswählen“ festlegen, mit dem sich die Auswahl der Einträge immer öffnet, z. B. „Typ: Workshop“ oder „Dieser Monat“; beim Auswählen bleibt er änderbar",
+  "en": "Relations: set a “Filter when choosing” in the property's settings and the record picker always opens with it, for example “Type: Workshop” or “This month”; you can still change it while choosing",
+  "fr": "Relations : un « Filtre lors du choix » se définit dans les réglages de la propriété et s’applique à chaque ouverture de la liste, par exemple « Type : Atelier » ou « Ce mois-ci » ; il reste modifiable pendant le choix",
+  "zh": "关联：可在属性设置中设定“选择时的筛选”，每次打开记录选择器都会应用，例如“类型：工作坊”或“本月”；选择时仍可更改",
+  "issues": [
+    1709
+  ]
+}

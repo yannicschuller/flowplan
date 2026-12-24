@@ -283,3 +283,66 @@ test("the filter's controls keep a table cell's editor open", async ({ page }, i
   await expect(picker).toHaveCount(0);
   for (const id of [orders, customers]) await command({ action: "page.delete", pageId: id });
 });
+
+// #1709: the filter kept in the relation's settings.
+test("the picker opens with the filter set on the property", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const db = await setup(page, `vorfilter${info.project.name}${Date.now()}`, customerFields);
+  const { command, rows, customers, orders, order } = db;
+  const { nordwind } = await customersFor(db);
+  const schema = async () => (await (await page.request.get(`/api/pages/${orders}`)).json()).database;
+  const linked = async () => (await rows(orders)).find((r) => r.id === order)?.cells.customer;
+  const skipIntro = async () => {
+    const skip = page.getByRole("button", { name: "Überspringen" });
+    if (await skip.waitFor({ timeout: 5000 }).then(() => true, () => false)) await skip.click();
+  };
+
+  // Phones show the table's records as cards, without the column heads.
+  if (info.project.name === "desktop") {
+    await page.goto(`/#page=${orders}`);
+    await skipIntro();
+    await page.locator(".data-table th").getByRole("button", { name: "Kunde" }).click();
+    const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
+    const setting = dialog.getByRole("group", { name: "Filter beim Auswählen" });
+    await setting.getByRole("button", { name: "Filtern", exact: true }).click();
+    await setting.getByLabel("Filterwert", { exact: true }).selectOption("Aktiv");
+    await expect(setting.locator(".toolbar-chip")).toHaveText("Status: Aktiv");
+    await page.screenshot({ path: `test-results/${info.project.name}-relation-default-filter.png` });
+    await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  } else {
+    const { fields, views, version } = await schema();
+    const pickerFilter = { kind: "group", join: "and", rules: [{ kind: "condition", field: "state", op: "eq", value: "Aktiv" }] };
+    await command({ action: "database.update", pageId: orders, version, views, fields: fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerFilter } : f)) });
+  }
+  const setting = async () => (await schema()).fields.find((f: { id: string }) => f.id === "customer").pickerFilter?.rules;
+  await expect.poll(setting).toMatchObject([{ field: "state", op: "eq", value: "Aktiv" }]);
+
+  const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
+  const picker = page.locator(".relation-picker");
+  const chips = picker.locator(".relation-filter .toolbar-chip");
+  const open = async () => {
+    await page.goto(`/#page=${orders}&row=${order}`);
+    await page.reload();
+    await skipIntro();
+    await entry.getByRole("button", { name: /^Kunde: .*, ändern$/ }).click();
+  };
+  await open();
+  await expect(chips).toHaveText(["Status: Aktiv"]);
+  await expect(picker.getByText("0 ausgewählt · 2 Treffer")).toBeVisible();
+  await expect(picker.getByRole("checkbox", { name: "Nordwind" })).toHaveCount(0);
+
+  // Removed, any other record can be linked; the setting stays.
+  await picker.getByRole("button", { name: "Filter 1 entfernen" }).click();
+  await picker.getByRole("checkbox", { name: "Nordwind" }).check();
+  await expect.poll(linked).toEqual([nordwind]);
+  expect(await setting()).toHaveLength(1);
+  await open();
+  await expect(chips).toHaveText(["Status: Aktiv"]);
+  await expect(picker.getByRole("group", { name: "Passt nicht zum Filter" }).getByRole("checkbox", { name: "Nordwind" })).toBeChecked();
+
+  expect(errors).toEqual([]);
+  for (const id of [orders, customers]) await command({ action: "page.delete", pageId: id });
+});

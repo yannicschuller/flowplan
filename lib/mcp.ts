@@ -55,7 +55,7 @@ import { workflowTools } from "./workflows/mcp-tools";
 import { featureTools } from "./feature-assistant/mcp-tools";
 import { fileTools } from "./mcp-files";
 import { directiveMarkdown, mcpMarkdownHtml } from "./mcp-blocks";
-import { boardSource, boardSourceFields, fillBoard, whiteboardTools } from "./mcp-whiteboard";
+import { boardSource, boardSourceFields, fillBoard, ToolPicture, whiteboardTools } from "./mcp-whiteboard";
 import { chatTools } from "./mcp-chat";
 import { schedulingTools } from "./mcp-scheduling";
 import { appointmentTools } from "./mcp-appointments";
@@ -94,7 +94,7 @@ export const MCP_PROTOCOL_VERSIONS = MCP_INITIALIZE_VERSIONS;
 const MAX_TEXT = 200_000;
 const uuid = z.uuid();
 
-type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+type ToolResult = { content: ({ type: "text"; text: string } | { type: "image"; data: string; mimeType: string })[]; isError?: boolean };
 // An answer in several text blocks (read_page: the Markdown, then its facts).
 class Parts {
   constructor(readonly texts: string[]) {}
@@ -131,6 +131,7 @@ export function thirdPartyText(text: string, what = "Flowplan content") {
 }
 export function thirdPartyAnswer(value: unknown): unknown {
   if (value instanceof Parts) return new Parts(value.texts.map((text, i) => (i === 0 ? thirdPartyText(text) : text)));
+  if (value instanceof ToolPicture) return new ToolPicture(thirdPartyAnswer(value.facts) as Record<string, unknown>, value.bytes, value.mime);
   if (typeof value === "string") return thirdPartyText(value);
   if (value && typeof value === "object" && !Array.isArray(value)) return { contentNote: CONTENT_NOTE, ...value };
   return value;
@@ -1771,6 +1772,8 @@ async function callTool(user: Identity, name: unknown, args: unknown): Promise<T
     const raw = await tool.run(user, tool.input.parse(args ?? {}) as never);
     const value = tool.thirdParty ? thirdPartyAnswer(raw) : raw;
     if (value instanceof Parts) return { content: value.texts.map((text) => ({ type: "text" as const, text: clip(text) })) };
+    // A picture (render_whiteboard, #1722) after what it shows.
+    if (value instanceof ToolPicture) return { content: [{ type: "text", text: json(value.facts) }, { type: "image", data: value.bytes.toString("base64"), mimeType: value.mime }] };
     return { content: [{ type: "text", text: typeof value === "string" ? clip(value) : json(value) }] };
   } catch (e) {
     if (!(e instanceof HttpError) && !(e instanceof z.ZodError)) {

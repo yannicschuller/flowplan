@@ -21,7 +21,7 @@ Beim ersten Anmelden legt Flowplan einen privaten Arbeitsbereich mit Beispielsei
 
 ## Die Einführung
 
-Nach dem Anlegen eines Kontos führt Flowplan einmal kurz durch das Wichtigste: Sprache und Erscheinungsbild, für Admins die Einrichtung der Instanz, auf Wunsch der Umzug aus deinem bisherigen Werkzeug, erste Seiten, **Was brauchst du?** – welche Funktionen du siehst ([Funktionen auswählen](/feature-assistant)) {since=0.13.0} –, Benachrichtigungen und Offline auf diesem Gerät. Jeder Schritt lässt sich überspringen, und danach hilft die Liste **Erste Schritte** in der Seitenleiste weiter. Die Schritte im Einzelnen stehen unter [Einführung und Einstellungen](/settings#die-einfuehrung). {since=0.9.7}
+Nach dem Anlegen eines Kontos führt Flowplan in vier Schritten durch das Wichtigste: Sprache und Erscheinungsbild, der Umzug aus deinem bisherigen Werkzeug, wofür du Flowplan nutzt, fertig. Neue Konten starten ruhig: Notizbücher, Lernkarten oder Workflows schaltest du ein, wenn du sie brauchst ([Funktionen ein- und ausblenden](/settings#funktionen-ein-und-ausblenden)). {since=0.17.0} Jeder Schritt lässt sich überspringen, und danach hilft die Liste **Erste Schritte** in der Seitenleiste weiter. Die Schritte im Einzelnen stehen unter [Einführung und Einstellungen](/settings#die-einfuehrung). {since=0.9.7}
 
 > [!TIP]
 > Du ziehst von Notion, AFFiNE, Obsidian, Evernote, Confluence oder Google Docs um? Das geht in der Einführung (Schritt **Woher kommst du?**) und jederzeit unter **Einstellungen → Import & Export**. Was mitkommt und wie du am besten vorgehst, steht unter [Umzug zu Flowplan](/migrate).
@@ -125,7 +125,7 @@ Passt eine Idee einmal nicht dazu, bekommst du eine ehrliche Antwort, und oft fi
 
 ### Über Flowplan
 
-**Konto im Menü des Arbeitsbereichs:** Der Name des Arbeitsbereichs oben öffnet, wer angemeldet ist, die Arbeitsbereiche, **Arbeitsbereich erstellen**, in der App **Profil wechseln …**, dann **Arbeitsbereich-Einstellungen**, **Was ist neu** und das Design; **Abmelden** steht zuletzt, in Rot. **Impressum**, **Datenschutzerklärung** und **Über Flowplan** stehen im Menü des **?**, auf dem Telefon und bei ausgeblendetem **?** hier. {since=0.17.0}
+**Konto im Menü des Arbeitsbereichs:** Der Name des Arbeitsbereichs oben öffnet, wer angemeldet ist, die Arbeitsbereiche, **Arbeitsbereich erstellen**, in der App **Profil wechseln …**, dann deine **Einstellungen**, **Arbeitsbereich-Einstellungen**, **Was ist neu** und das Design; **Abmelden** steht zuletzt, in Rot. **Impressum**, **Datenschutzerklärung** und **Über Flowplan** stehen im Menü des **?**, auf dem Telefon und bei ausgeblendetem **?** hier. {since=0.17.0}
 
 **Einstellungen → Hilfe & Info → Über Flowplan** (`/#settings/about`, auch im Menü des **?** unten in der Seitenleiste und mit ++⌘/Strg K++ → „Über Flowplan“) zeigt:
 

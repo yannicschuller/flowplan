@@ -26,4 +26,3 @@ export {
   type ProtectiveItem,
   type ProtectiveKey,
 } from "./apply";
-export { assistantSteps, seedAnswers } from "./onboarding";

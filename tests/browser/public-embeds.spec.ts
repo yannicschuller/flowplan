@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 
 test("published pages show linked views of published databases", async ({
   page,
@@ -44,6 +45,7 @@ test("published pages show linked views of published databases", async ({
   });
   await page.goto(`/#page=${host.id}`);
   await page.getByLabel("Dokumentinhalt", { exact: true }).click();
+  await startWriting(page);
   await page
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();

@@ -57,6 +57,8 @@ const out = {};
 const ctx = await context(browser, { who: "mia" });
 const page = await ctx.newPage();
 await cmd(page, { action: "profile.onboarded" });
+// Every feature shown (new accounts start calm otherwise).
+await cmd(page, { action: "admin.settings", settings: { modulesDefault: [] } });
 let boot = await get(page, "bootstrap");
 const wid = boot.workspace.id;
 const sid = boot.spaces[0].id;

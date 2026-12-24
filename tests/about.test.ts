@@ -4,7 +4,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GITHUB_URL, aboutInfo, hideSponsorInPage, nativeAppAgent, releaseChannel, sourceUrl, sponsorVisible } from "../lib/about";
-import { SETTINGS_SECTIONS, findSection, matchesQuery } from "../lib/settings-sections";
+import { SETTINGS_SECTIONS, findSection } from "../lib/settings-sections";
+import { matchesQuery } from "../lib/settings-search";
 
 const BROWSER = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36";
 const DESKTOP = `${BROWSER} FlowplanDesktop/1.2.0 Electron/38.0.0`;

@@ -5,7 +5,9 @@
 // read back from the repository.
 //
 // It runs as the owner, with exactly what they may read (private spaces
-// and pages of others stay out). It ends with their role: turning it off,
+// and pages of others stay out). Sub-spaces go along only when the switch
+// "Unterbereiche einschließen" is on (space_git_exports.subspaces, #1708):
+// each needs the owner's own read access. It ends with their role: turning it off,
 // a new owner, the space in the trash, the owner leaving the workspace,
 // becoming a guest or deleting their account remove the settings with the
 // sealed token (triggers in lib/db.ts) and the working copy in
@@ -57,6 +59,8 @@ type Row = {
   token: string;
   frequency: keyof typeof INTERVAL;
   history: number;
+  // 1: the sub-spaces the owner may read go along (#1708).
+  subspaces: number;
   last_run: string | null;
 };
 
@@ -198,6 +202,9 @@ export async function spaceGitStatus(user: Identity, spaceId: string) {
     tokenSet: !!row?.token,
     frequency: row?.frequency || "daily",
     history: !!row?.history,
+    // On for a new export; one set up before 0.17.0 keeps sending only the
+    // space's own pages until its owner turns it on.
+    subspaces: row ? !!row.subspaces : true,
     last: lastRun(row),
     next: row ? nextRun(row) : null,
     running: running.has(spaceId),
@@ -220,6 +227,7 @@ const settings = z
     token: z.string().trim().max(1000).regex(/^\S*$/, "Ungültiges Token.").optional(),
     frequency: z.enum(["daily", "weekly"]).optional(),
     history: z.boolean().optional(),
+    subspaces: z.boolean().optional(),
   })
   .passthrough();
 
@@ -245,8 +253,8 @@ export async function saveSpaceGitExport(user: Identity, input: unknown) {
   if (!b.username) throw new HttpError(400, "Bitte den Benutzernamen für das Token eingeben.");
   const now = Date.now();
   await run(
-    `INSERT INTO space_git_exports(space_id,user_id,url,branch,username,token,frequency,history,last_run,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,NULL,?,?)
-     ON CONFLICT(space_id) DO UPDATE SET user_id=excluded.user_id,url=excluded.url,branch=excluded.branch,username=excluded.username,token=excluded.token,frequency=excluded.frequency,history=excluded.history,updated_at=excluded.updated_at${moved ? ",last_run=NULL" : ""}`,
+    `INSERT INTO space_git_exports(space_id,user_id,url,branch,username,token,frequency,history,subspaces,last_run,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,NULL,?,?)
+     ON CONFLICT(space_id) DO UPDATE SET user_id=excluded.user_id,url=excluded.url,branch=excluded.branch,username=excluded.username,token=excluded.token,frequency=excluded.frequency,history=excluded.history,subspaces=excluded.subspaces,updated_at=excluded.updated_at${moved ? ",last_run=NULL" : ""}`,
     space.id,
     user.id,
     url,
@@ -255,6 +263,8 @@ export async function saveSpaceGitExport(user: Identity, input: unknown) {
     token,
     b.frequency || existing?.frequency || "daily",
     (b.history ?? !!existing?.history) ? 1 : 0,
+    // Not named (an open page from before): a stored choice stays.
+    (b.subspaces ?? (existing ? !!existing.subspaces : true)) ? 1 : 0,
     now,
     now,
   );
@@ -293,7 +303,7 @@ const cleanError = (message: string, token: string) =>
   (token ? message.split(token).join("…") : message).replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, "…").slice(0, 300);
 // Top-level entries of the working copy that belong to the export: the
 // space's index.md and README.txt and the folders of top-level pages
-// (<title>-<id8>). Other files in the repository stay untouched.
+// (<title>-<id8>) and of sub-spaces (<name>-<id8>). Other files in the repository stay untouched.
 const EXPORTED = /^(index\.md|README\.txt|.+-[0-9a-f]{8})$/;
 
 // Whether the working copy belongs to another repository or branch than
@@ -338,7 +348,7 @@ async function exportSpace(row: Row, now: number): Promise<SpaceGitRun | null> {
     const target: GitTarget = { dir: copyDir(row.space_id), url, branch: row.branch, username: row.username, token, http: safeGitHttp(url) };
     if (await staleCopy(target.dir, url, row.branch)) rmSync(target.dir, { recursive: true, force: true });
     const { bytes } = await withContentLocale(await userLocale(found.owner.id), () =>
-      exportMarkdown(found.owner, { spaceId: row.space_id, format: "zip", includeSubpages: true, history: !!row.history }),
+      exportMarkdown(found.owner, { spaceId: row.space_id, format: "zip", includeSubpages: true, history: !!row.history, subspaces: !!row.subspaces }),
     );
     const entries = await readMarkdownExport(bytes as Buffer);
     const { options, remote } = await prepareRepo(target);

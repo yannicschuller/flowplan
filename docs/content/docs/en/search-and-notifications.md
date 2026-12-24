@@ -26,6 +26,10 @@ It searches:
 
 Hits can be filtered by type and space. [Journal days](/journal#days-in-lists-search-graph-and-export) come after all other hits; **Without journal days** leaves them out completely and stays on for the next search. File text is indexed in the background and can be found after a few seconds. The search only shows what you may read. <kbd>Enter</kbd> opens the first hit.
 
+**Nothing found?** If only a filter hides the hits, the quick search says how many there are without it; a click on that drops type, space and **Without journal days**. **Create page “…”** makes a page with the name you searched for and opens it: in the space of the open page, otherwise in the first team space you may write in. {since=0.17.0}
+
+**On a phone** the search fills the screen, with the pages you opened last before you type. Space, order, tag, **Without journal days**, **Ask AI** and **Save as collection** are behind the **Search options** icon next to the search field. {since=0.17.0}
+
 Aliases of pages and records weigh as much as the title. When the search only matches an alias, the hit shows the real title with the alias in grey, e.g. "Chauffage · PAC". The same applies in the @ mention dialog.
 
 ### Order, path and recently viewed
@@ -95,7 +99,7 @@ The same quick search also runs commands: if the input starts with `>`, only com
 
 A **collection** is a saved search with its own place in the sidebar. Each time you open it, Flowplan searches again. New and changed pages and records that match appear by themselves.
 
-- **Create:** In the quick search, choose **Save as collection** (the search's kind and space become `type:` and `in:`), or select **+** next to **Collections** in the sidebar.
+- **Create:** In the quick search, choose **Save as collection** (the search's kind and space become `type:` and `in:`), or run `> New collection`. {since=0.17.0} Once there is one, also **+** next to **Collections** in the sidebar; without a collection, that section is not shown.
 - **What should it contain?** The name and emoji sit in one row at the top. Below, you pick the most common conditions with a click: **Tag**, **Space**, **Type**, **Last changed** (today, last 7 or 30 days, this week, this month, this year) and **Created by**. Each becomes a chip such as “Tag is Project” or “Changed in the last 7 days”; ✕ removes it again. All chips must apply. Without a condition the collection would show everything you can read, so it saves only with at least one. Next to **Save** you see right away how many pages and records match. {since=0.14.0}
 - **Advanced:** Everything else is under **Advanced**. A collection that already needs more than the chips can show opens right there, and its query stays as it is. {since=0.14.0} Under **Filters**, build the query. Groups require **all conditions (AND)** or **any condition (OR)**. You can exclude any condition or group (NOT). The conditions are tag, created by, last edited by, property (by type: select, multi-select, text, number, date, checkbox, person), created and updated (relative or fixed), type, space, title contains and text contains. **Text** shows the same query in the search language. Both views stay in step: what you change in the text shows up in the filters again. If a text cannot be shown as filters (for example because of a missing parenthesis), the editor stays in text mode and says so.
 - **Results:** As a **list** or a **table** with title, type, space, tags, updated and created by. Most recently changed come first; select a column heading to sort the matches loaded so far. You see 500 matches at first. If more match, the end shows “500 of N matches” and **Load more** – each click appends the next 500 until all are there. When something changes in the workspace meanwhile, every match you have loaded stays. {since=0.9.6}

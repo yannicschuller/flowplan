@@ -3,6 +3,9 @@
 // it returns to the table it was opened from. Ctrl/⌘-, Shift-, Alt- and
 // middle clicks keep the link's own behaviour (a new tab or window, or the
 // record in its own database), as does a click some other handler took.
+import { currentEntryKey, noteHistoryEntry } from "./history-entry";
+import { layerState } from "./layer-entry";
+
 export type RelationClick = {
   button: number;
   metaKey: boolean;
@@ -38,9 +41,10 @@ export function relationClick(
 export const RELATED_STATE = "flowplanRelated";
 type HistoryLike = Pick<History, "state" | "pushState" | "replaceState">;
 export function pushRelatedEntry(history: HistoryLike, token: string, replace = false) {
-  const state = { [RELATED_STATE]: token };
+  const state = { [RELATED_STATE]: token, ...layerState(history.state, currentEntryKey(), replace) };
   if (replace) history.replaceState(state, "");
   else history.pushState(state, "");
+  noteHistoryEntry();
 }
 export const onRelatedEntry = (history: Pick<History, "state">, token: string) =>
   !!token && (history.state as Record<string, unknown> | null)?.[RELATED_STATE] === token;

@@ -24,7 +24,7 @@ Under **Settings → Offline & devices**, the device also stores the app, the wo
 - If the sign-in has expired, Flowplan shows the sign-in page online – without a connection, the stored copy still opens.
 - The copies contain private content and are removed when you sign out, turn the feature off or another person signs in – they are [not a backup](/storage-and-backups#offline-copies-are-not-a-backup).
 
-**Flowplan asks.** {since=0.9.7} Offline is off on every new device. The [introduction](/settings#the-introduction) offers it on its device; every further browser and device asks once with a small card: **Work offline on this device too?** with **Use offline**, **Later** and **Don't ask again**. The device remembers the answer; **Later** asks again after a week. No card where offline cannot work (such as plain http), in the phone and tablet apps (they ask themselves), for guests, in the demo or with the copy already on.
+**Flowplan asks.** {since=0.9.7} Offline is off on every new device. Every browser and device asks once with a small card – after a new account's [introduction](/settings#the-introduction) only a week later {since=0.17.0} –: **Work offline on this device too?** with **Use offline**, **Later** and **Don't ask again**. The device remembers the answer; **Later** asks again after a week. No card where offline cannot work (such as plain http), in the phone and tablet apps (they ask themselves), for guests, in the demo or with the copy already on.
 
 #### The whole app on the device
 

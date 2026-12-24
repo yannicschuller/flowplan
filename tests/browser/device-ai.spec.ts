@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
+import { menuLevel } from "./page-top-bar";
 
 keepInstanceAi();
 
@@ -95,6 +96,7 @@ async function selectParagraph(page: Page) {
 }
 async function openPageMenu(page: Page) {
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await menuLevel(page);
 }
 
 test("writing assistant runs on the device: streamed, with the chip, nothing to the server", async ({ page }, info) => {
@@ -166,8 +168,9 @@ test("where the device cannot and the server has no AI, AI stays hidden; the set
   await selectParagraph(page);
   await page.keyboard.press("Control+j");
   await expect(page.getByRole("dialog", { name: "KI-Schreibassistent" })).toHaveCount(0);
-  await openPageMenu(page);
+  await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await expect(page.getByRole("menuitem", { name: "Exportieren" })).toBeVisible();
+  await menuLevel(page);
   await expect(page.getByRole("menuitem", { name: "Mit KI zusammenfassen" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   expect((await deviceCalls(page)).length).toBe(0);

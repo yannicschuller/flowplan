@@ -241,9 +241,10 @@ export function typstDocument(content: ExportContent, author: string, options: P
     if (options.titlePage) {
       const date = new Date().toLocaleDateString(localeTag(contentLocale()), { year: "numeric", month: "long", day: "numeric" });
       const kind = content.space ? ct("Bereich", "Space") : records ? ct("Einträge", "Records") : ct("Seite mit Unterseiten", "Page with sub-pages");
+      const pageCount = content.pages.filter((entry) => !entry.part).length;
       const count = records
         ? `${content.pages.length} ${content.pages.length === 1 ? ct("Eintrag", "record") : ct("Einträge", "records")}`
-        : `${content.pages.length} ${content.pages.length === 1 ? ct("Seite", "page") : ct("Seiten", "pages")}`;
+        : `${pageCount} ${pageCount === 1 ? ct("Seite", "page") : ct("Seiten", "pages")}`;
       const first = content.pages[0];
       const titleCover = options.cover && !records && content.root?.cover && first?.cover ? image(first.cover) : null;
       main +=

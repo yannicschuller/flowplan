@@ -226,6 +226,38 @@ test("Flowplan's own Markdown export comes back with its tree, titles and databa
   }
 });
 
+test("the export of a space with sub-spaces comes back with them as pages (#1708)", async () => {
+  const { command } = await import("../lib/api");
+  const { exportMarkdown } = await import("../lib/markdown-export");
+  const { htmlState } = await import("../lib/document-server");
+  const act = async (b: Record<string, unknown>) => (await command(owner, { workspaceId: wid, ...b })) as { id: string };
+  const source = (await act({ action: "space.create", name: "Firma" })).id;
+  const hr = (await act({ action: "space.create", name: "Personal", parentId: source })).id;
+  const deep = (await act({ action: "space.create", name: "Verträge", parentId: hr })).id;
+  const top = (await act({ action: "page.create", spaceId: source, title: "Start", kind: "document" })).id;
+  const letter = (await act({ action: "page.create", spaceId: deep, title: "Muster", kind: "document" })).id;
+  const text = "<p>Vertragstext.</p>";
+  await run("UPDATE documents SET html=?,state=? WHERE page_id=?", text, htmlState(text), letter);
+  await act({ action: "page.create", spaceId: deep, title: "Anlage", kind: "document", parentId: letter });
+  const db = (await act({ action: "page.create", spaceId: hr, title: "Stellen", kind: "database" })).id;
+  await act({ action: "row.create", pageId: db, cells: { title: "Köchin" } });
+  const link = `<p><a href="/#page=${letter}">Muster</a></p>`;
+  await run("UPDATE documents SET html=?,state=? WHERE page_id=?", link, htmlState(link), top);
+  const bytes = (await exportMarkdown(owner, { spaceId: source, format: "zip", includeSubpages: true })).bytes as Buffer;
+  const target = (await act({ action: "space.create", name: "Ziel" })).id;
+  await importZip(owner, wid, target, bytes);
+  const list = await all<{ id: string; title: string; kind: string; parent_id: string | null }>("SELECT id,title,kind,parent_id FROM pages WHERE space_id=? AND deleted_at IS NULL", target);
+  assert.deepEqual(
+    list.map((p) => `${p.kind}:${p.title} <- ${list.find((x) => x.id === p.parent_id)?.title ?? "-"}`).sort(),
+    ["database:Stellen <- Personal", "document:Anlage <- Muster", "document:Muster <- Verträge", "document:Personal <- -", "document:Start <- -", "document:Verträge <- Personal"],
+  );
+  const at = (title: string) => list.find((p) => p.title === title)!.id;
+  const html = async (title: string) => (await one<{ html: string }>("SELECT html FROM documents WHERE page_id=?", at(title)))!.html;
+  assert.match(await html("Muster"), /Vertragstext/);
+  assert.match(await html("Start"), new RegExp(at("Muster")));
+  assert.deepEqual((await rows(at("Stellen"))).map((r) => r.cells.title), ["Köchin"]);
+});
+
 test("imports need write access, content and stay within limits", async () => {
   const simple = await zip({ "Notiz.md": "Hallo" });
   await assert.rejects(

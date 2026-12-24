@@ -4,7 +4,7 @@ import type { PageTagColor } from "@/lib/page-properties";
 
 export function colorLabel(color: PageTagColor, t: (de: string, en: string) => string) {
   const labels: Record<PageTagColor, string> = {
-    gray: t("Grau", "Gray"),
+    gray: t("Grau", "Grey"),
     blue: t("Blau", "Blue"),
     green: t("Grün", "Green"),
     red: t("Rot", "Red"),

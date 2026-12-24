@@ -141,10 +141,19 @@ If the diagram or canvas can't be read, no page is created.
 | Tool | What it does | Token |
 | --- | --- | --- |
 | `read_whiteboard` | The board's elements with ID, type, position, size, text, colours, shape, connections, link cards, page cards and the frame each lies in | Read |
+| `render_whiteboard` | The board, a frame or a region as a PNG image, so the assistant sees its result {since=0.17.0} | Read |
 | `add_whiteboard_items` | Adds sticky notes, text, shapes, connectors, frames and link cards – or a Mermaid diagram or canvas next to the content | Write |
 | `update_whiteboard_items` | Changes text, position, size, colours, shape, connections and arrows of elements by ID | Write |
 | `remove_whiteboard_items` | Removes elements by ID, with the connectors attached to them | Write |
 
 Each element of `add_whiteboard_items` has a `type` (`sticky`, `text`, `shape`, `connector`, `frame`, `linkcard`) and optionally `x`, `y`, `w`, `h` in board pixels, `text`, `color` (named or `#rrggbb`), `stroke`, `textColor`, `fontSize` and `shape` (`rectangle`, `ellipse`, `diamond` …). A connector's `from` and `to` name an element ID, the `ref` of an element of the same call or a point `{x, y}`; `arrow` is `end`, `start`, `both` or `none`. Elements without a position go next to the existing content.
+
+### Check and refine the look {since=0.17.0}
+
+- **See it:** `render_whiteboard` draws the whole board, one frame with `frame`, or a part with `region` (`x`, `y`, `w`, `h`); `width` limits the image width (at most 2,400 pixels). Text may wrap slightly differently than on the board; emoji and pictures from the web are left out.
+- **Connectors:** `from` and `to` also take `{id, side}`; `side` is `top`, `right`, `bottom`, `left` or `auto`.
+- **Order:** `order` with `front` or `back` puts an element in front of or behind the others. Frames always lie behind everything else.
+- **Locking:** `locked` locks an element. An assistant changes locked elements only if it unlocks them explicitly with `locked: false`.
+- **Pictures:** the type `image` shows with `file` a picture stored by `upload_file`.
 
 Every change is saved like an edit on the board: open boards show it at once, versions are kept, mentions notify, locked elements stay as they are, and a board holds at most 5,000 elements. Locked boards, boards in [encrypted spaces](/encrypted-spaces) and read tokens are refused.

@@ -1371,7 +1371,8 @@ function migrate(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "nextcloud_embeds"))
     d.exec("ALTER TABLE users ADD COLUMN nextcloud_embeds INTEGER");
   // "Formatierungsleiste" per person (#235, lib/toolbar-pref.ts):
-  // users.formatting_toolbar, NULL = the default ('show'), or 'hide'. An
+  // users.formatting_toolbar, NULL = never chosen, 'theme' = never chosen by
+  // an account from before 0.17.0 (lib/data-steps.ts), or 'show'/'hide'. An
   // older version ignores the column, so the schema number stays.
   if (!(d.prepare("PRAGMA table_info(users)").all() as { name: string }[]).some((c) => c.name === "formatting_toolbar"))
     d.exec("ALTER TABLE users ADD COLUMN formatting_toolbar TEXT");
@@ -2262,6 +2263,12 @@ function migrate(d: DatabaseSync) {
   // e2ee_file_thumbs. An older version would refuse such folders and restore
   // a version without its encrypted name, hence the number.
   migrateEncryptedFolders(d);
+  // Git export of a space with its sub-spaces (#1708,
+  // lib/space-git-export.ts): space_git_exports.subspaces. 0 for the rows
+  // that are there, so nothing more reaches a repository unasked. An older
+  // version ignores the column (and exports without sub-spaces, as before),
+  // so no new number.
+  migrateSpaceGitSubspaces(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4627,6 +4634,10 @@ export function migrateEncryptedFolders(d: DatabaseSync) {
   const bare = "NEW.in_folder=1 AND (NEW.cipher IS NULL OR NEW.name!='encrypted.bin') AND EXISTS(SELECT 1 FROM pages p JOIN spaces s ON s.id=p.space_id WHERE p.id=NEW.page_id AND s.encrypted=1)";
   d.exec(`CREATE TRIGGER IF NOT EXISTS e2ee_files_insert BEFORE INSERT ON files WHEN ${bare} BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;
     CREATE TRIGGER IF NOT EXISTS e2ee_files_update BEFORE UPDATE OF page_id,name,in_folder,cipher ON files WHEN ${bare} BEGIN SELECT RAISE(ABORT,'e2ee: plaintext refused'); END;`);
+}
+export function migrateSpaceGitSubspaces(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(space_git_exports)").all() as { name: string }[]).some((c) => c.name === "subspaces"))
+    d.exec("ALTER TABLE space_git_exports ADD COLUMN subspaces INTEGER NOT NULL DEFAULT 0");
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

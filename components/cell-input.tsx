@@ -601,7 +601,8 @@ function RelationPicker({
   single?: boolean;
   // Only for people who may create records in the related database (#1517).
   create?: RelationCreate;
-  // By the related database's properties (#1694); lasts while the picker is open.
+  // By the related database's properties (#1694); opens with the conditions
+  // of the property's settings (#1709), changes last while the picker is open.
   filter?: RelationFilterSource;
   members: User[];
   // A value that is saved with others later (bulk change, quick add): once
@@ -638,7 +639,7 @@ function RelationPicker({
   // What was linked while the picker is open stays in the list whatever the
   // filter says, also once it is unticked.
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
-  const filter = useRelationFilter(filterSource, given?.length ?? 0);
+  const filter = useRelationFilter(disabled && filterSource ? { ...filterSource, initial: undefined } : filterSource, given?.length ?? 0);
   async function change(next: string[]) {
     setKept((ids) => new Set([...ids, ...selection, ...next]));
     setSelection(next);
@@ -662,7 +663,8 @@ function RelationPicker({
     (r) => cellText(r.cells.title),
     filter.within && { within: filter.within, keep: new Set([...kept, ...selection]) },
   );
-  const filtered = found.matches;
+  const filtered = filter.opening ? [] : found.matches;
+  const outside = filter.opening ? [] : found.outside;
   // Not without a connection: the new record could not be shown anywhere.
   const newTitle = rows && create && online && !disabled ? found.create : undefined;
   async function createRecord() {
@@ -716,7 +718,7 @@ function RelationPicker({
   function keyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
     if (e.key === "Enter" && e.target === search.current) {
-      if (!newTitle || filtered.length) return;
+      if (!newTitle || filtered.length || filter.opening) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) void createRecord();
@@ -776,7 +778,7 @@ function RelationPicker({
       </small>
       <div className="relation-options">
         {filtered.slice(0, limit).map(option)}
-        {found.hidden ? (
+        {filter.opening ? null : found.hidden ? (
           <p className="muted" role="status">
             {t(`„${cellText(found.hidden.cells.title)}“ gibt es schon, passt aber nicht zum Filter.`, `“${cellText(found.hidden.cells.title)}” already exists but does not match the filter.`)}
           </p>
@@ -784,12 +786,12 @@ function RelationPicker({
           rows && !filtered.length && <p className="muted">{t("Keine passenden Einträge.", "No matching records.")}</p>
         )}
         {/* Linked records the filter hides: still there to be unlinked. */}
-        {found.outside.length > 0 && (
+        {outside.length > 0 && (
           <div role="group" aria-label={t("Passt nicht zum Filter", "Not matching the filter")}>
             <p className="muted relation-outside" aria-hidden="true">
               {t("Passt nicht zum Filter", "Not matching the filter")}
             </p>
-            {found.outside.slice(0, limit).map(option)}
+            {outside.slice(0, limit).map(option)}
           </div>
         )}
       </div>
@@ -818,7 +820,7 @@ function RelationPicker({
           {failure}
         </p>
       )}
-      {Math.max(filtered.length, found.outside.length) > limit && (
+      {Math.max(filtered.length, outside.length) > limit && (
         <button
           className="button"
           type="button"

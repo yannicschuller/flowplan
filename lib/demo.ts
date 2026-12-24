@@ -120,7 +120,9 @@ export async function startDemo(address: string) {
   );
   const uid = randomUUID();
   await run(
-    "INSERT INTO users(id,subject,name,email,demo_until) VALUES(?,?,?,?,?)",
+    // Every feature shown: the demo's pages are there to show them (new
+    // accounts start calmer, CALM_START_HIDDEN in lib/feature-modules.ts).
+    "INSERT INTO users(id,subject,name,email,demo_until,modules) VALUES(?,?,?,?,?,'[]')",
     uid,
     `demo:${uid}`,
     ct("Demo-Gast", "Demo guest"),
