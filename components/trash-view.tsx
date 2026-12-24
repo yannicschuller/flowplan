@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowCounterClockwise, Blueprint, Cube, File as FileIcon, FileAudio, FileImage, FilePdf, FileVideo, Trash } from "@phosphor-icons/react";
 import type { Bootstrap, Page, Space } from "@/lib/types";
 import type { Locale } from "@/lib/i18n";
+import { useE2ee } from "./e2ee-store";
 import { useT } from "./i18n";
 import { api, Modal, PageIcon } from "./ui";
 import { EmptyState } from "./ui-kit";
@@ -16,7 +17,7 @@ import { liveReload } from "@/lib/live-reload";
 
 type Act = (b: Record<string, unknown>) => Promise<unknown>;
 type RowEntry = { id: string; title: string; pageId: string; pageTitle: string; deletedAt: string };
-type FileEntry = { id: string; name: string; mime: string; size: number; pageId: string; pageTitle: string; deletedAt: string };
+type FileEntry = { id: string; name: string; mime: string; size: number; pageId: string; pageTitle: string; deletedAt: string; cipher?: string; spaceId?: string };
 type Summary = { pages: number; spaces: number; records: number; files?: number; days: number };
 
 const DAY = 86_400_000;
@@ -399,14 +400,20 @@ function FileTrash({
   onCount: (count: number) => void;
 }) {
   const t = useT();
+  const { unlocked } = useE2ee();
   const [entries, setEntries] = useState<FileEntry[] | null>(null),
     [purging, setPurging] = useState<FileEntry | null>(null),
     [busy, setBusy] = useState(false);
   const load = useCallback(() => {
     api<FileEntry[]>(`/api/trash/files?workspace=${workspaceId}`)
-      .then(setEntries)
+      .then(async (found) => {
+        // Of encrypted folders (#1662): named once this tab is unlocked.
+        const secret = found.some((e) => e.cipher) ? await import("./encrypted-files") : null;
+        setEntries(await Promise.all(found.map(async (e) => ({ ...e, ...(secret && e.cipher && e.spaceId ? await secret.trashedName(e.spaceId, e.id, e.cipher).catch(() => null) ?? { name: t("Verschlüsselte Datei", "Encrypted file") } : {}) }))));
+      })
       .catch(() => setEntries((before) => before ?? []));
-  }, [workspaceId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- t only for the name
+  }, [workspaceId, unlocked]);
   useEffect(load, [load, live]);
   useEffect(() => {
     if (entries) onCount(entries.length);

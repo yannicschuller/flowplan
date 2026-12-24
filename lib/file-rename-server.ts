@@ -47,12 +47,12 @@ const PROBLEMS: Record<FileNameProblem, string> = {
 export const RENAME_ENCRYPTED = "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.";
 export const RENAME_CHAT = "Dateien aus dem Chat lassen sich nicht umbenennen.";
 
-type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null; in_folder: number };
+type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null; in_folder: number; cipher: string | null };
 
 // Why this person may not rename the file, or null; the file and its page.
 // The same for its content (#1659, lib/file-versions.ts).
 export async function fileChange(user: Identity, fileId: string) {
-  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id,former_names,in_folder FROM files WHERE id=?", fileId);
+  const file = await one<FileRow>("SELECT id,page_id,name,deleted_at,chat_channel_id,former_names,in_folder,cipher FROM files WHERE id=?", fileId);
   if (!file || file.deleted_at) throw new HttpError(404, "Datei fehlt.");
   if (!file.page_id) {
     if (file.chat_channel_id) return { file, page: null, blocked: "chat" as const };
@@ -63,8 +63,10 @@ export async function fileChange(user: Identity, fileId: string) {
   // behind a PIN, a record hidden from this person.
   if (!page || page.deleted_at || !(await pageRole(user, page)) || (await journalLocked(user, page))) throw new HttpError(404, "Datei fehlt.");
   if ((await hiddenFileIds(user, page)).has(file.id)) throw new HttpError(404, "Datei fehlt.");
-  const blocked = (await isEncryptedPage(page)) ? "encrypted" : page.locked ? "locked" : !(await mayDeleteFiles(user, page)) ? "read-only" : null;
-  return { file, page, blocked: blocked as "encrypted" | "locked" | "read-only" | null };
+  const fixed = page.locked ? "locked" : !(await mayDeleteFiles(user, page)) ? "read-only" : null;
+  const blocked = (await isEncryptedPage(page)) ? "encrypted" : fixed;
+  // `fixed`: apart from the encryption (#1662, lib/file-versions.ts).
+  return { file, page, fixed: fixed as "locked" | "read-only" | null, blocked: blocked as "encrypted" | "locked" | "read-only" | null };
 }
 const REFUSALS = {
   chat: [409, RENAME_CHAT],

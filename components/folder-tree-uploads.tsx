@@ -15,7 +15,8 @@ export type TreePlace = TreeTarget & { name: string };
 // An attribute React's types do not know.
 export const FOLDER_PICKER = { webkitdirectory: "" } as InputHTMLAttributes<HTMLInputElement>;
 
-export function useFolderTreeUploads({ onFolders }: { onFolders: (place: TreePlace) => void }) {
+// `onPicked`: takes the chosen folder over (true), for encrypted spaces.
+export function useFolderTreeUploads({ onFolders, onPicked }: { onFolders: (place: TreePlace) => void; onPicked?: (place: TreePlace, picked: File[]) => boolean }) {
   const [jobs, setJobs] = useState<{ id: number; source: TreeSource; place: TreePlace }[]>([]);
   const serial = useRef(0);
   const add = useCallback((source: TreeSource, place: TreePlace) => {
@@ -41,7 +42,7 @@ export function useFolderTreeUploads({ onFolders }: { onFolders: (place: TreePla
         {...FOLDER_PICKER}
         onChange={(e) => {
           const picked = [...(e.target.files ?? [])];
-          if (target.current && picked.length) add({ picked }, target.current);
+          if (target.current && picked.length && !onPicked?.(target.current, picked)) add({ picked }, target.current);
           e.target.value = "";
         }}
       />

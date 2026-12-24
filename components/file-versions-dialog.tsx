@@ -35,7 +35,7 @@ type T = (de: string, en: string) => string;
 const failure = (error: unknown, t: T) => serverMessage((error as Error).message) || t("Das hat nicht geklappt.", "That didn't work.");
 
 // How long earlier versions stay, in one sentence.
-function limitsText({ max, days }: FileVersions["limits"], t: T) {
+export function versionLimitsText({ max, days }: FileVersions["limits"], t: T) {
   if (!max) return t("Frühere Versionen werden hier nicht aufgehoben.", "Earlier versions are not kept here.");
   const many = max === 1 ? t("Nur die letzte frühere Version wird aufgehoben.", "Only the last earlier version is kept.") : t(`Höchstens ${max} frühere Versionen werden aufgehoben.`, `At most ${max} earlier versions are kept.`);
   const long = !days ? "" : days === 1 ? t("Nach einem Tag werden sie gelöscht.", "They are deleted after one day.") : t(`Nach ${days} Tagen werden sie gelöscht.`, `They are deleted after ${days} days.`);
@@ -177,7 +177,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
               })}
             </ol>
             <p className="muted file-versions-note">
-              {limitsText(data.limits, t)} {t("Wiederherstellen legt eine neue Version an, es geht nichts verloren.", "Restoring makes a new version, nothing gets lost.")}
+              {versionLimitsText(data.limits, t)} {t("Wiederherstellen legt eine neue Version an, es geht nichts verloren.", "Restoring makes a new version, nothing gets lost.")}
             </p>
           </>
         )}

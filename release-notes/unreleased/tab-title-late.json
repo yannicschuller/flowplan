@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Der Browser-Tab zeigt zuverlässig den Namen der geöffneten Seite, statt manchmal bei „Flowplan“ zu bleiben",
+  "en": "The browser tab reliably shows the name of the open page instead of sometimes staying at “Flowplan”",
+  "fr": "L’onglet du navigateur affiche toujours le nom de la page ouverte, au lieu de rester parfois sur « Flowplan »",
+  "zh": "浏览器标签页始终显示当前页面的名称，不再偶尔停留在“Flowplan”",
+  "issues": [1083]
+}

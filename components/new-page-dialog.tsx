@@ -176,10 +176,8 @@ export function NewPageDialog({
   ];
   // Kinds of a switched-off feature leave out their tile (#378) – unless
   // one was asked for already (it stays chosen).
-  // Nor folders in an end-to-end encrypted space (#1658).
-  const noFolder = !!(boot.spaces.find((s) => s.id === spaceId) as { encrypted?: number } | undefined)?.encrypted;
   const types = allTypes.filter(
-    (type) => type.id === chosen || type.id === "template" || (moduleShownIn(hiddenModules, PAGE_KIND_MODULE[type.id]) && !(type.id === "folder" && noFolder)),
+    (type) => type.id === chosen || type.id === "template" || moduleShownIn(hiddenModules, PAGE_KIND_MODULE[type.id]),
   );
   const choose = (id: Choice) => {
     if (id === "template") return onTemplates();
@@ -208,10 +206,7 @@ export function NewPageDialog({
     const id = types[next]?.id;
     if (id && id !== "template") choose(id);
   };
-  const folderRefused = chosen === "folder" && noFolder;
-  const description = folderRefused
-    ? t("In verschlüsselten Bereichen gibt es noch keine Ordner. Wähle einen anderen Bereich.", "There are no folders in encrypted spaces yet. Choose another space.")
-    : (types.find((x) => x.id === chosen)?.description ?? "");
+  const description = types.find((x) => x.id === chosen)?.description ?? "";
   return (
     <Modal
       open={open}
@@ -353,7 +348,7 @@ export function NewPageDialog({
           <button type="button" className="button" onClick={onClose}>
             {t("Abbrechen", "Cancel")}
           </button>
-          <button className="button primary" disabled={folderRefused || (database && aiCreate && aiDatabase && (!aiProposal || aiProposal.fields.some((f) => !f.name.trim())))}>
+          <button className="button primary" disabled={database && aiCreate && aiDatabase && (!aiProposal || aiProposal.fields.some((f) => !f.name.trim()))}>
             {t("Seite erstellen", "Create page")}
           </button>
         </div>

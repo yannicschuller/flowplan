@@ -5964,6 +5964,13 @@ tr:hover .row-open,
   margin: 0;
   font-weight: 600;
 }
+/* A subtitle may be a file's long name without a space: it wraps in the room
+   the buttons leave, instead of pushing them under the close button. */
+.modal-heading h2:has(> .modal-subtitle) {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 /* The footer of dialogs; .dialog-actions is the calendar's period dialog
    (components/database-calendar.tsx, #714), which had no rule. */
 .modal-actions,

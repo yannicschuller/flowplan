@@ -1408,6 +1408,8 @@ async function runCommand(
       case "e2ee.append":
       case "e2ee.compact":
       case "e2ee.title":
+      case "e2ee.file.meta":
+      case "e2ee.file.move":
         result = await e2eeCommand(user, action, b, afterCommit);
         break;
       // Emergency access for trusted contacts (#281).

@@ -118,7 +118,7 @@ Der [Markdown-Export](/export) als ZIP nimmt die Dateien mit, bis er etwa 60 MB 
 
 ## Grenzen {since=0.17.0}
 
-- In [verschlüsselten Bereichen](/encrypted-spaces) gibt es noch keine Ordner.
+- In [verschlüsselten Bereichen](/encrypted-spaces#ordner) gibt es kein Sammeln, kein Netzlaufwerk und keine Office-Bearbeitung, und eine Datei darf höchstens 50 MB haben.
 - Ein Ordner lässt sich nicht als Vorlage speichern. **Duplizieren** nimmt seinen Inhalt mit.
 - Offline zeigt ein Ordner seine Dateien nicht.
 

@@ -29,13 +29,13 @@ import { pagesChanged } from "./workspace-live";
 
 const uuid = z.string().uuid();
 export const MAX_FILES_PER_DELETE = FILES_BULK_MAX;
-type FileRow = { id: string; page_id: string; name: string; mime: string; size: number; deleted_at: string | null; in_folder?: number };
+type FileRow = { id: string; page_id: string; name: string; mime: string; size: number; deleted_at: string | null; in_folder?: number; cipher?: string | null };
 
 // The file with its page, if this person may see it. Hidden files (other
 // people's private records, journals behind a PIN, unreadable pages) are
 // simply missing.
 async function visibleFile(user: Identity, fileId: string, trashed: boolean) {
-  const file = await one<FileRow>("SELECT id,page_id,name,mime,size,deleted_at,in_folder FROM files WHERE id=?", fileId);
+  const file = await one<FileRow>("SELECT id,page_id,name,mime,size,deleted_at,in_folder,cipher FROM files WHERE id=?", fileId);
   if (!file || !!file.deleted_at !== trashed) throw new HttpError(404, "Datei fehlt.");
   const page = await one<Page>("SELECT * FROM pages WHERE id=?", file.page_id);
   if (!page || page.deleted_at || !(await pageRole(user, page)) || (await journalLocked(user, page)))
@@ -125,7 +125,7 @@ export async function restoreFile(user: Identity, input: Record<string, unknown>
   await requireDeletable(user, page);
   await transaction(async () => {
     // Its name may be taken in the folder meanwhile (#1658).
-    const name = file.in_folder ? await (await import("./folders")).nameInFolder(page.id, file.name || "Datei", file.id) : file.name;
+    const name = file.in_folder && !file.cipher ? await (await import("./folders")).nameInFolder(page.id, file.name || "Datei", file.id) : file.name;
     await run("UPDATE files SET deleted_at=NULL,deleted_by=NULL,name=? WHERE id=?", name, file.id);
     await reindex(file);
     await foldersEdited(user, [page], after);
@@ -165,14 +165,17 @@ export type TrashedFile = {
   pageId: string;
   pageTitle: string;
   deletedAt: string;
+  // Of an encrypted folder (#1662): its name, for the browser to open.
+  cipher?: string;
+  spaceId?: string;
 };
 // Files in the trash of a workspace this person may restore or delete.
 // Those of pages in the trash go with their page and are not listed.
 export async function listFileTrash(user: Identity, workspaceId: string): Promise<TrashedFile[]> {
   await requireMember(user, workspaceId);
   const locked = await lockedPageIds(user, workspaceId);
-  const rows = await all<Page & { file_id: string; file_name: string; mime: string; size: number; file_deleted: string }>(
-    `SELECT p.*,f.id file_id,f.name file_name,f.mime,f.size,f.deleted_at file_deleted
+  const rows = await all<Page & { file_id: string; file_name: string; mime: string; size: number; file_deleted: string; file_cipher: string | null }>(
+    `SELECT p.*,f.id file_id,f.name file_name,f.mime,f.size,f.deleted_at file_deleted,f.cipher file_cipher
      FROM files f JOIN pages p ON p.id=f.page_id
      WHERE p.workspace_id=? AND p.deleted_at IS NULL AND f.deleted_at IS NOT NULL
      ORDER BY f.deleted_at DESC,f.seq DESC LIMIT 2000`,
@@ -182,7 +185,7 @@ export async function listFileTrash(user: Identity, workspaceId: string): Promis
     hidden = new Map<string, Set<string>>();
   const out: TrashedFile[] = [];
   for (const row of rows) {
-    if (!allowed.has(row.id)) allowed.set(row.id, !locked.has(row.id) && (await mayDeleteFiles(user, row)));
+    if (!allowed.has(row.id)) allowed.set(row.id, (!locked.has(row.id) || (!!row.file_cipher && !(await journalLocked(user, row)))) && (await mayDeleteFiles(user, row)));
     if (!allowed.get(row.id)) continue;
     if (!hidden.has(row.id)) hidden.set(row.id, await hiddenRowFileIds(user, row));
     if (hidden.get(row.id)!.has(row.file_id)) continue;
@@ -194,6 +197,7 @@ export async function listFileTrash(user: Identity, workspaceId: string): Promis
       pageId: row.id,
       pageTitle: row.title,
       deletedAt: row.file_deleted,
+      ...(row.file_cipher ? { cipher: row.file_cipher, spaceId: row.space_id } : {}),
     });
   }
   return out;

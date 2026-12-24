@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Ordner in verschlüsselten Bereichen: Dateien, Namen und Vorschaubilder werden auf deinem Gerät verschlüsselt. Mit Vorschau, Versionen, Papierkorb, ZIP und dem Verschieben in andere Bereiche",
+  "en": "Folders in encrypted spaces: files, names and thumbnails are encrypted on your device. With previews, versions, trash, ZIP and moving to other spaces",
+  "fr": "Dossiers dans les espaces chiffrés : fichiers, noms et miniatures sont chiffrés sur votre appareil. Avec aperçus, versions, corbeille, ZIP et déplacement vers d’autres espaces",
+  "zh": "加密空间中的文件夹：文件、名称和缩略图在您的设备上加密。支持预览、版本、回收站、ZIP 以及移动到其他空间",
+  "issues": [
+    1662
+  ]
+}
