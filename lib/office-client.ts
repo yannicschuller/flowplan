@@ -5,7 +5,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { fileIdOf } from "./file-cells";
 import { officeModeFor, officePageUrl, type OfficeKind, type OfficeMode, type OfficeOffer } from "./office-edit";
-import { serverMessage } from "./server-message";
+import { PAGE_LOCALE } from "./locale-tag";
+import { loadServerMessages, serverMessage } from "./server-message";
 
 let current: OfficeOffer | null = null;
 const listeners = new Set<() => void>();
@@ -52,6 +53,9 @@ export function openOfficePage(fileId: string): boolean {
 async function post<T>(action: string, body: unknown): Promise<T> {
   const r = await fetch(`/api/office/${action}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const answer = (await r.json().catch(() => ({}))) as T & { error?: string };
+  // The editor's page asks as soon as it is there, before the messages in
+  // the page's language are loaded; its refusal stays on the screen.
+  if (!r.ok && PAGE_LOCALE !== "de") await loadServerMessages().catch(() => {});
   if (!r.ok) throw new Error(serverMessage(answer.error) || `HTTP ${r.status}`);
   return answer;
 }

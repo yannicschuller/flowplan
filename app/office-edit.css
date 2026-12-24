@@ -94,6 +94,10 @@
 a.file-preview-button[data-office-edit] {
   text-decoration: none;
 }
+/* In the list of a files property only the file's name takes the room. */
+.files-input li a.file-preview-button[data-office-edit] {
+  flex: none;
+}
 .model-card ~ a.office-card-edit {
   display: flex;
   width: fit-content;
