@@ -292,6 +292,22 @@ article:has(.page-starters) .editor-wrapper:has(.document-editor .is-editor-empt
 [data-ui-starters="bottom"] article:has(> .page-starters) .document-editor:has(.is-editor-empty) {
   flex: 1;
 }
+/* With the comments below the text (narrow windows) the layout is a block:
+   a column here, so the page still fills the window. */
+@media (max-width: 767.98px) {
+  [data-ui-starters="bottom"] .page-layout.with-comments:has(> article > .page-starters):has(.document-editor .is-editor-empty) {
+    display: flex;
+    flex-direction: column;
+  }
+  [data-ui-starters="bottom"] .page-layout.with-comments > article:has(> .page-starters):has(.document-editor .is-editor-empty) {
+    flex: 1 0 auto;
+    width: 100%;
+  }
+  /* The starters end above the formatting bar at the window's bottom edge. */
+  [data-ui-starters="bottom"] .page-layout > article.page-content:has(> .page-starters):has(.document-editor .is-editor-empty) {
+    padding-bottom: 72px;
+  }
+}
 .page-starters-title {
   margin: 0 0 var(--space-2);
   color: var(--muted);

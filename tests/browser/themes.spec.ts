@@ -71,6 +71,11 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
   const startersBox = (await starters.boundingBox())!;
   expect(startersBox.y - (area.y + area.height)).toBeLessThan(48);
   expect(area.height).toBeGreaterThan(phone ? 200 : 300);
+  // On phones clear of the formatting bar docked at the bottom edge.
+  if (phone) {
+    const bar = await page.locator(".editor-toolbar").boundingBox();
+    if (bar) expect(startersBox.y + startersBox.height).toBeLessThanOrEqual(bar.y);
+  }
   const scroller = page.locator(".main-scroll");
   expect(await scroller.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(phone ? 60 : 4);
 
