@@ -28,7 +28,7 @@ test("the introduction: four steps, with a starter page on request", async ({ pa
   await expect(dialog.getByRole("heading", { name: "Woher kommst du?" })).toBeVisible();
   await dialog.getByRole("button", { name: "Weiter" }).click();
 
-  await expect(dialog.getByRole("heading", { name: "Wofür nutzt du Flowplan vor allem?" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Wofür nutzt du K-Note vor allem?" })).toBeVisible();
   await expect(dialog.getByRole("radio")).toHaveCount(5);
   await expect(dialog.getByRole("button", { name: /^Aufgaben/ })).toBeHidden();
   await dialog.getByText("Gleich Seiten anlegen (optional)").click();

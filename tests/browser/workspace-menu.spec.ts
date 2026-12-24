@@ -73,7 +73,7 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   // phones here.
   const account = menu.getByRole("group", { name: "Konto" });
   const entries = (await account.getByRole("menuitem").allTextContents()).map((s) => s.trim());
-  expect(entries.slice(0, phone ? 3 : 2)).toEqual(phone ? ["Dunkles Design", "Über K-Note", "Was ist neu"] : ["Arbeitsbereich-Einstellungen", "Was ist neu"]);
+  expect(entries.slice(0, phone ? 3 : 2)).toEqual(phone ? ["Dunkles Design", "Über K-Note", "Was ist neu"] : ["Dunkles Design", "Was ist neu"]);
   if (!phone) expect(entries).not.toContain("Über K-Note");
   expect(texts.slice(create + 1, create + 1 + entries.length)).toEqual(entries);
   expect(texts.at(-1)).toBe("Abmelden");

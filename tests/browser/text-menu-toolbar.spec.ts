@@ -62,19 +62,18 @@ fixedToolbarTest("the text menu does not cover the formatting toolbar and starts
   expect(box.y).toBeGreaterThanOrEqual(word.bottom);
   expect(box.y - word.bottom).toBeLessThan(20);
 
-  // Formats first, the reactions behind the last icon.
+  // K-Note's order: the type first; the toolbar keeps formula, clearing and "…".
   const format = menu.getByRole("group", { name: "Formatieren" });
   expect(await format.locator("button").evaluateAll((list) => list.map((b) => b.getAttribute("aria-label")))).toEqual([
+    "Umwandeln in: Text",
     "Fett",
     "Kursiv",
     "Unterstrichen",
     "Durchgestrichen",
     "Code",
-    "Link",
-    "Umwandeln in: Text",
-    "Text- und Hintergrundfarbe",
     "Markieren",
-    "Auf den Absatz reagieren",
+    "Text- und Hintergrundfarbe",
+    "Link",
   ]);
   await expect(menu.getByRole("menuitem", { name: "Kommentieren" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Kopieren" })).toBeVisible();

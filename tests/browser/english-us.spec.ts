@@ -85,13 +85,12 @@ test("US English is spelled American, English British", async ({ page }) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
   await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
-  await page.goto("/#settings/appearance/page-open");
-  const opening = page.getByRole("radiogroup", { name: "Open pages", exact: true });
-  await expect(opening.getByRole("radio", { name: "Centered", exact: true })).toBeAttached({ timeout: 60_000 });
+  await page.goto("/#settings/look");
+  await expect(page.getByRole("radiogroup", { name: "Accent color", exact: true })).toBeAttached({ timeout: 60_000 });
   // The other English, chosen for this browser.
   await page.context().addCookies([{ name: "flowplan-lang", value: "en", url: origin }]);
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await expect(opening.getByRole("radio", { name: "Centred", exact: true })).toBeAttached({ timeout: 60_000 });
+  await expect(page.getByRole("radiogroup", { name: "Accent colour", exact: true })).toBeAttached({ timeout: 60_000 });
   expect(errors).toEqual([]);
 });

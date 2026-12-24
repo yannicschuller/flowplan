@@ -4,7 +4,8 @@ import type { JsonValue } from "../../modules/shared/json-value";
 
 // The quick search's window: its input stays where it is while the results
 // change; nothing found offers a page of that name and the hits a filter
-// hides; on phones it fills the screen and gives the page back as it was.
+// hides; on phones it stays inside the screen and gives the page back as it
+// was. K-Note's kinds are in "Filter hinzufügen", a chosen one shows as a chip.
 const LOAD = 20_000;
 
 async function setup(page: Page) {
@@ -22,6 +23,11 @@ async function setup(page: Page) {
 }
 const search = (page: Page) => page.getByRole("dialog", { name: "Schnellsuche", exact: true });
 const input = (page: Page) => page.getByLabel("Suchen oder Befehl");
+async function chooseKind(page: Page, kind: string) {
+  await search(page).getByRole("button", { name: "Filter hinzufügen" }).click();
+  await page.getByRole("menuitem", { name: "Typ", exact: true }).click();
+  await page.getByRole("menuitemradio", { name: kind, exact: true }).click();
+}
 
 test("the input stays where it is while the results change", async ({ page }, info) => {
   const { command, create } = await setup(page);
@@ -56,11 +62,12 @@ test("nothing found: Enter creates the page; a filter that hides hits goes with 
 
   // The page exists, but no whiteboard of that name.
   await page.keyboard.press("ControlOrMeta+k");
-  await search(page).getByRole("radio", { name: "Whiteboards" }).click();
+  await chooseKind(page, "Whiteboards");
+  await expect(search(page).getByRole("button", { name: "Typ", exact: true })).toHaveText("Typ: Whiteboards");
   await input(page).fill(tag);
   await search(page).getByRole("option", { name: /1 Treffer ohne den Filter zeigen/ }).click();
   await expect(search(page).locator(".palette-option").filter({ hasText: `Offen ${tag}` })).toHaveCount(1, { timeout: LOAD });
-  await expect(search(page).getByRole("radio", { name: "Alles" })).toHaveAttribute("aria-checked", "true");
+  await expect(search(page).getByRole("button", { name: "Typ", exact: true })).toHaveCount(0);
 
   // Nothing of that name at all: Enter creates and opens it.
   await input(page).fill(`Reise ${tag}x`);
@@ -82,7 +89,7 @@ test("nothing found: Enter creates the page; a filter that hides hits goes with 
   expect(errors).toEqual([]);
 });
 
-test("phones: the whole screen, one row of kinds, the page as it was afterwards", async ({ page }, info) => {
+test("phones: the window stays inside the screen, its filters in reach, the page as it was afterwards", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "the phone's search");
   const { command, create } = await setup(page);
   const id = await create(`Lang ${Date.now()}`);
@@ -91,26 +98,21 @@ test("phones: the whole screen, one row of kinds, the page as it was afterwards"
   await page.keyboard.press("ControlOrMeta+k");
   const dialog = search(page);
   await expect(dialog).toBeVisible();
-  // Settled: it fades in.
-  await expect.poll(async () => await dialog.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize()! });
+  await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  const box = (await dialog.boundingBox())!;
+  const screen = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(screen.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(screen.height);
   // What was opened last shows before anything is typed; no word about ">".
-  await expect(dialog.locator("#palette-recent-title")).toBeVisible({ timeout: LOAD });
-  await expect(input(page)).toHaveAttribute("placeholder", "Suchen …");
-  // One row that scrolls sideways, the chosen kind in sight.
-  const chips = dialog.getByRole("radio");
-  const tops = await chips.evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().top)));
-  expect(new Set(tops).size).toBe(1);
-  await dialog.getByRole("radio", { name: "Dateien" }).click();
-  await expect(dialog.getByRole("radio", { name: "Dateien" })).toBeInViewport({ ratio: 1 });
-  // The options: a sheet of its own; closing it leaves the search open.
-  await dialog.getByRole("button", { name: "Suchoptionen" }).click();
-  const options = page.getByRole("dialog", { name: "Suchoptionen" });
-  await expect(options.getByLabel("Bereich")).toBeVisible();
-  await expect(options.getByLabel("Sortierung")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(options).toHaveCount(0);
+  await expect(dialog.locator("#palette-recent-today")).toBeVisible({ timeout: LOAD });
+  await expect(input(page)).toHaveAttribute("placeholder", "Suchen");
+  // A kind chosen in "Filter hinzufügen" shows as a chip.
+  await chooseKind(page, "Dateien");
+  await expect(dialog.getByRole("button", { name: "Typ", exact: true })).toBeInViewport({ ratio: 1 });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Zurück" }).click();
+  await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`page=${id}`));
   await command({ action: "page.delete", pageId: id });

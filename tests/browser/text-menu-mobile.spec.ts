@@ -124,7 +124,7 @@ test("by default a touch selection on a phone shows no text menu; the toolbar co
   const context = page.locator(".text-menu.context");
   await expect(context).toBeVisible();
   await expect(context.getByRole("menuitem", { name: "Kommentieren" })).toBeVisible();
-  await expect(context.getByRole("button", { name: "Auf den Absatz reagieren" })).toBeVisible();
+  await expect(context.getByRole("group", { name: "Auf den Absatz reagieren" })).toBeVisible();
 });
 
 // On a computer the default is unchanged: selecting with the mouse shows the

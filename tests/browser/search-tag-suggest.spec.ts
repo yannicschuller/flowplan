@@ -45,13 +45,7 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   await page.goto("/#home");
   const input = await openPalette(page);
   const dialog = page.getByRole("dialog", { name: "Schnellsuche" });
-  const filter = page.getByRole("combobox", { name: "Nach Tag filtern" });
-  // On phones in the search options, which a chosen tag closes.
-  const phone = info.project.name === "mobile";
-  const openFilter = async () => {
-    if (phone) await dialog.getByRole("button", { name: "Suchoptionen" }).click();
-  };
-  await openFilter();
+  const filter = dialog.getByRole("combobox", { name: "Nach Tag filtern" });
   await expect(filter).toHaveAttribute("aria-expanded", "false");
   await filter.click();
   await filter.pressSequentially(`${s.toUpperCase()}PRO`);
@@ -63,8 +57,7 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   // For all spaces, each with its space's name as a hint (#136).
   await expect(list.locator(".tag-suggest-hint").first()).toHaveText(`, ${home.name}`);
   if (shots) await page.screenshot({ path: `${shots}/filter-${info.project.name}-${scheme}.png` });
-  // Next to its field, also in a phone's sheet once that has slid in and
-  // made room for "Tastatur ausblenden".
+  // Next to its field, also on a phone.
   await expect
     .poll(async () => {
       const field = (await filter.boundingBox())!,
@@ -79,7 +72,6 @@ test("the tag filter finds tags by typing and adds the chosen one", async ({ pag
   await expect(input).toHaveValue(`#"Alt ${s}prozess" `);
   await expect(dialog.locator(".search-token", { hasText: `Alt ${s}prozess` })).toBeVisible();
   await expect(list).toHaveCount(0);
-  await openFilter();
   await expect(filter).toHaveValue("");
 
   // Nothing matches: says so.

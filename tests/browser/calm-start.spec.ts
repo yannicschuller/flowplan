@@ -94,9 +94,10 @@ test("four steps; the purpose adds its blocks and changing it takes them back", 
     await expect.poll(() => hiddenOf(page)).toEqual(without("meetings", "forms"));
     await intro.getByRole("button", { name: "Los geht's" }).click();
     await expect(intro).toBeHidden();
-    // "Neue Seite": the everyday kinds, and the way to the others.
+    // "Neue Seite": the everyday kinds, and the way to the others. In the
+    // sidebar a click makes a page at once; with Shift it asks for the kind.
     if (isMobile(info)) await page.locator(".mobile-tab-bar").getByRole("button", { name: "Neue Seite" }).tap();
-    else await page.getByRole("button", { name: /Neue Seite/ }).first().click();
+    else await page.getByRole("button", { name: /Neue Seite/ }).first().click({ modifiers: ["Shift"] });
     const dialog = page.getByRole("dialog", { name: "Neue Seite", exact: true });
     await expect(dialog.getByRole("radio", { name: "Whiteboard" })).toBeVisible();
     await expect(dialog.getByRole("radio", { name: "Notizbuch" })).toHaveCount(0);

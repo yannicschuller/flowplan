@@ -303,6 +303,7 @@ test("the picker opens with the filter set on the property", async ({ page }, in
     await page.goto(`/#page=${orders}`);
     await skipIntro();
     await page.locator(".data-table th").getByRole("button", { name: "Kunde" }).click();
+    await page.getByRole("menuitem", { name: "Eigenschaft bearbeiten" }).click();
     const dialog = page.getByRole("dialog", { name: "Eigenschaft bearbeiten" });
     const setting = dialog.getByRole("group", { name: "Filter beim Auswählen" });
     await setting.getByRole("button", { name: "Filtern", exact: true }).click();

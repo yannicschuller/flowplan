@@ -959,8 +959,8 @@ async function pickTree(page: Page, folderId: string, spaceId: string, files: Re
 // Links to collect files (#1661): the owner's dialog on a real folder, the
 // visitor's page on a real link with the sending made up, so nothing depends
 // on the spam check's seconds.
-const collectOwnerCovers = ["modules/collect/ui/collect-dialog.tsx"];
-const collectPageCovers = ["modules/collect/ui/collect-client.tsx", "modules/collect/ui/collect-frame.tsx", "modules/forms/ui/form-proof.tsx"];
+const collectOwnerCovers = ["modules/collect/ui/collect-dialog.tsx", "modules/collect/ui/styles.ts"];
+const collectPageCovers = ["modules/collect/ui/collect-client.tsx", "modules/collect/ui/collect-frame.tsx", "modules/collect/ui/styles.ts", "modules/forms/ui/form-proof.tsx"];
 const COLLECT_UNTIL = Date.UTC(2030, 5, 30, 16);
 async function collectLink(ctx: SceneContext, title: string, extra: Record<string, JsonValue> = {}) {
   const pageId = await ctx.fixture({ kind: "folder", title });
@@ -1053,8 +1053,8 @@ const collectScenes: Scene[] = [
       await ctx.open(`#page=${id}`);
       await openShare(page, ctx);
       await waitDialog(page, "Share page");
-      await dialog(page, "Share page").getByRole("tab", { name: /^Links/ }).click();
-      await dialog(page, "Share page").getByText("Collect files", { exact: true }).waitFor();
+      await button(dialog(page, "Share page"), "Advanced").click();
+      await dialog(page, "Share page").getByText("Collect files", { exact: true }).evaluate((el) => el.scrollIntoView({ block: "center" }));
     },
   },
   {
@@ -3349,7 +3349,8 @@ const pages: Scene[] = [
     covers: ["modules/settings/ui/start.tsx", "modules/settings-kit/settings-sections.ts"],
     steps: async (page) => {
       await page.getByLabel("Search settings").first().fill("dark mode");
-      await page.getByRole("region", { name: "Search results" }).waitFor();
+      // K-Note lists the hits in the side list, phones above the start page.
+      await page.getByRole("link", { name: /^Theme/ }).first().waitFor();
     },
   },
   {
@@ -3846,7 +3847,7 @@ const editorScenes: Scene[] = [
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
       await page.locator(".text-menu.selection").getByRole("button", { name: "React to the paragraph" }).click();
-      await page.getByRole("menuitemcheckbox", { name: "React with 🎉" }).waitFor();
+      await page.getByRole("menuitem", { name: "React with 🎉" }).waitFor();
     },
   },
   {
@@ -4641,7 +4642,6 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await button(page, "Property").first().click();
-      await menu(page).getByRole("menuitem", { name: "New property …", exact: true }).click();
       await page.getByRole("dialog", { name: "New property", exact: true }).waitFor();
       await ctx.settle();
     },
@@ -5344,8 +5344,7 @@ const databaseScenes: Scene[] = [
     steps: async (page, ctx) => {
       const { orders } = await relationFilterExample(ctx);
       await ctx.open(`#page=${orders}`);
-      await page.locator(".data-table th").getByRole("button", { name: "Customer" }).click();
-      await waitDialog(page, "Edit property");
+      await editProperty(page, "Customer");
       const setting = page.getByRole("group", { name: "Filter when choosing" });
       const condition = async (property: string, value: string) => {
         await setting.locator(".relation-filter-chips > .personal-filter-add").first().click();
@@ -7306,25 +7305,27 @@ const dialogScenes: Scene[] = [
     steps: async (page) => {
       await page.keyboard.press("ControlOrMeta+k");
       const search = dialog(page, "Quick search");
-      await search.getByRole("radio", { name: "Whiteboards" }).click();
+      await button(search, "Add filter").click();
+      await page.getByRole("menuitem", { name: "Type", exact: true }).click();
+      await page.getByRole("menuitemradio", { name: "Whiteboards", exact: true }).click();
       await page.getByLabel("Search or command").fill("Project brief");
       await search.getByText("without the filter").waitFor();
       await search.getByText("Create page “Project brief”").waitFor();
     },
   },
   {
-    // Phones: space, order, tag and "Save as collection" behind one icon.
+    // Phones: the filters and the order of the hits.
     id: "search-options",
     group: "Dialogs",
-    title: "Quick search: search options (phone)",
+    title: "Quick search: sort order (phone)",
     covers: ["modules/app-shell/ui/command-palette.tsx", "modules/app-shell/ui/command-palette.css"],
     devices: ["phone"],
     path: "#home",
     steps: async (page) => {
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByLabel("Search or command").fill("Pro");
-      await page.getByRole("button", { name: "Search options" }).click();
-      await waitDialog(page, "Search options");
+      await page.getByRole("button", { name: "Sort order" }).click();
+      await page.getByRole("menu", { name: "Sort order" }).waitFor();
     },
   },
   {
@@ -7621,7 +7622,7 @@ const dialogScenes: Scene[] = [
       await openShare(page, ctx);
       const share = dialog(page, "Share page");
       await share.getByLabel("The person's e-mail address").fill("lena@example.com");
-      await button(share, "Add").click();
+      await button(share, "Invite").click();
       await share.getByRole("button", { name: "Copy the invitation link for lena@example.com" }).waitFor();
     },
   },
@@ -7837,7 +7838,7 @@ const dialogScenes: Scene[] = [
     steps: async (page, ctx) => {
       await page.route((url) => url.pathname === "/", async (route) => {
         const response = await route.fetch();
-        await route.fulfill({ response, body: (await response.text()).replace(/(\\?"onboarding\\?":)false/g, "$1true") });
+        await route.fulfill({ response, body: (await response.text()).replace(/(\bonboarding:)!1/g, "$1!0") });
       });
       await ctx.open("/");
       const intro = dialog(page, "Welcome to K-Note");

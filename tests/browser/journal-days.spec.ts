@@ -111,27 +111,18 @@ test("the search leaves journal days out on request and ranks them last", async 
   await expect(results.first()).toContainText("Notiz");
   // The setting sits under the sliders icon at the bottom right; on a phone, which has no footer, in "+ Filter".
   const filter = page.getByRole("button", { name: "Ohne Journaltage" });
-  // On phones behind the search options.
-  const phone = info.project.name === "mobile";
-  const options = page.getByRole("button", { name: /^Suchoptionen/ });
-  if (phone) await options.click();
   await expect(filter).toHaveCount(0);
   const settings = page.getByRole("button", { name: "Sucheinstellungen" });
   await ((await settings.count()) ? settings : page.getByRole("button", { name: "Filter hinzufügen" })).click();
   await page.getByRole("menuitemcheckbox", { name: "Ohne Journaltage" }).click();
   await expect(filter).toHaveAttribute("aria-pressed", "true");
-  if (phone) await page.getByRole("dialog", { name: "Suchoptionen" }).getByRole("button", { name: "Schließen" }).click();
   await expect(results).toHaveCount(1);
   await info.attach("search", { body: await page.screenshot(), contentType: "image/png" });
   // Remembered for the next search.
   await page.keyboard.press("Escape");
   await page.keyboard.press(process.platform === "darwin" ? "Meta+K" : "Control+K");
-  if (phone) {
-    await expect(options).toHaveAccessibleName("Suchoptionen (1 aktiv)");
-    await options.click();
-  }
-  await expect(filter).toHaveAttribute("aria-pressed", "true");
-  await filter.click();
+  await expect(page.getByRole("button", { name: "Ohne Journaltage" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Ohne Journaltage" }).click();
   await command({ action: "page.delete", pageId: journal.id });
   await command({ action: "page.delete", pageId: note.id });
 });

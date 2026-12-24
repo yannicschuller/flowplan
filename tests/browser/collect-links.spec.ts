@@ -96,6 +96,8 @@ test("the wrong kind stays out, one is cancelled, one sent again", async ({ page
   const link = await command({ action: "collect.create", pageId: id, title: "Nur Texte", options: { name: "off", types: ["document"] } });
   const { context, guest, errors } = await visitor(browser, page);
   await guest.goto(new URL(link.url).pathname);
+  // Disabled until the page can take files (hydrated).
+  await expect(picker(guest)).toBeEnabled();
   await picker(guest).setInputFiles([{ name: "Bild.png", mimeType: "image/png", buffer: png }]);
   await expect(item(guest, "Bild.png")).toContainText("Diese Art von Datei wird hier nicht angenommen.");
   // One hangs on its way and is cancelled.
