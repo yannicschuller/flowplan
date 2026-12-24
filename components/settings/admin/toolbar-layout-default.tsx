@@ -26,7 +26,7 @@ export function InstanceToolbarLayout() {
       label={t("Standard-Formatierungsleiste", "Default formatting toolbar")}
       description={t(
         "Die Formatierungsleiste aller Personen, die ihre Leiste nicht selbst angepasst haben (Einstellungen → Darstellung & Sprache → Formatierungsleiste anpassen). Wer sie angepasst hat, behält die eigene; „Zurücksetzen“ dort führt zu diesem Standard zurück. Hier stellt „Zurücksetzen“ die ursprüngliche Leiste wieder her.",
-        "The formatting toolbar of everyone who has not customized theirs (Settings → Appearance & language → Customize formatting toolbar). Whoever customized it keeps their own; “Reset” there goes back to this default. Here, “Reset” restores the original bar.",
+        "The formatting toolbar of everyone who has not customised theirs (Settings → Appearance & language → Customise formatting toolbar). Whoever customised it keeps their own; “Reset” there goes back to this default. Here, “Reset” restores the original bar.",
       )}
       layout={layout}
       resetTo={defaultToolbarLayout()}

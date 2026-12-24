@@ -6278,8 +6278,8 @@ export default function WorkspaceApp({
         : []),
       { label: t("Zur Startseite", "Go to home"), keywords: "home start", icon: House, run: () => go("home") },
       {
-        label: t("Startseite anpassen", "Customize home page"),
-        keywords: t("widgets anordnen personalisieren dashboard", "widgets anordnen personalisieren dashboard arrange personalize customize home"),
+        label: t("Startseite anpassen", "Customise home page"),
+        keywords: t("widgets anordnen personalisieren dashboard", "widgets anordnen personalisieren dashboard arrange personalise personalize customise customize home"),
         icon: SlidersHorizontal,
         run: () => {
           go("home");

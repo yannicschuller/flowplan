@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { viewTabs } from "./database-controls";
 
-// US English: the English texts with month-first dates and weeks from
-// Sunday. "Automatic" picks it for a US browser; British English ("en")
+// US English: American spelling, month-first dates and weeks from Sunday.
+// "Automatic" picks it for a US browser; British English ("en")
 // stays as it was for everyone who chose it.
 test.use({ locale: "en-US", extraHTTPHeaders: { "Accept-Language": "en-US,en;q=0.9" } });
 
@@ -76,4 +76,22 @@ test("US English is offered in the language list next to English", async ({ page
   // Automatic, and it follows the browser.
   await expect(select).toHaveValue("");
   await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+});
+
+test("US English is spelled American, English British", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (m) => m.type() === "error" && /hydrat/i.test(m.text()) && errors.push(m.text()));
+  page.on("pageerror", (e) => errors.push(e.message));
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  await page.request.post("/api/command", { headers: { origin }, data: { action: "profile.onboarded" } });
+  await page.goto("/#settings/appearance/page-open");
+  const opening = page.getByRole("radiogroup", { name: "Open pages", exact: true });
+  await expect(opening.getByRole("radio", { name: "Centered", exact: true })).toBeAttached({ timeout: 60_000 });
+  // The other English, chosen for this browser.
+  await page.context().addCookies([{ name: "flowplan-lang", value: "en", url: origin }]);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(opening.getByRole("radio", { name: "Centred", exact: true })).toBeAttached({ timeout: 60_000 });
+  expect(errors).toEqual([]);
 });
