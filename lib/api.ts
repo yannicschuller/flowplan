@@ -741,6 +741,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       // Which office files the instance's office server opens (#1664,
       // lib/office-server.ts); left out without one.
       ...(await officeOffer().then((office) => (office ? { office } : {}))),
+      // Folders over WebDAV (#1663): without it its settings are not there.
+      ...((await instanceSettings()).webdav && !user.demo ? { webdav: true } : {}),
       legal: legalLinks(),
       // The marketplace's origin and this version (lib/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
@@ -1326,7 +1328,7 @@ async function runCommand(
   // signed-in person only.
   if (
     user.apiScope &&
-    (action.startsWith("admin.") || action.startsWith("token.") || action.startsWith("ai.") || action.startsWith("emergency.") || action.startsWith("deadman.") || action.startsWith("protection."))
+    (action.startsWith("admin.") || action.startsWith("token.") || action.startsWith("ai.") || action.startsWith("emergency.") || action.startsWith("deadman.") || action.startsWith("protection.") || action.startsWith("webdav."))
   )
     throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
   if (user.demo && !demoAllows(action, b))
@@ -5915,6 +5917,13 @@ async function runCommand(
         break;
       case "token.revoke":
         await revokeApiToken(user, b.id);
+        break;
+      // App passwords for folders over WebDAV (#1663, lib/webdav-passwords.ts).
+      case "webdav.create":
+        result = await (await import("./webdav-passwords")).createWebdavPassword(user, b);
+        break;
+      case "webdav.revoke":
+        await (await import("./webdav-passwords")).revokeWebdavPassword(user, b.id);
         break;
       case "webhook.delete":
         await deleteWebhook(user, b);

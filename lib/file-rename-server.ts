@@ -32,7 +32,7 @@ import { mayDeleteFiles } from "./media-library";
 import { readableFile } from "./file-access";
 import { isEncryptedPage } from "./e2ee-server";
 import { pagesChanged } from "./workspace-live";
-import { renamedFileName, type FileNameProblem } from "./file-rename";
+import { renamedFileName, wholeFileName, type FileNameProblem } from "./file-rename";
 import { addFormerName } from "./file-live-names";
 import type { Identity, Page } from "./types";
 
@@ -134,7 +134,9 @@ export async function markFileShown(fileId: string, page: Pick<Page, "id" | "wor
 
 // `after`: the command's work for after its commit (lib/api.ts) – open
 // editors get the change once it is stored; without it, right away.
-export async function renameFile(user: Identity, input: Record<string, unknown>, after?: (() => unknown)[]) {
+// `whole`: a network drive renames with the extension (#1663, lib/webdav.ts):
+// the new name as it is and what the file then is.
+export async function renameFile(user: Identity, input: Record<string, unknown>, after?: (() => unknown)[], whole?: { mime: string }) {
   const fileId = z.string().uuid().parse(input.fileId);
   const typed = z.string().max(1000).parse(input.name);
   const { file, page, blocked } = await fileChange(user, fileId);
@@ -142,7 +144,7 @@ export async function renameFile(user: Identity, input: Record<string, unknown>,
     const [status, message] = REFUSALS[blocked ?? "read-only"];
     throw new HttpError(status, message);
   }
-  const next = renamedFileName(file.name || "", typed);
+  const next = whole ? wholeFileName(typed) : renamedFileName(file.name || "", typed);
   if ("problem" in next) throw new HttpError(400, PROBLEMS[next.problem]);
   const name = next.name;
   if (name === file.name) return { ok: true, id: file.id, name, url: `/api/files/${file.id}` };
@@ -156,6 +158,7 @@ export async function renameFile(user: Identity, input: Record<string, unknown>,
       await folderEdited(user, page.id);
     }
     await run("UPDATE files SET name=?,former_names=? WHERE id=?", name, addFormerName(file.former_names, file.name || "", name), file.id);
+    if (whole) await run("UPDATE files SET mime=? WHERE id=?", whole.mime, file.id);
     await audit(user.id, "file.renamed", file.id, `${file.name} → ${name}`);
     for (const pageId of await markFileShown(file.id, page)) changed.add(pageId);
   }, user);

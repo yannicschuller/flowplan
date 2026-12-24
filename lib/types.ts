@@ -687,6 +687,8 @@ export type Bootstrap = {
     nextcloudServers?: string[];
     // Which office files the instance's office server opens (#1664).
     office?: import("./office-edit").OfficeOffer;
+    // Folders open as a network drive over WebDAV (#1663).
+    webdav?: boolean;
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).
     legal?: { imprint?: string; privacy?: string };
     // The Flowplan Marketplace (lib/marketplace-config.ts); null: switched off.

@@ -47,6 +47,7 @@ const BLOCKED = new Set([
   "group.member",
   "calendar.feed",
   "token.create",
+  "webdav.create",
   "webhook.delete",
   "sso.mapping.add",
   "sso.mapping.delete",

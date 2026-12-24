@@ -9,7 +9,7 @@ import { join } from "node:path";
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-server-core-"));
 
 // Small modules that never lead into the core.
-const EARLY = ["mail-relay-install", "proxy-auth-config", "node-web-storage", "restarts/log-file", "cluster/processes", "build-info", "restarts/tracker", "cluster/runtime", "db-driver/pool-stats", "runtime-metrics", "i18n-catalogs-server", "cluster/config", "tls-trust", "request-context"];
+const EARLY = ["mail-relay-install", "webdav-install", "proxy-auth-config", "node-web-storage", "restarts/log-file", "cluster/processes", "build-info", "restarts/tracker", "cluster/runtime", "db-driver/pool-stats", "runtime-metrics", "i18n-catalogs-server", "cluster/config", "tls-trust", "request-context"];
 const importsOf = (file: string) => [...readFileSync(file, "utf8").matchAll(/\bimport\("(\.[^"]+)"\)/g)].map((m) => m[1].replace(/^\.\/(lib\/)?/, ""));
 
 test("instrumentation.ts loads the core through lib/server-core.ts, everything else is small", () => {
@@ -21,6 +21,8 @@ test("instrumentation.ts loads the core through lib/server-core.ts, everything e
     "timed jobs belong into lib/server-workers.ts, other parts of the server into lib/server-core.ts",
   );
   assert.deepEqual(importsOf("lib/mail-relay-install.ts"), ["server-core"]);
+  // Types only: nothing of the server comes along with the methods of WebDAV.
+  assert.doesNotMatch(readFileSync("lib/webdav-install.ts", "utf8"), /^import (?!type )|\bimport\(|\brequire\(/m);
   assert.deepEqual(importsOf("lib/server-core.ts"), []);
   assert.deepEqual(importsOf("lib/server-workers.ts"), []);
   assert.match(readFileSync("lib/server-core.ts", "utf8"), /^import "\.\/api";$/m);

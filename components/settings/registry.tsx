@@ -67,6 +67,7 @@ const DevicesSection = dynamic(() => loadView(() => import("./user/devices")), {
 const ApiSection = dynamic(() => loadView(() => import("./user/api")), { ssr: false, loading: Loading });
 const WebhooksSection = dynamic(() => loadView(() => import("./user/webhooks")), { ssr: false, loading: Loading });
 const ConnectionsSection = dynamic(() => loadView(() => import("./user/connections")), { ssr: false, loading: Loading });
+const DriveSection = dynamic(() => loadView(() => import("./user/drive")), { ssr: false, loading: Loading });
 const ClipperSection = dynamic(() => loadView(() => import("./user/clipper")), { ssr: false, loading: Loading });
 const WorkspaceSection = dynamic(() => loadView(() => import("./user/workspace")), { ssr: false, loading: Loading });
 const WorkspaceLookSection = dynamic(() => loadView(() => import("./user/workspace-look")), { ssr: false, loading: Loading });
@@ -162,6 +163,7 @@ const USER_COMPONENTS: Record<string, ComponentType> = {
   api: ApiSection,
   webhooks: WebhooksSection,
   connections: ConnectionsSection,
+  drive: DriveSection,
   clipper: ClipperSection,
   workspace: WorkspaceSection,
   look: WorkspaceLookSection,
@@ -221,6 +223,7 @@ const PRELOAD: Record<string, () => Promise<unknown>> = {
   "settings/api": () => import("./user/api"),
   "settings/webhooks": () => import("./user/webhooks"),
   "settings/connections": () => import("./user/connections"),
+  "settings/drive": () => import("./user/drive"),
   "settings/clipper": () => import("./user/clipper"),
   "settings/workspace": () => import("./user/workspace"),
   "settings/look": () => import("./user/workspace-look"),

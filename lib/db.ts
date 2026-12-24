@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 222;
+export const SCHEMA_VERSION = 223;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2253,6 +2253,10 @@ function migrate(d: DatabaseSync) {
   // would leave the rights of an open editor standing when an account is
   // deleted or merged, hence the number.
   migrateOfficeEditing(d);
+  // Schema 223 – folders over WebDAV (#1663, lib/webdav.ts): app passwords,
+  // locks and what is only there for a moment. An older version would keep a
+  // deleted or merged account's app passwords, hence the number.
+  migrateWebdav(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4575,6 +4579,30 @@ export function migrateOfficeEditing(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS office_tokens_user ON office_tokens(user_id);
     CREATE INDEX IF NOT EXISTS office_tokens_expires ON office_tokens(expires_at);
     CREATE TABLE IF NOT EXISTS office_locks(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,lock_id TEXT NOT NULL,session TEXT NOT NULL,version INTEGER NOT NULL,expires_at INTEGER NOT NULL);`);
+}
+// Schema 223 – folders over WebDAV (#1663).
+// webdav_passwords: a person's app passwords (lib/webdav-passwords.ts); only
+//   the hash is kept. spaces: the ids of the chosen spaces as JSON, NULL: all.
+// webdav_locks: the locks clients hold (lib/webdav-locks.ts), an hour at
+//   most. resource: "f:<file>", "p:<folder>" or "s:<path>" (webdav_scratch).
+// webdav_scratch: what operating systems and programs put beside the files
+//   for themselves (._x, .DS_Store, ~$x; lib/webdav-scratch.ts): readable for
+//   the person who sent it, never part of a folder, gone after a day. data
+//   NULL: a folder of that kind.
+// webdav_aside: a file a program moved aside to save a new one under its
+//   name (lib/webdav-aside.ts), for a few minutes. version NULL: nothing new
+//   has come yet, else the version that was moved aside.
+export function migrateWebdav(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS webdav_passwords(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,scope TEXT NOT NULL CHECK(scope IN ('read','write')),spaces TEXT,created_at INTEGER NOT NULL,expires_at INTEGER,last_used_at INTEGER);
+    CREATE INDEX IF NOT EXISTS webdav_passwords_user ON webdav_passwords(user_id);
+    CREATE TABLE IF NOT EXISTS webdav_locks(token TEXT PRIMARY KEY,password_id TEXT NOT NULL REFERENCES webdav_passwords(id) ON DELETE CASCADE,resource TEXT NOT NULL,shared INTEGER NOT NULL DEFAULT 0,deep INTEGER NOT NULL DEFAULT 0,owner TEXT NOT NULL DEFAULT '',href TEXT NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS webdav_locks_resource ON webdav_locks(resource);
+    CREATE INDEX IF NOT EXISTS webdav_locks_password ON webdav_locks(password_id);
+    CREATE INDEX IF NOT EXISTS webdav_locks_expires ON webdav_locks(expires_at);
+    CREATE TABLE IF NOT EXISTS webdav_scratch(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,path TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,data BLOB,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,path));
+    CREATE INDEX IF NOT EXISTS webdav_scratch_updated ON webdav_scratch(updated_at);
+    CREATE TABLE IF NOT EXISTS webdav_aside(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,name TEXT NOT NULL,version INTEGER,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS webdav_aside_user ON webdav_aside(user_id);`);
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

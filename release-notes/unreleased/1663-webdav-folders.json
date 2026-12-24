@@ -1,0 +1,10 @@
+{
+  "section": "features",
+  "de": "Ordner als Netzlaufwerk (WebDAV): Bereiche und Ordner in Finder, Windows-Explorer, Linux oder rclone öffnen, mit App-Passwörtern aus den Einstellungen. Überschriebene Dateien werden neue Versionen. Einzuschalten unter Administration → Erweiterungen & Domains",
+  "en": "Folders as a network drive (WebDAV): open spaces and folders in Finder, Windows Explorer, Linux or rclone, with app passwords from the settings. Overwritten files become new versions. Switch it on under Administration → Extensions & domains",
+  "fr": "Dossiers comme lecteur réseau (WebDAV) : ouvrez espaces et dossiers dans le Finder, l’Explorateur Windows, Linux ou rclone, avec des mots de passe d’application. Les fichiers remplacés deviennent de nouvelles versions. À activer sous Administration → Extensions et domaines",
+  "zh": "将文件夹作为网络驱动器 (WebDAV)：使用设置中的应用专用密码，在“访达”、Windows 资源管理器、Linux 或 rclone 中打开空间和文件夹。覆盖的文件会成为新版本。在“管理 → 扩展与域名”中开启",
+  "issues": [
+    1663
+  ]
+}

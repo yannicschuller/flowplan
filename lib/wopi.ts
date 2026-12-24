@@ -22,15 +22,12 @@
 //
 // Saving as another file and renaming (PutRelativeFile, RenameFile) are not
 // offered: CheckFileInfo says so, and asked for anyway they answer 501.
-import { randomBytes } from "node:crypto";
-import { mkdirSync, rmSync } from "node:fs";
-import { open } from "node:fs/promises";
-import { resolve } from "node:path";
+import { rmSync } from "node:fs";
 import { HttpError, refuseWhileReadOnly } from "./auth";
 import { fileResponse } from "./file-response";
 import { fileRow, replaceFileContent, VERSION_CONFLICT } from "./file-versions";
-import { incomingDir, sweepIncoming } from "./multipart-stream";
-import { currentLock, lockFile, noteSaved, refreshLock, relockFile, unlockFile, type LockAnswer } from "./office-locks";
+import { receiveBody } from "./multipart-stream";
+import { currentLock, heldOverWebdav, lockFile, noteSaved, refreshLock, relockFile, unlockFile, WEBDAV_LOCK, type LockAnswer } from "./office-locks";
 import { proofValid, type Proof } from "./office-proof";
 import { discovery, officeServer, officeWopiBase, renewedDiscovery, type OfficeServer } from "./office-server";
 import { officeAccess, officeToken, type OfficeAccess, type OfficeToken } from "./office-sessions";
@@ -151,35 +148,7 @@ async function getFile(req: Request, fileId: string) {
 }
 
 // The body next to the uploads, never held in memory; null: too large.
-async function receive(req: Request, maxBytes: number): Promise<{ path: string; size: number; head: Buffer } | null> {
-  if (Number(req.headers.get("content-length") || 0) > maxBytes) return null;
-  sweepIncoming(uploadsDir());
-  mkdirSync(incomingDir(uploadsDir()), { recursive: true });
-  const path = resolve(incomingDir(uploadsDir()), `office-${randomBytes(12).toString("hex")}`);
-  const handle = await open(path, "wx", 0o600);
-  let size = 0,
-    head = Buffer.alloc(0),
-    done = false;
-  try {
-    const reader = req.body?.getReader();
-    while (reader) {
-      const part = await reader.read();
-      if (part.done) break;
-      size += part.value.length;
-      if (size > maxBytes) {
-        void reader.cancel().catch(() => {});
-        return null;
-      }
-      if (head.length < 8) head = Buffer.concat([head, part.value.subarray(0, 8)]);
-      for (let at = 0; at < part.value.length; ) at += (await handle.write(part.value, at)).bytesWritten;
-    }
-    done = true;
-  } finally {
-    await handle.close();
-    if (!done) rmSync(path, { force: true });
-  }
-  return { path, size, head };
-}
+const receive = (req: Request, maxBytes: number) => receiveBody(req, { uploads: uploadsDir(), prefix: "office", maxBytes });
 // Every format here is a ZIP archive or, the old ones and those with a
 // password, a compound file. Anything else is no office file.
 const isOfficeContent = (head: Buffer) => head.subarray(0, 4).equals(Buffer.from([0x50, 0x4b, 3, 4])) || head.subarray(0, 4).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0]));
@@ -195,6 +164,7 @@ async function putFile(req: Request, fileId: string) {
     const lock = await currentLock(fileId);
     // Without a lock only the first content of an empty file.
     if (lock ? lock.lock_id !== named : size > 0) return { refused: conflict(lock?.lock_id ?? "") };
+    if (!lock && (await heldOverWebdav(fileId))) return { refused: conflict(WEBDAV_LOCK) };
     return { lock };
   };
   const before = await held(asked.access.file.size);
