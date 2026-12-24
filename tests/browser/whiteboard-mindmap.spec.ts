@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import * as Y from "yjs";
 import { boardInsert } from "./whiteboard-ui";
 
 // Mind maps on the whiteboard (docs/specs/mind-maps.md,
@@ -33,6 +34,15 @@ async function write(page: Page, text: string) {
   await expect(topic(page, text)).toBeVisible();
 }
 const level = (page: Page, name: string) => topic(page, name).getAttribute("aria-level");
+// Whether the server has `first` before `second`.
+async function storedOrder(page: Page, id: string, first: string, second: string) {
+  const data = await (await page.request.get(`/api/pages/${id}`)).json();
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, Buffer.from(data.whiteboard.state, "base64"));
+  const items = Object.values(doc.getMap("items").toJSON()) as { text?: string; mindOrder?: number }[];
+  const order = (text: string) => items.find((i) => i.text === text)?.mindOrder ?? NaN;
+  return order(first) < order(second);
+}
 const toast = (page: Page) => page.locator(".toast", { hasText: "Ast gelöscht" });
 const center = async (page: Page, name: string) => {
   const box = (await topic(page, name).boundingBox())!;
@@ -219,10 +229,20 @@ test("mind map: dragging topics to another place", async ({ page }, info) => {
   await topic(page, "Alpha").click();
   await expect(topic(page, "Alpha")).toHaveAttribute("aria-selected", "true");
 
-  // On a locked board topics stay where they are.
-  await expect(page.getByText("Gespeichert", { exact: true }).first()).toBeVisible();
+  // Locked while a topic is dragged: the drag is given up. The order is on the
+  // server first: a locked page takes no more changes.
+  await expect.poll(() => storedOrder(page, id, "Gamma", "Alpha"), { timeout: 15_000 }).toBe(true);
+  const onto = await center(page, "Alpha");
+  await take("Gamma");
+  await page.mouse.move(onto.x, onto.y, { steps: 8 });
+  await expect(ghost).toBeVisible();
   const lock = await page.request.post("/api/command", { headers: { origin }, data: { action: "page.update", pageId: id, patch: { locked: true } } });
   expect(lock.ok(), await lock.text()).toBe(true);
+  await expect(ghost).toHaveCount(0, { timeout: 15_000 });
+  await page.mouse.up();
+  expect(await level(page, "Gamma")).toBe("2");
+
+  // On a locked board topics stay where they are.
   await page.reload();
   await expect(topic(page, "Gamma")).toBeVisible();
   const goal = await center(page, "Alpha");
