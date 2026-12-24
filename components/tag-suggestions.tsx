@@ -100,7 +100,9 @@ export function TagSuggestList({
             role="option"
             aria-selected={i === active}
             className={`fp-select-option${i === active ? " active" : ""}`}
-            onPointerEnter={(e) => e.pointerType === "mouse" && onActive(i)}
+            // Only a mouse that moves: a list that opens or scrolls under a
+            // resting one keeps what the arrow keys chose.
+            onPointerMove={(e) => e.pointerType === "mouse" && (e.movementX || e.movementY) && i !== active && onActive(i)}
             onClick={() => onPick(tag)}
           >
             <span className="tag-suggest-name">
