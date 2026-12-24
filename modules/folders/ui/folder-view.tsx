@@ -6,8 +6,7 @@
 // copying, downloading, deleting, one file or several. Files open in the
 // viewers they open in everywhere. Read-only without the edit right, on a
 // locked page and while folders are switched off.
-import "@/modules/folders/ui/folder.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import {
   ArrowSquareIn,
   ArrowSquareOut,
@@ -32,7 +31,12 @@ import {
 } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
 import { api, PageIcon, reportError } from "@/modules/ui/ui/ui";
-import { Button, EmptyState } from "@/modules/ui/ui/ui-kit";
+import { Button, EmptyState, IconButton } from "@/modules/ui/ui/ui-kit";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { elementOf, nodeOf } from "@/modules/ui/dom-target";
+import { errorMessage } from "@/modules/platform/error-message";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
 import { ContextMenu } from "@/modules/ui/ui/context-menu";
 import type { ContextMenuItem } from "@/modules/ui/ui/context-menu-item";
 import { FileThumb, fileViewerProps } from "@/modules/files/ui/file-thumb";
@@ -44,6 +48,7 @@ import { FileNameField } from "@/modules/files/ui/file-name-field";
 import { FOLDER_PICKER } from "./folder-tree-uploads";
 import { downloadZip } from "./folder-zip";
 import { FolderDrop, FolderTargetDialog } from "./folder-target-dialog";
+import { FOLDER, folderAction, folderEntry, folderLink, folderList, folderMeta, folderName, folderPerson, folderPicture, folderSelect, folderSize, META_TEXT, TOOLBAR, TOTAL } from "./folder-styles";
 import { useItemMenu } from "@/modules/ui/ui/item-menu";
 import type { MediaTargetProps } from "@/modules/files/ui/media-library";
 import { openPdfPanel } from "@/modules/ui/ui/pdf-loader";
@@ -70,6 +75,7 @@ import {
 import type { FolderFile, FolderListing, FolderPage } from "@/modules/folders/folders";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
 import { serverMessage } from "@/modules/i18n/server-message";
+import { cn } from "@/modules/ui/cn";
 import { sizeText } from "@/modules/shared/size-text";
 import type { MediaKind } from "@/modules/files/media-library";
 import type { Page } from "@/modules/shared/types";
@@ -94,6 +100,9 @@ const SORTS: [FolderLook["sort"], string, string][] = [
   ["person", "Person", "Person"],
 ];
 type Target = { mode: "move" | "copy"; files: FolderFile[] };
+// A filter reads as text until the mouse or the keyboard is on it.
+const FILTER = "w-auto max-w-40 px-2 py-1 border-transparent bg-transparent text-md text-secondary-text hover:bg-hover pointer-coarse:min-h-11";
+const LOOK_BUTTON = "inline-flex size-6 items-center justify-center p-0 pointer-coarse:size-11";
 
 export type FolderViewProps = {
   page: Pick<Page, "id" | "space_id" | "workspace_id" | "title">;
@@ -152,9 +161,9 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   const list = useRef<HTMLUListElement>(null);
   const last = useRef<string | null>(null);
   const files = useMemo(() => listing?.files ?? [], [listing]);
-  const shown = useRef(0);
-  shown.current = files.length;
+  const shown = useLiveRef(files.length);
   const request = useRef(0);
+  const times = useRef(new Map<string, string>());
   const { sort, dir, view } = look;
 
   const load = useCallback(
@@ -163,76 +172,70 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       setLoading(true);
       try {
         const answer = await fetch(`/api/pages/${folderId}/folder?${new URLSearchParams({ sort, dir, kind, person, q: query, offset: String(offset), limit: String(limit) })}`, { signal, cache: "no-store" });
-        const data = (await answer.json()) as FolderListing & { error?: string };
+        const data: FolderListing & { error?: string } = await answer.json();
         if (!answer.ok) throw new Error(serverMessage(data.error));
         if (mine !== request.current) return;
         setError("");
+        // A new version made elsewhere (#1659): its picture is loaded again.
+        for (const file of data.files) {
+          const known = times.current.get(file.id);
+          if (known && known !== file.createdAt) fileContentChanged(file.id);
+          times.current.set(file.id, file.createdAt);
+        }
         // A file that moved between two windows is not listed twice.
         setListing((before) => (offset && before ? { ...data, pages: before.pages, files: [...before.files, ...data.files.filter((f) => !before.files.some((b) => b.id === f.id))] } : data));
       } catch (e) {
-        if ((e as Error).name === "AbortError" || mine !== request.current) return;
-        setError(e instanceof TypeError ? t("Der Ordner lässt sich gerade nicht laden. Prüfe deine Verbindung.", "The folder can't be loaded right now. Check your connection.") : (e as Error).message);
+        if ((e instanceof Error && e.name === "AbortError") || mine !== request.current) return;
+        setError(e instanceof TypeError ? t("Der Ordner lässt sich gerade nicht laden. Prüfe deine Verbindung.", "The folder can't be loaded right now. Check your connection.") : (errorMessage(e) ?? ""));
       } finally {
         if (mine === request.current) setLoading(false);
       }
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- t only for the message
-    [folderId, sort, dir, kind, person, query],
+    [folderId, sort, dir, kind, person, query, t],
   );
   // Another order or filter: from the start, the selection goes.
   const filter = `${folderId}/${sort}/${dir}/${kind}/${person}/${query}`;
-  useEffect(() => setSelected((s) => (s.size ? new Set() : s)), [filter]);
+  const [selectedIn, setSelectedIn] = useState(filter);
+  if (selectedIn !== filter) {
+    setSelectedIn(filter);
+    setSelected(new Set());
+  }
   // The pages below, as the tree knows them: a new subfolder shows at once.
   const below = useMemo(() => pages.filter((p) => p.parent_id === folderId).map((p) => `${p.id}:${p.updated_at}:${p.title}:${p.icon}`).join(), [pages, folderId]);
   const typed = useRef(query);
-  useEffect(() => {
-    const controller = new AbortController();
-    // Typing waits a moment; everything else loads at once. What was loaded
-    // further down stays loaded after a change.
-    const wait = typed.current === query ? 0 : 250;
-    typed.current = query;
-    const timer = setTimeout(() => void load(0, Math.min(500, Math.max(WINDOW, shown.current)), controller.signal), wait);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [load, reload, revision, below, query]);
+  // Typing waits a moment; everything else loads at once. What was loaded
+  // further down stays loaded after a change.
+  const loadShown = useCallback(
+    async (signal: AbortSignal) => {
+      const waits = typed.current !== query;
+      typed.current = query;
+      if (waits) await new Promise((done) => setTimeout(done, 250));
+      signal.throwIfAborted();
+      await load(0, Math.min(500, Math.max(WINDOW, shown.current ?? 0)), signal);
+    },
+    [load, query, shown],
+  );
+  useAbortableTask(loadShown, { reload, revision: `${revision}/${below}`, onError: reportError });
   // Uploads and moves made in this window, a file renamed elsewhere in it.
-  useEffect(() => {
-    const changed = (e: Event) => {
-      const ids = (e as CustomEvent<string[]>).detail;
-      if (ids.includes(folderId) || pages.some((p) => p.parent_id === folderId && ids.includes(p.id))) setReload((n) => n + 1);
-    };
-    const renamed = (e: Event) => {
-      const file = (e as CustomEvent<FileRenamed>).detail;
-      setListing((l) => l && { ...l, files: l.files.map((f) => (f.id === file.id ? { ...f, name: file.name } : f)) });
-    };
-    window.addEventListener(FOLDER_CHANGED_EVENT, changed);
-    const replaced = () => setReload((n) => n + 1);
-    window.addEventListener(FILE_RENAMED_EVENT, renamed);
-    window.addEventListener(FILE_REPLACED_EVENT, replaced);
-    return () => {
-      window.removeEventListener(FOLDER_CHANGED_EVENT, changed);
-      window.removeEventListener(FILE_RENAMED_EVENT, renamed);
-      window.removeEventListener(FILE_REPLACED_EVENT, replaced);
-    };
-  }, [folderId, pages]);
-  // A new version made elsewhere (#1659): its picture is loaded again.
-  const times = useRef(new Map<string, string>());
-  useEffect(() => {
-    for (const file of files) {
-      const before = times.current.get(file.id);
-      if (before && before !== file.createdAt) fileContentChanged(file.id);
-      times.current.set(file.id, file.createdAt);
-    }
-  }, [files]);
+  useWindowListener(FOLDER_CHANGED_EVENT, (e: CustomEventInit<string[]>) => {
+    const ids = e.detail ?? [];
+    if (ids.includes(folderId) || pages.some((p) => p.parent_id === folderId && ids.includes(p.id))) setReload((n) => n + 1);
+  });
+  useWindowListener(FILE_RENAMED_EVENT, (e: CustomEventInit<FileRenamed>) => {
+    const file = e.detail;
+    if (!file) return;
+    setListing((l) => l && { ...l, files: l.files.map((f) => (f.id === file.id ? { ...f, name: file.name } : f)) });
+  });
+  useWindowListener(FILE_REPLACED_EVENT, () => setReload((n) => n + 1));
   // Files that are gone are no longer selected.
-  useEffect(() => {
+  const [selectedOf, setSelectedOf] = useState(files);
+  if (selectedOf !== files) {
+    setSelectedOf(files);
     setSelected((s) => {
       const still = [...s].filter((id) => files.some((f) => f.id === id));
       return still.length === s.size ? s : new Set(still);
     });
-  }, [files]);
+  }
 
   const canEdit = editable && listing?.canEdit !== false;
   const upload = (chosen: File[]) => chosen.length && uploadToFolder({ folderId, spaceId: page.space_id, files: chosen });
@@ -270,7 +273,10 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   }
   // One file as it is, several as one ZIP (#1660).
   function download(wanted: FolderFile[]) {
-    if (wanted.length > 1) return void downloadZip(folderZipUrl(folderId, wanted.map((f) => f.id)), t);
+    if (wanted.length > 1) {
+      downloadZip(folderZipUrl(folderId, wanted.map((f) => f.id)), t).catch(reportError);
+      return;
+    }
     const link = document.createElement("a");
     link.href = wanted[0].url;
     link.download = wanted[0].name;
@@ -299,7 +305,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
     items.push({ icon: <DownloadSimple />, label: many ? t(`${many.length} Dateien als ZIP herunterladen`, `Download ${many.length} files as ZIP`) : t("Herunterladen", "Download"), disabled: them.length > FILES_BULK_MAX, run: () => download(them) });
     if (!many)
       items.push(
-        { icon: <LinkSimple />, label: t("Link kopieren", "Copy link"), run: () => void copyLink(file) },
+        { icon: <LinkSimple />, label: t("Link kopieren", "Copy link"), run: () => { copyLink(file).catch(reportError); } },
         ...(renderTarget ? [{ icon: <ArrowSquareIn />, label: t("In Seite einfügen …", "Insert into page …"), run: () => setInsert(file) }] : []),
         ...(canEdit
           ? [
@@ -311,7 +317,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       );
     if (canEdit) items.push({ icon: <FolderSimple />, label: t("Verschieben …", "Move …"), run: () => setTarget({ mode: "move", files: them }) });
     items.push({ icon: <CopySimple />, label: t("In Ordner kopieren …", "Copy to folder …"), run: () => setTarget({ mode: "copy", files: them }) });
-    if (canEdit) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => void trash(them) });
+    if (canEdit) items.push("separator", { icon: <Trash />, label: t("In den Papierkorb", "Move to trash"), danger: true, disabled: busy, run: () => { trash(them).catch(reportError); } });
     return items;
   }
 
@@ -335,7 +341,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       if (over !== id) setOver(id);
     },
     onDragLeave: (e: DragEvent<HTMLElement>) => {
-      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o === id ? null : o));
+      if (!e.currentTarget.contains(nodeOf(e.relatedTarget))) setOver((o) => (o === id ? null : o));
     },
     onDrop: (e: DragEvent<HTMLElement>) => {
       setOver(null);
@@ -349,10 +355,12 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           uploadToFolder({ folderId: id, spaceId: page.space_id, files: [], tree: { dropped: taken } });
           return;
         }
-        void resolveDropped(taken).then(({ files: dropped, errors }) => {
-          for (const problem of errors) reportError(problem);
-          if (dropped.length) uploadToFolder({ folderId: id, spaceId: page.space_id, files: dropped });
-        });
+        resolveDropped(taken)
+          .then(({ files: dropped, errors }) => {
+            for (const problem of errors) reportError(problem);
+            if (dropped.length) uploadToFolder({ folderId: id, spaceId: page.space_id, files: dropped });
+          })
+          .catch(reportError);
         return;
       }
       const moved = draggedFiles(e.dataTransfer.getData(FOLDER_FILES_TYPE));
@@ -366,8 +374,8 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   // Keys in the list: arrows from file to file, Space selects (with Shift up
   // to here), Mod+A all, Escape none, F2 renames, Delete to the trash.
   const keys = (e: KeyboardEvent<HTMLUListElement>) => {
-    const on = e.target as HTMLElement;
-    if (on.closest(".file-name-field")) return;
+    const on = elementOf(e.target);
+    if (!on || on.closest(".file-name-field")) return;
     const links = [...(list.current?.querySelectorAll<HTMLElement>(".folder-file-link, .folder-page-link") ?? [])];
     const row = on.closest<HTMLElement>("[data-folder-entry]");
     const at = links.findIndex((l) => row?.contains(l));
@@ -395,7 +403,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       setRenaming(file.id);
     } else if (e.key === "Delete" && file && canEdit && on.matches(".folder-file-link")) {
       e.preventDefault();
-      void trash(selected.has(file.id) ? chosen : [file]);
+      trash(selected.has(file.id) ? chosen : [file]).catch(reportError);
     }
   };
   const focusFile = (id: string) => requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-file-id="${CSS.escape(id)}"] .folder-file-link`)?.focus());
@@ -416,12 +424,12 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
   const pageEntry = (p: FolderPage) => (
     <li
       key={p.id}
-      className={`folder-entry folder-page${over === p.id ? " is-over" : ""}`}
+      className={folderEntry(view, { over: over === p.id })}
       data-folder-entry=""
       {...(p.kind === "folder" ? dropHandlers(p.id) : {})}
     >
       <a
-        className="folder-page-link"
+        className={cn(folderLink(view), "folder-page-link")}
         href={`#page=${p.id}`}
         onClick={(e: MouseEvent) => {
           if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -429,20 +437,20 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           onOpenPage(p.id);
         }}
       >
-        <span className="folder-picture" aria-hidden="true">
+        <span className={cn(folderPicture(view), "folder-picture")} aria-hidden="true">
           <PageIcon name={shownPageIcon(p.icon, p.kind)} size={view === "tiles" ? 36 : 20} />
         </span>
-        <span className="folder-name">{p.title || untitled}</span>
+        <span className={folderName(view)}>{p.title || untitled}</span>
       </a>
-      <span className="folder-meta">
-        {p.kind === "folder" && <span>{p.files === 1 ? t("1 Datei", "1 file") : t(`${p.files ?? 0} Dateien`, `${p.files ?? 0} files`)}</span>}
+      <span className={folderMeta(view, { page: true })}>
+        {p.kind === "folder" && <span className={META_TEXT}>{p.files === 1 ? t("1 Datei", "1 file") : t(`${p.files ?? 0} Dateien`, `${p.files ?? 0} files`)}</span>}
       </span>
     </li>
   );
   const fileEntry = (file: FolderFile) => (
     <li
       key={file.id}
-      className={`folder-entry folder-file${selected.has(file.id) ? " is-selected" : ""}`}
+      className={folderEntry(view, { selected: selected.has(file.id) })}
       data-folder-entry=""
       data-file-id={file.id}
       data-own-menu=""
@@ -450,17 +458,18 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
       onDragStart={(e) => dragStart(e, file)}
       {...menuHandlers(file)}
     >
-      <label className="folder-select">
+      <label className={folderSelect(view, selected.size > 0)}>
         <input
           type="checkbox"
+          className="m-0 size-4"
           checked={selected.has(file.id)}
           aria-label={t(`${file.name} auswählen`, `Select ${file.name}`)}
-          onChange={(e) => toggle(file.id, !!(e.nativeEvent as unknown as { shiftKey?: boolean }).shiftKey)}
+          onChange={({ nativeEvent }) => toggle(file.id, "shiftKey" in nativeEvent && nativeEvent.shiftKey === true)}
         />
       </label>
       {renaming === file.id ? (
-        <span className="folder-file-link">
-          <span className="folder-picture" aria-hidden="true">
+        <span className={cn(folderLink(view), "folder-file-link")}>
+          <span className={cn(folderPicture(view, selected.has(file.id)), "folder-picture")} aria-hidden="true">
             <FileThumb file={file} size={view === "tiles" ? 36 : 20} compact={view === "list"} />
           </span>
           <FileNameField
@@ -475,7 +484,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
         </span>
       ) : (
         <a
-          className="folder-file-link"
+          className={cn(folderLink(view), "folder-file-link")}
           href={file.url}
           target="_blank"
           rel="noopener noreferrer"
@@ -490,35 +499,34 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           {...fileViewerProps(file)}
           {...fileImageProps(file.mime)}
         >
-          <span className="folder-picture" aria-hidden="true">
+          <span className={cn(folderPicture(view, selected.has(file.id)), "folder-picture")} aria-hidden="true">
             <FileThumb file={file} size={view === "tiles" ? 36 : 20} compact={view === "list"} />
           </span>
-          <span className="folder-name">{file.name}</span>
+          <span className={folderName(view)}>{file.name}</span>
         </a>
       )}
-      <span className="folder-meta">
-        <span className="folder-size">{sizeText(file.size)}</span>
-        <span className="folder-date">{day(file.createdAt)}</span>
-        <span className="folder-person">{file.createdBy?.name}</span>
+      <span className={folderMeta(view)}>
+        <span className={folderSize(view)}>{sizeText(file.size)}</span>
+        <span className={cn(META_TEXT, "folder-date")}>{day(file.createdAt)}</span>
+        <span className={folderPerson(view)}>{file.createdBy?.name}</span>
       </span>
-      <button
-        type="button"
-        className="icon-button folder-more"
+      <IconButton
+        size="sm"
+        className={folderAction(view, menu?.item.id === file.id)}
         aria-haspopup="menu"
-        aria-label={t(`Aktionen für ${file.name}`, `Actions for ${file.name}`)}
-        title={t("Aktionen", "Actions")}
+        label={t(`Aktionen für ${file.name}`, `Actions for ${file.name}`)}
+        icon={<DotsThree weight="bold" aria-hidden />}
+        active={menu?.item.id === file.id}
         onClick={(e) => {
           const box = e.currentTarget.getBoundingClientRect();
           setMenu({ x: box.right - 8, y: box.bottom, item: file, element: e.currentTarget.closest("li")! });
         }}
-      >
-        <DotsThree size={18} weight="bold" />
-      </button>
+      />
     </li>
   );
 
   return (
-    <section className={`folder-view${over === folderId ? " is-over" : ""}`} aria-label={t("Inhalt des Ordners", "Folder content")} {...dropHandlers(folderId)}>
+    <section className={cn(FOLDER, over === folderId && "outline-2 outline-dashed outline-offset-8 outline-primary rounded-md")} aria-label={t("Inhalt des Ordners", "Folder content")} {...dropHandlers(folderId)}>
       <input
         ref={input}
         type="file"
@@ -545,37 +553,32 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           }}
         />
       )}
-      <div className="folder-toolbar">
+      <div className={TOOLBAR}>
         {(canEdit || (listing && !empty)) && (
-          <div className="folder-actions">
+          <div className="flex flex-wrap items-center gap-1 min-w-0">
             {canEdit && (
-              <button type="button" className="button primary compact" onClick={pick}>
-                <UploadSimple size={15} aria-hidden="true" />
+              <Button variant="primary" size="sm" icon={<UploadSimple aria-hidden />} onClick={pick}>
                 {t("Hochladen", "Upload")}
-              </button>
+              </Button>
             )}
             {canEdit && picksFolders && (
-              <button type="button" className="button compact" onClick={() => treeInput.current?.click()}>
-                <TreeStructure size={15} aria-hidden="true" />
+              <Button variant="ghost" size="sm" icon={<TreeStructure aria-hidden />} onClick={() => treeInput.current?.click()}>
                 {t("Ordner hochladen …", "Upload folder …")}
-              </button>
+              </Button>
             )}
             {canEdit && onAddFolder && (
-              <button type="button" className="button compact" onClick={onAddFolder}>
-                <FolderSimplePlus size={15} aria-hidden="true" />
+              <Button variant="ghost" size="sm" icon={<FolderSimplePlus aria-hidden />} onClick={onAddFolder}>
                 {t("Neuer Unterordner", "New subfolder")}
-              </button>
+              </Button>
             )}
             {listing && !empty && (
-              <button type="button" className="icon-button" aria-label={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} title={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} onClick={() => void downloadZip(folderZipUrl(folderId), t)}>
-                <FileZip size={17} />
-              </button>
+              <IconButton size="sm" icon={<FileZip aria-hidden />} label={t("Ordner als ZIP herunterladen", "Download folder as ZIP")} onClick={() => { downloadZip(folderZipUrl(folderId), t).catch(reportError); }} />
             )}
           </div>
         )}
-        <input type="search" className="folder-search" aria-label={t("Im Ordner suchen", "Search in folder")} placeholder={t("Im Ordner suchen …", "Search in folder …")} value={query} onChange={(e) => setQuery(e.target.value)} />
-        <div className="folder-filters">
-          <Select aria-label={t("Art der Dateien", "Kind of files")} value={kind} onChange={(e) => setKind(e.target.value as MediaKind)}>
+        <input type="search" className="min-w-0 flex-[1_1_10rem] px-2.5 py-1 text-md folder-narrow:basis-full pointer-coarse:min-h-11" aria-label={t("Im Ordner suchen", "Search in folder")} placeholder={t("Im Ordner suchen …", "Search in folder …")} value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="ms-auto flex flex-wrap items-center gap-1 min-w-0 folder-narrow:ms-0">
+          <Select className={FILTER} aria-label={t("Art der Dateien", "Kind of files")} value={kind} onChange={(e) => setKind(KINDS.find(([id]) => id === e.target.value)?.[0] ?? "all")}>
             {KINDS.map(([id, de, en]) => (
               <option key={id} value={id}>
                 {t(de, en)}
@@ -583,7 +586,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
             ))}
           </Select>
           {((listing?.people.length ?? 0) > 1 || person) && (
-            <Select aria-label={t("Hochgeladen von", "Uploaded by")} value={person} onChange={(e) => setPerson(e.target.value)}>
+            <Select className={FILTER} aria-label={t("Hochgeladen von", "Uploaded by")} value={person} onChange={(e) => setPerson(e.target.value)}>
               <option value="">{t("Alle Personen", "All people")}</option>
               {listing?.people.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -592,7 +595,7 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
               ))}
             </Select>
           )}
-          <Select aria-label={t("Sortieren nach", "Sort by")} value={sort} onChange={(e) => setLook({ sort: e.target.value as FolderLook["sort"] })}>
+          <Select className={FILTER} aria-label={t("Sortieren nach", "Sort by")} value={sort} onChange={(e) => setLook({ sort: SORTS.find(([id]) => id === e.target.value)?.[0] ?? sort })}>
             {SORTS.map(([id, de, en]) => (
               <option key={id} value={id}>
                 {t(de, en)}
@@ -601,67 +604,65 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           </Select>
           <button
             type="button"
-            className="icon-button"
+            className="ui-icon-button ui-size-sm"
             aria-label={dir === "asc" ? t("Aufsteigend sortiert – umkehren", "Sorted ascending – reverse") : t("Absteigend sortiert – umkehren", "Sorted descending – reverse")}
             title={dir === "asc" ? t("Aufsteigend", "Ascending") : t("Absteigend", "Descending")}
             onClick={() => setLook({ dir: dir === "asc" ? "desc" : "asc" })}
           >
-            {dir === "asc" ? <SortAscending size={17} /> : <SortDescending size={17} />}
+            {dir === "asc" ? <SortAscending aria-hidden /> : <SortDescending aria-hidden />}
           </button>
-          <div className="segmented folder-look" role="group" aria-label={t("Darstellung", "Layout")}>
-            <button type="button" aria-pressed={view === "list"} aria-label={t("Liste", "List")} title={t("Liste", "List")} onClick={() => setLook({ view: "list" })}>
+          <div className="segmented ms-1" role="group" aria-label={t("Darstellung", "Layout")}>
+            <button type="button" className={LOOK_BUTTON} aria-pressed={view === "list"} aria-label={t("Liste", "List")} title={t("Liste", "List")} onClick={() => setLook({ view: "list" })}>
               <ListBullets size={16} />
             </button>
-            <button type="button" aria-pressed={view === "tiles"} aria-label={t("Kacheln", "Tiles")} title={t("Kacheln", "Tiles")} onClick={() => setLook({ view: "tiles" })}>
+            <button type="button" className={LOOK_BUTTON} aria-pressed={view === "tiles"} aria-label={t("Kacheln", "Tiles")} title={t("Kacheln", "Tiles")} onClick={() => setLook({ view: "tiles" })}>
               <SquaresFour size={16} />
             </button>
           </div>
         </div>
       </div>
-      {listing?.blocked === "off" && <p className="muted folder-note">{t("Ordner sind hier ausgeschaltet. Der Inhalt bleibt lesbar.", "Folders are switched off here. The content stays readable.")}</p>}
+      {listing?.blocked === "off" && <p className="m-0 text-md text-muted-foreground">{t("Ordner sind hier ausgeschaltet. Der Inhalt bleibt lesbar.", "Folders are switched off here. The content stays readable.")}</p>}
       {selected.size > 0 && (
-        <div className="media-selection-bar folder-selection position-sticky top-[0] z-3 flex flex-wrap items-center gap-[theme(--spacing-fixed-4)_theme(--spacing-fixed-12)] m-[0_0_theme(--spacing-fixed-12)] p-[theme(--spacing-fixed-6)_theme(--spacing-fixed-10)] rounded-[theme(--spacing-fixed-8)] [background:var(--surface)] [box-shadow:theme(--selection-bar-shadow)] [font-size:var(--text-md)]" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
-          <span role="status">
+        <div className="position-sticky top-0 z-3 flex flex-wrap items-center gap-1 px-2 py-1 border border-border rounded-control bg-background text-md shadow-raised" role="toolbar" aria-label={t("Dateiauswahl", "File selection")}>
+          <span role="status" className="me-auto px-1 font-semibold">
             {selected.size} {t("ausgewählt", "selected")}
           </span>
           {selected.size < files.length && (
-            <button type="button" className="text-button" onClick={() => setSelected(new Set(files.map((f) => f.id)))}>
+            <Button variant="ghost" size="sm" onClick={() => setSelected(new Set(files.map((f) => f.id)))}>
               {t("Alle auswählen", "Select all")}
-            </button>
+            </Button>
           )}
           {canEdit && (
-            <button type="button" className="text-button" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => setTarget({ mode: "move", files: chosen })}>
+            <Button variant="ghost" size="sm" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => setTarget({ mode: "move", files: chosen })}>
               {t("Verschieben …", "Move …")}
-            </button>
+            </Button>
           )}
-          <button type="button" className="text-button" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => setTarget({ mode: "copy", files: chosen })}>
+          <Button variant="ghost" size="sm" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => setTarget({ mode: "copy", files: chosen })}>
             {t("Kopieren …", "Copy …")}
-          </button>
-          <button type="button" className="text-button" disabled={selected.size > FILES_BULK_MAX} onClick={() => download(chosen)}>
+          </Button>
+          <Button variant="ghost" size="sm" disabled={selected.size > FILES_BULK_MAX} onClick={() => download(chosen)}>
             {selected.size > 1 ? t("Als ZIP herunterladen", "Download as ZIP") : t("Herunterladen", "Download")}
-          </button>
+          </Button>
           {canEdit && (
-            <button type="button" className="text-button danger" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => void trash(chosen)}>
+            <Button variant="ghost" size="sm" className="text-danger" disabled={busy || selected.size > FILES_BULK_MAX} onClick={() => { trash(chosen).catch(reportError); }}>
               {t("In den Papierkorb", "Move to trash")}
-            </button>
+            </Button>
           )}
-          {selected.size > FILES_BULK_MAX && <span className="muted">{t(`Höchstens ${FILES_BULK_MAX} Dateien auf einmal.`, `At most ${FILES_BULK_MAX} files at a time.`)}</span>}
-          <button type="button" className="icon-button" aria-label={t("Auswahl aufheben", "Clear selection")} title={t("Auswahl aufheben", "Clear selection")} onClick={() => setSelected(new Set())}>
-            <X size={15} />
-          </button>
+          {selected.size > FILES_BULK_MAX && <span className="px-1 text-sm text-muted-foreground">{t(`Höchstens ${FILES_BULK_MAX} Dateien auf einmal.`, `At most ${FILES_BULK_MAX} files at a time.`)}</span>}
+          <IconButton size="sm" icon={<X aria-hidden />} label={t("Auswahl aufheben", "Clear selection")} onClick={() => setSelected(new Set())} />
         </div>
       )}
       {error && (
         <p role="alert" className="field-error">
           {error}{" "}
-          <button type="button" className="text-button" onClick={() => setReload((n) => n + 1)}>
+          <Button size="sm" onClick={() => setReload((n) => n + 1)}>
             {t("Erneut versuchen", "Retry")}
-          </button>
+          </Button>
         </p>
       )}
       {!listing && !error && <ListSkeleton rows={6} />}
       {listing && !empty && (
-        <ul ref={list} className={`folder-list as-${view}`} aria-label={t("Unterordner, Seiten und Dateien", "Subfolders, pages and files")} aria-busy={loading || undefined} {...{ [FILE_IMAGES_ATTRIBUTE]: images }} onKeyDown={keys}>
+        <ul ref={list} className={cn(folderList(view), view === "tiles" && "as-tiles")} aria-label={t("Unterordner, Seiten und Dateien", "Subfolders, pages and files")} aria-busy={loading || undefined} {...{ [FILE_IMAGES_ATTRIBUTE]: images }} onKeyDown={keys}>
           {listing.pages.map(pageEntry)}
           {files.map(fileEntry)}
         </ul>
@@ -694,14 +695,14 @@ export default function FolderView({ page, editable, revision, spaces, pages, on
           />
         ))}
       {listing && listing.total > 0 && (
-        <p className="muted folder-total" role="status">
+        <p className={TOTAL} role="status">
           {listing.total === 1 ? t(`1 Datei · ${sizeText(listing.bytes)}`, `1 file · ${sizeText(listing.bytes)}`) : t(`${listing.total} Dateien · ${sizeText(listing.bytes)}`, `${listing.total} files · ${sizeText(listing.bytes)}`)}
         </p>
       )}
       {listing && files.length < listing.total && (
-        <button type="button" className="button" disabled={loading} onClick={() => void load(files.length, WINDOW)}>
+        <Button className="justify-self-start" disabled={loading} onClick={() => { load(files.length, WINDOW).catch(reportError); }}>
           {t("Weitere laden", "Load more")}
-        </button>
+        </Button>
       )}
       {target && (
         <FolderTargetDialog

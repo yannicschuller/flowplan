@@ -4485,6 +4485,7 @@
   ],
   "page-book-m-token": [
    "(optional)",
+   "1 property",
    "2fa",
    "2fa authenticator code recovery codes",
    "502 503 504 upstream ai provider embed image search calendar external",
@@ -5157,11 +5158,13 @@
    "workspaces quota storage usage full",
    "{0} h",
    "{0} min",
+   "{0} properties",
    "{0} will be told.",
    "“>” creates",
    "“Install the app” hint"
   ],
   "page-book-page": [
+   "1 property",
    "2fa",
    "2fa authenticator code recovery codes",
    "502 503 504 upstream ai provider embed image search calendar external",
@@ -5811,6 +5814,7 @@
    "workspaces quota storage usage full",
    "{0} h",
    "{0} min",
+   "{0} properties",
    "“>” creates",
    "“Install the app” hint"
   ],

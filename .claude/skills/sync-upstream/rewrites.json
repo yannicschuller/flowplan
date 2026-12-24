@@ -1655,7 +1655,7 @@
       "to": [
         "tests/limits-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets."
+      "note": "Fork-added tests or assertions (upstream's stay): 1af670991 fix(tests): limits-file golden names the host time zone <tz>; aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. The stored settings include the null displayTimeZone row. Use variable annotations to check Identity values without casts. Type mutable limits fixtures and validate raw import and export replies without changing round trips, rollback or golden bytes. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The stored settings snapshot includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. The golden holds the two settings of file versions."
     },
     {
       "from": "tests/list-indent.test.ts",
@@ -2143,7 +2143,7 @@
       "to": [
         "tests/settings-file.test.ts"
       ],
-      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. Sync cd3c8e4b: the golden lists the AI feature images."
+      "note": "Fork-added tests or assertions (upstream's stay): aab903115 refactor(admin): user and group limits, the limits and settings files, scheduled Markdown export and feedback target use the Drizzle query builder. Layers (admin upward edges): imports follow the files cut out of admin, now in modules/admin-console, modules/import-export/scheduled-markdown-export-run.ts and modules/api/instance-duties.ts. Use variable annotations to check Identity values without casts. Validate raw settings and limits replies and type rule fixtures while retaining secret, permission, rollback and byte comparisons. The golden lists the googleEmbeds and imageLibraryProvider settings of upstream 5ccd4679. The golden export lists the AI feature dashboards (#1277) (sync 80bc1288). The settings export includes Flowlets, Flowlet origins and Nextcloud servers. Sync 2778fd2c: the golden export holds the mail client's settings. Sync ee1381b1: Golden with this sync's settings (displays, memberDisplays) and the AI feature flowlets. Sync cd3c8e4b: the golden lists the AI feature images. The golden holds the two limits of file versions."
     },
     {
       "from": "tests/settings-level.test.ts",
@@ -102065,6 +102065,237 @@
         "modules/appointments/ui/booking-page.tsx"
       ],
       "note": "Sync 59fc4c9c: the route's markup is BookingPage."
+    },
+    {
+      "from": "modules/folders/ui/folder.css",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/folders/ui/folder-styles.ts",
+        "modules/folders/ui/folder-view.tsx",
+        "modules/folders/ui/public-folder.tsx",
+        "modules/folders/ui/folder-target-dialog.tsx"
+      ],
+      "note": "Tailwind: the whole sheet is utilities in the components.",
+      "prefixes": [
+        "folder-"
+      ]
+    },
+    {
+      "from": "modules/folders/ui/folder-tree.css",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/folders/ui/folder-tree-upload.tsx"
+      ],
+      "note": "Tailwind: the whole sheet is utilities in the components.",
+      "prefixes": [
+        "folder-tree-"
+      ]
+    },
+    {
+      "from": "modules/file-versions/ui/file-versions.css",
+      "names": [
+        "*"
+      ],
+      "to": [
+        "modules/file-versions/ui/file-versions-dialog.tsx"
+      ],
+      "note": "Tailwind: the whole sheet is utilities in the components.",
+      "prefixes": [
+        "file-version",
+        "same-name"
+      ]
+    },
+    {
+      "from": "app/globals.css",
+      "names": [
+        ".unsent-note-button",
+        ".unsent-list",
+        ".unsent-title",
+        ".unsent-actions"
+      ],
+      "to": [
+        "modules/unsent/ui/unsent-note.tsx",
+        "modules/unsent/ui/unsent-panel.tsx"
+      ],
+      "note": "Tailwind: the panel of unsent changes carries its own utilities."
+    },
+    {
+      "from": "modules/folders/ui/folder-view.tsx",
+      "names": [
+        "FolderView"
+      ],
+      "to": [
+        "modules/folders/ui/folder-view.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Effects through useAbortableTask and useWindowListener, the selection is reset while rendering, ui-kit buttons, utilities."
+    },
+    {
+      "from": "modules/folders/ui/public-folder.tsx",
+      "names": [
+        "PublicFolder"
+      ],
+      "to": [
+        "modules/folders/ui/public-folder.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Utilities instead of the sheet's classes, effects through the shared hooks, no casts."
+    },
+    {
+      "from": "modules/folders/ui/folder-target-dialog.tsx",
+      "names": [
+        "FolderTargetDialog",
+        "FolderDrop",
+        "MoveEffects"
+      ],
+      "to": [
+        "modules/folders/ui/folder-target-dialog.tsx"
+      ],
+      "note": "Sync 59fc4c9c: The check and the one move of a drop run through useAbortableTask; utilities."
+    },
+    {
+      "from": "modules/folders/ui/folder-tree-upload.tsx",
+      "names": [
+        "FolderTreeUpload",
+        "Names",
+        "Summary"
+      ],
+      "to": [
+        "modules/folders/ui/folder-tree-upload.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Reading runs through useAbortableTask; its signal also cancels the upload when the panel goes; utilities."
+    },
+    {
+      "from": "modules/folders/folder-client.ts",
+      "names": [
+        "draggedFiles",
+        "parseFolderLook"
+      ],
+      "to": [
+        "modules/folders/folder-client.ts"
+      ],
+      "note": "Sync 59fc4c9c: Schemas instead of typeof and casts."
+    },
+    {
+      "from": "modules/folders/folder-paths.ts",
+      "names": [
+        "cleanFolderName",
+        "zipSafeName"
+      ],
+      "to": [
+        "modules/folders/folder-paths.ts"
+      ],
+      "note": "Sync 59fc4c9c: \\p{Cc} instead of control character ranges, the same characters."
+    },
+    {
+      "from": "modules/folders/tree-files.ts",
+      "names": [
+        "readTree"
+      ],
+      "to": [
+        "modules/folders/tree-files.ts"
+      ],
+      "note": "Sync 59fc4c9c: No void, no swallowed rejection."
+    },
+    {
+      "from": "modules/folders/tree-upload.ts",
+      "names": [
+        "uploadTree"
+      ],
+      "to": [
+        "modules/folders/tree-upload.ts"
+      ],
+      "note": "Sync 59fc4c9c: No void, no swallowed rejection."
+    },
+    {
+      "from": "modules/folders/file-sha256.ts",
+      "names": [
+        "fileSha256"
+      ],
+      "to": [
+        "modules/folders/file-sha256.ts"
+      ],
+      "note": "Sync 59fc4c9c: No void, no swallowed rejection."
+    },
+    {
+      "from": "modules/file-versions/ui/file-versions.tsx",
+      "names": [
+        "FileVersionsHost"
+      ],
+      "to": [
+        "modules/file-versions/ui/file-versions.tsx"
+      ],
+      "note": "Sync 59fc4c9c: useWindowListener."
+    },
+    {
+      "from": "modules/file-versions/ui/file-versions-dialog.tsx",
+      "names": [
+        "FileVersionsDialog",
+        "NewVersionDialog",
+        "SameNameQuestion",
+        "Note",
+        "failure"
+      ],
+      "to": [
+        "modules/file-versions/ui/file-versions-dialog.tsx"
+      ],
+      "note": "Sync 59fc4c9c: The list reloads through useFileContent; utilities."
+    },
+    {
+      "from": "modules/unsent/ui/unsent-panel.tsx",
+      "names": [
+        "UnsentPanel"
+      ],
+      "to": [
+        "modules/unsent/ui/unsent-panel.tsx"
+      ],
+      "note": "Sync 59fc4c9c: ui-kit buttons, 'Send now' in the dialog's head."
+    },
+    {
+      "from": "modules/unsent/ui/unsent-note.tsx",
+      "names": [
+        "UnsentNote"
+      ],
+      "to": [
+        "modules/unsent/ui/unsent-note.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Utilities."
+    },
+    {
+      "from": "modules/unsent/ui/unsent-send.ts",
+      "names": [
+        "request",
+        "sendPart",
+        "unsentText",
+        "sendUnsentNow"
+      ],
+      "to": [
+        "modules/unsent/ui/unsent-send.ts"
+      ],
+      "note": "Sync 59fc4c9c: Typed instead of cast."
+    },
+    {
+      "from": "modules/unsent/ui/unsent-store.ts",
+      "names": [
+        "readPart",
+        "waitingParts"
+      ],
+      "to": [
+        "modules/unsent/ui/unsent-store.ts"
+      ],
+      "note": "Sync 59fc4c9c: Generic instead of cast."
+    },
+    {
+      "from": "modules/ui/ui/upload-bar.tsx",
+      "names": [
+        "UploadBar"
+      ],
+      "to": [
+        "modules/ui/ui/upload-bar.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Takes a className."
     }
   ]
 }

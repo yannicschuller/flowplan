@@ -6,18 +6,20 @@
 // something stays behind (annotations, the earlier content without
 // versions, other pages that show the file); and the question for files
 // whose name a folder already has.
-import "@/modules/file-versions/ui/file-versions.css";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { z } from "zod";
 import { ArrowCounterClockwise, DownloadSimple, Eye, Info, Trash, UploadSimple } from "@phosphor-icons/react";
 import { useLocale, useT } from "@/modules/i18n/ui/i18n";
-import { api, endedSession, Modal } from "@/modules/ui/ui/ui";
+import { api, endedSession, Modal, reportError } from "@/modules/ui/ui/ui";
 import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { fileViewerProps } from "@/modules/files/file-viewer-props";
 import { fileImageProps } from "@/modules/databases/ui/file-image-viewer";
-import { fileReplaced, onFileContent, type FileReplaced } from "@/modules/ui/ui/file-content";
+import { fileReplaced, useFileContent, type FileReplaced } from "@/modules/ui/ui/file-content";
 import { UploadBar } from "@/modules/ui/ui/upload-bar";
+import { useEventListener } from "@/modules/ui/ui/browser-effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { errorMessage } from "@/modules/platform/error-message";
 import { VIEWER_CLOSED_EVENT } from "@/modules/ui/ui/use-viewer-entry";
 import { openFileVersions, type VersionedFile } from "@/modules/files/ui/file-version-requests";
 import { ListSkeleton } from "@/modules/ui/ui/skeleton";
@@ -43,7 +45,17 @@ const replacedFile = z.object({
 });
 
 type T = (de: string, en: string) => string;
-const failure = (error: unknown, t: T) => serverMessage((error as Error).message) || t("Das hat nicht geklappt.", "That didn't work.");
+const failure = (message: string | undefined, t: T) => serverMessage(message) || t("Das hat nicht geklappt.", "That didn't work.");
+const refusal = z.object({ error: z.string() });
+
+const BODY = "display-grid gap-3 min-w-0";
+const QUIET = "m-0 text-md text-muted-foreground";
+const NOTES = "m-0 display-grid gap-2 p-0 text-md text-secondary-text list-none";
+const ROW = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-w-0 py-2 border-b border-border last:border-b-0";
+const BADGE = "rounded-(--radius-xs) bg-secondary px-1.5 text-sm text-muted-foreground";
+// A row, not the global column of a form's label.
+const CHOICE = "m-0 inline-flex min-h-7 flex-row items-center gap-2 text-md text-foreground pointer-coarse:min-h-11";
+const CHOICE_INPUT = "m-0 w-auto";
 
 // How long earlier versions stay, in one sentence.
 function limitsText({ max, days }: FileVersions["limits"], t: T) {
@@ -57,7 +69,7 @@ const linkedText = (pages: number, t: T) =>
 const annotatedText = (t: T) =>
   t("Die Anmerkungen bleiben bei der bisherigen Version. Die neue beginnt ohne; stellst du die bisherige wieder her, sind sie wieder da.", "The annotations stay with the version so far. The new one starts without them; when you restore the earlier one, they are back.");
 
-const kindOf = (mime: string) => (mime.startsWith("image/") ? "image" : mime === "application/pdf" ? "pdf" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "other") as "image" | "pdf" | "video" | "audio" | "other";
+const kindOf = (mime: string) => (mime.startsWith("image/") ? "image" : mime === "application/pdf" ? "pdf" : mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "other");
 // The attributes that open a version in the viewer of its kind; null when
 // there is none (it can be downloaded).
 function previewProps(version: FileVersion) {
@@ -79,17 +91,11 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
       setData(await api<FileVersions>(`/api/files/${file.id}/versions`));
       setError("");
     } catch (e) {
-      setError((e as Error).message);
+      setError(errorMessage(e) ?? "");
     }
   }, [file.id]);
-  useEffect(() => void load(), [load]);
-  useEffect(() => onFileContent((id) => id === file.id.toLowerCase() && void load()), [file.id, load]);
-  useEffect(() => {
-    if (!away) return;
-    const back = () => setAway(false);
-    window.addEventListener(VIEWER_CLOSED_EVENT, back);
-    return () => window.removeEventListener(VIEWER_CLOSED_EVENT, back);
-  }, [away]);
+  useAbortableTask(load, { revision: useFileContent(`/api/files/${file.id}`), onError: reportError });
+  useEventListener(away ? globalThis.window : null, VIEWER_CLOSED_EVENT, () => setAway(false));
   async function change(version: FileVersion, run: () => Promise<void>) {
     if (busy) return;
     setBusy(version.id);
@@ -97,7 +103,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
     try {
       await run();
     } catch (e) {
-      setError(failure(e, t));
+      setError(failure(errorMessage(e), t));
       await load();
     } finally {
       setBusy(null);
@@ -113,11 +119,14 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
     change(version, async () => {
       if (!(await confirmDanger(t(`Version ${version.version} endgültig löschen?`, `Delete version ${version.version} for good?`), t("Löschen", "Delete")))) return;
       const answer = await fetch(`/api/files/${file.id}/versions/${version.id}`, { method: "DELETE", credentials: "same-origin", headers: idempotencyHeaders() });
-      if (!answer.ok) throw new Error(((await answer.json().catch(() => null)) as { error?: string } | null)?.error || "");
+      if (!answer.ok) {
+        const body: unknown = await answer.json().catch(() => console.warn("Deleting a version got no readable answer"));
+        throw new Error(refusal.safeParse(body).data?.error ?? "");
+      }
       await load();
     });
   const name = data?.name ?? file.name;
-  const at = (value: string) => formatDateTime(new Date(`${value.replace(" ", "T")}${/Z$/.test(value) ? "" : "Z"}`), tag);
+  const at = (value: string) => formatDateTime(new Date(`${value.replace(" ", "T")}${value.endsWith("Z") ? "" : "Z"}`), tag);
   return (
     <Modal
       open={!away}
@@ -130,31 +139,31 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
         </Button>
       }
     >
-      <div className="file-versions">
+      <div className={BODY}>
         {error && (
-          <p role="alert" className="field-error">
+          <p role="alert" className="field-error m-0">
             {error}
           </p>
         )}
         {!data && !error && <ListSkeleton rows={3} />}
         {data && (
           <>
-            {!data.canChange && <p className="muted">{t("Die Seite ist gesperrt. Ansehen und herunterladen geht, ändern nicht.", "The page is locked. You can view and download, but not change anything.")}</p>}
-            <ol className="file-version-list" aria-label={t("Versionen, neueste zuerst", "Versions, newest first")}>
+            {!data.canChange && <p className={QUIET}>{t("Die Seite ist gesperrt. Ansehen und herunterladen geht, ändern nicht.", "The page is locked. You can view and download, but not change anything.")}</p>}
+            <ol className="m-0 p-0 list-none" aria-label={t("Versionen, neueste zuerst", "Versions, newest first")}>
               {data.versions.map((version) => {
                 const label = t(`Version ${version.version}`, `Version ${version.version}`);
                 const preview = previewProps(version);
                 return (
-                  <li key={version.id ?? "current"} className="file-version" aria-current={version.id ? undefined : "true"} aria-busy={(!!busy && busy === version.id) || undefined}>
-                    <span className="file-version-text">
-                      <span className="file-version-head">
-                        <strong>{label}</strong>
-                        {!version.id && <span className="file-version-badge">{t("Aktuell", "Current")}</span>}
-                        {version.annotated && <span className="file-version-badge">{t("Mit Anmerkungen", "Annotated")}</span>}
+                  <li key={version.id ?? "current"} className={`file-version group/version ${ROW} aria-busy:opacity-60`} aria-current={version.id ? undefined : "true"} aria-busy={(!!busy && busy === version.id) || undefined}>
+                    <span className="display-grid min-w-0 flex-[1_1_12.5rem] gap-0.5">
+                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <strong className="text-md font-semibold">{label}</strong>
+                        {!version.id && <span className={BADGE}>{t("Aktuell", "Current")}</span>}
+                        {version.annotated && <span className={BADGE}>{t("Mit Anmerkungen", "Annotated")}</span>}
                       </span>
-                      <span className="file-version-meta">{[at(version.createdAt), version.createdBy?.name, sizeText(version.size)].filter(Boolean).join(" · ")}</span>
+                      <span className="text-md text-muted-foreground wrap-anywhere">{[at(version.createdAt), version.createdBy?.name, sizeText(version.size)].filter(Boolean).join(" · ")}</span>
                     </span>
-                    <span className="file-version-actions">
+                    <span className="flex items-center gap-1 mouse-only:opacity-0 mouse-only:group-hover/version:opacity-100 mouse-only:group-focus-within/version:opacity-100">
                       {preview && (
                         <a
                           className="ui-icon-button ui-size-sm"
@@ -178,8 +187,8 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
                       </a>
                       {version.id && data.canChange && (
                         <>
-                          <IconButton size="sm" icon={<ArrowCounterClockwise aria-hidden />} label={t(`${label} wiederherstellen`, `Restore ${label}`)} disabled={!!busy} onClick={() => void restore(version)} />
-                          <IconButton size="sm" icon={<Trash aria-hidden />} label={t(`${label} löschen`, `Delete ${label}`)} disabled={!!busy} onClick={() => void remove(version)} />
+                          <IconButton size="sm" icon={<ArrowCounterClockwise aria-hidden />} label={t(`${label} wiederherstellen`, `Restore ${label}`)} disabled={!!busy} onClick={() => { restore(version).catch(reportError); }} />
+                          <IconButton size="sm" icon={<Trash aria-hidden />} label={t(`${label} löschen`, `Delete ${label}`)} disabled={!!busy} onClick={() => { remove(version).catch(reportError); }} />
                         </>
                       )}
                     </span>
@@ -187,7 +196,7 @@ export function FileVersionsDialog({ file, onUpload, onClose }: { file: Versione
                 );
               })}
             </ol>
-            <p className="muted file-versions-note">
+            <p className={QUIET}>
               {limitsText(data.limits, t)} {t("Wiederherstellen legt eine neue Version an, es geht nichts verloren.", "Restoring makes a new version, nothing gets lost.")}
             </p>
           </>
@@ -228,42 +237,41 @@ export function NewVersionDialog({ file, chosen, quiet, onClose }: { file: Versi
       showToast({
         text: answer.unchanged ? t(`„${answer.name}“ hat schon genau diesen Inhalt.`, `“${answer.name}” already has exactly this content.`) : t(`Neue Version von „${answer.name}“ gespeichert.`, `New version of “${answer.name}” saved.`),
         tone: "info",
-        ...(quiet || answer.unchanged ? {} : { action: { label: t("Versionen", "Versions"), run: () => openFileVersions(file) } }),
+        action: quiet || answer.unchanged ? undefined : { label: t("Versionen", "Versions"), run: () => openFileVersions(file) },
       });
       onClose();
     } catch (e) {
       if (isCancelled(e)) return onClose();
-      setError(failure(e, t));
+      setError(failure(errorMessage(e), t));
       setState("failed");
     }
   }
-  useEffect(() => {
-    // Once, also under React's strict mode.
+  // One chosen file, one upload, also under React's strict mode.
+  const [begin] = useState(() => async () => {
     if (started.current) return;
     started.current = true;
-    void (async () => {
-      try {
-        const found = await api<FileVersions>(`/api/files/${file.id}/versions`);
-        setInfo(found);
-        if (chosen.type && !sameFileKind(found, { name: chosen.name, mime: chosen.type })) {
-          setError(
-            t(
-              "Eine neue Version muss dieselbe Art von Datei sein, zum Beispiel ein PDF für ein PDF oder ein Bild für ein Bild. Lade die Datei sonst als eigene Datei hoch.",
-              "A new version must be the same kind of file, for example a PDF for a PDF or a picture for a picture. Otherwise upload the file as a file of its own.",
-            ),
-          );
-          return setState("failed");
-        }
-        // Nothing stays behind: straight on.
-        if (found.versions[0]?.annotated || !found.limits.max || found.linkedPages) setState("ask");
-        else await send();
-      } catch (e) {
-        setError(failure(e, t));
+    try {
+      const found = await api<FileVersions>(`/api/files/${file.id}/versions`);
+      setInfo(found);
+      if (chosen.type && !sameFileKind(found, { name: chosen.name, mime: chosen.type })) {
+        setError(
+          t(
+            "Eine neue Version muss dieselbe Art von Datei sein, zum Beispiel ein PDF für ein PDF oder ein Bild für ein Bild. Lade die Datei sonst als eigene Datei hoch.",
+            "A new version must be the same kind of file, for example a PDF for a PDF or a picture for a picture. Otherwise upload the file as a file of its own.",
+          ),
+        );
         setState("failed");
+        return;
       }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one chosen file, one upload
-  }, []);
+      // Nothing stays behind: straight on.
+      if (found.versions[0]?.annotated || !found.limits.max || found.linkedPages) setState("ask");
+      else await send();
+    } catch (e) {
+      setError(failure(errorMessage(e), t));
+      setState("failed");
+    }
+  });
+  useAbortableTask(begin, { onError: reportError });
   const sending = state === "sending" || state === "checking";
   const cancel = () => (state === "sending" ? request.current?.cancel() : onClose());
   const share = progress.total > 0 ? Math.min(1, progress.loaded / progress.total) : 0;
@@ -277,27 +285,27 @@ export function NewVersionDialog({ file, chosen, quiet, onClose }: { file: Versi
         <>
           <Button onClick={cancel}>{state === "failed" ? t("Schließen", "Close") : t("Abbrechen", "Cancel")}</Button>
           {state === "ask" && (
-            <Button variant="primary" onClick={() => void send()}>
+            <Button variant="primary" onClick={() => { send().catch(reportError); }}>
               {t("Hochladen", "Upload")}
             </Button>
           )}
         </>
       }
     >
-      <div className="file-versions">
-        <p className="file-version-chosen">
-          <span>{chosen.name}</span> <span className="muted">{sizeText(chosen.size)}</span>
+      <div className={BODY}>
+        <p className="m-0 min-w-0 text-md wrap-anywhere">
+          <span>{chosen.name}</span> <span className="text-muted-foreground">{sizeText(chosen.size)}</span>
         </p>
         {state === "ask" && info && (
-          <ul className="file-version-notes">
+          <ul className={`file-version-notes ${NOTES}`}>
             {annotated && <Note text={annotatedText(t)} />}
             {!info.limits.max && <Note text={t("Frühere Versionen werden hier nicht aufgehoben: Der bisherige Inhalt ist danach weg.", "Earlier versions are not kept here: the content so far is gone afterwards.")} />}
             {info.linkedPages > 0 && <Note text={linkedText(info.linkedPages, t)} />}
           </ul>
         )}
-        {sending && <UploadBar share={share} label={t(`Hochladen von „${chosen.name}“`, `Uploading “${chosen.name}”`)} text={t(`${sizeText(progress.loaded)} von ${sizeText(progress.total)}`, `${sizeText(progress.loaded)} of ${sizeText(progress.total)}`)} />}
+        {sending && <UploadBar className="block w-full" share={share} label={t(`Hochladen von „${chosen.name}“`, `Uploading “${chosen.name}”`)} text={t(`${sizeText(progress.loaded)} von ${sizeText(progress.total)}`, `${sizeText(progress.loaded)} of ${sizeText(progress.total)}`)} />}
         {error && (
-          <p role="alert" className="field-error">
+          <p role="alert" className="field-error m-0">
             {error}
           </p>
         )}
@@ -306,8 +314,8 @@ export function NewVersionDialog({ file, chosen, quiet, onClose }: { file: Versi
   );
 }
 const Note = ({ text }: { text: string }) => (
-  <li>
-    <Info size={16} aria-hidden /> <span>{text}</span>
+  <li className="display-grid grid-cols-[auto_minmax(0,1fr)] gap-2">
+    <Info size={16} className="mt-0.5" aria-hidden /> <span>{text}</span>
   </li>
 );
 
@@ -324,40 +332,40 @@ export function SameNameQuestion({ files, choices, limits, onChange }: { files: 
   const annotated = files.some((f, i) => f.annotated && choices[i] === "version");
   const some = choices.includes("version");
   const options = (name: string, value: SameNameChoice | null, choose: (choice: SameNameChoice) => void, label: string, replaceable = true) => (
-    <span className="same-name-choice" role="radiogroup" aria-label={label}>
-      <label>
-        <input type="radio" name={name} checked={value === "version"} disabled={!replaceable} onChange={() => choose("version")} />
+    <span className="flex flex-wrap gap-x-4 gap-y-1" role="radiogroup" aria-label={label}>
+      <label className={CHOICE}>
+        <input className={CHOICE_INPUT} type="radio" name={name} checked={value === "version"} disabled={!replaceable} onChange={() => choose("version")} />
         {t("Neue Version", "New version")}
       </label>
-      <label>
-        <input type="radio" name={name} checked={value === "both"} onChange={() => choose("both")} />
+      <label className={CHOICE}>
+        <input className={CHOICE_INPUT} type="radio" name={name} checked={value === "both"} onChange={() => choose("both")} />
         {t("Beide behalten", "Keep both")}
       </label>
-      <label>
-        <input type="radio" name={name} checked={value === "skip"} onChange={() => choose("skip")} />
+      <label className={CHOICE}>
+        <input className={CHOICE_INPUT} type="radio" name={name} checked={value === "skip"} onChange={() => choose("skip")} />
         {t("Überspringen", "Skip")}
       </label>
     </span>
   );
   return (
-    <div className="file-versions">
-      <p className="muted">
+    <div className={BODY}>
+      <p className={QUIET}>
         {t(
           "Als neue Version ersetzt sie den Inhalt, Adresse und Links bleiben. Behältst du beide, bekommt die neue eine Nummer.",
           "As a new version it replaces the content, address and links stay. When you keep both, the new one gets a number.",
         )}
       </p>
       {several && (
-        <div className="same-name same-name-all">
-          <strong>{t("Für alle", "For all")}</strong>
+        <div className={ROW}>
+          <strong className="text-md">{t("Für alle", "For all")}</strong>
           {options("same-name-all", all, (choice) => onChange(files.map((f) => (choice === "version" ? firstChoice(f) : choice))), t("Für alle Dateien", "For all files"), files.some((f) => f.replaceable))}
         </div>
       )}
       {several ? (
-        <ul className="same-name-list">
+        <ul className="m-0 p-0 list-none">
           {files.slice(0, LISTED).map((file, i) => (
-            <li key={i} className="same-name">
-              <span className="same-name-file" title={file.name}>
+            <li key={i} className={ROW}>
+              <span className="min-w-0 flex-[1_1_10rem] text-md wrap-anywhere" title={file.name}>
                 {file.name}
               </span>
               {options(`same-name-${i}`, choices[i], (choice) => onChange(choices.map((c, j) => (j === i ? choice : c))), t(`Für ${file.name}`, `For ${file.name}`), file.replaceable)}
@@ -365,13 +373,13 @@ export function SameNameQuestion({ files, choices, limits, onChange }: { files: 
           ))}
         </ul>
       ) : (
-        <div className="same-name">{options("same-name-0", choices[0], (choice) => onChange([choice]), t(`Für ${files[0].name}`, `For ${files[0].name}`), files[0].replaceable)}</div>
+        <div className={ROW}>{options("same-name-0", choices[0], (choice) => onChange([choice]), t(`Für ${files[0].name}`, `For ${files[0].name}`), files[0].replaceable)}</div>
       )}
       {files.length > LISTED && (
-        <p className="muted">{t(`Und ${files.length - LISTED} weitere: Für sie gilt „Für alle“.`, `And ${files.length - LISTED} more: “For all” applies to them.`)}</p>
+        <p className={QUIET}>{t(`Und ${files.length - LISTED} weitere: Für sie gilt „Für alle“.`, `And ${files.length - LISTED} more: “For all” applies to them.`)}</p>
       )}
       {(annotated || (some && !limits.max)) && (
-        <ul className="file-version-notes" role="status">
+        <ul className={`file-version-notes ${NOTES}`} role="status">
           {annotated && <Note text={annotatedText(t)} />}
           {some && !limits.max && <Note text={t("Frühere Versionen werden hier nicht aufgehoben: Der bisherige Inhalt ist danach weg.", "Earlier versions are not kept here: the content so far is gone afterwards.")} />}
         </ul>

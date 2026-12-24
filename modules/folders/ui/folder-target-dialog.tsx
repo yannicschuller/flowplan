@@ -3,12 +3,15 @@
 // with the folders of the workspace and – before a move – what it changes
 // (who may open the files from then on, which pages go on showing them), and
 // the drop of dragged files, which asks only when there is something to say.
-import "@/modules/folders/ui/folder.css";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Info } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, Modal, reportError } from "@/modules/ui/ui/ui";
+import { errorMessage } from "@/modules/platform/error-message";
 import { showUndo } from "@/modules/ui/ui/toast";
+import { Button } from "@/modules/ui/ui/ui-kit";
+import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { MoveTargetPicker, searchHoldsEscape } from "@/modules/database-model/ui/move-target-picker";
 import { moveTargets, parseTargetValue, rememberMoveTarget } from "@/modules/database-model/move-targets";
 import { serverMessage } from "@/modules/i18n/server-message";
@@ -74,7 +77,7 @@ function MoveEffects({ check }: { check: MoveCheck }) {
     );
   lines.push(t("Links zu den Dateien bleiben gleich.", "Links to the files stay the same."));
   return (
-    <ul className="folder-effects">
+    <ul className="folder-effects m-0 display-grid gap-1 p-0 list-none">
       {lines.map((line) => (
         <li key={line}>{line}</li>
       ))}
@@ -116,18 +119,18 @@ export function FolderTargetDialog({
   const targetId = target?.kind === "page" ? target.id : "";
   const title = pages.find((p) => p.id === targetId)?.title || untitled;
   const ids = files.map((f) => f.id).join();
-  useEffect(() => {
-    setCheck(null);
-    setError("");
-    if (mode !== "move" || !targetId) return;
-    let live = true;
-    api<MoveCheck>("/api/command", { action: "file.moveCheck", fileIds: ids.split(","), targetId })
-      .then((found) => live && setCheck(found))
-      .catch((e) => live && setError(serverMessage((e as Error).message)));
-    return () => {
-      live = false;
-    };
-  }, [mode, targetId, ids]);
+  const loadCheck = useCallback(
+    async () => (mode === "move" && targetId ? await api<MoveCheck>("/api/command", { action: "file.moveCheck", fileIds: ids.split(","), targetId }) : null),
+    [mode, targetId, ids],
+  );
+  useAbortableTask(loadCheck, {
+    onStart: () => {
+      setCheck(null);
+      setError("");
+    },
+    onSuccess: setCheck,
+    onError: (e) => setError(serverMessage(e.message)),
+  });
   const ready = !!targetId && (mode === "copy" || !!check);
   async function submit() {
     if (!ready || busy) return;
@@ -145,7 +148,7 @@ export function FolderTargetDialog({
         targetId,
       );
     } catch (e) {
-      setError(serverMessage((e as Error).message) || t("Das hat nicht geklappt.", "That didn't work."));
+      setError(serverMessage(errorMessage(e)) || t("Das hat nicht geklappt.", "That didn't work."));
     } finally {
       setBusy(false);
     }
@@ -160,24 +163,24 @@ export function FolderTargetDialog({
       subtitle={what(files, t)}
       actions={
         <>
-          <button type="button" className="button" disabled={busy} onClick={onClose}>
+          <Button disabled={busy} onClick={onClose}>
             {t("Abbrechen", "Cancel")}
-          </button>
-          <button type="button" className="button primary" disabled={!ready || busy} onClick={() => void submit()}>
+          </Button>
+          <Button variant="primary" disabled={!ready || busy} onClick={() => { submit().catch(reportError); }}>
             {mode === "move" ? t("Verschieben", "Move") : t("Kopieren", "Copy")}
-          </button>
+          </Button>
         </>
       }
     >
-      <div className="media-target display-grid gap-fixed-10 min-w-[0]">
-        {mode === "copy" && <p className="muted">{t("Die Kopie ist eine eigene Datei mit eigenem Link.", "The copy is a file of its own with its own link.")}</p>}
+      <div className="display-grid grid-cols-[minmax(0,1fr)] gap-2.5 min-w-0">
+        {mode === "copy" && <p className="m-0 text-md text-muted-foreground">{t("Die Kopie ist eine eigene Datei mit eigenem Link.", "The copy is a file of its own with its own link.")}</p>}
         {!given && (
           <MoveTargetPicker options={options} value={value} onChange={setValue} onConfirm={(chosen) => setValue(chosen)} workspaceId={workspaceId} label={t("Ordner suchen", "Search folder")} disabled={busy} />
         )}
-        <div role="status" className="folder-effects-box" data-empty={!check || undefined}>
+        <div role="status" className={check ? "display-grid grid-cols-[auto_minmax(0,1fr)] gap-2 text-md text-secondary-text" : "hidden"}>
           {check && (
             <>
-              <Info size={16} aria-hidden="true" />
+              <Info size={16} className="mt-0.5" aria-hidden="true" />
               <MoveEffects check={check} />
             </>
           )}
@@ -198,24 +201,24 @@ export function FolderDrop({ drop, targetId, onDone, ...rest }: { drop: DraggedF
   const t = useT();
   const [ask, setAsk] = useState(false);
   const started = useRef(false);
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    // Once, also under React's strict mode.
+  const done = useLiveRef(onDone);
+  // One drop, one move, also under React's strict mode.
+  const [move] = useState(() => async () => {
     if (started.current) return;
     started.current = true;
-    void (async () => {
-      try {
-        const check = await api<MoveCheck>("/api/command", { action: "file.moveCheck", fileIds: drop.files.map((f) => f.id), targetId });
-        if (moveNeedsAsking(check)) return setAsk(true);
-        await moveNow(drop.files, drop.fromId, targetId, rest.pages.find((p) => p.id === targetId)?.title || t("Ohne Titel", "Untitled"), t);
-      } catch (error) {
-        reportError(error);
+    try {
+      const check = await api<MoveCheck>("/api/command", { action: "file.moveCheck", fileIds: drop.files.map((f) => f.id), targetId });
+      if (moveNeedsAsking(check)) {
+        setAsk(true);
+        return;
       }
-      done.current();
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one drop, one move
-  }, []);
+      await moveNow(drop.files, drop.fromId, targetId, rest.pages.find((p) => p.id === targetId)?.title || t("Ohne Titel", "Untitled"), t);
+    } catch (error) {
+      reportError(error);
+    }
+    done.current?.();
+  });
+  useAbortableTask(move, { onError: reportError });
   if (!ask) return null;
   return <FolderTargetDialog mode="move" files={drop.files} fromId={drop.fromId} targetId={targetId} {...rest} onClose={onDone} onDone={onDone} />;
 }

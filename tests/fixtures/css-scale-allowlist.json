@@ -30,8 +30,7 @@
     "hex": 1
   },
   "app/database-phone.css": {
-    "fontSize": 1,
-    "hex": 1
+    "fontSize": 1
   },
   "app/expand-viewer.css": {
     "hex": 4
@@ -69,9 +68,6 @@
   },
   "app/onboarding-migrate.css": {
     "hex": 6
-  },
-  "modules/ui/ui/option-colors.css": {
-    "fontSize": 1
   },
   "app/page-loading.css": {
     "fontSize": 5

@@ -4,7 +4,8 @@
 // Version hochladen …", modules/files/ui/file-version-requests.ts); the host,
 // mounted once in the workspace, shows the file picker and the dialogs
 // (modules/file-versions/ui/file-versions-dialog.tsx), which load on first use.
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useWindowListener } from "@/modules/ui/ui/browser-effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { fileFamily } from "@/modules/files/file-kinds";
 import { FILE_VERSIONS_EVENT, type FileVersionsRequest, type VersionedFile } from "@/modules/files/ui/file-version-requests";
@@ -35,17 +36,12 @@ export function FileVersionsHost() {
     el.accept = acceptedFor(file) ?? "";
     el.click();
   };
-  const pickRef = useRef(pick);
-  pickRef.current = pick;
-  useEffect(() => {
-    const show = (event: Event) => {
-      const { file, upload: now } = (event as CustomEvent<FileVersionsRequest>).detail;
-      if (now) pickRef.current(file);
-      else setList(file);
-    };
-    window.addEventListener(FILE_VERSIONS_EVENT, show);
-    return () => window.removeEventListener(FILE_VERSIONS_EVENT, show);
-  }, []);
+  useWindowListener(FILE_VERSIONS_EVENT, (event: CustomEventInit<FileVersionsRequest>) => {
+    if (!event.detail) return;
+    const { file, upload: now } = event.detail;
+    if (now) pick(file);
+    else setList(file);
+  });
   return (
     <>
       <input

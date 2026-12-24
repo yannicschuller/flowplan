@@ -4,18 +4,18 @@
 // what stays out and why, names that are there already – and then its
 // progress at the bottom of the window, with cancel, a pause while there is
 // no connection, and the refused files at the end.
-import "@/modules/file-versions/ui/file-versions.css";
-import "@/modules/folders/ui/folder-tree.css";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { X } from "@phosphor-icons/react";
 import { z } from "zod";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, endedSession, Modal } from "@/modules/ui/ui/ui";
-import { Button } from "@/modules/ui/ui/ui-kit";
+import { Button, IconButton } from "@/modules/ui/ui/ui-kit";
+import { useEventListener, useTimeout } from "@/modules/ui/ui/browser-effects";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { cn } from "@/modules/ui/cn";
 import { fileReplaced } from "@/modules/ui/ui/file-content";
 import { firstChoice, SameNameQuestion } from "@/modules/file-versions/ui/file-versions-dialog";
 import { UploadBar } from "@/modules/ui/ui/upload-bar";
-import type { TreePlace } from "./folder-tree-uploads";
 import { sameFileKind } from "@/modules/files/file-kinds";
 import { folderChanged, type TreeSource } from "@/modules/folders/folder-client";
 import { TREE_LIMITS } from "@/modules/folders/folder-paths";
@@ -25,7 +25,7 @@ import type { SameNameChoice, SameNameFile } from "@/modules/shared/same-names";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { sizeText } from "@/modules/shared/size-text";
 import { pickedTree, readTree, TreeTooLarge } from "@/modules/folders/tree-files";
-import { Interrupted, planTree, treeBytes, treeJob, treePathOf, uploadTree, type Command, type TreePlan, type TreeProgress, type TreeSender, type TreeUploader } from "@/modules/folders/tree-upload";
+import { Interrupted, planTree, treeBytes, treeJob, treePathOf, uploadTree, type Command, type TreePlace, type TreePlan, type TreeProgress, type TreeSender, type TreeUploader } from "@/modules/folders/tree-upload";
 import { isCancelled, sendWithProgress } from "@/modules/ui/upload-progress";
 
 type T = (de: string, en: string) => string;
@@ -74,53 +74,54 @@ type Phase =
   | { step: "summary"; plan: TreePlan }
   | { step: "sending"; progress: TreeProgress };
 
+const PANEL = "file-page-uploads folder-tree-upload display-grid grid-cols-[minmax(0,1fr)] gap-2";
+const HEAD = "file-page-uploads-head flex min-h-7 items-center gap-2";
+const STATUS = "upload-placeholder-status row-auto m-0 wrap-anywhere";
+const REFUSED = "m-0 text-sm leading-[1.4] text-upload-error wrap-anywhere";
+const NAME_LIST = "mt-2 mb-0 display-grid max-h-40 grid-cols-[minmax(0,1fr)] gap-1 overflow-auto ps-4 text-sm text-secondary-text list-none";
+
 export default function FolderTreeUpload({ source, place, onFolders, onDone }: { source: TreeSource; place: TreePlace; onFolders: () => void; onDone: () => void }) {
   const t = useT();
   const [phase, setPhase] = useState<Phase>({ step: "reading", files: 0 });
   const [attempt, setAttempt] = useState(0);
   const uploader = useRef<TreeUploader | null>(null);
-  const texts = useRef(t);
-  texts.current = t;
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    let told = 0;
-    // Ten times a second at most, for thousands of files.
-    const show = (next: Phase) => {
-      if (signal.aborted || Date.now() - told < 100) return;
-      told = Date.now();
-      setPhase(next);
-    };
-    setPhase({ step: "reading", files: 0 });
-    void (async () => {
-      try {
-        const tree = await readTree("dropped" in source ? source.dropped : pickedTree(source.picked), { signal, onRead: (files) => show({ step: "reading", files }) });
-        if (signal.aborted) return;
-        setPhase({ step: "checking", share: null });
-        const plan = await planTree(tree, { spaceId: place.spaceId, parentId: place.parentId }, command, { signal, onHash: (done, total) => show({ step: "checking", share: total ? done / total : null }) });
-        if (!signal.aborted) setPhase({ step: "summary", plan });
-      } catch (error) {
-        if (signal.aborted) return;
-        const tr = texts.current;
-        setPhase({
-          step: "refused",
-          text:
-            error instanceof TreeTooLarge
-              ? tr(
-                  `Das ist zu viel auf einmal: höchstens ${number(TREE_LIMITS.files)} Dateien und ${number(TREE_LIMITS.folders)} Ordner. Lade die Unterordner einzeln hoch.`,
-                  `This is too much at a time: at most ${number(TREE_LIMITS.files)} files and ${number(TREE_LIMITS.folders)} folders. Upload the subfolders one by one.`,
-                )
-              : error instanceof Interrupted
-                ? tr("Keine Verbindung zum Server. Prüfe deine Verbindung.", "No connection to the server. Check your connection.")
-                : serverMessage((error as Error).message) || tr("Der Ordner lässt sich nicht lesen.", "The folder can't be read."),
-        });
-      }
-    })();
-    return () => controller.abort();
-  }, [source, place.spaceId, place.parentId, attempt]);
-  // Gone with the workspace: nothing goes on unseen.
-  useEffect(() => () => uploader.current?.cancel(), []);
+  const { spaceId, parentId } = place;
+  const read = useCallback(
+    async (signal: AbortSignal) => {
+      // Gone with the workspace: nothing goes on unseen.
+      signal.addEventListener("abort", () => uploader.current?.cancel(), { once: true });
+      let told = 0;
+      // Ten times a second at most, for thousands of files.
+      const show = (next: Phase) => {
+        if (signal.aborted || Date.now() - told < 100) return;
+        told = Date.now();
+        setPhase(next);
+      };
+      const tree = await readTree("dropped" in source ? source.dropped : pickedTree(source.picked), { signal, onRead: (files) => show({ step: "reading", files }) });
+      signal.throwIfAborted();
+      setPhase({ step: "checking", share: null });
+      return await planTree(tree, { spaceId, parentId }, command, { signal, onHash: (done, total) => show({ step: "checking", share: total ? done / total : null }) });
+    },
+    [source, spaceId, parentId],
+  );
+  useAbortableTask(read, {
+    reload: attempt,
+    onStart: () => setPhase({ step: "reading", files: 0 }),
+    onSuccess: (plan) => setPhase({ step: "summary", plan }),
+    onError: (error) =>
+      setPhase({
+        step: "refused",
+        text:
+          error instanceof TreeTooLarge
+            ? t(
+                `Das ist zu viel auf einmal: höchstens ${number(TREE_LIMITS.files)} Dateien und ${number(TREE_LIMITS.folders)} Ordner. Lade die Unterordner einzeln hoch.`,
+                `This is too much at a time: at most ${number(TREE_LIMITS.files)} files and ${number(TREE_LIMITS.folders)} folders. Upload the subfolders one by one.`,
+              )
+            : error instanceof Interrupted
+              ? t("Keine Verbindung zum Server. Prüfe deine Verbindung.", "No connection to the server. Check your connection.")
+              : serverMessage(error.message) || t("Der Ordner lässt sich nicht lesen.", "The folder can't be read."),
+      }),
+  });
 
   const start = (plan: TreePlan, choices: SameNameChoice[]) => {
     // The folders' views load again now and then, not with every file.
@@ -150,46 +151,28 @@ export default function FolderTreeUpload({ source, place, onFolders, onDone }: {
   };
   const state = phase.step === "sending" ? phase.progress.state : null;
   // The connection is back.
-  useEffect(() => {
-    if (state !== "paused") return;
-    const online = () => uploader.current?.resume();
-    window.addEventListener("online", online);
-    return () => window.removeEventListener("online", online);
-  }, [state]);
+  useEventListener(state === "paused" ? globalThis.window : null, "online", () => uploader.current?.resume());
   // Leaving the app while files go up: the browser asks first.
   const busy = state === "running" || state === "paused";
-  useEffect(() => {
-    if (!busy) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [busy]);
+  useEventListener(busy ? globalThis.window : null, "beforeunload", (e) => e.preventDefault());
   // Done without a refusal: the panel goes after a moment.
   const over = state === "cancelled" || (phase.step === "sending" && state === "done" && !phase.progress.failed.length);
-  const done = useRef(onDone);
-  done.current = onDone;
-  useEffect(() => {
-    if (!over) return;
-    const timer = setTimeout(() => done.current(), 6000);
-    return () => clearTimeout(timer);
-  }, [over]);
+  useTimeout(onDone, over ? 6000 : null);
 
   if (phase.step === "summary") return <Summary plan={phase.plan} place={place} onCancel={onDone} onStart={(choices) => start(phase.plan, choices)} />;
   const close = (
-    <button type="button" className="icon-button" aria-label={t("Schließen", "Close")} title={t("Schließen", "Close")} onClick={onDone}>
-      <X size={14} />
-    </button>
+    <IconButton size="sm" icon={<X aria-hidden="true" />} label={t("Schließen", "Close")} onClick={onDone} />
   );
   const cancel = (
-    <button type="button" className="text-button" onClick={() => (uploader.current ? uploader.current.cancel() : onDone())}>
+    <Button variant="ghost" size="sm" onClick={() => (uploader.current ? uploader.current.cancel() : onDone())}>
       {t("Abbrechen", "Cancel")}
-    </button>
+    </Button>
   );
   const label = t(`Ordner nach „${place.name}“ hochladen`, `Uploading a folder to “${place.name}”`);
   if (phase.step !== "sending")
     return (
-      <section className="file-page-uploads folder-tree-upload" aria-label={label}>
-        <header className="file-page-uploads-head flex items-center gap-fixed-8 min-h-fixed-26">
+      <section className={PANEL} aria-label={label}>
+        <header className={HEAD}>
           <strong role="status">
             {phase.step === "refused"
               ? t("Der Ordner wurde nicht hochgeladen", "The folder was not uploaded")
@@ -201,15 +184,15 @@ export default function FolderTreeUpload({ source, place, onFolders, onDone }: {
         </header>
         {phase.step === "refused" ? (
           <>
-            <p className="file-page-upload-error col-span-full text-upload-error [font-size:var(--text-sm)] [line-height:1.4]" role="alert">
+            <p className={REFUSED} role="alert">
               {phase.text}
             </p>
-            <button type="button" className="text-button" onClick={() => setAttempt((n) => n + 1)}>
+            <Button size="sm" className="justify-self-start" onClick={() => setAttempt((n) => n + 1)}>
               {t("Erneut versuchen", "Retry")}
-            </button>
+            </Button>
           </>
         ) : (
-          <p className="upload-placeholder-status">{phase.step === "reading" ? filesText(phase.files, t) : phase.share === null ? "" : percent(Math.min(1, phase.share))}</p>
+          <p className={STATUS}>{phase.step === "reading" ? filesText(phase.files, t) : phase.share === null ? "" : percent(Math.min(1, phase.share))}</p>
         )}
       </section>
     );
@@ -219,8 +202,8 @@ export default function FolderTreeUpload({ source, place, onFolders, onDone }: {
   const amount = `${percent(share)} · ${t(`${sizeText(progress.loaded)} von ${sizeText(progress.bytes)}`, `${sizeText(progress.loaded)} of ${sizeText(progress.bytes)}`)}`;
   const failures = progress.failed.length;
   return (
-    <section className="file-page-uploads folder-tree-upload" aria-label={label} data-state={progress.state}>
-      <header className="file-page-uploads-head flex items-center gap-fixed-8 min-h-fixed-26">
+    <section className={PANEL} aria-label={label} data-state={progress.state}>
+      <header className={HEAD}>
         <strong role="status">
           {progress.state === "running"
             ? t("Ordner wird hochgeladen …", "Uploading the folder …")
@@ -238,21 +221,21 @@ export default function FolderTreeUpload({ source, place, onFolders, onDone }: {
       </header>
       {busy && (
         <>
-          <UploadBar share={share} label={label} text={amount} />
-          <p className="upload-placeholder-status">
+          <UploadBar className="row-auto block w-full" share={share} label={label} text={amount} />
+          <p className={STATUS}>
             {t(`${number(progress.done)} von ${filesText(progress.files, t)}`, `${number(progress.done)} of ${filesText(progress.files, t)}`)} · {amount}
           </p>
         </>
       )}
-      {progress.state === "running" && progress.current.length > 0 && <p className="upload-placeholder-status folder-tree-current">{progress.current[0]}</p>}
+      {progress.state === "running" && progress.current.length > 0 && <p className={cn(STATUS, "truncate")}>{progress.current[0]}</p>}
       {progress.state === "paused" && (
         <>
-          <p className="file-page-upload-error col-span-full text-upload-error [font-size:var(--text-sm)] [line-height:1.4]" role="alert">
+          <p className={REFUSED} role="alert">
             {progress.reason ? serverMessage(progress.reason) : t("Keine Verbindung. Der Upload geht von selbst weiter, sobald sie zurück ist.", "No connection. The upload goes on by itself as soon as it is back.")}
           </p>
-          <button type="button" className="button compact" onClick={() => uploader.current?.retry()}>
+          <Button size="sm" className="justify-self-start" onClick={() => uploader.current?.retry()}>
             {t("Weiter", "Continue")}
-          </button>
+          </Button>
         </>
       )}
       {failures > 0 && (
@@ -263,9 +246,9 @@ export default function FolderTreeUpload({ source, place, onFolders, onDone }: {
             names={progress.failed.map((f) => `${f.name}: ${serverMessage(f.error) || t("Hochladen fehlgeschlagen.", "Upload failed.")}`)}
           />
           {progress.state === "done" && (
-            <button type="button" className="button compact" onClick={() => uploader.current?.retry()}>
+            <Button size="sm" className="justify-self-start" onClick={() => uploader.current?.retry()}>
               {t("Erneut versuchen", "Retry")}
-            </button>
+            </Button>
           )}
         </>
       )}
@@ -278,13 +261,13 @@ const NAMES = 100;
 function Names({ title, names, open }: { title: ReactNode; names: string[]; open?: boolean }) {
   const t = useT();
   return (
-    <details className="folder-tree-names" open={open}>
-      <summary>{title}</summary>
-      <ul>
+    <details className="folder-tree-names text-md" open={open}>
+      <summary className="cursor-pointer">{title}</summary>
+      <ul className={NAME_LIST}>
         {names.slice(0, NAMES).map((name, i) => (
-          <li key={i}>{name}</li>
+          <li key={i} className="wrap-anywhere">{name}</li>
         ))}
-        {names.length > NAMES && <li className="muted">{t(`und ${number(names.length - NAMES)} weitere`, `and ${number(names.length - NAMES)} more`)}</li>}
+        {names.length > NAMES && <li className="text-muted-foreground">{t(`und ${number(names.length - NAMES)} weitere`, `and ${number(names.length - NAMES)} more`)}</li>}
       </ul>
     </details>
   );
@@ -332,15 +315,15 @@ function Summary({ plan, place, onCancel, onStart }: { plan: TreePlan; place: Tr
         )
       }
     >
-      <div className="folder-tree-summary">
-        <p>{t(`Ziel: „${place.name}“`, `Target: “${place.name}”`)}</p>
-        <p className="folder-tree-count">
-          <strong>{nothing ? t("Hier ist nichts zu tun", "There is nothing to do here") : filesText(files, t)}</strong>
+      <div className="folder-tree-summary display-grid grid-cols-[minmax(0,1fr)] gap-3">
+        <p className="m-0 text-md text-secondary-text wrap-anywhere">{t(`Ziel: „${place.name}“`, `Target: “${place.name}”`)}</p>
+        <p className="m-0 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-md text-secondary-text">
+          <strong className="text-lg text-foreground">{nothing ? t("Hier ist nichts zu tun", "There is nothing to do here") : filesText(files, t)}</strong>
           {!nothing && files > 0 && <span>{sizeText(sent)}</span>}
           {plan.newFolders.length > 0 && <span>{plan.newFolders.length === 1 ? t("1 neuer Ordner", "1 new folder") : t(`${number(plan.newFolders.length)} neue Ordner`, `${number(plan.newFolders.length)} new folders`)}</span>}
         </p>
         {full && (
-          <p className="field-error" role="alert">
+          <p className="field-error m-0" role="alert">
             {t(
               `Dafür reicht der Speicher nicht: Es werden ${sizeText(stored)} gebraucht, ${sizeText(limits.freeBytes!)} sind frei.`,
               `There is not enough storage: ${sizeText(stored)} are needed, ${sizeText(limits.freeBytes!)} are free.`,
@@ -348,7 +331,7 @@ function Summary({ plan, place, onCancel, onStart }: { plan: TreePlan; place: Tr
           </p>
         )}
         {notes && (
-          <ul className="folder-tree-notes" aria-label={t("Bleibt weg", "Left out")}>
+          <ul className="folder-tree-notes m-0 display-grid grid-cols-[minmax(0,1fr)] gap-2 p-0 text-md text-secondary-text list-none" aria-label={t("Bleibt weg", "Left out")}>
             {plan.arrived > 0 && <li>{plan.arrived === 1 ? t("1 Datei ist schon da und wird nicht noch einmal geladen.", "1 file is already there and is not uploaded again.") : t(`${number(plan.arrived)} Dateien sind schon da und werden nicht noch einmal geladen.`, `${number(plan.arrived)} files are already there and are not uploaded again.`)}</li>}
             {plan.tooLarge.length > 0 && (
               <li>
@@ -375,7 +358,7 @@ function Summary({ plan, place, onCancel, onStart }: { plan: TreePlan; place: Tr
         )}
         {asked.length > 0 && (
           <>
-            <h3>{asked.length === 1 ? t("Eine Datei gibt es hier schon, mit anderem Inhalt", "One file already exists here, with other content") : t(`${number(asked.length)} Dateien gibt es hier schon, mit anderem Inhalt`, `${number(asked.length)} files already exist here, with other content`)}</h3>
+            <h3 className="m-0 text-base wrap-anywhere">{asked.length === 1 ? t("Eine Datei gibt es hier schon, mit anderem Inhalt", "One file already exists here, with other content") : t(`${number(asked.length)} Dateien gibt es hier schon, mit anderem Inhalt`, `${number(asked.length)} files already exist here, with other content`)}</h3>
             <SameNameQuestion files={asked} choices={choices} limits={limits.versions} onChange={change} />
           </>
         )}

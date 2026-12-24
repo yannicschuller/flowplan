@@ -136,7 +136,7 @@ async function run<T>(mode: IDBTransactionMode, act: (store: IDBObjectStore) => 
     db.close();
   }
 }
-export const readPart = async (key: string) => ((await run<Part | undefined>("readonly", (s) => s.get(key)))?.value ?? null) as Part | null;
+export const readPart = async <T = unknown>(key: string): Promise<Part<T> | null> => (await run<Part<T> | undefined>("readonly", (s) => s.get(key)))?.value ?? null;
 export const putPart = async (part: Part) => (await run("readwrite", (s) => s.put(part))) !== null;
 export const deletePart = async (key: string) => {
   await run("readwrite", (s) => s.delete(key));
@@ -194,8 +194,8 @@ export async function waitingParts<T>(name: string, except?: string): Promise<(P
   const out: (Part<T> & { reason?: string })[] = [];
   for (const entry of unsentEntries(store, account.userId)) {
     if (entry.name !== name || entry.key === except || writers.has(entry.key)) continue;
-    const part = await readPart(entry.key);
-    if (part) out.push({ ...(part as Part<T>), reason: entry.reason });
+    const part = await readPart<T>(entry.key);
+    if (part) out.push({ ...part, reason: entry.reason });
   }
   return out;
 }

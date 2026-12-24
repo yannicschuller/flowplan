@@ -5529,7 +5529,7 @@ const databaseScenes: Scene[] = [
     group: "Dialogs",
     title: "Publish to the marketplace",
     path: (c) => `#page=${c.ids.workflowId}`,
-    covers: ["modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/marketplace-direct.tsx", "modules/editor-kit/ui/marketplace.css"],
+    covers: ["modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/marketplace-direct.tsx"],
     steps: async (page) => {
       await page.getByRole("button", { name: "Publish to the marketplace …" }).click();
       await page.locator(".marketplace-direct").scrollIntoViewIfNeeded();
@@ -5540,7 +5540,7 @@ const databaseScenes: Scene[] = [
     group: "Dialogs",
     title: "Publish to the marketplace: connected, with licence and rights",
     path: (c) => `#page=${c.ids.workflowId}`,
-    covers: ["modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/marketplace-direct.tsx", "modules/editor-kit/ui/marketplace.css"],
+    covers: ["modules/editor-kit/ui/marketplace.tsx", "modules/editor-kit/ui/marketplace-direct.tsx"],
     steps: async (page) => {
       const publish = page.getByRole("button", { name: "Publish to the marketplace …" });
       await publish.waitFor();

@@ -31,7 +31,7 @@ export function UnsentNote({
         {count ? label : ""}
       </span>
       {(count > 0 || open) && (
-        <button type="button" className="icon-button unsent-note-button" aria-label={label} title={label} onClick={() => setOpen(true)}>
+        <button type="button" className="icon-button unsent-note-button ms-auto inline-flex w-auto flex-none gap-1 bg-unsent px-2 text-sm font-semibold text-foreground hover:bg-unsent-hover [.offline-status+.sr-only+&]:ms-1" aria-label={label} title={label} onClick={() => setOpen(true)}>
           <CloudArrowUp size={18} weight="bold" />
           <span aria-hidden="true">{count}</span>
         </button>

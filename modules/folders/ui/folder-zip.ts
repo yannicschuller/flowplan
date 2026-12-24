@@ -12,7 +12,7 @@ type Info = { otherPages: number; lockedFolders: number; error?: string };
 export async function downloadZip(url: string, t: T) {
   try {
     const answer = await fetch(`${url}${url.includes("?") ? "&" : "?"}info=1`, { cache: "no-store" });
-    const info = (await answer.json()) as Info;
+    const info: Info = await answer.json();
     if (!answer.ok) throw new Error(serverMessage(info.error));
     const link = document.createElement("a");
     link.href = url;

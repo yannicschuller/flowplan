@@ -8,6 +8,7 @@ import { ENCRYPTED_TITLE } from "@/modules/auth/e2ee";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { showToast } from "@/modules/ui/ui/toast";
 import { Modal, reportError } from "@/modules/ui/ui/ui";
+import { Button } from "@/modules/ui/ui/ui-kit";
 import { discardUnsent } from "./unsent-store";
 import { sendUnsentNow, unsentText } from "./unsent-sync";
 
@@ -58,26 +59,37 @@ export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose 
     await sendUnsentNow(userId, true).finally(() => setBusy(false));
   }
   return (
-    <Modal open onClose={onClose} title={t("Nicht gesendet", "Not sent")}>
-      <p className="muted">
+    <Modal
+      open
+      onClose={onClose}
+      title={t("Nicht gesendet", "Not sent")}
+      actions={
+        count > 0 && (
+          <Button variant="primary" disabled={!online || busy} onClick={() => { send().catch(reportError); }}>
+            {t("Jetzt senden", "Send now")}
+          </Button>
+        )
+      }
+    >
+      <p className="m-0 text-md text-muted-foreground">
         {count
           ? t("Diese Änderungen sind bisher nur auf diesem Gerät. Sie werden von selbst gesendet, auch wenn die Seite geschlossen ist.", "So far these changes are only on this device. They are sent by themselves, also while the page is closed.")
           : t("Alle Änderungen sind gesendet.", "All changes are sent.")}
       </p>
-      <ul className="unsent-list">
+      <ul className="unsent-list mx-0 mt-3 mb-0 p-0 list-none">
         {waiting.map((page) => {
           const stuck = !!page.reason && !waitsForUnlock(page.reason);
           const known = titleOf(page.pageId) || page.title;
           const title = known && known !== ENCRYPTED_TITLE ? known : page.kind === "e2ee" ? t("Verschlüsselte Seite", "Encrypted page") : t("Ohne Titel", "Untitled");
           return (
-            <li key={page.id}>
-              <div>
+            <li key={page.id} className="flex flex-wrap items-center justify-between gap-2 py-2 border-b border-border last:border-b-0">
+              <div className="display-grid min-w-0 flex-[1_1_13.75rem] gap-0.5 wrap-anywhere">
                 {page.reason === "gone" ? (
-                  <strong>{title}</strong>
+                  <strong className="text-md">{title}</strong>
                 ) : (
                   <button
                     type="button"
-                    className="unsent-title"
+                    className="max-w-full justify-self-start p-0 text-start text-md font-semibold underline decoration-muted-foreground underline-offset-3 pointer-coarse:min-h-11 hover:bg-transparent hover:decoration-current"
                     onClick={() => {
                       onClose();
                       onOpen(page.pageId, page.rowId);
@@ -86,30 +98,30 @@ export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose 
                     {title}
                   </button>
                 )}
-                <span>{why(page.reason)}</span>
+                <span className="text-sm text-muted-foreground">{why(page.reason)}</span>
               </div>
               {stuck && (
-                <div className="unsent-actions">
+                <div className="flex flex-wrap gap-1">
                   {page.names.length > 0 && (
-                    <button type="button" className="button" onClick={() => { copy(page).catch(reportError); }}>
+                    <Button size="sm" onClick={() => { copy(page).catch(reportError); }}>
                       {t("Text kopieren", "Copy text")}
-                    </button>
+                    </Button>
                   )}
                   {discarding === page.id ? (
-                    <button
-                      type="button"
-                      className="button danger-solid"
+                    <Button
+                      variant="danger"
+                      size="sm"
                       onClick={() => {
                         setDiscarding(null);
                         discardUnsent(userId, page).catch(reportError);
                       }}
                     >
                       {t("Endgültig verwerfen", "Discard for good")}
-                    </button>
+                    </Button>
                   ) : (
-                    <button type="button" className="button" onClick={() => setDiscarding(page.id)}>
+                    <Button variant="ghost" size="sm" onClick={() => setDiscarding(page.id)}>
                       {t("Verwerfen", "Discard")}
-                    </button>
+                    </Button>
                   )}
                 </div>
               )}
@@ -117,13 +129,6 @@ export function UnsentPanel({ userId, waiting, online, titleOf, onOpen, onClose 
           );
         })}
       </ul>
-      {count > 0 && (
-        <div className="modal-actions">
-          <button type="button" className="button primary" disabled={!online || busy} onClick={() => { send().catch(reportError); }}>
-            {t("Jetzt senden", "Send now")}
-          </button>
-        </div>
-      )}
     </Modal>
   );
 }

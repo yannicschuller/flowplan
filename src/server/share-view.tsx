@@ -1,4 +1,3 @@
-import "@/modules/folders/ui/folder.css"
 import { DownloadSimple, FileZip } from "@phosphor-icons/react"
 import { FileThumb } from "@/modules/files/ui/file-thumb"
 import { useSubscription } from "@/modules/ui/ui/effects"

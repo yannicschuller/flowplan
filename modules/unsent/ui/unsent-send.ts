@@ -32,7 +32,9 @@ const base64 = (bytes: Uint8Array) => {
 };
 
 type XmlNode = ReturnType<XmlFragment["toArray"]>[number];
-type Answer = { ok: true; body: Record<string, unknown> } | { ok: false; status: number; result: SendResult };
+type Generation = { generation?: string } | null;
+type AnswerBody = { code?: string; outcome?: RescueOutcome; whiteboard?: Generation; workflow?: { draft?: Generation } | null };
+type Answer = { ok: true; body: AnswerBody } | { ok: false; status: number; result: SendResult };
 // One request as the person the text belongs to: signed in as someone else
 // meanwhile (another tab), the server refuses it (modules/shared/account-header.ts).
 async function request(userId: string, url: string, body: z.core.$loose["in"] | null, key?: string): Promise<Answer> {
@@ -42,7 +44,7 @@ async function request(userId: string, url: string, body: z.core.$loose["in"] | 
     headers: { "Content-Type": "application/json", [ACCOUNT_HEADER]: userId, "X-Flowplan-Offline": "1", ...(!!key && { [IDEMPOTENCY_HEADER]: key }) },
     ...(!!body && { body: JSON.stringify(body) }),
   });
-  const data = (await response.json().catch(missed("Unsent changes got no readable answer"))) as Record<string, unknown> | null;
+  const data: AnswerBody | null = await response.json().catch(missed("Unsent changes got no readable answer"));
   const failed = (result: SendResult): Answer => ({ ok: false, status: response.status, result });
   // No answer of Flowplan's (a proxy while the server restarts).
   if (!data) return failed({ wait: true, all: true });
@@ -97,38 +99,42 @@ async function sendDocument(userId: string, entry: UnsentEntry): Promise<SendRes
     const rescued = await request(userId, "/api/command", { action: `${row}document.rescue`, ...target, device: deviceLabel(navigator.userAgent).slice(0, 100) });
     if (!rescued.ok) return rescued.result;
     remove = true;
-    announceRescue(rescued.body.outcome as RescueOutcome);
+    announceRescue(rescued.body.outcome ?? "none");
     return { done: true };
   } finally {
     await stored.close(remove);
   }
 }
 async function sendPart(userId: string, entry: UnsentEntry): Promise<SendResult> {
-  const part = await readPart(entry.key);
-  if (!part) return { empty: true };
   const { pageId, rowId, generation, surface, spaceId } = entry;
   if (entry.kind === "board" || entry.kind === "workflow") {
-    const { update } = part.content as BoardPart;
+    const part = await readPart<BoardPart>(entry.key);
+    if (!part) return { empty: true };
+    const { update } = part.content;
     const answer = await request(userId, "/api/command", { action: entry.kind === "board" ? "whiteboard.sync" : "workflow.sync", pageId, generation, update: base64(update) });
     if (answer.ok) return { done: true };
     if (answer.status !== 409 || !("refused" in answer.result)) return answer.result;
     // Locked, or replaced by another generation it can not be merged into?
     const page = await request(userId, `/api/pages/${pageId}`, null);
-    const body = page.ok ? (page.body as { whiteboard?: { generation?: string } | null; workflow?: { draft?: { generation?: string } | null } | null }) : null;
+    const body = page.ok ? page.body : null;
     const now = entry.kind === "board" ? body?.whiteboard?.generation : body?.workflow?.draft?.generation;
     return { refused: now && now !== generation ? "replaced" : "readonly" };
   }
   if (entry.kind === "ink") {
-    const { base, items } = part.content as InkPart;
+    const part = await readPart<InkPart & { items: InkItem[] }>(entry.key);
+    if (!part) return { empty: true };
+    const { base, items } = part.content;
     const doc = emptyInk();
-    if (items.length) doc.pages[surface!] = items as InkItem[];
+    if (items.length) doc.pages[surface!] = items;
     const url = `/api/pages/${pageId}/ink?surface=${encodeURIComponent(surface!)}${rowId ? `&row=${encodeURIComponent(rowId)}` : ""}`;
     const answer = await request(userId, url, { base, doc, knows: ["image"] }, part.rev);
     return answer.ok ? { done: true } : answer.result;
   }
   // An encrypted page: the ciphertext as it is; only a renewed space key
   // needs this device unlocked, to encrypt it anew.
-  const sealed = part.content as SealedPart;
+  const part = await readPart<SealedPart>(entry.key);
+  if (!part) return { empty: true };
+  const sealed = part.content;
   const append = (version: number, data: string, key: string) => request(userId, "/api/command", { action: "e2ee.append", pageId, version, data }, key);
   let answer = await append(sealed.version, sealed.data, part.rev);
   if (answer.ok) return { done: true };
@@ -184,7 +190,7 @@ async function round(userId: string, force: boolean) {
 }
 export function sendUnsentNow(userId: string, force = false) {
   sending ??= (async () => {
-    const locks = (navigator as { locks?: LockManager }).locks;
+    const locks: LockManager | undefined = navigator.locks;
     if (locks) await locks.request(`flowplan:unsent:${userId}`, { ifAvailable: true }, async (lock) => {
       if (lock) await round(userId, force);
     });
@@ -204,7 +210,10 @@ export async function unsentText(name: string): Promise<string> {
     if (!stored.opened) return "";
     const lines: string[] = [];
     const read = (node: XmlNode): string => {
-      if (node instanceof XmlText) return (node.toDelta() as { insert: string | object }[]).map((d) => (d.insert instanceof Object ? "" : d.insert)).join("");
+      if (node instanceof XmlText) {
+        const delta: { insert: string | object }[] = node.toDelta();
+        return delta.map((d) => (d.insert instanceof Object ? "" : d.insert)).join("");
+      }
       if (!(node instanceof XmlElement)) return "";
       const children = node.toArray();
       if (children.some((c) => c instanceof XmlText)) lines.push(children.map(read).join(""));

@@ -6,14 +6,12 @@
 import { useCallback, useRef, useState, type InputHTMLAttributes } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import type { TreeSource } from "@/modules/folders/folder-client";
-import type { TreeTarget } from "@/modules/folders/tree-upload";
+import type { TreePlace } from "@/modules/folders/tree-upload";
 
 const FolderTreeUpload = dynamic(() => import("./folder-tree-upload"), { ssr: false });
-// `name`: of the folder, page or space it goes into.
-export type TreePlace = TreeTarget & { name: string };
 
 // An attribute React's types do not know.
-export const FOLDER_PICKER = { webkitdirectory: "" } as InputHTMLAttributes<HTMLInputElement>;
+export const FOLDER_PICKER: InputHTMLAttributes<HTMLInputElement> & { webkitdirectory: string } = { webkitdirectory: "" };
 
 export function useFolderTreeUploads({ onFolders }: { onFolders: (place: TreePlace) => void }) {
   const [jobs, setJobs] = useState<{ id: number; source: TreeSource; place: TreePlace }[]>([]);
