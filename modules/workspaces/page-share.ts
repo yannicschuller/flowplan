@@ -94,7 +94,8 @@ export async function pageShares(user: Identity, pageId: string) {
           email: inviteGrantsTable.email,
           role: sql<Role>`${inviteGrantsTable.role}`,
           token: links
-            ? sql<string | null>`(SELECT i.token FROM invites i WHERE i.workspace_id=${inviteGrantsTable.workspace_id} AND lower(i.email)=lower(${inviteGrantsTable.email}))`
+            ? // Qualified: a bare column of a one-table select renders unqualified, and the invitation would be compared with itself.
+              sql<string | null>`(SELECT i.token FROM invites i WHERE i.workspace_id=invite_grants.workspace_id AND lower(i.email)=lower(invite_grants.email))`
             : sql<null>`NULL`,
         })
         .from(inviteGrantsTable)
