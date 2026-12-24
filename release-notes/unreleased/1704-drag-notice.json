@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Seiten lassen sich am Handy auch dann auf die untersten Zeilen der Seitenleiste ziehen, wenn dort noch der Hinweis „Rückgängig“ steht",
+  "en": "On phones, pages can be dropped on the lowest rows of the sidebar even while the “Undo” notice is shown there",
+  "fr": "Sur téléphone, les pages peuvent être déposées sur les dernières lignes de la barre latérale même quand l’avis « Annuler » y est affiché",
+  "zh": "在手机上，即使侧边栏底部仍显示“撤销”提示，也可以将页面拖放到最下方的行",
+  "issues": [
+    1704
+  ]
+}

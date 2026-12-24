@@ -125,9 +125,9 @@ If an idea doesn't fit, you'll get an honest answer, and often there's another w
 
 ### About Flowplan
 
-**Account in the workspace menu:** the workspace name at the top opens who is signed in, the workspaces, **Create workspace**, in the app **Switch profile …**, then **Workspace settings**, **Legal notice** and **Privacy policy** (if set up; they open outside the app), **About Flowplan**, **What's new** (an icon) and the theme; **Sign out** comes last, in red. {since=0.16.0}
+**Account in the workspace menu:** the workspace name at the top opens who is signed in, the workspaces, **Create workspace**, in the app **Switch profile …**, then **Workspace settings**, **What's new** and the theme; **Sign out** comes last, in red. **Legal notice**, **Privacy policy** and **About Flowplan** are in the **?** menu, or here on phones and while the **?** is hidden. {since=0.17.0}
 
-**Settings → Help & info → About Flowplan** (`/#settings/about`, also in the workspace menu at the top of the sidebar and with ++⌘/Ctrl K++ → “About Flowplan”) shows:
+**Settings → Help & info → About Flowplan** (`/#settings/about`, also in the **?** menu and with ++⌘/Ctrl K++ → “About Flowplan”) shows:
 
 - **Version:** the running version, the commit and the build date; for our Docker images also whether it is a **beta** (`:beta`) or a **release**. Admins also see here when a newer version is known. Best mention the version when reporting a bug.
 - **What's new:** opens the release notes of the latest versions (see [What's new after updates](/en/offline-and-apps#light-and-dark)).

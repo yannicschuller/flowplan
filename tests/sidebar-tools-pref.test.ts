@@ -46,6 +46,9 @@ test("the row leaves hidden symbols out; the phone's sheet keeps Settings; a hid
   assert.deepEqual(ids(pref.moreSheetOf(tools, [...pref.SIDEBAR_TOOL_IDS])), ["settings"]);
   assert.equal(pref.settingsInMenu(["graph"]), false);
   assert.equal(pref.settingsInMenu(["settings"]), true);
+  // The help menu's "Über Flowplan" and legal pages likewise (#1704).
+  assert.equal(pref.helpInMenu(["settings"]), false);
+  assert.equal(pref.helpInMenu(["shortcuts"]), true);
   // A place the workspace hides (#564) is not in the list to begin with.
   const withoutGraph = tools.filter((tool) => tool.id !== "graph");
   assert.deepEqual(ids(pref.toolRowOf(withoutGraph, [])), ids(withoutGraph));

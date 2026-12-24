@@ -244,6 +244,7 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, busy, onC
             [
               ["sidebarFooter", t("Arbeitsbereich unten in der Seitenleiste", "Workspace at the bottom of the sidebar")],
               ["quietActiveRow", t("Aktive Zeile grau und fett", "Active row grey and bold")],
+              ["quietTree", t("Pfeile im Seitenbaum erst beim Zeigen, Bereiche ohne Ordnersymbol", "Arrows in the page tree on pointing, spaces without a folder icon")],
               ["emptyPageStarters", t("„Loslegen mit“ auf leeren Seiten", "“Get started with” on empty pages")],
               ["documentListButton", t("Knopf für die Dokumentliste", "Button for the document list")],
               ["defaultPageIcon", t("Standard-Symbol von Seiten ohne eigenes", "Default icon of pages without their own")],

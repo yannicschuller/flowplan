@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Theme „Klar“: ruhigere Seitenleiste – Bereiche ohne Ordnersymbol, Pfeile im Seitenbaum erst beim Zeigen. Eigene Themes können den Schalter nutzen",
+  "en": "Theme “Clear”: a calmer sidebar with spaces without a folder icon and arrows in the page tree only on pointing. Your own themes can use the switch",
+  "fr": "Thème « Épuré » : barre latérale plus calme, espaces sans icône de dossier, flèches de l’arborescence visibles seulement au survol. Vos propres thèmes peuvent utiliser cette option",
+  "zh": "“清爽”主题：侧边栏更安静，空间不再显示文件夹图标，页面树的箭头仅在指向时显示。你自己的主题也可使用此开关",
+  "issues": [
+    1704
+  ]
+}

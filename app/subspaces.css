@@ -27,27 +27,6 @@
 .subspace-row .subspace-lock + .tree-count {
   margin-left: 4px;
 }
-/* "Unterbereich hinzufügen": a row like the pages above it – the "+" where
-   their icons are, muted until pointed at. */
-.page-nav.add-subspace {
-  /* A button keeps its content's width: the row's, minus its margins. */
-  width: calc(100% - 17px);
-  justify-content: flex-start;
-  gap: 8px;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--text-sm);
-  text-align: start;
-  cursor: pointer;
-}
-@media (hover: hover) {
-  .page-nav.add-subspace:hover {
-    background: var(--hover);
-    color: var(--text);
-  }
-}
 /* The fold arrows of the sidebar take the row's own background: no box of
    their own (a tap left the subtasks' hover box behind on phones). */
 .page-nav > .tree-toggle:hover {

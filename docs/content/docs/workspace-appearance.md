@@ -61,6 +61,8 @@ Klar, Lagune und Atelier sind von Notion, AppFlowy und AFFiNE inspiriert; übern
 
 **Noch ruhiger:** Vier weitere Schalter, die **Klar** nutzt: **Loslegen mit** steht unten auf der leeren Seite, und der Schreibbereich reicht bis dorthin. Der Knopf für die Dokumentliste fehlt, solange die Liste geschlossen ist (Kürzel und Schnellsuche öffnen sie). Seiten ohne eigenes Symbol zeigen keines; **Symbol hinzufügen** erscheint beim Zeigen auf den Kopf der Seite. **Unterseite hinzufügen** unter der Seite entfällt, das **+** in der Seitenleiste bleibt. {since=0.17.0}
 
+**Ruhiger Seitenbaum:** ein Schalter, ebenfalls in **Klar** an. Bereiche stehen wie **Sammlungen** da, als Text mit dem Pfeil dahinter und nur mit einem Symbol, das jemand ausgesucht hat. Der Pfeil einer Seite mit Unterseiten erscheint an der Stelle ihres Symbols, wenn du auf die Zeile zeigst oder sie den Fokus hat. Auf Touchscreens bleibt er neben dem Symbol. {since=0.17.0}
+
 **Teilen:** **Als Datei exportieren** speichert ein Theme als JSON-Datei, **Theme aus Datei importieren …** öffnet eine solche Datei im Editor. **Veröffentlichen …** reicht es beim [Marketplace](/marketplace) ein, mit vier Vorschaubildern, die Flowplan aus dem Theme zeichnet – auf Wunsch [direkt aus dem Dialog](/marketplace#direkt-aus-flowplan-einreichen). {since=0.16.1}
 
 ## Branding der Instanz {since=0.15.0}

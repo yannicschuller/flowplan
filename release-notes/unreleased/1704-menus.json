@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Aufgeräumte Menüs: Impressum, Datenschutzerklärung und „Über Flowplan“ stehen im Menü des „?“, „Unterbereich hinzufügen“ im „⋯“-Menü des Bereichs",
+  "en": "Tidier menus: legal notice, privacy policy and “About Flowplan” are in the menu of the “?”, “Add sub-space” in the space’s “⋯” menu",
+  "fr": "Menus plus clairs : mentions légales, politique de confidentialité et « À propos de Flowplan » sont dans le menu « ? », « Ajouter un sous-espace » dans le menu « ⋯ » de l’espace",
+  "zh": "菜单更清爽：法律声明、隐私政策和“关于 Flowplan”移至“?”菜单，“添加子空间”移至空间的“⋯”菜单",
+  "issues": [
+    1704
+  ]
+}

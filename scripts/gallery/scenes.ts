@@ -7672,6 +7672,19 @@ const dialogScenes: Scene[] = [
       await page.getByRole("complementary", { name: "Document list" }).waitFor();
     },
   },
+  // The "?" (#846) with the instance's pages at its end (#1704).
+  {
+    id: "help-menu",
+    group: "Dialogs",
+    title: "Help menu",
+    path: "#home",
+    devices: ["desktop"],
+    covers: ["components/help-menu.tsx"],
+    steps: async (page) => {
+      await page.locator("aside.sidebar .sidebar-tools").getByRole("button", { name: "Help & feedback", exact: true }).click();
+      await page.getByRole("menu", { name: "Help" }).waitFor();
+    },
+  },
   // The page tree's filter, opened by its button beside the search (#1374;
   // on phones the magnifier beside the tabs).
   {
@@ -10509,6 +10522,18 @@ const themeScenes: Scene[] = [
       },
     },
   ]),
+  // quietTree (#1704): the arrow of a page with sub-pages over its icon.
+  {
+    id: "theme-clear-tree",
+    group: "Pages",
+    title: "Theme Clear: page tree, a row with sub-pages pointed at",
+    covers: THEME_COVERS,
+    steps: async (page, ctx) => {
+      await withTheme(page, ctx, "clear", CLEAR_THEME, "home");
+      if (ctx.phone) return openDrawer(page);
+      await page.locator("aside.sidebar .page-nav:has(> button.tree-toggle)").first().hover();
+    },
+  },
   // The screen of the knote fork the Notion-style theme follows (the
   // maintainer's reference): an empty page "Test" with "Get started with".
   {

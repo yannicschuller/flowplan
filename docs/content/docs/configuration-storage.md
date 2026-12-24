@@ -74,7 +74,7 @@ Details: [Instanz umziehen](/move-instance).
 
 | Variable | Standard | Bedeutung |
 | --- | --- | --- |
-| `IMPRINT_URL` | *leer* | Link zum Impressum, z. B. `https://example.com/impressum`. Erscheint auf der Anmeldeseite, unter geteilten Seiten und Formularen und im Menü des Arbeitsbereichs oben in der Seitenleiste – nur, wenn gesetzt. |
+| `IMPRINT_URL` | *leer* | Link zum Impressum, z. B. `https://example.com/impressum`. Erscheint auf der Anmeldeseite, unter geteilten Seiten und Formularen und im Hilfe-Menü (**?**) unten in der Seitenleiste, auf dem Telefon im Menü des Arbeitsbereichs – nur, wenn gesetzt. |
 | `PRIVACY_URL` | *leer* | Link zur Datenschutzerklärung, an denselben Stellen und ebenfalls nur, wenn gesetzt. |
 | `FLOWPLAN_SOURCE_URL` | GitHub-Repository von Flowplan | Adresse des Quellcodes, der auf dieser Instanz läuft (http oder https). Die AGPL-3.0 verlangt: Wer eine **veränderte** Fassung für andere betreibt, bietet ihnen deren Quellcode an (§ 13). Gesetzt, verlinken **Einstellungen → Über Flowplan** und die Anmeldeseite (Fußzeile „Quellcode“) diese Adresse statt `github.com/yannicschuller/flowplan`; der Commit ist dann nicht mehr auf GitHub verlinkt. |
 | `DRAWIO_URL` | leer (mitgeliefertes draw.io) | Leer: das draw.io, das Flowplan mitbringt, unter `/drawio/` der eigenen Instanz – ohne externen Dienst, auch offline {since=0.11.4}. Sonst die Adresse eines anderen draw.io-Editors für den Block `/drawio`, z. B. ein eigener Container `jgraph/drawio` oder `https://embed.diagrams.net`. Nur https (http nur für `localhost`); ein ungültiger Wert schaltet draw.io aus. Beim Ansehen wird draw.io nie geladen. |

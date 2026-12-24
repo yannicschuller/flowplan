@@ -171,6 +171,7 @@ test("switches: data attributes only off Flowplan's layout, mirrored on <html>",
     "data-ui-topbar": "quiet",
     "data-ui-starters": "bottom",
     "data-ui-default-icon": "hidden",
+    "data-ui-tree": "quiet",
   });
   const root = document.documentElement;
   client.setUiSwitchesLocal(T.CLEAR_THEME.switches, T.themeBackground(T.CLEAR_THEME));
@@ -212,6 +213,9 @@ test("every switch is a real option of the components and the style sheet", () =
   assert.match(app, /editable && ui\.subpageButton \?/);
   assert.equal(app.split("hideDefaultIcon={!ui.defaultPageIcon}").length - 1, 2);
   assert.match(readFileSync("components/page-chrome.tsx", "utf8"), /noIcon && onIcon && \(/);
+  // quietTree (#1704): no folder at a space, the arrow over the icon with a mouse only.
+  assert.match(app, /\(!ui\.quietTree \|\| hasOwnSpaceIcon\(space\)\) && <SpaceIcon/);
+  assert.match(css, /not \(any-pointer: coarse\)\) \{\s*\[data-ui-tree="quiet"\]/);
   // Each switch id is documented.
   const spec = readFileSync("docs/specs/themes.md", "utf8");
   for (const s of T.SWITCH_IDS) assert.ok(spec.includes(`\`${s}\``), `${s} in docs/specs/themes.md`);
