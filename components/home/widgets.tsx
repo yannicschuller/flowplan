@@ -56,6 +56,8 @@ import { MAX_FLOWLET_WIDGET_DATA, RECENT_MAX, type ActivityPeriod, type HomeWidg
 import type { ActivityFigure, MyActivity } from "@/lib/my-activity";
 import { taskTicked } from "@/lib/task-done-sound-client";
 import type { TimeTarget } from "@/lib/time-targets";
+import { FlowletMenu } from "../flowlet-menu";
+import type { FlowletMenuState } from "../flowlet-block";
 import { widgetIcon, widgetName } from "./meta";
 import { clockTime, dayHeading, greeting, localZone, longDate, relativeTime, trackedTime } from "./format";
 import { moveFocus } from "@/lib/date-grid";
@@ -785,6 +787,7 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
   const env = useEnv();
   const box = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [menu, setMenu] = useState<FlowletMenuState | null>(null);
   const [round, setRound] = useState(0);
   const workspaceId = env.boot.workspace.id;
   // Like a document someone may edit: editors of the workspace – and not
@@ -828,6 +831,8 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
         editable,
         workspaceId,
         maxData: MAX_FLOWLET_WIDGET_DATA,
+        // The widget is the frame and has the title (#1730).
+        onMenu: setMenu,
         onData: (data) => {
           pending.current = data;
           if (timer.current) clearTimeout(timer.current);
@@ -860,7 +865,7 @@ function FlowletWidget({ widget, config }: Props<"flowlet">) {
   }, []);
   return (
     <>
-      <Heading widget={widget} />
+      <Heading widget={widget} action={<FlowletMenu menu={menu} />} />
       {status === "loading" && <Loading />}
       {status === "missing" &&
         (pluginId ? (

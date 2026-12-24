@@ -7828,6 +7828,7 @@
   "Flowlet action": "Действие Flowlet",
   "Flowlet event": "Событие Flowlet",
   "Flowlet installed. Insert it into a page with /Flowlet.": "Flowlet установлен. Вставьте его на страницу командой /Flowlet.",
+  "Flowlet menu": "Меню Flowlet",
   "Flowlet not found.": "Flowlet не найден.",
   "Flowlet uploaded.": "Flowlet загружен.",
   "Flowlet views exist only in the database itself.": "Представления Flowlet есть только в самой базе данных.",

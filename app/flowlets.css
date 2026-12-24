@@ -146,6 +146,34 @@
 /* A Flowlet on the start page (#1496, components/home/widgets.tsx): the
    block's frame fills the widget's card; a Flowlet that is gone shows a
    dashed placeholder. The gallery tile shows the block's own symbol. */
+/* In a card of the start page or a dashboard (#1730): the card is the frame
+   and has the title; the actions are the ⋯ in its heading
+   (components/flowlet-menu.tsx), quiet until the card is used. */
+.flowlet-bare > .plugin-block-body {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.flowlet-bare .flowlet-unbound {
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.flowlet-menu-button {
+  flex: none;
+  margin-block: calc(-1 * var(--space-1));
+}
+.home-widget-head .flowlet-menu-button {
+  margin-left: auto;
+}
+@media (hover: hover) and (pointer: fine) {
+  .flowlet-menu-button:not(:focus-visible, [aria-expanded="true"]) {
+    opacity: 0;
+  }
+  :is(.home-widget, .dashboard-tile):is(:hover, :focus-within) .flowlet-menu-button {
+    opacity: 1;
+  }
+}
 .home-flowlet.plugin-block {
   margin: 0;
   min-width: 0;
