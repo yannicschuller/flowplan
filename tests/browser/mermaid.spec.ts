@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { DEFAULT_DIAGRAM } from "../../lib/mermaid-source";
-import { startWriting } from "./phone-bar";
+import { startWriting, wholeBar } from "./phone-bar";
 async function fixture(page: Page, title: string, kind = "document") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -27,6 +27,9 @@ async function fixture(page: Page, title: string, kind = "document") {
     read: async () => (await page.request.get(`/api/pages/${host.id}`)).json(),
   };
 }
+// (The short bar of a phone lacks some of the buttons used here.)
+test.afterEach(({ page }) => wholeBar(page, false));
+
 test("Mermaid diagrams validate, render several types, edit, undo, persist and respect locks", async ({
   page,
 }, info) => {
@@ -44,6 +47,7 @@ test("Mermaid diagrams validate, render several types, edit, undo, persist and r
       document.head.append(style);
     }),
   );
+  await wholeBar(page, true);
   await page.goto(`/#page=${f.host.id}`);
   await startWriting(page);
   await page

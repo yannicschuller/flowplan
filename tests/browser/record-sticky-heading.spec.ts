@@ -68,7 +68,8 @@ test("the record's heading stays at the top while the content scrolls", async ({
     await expect.poll(line).not.toBe(plain);
     const after = (await heading.boundingBox())!;
     expect(Math.abs(after.y - before.y), `${mode}: heading moved`).toBeLessThan(2);
-    await expect(dialog.getByRole("heading", { name: "Eintrag", exact: true })).toBeInViewport();
+    // (On a phone the bar holds the record's position and its actions.)
+    if (info.project.name === "desktop") await expect(dialog.getByRole("heading", { name: "Eintrag", exact: true })).toBeInViewport();
     await expect(close).toBeInViewport({ ratio: 1 });
     // Nothing of the content shows through the heading.
     const box = (await close.boundingBox())!;

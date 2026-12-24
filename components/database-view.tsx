@@ -5429,7 +5429,7 @@ function DatabaseViewBody({
     return result;
   }
   // A property's editor in the quick-add and selection sheets.
-  const phoneEditor = (fieldId: string, value: unknown, onChange: (value: unknown) => void) => {
+  const phoneEditor = (fieldId: string, value: unknown, onChange: (value: unknown) => void, done?: () => void) => {
     const f = fields.find((x) => x.id === fieldId);
     if (!f) return null;
     return (
@@ -5441,6 +5441,9 @@ function DatabaseViewBody({
         related={related}
         onChange={onChange}
         optionPicker={optionPicker(f)}
+        // One choice in a sheet of its own: the options are there at once.
+        editing={!!done}
+        onCancel={done}
         relationCreate={relationCreate(f)}
         relationFilter={relationFilter(f)}
         upload={uploadFile}
@@ -5460,10 +5463,15 @@ function DatabaseViewBody({
     const once = f.type === "select" || (f.type === "person" && !isMultiPerson(f)) || f.type === "checkbox";
     return (
       <>
-        {phoneEditor(fieldId, value, (next) => {
-          onChange(next);
-          if (once) done();
-        })}
+        {phoneEditor(
+          fieldId,
+          value,
+          (next) => {
+            onChange(next);
+            if (once) done();
+          },
+          f.type === "select" ? done : undefined,
+        )}
         <div className="phone-sheet-footer">
           <button type="button" className="button primary" onClick={done}>
             {t("Fertig", "Done")}

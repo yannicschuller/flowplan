@@ -168,8 +168,9 @@ test("where the device cannot and the server has no AI, AI stays hidden; the set
   await selectParagraph(page);
   await page.keyboard.press("Control+j");
   await expect(page.getByRole("dialog", { name: "KI-Schreibassistent" })).toHaveCount(0);
-  await openPageMenu(page);
+  await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await expect(page.getByRole("menuitem", { name: "Exportieren" })).toBeVisible();
+  await menuLevel(page);
   await expect(page.getByRole("menuitem", { name: "Mit KI zusammenfassen" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   expect((await deviceCalls(page)).length).toBe(0);

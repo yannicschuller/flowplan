@@ -4,7 +4,7 @@
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
-import { layerBase, layerDepth, layerMove, layerState } from "../lib/layer-entry";
+import { hideLayerState, layerBase, layerDepth, layerMove, layerState } from "../lib/layer-entry";
 
 const win = new Window({ url: "https://flowplan.test/" });
 // happy-dom keeps no history to go through: the tab's entries as a browser
@@ -128,6 +128,26 @@ test("a step's depth, its page's entry, and what a move means", () => {
   assert.deepEqual(layerMove(2, 1, 0), { go: -2 });
   assert.deepEqual(layerMove(0, 1, 0), { go: 1 });
   assert.equal(layerMove(0, 1, 1), null);
+});
+
+test("Next.js does not see a layer's step, which it would reload the page for", () => {
+  class Pop {
+    get state(): unknown {
+      return this.own;
+    }
+    constructor(private own: unknown) {}
+  }
+  const seen = (state: unknown) => {
+    const event = new Pop(state);
+    hideLayerState(event as unknown as PopStateEvent);
+    return event.state;
+  };
+  assert.equal(seen(layerState(null, "k")), null);
+  const own = { ...layerState(null, "k"), __NA: true };
+  assert.equal(seen(own), own);
+  const other = { some: 1 };
+  assert.equal(seen(other), other);
+  assert.equal(seen(null), null);
 });
 
 test("back closes the topmost sheet, then the one under it, then leaves the page", async () => {

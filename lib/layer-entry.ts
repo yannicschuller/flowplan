@@ -24,6 +24,15 @@ export function layerState(state: unknown, key: string | null, replace = false):
   return { [DEPTH]: Math.max(1, layerDepth(state) + (replace ? 0 : 1)), ...(base ? { [BASE]: base } : {}) };
 }
 
+// Next.js reads the state of the step a popstate leads to and loads the page
+// anew when it is not one of its own (`__NA`) – as from an open sheet's level
+// back to the sheet. Such a step looks to it like an entry without a state,
+// which it leaves alone; everything here reads history.state. Heard before
+// Next.js: instrumentation-client.ts.
+export function hideLayerState(event: Pick<PopStateEvent, "state">) {
+  if (layerDepth(event.state) && !(event.state as State)?.__NA) Object.defineProperty(event, "state", { value: null, configurable: true });
+}
+
 // What a step within the same address means on a phone. `from` and `to`:
 // the depth before and after; `open`: how many layers are open.
 //   close    – so many of the topmost ones close;

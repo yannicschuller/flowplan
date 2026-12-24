@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { startWriting } from "./phone-bar";
+import { startWriting, wholeBar } from "./phone-bar";
 
 // draw.io diagrams (#110): inserted from the slash menu, edited in draw.io's
 // embed mode, stored as diagram and cleaned picture, edited again, undone
@@ -54,6 +54,9 @@ async function fixture(page: Page, title: string) {
 // The editor's addresses: the shipped copy's path is on this server.
 const editorPattern = (drawio: { url: string }) => `${new URL(drawio.url, process.env.TEST_BASE_URL || "http://127.0.0.1:3000").href}**`;
 
+// (The short bar of a phone lacks some of the buttons used here.)
+test.afterEach(({ page }) => wholeBar(page, false));
+
 test("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete", async ({ page }, info) => {
   test.setTimeout(120_000);
   const f = await fixture(page, `draw.io ${info.project.name} ${Date.now()}`);
@@ -79,6 +82,7 @@ test("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete"
       document.head.append(style);
     }),
   );
+  await wholeBar(page, true);
   await page.goto(`/#page=${f.host.id}`);
 
   await startWriting(page);

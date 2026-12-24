@@ -446,9 +446,8 @@ test("a phone: tapping ✕ with the record's select list open only closes the sh
   await page.goto(`/#page=${db.id}&row=${row.id}`);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   const value = entry.getByRole("button", { name: "Status: Offen, ändern" });
-  // Many properties start folded up.
-  await entry.getByText(/\+\d+ Eigenschaften/).tap({ timeout: 30_000 });
-  await expect(value).toBeVisible();
+  // A phone's record starts with its properties open.
+  await expect(value).toBeVisible({ timeout: 30_000 });
   const sheets =page.getByRole("dialog", { name: /ändern$/ });
   const sheet = page.getByRole("dialog", { name: "Status ändern" });
   const list = page.getByRole("listbox", { name: "Optionen von Status" });

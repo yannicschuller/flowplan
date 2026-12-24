@@ -277,7 +277,7 @@ test("the date sheet: quick choices as chips, the time and the reminder in one s
   const sheet = page.getByRole("dialog", { name: "Fällig ändern" });
   await expect(sheet).toBeVisible();
   const chips = sheet.getByRole("group", { name: "Schnellauswahl" });
-  await expect(chips.getByRole("button")).toHaveText(["Heute", "Morgen", "Nächste Woche", "Kein Datum"]);
+  await expect(chips.getByRole("button")).toHaveText(["Heute", "Jetzt", "Morgen", "Nächste Woche", "Kein Datum"]);
   const tomorrow = await page.evaluate(() => {
     const d = new Date();
     d.setDate(d.getDate() + 1);

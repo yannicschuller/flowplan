@@ -143,7 +143,9 @@ test("relation cells show record icons and open related records on top of the ta
   await entry.getByRole("link", { name: "In Datenbank öffnen" }).click();
   await expect(page).toHaveURL(new RegExp(`page=${customers}.*row=${acme}`));
   await expect(entry.getByRole("heading", { name: "Acme", exact: true })).toBeVisible();
-  await expect(entry.locator(".related-record-origin")).toHaveCount(0);
+  // On a phone a record opened from elsewhere names its database.
+  if (testInfo.project.name === "mobile") await expect(entry.locator(".related-record-origin").getByRole("button", { name: "Zur Datenbank" })).toBeVisible();
+  else await expect(entry.locator(".related-record-origin")).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`#page=${tasks}$`));
   await expect(entry).toBeHidden();

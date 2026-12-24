@@ -4,7 +4,10 @@ import { openShare, menuLevel } from "./page-top-bar";
 import { formProof } from "./form-proof";
 import { addViewButton, openAdvancedFilter, openView, phoneNewRecord, searchView } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
-import { startWriting } from "./phone-bar";
+import { startWriting, wholeBar } from "./phone-bar";
+
+// (The short bar of a phone lacks some of the buttons used here.)
+test.afterEach(({ page }) => wholeBar(page, false));
 
 test("workspace, documents, databases and mobile navigation", async ({
   page,
@@ -2984,6 +2987,7 @@ test("inline math edits in sentences, validates, supports undo and renders on sh
   });
   const read = async () =>
     (await page.request.get(`/api/pages/${p.id}`)).json();
+  await wholeBar(page, true);
   await page.goto(`/#page=${p.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.fill("Vor nach.");
