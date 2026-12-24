@@ -435,3 +435,76 @@ test("the filter sheet, and an active filter removed by its chip", async ({ page
   await expect(page.locator(".phone-card")).toHaveCount(3);
   await expect(page.locator(".phone-filter-chip")).toHaveCount(0);
 });
+
+test("the ⋯ menu names actions; a condition without a value is no filter", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  const { database, cells } = await fixture(page);
+  const db = await database();
+  await page.goto(`/#page=${db.id}`);
+  await card(page, "Angebot schreiben").locator(".phone-card-more").tap();
+  const menu = page.getByRole("menu").last();
+  // An action, not the state ("Status: …").
+  await expect(menu.getByRole("menuitem", { name: /^Status: / })).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "Status ändern …" }).tap();
+  const sheet = page.getByRole("dialog", { name: "Status" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByText("In Arbeit", { exact: true }).first().tap();
+  await expect.poll(async () => (await cells(db.id, db.rows[0]))?.status).toBe("In Arbeit");
+  if (await sheet.count()) await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+
+  // A condition is added and left empty: nothing stays behind.
+  await page.getByRole("toolbar", { name: "Werkzeuge der Ansicht" }).getByRole("button", { name: "Filter" }).tap();
+  const filter = page.getByRole("dialog", { name: "Filter" });
+  await filter.getByRole("button", { name: "Bedingung hinzufügen" }).first().tap();
+  await page.keyboard.press("Escape");
+  await expect(filter).toHaveCount(0);
+  await expect(page.locator(".phone-filter-chip")).toHaveCount(0);
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+});
+
+test("a record opens across the screen from every view, with previous and next", async ({ page }, info) => {
+  test.skip(info.project.name !== "mobile", "Phones only.");
+  test.setTimeout(90_000);
+  const { database } = await fixture(page);
+  const db = await database({}, [
+    { id: "board", name: "Board", type: "board", groupBy: "status", filters: [], sorts: [], recordOpen: "side" },
+    { id: "list", name: "Liste", type: "list", filters: [], sorts: [], recordOpen: "full" },
+  ]);
+  const record = page.locator(".record-dialog-phone");
+  const wholeScreen = async () => expect((await record.boundingBox())!.width).toBe(page.viewportSize()!.width);
+  await page.goto(`/#page=${db.id}`);
+  await expect(page.locator(".phone-card")).toHaveCount(3);
+  // The board, set to open records at the side.
+  await page.locator(".phone-view-chips").getByRole("button", { name: "Board", exact: true }).tap();
+  await page.locator(".record-card", { hasText: "Angebot schreiben" }).tap();
+  await expect(record).toBeVisible();
+  await wholeScreen();
+  await expect(record.locator(".phone-record-position")).toHaveText(/^\d von 3$/);
+  await page.goBack();
+  await expect(record).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`page=${db.id}$`));
+  // The list, set to open them as a page.
+  await page.locator(".phone-view-chips").getByRole("button", { name: "Liste", exact: true }).tap();
+  await page.locator(".record-list-item", { hasText: "Rechnung prüfen" }).locator(".record-list-title").tap();
+  await wholeScreen();
+  await record.getByRole("button", { name: "Nächster Eintrag" }).tap();
+  await expect(record.locator(".row-detail > h2")).toContainText("Team einladen");
+  await record.getByRole("button", { name: "Schließen" }).first().tap();
+  await expect(record).toHaveCount(0);
+
+  // By a link from elsewhere: the same screen; back goes to where it was
+  // opened from, "Zur Datenbank" to its database.
+  await page.evaluate(() => void (location.hash = "tasks"));
+  await expect(page.getByRole("heading", { name: "Meine Aufgaben" }).first()).toBeVisible({ timeout: 30_000 });
+  const open = () => page.evaluate(([p, r]) => void (location.hash = `page=${p}&row=${r}`), [db.id, db.rows[1]]);
+  await open();
+  await expect(record).toBeVisible({ timeout: 30_000 });
+  await wholeScreen();
+  await page.goBack();
+  await expect(page).toHaveURL(/#tasks$/);
+  await open();
+  await record.getByRole("button", { name: "Zur Datenbank" }).tap();
+  await expect(record).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`page=${db.id}`));
+});
