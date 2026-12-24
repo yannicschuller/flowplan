@@ -143,7 +143,8 @@ test("startPointerDrag: the release flushes the waiting frame before onDrop", ()
       { pointerId: 1, pointerType: "mouse", clientX: 100, clientY: 100, button: 0, altKey: false, currentTarget: d.handle as unknown as EventTarget },
       {
         onMove: (p) => log.push(`move ${p.x},${p.y}`),
-        onDrop: (p) => log.push(`drop ${p.x},${p.y}`),
+        // Notices still let the pointer through here (html.pointer-dragging, #1704).
+        onDrop: (p) => log.push(`drop ${p.x},${p.y}${document.documentElement.classList.contains("pointer-dragging") ? "" : " too late"}`),
       },
     );
     d.pointer("pointermove", 110, 100);
@@ -153,6 +154,7 @@ test("startPointerDrag: the release flushes the waiting frame before onDrop", ()
     // Let go before the frame came.
     d.pointer("pointerup", 180, 160);
     assert.deepEqual(log, ["move 110,100", "move 180,160", "drop 180,160"]);
+    assert.equal(document.documentElement.classList.contains("pointer-dragging"), false);
     // Nothing runs after the drop.
     d.frames.run();
     assert.equal(log.length, 3);
