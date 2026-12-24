@@ -335,7 +335,7 @@ import type { ForeignMeta, MetaPlan } from "@/lib/meta-scope";
 import { localDay, localZone } from "./journal-day";
 import type { JournalDay } from "./journal-view";
 import { JournalDayNav, JournalTreeItem, monthLabel } from "./journal-nav";
-import { childSpaces, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/lib/subspace-tree";
+import { childSpaces, hasOwnSpaceIcon, parseSubspaceHash, rootSpaces, spaceAncestors, spaceDescendants, subspaceHash, SUBSPACE_DEPTH } from "@/lib/subspace-tree";
 import { RecordTreeItem } from "./record-tree-item";
 import { PageTreeRow, treeDropStore, treeHaptic, useStableActions, type PageTreeRowActions } from "./page-tree-row";
 import { DocumentList } from "./document-list";
@@ -7533,7 +7533,7 @@ export default function WorkspaceApp({
                 >
                   <CaretRight size={10} className="space-caret" aria-hidden="true" />
                   {/* A quiet tree shows only a symbol someone chose (#1704). */}
-                  {(!ui.quietTree || !!space.icon) && <SpaceIcon icon={space.icon} color={space.icon_color} />}
+                  {(!ui.quietTree || hasOwnSpaceIcon(space)) && <SpaceIcon icon={space.icon} color={space.icon_color} />}
                   {(space as { encrypted?: number }).encrypted ? (
                     <LockKey size={12} weight="fill" className="e2ee-space-icon" aria-label={t("Verschlüsselter Bereich", "Encrypted space")} />
                   ) : space.visibility === "private" && (

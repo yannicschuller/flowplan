@@ -10527,10 +10527,10 @@ const themeScenes: Scene[] = [
     id: "theme-clear-tree",
     group: "Pages",
     title: "Theme Clear: page tree, a row with sub-pages pointed at",
-    devices: ["desktop"],
     covers: THEME_COVERS,
     steps: async (page, ctx) => {
       await withTheme(page, ctx, "clear", CLEAR_THEME, "home");
+      if (ctx.phone) return openDrawer(page);
       await page.locator("aside.sidebar .page-nav:has(> button.tree-toggle)").first().hover();
     },
   },

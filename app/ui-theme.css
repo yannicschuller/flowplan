@@ -186,6 +186,8 @@
    A space's title as Favoriten and Sammlungen: its name, then the arrow, on
    the same axis (components/workspace-app.tsx leaves out the folder). */
 [data-ui-tree="quiet"] .sidebar .nav-section-title > .space-toggle {
+  /* The title row starts 3 px further in than the section headers. */
+  margin-left: -3px;
   gap: var(--space-1);
 }
 [data-ui-tree="quiet"] .sidebar .space-toggle .space-name {
