@@ -232,7 +232,7 @@ test("sharing with an unknown address without e-mail says so and offers the link
   const { context, page, errors } = await signedIn(browser, account("Tom Teilt"), info);
   try {
     const boot = await bootOf(page);
-    test.skip(!!boot.instance.mail, "This server sends e-mail.");
+    test.skip(!!boot.instance?.mail, "This server sends e-mail.");
     const created = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Reiseplan" });
     await page.goto(`${origin}/#page=${created.id}`);
     await expect(page.locator(".tiptap")).toBeVisible({ timeout: LOAD });

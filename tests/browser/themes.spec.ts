@@ -126,8 +126,8 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
     await page.locator(".document-header").hover();
     await expect.poll(() => props.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
 
-    // The formatting toolbar: on demand (the theme's default for someone who never chose).
-    await expect(page.locator(".editor-toolbar")).toHaveCount(0);
+    // (Its toolbar on demand is for people who never chose; the demo account
+    // did, tests/browser/global-setup.ts. tests/toolbar-pref.test.ts has it.)
   }
 
   // The type scale: page title 40 px / 700 on wide windows.

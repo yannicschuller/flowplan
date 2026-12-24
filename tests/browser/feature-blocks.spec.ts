@@ -97,7 +97,7 @@ test("cards: groups, always-on blocks, toggling, the warning, what goes along an
     const board = (await (await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "whiteboard", title: "Tafel" })).json()) as { id: string };
 
     // 1. Five groups; the fixed blocks without a switch.
-    const cards = await openSettings(page, "features", "modules");
+    const cards = await openSettings(page, "features", "modules", false);
     for (const group of ["Schreiben", "Ordnen", "Planen & Team", "Lernen", "Teilen & Erweitern"]) await expect(cards.getByRole("heading", { name: group, exact: true })).toBeVisible();
     const documents = cards.locator('[data-block="documents"]');
     await expect(documents).toContainText("Immer an");
@@ -185,7 +185,7 @@ test("workspace: the owner switches a block off – the member can't create it, 
       expect(refused.status()).toBe(403);
       expect((await refused.json()).error).toContain("Whiteboards sind in diesem Arbeitsbereich ausgeschaltet");
       // Their own card: greyed with the reason, the switch disabled.
-      const cards = await openSettings(m.page, "features", "modules");
+      const cards = await openSettings(m.page, "features", "modules", false);
       const card = cards.locator('[data-block="whiteboards"]');
       await expect(card).toHaveClass(/\blocked\b/);
       await expect(card).toContainText("In diesem Arbeitsbereich ausgeschaltet");
