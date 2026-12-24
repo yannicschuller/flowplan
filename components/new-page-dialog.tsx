@@ -29,7 +29,8 @@ import { AiDatabaseCreator, type DatabaseProposal } from "./ai-database";
 import { DatabaseKindPicker, rememberedDatabaseKind, type DatabaseChoice } from "./database-kind-picker";
 import { aiUsable } from "@/lib/ai/client";
 import { moduleShownIn, PAGE_KIND_MODULE } from "@/lib/feature-modules";
-import { useHiddenModules } from "@/lib/feature-modules-client";
+import { useFeatureModules, useHiddenModules } from "@/lib/feature-modules-client";
+import { settingsHash } from "@/lib/settings-sections";
 import type { TemplatePropertyField } from "@/lib/page-properties";
 import type { Bootstrap, Field, PageKind, User } from "@/lib/types";
 import { CellInput } from "./cell-input";
@@ -134,6 +135,10 @@ export function NewPageDialog({
   }, [open]);
   const tiles = useRef<HTMLDivElement>(null);
   const hiddenModules = useHiddenModules();
+  // Some blocks are hidden by this person's choice (a new account starts
+  // with the everyday ones): the way to switch them on.
+  const { hidden: ownHidden, off: offHere, workspaceOff } = useFeatureModules();
+  const hiddenByChoice = ownHidden.some((m) => !offHere.includes(m) && !workspaceOff.includes(m));
   const chosen: Choice = template ? "template" : kind;
   const aiDatabase = aiUsable(boot.ai, "database");
   const database = kind === "database" && !template;
@@ -258,6 +263,13 @@ export function NewPageDialog({
         <p className="np-desc" id="np-desc" aria-live="polite">
           {description}
         </p>
+        {hiddenByChoice && (
+          <p className="np-more">
+            <a className="text-button" href={settingsHash({ area: "settings", section: "features" })} onClick={onClose}>
+              {t("Weitere Funktionen …", "More features …")}
+            </a>
+          </p>
+        )}
         {chosen === "template" && templateValues && templateValues.fields.length > 0 && <TemplatePropertyValues {...templateValues} />}
         {database && (
           <div className="np-options">

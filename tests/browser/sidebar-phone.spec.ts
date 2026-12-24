@@ -65,7 +65,12 @@ test("Favoriten and Sammlungen start folded on phones, the spaces open; a choice
   const { boot, command, create } = await setUp(page);
   const favourite = await create(`Favorit ${Date.now()}`);
   await command({ action: "favorite", pageId: favourite, value: true });
+  // The section is there once there is a collection.
   await page.goto("/#home");
+  await expect(sidebar(page)).toBeAttached();
+  await expect(sidebar(page).locator(".collections-section")).toHaveCount(0);
+  await command({ action: "collection.create", workspaceId: boot.workspace.id, name: "Offen", query: "is:open" });
+  await page.reload();
   if (phone) await openDrawer(page);
   const space = sidebar(page).locator(`.nav-section[data-space-id="${boot.spaces[0].id}"] > .nav-section-title > .space-toggle`);
   await expect(space).toHaveAttribute("aria-expanded", "true");

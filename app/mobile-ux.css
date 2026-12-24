@@ -306,7 +306,6 @@
   .login-card h1,
   .public-page h1,
   .onboarding-body h2,
-  .onboarding-points strong,
   .template-grid strong,
   .record-card > strong,
   .not-found h1
@@ -323,7 +322,6 @@
   .setting-text small,
   .login-card > p,
   .onboarding-body > section > p,
-  .onboarding-points small,
   .home-unconfigured
 ) {
   text-wrap: pretty;
@@ -668,12 +666,9 @@ label.hit-check {
      them – "Bibliothek öffnen" also over those of the next title, 4 px
      below it in a folded space (still under the sticky filter field). A
      favourite reaches up to half the gap and 44 px down: below the last
-     one into free room, elsewhere the next one is drawn over it. The hint
-     of an empty Sammlungen likewise: the title row is as high as a page's
-     (#827), its area reaches into the hint's box. */
+     one into free room, elsewhere the next one is drawn over it. */
   .favorites-section .favorite-nav,
-  .favorite-nav.library-nav,
-  .collection-nav-empty {
+  .favorite-nav.library-nav {
     position: relative;
   }
   .favorite-nav.library-nav {
@@ -752,10 +747,6 @@ label.hit-check {
     min-width: 44px;
     justify-content: center;
     padding-inline: 12px;
-  }
-  /* "Suchen und Filter als Sammlung speichern" in an empty sidebar. */
-  .collection-nav-empty {
-    min-height: 44px;
   }
   /* Saved collections in the drawer: the row and its menu; a space shown
      as a library ("Bibliothek öffnen") likewise. */
@@ -1118,7 +1109,7 @@ label.hit-check {
    labels, at the type scale's 14 px. The rows keep their 44 px; only the room
    between the groups is smaller. ===== */
 @media (pointer: coarse) and (max-width: 767.98px) {
-  .sidebar :is(.main-nav > button, .page-nav-title, .favorite-nav, .collection-nav-empty, .add-space, .sidebar-more),
+  .sidebar :is(.main-nav > button, .page-nav-title, .favorite-nav, .add-space, .sidebar-more),
   .sidebar .nav-section-title > .space-toggle {
     font-size: var(--text-lg);
   }

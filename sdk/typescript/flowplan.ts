@@ -8603,7 +8603,7 @@ export class FlowplanClient {
     return this.json<Record<string, unknown>>("GET", `/api/pages/${encodeURIComponent(pageId)}/preview`, { query }, options);
   }
 
-  /** Who has access to exactly this page — `requests`: open requests for someone (`share.request`), grouped by address – for those who may add people; `mayRequest` and `mine`: whether you may ask, and your own open requests. (GET /api/pages/{pageId}/shares) */
+  /** Who has access to exactly this page — `requests`: open requests for someone (`share.request`), grouped by address – for those who may add people; `mayRequest` and `mine`: whether you may ask, and your own open requests. `pending`: invited addresses without an account; with `inviteToken` (the invitation link is `/?invite=<token>`) for owners of the workspace while the instance sends no e-mail. (GET /api/pages/{pageId}/shares) */
   async pageShares(pageId: string, options?: RequestOptions): Promise<Record<string, unknown>> {
     return this.json<Record<string, unknown>>("GET", `/api/pages/${encodeURIComponent(pageId)}/shares`, {}, options);
   }

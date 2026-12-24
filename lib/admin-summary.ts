@@ -83,6 +83,9 @@ export async function adminSummary(now = Date.now(), update: UpdateStatus | null
       scimTokens: await count("SELECT COUNT(*) n FROM scim_tokens"),
       ldap: ldap.configured,
       ldapError: !!(ldap.lastSync && !ldap.lastSync.ok),
+      // Who may create an account (the introduction asks an administrator).
+      localLogin: localLoginEnabled(),
+      allowSignup: settings.allowSignup,
     },
     workspaces: { total: usage.length, nearlyFull, fullest: fullest ? { name: fullest.name, share: Math.round(fullest.share * 1000) / 1000 } : null },
     storage: {

@@ -29,8 +29,7 @@ import type { AiStatus } from "@/lib/ai/features";
 import { useT } from "./i18n";
 import { Modal } from "./ui";
 import { showToast } from "./toast";
-import { confirmDanger } from "./confirm-dialog";
-import { FEATURE_ICONS, blockLabel, contentPhrase, contentWarning, useFeatureCounts } from "./feature-cards";
+import { FEATURE_ICONS, blockLabel } from "./feature-cards";
 import { FeatureAssistantDialog, setupSourceText } from "./feature-assistant";
 
 type T = (de: string, en: string) => string;
@@ -112,16 +111,8 @@ function PersonNote({ config, mutate, onClose }: { config: SetupConfig; mutate: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const part = personPart(config, { hidden: modules.hidden, instanceOff: modules.off, workspaceOff: modules.workspaceOff });
-  const counts = useFeatureCounts(mutate, part.newlyHidden.length ? { scope: "me" } : null);
   const source = setupSourceText(t, config.source);
   const apply = async () => {
-    const lines: string[] = [];
-    for (const m of part.newlyHidden) {
-      const n = counts?.[m] ?? 0;
-      const have = n > 0 ? contentPhrase(t, featureBlock(m), n) : null;
-      if (have) lines.push(contentWarning(t, "person", have, blockLabel(t, m)));
-    }
-    if (lines.length && !(await confirmDanger(lines.join(" "), t("Ausblenden", "Hide")))) return;
     setBusy(true);
     setError("");
     try {

@@ -1380,14 +1380,17 @@ async function runCommand(
   const afterCommit: (() => unknown)[] = [];
   // A page shared with a person (page.share, an approved request): the
   // invitation or the e-mail goes out once committed.
+  // `mailed` says whether one does (not without SMTP): the dialog then
+  // offers the invitation's link instead (pageShares, `inviteToken`).
   const sharedWithMail = (shared: Awaited<ReturnType<typeof sharePage>>) => {
     if (shared.status === "invited") {
       const { mail, send, ...rest } = shared;
-      if (send)
+      const mailed = send && !!mailConfig();
+      if (mailed)
         afterCommit.push(async () => {
           if (await queueInviteMail(mail)) void dispatchMail();
         });
-      return rest;
+      return { ...rest, mailed };
     }
     if (shared.mailed) afterCommit.push(() => void dispatchMail());
     return shared;

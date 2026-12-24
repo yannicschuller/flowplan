@@ -12,7 +12,7 @@ Flowplan ist eine Open-Source-Alternative zu Notion, Confluence und AppFlowy unt
 
 Drei Wege führen herüber:
 
-- **In der Einführung:** Gleich nach dem Erstellen des Kontos fragt die [Einführung](/settings#die-einfuehrung) **Woher kommst du?** – Notion, AFFiNE, Anytype {since=0.14.2}, Obsidian, Evernote, Confluence, Google Docs / Word, BookStack {since=0.10.0} oder **Neu anfangen**. Sie zeigt Schritt für Schritt, wo das Werkzeug seinen Export hat, importiert die Datei gleich in deinen ersten Bereich und erklärt danach unter **So heißt das hier**, wie die gewohnten Dinge in Flowplan heißen ([Begriffe beim Umzug](/migrate-glossary)).
+- **In der Einführung:** Gleich nach dem Erstellen des Kontos fragt die [Einführung](/settings#die-einfuehrung) **Woher kommst du?** – Notion, AFFiNE, Anytype {since=0.14.2}, Obsidian, Evernote, Confluence, Google Docs / Word, BookStack {since=0.10.0} oder **Neu anfangen**. Sie zeigt Schritt für Schritt, wo das Werkzeug seinen Export hat, importiert die Datei gleich in deinen ersten Bereich und erklärt darunter, wie die gewohnten Dinge in Flowplan heißen ([Begriffe beim Umzug](/migrate-glossary)).
 - **Jederzeit** mit **Importieren** (**Einstellungen → Import & Export → Importieren …** oder die Schnellsuche): ein Assistent mit Quelle, Datei oder Verbindung, Vorschau, Zielbereich und Optionen. Ziehst du die Datei gleich hinein, erkennt Flowplan die Quelle. {since=0.14.1}
 - **Notion und BookStack ohne Export:** direkt über die Notion-API mit einem Integrations-Token ([Über die Notion-API](#ueber-die-notion-api)) oder über die BookStack-API mit einem API-Token ([Von BookStack](/migrate-office#von-bookstack)). {since=0.10.0}
 

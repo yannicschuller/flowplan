@@ -28,6 +28,12 @@ async function onboard(baseURL: string) {
   try {
     if ((await context.post("/api/auth/demo")).ok()) {
       await context.post("/api/command", { data: { action: "profile.onboarded" } });
+      // An administrator's own default "every feature": the specs' accounts
+      // (this one and the many they insert themselves) see them all. What a
+      // new account sees without it is tests/browser/calm-start.spec.ts,
+      // which gives its own accounts the calm start, and
+      // tests/calm-start.test.ts.
+      await context.post("/api/command", { data: { action: "admin.settings", settings: { modulesDefault: [] } } });
       // The sidebar's "App installieren" card (#1374) stays out of the way of
       // the other specs; tests/browser/workspace-menu.spec.ts switches it on.
       await context.post("/api/command", { data: { action: "profile.installHint", installHint: "never" } });

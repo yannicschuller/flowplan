@@ -32,6 +32,8 @@ const browser = await launch();
 const ctx = await context(browser, { who: "mia" });
 const page = await ctx.newPage();
 await cmd(page, { action: "profile.onboarded" });
+// Every feature shown (new accounts start calm otherwise).
+await cmd(page, { action: "admin.settings", settings: { modulesDefault: [] } });
 // The team signs up itself (without e-mail an invitation alone opens no sign-up).
 await cmd(page, { action: "admin.settings", settings: { allowSignup: true } });
 let boot = await get(page, "bootstrap");
