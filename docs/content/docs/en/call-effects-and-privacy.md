@@ -8,7 +8,7 @@ What happens on your device in a [call](/calls) and where sound and picture go: 
 
 ## Blurring the background {since=0.14.0}
 
-Under **More → Devices and settings** → **Background** {since=0.14.1} you choose **Off**, **Blur slightly** or **Blur strongly**, one of the pictures that come with Flowplan (Dawn, Forest, Sea, Studio, Night) or an **own picture**. {since=0.14.0} **More → Blur background** switches the effect you chose last on and off (while it is on, **More** carries a dot); {since=0.14.1} the device remembers the choice.
+Under **More → Devices and settings → Video and background** {since=0.17.0} you choose **Off**, **Blur slightly** or **Blur strongly**, one of the pictures that come with Flowplan (Dawn, Forest, Sea, Studio, Night) or an **own picture**. {since=0.14.0} **More → Blur background** switches the effect you chose last on and off (while it is on, **More** carries a dot); {since=0.14.1} the device remembers the choice.
 
 - If the camera offers a blur of its own (such as the studio effects on Windows or macOS), Flowplan uses it for blurring.
 - Otherwise a person detection (MediaPipe) in the browser finds where you are and blurs or replaces only the background – along the outline of your silhouette too. It is loaded only when you switch an effect on (once, about 4 MB, from your Flowplan instance, never from someone else's server) and runs on your device; no picture leaves the browser for it. On phones it works on a smaller picture to spare the battery. {since=0.14.0}
@@ -19,11 +19,11 @@ Your **own picture** stays on this device (in the browser's storage) and is neve
 
 ## Noise suppression (enhanced) {since=0.14.0}
 
-Browsers already suppress noise at the microphone. **Noise suppression (enhanced)** under **Devices and settings** adds RNNoise, a small neural network that filters out typing, fans and street noise more strongly. It runs on your device, is loaded only when you switch it on (about 150 KB, from your instance) and works on what the others hear – browser to browser as with a media server. It is off by default: in a quiet room the browser's own is enough, and music sounds thinner with it. If it does not start, the browser's own stays on and the call tells you.
+Browsers already suppress noise at the microphone. **Noise suppression (enhanced)** under **Devices and settings → Audio** adds RNNoise, a small neural network that filters out typing, fans and street noise more strongly. It runs on your device, is loaded only when you switch it on (about 150 KB, from your instance) and works on what the others hear – browser to browser as with a media server. It is off by default: in a quiet room the browser's own is enough, and music sounds thinner with it. If it does not start, the browser's own stays on and the call tells you.
 
 ## Sharing a screen with sound {since=0.14.0}
 
-With **Share sound** on under **Devices and settings** (the default), Flowplan asks for the sound too when you share. Chrome and Edge share a tab's sound – "Share tab audio" in the picker – and on Windows and ChromeOS the whole screen's; Firefox and Safari share only the picture. The browser leaves the call's own sound out where it can. Below the shared screen it then says "… is sharing their screen with sound".
+With **Share sound** on under **Devices and settings → Audio** (the default), Flowplan asks for the sound too when you share. Chrome and Edge share a tab's sound – "Share tab audio" in the picker – and on Windows and ChromeOS the whole screen's; Firefox and Safari share only the picture. The browser leaves the call's own sound out where it can. Below the shared screen it then says "… is sharing their screen with sound".
 
 Up to **three people** share at once (in breakout rooms, per room); each shared screen shows large, with pointers of its own. When three are sharing, **Share screen** is greyed out.
 
@@ -52,7 +52,7 @@ A call holds at most 12 people. A [media server](/media-server) carries larger c
 - **Rights at every step:** when you join, with every message between the browsers and every 15 seconds, the server checks that you may still read the page (or the conversation). Whoever loses the right is out of the call within 15 seconds. Whoever closes the tab is out at once; when the connection breaks off, after about a minute.
 - **What the browsers learn about each other:** for the direct connection the browsers exchange their network addresses – as in any browser-to-browser call. When the connection goes through a TURN server, the others only see its address.
 - **Effects on your device:** the person detection, the background pictures and the enhanced noise suppression run in the browser and come from your Flowplan instance. An own background picture stays on the device; Flowplan gets nothing of it. {since=0.14.0}
-- **Google's STUN server:** without the instance's own STUN or TURN server, the browsers find each other through Google's STUN server, which sees your IP address – the call says so under **Devices and settings**. Admins replace it with a server of their own or switch STUN off with `STUN_URLS=none` ([STUN and TURN](/media-server#for-admins-stun-and-turn)). {since=0.14.0}
+- **Google's STUN server:** without the instance's own STUN or TURN server, the browsers find each other through Google's STUN server, which sees your IP address – the call says so under **Devices and settings → General**. Admins replace it with a server of their own or switch STUN off with `STUN_URLS=none` ([STUN and TURN](/media-server#for-admins-stun-and-turn)). {since=0.14.0}
 - **Flowplan only:** only Flowplan itself may ask for camera, microphone and screen sharing, never an embedded video or a block extension.
 - **With a media server:** sound and picture go encrypted to the instance's media server, which passes them on; it stores nothing itself. Flowplan grants access with a key that is valid for five minutes to connect and allows only what your right in the call allows – a listener cannot send anything. Only a recording everyone agreed to is stored, and a webinar's questions while it runs. {since=0.14.0}
 

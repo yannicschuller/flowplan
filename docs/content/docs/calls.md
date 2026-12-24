@@ -49,14 +49,20 @@ Die Steuerung sitzt als eine Zeile unten im Anruf; in einer schmalen Spalte und 
 
 | Schaltfläche | Was sie tut |
 | --- | --- |
-| **Mikrofon an** / **Stummschalten** | Schaltet dein Mikrofon ein oder aus. Die anderen sehen an deiner Kachel, wenn du stumm bist. |
-| **Kamera an** / **Kamera aus** | Zeigt dein Kamerabild. Du siehst dich gespiegelt, die anderen nicht. |
+| **Mikrofon an** / **Stummschalten** | Schaltet dein Mikrofon ein oder aus. Die anderen sehen an deiner Kachel, wenn du stumm bist. Der Pfeil daneben öffnet **Geräte und Einstellungen** bei **Audio**. {since=0.17.0} |
+| **Kamera an** / **Kamera aus** | Zeigt dein Kamerabild. Du siehst dich gespiegelt, die anderen nicht. Der Pfeil daneben öffnet **Video und Hintergrund**. {since=0.17.0} |
 | **Bildschirm teilen** | Teilt einen Bildschirm, ein Fenster oder einen Tab – wo der Browser es kann, mit Ton. Bis zu drei Personen teilen gleichzeitig ([Bildschirm mit Ton teilen](/call-effects-and-privacy#bildschirm-mit-ton-teilen)). |
 | **Reagieren** (Smiley) | Ein Menü mit 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – steigt für ein paar Sekunden über dem Anruf auf – und **Hand heben** / **Hand senken**: Die Hand steht an deiner Kachel, bis du sie senkst oder jemand dich sprechen lässt. Ist deine Hand gehoben, zeigt der Knopf eine Hand. {since=0.14.1} |
 | **Mehr** (⋯) | **Hintergrund weichzeichnen** (oder **Virtueller Hintergrund**) ein und aus ([Hintergrund weichzeichnen](/call-effects-and-privacy#hintergrund-weichzeichnen)), **Nur Ton**, **Geräte und Einstellungen** und **Werkzeuge**. {since=0.14.1} |
 | **Auflegen** (rot, rechts) | Verlässt den Anruf. Geht die letzte Person, ist der Anruf zu Ende. |
 
-**Geräte und Einstellungen** öffnet unter den Kacheln Mikrofon, Kamera und – wo der Browser es kann – Lautsprecher; dazu Hintergrund, verstärkte Rauschunterdrückung, **Ton teilen**, **Nur Ton** und **Bild im Bild**. Die Wahl merkt sich der Browser. {since=0.14.1}
+**Geräte und Einstellungen** öffnet einen Dialog über der Seite; Personen, Chat und Werkzeuge bleiben an ihrem Platz. Er hat drei Bereiche: {since=0.17.0}
+
+- **Audio:** Mikrofon und – wo der Browser es kann – Lautsprecher, die verstärkte Rauschunterdrückung und **Ton teilen**.
+- **Video und Hintergrund:** Kamera mit Vorschau und der Hintergrund.
+- **Allgemein:** **Nur Ton**, **Bild im Bild** und wohin Ton und Bild gehen.
+
+Jede Änderung gilt sofort, und der Browser merkt sich die Wahl. Auf dem Smartphone und in einer schmalen Spalte gibt es die Pfeile nicht; dort öffnest du den Dialog über **Mehr**. {since=0.17.0}
 
 ### Personen, Chat und Werkzeuge {since=0.14.1}
 
@@ -90,7 +96,7 @@ Im Anruf eines Kanals oder einer Direktnachricht schreibt der Chat in die Unterh
 - **Für alle hervorheben:** Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht **Für alle hervorgehoben**, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.
 - **Geteilter Bildschirm:** Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder **Vollbild** an der Kachel zeigt sie im Vollbild. Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.
 - **Groß anzeigen:** Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht **Vollbild** (<kbd>F</kbd>) in den Vollbildmodus des Browsers; ++Esc++ führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.
-- **Bild im Bild:** Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter **Mehr → Geräte und Einstellungen** schaltest du **Bild im Bild, wenn du den Tab wechselst** ab; das Symbol oben im Anruf öffnet es jederzeit.
+- **Bild im Bild:** Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter **Mehr → Geräte und Einstellungen → Allgemein** schaltest du **Bild im Bild, wenn du den Tab wechselst** ab; das Symbol oben im Anruf öffnet es jederzeit.
 - **Verbindung:** Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann **Nur Ton** vor: Video wird weder gesendet noch empfangen, der Ton bleibt. **Video wieder an** schaltet zurück; **Nur Ton** gibt es auch unter **Mehr**. {since=0.14.1}
 
 | Tastenkürzel | Was es tut |
