@@ -313,7 +313,7 @@ test("a folder of an encrypted space holds files the server cannot read", async 
 
   // Within the space nothing is asked; out of it the dialog says it.
   const choose = async (title: string) => {
-    await page.getByLabel("Ordner suchen").fill(title);
+    await page.getByRole("dialog").getByLabel("Ordner suchen").fill(title);
     await page.getByRole("option").filter({ hasText: title }).first().click();
   };
   await actions("Scan.png", "Verschieben …");
