@@ -6,6 +6,7 @@
 // (Opening, scrolling and the end of 10,000 records: database-virtual-rows.spec.ts.)
 import { randomUUID } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const COUNT = 1200;
@@ -389,6 +390,7 @@ test("a long view inside a document: bounded, found by the find bar, printed", a
   await expect(find).toHaveCount(0);
 
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   await page.getByRole("dialog", { name: "Drucken / PDF" }).getByRole("button", { name: "Drucken", exact: true }).click();
   const copy = page.frameLocator("iframe.print-frame");

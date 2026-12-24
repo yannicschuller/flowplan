@@ -306,7 +306,6 @@
   .login-card h1,
   .public-page h1,
   .onboarding-body h2,
-  .onboarding-points strong,
   .template-grid strong,
   .record-card > strong,
   .not-found h1
@@ -323,7 +322,6 @@
   .setting-text small,
   .login-card > p,
   .onboarding-body > section > p,
-  .onboarding-points small,
   .home-unconfigured
 ) {
   text-wrap: pretty;
@@ -668,12 +666,9 @@ label.hit-check {
      them – "Bibliothek öffnen" also over those of the next title, 4 px
      below it in a folded space (still under the sticky filter field). A
      favourite reaches up to half the gap and 44 px down: below the last
-     one into free room, elsewhere the next one is drawn over it. The hint
-     of an empty Sammlungen likewise: the title row is as high as a page's
-     (#827), its area reaches into the hint's box. */
+     one into free room, elsewhere the next one is drawn over it. */
   .favorites-section .favorite-nav,
-  .favorite-nav.library-nav,
-  .collection-nav-empty {
+  .favorite-nav.library-nav {
     position: relative;
   }
   .favorite-nav.library-nav {
@@ -752,10 +747,6 @@ label.hit-check {
     min-width: 44px;
     justify-content: center;
     padding-inline: 12px;
-  }
-  /* "Suchen und Filter als Sammlung speichern" in an empty sidebar. */
-  .collection-nav-empty {
-    min-height: 44px;
   }
   /* Saved collections in the drawer: the row and its menu; a space shown
      as a library ("Bibliothek öffnen") likewise. */
@@ -1118,7 +1109,7 @@ label.hit-check {
    labels, at the type scale's 14 px. The rows keep their 44 px; only the room
    between the groups is smaller. ===== */
 @media (pointer: coarse) and (max-width: 767.98px) {
-  .sidebar :is(.main-nav > button, .page-nav-title, .favorite-nav, .collection-nav-empty, .add-space, .sidebar-more),
+  .sidebar :is(.main-nav > button, .page-nav-title, .favorite-nav, .add-space, .sidebar-more),
   .sidebar .nav-section-title > .space-toggle {
     font-size: var(--text-lg);
   }
@@ -1262,8 +1253,8 @@ label.hit-check {
 }
 
 /* ===== The page's top bar on phones (components/workspace-app.tsx): the
-   sidebar button, the title and ⋯. Follow, favourite, share and reading
-   mode are at the top of the ⋯ menu; comments show only when there are
+   sidebar button, the title and ⋯. Favourite and share are at the top of
+   the ⋯ menu, follow and reading mode in its "Mehr …"; comments show only when there are
    open ones (with their count, else "Kommentare" in the menu); the saving
    cloud only when there is something to report – while all is saved, and
    offline (the offline icon says it, #332), it stays for screen readers
@@ -1360,6 +1351,11 @@ label.hit-check {
   flex-shrink: 0;
   width: 22px;
   height: 22px;
+}
+/* A level of its own ("Darstellung …", "Mehr …"): the small arrow at the end. */
+.page-menu-sheet-list button.dropdown-item svg.page-menu-sub-caret {
+  width: 16px;
+  height: 16px;
 }
 .page-menu-sheet-list button.page-menu-quick-item {
   width: 100%;
@@ -1847,4 +1843,77 @@ label.hit-check {
     position: absolute;
     inset: calc((var(--control-touch) - 24px) / -2);
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Writing on a phone (components/editor.tsx, lib/toolbar-layout.ts): the
+   formatting bar shows only while one writes. */
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .editor-wrapper:not(.writing) > .document-writing-surface > .editor-toolbar,
+  .page-layout .sk-toolbar {
+    display: none;
+  }
+}
+/* "Mehr" of that bar: headings, rows of icons for what is a choice (styles,
+   lists, alignment), the rest in two columns. */
+.toolbar-more-label {
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--secondary);
+}
+.toolbar-more-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.toolbar-more-row {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+}
+.toolbar-more-row .toolbar-more-choice[role="menuitemradio"] {
+  flex: 1;
+  justify-content: center;
+  border: 1px solid var(--border);
+}
+.toolbar-more-row .toolbar-more-choice[role="menuitemradio"][aria-checked="true"] {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+}
+.toolbar-more-row .toolbar-more-choice[role="menuitemradio"]::after {
+  content: none;
+}
+.toolbar-more .color-swatches {
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+}
+.toolbar-more .color-swatches .color-swatch {
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+/* The blocks behind the bar's "+" as a sheet: the sheet scrolls, the search
+   stays in sight. */
+.slash-menu.slash-menu-in-sheet {
+  position: static;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  animation: none;
+}
+.slash-menu-in-sheet > input {
+  position: sticky;
+  top: var(--modal-heading-bottom, 0);
+  z-index: 1;
+  background: var(--bg);
+}
+.slash-menu-in-sheet > .slash-menu-list {
+  overflow: visible;
+  padding-inline: 0;
 }

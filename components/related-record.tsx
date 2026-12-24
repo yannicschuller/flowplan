@@ -11,6 +11,8 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "./i18n";
 import { api, Modal, reportError } from "./ui";
+import { useMedia } from "./use-media";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 import { ViewSkeleton } from "./skeleton";
 import { loadView } from "./view-fallback";
 import type { DatabaseData } from "./database-view";
@@ -110,6 +112,7 @@ export function RelatedRecord({
   favoriteRows?: { pageId: string; rowId: string; title: string }[];
 }) {
   const t = useT();
+  const phone = useMedia(PHONE_MEDIA);
   const [data, setData] = useState<RecordData | null>(null),
     [failed, setFailed] = useState(false);
   const pageId = target.pageId;
@@ -170,7 +173,7 @@ export function RelatedRecord({
     );
   const href = pageLocationHash(target);
   return (
-    <Modal open onClose={onClose} title={t("Eintrag", "Record")} wide sheet className="record-dialog related-record-pending">
+    <Modal open onClose={onClose} title={t("Eintrag", "Record")} wide sheet={!phone} className={`record-dialog related-record-pending${phone ? " modal-full record-dialog-phone" : ""}`}>
       {!data && !failed ? (
         <ViewSkeleton />
       ) : data?.locked?.protected ? (

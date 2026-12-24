@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { wholeBar } from "./phone-bar";
 async function fixture(page: Page, title: string, kind = "document") {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -96,6 +97,9 @@ async function dragBlock(
   // The moved block's handle must not stay highlighted after the drop.
   await expect(page.locator(".document-block-handle.selected")).toHaveCount(0);
 }
+// (The short bar of a phone lacks some of the buttons used here.)
+test.afterEach(({ page }) => wholeBar(page, false));
+
 test("block handles drag with mouse or touch, bulk actions preserve content and mobile placement enters containers", async ({
   page,
 }, info) => {
@@ -108,6 +112,7 @@ test("block handles drag with mouse or touch, bulk actions preserve content and 
   await f.seed(
     '<p>Alpha</p><p>Bravo</p><p>Charlie</p><aside data-callout="true"><p>Inside one</p><p>Inside two</p></aside><pre data-code-wrap="true"><code class="language-javascript">const value = 42;</code></pre>',
   );
+  await wholeBar(page, true);
   await page.goto(`/#page=${f.host.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(

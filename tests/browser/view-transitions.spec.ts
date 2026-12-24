@@ -259,8 +259,8 @@ test("a board card opens its record as a dialog: no morph, it fades and scales i
   await expect(dialog).toBeVisible();
   expect(await seen(page)).toEqual([]);
   if (mobile) {
-    // Phones keep their bottom sheet (its own rise, swiped to close).
-    await expect(dialog).toHaveClass(/modal-sheet/);
+    // Phones show it across the whole screen.
+    await expect(dialog).toHaveClass(/record-dialog-phone/);
     return;
   }
   expect(await dialog.evaluate((el) => getComputedStyle(el).animationName)).toBe("modal-in");

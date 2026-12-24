@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 // The language picker (components/code-language-picker.tsx): a button with
 // the full name, a search in a list below it.
 const languageButton = (scope: Locator) => scope.getByRole("button", { name: /^Code-Sprache: / });
@@ -47,6 +48,7 @@ test("code blocks select languages, preserve literal input, indent, wrap and cop
     origin: f.origin,
   });
   await page.goto(`/#page=${f.host.id}`);
+  await startWriting(page);
   await page
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();

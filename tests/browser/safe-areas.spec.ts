@@ -61,40 +61,29 @@ test("dialogs stay clear of the status bar and home indicator; related pages fit
   await expect(entry.locator(".related-page")).toBeVisible();
   await page.waitForTimeout(400); // the dialog rises in
   const dialog = await box(page, ".modal");
-  expect(dialog.top).toBeGreaterThanOrEqual(47 + 8);
-  // On a phone the record is a bottom sheet (components/sheet-drag.ts): it
-  // stands on the bottom edge and keeps its content above the home indicator.
+  // On a phone the record fills the screen: its bar below the notch, its
+  // content above the home indicator.
+  expect(dialog.top).toBe(0);
+  expect((await box(page, ".modal-heading > h2")).top).toBeGreaterThanOrEqual(47);
   expect(dialog.bottom).toBe(0);
   expect(await entry.evaluate((d) => parseFloat(getComputedStyle(d).paddingBottom))).toBeGreaterThanOrEqual(34 + 8);
   expect(await entry.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(1);
   const title = entry.locator(".related-title");
   expect(await title.evaluate((t) => getComputedStyle(t).fontSize)).toBe("15px");
   expect(await title.evaluate((t) => t.scrollWidth > t.clientWidth)).toBe(true); // ends in "…"
-  // The empty date field says what it is for – in the date's editor, a
-  // bottom sheet opened on the value (#519).
+  // An empty date opens its sheet, whose last button clears the home
+  // indicator.
   const fields = (await (await page.request.get(`/api/pages/${db.id}`)).json()).database.fields as { type: string; name: string }[];
   const dateName = fields.find((f) => f.type === "date")!.name;
-  const unfold = entry.getByRole("button", { name: /^Eigenschaften ausklappen/ });
-  if (await unfold.isVisible()) await unfold.click();
   await entry.getByRole("button", { name: `${dateName}: leer, ändern` }).first().click();
-  const empty = page.locator(".record-value-editor .date-input[data-placeholder]").first();
-  // The hint shows while the field is not focused. Opening focuses it, and
-  // focus lost to the page comes back (components/record-property-value.tsx):
-  // the panel itself takes it instead.
-  await expect(empty).toHaveAttribute("data-placeholder", "Datum wählen");
-  await expect
-    .poll(async () => {
-      await page.locator(".record-value-editor").first().focus();
-      return empty.evaluate((d) => getComputedStyle(d, "::before").content);
-    })
-    .toBe('"Datum wählen"');
+  const sheet = page.getByRole("dialog", { name: `${dateName} ändern` });
+  await expect(sheet).toBeVisible();
+  await page.waitForTimeout(400); // the sheet rises in
+  expect(await sheet.evaluate((d) => innerHeight - Math.round(d.getBoundingClientRect().bottom))).toBe(0);
+  await sheet.getByRole("button", { name: "Fertig" }).scrollIntoViewIfNeeded();
+  expect(await sheet.getByRole("button", { name: "Fertig" }).evaluate((b) => innerHeight - b.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(34);
   await page.keyboard.press("Escape");
-  await expect(empty).toHaveCount(0);
-
-  // As a page of its own the record pads its content instead.
-  await page.evaluate(() => document.querySelector(".modal")!.classList.add("modal-full"));
-  await page.waitForTimeout(300);
-  expect((await box(page, ".modal-heading")).top).toBeGreaterThanOrEqual(47 + 12);
+  await expect(sheet).toHaveCount(0);
 });
 
 test("in landscape nothing sits under the notch, also without the sidebar", async ({ browser }, info) => {

@@ -62,7 +62,7 @@ import { useMotionPref } from "@/lib/motion-pref-client";
 import { prefersReducedMotion } from "@/lib/motion";
 import { useDarkTheme } from "@/lib/whiteboard-canvas-pref-client";
 import { useLocale, useT } from "./i18n";
-import { confirmDanger } from "./confirm-dialog";
+import { confirmAsk, confirmDanger } from "./confirm-dialog";
 import { Switch } from "./settings-ui";
 
 export const FEATURE_ICONS: Record<string, Icon> = {
@@ -104,16 +104,15 @@ export function contentPhrase(t: T, block: FeatureBlock, n: number): string | nu
   return `${n} ${blockText(t, n === 1 ? block.content.one : block.content.other)}`;
 }
 
-// The warning before hiding or switching off what has content ("Du hast 3
-// Stapel – „Lernkarten“ trotzdem ausblenden?"): `have` the phrase above,
-// `label` the block's name – or several, joined, from the feature
-// assistant (#838).
-export function contentWarning(t: T, level: FeatureLevel, have: string, label: string): string {
-  return level === "person"
-    ? t(`Du hast ${have} – „${label}“ trotzdem ausblenden?`, `You have ${have} – hide “${label}” anyway?`)
-    : level === "workspace"
-      ? t(`Dieser Arbeitsbereich hat ${have} – „${label}“ trotzdem ausschalten?`, `This workspace has ${have} – switch “${label}” off anyway?`)
-      : t(`Auf dieser Instanz gibt es ${have} – „${label}“ trotzdem ausschalten?`, `This instance has ${have} – switch “${label}” off anyway?`);
+// The warning before switching off what has content ("Auf dieser Instanz
+// gibt es 3 Stapel – „Lernkarten“ trotzdem ausschalten?"): `have` the phrase
+// above, `label` the block's name – or several, joined, from the feature
+// assistant (#838). Hiding for oneself asks nothing of the kind: it deletes
+// nothing and is one click away, and the count was mostly sample content.
+export function contentWarning(t: T, level: Exclude<FeatureLevel, "person">, have: string, label: string): string {
+  return level === "workspace"
+    ? t(`Dieser Arbeitsbereich hat ${have} – „${label}“ trotzdem ausschalten?`, `This workspace has ${have} – switch “${label}” off anyway?`)
+    : t(`Auf dieser Instanz gibt es ${have} – „${label}“ trotzdem ausschalten?`, `This instance has ${have} – switch “${label}” off anyway?`);
 }
 
 // What exists of each block, for the warning before switching it off
@@ -269,7 +268,7 @@ export function FeatureCards({ level, off, resolved, onChange, counts, disabled,
       const have = n > 0 ? contentPhrase(t, featureBlock(id), n) : null;
       const label = blockLabel(t, id);
       const lines: string[] = [];
-      if (have) lines.push(contentWarning(t, level, have, label));
+      if (have && level !== "person") lines.push(contentWarning(t, level, have, label));
       if (also.length) {
         const names = also.map((m) => `„${blockLabel(t, m)}“`).join(", "),
           namesEn = also.map((m) => `“${blockLabel(t, m)}”`).join(", ");
@@ -278,8 +277,9 @@ export function FeatureCards({ level, off, resolved, onChange, counts, disabled,
       const intro = confirmIntro?.(id);
       if (intro) lines.unshift(intro);
       if (lines.length) {
-        if (!have && !intro) lines.unshift(hideWord ? t(`„${label}“ ausblenden?`, `Hide “${label}”?`) : t(`„${label}“ ausschalten?`, `Switch “${label}” off?`));
-        const ok = await confirmDanger(lines.join(" "), hideWord ? t("Ausblenden", "Hide") : t("Ausschalten", "Switch off"));
+        if (!intro && (!have || level === "person")) lines.unshift(hideWord ? t(`„${label}“ ausblenden?`, `Hide “${label}”?`) : t(`„${label}“ ausschalten?`, `Switch “${label}” off?`));
+        // Hiding deletes nothing: never the red question.
+        const ok = await (hideWord ? confirmAsk : confirmDanger)(lines.join(" "), hideWord ? t("Ausblenden", "Hide") : t("Ausschalten", "Switch off"));
         if (!ok) return;
       }
     }

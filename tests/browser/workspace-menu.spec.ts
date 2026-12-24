@@ -65,16 +65,18 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   expect(workspace(name)).toBeGreaterThanOrEqual(0);
   const create = texts.indexOf("Arbeitsbereich erstellen");
   expect(create).toBeGreaterThan(workspace(name));
-  // Creating one is a button in the accent right below the list, without a
-  // line between (#1374).
-  await expect(menu.locator(".workspace-menu-list + .workspace-menu-create")).toHaveText("Arbeitsbereich erstellen");
-  // The account's entries in one group below (#1374): the workspace's
-  // settings, "Was ist neu", the design; signing out last, in the danger
+  // Creating one is an entry like the others right below the list, without
+  // a line between.
+  await expect(menu.locator(".workspace-menu-list + .dropdown-item")).toHaveText("Arbeitsbereich erstellen");
+  // On phones a sheet with a title of its own.
+  if (phone) await expect(menu.locator(".modal-heading")).toContainText("Arbeitsbereich & Konto");
+  // The account's entries in one group below (#1374): the person's
+  // settings, the workspace's, "Was ist neu", the design; signing out last, in the danger
   // colour. "Über Flowplan" is in the help menu (#1704), on phones here in
   // one row with "Was ist neu" (an icon with its name as a tooltip).
   const account = menu.getByRole("group", { name: "Konto" });
   const entries = (await account.getByRole("menuitem").allTextContents()).map((s) => s.trim());
-  expect(entries[0]).toBe("Arbeitsbereich-Einstellungen");
+  expect(entries.slice(0, 2)).toEqual(["Einstellungen", "Arbeitsbereich-Einstellungen"]);
   expect(entries.slice(-3)).toEqual([phone ? "Über Flowplan" : "Arbeitsbereich-Einstellungen", "Was ist neu", "Dunkles Design"]);
   expect(texts.slice(create + 1, create + 1 + entries.length)).toEqual(entries);
   const row = account.locator(".workspace-menu-split").filter({ hasText: "Über Flowplan" });
@@ -164,6 +166,10 @@ test("the install hint in the sidebar", async ({ page }, info) => {
   const hint = (step: string) => page.request.post("/api/command", { headers: { origin }, data: { action: "profile.installHint", installHint: step } });
   try {
     expect((await hint("show")).ok()).toBe(true);
+    // Not beside "Erste Schritte", which has an entry for the app.
+    const boot = await (await page.request.get("/api/bootstrap")).json();
+    if (boot.gettingStarted && !boot.gettingStarted.hidden)
+      await page.request.post("/api/command", { headers: { origin }, data: { action: "gettingStarted.hide", workspaceId: boot.workspace.id, hidden: true } });
     await page.goto("/#home");
     const card = sidebar(page).getByRole("complementary", { name: "App installieren" });
     await expect(card).toBeVisible();

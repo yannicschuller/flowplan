@@ -97,14 +97,14 @@ test("hiding the formatting toolbar: no toolbar, the text menu offers every form
     await expect(menu).toBeVisible();
     await expect(menu.getByRole("button", { name: "Umwandeln in: Überschrift 2" })).toBeVisible();
 
-    // Shown again: the toolbar is back, the menu trimmed as before (#210).
+    // Shown again: the toolbar is back; what only the menu had is in it.
     await command({ action: "profile.formattingToolbar", formattingToolbar: "show" });
     await page.reload();
     await expect(page.getByRole("toolbar", { name: "Textformatierung" })).toBeVisible({ timeout: 30_000 });
     await selectWord(page, first, "Wort");
     await expect(menu).toBeVisible();
-    await expect(format.getByLabel("Unterstrichen", { exact: true })).toHaveCount(0);
-    await expect(format.getByRole("button", { name: /Umwandeln in/ })).toHaveCount(0);
+    await expect(format.getByLabel("Unterstrichen", { exact: true })).toHaveCount(1);
+    await expect(format.getByLabel("Weitere Formatierungen", { exact: true })).toHaveCount(0);
   } finally {
     await command({ action: "profile.formattingToolbar", formattingToolbar: "show" });
   }
@@ -120,6 +120,9 @@ test("hidden, a phone keeps the formatting row on the keyboard", async ({ page }
     await page.goto(`/#page=${host.id}`);
     const editor = page.getByLabel("Dokumentinhalt", { exact: true });
     await expect(editor).toBeVisible({ timeout: 30_000 });
+    // While one writes; reading, it is out of the way.
+    await expect(page.getByRole("toolbar", { name: "Textformatierung" })).toHaveCount(0);
+    await editor.tap();
     await expect(page.getByRole("toolbar", { name: "Textformatierung" })).toHaveCount(1);
   } finally {
     await command({ action: "profile.formattingToolbar", formattingToolbar: "show" });

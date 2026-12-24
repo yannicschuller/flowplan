@@ -90,7 +90,8 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
 
     // The start page (#532): both rings with their figures, and the
     // section first in "Persönlich" with where the storage comes from.
-    await go("#settings");
+    // (On phones the cards are the list's "Übersicht".)
+    await go(phone ? "#settings/overview" : "#settings");
     const card = page.locator(".sv-start-usage");
     await expect(card).toContainText("Speicher & KI", { timeout: 30_000 });
     await expect(card).toContainText("8,5 von 10 MB");
@@ -99,9 +100,11 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     await expect(card.getByRole("img", { name: "KI-Kontingent: 34 %" })).toBeVisible();
     const tile = card.locator(".sv-start-ring").first();
     await expect(tile).toHaveAttribute("href", "#settings/usage/storage");
+    if (phone) await go("#settings");
     const nav = page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
     await expect(nav.locator("a[data-section]").first()).toHaveAttribute("data-section", "usage");
     await expect(nav.locator("a[data-section='usage']")).toContainText(group);
+    if (phone) await go("#settings/overview");
 
     // The notice at 80 %: once, with both links.
     const notice = page.locator(".limits-notice[data-kind='storage']");
@@ -161,6 +164,7 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     await search.fill("upload");
     await expect(page.locator(".settings-results .settings-tile[data-section='usage']").first()).toBeVisible();
     await search.fill("");
+    if (phone) await go("#settings/overview");
 
     // Below 80 % and up again: the notice comes back.
     db.prepare("UPDATE files SET size=? WHERE created_by=?").run(1024 * 1024, uid);

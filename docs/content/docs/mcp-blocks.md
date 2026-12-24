@@ -141,10 +141,19 @@ Lässt sich das Diagramm oder der Canvas nicht lesen, entsteht keine Seite.
 | Werkzeug | Was es tut | Token |
 | --- | --- | --- |
 | `read_whiteboard` | Die Elemente des Boards mit ID, Typ, Position, Größe, Text, Farben, Form, Verbindungen, Linkkarten, Seitenkarten und dem Rahmen, in dem jedes liegt | Lesen |
+| `render_whiteboard` | Das Board, ein Rahmen oder ein Ausschnitt als PNG-Bild, damit der Assistent sein Ergebnis sieht {since=0.17.0} | Lesen |
 | `add_whiteboard_items` | Fügt Haftnotizen, Text, Formen, Verbinder, Rahmen und Linkkarten hinzu – oder ein Mermaid-Diagramm oder einen Canvas neben den Inhalt | Schreiben |
 | `update_whiteboard_items` | Ändert Text, Position, Größe, Farben, Form, Verbindungen und Pfeile von Elementen über ihre ID | Schreiben |
 | `remove_whiteboard_items` | Entfernt Elemente über ihre ID, mit den daran hängenden Verbindern | Schreiben |
 
 Jedes Element von `add_whiteboard_items` hat einen `type` (`sticky`, `text`, `shape`, `connector`, `frame`, `linkcard`) und optional `x`, `y`, `w`, `h` in Board-Pixeln, `text`, `color` (Name oder `#rrggbb`), `stroke`, `textColor`, `fontSize` und `shape` (`rectangle`, `ellipse`, `diamond` …). `from` und `to` eines Verbinders nennen eine Element-ID, den `ref` eines Elements desselben Aufrufs oder einen Punkt `{x, y}`; `arrow` ist `end`, `start`, `both` oder `none`. Elemente ohne Position kommen neben den vorhandenen Inhalt.
+
+### Aussehen prüfen und nachbessern {since=0.17.0}
+
+- **Ansehen:** `render_whiteboard` zeichnet das ganze Board, mit `frame` einen Rahmen, mit `region` (`x`, `y`, `w`, `h`) einen Ausschnitt; `width` begrenzt die Bildbreite (höchstens 2.400 Pixel). Texte können etwas anders umbrechen als auf dem Board, Emojis und Bilder aus dem Web fehlen.
+- **Verbinder:** `from` und `to` nehmen auch `{id, side}`; `side` ist `top`, `right`, `bottom`, `left` oder `auto`.
+- **Reihenfolge:** `order` mit `front` oder `back` legt ein Element nach vorne oder hinten. Rahmen liegen immer hinter allem anderen.
+- **Sperren:** `locked` sperrt ein Element. Gesperrte Elemente ändert ein Assistent nur, wenn er sie ausdrücklich mit `locked: false` entsperrt.
+- **Bilder:** Der Typ `image` zeigt mit `file` ein Bild, das `upload_file` gespeichert hat.
 
 Jede Änderung wird wie eine Bearbeitung auf dem Board gespeichert: Offene Boards zeigen sie sofort, Versionen bleiben erhalten, Erwähnungen benachrichtigen, gesperrte Elemente bleiben, wie sie sind, und ein Board fasst höchstens 5.000 Elemente. Gesperrte Boards, Boards in [verschlüsselten Bereichen](/encrypted-spaces) und Lese-Tokens werden abgelehnt.

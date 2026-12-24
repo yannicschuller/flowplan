@@ -20,7 +20,7 @@ Si l’instance propose une **démo**, vous pouvez essayer Flowplan sans compte.
 
 ## L’introduction
 
-Après la création du compte, Flowplan vous guide une fois à travers l’essentiel : langue et apparence, pour les administrateurs la configuration de l’instance, si vous le souhaitez le passage depuis l’outil que vous utilisiez jusqu’ici, les premières pages, **De quoi avez-vous besoin ?** – les fonctionnalités que vous voyez ([Choosing features](/feature-assistant)) –, les notifications et l’usage hors ligne sur cet appareil. Chaque étape peut être sautée ; ensuite, la liste **Premiers pas** dans la barre latérale vous aide à continuer. Les étapes en détail : [Introduction and settings](/settings#the-introduction).
+Après la création du compte, Flowplan vous guide une fois à travers l’essentiel : langue et apparence, le passage depuis l’outil que vous utilisiez jusqu’ici et l’usage que vous ferez de Flowplan. À partir de la version 0.17.0, ce sont quatre étapes, et un nouveau compte commence avec les fonctionnalités de tous les jours ; vous activez les autres quand vous en avez besoin ([Show and hide features](/settings#show-and-hide-features)). Chaque étape peut être sautée ; ensuite, la liste **Premiers pas** dans la barre latérale vous aide à continuer. Les étapes en détail : [Introduction and settings](/settings#the-introduction).
 
 Vous venez de Notion, AFFiNE, Obsidian, Evernote, Confluence ou Google Docs ? Vous pouvez importer vos pages dans l’introduction (étape **D’où venez-vous ?**) et à tout moment sous **Paramètres → Import et export**. Ce qui est repris et comment s’y prendre au mieux est expliqué sous [Moving to Flowplan](/migrate).
 

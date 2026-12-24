@@ -171,6 +171,7 @@ export function printHtml(content: ExportContent, author: string, options: Print
   });
   if (depth >= 0) toc += "</li></ol>".repeat(depth + 1);
   const title = content.name || ct("Ohne Titel", "Untitled");
+  const pageCount = content.pages.filter((entry) => !entry.part).length;
   const date = new Date().toLocaleDateString(localeTag(locale), { year: "numeric", month: "long", day: "numeric" });
   const cover = options.cover && content.root?.cover && content.pages[0]?.cover ? `<p class="cover-image"><img src="${xml(content.pages[0].cover)}" alt="">${creditHtml(content.pages[0].coverCredit, ct)}</p>` : "";
   // The workspace's typefaces only when chosen (Flowplan's own from
@@ -186,7 +187,7 @@ export function printHtml(content: ExportContent, author: string, options: Print
     `<body><main class="print-book">` +
     (options.titlePage
       ? `<section class="cover"><p class="cover-kind">${xml(content.space ? ct("Bereich", "Space") : ct("Seite mit Unterseiten", "Page with sub-pages"))}</p><h1>${xml(title)}</h1>${cover}` +
-        `<p class="cover-meta">${xml(author)} · ${xml(date)} · ${content.pages.length} ${xml(content.pages.length === 1 ? ct("Seite", "page") : ct("Seiten", "pages"))}</p></section>`
+        `<p class="cover-meta">${xml(author)} · ${xml(date)} · ${pageCount} ${xml(pageCount === 1 ? ct("Seite", "page") : ct("Seiten", "pages"))}</p></section>`
       : "") +
     (options.toc ? `<nav class="toc"><h2>${xml(ct("Inhalt", "Contents"))}</h2>${toc}</nav>` : "") +
     chapters.join("") +

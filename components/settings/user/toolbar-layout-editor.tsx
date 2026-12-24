@@ -72,7 +72,7 @@ export function ToolbarLayoutEditor({
   return (
     <ToolbarLayoutCustomizer
       anchor="toolbar-layout"
-      label={t("Formatierungsleiste anpassen", "Customize formatting toolbar")}
+      label={t("Formatierungsleiste anpassen", "Customise formatting toolbar")}
       description={t(
         "Wähle, welche Schaltflächen die Leiste zeigt und in welcher Reihenfolge. Fasse Schaltflächen zu einer Gruppe zusammen – sie erscheint als eine Schaltfläche mit einem kleinen Menü – oder trenne Gruppen mit Trennlinien. Ziehe eine Zeile am Griff oder verschiebe sie mit den Pfeilen. Gilt auf allen Geräten, auch für die Leiste über der Tastatur auf dem Handy.",
         "Choose which buttons the bar shows and in which order. Put buttons together in a group – it shows as one button with a small menu – or separate groups with dividers. Drag a row by its handle or move it with the arrows. Applies on all devices, also to the bar above the keyboard on a phone.",
@@ -296,11 +296,11 @@ export function ToolbarLayoutCustomizer({
     <SettingRow anchor={anchor} wide label={label} description={description}>
       <div className="toolbar-layout">
         <p className="toolbar-layout-status" data-state={state}>
-          {state === "custom" ? t("Angepasst", "Customized") : state === "instance" ? t("Standard der Instanz", "Instance default") : t("Standard", "Default")}
+          {state === "custom" ? t("Angepasst", "Customised") : state === "instance" ? t("Standard der Instanz", "Instance default") : t("Standard", "Default")}
         </p>
         <div className="toolbar-layout-actions">
           <button type="button" className="button" aria-expanded={open} aria-controls={editorId} onClick={() => setOpen(!open)}>
-            {open ? t("Fertig", "Done") : t("Anpassen …", "Customize …")}
+            {open ? t("Fertig", "Done") : t("Anpassen …", "Customise …")}
           </button>
           <button
             type="button"

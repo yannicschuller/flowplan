@@ -264,3 +264,137 @@ test("mind maps: topics listed with their tree, lines never listed, a topic remo
   assert.deepEqual(left, ["b", "c", "n", "r"]);
   assert.ok(!(await items(pageId)).some((i) => i.mindLine));
 });
+
+// ---- #1722: seeing the board, sides, order, locks, pictures ----
+
+type Shown = { content: { type: string; text?: string; data?: string; mimeType?: string }[]; isError?: boolean };
+async function render(user: Identity, args: Record<string, unknown>) {
+  const answer = (await handleMcpMessage(user, { jsonrpc: "2.0", id: ++seq, method: "tools/call", params: { name: "render_whiteboard", arguments: args } })) as unknown as { result: Shown };
+  const { content, isError } = answer.result;
+  const image = content.find((part) => part.type === "image");
+  return { error: !!isError, text: content[0].text!, facts: isError ? {} : JSON.parse(content[0].text!), image: image && { mime: image.mimeType, bytes: Buffer.from(image.data!, "base64") } };
+}
+const pixels = async (bytes: Buffer) => {
+  const sharp = (await import("sharp")).default;
+  const { data, info } = await sharp(bytes).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * 3, (y * info.width + x) * 3 + 3)];
+  return { width: info.width, height: info.height, at };
+};
+// A red picture of 600 × 300 pixels, uploaded like an assistant does.
+async function redPicture(user: Identity, pageId: string, width = 600) {
+  const sharp = (await import("sharp")).default;
+  const png = await sharp({ create: { width, height: 300, channels: 3, background: "#ff0000" } }).png().toBuffer();
+  return (await ok(user, "upload_file", { pageId, name: "red.png", content: png.toString("base64") })) as { url: string };
+}
+
+test("render_whiteboard: the board, a frame and a region as PNG", async () => {
+  assert.ok(mcpToolNames(benRead).includes("render_whiteboard"));
+  const pageId = await createPage(wid, team, ana.id, "Bild", "whiteboard");
+  const empty = await render(benRead, { pageId });
+  assert.equal(empty.facts.empty, true);
+  assert.equal(empty.image, undefined);
+
+  const { added } = await ok(benWrite, "add_whiteboard_items", {
+    pageId,
+    items: [
+      { type: "frame", ref: "f", text: "Lane", x: 1000, y: 0, w: 400, h: 300 },
+      { type: "shape", ref: "a", color: "#00ff00", stroke: "#00ff00", x: 0, y: 0, w: 200, h: 100 },
+      { type: "shape", ref: "b", text: "In lane", color: "#0000ff", stroke: "#0000ff", x: 1100, y: 100, w: 100, h: 100 },
+    ],
+  });
+  const whole = await render(benRead, { pageId, width: 800 });
+  assert.equal(whole.error, false, whole.text);
+  assert.ok(whole.facts.contentNote, "marked as content of other people");
+  assert.equal(whole.image!.mime, "image/png");
+  const all = await pixels(whole.image!.bytes);
+  assert.deepEqual([all.width, all.height], [whole.facts.width, whole.facts.height]);
+  assert.equal(all.width, 800);
+  // As the description says: image x = (board x - region.x) * scale.
+  const on = (x: number, y: number) => all.at(Math.round((x - whole.facts.region.x) * whole.facts.scale), Math.round((y - whole.facts.region.y) * whole.facts.scale));
+  assert.deepEqual(on(100, 50), [0, 255, 0]);
+  assert.deepEqual(on(600, 150), [255, 255, 255]);
+
+  const frame = await render(benRead, { pageId, frame: added[0].id, width: 600 });
+  assert.ok(frame.facts.region.x > 900 && frame.facts.region.w < 500);
+  const region = await render(benRead, { pageId, region: { x: -500, y: 0, w: 600, h: 100 }, width: 600 });
+  assert.deepEqual(region.facts.region, { x: -500, y: 0, w: 600, h: 100 });
+  const part = await pixels(region.image!.bytes);
+  assert.deepEqual([part.at(100, 50), part.at(550, 50)], [[255, 255, 255], [0, 255, 0]], "white beside the content");
+
+  assert.equal((await render(benRead, { pageId, frame: added[1].id })).error, true, "not a frame");
+  assert.equal((await render(benRead, { pageId: await createPage(wid, team, ana.id, "Kein Board") })).error, true);
+  const stranger = await tokenFor(await person("Dora"), "read");
+  assert.equal((await render(stranger, { pageId })).error, true);
+});
+
+test("pictures from upload_file on a board, drawn only for who may read them", async () => {
+  const pageId = await createPage(wid, team, ana.id, "Bilder", "whiteboard");
+  const { url } = await redPicture(benWrite, pageId);
+  const { added } = await ok(benWrite, "add_whiteboard_items", { pageId, items: [{ type: "image", file: url, x: 0, y: 0 }, { type: "image", file: url.split("/").pop(), x: 600, y: 0, w: 100 }] });
+  const [first, second] = added.map((a: { id: string }) => a.id);
+  const placed = new Map((await items(pageId)).map((i) => [i.id, i]));
+  assert.deepEqual([placed.get(first)!.src, placed.get(first)!.w, placed.get(first)!.h], [url, 480, 240]);
+  assert.deepEqual([placed.get(second)!.src, placed.get(second)!.w, placed.get(second)!.h], [url, 100, 50]);
+  assert.equal((await ok(benRead, "read_whiteboard", { pageId })).items[0].file, url);
+  const shown = await render(benRead, { pageId, region: { x: 0, y: 0, w: 480, h: 240 }, width: 480 });
+  const [r, g] = (await pixels(shown.image!.bytes)).at(240, 120);
+  assert.ok(r > 240 && g < 20);
+  assert.equal(shown.facts.picturesLeftOut, undefined);
+
+  // Not without a file, not a file on something else, not a text file.
+  assert.equal((await call(benWrite, "add_whiteboard_items", { pageId, items: [{ type: "image" }] })).error, true);
+  assert.equal((await call(benWrite, "add_whiteboard_items", { pageId, items: [{ type: "sticky", file: url }] })).error, true);
+  const text = await ok(benWrite, "upload_file", { pageId, name: "a.txt", content: Buffer.from("Hello").toString("base64") });
+  assert.match((await call(benWrite, "add_whiteboard_items", { pageId, items: [{ type: "image", file: text.url }] })).text, /not an image/);
+
+  // A picture of Ana's private space: Ben can't put it on a board, and a
+  // board that names it all the same shows it to Ana only.
+  const own = await id();
+  await run("INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id) VALUES(?,?,?,?,?,?)", own, wid, "Ana", "", "private", ana.id);
+  const secret = await createPage(wid, own, ana.id, "Privat");
+  const hidden = await redPicture(await tokenFor(ana, "write"), secret, 300);
+  assert.notEqual(hidden.url, url);
+  assert.equal((await call(benWrite, "add_whiteboard_items", { pageId, items: [{ type: "image", file: hidden.url }] })).error, true);
+  const { changeBoard, setItem } = await import("../lib/mcp-whiteboard");
+  await changeBoard(ben, (await one<Page>("SELECT * FROM pages WHERE id=?", pageId))!, (map) => setItem(map, { id: "x", type: "image", src: hidden.url, x: 0, y: 1000, w: 100, h: 100, z: 9 } as WhiteboardItem));
+  const forBen = await render(benRead, { pageId, region: { x: 0, y: 1000, w: 100, h: 100 }, width: 200 });
+  assert.equal(forBen.facts.picturesLeftOut, 1);
+  assert.notDeepEqual((await pixels(forBen.image!.bytes)).at(100, 100), [255, 0, 0]);
+  const forAna = await render(await tokenFor(ana, "read"), { pageId, region: { x: 0, y: 1000, w: 100, h: 100 }, width: 200 });
+  assert.equal(forAna.facts.picturesLeftOut, undefined);
+});
+
+test("connector ends on a side, order and locks", async () => {
+  const pageId = await createPage(wid, team, ana.id, "Seiten", "whiteboard");
+  const { added } = await ok(benWrite, "add_whiteboard_items", {
+    pageId,
+    items: [
+      { type: "shape", ref: "a", x: 0, y: 0, w: 100, h: 100 },
+      { type: "shape", ref: "b", x: 300, y: 0, w: 100, h: 100 },
+      { type: "connector", from: { id: "a", side: "bottom" }, to: { id: "b", side: "top" } },
+      { type: "shape", ref: "bg", x: -50, y: -50, w: 600, h: 300, order: "back", locked: true },
+    ],
+  });
+  const [a, b, line, lane] = added.map((i: { id: string }) => i.id);
+  const listed = async () => (await ok(benRead, "read_whiteboard", { pageId })).items as { id: string; locked?: boolean; from?: unknown; to?: { side?: string } }[];
+  let list = await listed();
+  assert.deepEqual(list.map((i) => i.id), [lane, a, b, line], "back to front");
+  assert.equal(list[0].locked, true);
+  assert.deepEqual(list[3].from, { id: a, x: 50, y: 100, side: "bottom" });
+  assert.equal(list[3].to!.side, "top");
+
+  // Named again by its id the end stays fixed; auto lets it go.
+  await ok(benWrite, "update_whiteboard_items", { pageId, items: [{ id: line, from: a, to: { id: b, side: "auto" } }, { id: a, order: "front" }] });
+  list = await listed();
+  assert.deepEqual(list.map((i) => i.id), [lane, b, line, a]);
+  assert.equal((list[2].from as { side?: string }).side, "bottom");
+  assert.equal(list[2].to!.side, undefined);
+
+  // Locked: only a change that unlocks it by name goes through.
+  assert.equal((await call(benWrite, "update_whiteboard_items", { pageId, items: [{ id: lane, x: 5 }] })).error, true);
+  assert.equal((await call(benWrite, "update_whiteboard_items", { pageId, items: [{ id: lane, locked: true, x: 5 }] })).error, true);
+  assert.equal((await call(benWrite, "remove_whiteboard_items", { pageId, ids: [lane] })).error, true);
+  await ok(benWrite, "update_whiteboard_items", { pageId, items: [{ id: lane, locked: false, x: 5 }, { id: lane, y: 6, locked: true }] });
+  const moved = (await items(pageId)).find((i) => i.id === lane)!;
+  assert.deepEqual([moved.x, moved.y, moved.locked], [5, 6, true]);
+});

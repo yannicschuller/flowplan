@@ -380,10 +380,12 @@ export async function databaseSnapshot(user: Identity, page: Page) {
 // parsing and writing them again took about half the time of a version of
 // 70,000 records.
 export async function databaseVersionJson(pageId: string) {
-  const db = (await one<{ fields: string; views: string; record_layout: string }>(
+  const db = await one<{ fields: string; views: string; record_layout: string }>(
     "SELECT fields,views,record_layout FROM databases WHERE page_id=?",
     pageId,
-  ))!;
+  );
+  // Asked for a page that is no database (rows.linkCheck on a document).
+  if (!db) throw new HttpError(404, "Datenbank nicht gefunden.");
   const rows: string[] = [];
   for (const r of await all<Row & { cells: string }>(
     "SELECT * FROM rows WHERE page_id=? ORDER BY position",

@@ -55,7 +55,14 @@ test("⌘K: hits with path and date, recently visited pages and records by day",
     await expect(date).toContainText("Bearbeitet");
   }
   await expect(page.locator(".palette-results-head")).toContainText("Treffer");
-  await expect(page.getByLabel("Sortierung")).toBeVisible();
+  // On phones the order is in the search options, behind one button.
+  if (info.project.name === "mobile") {
+    await page.getByRole("button", { name: "Suchoptionen" }).click();
+    const options = page.getByRole("dialog", { name: "Suchoptionen" });
+    await expect(options.getByLabel("Sortierung")).toBeVisible();
+    await options.getByRole("button", { name: "Schließen" }).click();
+    await expect(options).toHaveCount(0);
+  } else await expect(page.getByLabel("Sortierung")).toBeVisible();
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/hits-${info.project.name}-light.png` });
 
   if (process.env.SHOTS_DIR) {

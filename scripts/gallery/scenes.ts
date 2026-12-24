@@ -6,6 +6,7 @@ import { ZipFile } from "yazl";
 import type { Device, Scene, SceneContext } from "./types";
 import { GALLERY_MAIL, galleryMailOnce, galleryMailServer, galleryMailVault, galleryTeamInbox, openGalleryMail, routeGallerySharedMailbox, stubPlatformAuthenticator } from "./mail-seed";
 import { AT as DISPLAY_AT, NOTES as DISPLAY_NOTES, PRESENT as DISPLAY_PRESENT, type DisplayServer, CALL_FEATURES, booking as displayBooking, callBooking, joined, joinedSent, room as displayRoom, routeDisplay, routeLive, routeSend, sendList, sent as displaySent, share as displayShare, state as displayState } from "./display-seed";
+import { CALM_START_HIDDEN } from "../../lib/feature-modules";
 import { diagramPng } from "../../tests/helpers/png";
 import { fakeDisplay } from "./present-display";
 import type { State as DisplayState } from "../../lib/displays/web/client/model";
@@ -738,6 +739,13 @@ async function openView(page: Page, name: string) {
 }
 
 // The phone drawer (the sidebar).
+// The menu of a space made for the scene. It stands last in the tree: in the
+// middle of the screen its menu opens beside the pointer, not under it.
+async function openSpaceMenu(page: Page, name: string) {
+  const manage = button(page, `Manage space ${name}`).first();
+  await manage.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  await manage.click();
+}
 async function openDrawer(page: Page) {
   await page.locator(".mobile-tab-bar, .topbar").getByRole("button", { name: "Open navigation", exact: true }).first().click();
   await page.locator(".nav-open .sidebar").waitFor();
@@ -1462,14 +1470,16 @@ async function sidebarTool(page: Page, ctx: SceneContext, name: string) {
 }
 
 // An entry of the page's ⋯ menu.
-// The appearance entries sit in a submenu of the dropdown (a section of
-// the phone sheet).
+// The appearance entries sit in a submenu of the dropdown; the phone sheet
+// keeps them behind "Appearance …" and what is rarer behind "More …".
 const APPEARANCE = ["Change icon", "Change cover", "Full width", "Number captions", "Change font"];
 async function pageAction(page: Page, item: string) {
   await button(page, "Page actions").click();
   const sub = menu(page).getByRole("menuitem", { name: "Appearance", exact: true });
   const entry = () => menu(page).getByRole("menuitem", { name: item, exact: true });
-  if (APPEARANCE.includes(item) && (await sub.count())) {
+  const level = menu(page).getByRole("menuitem", { name: APPEARANCE.includes(item) ? "Appearance …" : "More …", exact: true });
+  if (!(await entry().count()) && (await level.count())) await level.click();
+  else if (APPEARANCE.includes(item) && (await sub.count())) {
     await sub.click();
     // Over to the submenu the way a hand moves (a jump past its edge
     // closes it, as in every Radix menu).
@@ -1527,7 +1537,8 @@ async function commentsAbove(page: Page, ctx: SceneContext, id: string) {
   // "Seitenkommentare: über dem Text" (#1282).
   await withBootstrap(page, ctx, id, { pageComments: "above" });
 }
-async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: Record<string, unknown>) {
+type Boot = { modules: Record<string, unknown>; [key: string]: unknown };
+async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: Record<string, unknown> | ((boot: Boot) => Record<string, unknown>)) {
   // The first bootstrap comes with the page (rendered on the server); the
   // start page loads it again, through this route.
   await page.route("**/api/bootstrap?*", async (route) => {
@@ -1535,7 +1546,8 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
     delete headers["if-none-match"];
     const response = await route.fetch({ headers });
     if (!response.ok()) return route.fulfill({ response });
-    await route.fulfill({ response, json: { ...(await response.json()), ...patch } });
+    const boot = (await response.json()) as Boot;
+    await route.fulfill({ response, json: { ...boot, ...(typeof patch === "function" ? patch(boot) : patch) } });
   });
   await ctx.open(`#page=${id}`);
   await documentReady(page);
@@ -1550,6 +1562,15 @@ async function withBootstrap(page: Page, ctx: SceneContext, id: string, patch: R
   }, `page=${id}`);
   await documentReady(page);
 }
+
+// What a new account sees: the calm start (CALM_START_HIDDEN), in this
+// browser only – the seeded account shows every feature.
+const calmStart = (boot: Boot) => ({ modules: { ...boot.modules, hidden: CALM_START_HIDDEN, own: true } });
+// The checklist "Getting started" with `done` of its six steps ticked.
+const checklist = (...done: string[]) => {
+  const items = ["page", "task", "invite", "app", "search", "import"].map((id) => ({ id, done: done.includes(id) }));
+  return { gettingStarted: { hidden: false, goal: "personal", source: null, items, doneCount: done.length } };
+};
 
 // "/query" + Enter in an empty line of a page of its own: the dialog of a
 // block that asks before it is inserted.
@@ -1575,11 +1596,15 @@ async function boardInsert(page: Page, name?: string) {
 
 // A whiteboard of its own with a table on it, selected (#455).
 async function boardTable(page: Page, ctx: SceneContext) {
-  const id = await ctx.fixture({ kind: "whiteboard", title: "Table" });
+  // Not called "Table": the sidebar shows the open page under its name.
+  const id = await ctx.fixture({ kind: "whiteboard", title: "Prices" });
   await ctx.open(`#page=${id}`);
   await loaded(page);
   const canvas = page.locator(".wb-canvas");
-  await button(page, "Table").first().click();
+  // On the desktop's rail, in the sheet "More tools" on phones.
+  const phone = page.getByRole("button", { name: "More tools", exact: true });
+  if (await phone.isVisible()) await boardInsert(page, "Table");
+  else await button(page, "Table").first().click();
   const box = (await canvas.boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   const table = page.locator("[data-item] .wb-table-grid").first();
@@ -3219,7 +3244,39 @@ const pages: Scene[] = [
     },
   },
   { id: "tags", group: "Pages", title: "Tags", path: "#tags", covers: ["components/tag-view.tsx"] },
-  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/user/tiles.ts", "components/settings.tsx", "components/settings/registry.tsx", "components/settings/user-context.tsx", "components/settings/admin-context.tsx"] },
+  {
+    // Everyday words find a setting that calls itself something else.
+    id: "settings-search",
+    group: "Pages",
+    title: "Settings search: “dark mode”",
+    path: "#settings",
+    covers: ["components/settings/start.tsx", "lib/settings-sections.ts"],
+    steps: async (page) => {
+      await page.getByLabel("Search settings").first().fill("dark mode");
+      await page.getByRole("region", { name: "Search results" }).waitFor();
+    },
+  },
+  {
+    // Below a page: what shares a telling word, nothing for "the" and "with".
+    id: "related-pages",
+    group: "Pages",
+    title: "Related pages by title",
+    covers: ["components/related-pages.tsx", "lib/related-pages.ts", "lib/title-words.ts"],
+    steps: async (page, ctx) => {
+      await ctx.fixture({ title: "Lisbon: hotels and restaurants" });
+      await ctx.fixture({ title: "Clean the whole house with the kids" });
+      const trip = await ctx.fixture({ title: "Trip to Lisbon with the whole family", html: "<p>Eight days in May, by train and with the children.</p>" });
+      await ctx.open(`#page=${trip}`);
+      const list = page.locator(".related-pages");
+      // Earlier variants left pages of the same names: any of them will do.
+      await list.getByText(/Lisbon/).first().waitFor();
+      await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    },
+  },
+  // Phones: the search and the list; its first entry leads to the cards.
+  { id: "settings-overview", group: "Pages", title: "Settings on a phone: the overview behind the list", path: "#settings/overview", devices: ["phone"], covers: ["components/settings/start.tsx", "lib/settings-back.ts"] },
+  { id: "settings-section", group: "Pages", title: "A settings section – on phones one named arrow back", path: "#settings/appearance", covers: ["components/settings/shell.tsx", "components/settings-back.tsx", "components/history-buttons.tsx", "app/settings-screen.css"] },
+  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/nav.tsx", "components/settings/user/tiles.ts", "components/settings.tsx", "components/settings/registry.tsx", "components/settings/user-context.tsx", "components/settings/admin-context.tsx"] },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
   // The setup wizards of the settings (step dialog): SSO / directory,
@@ -3294,9 +3351,6 @@ const pages: Scene[] = [
       await waitDialog(page, "Set up a custom domain");
     },
   },
-  // On phones the list of sections, with its search and the fold button
-  // beside it, sits below the overview (the page scrolls in its own
-  // container, so a full-page shot would not reach it): scroll it in.
   {
     id: "admin-home",
     group: "Pages",
@@ -3304,9 +3358,7 @@ const pages: Scene[] = [
     path: "#settings/instance",
     covers: ["components/charts.tsx", "components/settings/admin/live-panels.tsx", "components/settings/nav.tsx", "app/settings-screen.css"],
     steps: async (page) => {
-      const top = page.locator(".sv-side-top");
-      await top.waitFor();
-      await top.evaluate((e) => e.scrollIntoView({ block: "start" }));
+      await page.locator(".sv-start-instance .sv-start-tile").first().waitFor();
     },
   },
   // The key figures of Überwachung with the numbers of a busy instance
@@ -3532,6 +3584,40 @@ const editorScenes: Scene[] = [
       await page.locator(".slash-menu").waitFor();
     },
   },
+  // A database made right in the page, its title ready to type.
+  {
+    id: "new-database-in-page",
+    group: "Documents & editor",
+    title: "New database in the page (/kanban)",
+    covers: ["components/new-database-block.tsx", "components/linked-database.tsx", "components/sub-page-create.ts"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await caretAfter(page, "Bravo");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/kanban");
+      await page.locator(".slash-menu").waitFor();
+      await page.keyboard.press("Enter");
+      await page.getByRole("textbox", { name: "Database title" }).waitFor({ timeout: 20_000 });
+      await page.locator(".linked-database-body").first().waitFor({ timeout: 20_000 });
+      await ctx.settle();
+    },
+  },
+  {
+    id: "link-database",
+    group: "Documents & editor",
+    title: "Link database, or create a new one",
+    covers: ["components/editor.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await caretAfter(page, "Bravo");
+      await page.keyboard.press("Enter");
+      await page.keyboard.type("/linked database");
+      await page.locator(".slash-menu").waitFor();
+      await page.keyboard.press("Enter");
+      await page.getByRole("dialog", { name: "Link database", exact: true }).waitFor();
+      await ctx.settle();
+    },
+  },
   ...(
     [
       ["footnote", "footnote", "Footnote", "Insert footnote", ""],
@@ -3641,8 +3727,8 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await blockMenu(page, "Alpha");
-      await page.getByRole("menuitem", { name: "Colour", exact: true }).hover();
-      await page.getByRole("menu", { name: "Colour" }).waitFor();
+      await page.getByRole("menuitem", { name: "Color", exact: true }).hover();
+      await page.getByRole("menu", { name: "Color" }).waitFor();
     },
   },
   {
@@ -3655,6 +3741,19 @@ const editorScenes: Scene[] = [
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
       await page.locator(".text-menu, [role=toolbar]").first().waitFor();
+    },
+  },
+  {
+    id: "text-menu-reactions",
+    group: "Documents & editor",
+    title: "Reactions in the text menu",
+    devices: ["desktop"],
+    covers: ["components/text-menu.tsx"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await selectText(page, "We ship the new version in the autumn.");
+      await page.locator(".text-menu.selection").getByRole("button", { name: "React to the paragraph" }).click();
+      await page.getByRole("menuitemcheckbox", { name: "React with 🎉" }).waitFor();
     },
   },
   {
@@ -3702,7 +3801,7 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await selectText(page, "We ship the new version in the autumn.");
-      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "Link", exact: true }).click();
+      await page.locator(".text-menu.selection").getByRole("button", { name: "Link", exact: true }).click();
       await waitDialog(page, "Insert link");
     },
   },
@@ -3758,8 +3857,8 @@ const editorScenes: Scene[] = [
       const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
       const tag = listing.tags.find((x) => x.name === name)!;
       await ctx.open(`#tags/${tag.id}`);
-      await button(page, "Colour and icon").click();
-      await waitDialog(page, `Colour and icon of “${name}”`);
+      await button(page, "Color and icon").click();
+      await waitDialog(page, `Color and icon of “${name}”`);
     },
   },
   {
@@ -4391,6 +4490,20 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await button(page, "Property").first().click();
+    },
+  },
+  // The radio buttons stand beside their labels, not above them.
+  {
+    id: "property-new",
+    group: "Documents & editor",
+    title: "New property",
+    covers: ["components/page-properties.tsx", "app/page-properties.css"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML);
+      await button(page, "Property").first().click();
+      await menu(page).getByRole("menuitem", { name: "New property …", exact: true }).click();
+      await page.getByRole("dialog", { name: "New property", exact: true }).waitFor();
+      await ctx.settle();
     },
   },
   {
@@ -5085,6 +5198,51 @@ const databaseScenes: Scene[] = [
       await condition("Country", "Germany");
       await picker.getByText("· 2 matches").waitFor();
       await picker.getByRole("group", { name: "Not matching the filter" }).waitFor();
+    },
+  },
+  // The filter the picker opens with (#1709), in the relation's settings.
+  {
+    id: "relation-default-filter-settings",
+    group: "Databases",
+    title: "Property settings (relation with a filter when choosing)",
+    devices: ["desktop"],
+    covers: [
+      "components/relation-default-filter.tsx",
+      "components/relation-filter-bar.tsx",
+      "components/database-view.tsx",
+      "lib/relation-default-filter.ts",
+      "lib/relation-default-filter-server.ts",
+    ],
+    steps: async (page, ctx) => {
+      const { orders } = await relationFilterExample(ctx);
+      await ctx.open(`#page=${orders}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Customer" }).click();
+      await waitDialog(page, "Edit property");
+      const setting = page.getByRole("group", { name: "Filter when choosing" });
+      const condition = async (property: string, value: string) => {
+        await setting.locator(".relation-filter-chips > .personal-filter-add").first().click();
+        await setting.getByLabel("Filter property").selectOption({ label: property });
+        await setting.getByLabel("Filter value", { exact: true }).selectOption({ label: value });
+      };
+      await condition("Status", "Active");
+      await condition("Country", "Germany");
+      await setting.scrollIntoViewIfNeeded();
+    },
+  },
+  // The picker of such a relation, just opened (also on phones).
+  {
+    id: "record-relation-default-filter",
+    group: "Databases",
+    title: "Relation picker – opened with the property's filter",
+    covers: ["components/cell-input.tsx", "components/use-relation-filter.ts", "lib/relation-default-filter.ts"],
+    steps: async (page, ctx) => {
+      const { orders, order } = await relationFilterExample(ctx);
+      const { database: db } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
+      const pickerFilter = { kind: "group", join: "and", rules: [{ kind: "condition", field: "status", op: "eq", value: "Active" }] };
+      await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerFilter } : f)) });
+      await ctx.open(`#page=${orders}&row=${order}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page.locator(".relation-picker").getByText("· 3 matches").waitFor();
     },
   },
   // The same picker without a filter: one small button.
@@ -6282,9 +6440,9 @@ const databaseScenes: Scene[] = [
       for (let i = 0; i < reviews.length; i += 500) await ctx.command({ action: "study.reviews", reviews: reviews.slice(i, i + 500) });
       await ctx.open(`#page=${db}`);
       await button(page.locator(".study-deck"), "My settings").click();
-      await button(dialog(page, "My settings"), "Optimise parameters …").click();
-      const optimize = dialog(page, "Optimise parameters");
-      await button(optimize, "Optimise").click();
+      await button(dialog(page, "My settings"), "Optimize parameters …").click();
+      const optimize = dialog(page, "Optimize parameters");
+      await button(optimize, "Optimize").click();
       await optimize.locator(".study-optimize-result").waitFor({ timeout: 60_000 });
     },
   },
@@ -6682,8 +6840,8 @@ const whiteboardScenes: Scene[] = [
     covers: ["components/whiteboard/table-tools.tsx"],
     steps: async (page, ctx) => {
       await boardTable(page, ctx);
-      await button(page, "Colour of row or column").click();
-      await waitDialog(page, "Table colours");
+      await button(page, "Color of row or column").click();
+      await waitDialog(page, "Table colors");
     },
   },
   {
@@ -6754,7 +6912,7 @@ const whiteboardScenes: Scene[] = [
     covers: ["components/whiteboard/board-color-picker.tsx"],
     steps: async (page) => {
       await button(page, "Draw").click();
-      await page.locator(".wb-pen-menu").getByRole("button", { name: "Custom colour", exact: true }).click();
+      await page.locator(".wb-pen-menu").getByRole("button", { name: "Custom color", exact: true }).click();
       await page.locator(".wb-own-color-panel .color-picker").waitFor();
     },
   },
@@ -6942,14 +7100,99 @@ const dialogScenes: Scene[] = [
     },
   },
   {
+    // Only a filter hides the hit: one click drops it; and a page of the name.
+    id: "search-nothing-found",
+    group: "Dialogs",
+    title: "Quick search: nothing found with a filter, create a page",
+    covers: ["components/command-palette.tsx", "app/command-palette.css"],
+    path: "#home",
+    steps: async (page) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      const search = dialog(page, "Quick search");
+      await search.getByRole("radio", { name: "Whiteboards" }).click();
+      await page.getByLabel("Search or command").fill("Project brief");
+      await search.getByText("without the filter").waitFor();
+      await search.getByText("Create page “Project brief”").waitFor();
+    },
+  },
+  {
+    // Phones: space, order, tag and "Save as collection" behind one icon.
+    id: "search-options",
+    group: "Dialogs",
+    title: "Quick search: search options (phone)",
+    covers: ["components/command-palette.tsx", "app/command-palette.css"],
+    devices: ["phone"],
+    path: "#home",
+    steps: async (page) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill("Pro");
+      await page.getByRole("button", { name: "Search options" }).click();
+      await waitDialog(page, "Search options");
+    },
+  },
+  {
     id: "command-palette",
     group: "Dialogs",
     title: "Command palette (>)",
-    covers: ["components/command-palette.tsx"],
+    covers: ["components/command-palette.tsx", "app/command-palette.css"],
     path: "#home",
     steps: async (page) => {
       await page.keyboard.press("ControlOrMeta+k");
       await page.getByLabel("Search or command").fill(">");
+    },
+  },
+  {
+    // A feature the person has hidden is found by name and switched on
+    // right there (a new account starts with the everyday ones).
+    id: "command-palette-hidden-feature",
+    group: "Dialogs",
+    title: "Quick search: switch on a hidden feature",
+    covers: ["components/command-palette.tsx", "components/palette-features.ts"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), calmStart);
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill("flashcards");
+      await dialog(page, "Quick search").getByText("Switch on “Flashcards”").waitFor();
+    },
+  },
+  {
+    // A new account's kinds, with the way to the others.
+    id: "new-page-calm",
+    group: "Dialogs",
+    title: "New page: a new account, with “More features …”",
+    covers: ["components/new-page-dialog.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), calmStart);
+      await page.evaluate(() => {
+        location.hash = "new";
+      });
+      await waitDialog(page, "New page");
+      await dialog(page, "New page").getByRole("link", { name: "More features …" }).waitFor();
+    },
+  },
+  {
+    // The checklist after the introduction: each line starts what it names,
+    // only the box ticks it off.
+    id: "getting-started",
+    group: "Pages",
+    title: "Sidebar – getting started, open",
+    covers: ["components/getting-started.tsx", "components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), checklist());
+      if (ctx.phone) await openDrawer(page);
+      await page.locator(".getting-started").getByRole("button", { name: "Write a first page" }).waitFor();
+    },
+  },
+  {
+    // Folded to one line after the first step.
+    id: "getting-started-folded",
+    group: "Pages",
+    title: "Sidebar – getting started, folded after the first step",
+    covers: ["components/getting-started.tsx", "components/active-page-scroll.ts"],
+    steps: async (page, ctx) => {
+      await withBootstrap(page, ctx, await ctx.fixture({ title: "Ideas" }), checklist("page"));
+      if (ctx.phone) await openDrawer(page);
+      await page.locator(".getting-started-toggle[aria-expanded=false]").waitFor();
     },
   },
   {
@@ -7162,6 +7405,30 @@ const dialogScenes: Scene[] = [
       await waitDialog(page, "Share page");
     },
   },
+  // An address without an account, on an instance without e-mail: the
+  // invitation's link to pass on. A stand-in answers, so no invitation of the
+  // seeded workspace stays behind.
+  {
+    id: "share-invite-link",
+    group: "Dialogs",
+    title: "Share page: invited without e-mail, copy the link",
+    covers: ["components/page-people.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ title: "Travel plan" });
+      const shares = { manage: true, people: [], pending: [{ email: "lena@example.com", role: "viewer", inviteToken: "example" }] };
+      await page.route("**/api/command", async (route) => {
+        const body = route.request().postDataJSON() as { action?: string } | null;
+        if (body?.action !== "page.share") return route.fallback();
+        await route.fulfill({ json: { ...shares, status: "invited", mailed: false } });
+      });
+      await ctx.open(`#page=${id}`);
+      await openShare(page, ctx);
+      const share = dialog(page, "Share page");
+      await share.getByLabel("The person's e-mail address").fill("lena@example.com");
+      await button(share, "Add").click();
+      await share.getByRole("button", { name: "Copy the invitation link for lena@example.com" }).waitFor();
+    },
+  },
   // The Web tab of a page published with its sub-pages: the side bar
   // switch among the options (lib/public-site.ts).
   {
@@ -7328,22 +7595,74 @@ const dialogScenes: Scene[] = [
     },
   },
   {
-    // What sets Flowplan apart (#1374): five points instead of a tour.
-    id: "onboarding-points",
+    // Coming from another tool: where its export is, the import and, folded,
+    // what things are called here.
+    id: "onboarding-source",
     group: "Dialogs",
-    title: "Introduction: what makes Flowplan different",
+    title: "Introduction: where you come from",
     path: "#settings/appearance/introduction",
     covers: ["components/onboarding.tsx"],
     steps: async (page) => {
       await button(page, "Start introduction").click();
       const intro = dialog(page, "Welcome to Flowplan");
       await intro.waitFor();
-      const heading = intro.getByRole("heading", { name: "What makes Flowplan different" });
-      for (let i = 0; i < 8 && !(await heading.isVisible()); i++) {
-        const create = intro.getByRole("button", { name: /^Create \d+ and continue$/ });
-        await ((await create.isVisible()) ? create : button(intro, "Continue")).click();
-      }
-      await heading.waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("radio", { name: "Notion" }).check();
+      await intro.getByText(/^What you know from Notion/).waitFor();
+    },
+  },
+  {
+    // The one question about the purpose: what each answer switches on.
+    id: "onboarding-purpose",
+    group: "Dialogs",
+    title: "Introduction: what you use Flowplan for",
+    path: "#settings/appearance/introduction",
+    covers: ["components/onboarding.tsx"],
+    steps: async (page) => {
+      await button(page, "Start introduction").click();
+      const intro = dialog(page, "Welcome to Flowplan");
+      await intro.waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("heading", { name: "Where are you coming from?" }).waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("radio", { name: "Projects & tickets" }).check();
+    },
+  },
+  {
+    // A new administrator's step: who may create an account, and what is
+    // still red. The seeded account has been through the introduction, so the
+    // page's own data says it has not.
+    id: "onboarding-setup",
+    group: "Dialogs",
+    title: "Introduction: set up the instance (first administrator)",
+    covers: ["components/onboarding-admin.tsx", "components/onboarding.tsx"],
+    steps: async (page, ctx) => {
+      await page.route((url) => url.pathname === "/", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, body: (await response.text()).replace(/(\\?"onboarding\\?":)false/g, "$1true") });
+      });
+      await ctx.open("/");
+      const intro = dialog(page, "Welcome to Flowplan");
+      await intro.waitFor();
+      await button(intro, "Continue").click();
+      await intro.getByRole("radiogroup", { name: "Who may create an account?" }).waitFor();
+    },
+  },
+  {
+    // "Set up the instance" from the quick search: the whole list on one
+    // screen, with the way to the feature assistant.
+    id: "onboarding-setup-all",
+    group: "Dialogs",
+    title: "Set up the instance (from the quick search)",
+    path: "#home",
+    covers: ["components/onboarding-admin.tsx"],
+    steps: async (page) => {
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill(">Set up the instance");
+      await page.getByLabel("Search or command").press("Enter");
+      const setup = dialog(page, "Set up the instance");
+      await setup.waitFor();
+      await button(setup, "Open assistant").waitFor();
     },
   },
   {
@@ -7388,6 +7707,24 @@ const dialogScenes: Scene[] = [
       await button(page, "Manage space Teamspace").click();
       await page.getByRole("menuitem", { name: "Edit space …" }).click();
       await waitDialog(page, "Manage space");
+    },
+  },
+  // Git export of a space (#35) with its switch for sub-spaces (#1708).
+  {
+    id: "space-git-export",
+    group: "Dialogs",
+    title: "Space settings: Git export",
+    covers: ["components/space-git-export.tsx"],
+    steps: async (page, ctx) => {
+      const name = `Runbooks ${ctx.variant.id}`;
+      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await openSpaceMenu(page, name);
+      await page.getByRole("menuitem", { name: "Edit space …" }).click();
+      await waitDialog(page, "Manage space");
+      await page.getByText("Git export", { exact: true }).click();
+      await page.getByRole("checkbox", { name: /Include sub-spaces/ }).scrollIntoViewIfNeeded();
     },
   },
   {
@@ -7454,8 +7791,14 @@ const dialogScenes: Scene[] = [
     path: "#home",
     covers: ["components/space-export.tsx"],
     steps: async (page, ctx) => {
+      // With a sub-space: the dialog says that it comes along (#1708).
+      const name = `Handbook export ${ctx.variant.id}`;
+      const spaceId = (await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name })).id as string;
+      await ctx.command({ action: "space.create", workspaceId: ctx.ids.workspaceId, name: "Safety", parentId: spaceId });
+      await ctx.open("#home");
       if (ctx.phone) await openDrawer(page);
-      await button(page, "Export Teamspace as Markdown").click();
+      await openSpaceMenu(page, name);
+      await page.getByRole("menuitem", { name: "Export as Markdown …" }).click();
       await page.getByRole("dialog").last().waitFor();
     },
   },
@@ -7478,9 +7821,11 @@ const dialogScenes: Scene[] = [
     covers: ["components/collection-editor.tsx"],
     // The quick conditions: a name, a "Type is Document" chip, the picker
     // of "Last changed" open below the chips; "Advanced" folded.
-    steps: async (page, ctx) => {
-      if (ctx.phone) await openDrawer(page);
-      await button(page, "New collection").click();
+    steps: async (page) => {
+      // The sidebar has the section once there is a collection.
+      await page.keyboard.press("ControlOrMeta+k");
+      await page.getByLabel("Search or command").fill(">New collection");
+      await page.getByLabel("Search or command").press("Enter");
       const editor = page.getByRole("dialog").last();
       await editor.waitFor();
       await editor.getByLabel("Name", { exact: true }).fill("Projects");
@@ -8891,7 +9236,7 @@ const publicScenes: Scene[] = [
     covers: ["components/study/public-practice.tsx"],
     steps: async (page, ctx) => {
       await ctx.open(`/share/${await publishedDeck(ctx)}`);
-      await button(page, "Practise").click();
+      await button(page, "Practice").click();
       await page.locator(".public-study-note").waitFor();
       await button(page, /^Show answer/).click();
       await page.locator(".study-ratings").waitFor();
@@ -9115,6 +9460,19 @@ const mobileScenes: Scene[] = [
     },
   },
   {
+    id: "phone-page-menu-more",
+    group: "Mobile-only",
+    title: "Page menu sheet: More",
+    path: docPath,
+    covers: ["components/page-menu.tsx"],
+    devices: ["phone"],
+    steps: async (page) => {
+      await button(page, "Page actions").click();
+      await menu(page).getByRole("menuitem", { name: "More …", exact: true }).click();
+      await menu(page).getByRole("menuitem", { name: "Copy link", exact: true }).waitFor();
+    },
+  },
+  {
     id: "phone-slash-menu-sheet",
     group: "Mobile-only",
     title: "Block insert on phones",
@@ -9128,8 +9486,8 @@ const mobileScenes: Scene[] = [
       await page.locator(".slash-menu").waitFor();
     },
   },
-  // Editing on phones (#1354): the toolbar on the keyboard starts with what
-  // is used most there (undo, bold, italic, link, text style, task list, list).
+  // Editing on phones: the toolbar on the keyboard holds what fits what one
+  // is doing; the rest is behind "More formatting", a sheet.
   {
     id: "phone-editor-toolbar",
     group: "Mobile-only",
@@ -9139,7 +9497,20 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML, "Toolbar");
       await editor(page).getByText("Bravo", { exact: true }).tap();
-      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: /^Task list/ }).waitFor();
+      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "More formatting" }).waitFor();
+    },
+  },
+  {
+    id: "phone-editor-more",
+    group: "Mobile-only",
+    title: "Formatting toolbar on a phone: More",
+    devices: ["phone"],
+    covers: ["components/format-menus.tsx", "components/menu-sheet-chrome.tsx", "app/mobile-ux.css"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Toolbar");
+      await editor(page).getByText("Bravo", { exact: true }).tap();
+      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "More formatting" }).tap();
+      await menu(page).waitFor();
     },
   },
   // A table cell's date on a phone (#1354): a sheet along the bottom edge,

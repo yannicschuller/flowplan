@@ -206,13 +206,14 @@ import { foldGroup, useFoldedGroups } from "@/lib/my-tasks-folded-client";
 import { FOLDABLE_GROUPS, isFoldableGroup, shownFolded, withGroupFolded, type FoldableGroup } from "@/lib/my-tasks-folded";
 import type { RemovedTask } from "@/lib/doc-task-remove";
 import type { RecordStatuses } from "@/lib/cross-records";
-import { dismissToast, showUndo, UNDO_COMBO } from "./toast";
+import { dismissToast, showToast, showUndo, UNDO_COMBO } from "./toast";
 import { eventMatches, isMacPlatform } from "@/lib/keymap";
 import { compareTimes, dueMinutes } from "@/lib/task-order";
 import { shownPageIcon } from "@/lib/page-link-icons";
 import { DROP_TARGETS, TASK_DRAG_TYPE, canDrag, dropDue, shiftDay, takesDrop, type BoardColumn } from "@/lib/board-due";
 import { TaskPropertiesPicker, TaskPropertyChips } from "./task-properties";
 import type { TaskPropertiesOfDatabase, TaskPropertyField } from "@/lib/my-task-properties";
+import { addedTask, countTasks } from "@/lib/my-task-added";
 import { optimistic } from "@/lib/optimistic";
 import { taskTicked } from "@/lib/task-done-sound-client";
 import { api, Modal, PageIcon, SHEET_MEDIA } from "./ui";
@@ -278,6 +279,9 @@ type Others = { workspaceId: string; name: string; tasks: Task[] }[];
 type Personal = { pageId: string | null; canAdd: boolean; target?: TaskTarget };
 type TargetDatabase = { id: string; title: string; icon: string; space: string };
 type AddResult = {
+  // Where it went; a record's id with a database chosen.
+  pageId?: string;
+  rowId?: string | null;
   target?: "page" | "database" | "journal";
   title?: string;
   unassigned?: string | null;
@@ -505,6 +509,8 @@ export function MyTasks({
   const [similarActive, setSimilarActive] = useState(-1);
   // A row shown on request (a similar task chosen): highlighted briefly.
   const [flash, setFlash] = useState<string | null>(null);
+  // The task just added, until the list shows it (below, `addedKey`).
+  const [added, setAdded] = useState<{ pageId: string; rowId: string | null; before: Map<string, number>; text: string; where: string; asked: boolean } | null>(null);
   // "Neu" stays on the tasks that were new when the list opened, while it is open.
   const [fresh, setFresh] = useState<Set<string>>(new Set());
   const seen = useRef(false);
@@ -989,6 +995,7 @@ export function MyTasks({
         zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         ...(locale === "de" || locale === "en" || locale === "fr" ? { locale } : {}),
       });
+      const before = countTasks(tasks || []);
       setDraft("");
       const lines: string[] = [];
       // The chosen database could not take it: on the own page instead.
@@ -1010,13 +1017,14 @@ export function MyTasks({
         if (result.target === "journal" && person === "own") setFilters({ person: "mine" }, true);
       }
       await reloadTasks();
+      if (result.pageId) setAdded({ pageId: result.pageId, rowId: result.rowId ?? null, before, text, where: result.title || targetName(undefined), asked: false });
       onChanged();
     } catch (e) {
       onError((e as Error).message);
     } finally {
       setAdding(false);
-      // Ready for the next one.
-      requestAnimationFrame(() => input.current?.focus());
+      // Ready for the next one (the list may stand at the new task).
+      requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
     }
   };
   // The switch for unassigned tasks from my pages (#511): kept on the
@@ -2260,9 +2268,9 @@ export function MyTasks({
   // A similar task chosen below "Aufgabe hinzufügen …" (#865): shown in the
   // list or on the board – the search no longer hides it – and highlighted.
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const showEntry = (key: string) => {
+  const showEntry = (key: string, keepView = false) => {
     setSimilarActive(-1);
-    if (searching) setSearch("");
+    if (searching && !keepView) setSearch("");
     setFlash(key);
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setFlash(null), 2000);
@@ -2273,6 +2281,47 @@ export function MyTasks({
     );
   };
   useEffect(() => () => void (flashTimer.current && clearTimeout(flashTimer.current)), []);
+  // The task just added: shown and highlighted once the list has it. When a
+  // filter, the search or the widget's few rows leave it out, a line says
+  // where it went, with "Anzeigen" – which resets them, or opens its page
+  // when it is not in this list at all (given to someone else).
+  const addedKey = (() => {
+    if (!added) return null;
+    if (added.rowId) return `record:${added.pageId}:${added.rowId}`;
+    const task = addedTask(added.before, tasks || [], added.pageId);
+    return task && taskKey(task);
+  })();
+  const addedAt = addedKey === null ? -1 : (compact ? groupByDue(found).flatMap(([, group]) => group).slice(0, widget?.max) : found).findIndex((entry) => entry.key === addedKey);
+  useEffect(() => {
+    if (!added) return;
+    if (addedKey && addedAt >= 0) {
+      setAdded(null);
+      showEntry(addedKey, true);
+      return;
+    }
+    // The records come in a request of their own.
+    const timer = setTimeout(() => {
+      setAdded(null);
+      const open = () => onOpen(added.pageId, added.rowId);
+      if (added.asked) return open();
+      const name = added.text.length > 60 ? `${added.text.slice(0, 59)}…` : added.text;
+      showToast({
+        text: t(`„${name}“ ist in „${added.where}“ – hier gerade nicht zu sehen.`, `“${name}” is in “${added.where}” – not shown here at the moment.`),
+        duration: 8000,
+        action: {
+          label: t("Anzeigen", "Show"),
+          run: () => {
+            if (compact) return open();
+            if (active.length) resetFilters();
+            resetSearch();
+            setAdded({ ...added, asked: true });
+          },
+        },
+      });
+    }, 1500);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [added, addedKey, addedAt]);
   // The search field: in the row of "Filter"; on phones a button opens it.
   const searchField =
     phone && !searchOpen && !searching ? (

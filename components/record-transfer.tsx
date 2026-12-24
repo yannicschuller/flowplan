@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
+import { ArrowSquareOut, BellRinging, CalendarX, Copy, ArrowsLeftRight, CopySimple, NotePencil, QrCode, SquaresFour, Trash } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { Modal, PageIcon, api } from "./ui";
 import { ContextMenu, type ContextMenuItem } from "./context-menu";
 import { openAsItems } from "./open-as-menu";
 import type { PageOpenPref } from "@/lib/page-open-pref";
+import { useMedia } from "./use-media";
+import { PHONE_MEDIA } from "@/lib/phone-media";
 import { useDatabaseEntries } from "./database-picker";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
 import { shownPageIcon } from "@/lib/page-link-icons";
@@ -56,8 +58,10 @@ export function RecordMenu({
 }) {
   const t = useT();
   const many = count > 1;
+  const phone = useMedia(PHONE_MEDIA);
   const items: ContextMenuItem[] = [];
-  if (onOpen && !many) items.push(...openAsItems(t, { beside: true }, onOpen), "separator");
+  // On a phone a record opens one way, across the screen.
+  if (onOpen && !many) items.push(...(phone ? [{ icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => onOpen("center") }] : openAsItems(t, { beside: true }, onOpen)), "separator");
   if (editable) items.push({ icon: <CopySimple />, label: many ? t(`${count} duplizieren`, `Duplicate ${count}`) : t("Duplizieren", "Duplicate"), run: onDuplicate });
   items.push({ icon: <Copy />, label: many ? t(`${count} kopieren nach …`, `Copy ${count} to …`) : t("Kopieren nach …", "Copy to …"), run: () => onTransfer("copy") });
   if (onQr && !many) items.push({ icon: <QrCode />, label: t("QR-Code", "QR code"), run: onQr });

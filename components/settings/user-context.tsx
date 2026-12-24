@@ -54,7 +54,7 @@ export type UserSettingsProps = {
   setTheme: (choice: ThemeChoice) => void;
   // How a place of the history reads: the back button of a section opened
   // from another place names it (#775, components/settings/shell.tsx).
-  describePlace?: (hash: string) => { title: string };
+  describePlace: (hash: string) => { title: string };
 };
 
 type Ctx = UserSettingsProps & {

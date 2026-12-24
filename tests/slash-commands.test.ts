@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { rankCommands, slashSections, rememberSlashCommand, readSlashRecents, SUB_PAGE_KEYWORDS, type SlashCommand } from "../lib/slash-commands";
+import { rankCommands, slashSections, SLASH_COMMON, SUB_PAGE_KEYWORDS, type SlashCommand } from "../lib/slash-commands";
 
 const commands = [
   { name: "Text", description: "Einfach losschreiben", keywords: ["p"] },
@@ -46,36 +46,61 @@ const grouped: SlashCommand[] = [
 const shape = (sections: ReturnType<typeof slashSections<SlashCommand>>) =>
   sections.map((s) => [s.group, s.items.map((i) => i.id)]);
 
-test("without a query the menu shows recents, then the groups in order; second levels stay folded", () => {
+test("without a query the common blocks come first, then the others in their groups; nothing twice, second levels folded", () => {
   assert.deepEqual(shape(slashSections(grouped, "")), [
+    ["common", ["text", "h2", "todo", "table"]],
     ["ai", ["ai"]],
-    ["text", ["text", "h2"]],
-    ["lists", ["todo"]],
-    ["blocks", ["callout", "table"]],
+    ["blocks", ["callout"]],
     ["advanced", ["synced"]],
   ]);
-  // Recents first, unknown ids skipped, second-level entries allowed.
-  assert.deepEqual(shape(slashSections(grouped, "", ["callout-warning", "gone", "h2"]))[0], [
-    "recent",
-    ["callout-warning", "h2"],
-  ]);
+  assert.deepEqual(shape(slashSections(grouped.slice(0, 1), "")), [["ai", ["ai"]]]);
+});
+
+test("the common blocks are entries of the menu", () => {
+  const source = readFileSync("components/editor.tsx", "utf8");
+  for (const id of SLASH_COMMON) assert.ok(source.includes(`id: "${id}",`), id);
+});
+
+test("/database, /table, /board, /kanban and /calendar find the new database; /db stays the linked one", () => {
+  const source = readFileSync("components/editor.tsx", "utf8");
+  // The entries as they stand in components/editor.tsx, in its order.
+  const kind = (id: string) => {
+    const row = source.match(new RegExp(`\\["${id}", t\\("([^"]+)", "([^"]+)"\\), t\\([^)]*\\), (\\[[^\\]]*\\])`))!;
+    return { de: row[1], en: row[2], keywords: JSON.parse(row[3]) as string[] };
+  };
+  const menu = (de: boolean): SlashCommand[] => [
+    { id: "table", group: "blocks", name: de ? "Tabelle" : "Table", description: "", keywords: ["table"] },
+    {
+      id: "database",
+      group: "database",
+      name: de ? "Datenbank" : "Database",
+      description: "",
+      keywords: ["datenbank", "database"],
+      children: ["table", "board", "calendar"].map((id) => ({ id: `database-${id}`, group: "database" as const, name: kind(id)[de ? "de" : "en"], description: "", keywords: kind(id).keywords })),
+    },
+    { id: "whiteboard", group: "media", name: "Whiteboard", description: "", keywords: ["board", "canvas"] },
+    { id: "linked-database", group: "database", name: de ? "Verknüpfte Datenbank" : "Linked database", description: "", keywords: ["datenbank", "db", "database", "linked"] },
+  ];
+  for (const de of [true, false]) {
+    const found = (query: string) => rankCommands(slashSections(menu(de), query).flatMap((s) => s.items), "").map((c) => c.id);
+    assert.equal(found("database")[0], "database");
+    assert.equal(found("datenbank")[0], "database");
+    assert.equal(found("board")[0], "database-board");
+    assert.equal(found("kanban")[0], "database-board");
+    assert.equal(found("calendar")[0], "database-calendar");
+    assert.equal(found("kalender")[0], "database-calendar");
+    assert.equal(found("db")[0], "linked-database");
+    assert.deepEqual(found("table").slice(0, 2), ["table", "database-table"], "the simple table first");
+  }
 });
 
 test("a query filters across the groups, second levels included, best match first", () => {
   assert.deepEqual(shape(slashSections(grouped, "warn")), [["blocks", ["callout-warning"]]]);
-  assert.deepEqual(shape(slashSections(grouped, "h2", ["todo"])), [["text", ["h2"]]]);
+  assert.deepEqual(shape(slashSections(grouped, "h2")), [["text", ["h2"]]]);
   // The entry of that name comes before the one with the word as an alias.
   assert.deepEqual(shape(slashSections(grouped, "hinweis")), [["blocks", ["callout-note", "callout"]]]);
   assert.deepEqual(shape(slashSections(grouped, "schreiben")), [["ai", ["ai"]], ["text", ["text"]]]);
   assert.deepEqual(slashSections(grouped, "nothing"), []);
-});
-
-test("recently used blocks are kept, newest first, at most five; without storage nothing breaks", () => {
-  // No localStorage in Node: reading gives nothing and remembering still returns the list.
-  assert.deepEqual(readSlashRecents(), []);
-  let recents = rememberSlashCommand("h2", []);
-  for (const id of ["todo", "table", "h2", "text", "callout-note", "synced"]) recents = rememberSlashCommand(id, recents);
-  assert.deepEqual(recents, ["synced", "callout-note", "text", "h2", "table"]);
 });
 
 test("/page, /newpage, /subpage, /seite, /unterseite and /neue seite find the new sub-page first (#444)", () => {

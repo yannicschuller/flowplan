@@ -117,7 +117,7 @@ test("a menu's sheet is named by the code, its label, its button, else 'Menü'",
 
 test("one sheet: every dialog by default, every dropdown through MenuContent, context menus as the dialog's sheet", () => {
   const ui = readFileSync("components/ui.tsx", "utf8");
-  assert.match(ui, /sheet = true,/);
+  assert.match(ui, /sheet: sheetNow = true,/);
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
       const path = `${dir}/${name}`;

@@ -23,7 +23,7 @@
 // else the section's (or say `level` themselves). Administration sections
 // (area "admin") have no level: admins see all of them.
 // tests/settings-level.test.ts checks that every level is valid.
-import { entryLevel, sectionMinLevel, type SettingsLevel } from "./settings-level";
+import type { SettingsLevel } from "./settings-level";
 import type { DesktopSettingsSection } from "./desktop-settings";
 
 export type SettingsArea = "settings" | "admin";
@@ -33,6 +33,10 @@ export type Text = { de: string; en: string };
 // Konto & Sicherheit). `anchor` is the id of an element in the section the
 // result scrolls to (#settings/account/passkeys); without it the section
 // opens at the top.
+//
+// `keywords` name what the setting is about; the everyday words people type
+// for it ("dark mode", "hotkeys") are in lib/settings-search.ts, which only
+// the settings load.
 //
 // Inside the desktop app only (flowplan#1191, lib/desktop-settings.ts):
 // `desktopOnly` entries are found only there (their anchor exists only
@@ -232,7 +236,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       },
       {
         title: { de: "Seiten öffnen", en: "Open pages" },
-        keywords: { de: "öffnen seiten mitte mittig zentriert fenster daneben seitenleiste ganz vollbild klick übersicht datenbank suche standard", en: "open pages centred centered center middle window beside side peek side panel full click overview database search default" },
+        keywords: { de: "öffnen seiten mitte mittig zentriert fenster daneben seitenleiste ganz vollbild klick übersicht datenbank suche standard", en: "open pages centred centered centre center middle window beside side peek side panel full click overview database search default" },
         anchor: "page-open",
         level: "normal",
       },
@@ -334,7 +338,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
         level: "normal",
       },
       {
-        title: { de: "Formatierungsleiste anpassen", en: "Customize formatting toolbar" },
+        title: { de: "Formatierungsleiste anpassen", en: "Customise formatting toolbar" },
         keywords: { de: "symbolleiste toolbar leiste schaltflächen knöpfe reihenfolge sortieren gruppen trennlinie ausblenden anpassen blöcke tabelle code formel vorschau zurücksetzen", en: "toolbar bar buttons order reorder sort groups divider separator hide customise customize blocks table code formula preview reset" },
         anchor: "toolbar-layout",
         level: "expert",
@@ -659,7 +663,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       en: "appearance design look colour color accent background font typeface own font upload branding corporate design",
     },
     entries: [
-      { title: { de: "Akzentfarbe", en: "Accent colour" }, keywords: { de: "farbe", en: "color" }, anchor: "look-colours" },
+      { title: { de: "Akzentfarbe", en: "Accent colour" }, keywords: { de: "farbe", en: "colour color" }, anchor: "look-colours" },
       { title: { de: "Logo und Symbol", en: "Logo and icon" }, keywords: { de: "logo favicon symbol branding geteilte links veröffentlichungen", en: "logo favicon icon branding shared links publications" }, anchor: "look-branding" },
       { title: { de: "Schriften", en: "Typefaces" }, keywords: { de: "schriftart font", en: "font" }, anchor: "look-fonts" },
       { title: { de: "Eigene Schriften", en: "Own fonts" }, keywords: { de: "hochladen woff2 ttf otf", en: "upload woff2 ttf otf" }, anchor: "look-uploads" },
@@ -925,7 +929,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "SSO-Gruppen zentral zuordnen", en: "Map SSO groups centrally" }, anchor: "sso-groups" },
       { title: { de: "SCIM-Token", en: "SCIM tokens" }, anchor: "scim" },
       { title: { de: "LDAP-Verzeichnis", en: "LDAP directory" }, anchor: "ldap" },
-      { title: { de: "Kontakte aus LDAP", en: "Contacts from LDAP" }, keywords: { de: "kontakte adressbuch ou organisationseinheit", en: "contacts address book ou organizational unit" }, anchor: "ldap-contacts" },
+      { title: { de: "Kontakte aus LDAP", en: "Contacts from LDAP" }, keywords: { de: "kontakte adressbuch ou organisationseinheit", en: "contacts address book ou organisational organizational unit" }, anchor: "ldap-contacts" },
     ],
   },
   {
@@ -1113,7 +1117,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Nextcloud-Server", en: "Nextcloud servers" }, keywords: { de: "nextcloud freigabe freigabelink cloud einbetten selbst gehostet dateien", en: "nextcloud share share link cloud embed self-hosted files" }, anchor: "nextcloud-embeds" },
       { title: { de: "Office-Dateien bearbeiten", en: "Editing office files" }, keywords: { de: "office collabora onlyoffice wopi word excel powerpoint opendocument docx xlsx pptx odt bearbeiten office-server", en: "office collabora onlyoffice wopi word excel powerpoint opendocument docx xlsx pptx odt edit office server" }, anchor: "office-server" },
       { title: { de: "Ordner als Netzlaufwerk (WebDAV)", en: "Folders as a network drive (WebDAV)" }, keywords: { de: "webdav netzlaufwerk finder explorer rclone laufwerk app-passwort", en: "webdav network drive finder explorer rclone mount app password" }, anchor: "webdav" },
-      { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels pixabay openverse anbieter fotos cover titelbild api-schlüssel lizenz", en: "pexels pixabay openverse provider photos cover api key license" }, anchor: "image-library" },
+      { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels pixabay openverse anbieter fotos cover titelbild api-schlüssel lizenz", en: "pexels pixabay openverse provider photos cover api key licence license" }, anchor: "image-library" },
     ],
   },
   {
@@ -1460,36 +1464,4 @@ export function settingsHash(route: { area: SettingsArea; section?: string | nul
 export function redirectedSettingsHash(hash: string): string | null {
   const parsed = parseSettingsHash(hash);
   return parsed?.redirected ? settingsHash(parsed) : null;
-}
-
-// Matches a query against texts in every language at once: a French reader
-// who types "password" finds the section too. All words must occur.
-export function matchesQuery(haystack: string[], query: string) {
-  const fold = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
-  const text = fold(haystack.join(" "));
-  const words = fold(query).split(/\s+/).filter(Boolean);
-  return words.length > 0 && words.every((w) => text.includes(w));
-}
-
-// The search of the landing page: sections and their entries whose texts
-// (in the reader's language via `pick`, and German and English) match –
-// at every level (#294): `level` is the result's, for its mark when above
-// the person's (personal settings only).
-export type SettingsSearchResult<S extends SectionMeta = SectionMeta> = { section: S; entry?: SettingsEntry; anchor?: string; level?: SettingsLevel };
-// `desktop`: the page runs in the desktop app with its settings
-// (lib/desktop-settings.ts) – only then are its entries found.
-export function searchSettings<S extends SectionMeta>(sections: S[], query: string, pick: (text: Text) => string, options: { desktop?: boolean } = {}): SettingsSearchResult<S>[] {
-  const out: SettingsSearchResult<S>[] = [];
-  if (!query.trim()) return out;
-  for (const s of sections) {
-    const levelled = s.area === "settings";
-    const own = [pick(s.title), s.title.de, s.title.en, pick(s.description), s.keywords.de, s.keywords.en, pick(s.keywords)];
-    if (matchesQuery(own, query)) out.push({ section: s, level: levelled ? sectionMinLevel(s) : undefined });
-    for (const e of s.entries || []) {
-      if ((e.desktop || e.desktopOnly) && !options.desktop) continue;
-      const texts = [pick(e.title), e.title.de, e.title.en, ...(e.keywords ? [e.keywords.de, e.keywords.en, pick(e.keywords)] : [])];
-      if (matchesQuery(texts, query)) out.push({ section: s, entry: e, anchor: e.anchor, level: levelled ? entryLevel(s, e) : undefined });
-    }
-  }
-  return out;
 }

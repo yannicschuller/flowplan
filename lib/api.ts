@@ -341,6 +341,8 @@ import { versionHtml } from "./version-payload";
 import { cleanNoTime, validZone, withoutNewTimes } from "./date-values";
 import { cleanMultiPerson, personCell, personIds } from "./person-values";
 import { convertPersonValues } from "./person-values-server";
+import { copiedPickerFilter } from "./relation-default-filter";
+import { keepPickerFilters, readablePickerFilters } from "./relation-default-filter-server";
 import { field, view } from "./database-schema";
 import { publishPage, publicationSettings, protectPublication } from "./publication";
 import { publicAppearanceSchema } from "./public-appearance";
@@ -595,7 +597,8 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
     // "Nextcloud-Einbettungen immer laden" (#1274, lib/nextcloud-embeds-pref.ts).
     nextcloudEmbedsAuto: await userNextcloudEmbedsAuto(user.id),
     // "Formatierungsleiste" (#235, lib/toolbar-pref.ts).
-    // Never chosen: the theme's default (switch formattingToolbar).
+    // Never chosen: the theme's switch formattingToolbar, else the account's
+    // default (hidden for accounts created since 0.17.0).
     formattingToolbar: await userFormattingToolbar(user.id, themeToolbarDefault(shownTheme)),
     // "Formatierungsleiste anpassen" (#292, lib/toolbar-layout.ts).
     // The layout, the default it falls back to (the instance's, else the
@@ -816,7 +819,7 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
           database: await (async () => {
             // Of the settings only the card mapping (flashcards §8.4).
             const { settings, ...rest } = await database(p.id);
-            return { ...rest, ...(settings?.study ? { settings: { study: settings.study } } : {}) };
+            return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(settings?.study ? { settings: { study: settings.study } } : {}) };
           })(),
           // Only the records this person sees go into the template.
           rows: await visibleRows(user, p, await rows(p.id)),
@@ -1377,14 +1380,17 @@ async function runCommand(
   const afterCommit: (() => unknown)[] = [];
   // A page shared with a person (page.share, an approved request): the
   // invitation or the e-mail goes out once committed.
+  // `mailed` says whether one does (not without SMTP): the dialog then
+  // offers the invitation's link instead (pageShares, `inviteToken`).
   const sharedWithMail = (shared: Awaited<ReturnType<typeof sharePage>>) => {
     if (shared.status === "invited") {
       const { mail, send, ...rest } = shared;
-      if (send)
+      const mailed = send && !!mailConfig();
+      if (mailed)
         afterCommit.push(async () => {
           if (await queueInviteMail(mail)) void dispatchMail();
         });
-      return rest;
+      return { ...rest, mailed };
     }
     if (shared.mailed) afterCommit.push(() => void dispatchMail());
     return shared;
@@ -2172,12 +2178,9 @@ async function runCommand(
                   .max(MAX_ARCHIVE_ROWS),
               })
               .parse(p.data);
-            const fields = d.database.fields.map((f) => ({
-              ...f,
-              relationPage: f.relationPage
-                ? mapped.get(f.relationPage)
-                : undefined,
-            }));
+            const fields = d.database.fields.map((f) =>
+              copiedPickerFilter({ ...f, relationPage: f.relationPage ? mapped.get(f.relationPage) : undefined }, rowIds),
+            );
             // Exports from before #868: their options get their colours.
             fillOptionColors(fields);
             await run(
@@ -3672,6 +3675,9 @@ async function runCommand(
         // The title stays a property one can type (#463).
         assertEditableTitle(fields, d.fields);
         await validateFieldAccess(user, await write(), fields, d.fields);
+        // "Filter beim Auswählen" of relations (#1709): only conditions that
+        // work, and those hidden from this person as they were.
+        await keepPickerFilters(user, await write(), fields, d.fields);
         // A new option written like another one of its property (case and
         // accents aside) would be a second "Erledigt" (#423).
         const twin = duplicateNewOptions(fields, d.fields);

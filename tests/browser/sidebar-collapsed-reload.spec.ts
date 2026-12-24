@@ -16,6 +16,8 @@ async function setUp(page: Page, inApp = false) {
   await page.addInitScript((inApp) => {
     try {
       localStorage.setItem("flowplan-app-promo", "1");
+      // The edge for the sidebar ("Seitenleiste öffnen"; "Zurück" is the default).
+      if (!localStorage.getItem("flowplan.edge-swipe")) localStorage.setItem("flowplan.edge-swipe", "drawer");
     } catch {}
     const w = window as unknown as Record<string, unknown>;
     if (inApp) {

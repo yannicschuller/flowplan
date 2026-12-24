@@ -160,7 +160,7 @@ export function CaptionTools({ view }: { view: SessionView }) {
       </select>
       <p className="call-hint subtle" role="status">
         {own.path === "device"
-          ? t("Deine Worte erkennt dieses Gerät; sie zählen nicht zu deinen Transkriptionsminuten.", "This device recognises your words; they do not count toward your transcription minutes.")
+          ? t("Deine Worte erkennt dieses Gerät; sie zählen nicht zu deinen Transkriptionsminuten.", "This device recognises your words; they do not count towards your transcription minutes.")
           : own.block && own.block !== "checking"
             ? `${blockText(t, own.block)}${own.path === "server" ? ` ${t("Deine Worte erkennt der Server.", "The server recognises your words.")}` : ""}`
             : ""}

@@ -47,7 +47,7 @@ const IMAGES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "i
 
 export type ModelPicture = { imageUrl: string; width: number; height: number };
 export type RenderedMedia = { bytes: Buffer; mime: string; etag: string };
-const stampOf = (...parts: string[]) => createHash("sha256").update(parts.join("\u0000")).digest("base64url").slice(0, 16);
+export const stampOf = (...parts: string[]) => createHash("sha256").update(parts.join("\u0000")).digest("base64url").slice(0, 16);
 
 // ---- Naming pictures ----
 
@@ -70,7 +70,7 @@ export async function filePicture(reader: Reader, address: string, view: ImageVi
 // are read once and remembered by their content (#1659: a new version has
 // another key).
 const sizes = new Map<string, { width: number; height: number } | null>();
-async function fileSize(file: MediaFile) {
+export async function fileSize(file: MediaFile) {
   if (file.width && file.height) return { width: file.width, height: file.height };
   const key = file.content_key ?? file.id;
   if (sizes.has(key)) return sizes.get(key)!;
@@ -156,8 +156,7 @@ async function boardSvg(reader: Reader, page: Page, drawn: boolean, frame = ""):
       image: async (address) => {
         const id = /^\/api\/files\/([0-9a-f-]{36})/i.exec(address)?.[1];
         const file = id && pictures++ < BOARD_PICTURES ? await reader.file(id, page.id) : null;
-        if (!file || !IMAGES.has(file.mime) || file.mime === "image/svg+xml" || file.size > MAX_FILE_BYTES) return null;
-        return drawn ? await embedded(file) : `data:,${file.content_key ?? file.id}`;
+        return file && (await boardImage(file, drawn));
       },
       page: async (id) => {
         const target = await reader.source(id);
@@ -173,6 +172,12 @@ async function boardSvg(reader: Reader, page: Page, drawn: boolean, frame = ""):
     (lookups) => whiteboardSvg(items, lookups, ""),
   );
   return svg ?? "";
+}
+// A picture on a board as its SVG holds it, or only its name (see `drawn`);
+// null for a file that is none.
+export async function boardImage(file: MediaFile, drawn: boolean): Promise<string | null> {
+  if (!IMAGES.has(file.mime) || file.mime === "image/svg+xml" || file.size > MAX_FILE_BYTES) return null;
+  return drawn ? await embedded(file) : `data:,${file.content_key ?? file.id}`;
 }
 // A picture on a board, small enough that a board full of photos is drawn
 // in reasonable memory.
@@ -198,7 +203,7 @@ export function forgetMedia() {
   store.flowplanDisplayMedia = undefined;
 }
 // Drawn once however many displays ask, one after the other.
-function drawnOnce(key: string, draw: () => Promise<Drawn | null>): Promise<Drawn | null> {
+export function drawnOnce(key: string, draw: () => Promise<Drawn | null>): Promise<Drawn | null> {
   const s = state();
   const kept = s.kept.get(key);
   if (kept) {
@@ -287,7 +292,7 @@ async function drawFile(file: MediaFile, query: string, width: number): Promise<
   }
 }
 // Vector pictures are drawn as large as asked for (they stay sharp).
-async function drawSvg(svg: string, width: number): Promise<Drawn | null> {
+export async function drawSvg(svg: string, width: number): Promise<Drawn | null> {
   const sharp = await sharpModule();
   const own = svgSize(svg);
   if (!sharp || !own) return null;

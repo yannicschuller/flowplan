@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // "PDF herunterladen" (#1205): the print dialog in its download mode, then a
 // real PDF file from the server (app/api/export/pdf-file) – for a page from
@@ -40,6 +41,7 @@ test("Download PDF of a page: the options dialog, then a PDF file", async ({ pag
   await page.keyboard.type("Ein Absatz für das PDF.");
 
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await menuLevel(page);
   // Next to the browser's print, which stays.
   await expect(page.getByRole("menuitem", { name: "Drucken / PDF" })).toBeVisible();
   await page.getByRole("menuitem", { name: "PDF herunterladen" }).click();

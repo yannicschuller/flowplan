@@ -95,7 +95,7 @@ import { isMacPlatform, shortcutLetter } from "@/lib/keymap";
 import { DatabaseToolbarChips, FilterChipBody, GroupChipBody, SearchChip, SearchScope, SortChipBody } from "./database-toolbar";
 import { PhoneCard, PhoneFieldsSetting, PhoneGroupHeader, PhoneQuickAdd, PhoneRecordMenu, PhoneRecordPager, PhoneSelectBar, PhoneTools, PhoneViewMenu, PhoneViewRename, cardActions, useLongPress, usePhoneGroupFolds, usePhoneTables, useRecordSwipe, type BulkField, type PhoneSheet, type SheetAction } from "./database-phone";
 import { PhoneDatePanel, type PhoneReminder } from "./database-phone-date";
-import { PHONE_CARD_MAX, filterChipText, filterChips, pagerPosition, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
+import { PHONE_CARD_MAX, filterChipText, filterChips, phoneCardFields, quickAddCells, quickAddFields, showsPhoneTable, swipeRightChange, withoutFilterChip, type SwipeChange } from "@/lib/database-phone";
 import { PHONE_MEDIA } from "@/lib/phone-media";
 import { useMedia } from "./use-media";
 import * as Dropdown from "@radix-ui/react-dropdown-menu";
@@ -104,7 +104,7 @@ import { parsePageLocation, pageLocationHash } from "@/lib/page-location";
 import { plainClick, relationClick } from "@/lib/related-record";
 import { RelatedRecord, useRelatedRecord } from "./related-record";
 import { shownPageIcon } from "@/lib/page-link-icons";
-import { leaveTo, replaceHash } from "@/lib/history-nav";
+import { goToStep, leaveTo, openPlace, replaceHash } from "@/lib/history-nav";
 import { cameFrom, recordPosition, type LastPlace } from "@/lib/record-step";
 import { RecordCameFrom, RecordPager } from "./record-pager";
 import { useHistorySteps } from "./history-buttons";
@@ -411,6 +411,8 @@ import { DatabaseOptions, useDatabaseGroups } from "./database-picker";
 import { ThisRecordContext } from "./this-record-context";
 import { RelationFilterBar } from "./relation-filter-bar";
 import { relationFilterFields } from "@/lib/relation-matching-schema";
+import { initialPickerFilter } from "@/lib/relation-default-filter";
+import { RelationDefaultFilter } from "./relation-default-filter";
 import { resolveThisRecord, thisRecordCells, type ThisRecord } from "@/lib/this-record";
 import { cellsFromFilters } from "@/lib/filter-cells";
 import { resolveMe } from "@/lib/me-filter";
@@ -886,7 +888,7 @@ function DatabaseViewBody({
     setRecordOpenAs(id ? (as ?? (rowId ? recordOpenAs : null)) : null);
     const mode = as ? modeOnScreen(as) : openMode;
     // A record opened from a record shown as a page stays a page (#231).
-    const full = !!id && routeNavigation && !record && (mode === "full" || (!as && pageRecord));
+    const full = !!id && !phoneLayout && routeNavigation && !record && (mode === "full" || (!as && pageRecord));
     setOccurrence(id && occurrence ? { rowId: id, date: occurrence, zone } : null);
     setLocalRowId(id);
     setFullFromUrl(full);
@@ -901,13 +903,16 @@ function DatabaseViewBody({
       // its own in the history; opened by a link from elsewhere, the
       // database is a new step (lib/history-nav.ts).
       if (id && replace) replaceHash(hash);
-      else if (id) location.hash = hash;
+      else if (id) openPlace(hash);
       else leaveTo(hash);
     }
   }
   // Board and gallery cards open their record as a dialog, which fades and
   // scales in like every dialog (#260: nothing flies from the card).
+  // On a phone a record opened from elsewhere (My tasks, a link, the
+  // search) closes to there; its database is a tap away at its top.
   function closeRecord() {
+    if (phoneRecord && backStep) return goToStep(backStep);
     setRowId(null);
   }
   // "In der Mitte / Daneben / Ganz öffnen" (#859): a record as chosen.
@@ -915,7 +920,7 @@ function DatabaseViewBody({
   // frame beside, a page in the middle): the database's page with the
   // record as its page, as "Als Seite öffnen" does.
   function openRecordAs(id: string, mode: RecordOpenMode) {
-    if (mode === "full" && (!routeNavigation || record)) {
+    if (mode === "full" && !phoneLayout && (!routeNavigation || record)) {
       setLocalRowId(null);
       location.hash = pageLocationHash({ pageId: page.id, rowId: id, full: true });
       return;
@@ -1074,6 +1079,7 @@ function DatabaseViewBody({
   const [relationTarget, setRelationTarget] = useState<{
     id: string;
     version?: number;
+    fields?: Field[];
     error?: string;
   }>();
   const [orderBusy, setOrderBusy] = useState(false),
@@ -1224,6 +1230,9 @@ function DatabaseViewBody({
   useEffect(() => {
     if (config) setViewSection("general");
   }, [config]);
+  // On a phone a record opens the same way from every view and every link:
+  // across the whole screen, whatever is chosen for wider windows.
+  const phoneLayout = useMedia(PHONE_MEDIA);
   const viewRecordMode = recordOpenAs ?? recordOpenFor(pageOpenChoice, viewRecordOpenMode(view, recordLayout));
   // "Zellen umbrechen" (#638): the table's cells show their whole content
   // (app/globals.css .wrap-cells caps each at ten lines).
@@ -1254,14 +1263,14 @@ function DatabaseViewBody({
   const docking = docksIn(viewRecordMode);
   const dockRoom = useRecordDock();
   const modeOnScreen = (mode: RecordOpenMode): RecordOpenMode => (docksIn(mode) && !dockRoom ? "full" : mode);
-  const openMode: RecordOpenMode = modeOnScreen(viewRecordMode);
+  const openMode: RecordOpenMode = phoneLayout ? "center" : modeOnScreen(viewRecordMode);
   // The open record as a page of its own in the main area (#231): asked
   // for by the address or by the view's setting "Ganze Seite" – only for
   // the database opened as the page itself. Elsewhere (a linked database,
   // a related record on top) "Ganze Seite" stays a dialog across the window.
-  const pageRecord = routeNavigation && !record && !!rowId && (fullFromUrl || openMode === "full") && data.rows.some((r) => r.id === rowId);
+  const pageRecord = !phoneLayout && routeNavigation && !record && !!rowId && (fullFromUrl || openMode === "full") && data.rows.some((r) => r.id === rowId);
   const recordMode: RecordOpenMode = pageRecord ? "full" : openMode;
-  const docked = docking && dockRoom && !record && !pageRecord && !!rowId;
+  const docked = !phoneLayout && docking && dockRoom && !record && !pageRecord && !!rowId;
   // The properties in a column right of the text (#1070): as the record
   // layout says, never on phones or in the side panel; the record's width
   // decides the rest (watchRecordWidth, app/globals.css).
@@ -1462,7 +1471,6 @@ function DatabaseViewBody({
   // Databases on phones (#992, components/database-phone.tsx): a table view
   // of the database opened as the page shows its records as cards, unless
   // "Tabelle" was chosen for it on this device. Desktop: never.
-  const phoneLayout = useMedia(PHONE_MEDIA);
   const [phoneTables, setPhoneTable] = usePhoneTables();
   const phoneBar = phoneLayout && routeNavigation && !compact && !record;
   // The compact tools (#1605) belong to every view of that page.
@@ -1757,7 +1765,7 @@ function DatabaseViewBody({
         {stepPosition && stepPosition.total > 1 && (
           <>
             <RecordPager
-              onPrevious={stepPosition.previous ? () => stepTo(stepPosition.previous!) : null}
+              onPrevious={stepPrevious}
               onNext={stepNext}
               also={docked ? () => boardRef.current : undefined}
             />
@@ -1953,7 +1961,6 @@ function DatabaseViewBody({
     const starred = favoriteRows.some((f) => f.rowId === row.id);
     const title = cellText(row.cells[fields[0]?.id || "title"]) || t("Ohne Titel", "Untitled");
     const changes = editable && row.role !== "viewer";
-    const pageHash = pageLocationHash({ pageId: page.id, rowId: row.id, full: true });
     const quick: SheetAction[] = [
       {
         id: "favorite",
@@ -1980,16 +1987,6 @@ function DatabaseViewBody({
         : []),
     ];
     const open: SheetAction[] = [
-      {
-        id: "page",
-        icon: <ArrowsOut size={18} />,
-        label: t("Als Seite öffnen", "Open as page"),
-        run: () => {
-          if (record) return record.onOpenInDatabase(true);
-          if (!routeNavigation) setLocalRowId(null);
-          location.hash = pageHash;
-        },
-      },
       ...(changes
         ? [{ id: "reading", icon: <BookOpen size={18} />, label: t("Lesemodus", "Reading mode"), active: rowReading(row), run: () => toggleRecordReading(row) }]
         : []),
@@ -2042,12 +2039,12 @@ function DatabaseViewBody({
       : [];
     return (
       <>
-        {phonePosition && phonePosition.total > 1 && (
+        {stepPosition && stepPosition.total > 1 && (
           <PhoneRecordPager
-            index={phonePosition.index}
-            total={phonePosition.total}
-            onPrevious={phoneGo(phonePosition.previous)}
-            onNext={phoneGo(phonePosition.next)}
+            index={Math.min(stepPosition.index, stepPosition.total - 1)}
+            total={moreAhead ? shownCount : stepPosition.total}
+            onPrevious={stepPrevious}
+            onNext={stepNext}
           />
         )}
         <PhoneRecordMenu
@@ -2073,10 +2070,10 @@ function DatabaseViewBody({
               ? {
                   id: "delete",
                   icon: <Trash size={18} />,
-                  label: t("Eintrag löschen", "Delete record"),
+                  label: t("In den Papierkorb", "Move to trash"),
                   run: () => {
                     // Gone at once; "Rückgängig" in the toast brings it back.
-                    setRowId(null);
+                    closeRecord();
                     void act({ action: "row.delete", rowId: row.id });
                   },
                 }
@@ -2244,7 +2241,7 @@ function DatabaseViewBody({
     [phoneCards, view, fields, shown, data.database.settings],
   );
   const phoneFolds = usePhoneGroupFolds(page.id, view.id, data.feedFolds, collapsed);
-  // A record opened from the cards fills the screen: "3 von 24", and a
+  // A record on a phone fills the screen: "3 von 24", and a
   // swipe sideways (or the arrows) opens the one before or after it in the
   // view's order and filter.
   const [phoneRecordEl, setPhoneRecordEl] = useState<HTMLDivElement | null>(null);
@@ -2252,18 +2249,15 @@ function DatabaseViewBody({
     watchRecordWidth(el);
     setPhoneRecordEl(el);
   }, []);
-  const phoneRecord = phoneCards && !!selected && !record;
+  const phoneRecord = phoneLayout && !!selected;
   const besideText = propertiesBeside(recordLayout.properties, { phone: phoneRecord || recordDevice === "phone", panel: docked || recordMode === "side" });
-  const phonePosition = phoneRecord && selected ? pagerPosition(viewOrder().map((r) => r.id), selected.id) : null;
-  const phoneGo = (id: string | null | undefined) => (id ? () => setRowId(id) : null);
-  useRecordSwipe(phoneRecord ? phoneRecordEl : null, phoneGo(phonePosition?.previous), phoneGo(phonePosition?.next));
   // Elsewhere (#1200): the arrows at the top of the record, Alt+↑ / Alt+↓
   // and K / J – the record before or after it in the view's order. A
   // record that left the order (edited out of the filter) keeps the
   // neighbours of its last place; at the end of a large database's
   // window, "next" loads the next window first.
   const lastPlace = useRef<LastPlace | null>(null);
-  const stepIds = selected && !record && !phoneRecord ? viewOrder().map((r) => r.id) : null;
+  const stepIds = selected && !record ? viewOrder().map((r) => r.id) : null;
   const stepAt = stepIds && selected ? stepIds.indexOf(selected.id) : -1;
   const stepPosition = stepIds && selected ? recordPosition(stepIds, selected.id, lastPlace.current) : null;
   useEffect(() => {
@@ -2286,6 +2280,8 @@ function DatabaseViewBody({
           void paging.loadMore();
         }
       : null;
+  const stepPrevious = stepPosition?.previous ? () => stepTo(stepPosition.previous!) : null;
+  useRecordSwipe(phoneRecord ? phoneRecordEl : null, stepPrevious, stepNext);
   useEffect(() => {
     if (!pendingStep.current) return;
     if (selected?.id !== pendingStep.current) pendingStep.current = null;
@@ -2685,6 +2681,7 @@ function DatabaseViewBody({
           setRelationTarget({
             id: targetId,
             version: target.database.version,
+            fields: target.database.fields,
             error:
               target.role === "viewer"
                 ? t("Für Rückrelationen brauchst du Bearbeitungsrechte auf beide Datenbanken.", "Two-way relations need edit rights on both databases.")
@@ -3698,7 +3695,7 @@ function DatabaseViewBody({
     const target = f.type === "relation" ? f.relationPage : undefined;
     if (!target) return undefined;
     const offered = relationFilterFields(target === page.id ? fields : data.relatedSchemas?.[target]);
-    return offered.length ? { pageId: target, fields: offered, Bar: RelationFilterBar } : undefined;
+    return offered.length ? { pageId: target, fields: offered, Bar: RelationFilterBar, initial: initialPickerFilter(f, offered) } : undefined;
   };
   function openFieldSettings(f: Field) {
     setFieldDraft({
@@ -5327,8 +5324,22 @@ function DatabaseViewBody({
         ? t("Erledigt", "Done||state")
         : change.kind === "reopen"
           ? t("Wieder öffnen", "Reopen")
-          : `${change.field.name}: ${String(change.value)}`;
-    return { label, done: change.kind !== "reopen", run: () => void phoneSwipe(r, change) };
+          : t(`Auf „${String(change.value)}“ setzen`, `Set to “${String(change.value)}”`);
+    // The ⋯ menu names actions: ticking off or reopening; the next status is
+    // only the swipe's, the menu has "Status ändern …" with every choice.
+    const menu = change.kind === "complete" ? t("Als erledigt markieren", "Mark as done") : change.kind === "reopen" ? label : undefined;
+    return { label, menu, done: change.kind !== "reopen", run: () => void phoneSwipe(r, change) };
+  }
+  // The database's status (a choice): in the ⋯ menu as "Status ändern …".
+  const phoneStatusField = [doneRule(fields, data.database.settings)?.field, ...phoneFields].find((f) => f?.type === "select" && !f.ai && !phoneReadOnly.includes(f.id));
+  function phoneStatus(r: Row) {
+    const f = phoneStatusField;
+    if (!f || !rowEditable(r) || phoneLocked || fieldLocked(r, f)) return null;
+    return {
+      name: f.name,
+      label: f.name.trim().toLowerCase() === "status" ? t("Status ändern …", "Change status …") : t(`„${f.name}“ ändern …`, `Change “${f.name}” …`),
+      editor: (done: () => void) => phoneQuickEditor(f.id, r.cells[f.id], (value) => void updateCell(r, f, value), done),
+    };
   }
   async function phoneSwipe(r: Row, change: SwipeChange) {
     const before = r.cells[change.field.id];
@@ -5374,6 +5385,7 @@ function DatabaseViewBody({
         selecting={selection.size > 0}
         docked={dockedId === r.id}
         primary={phonePrimary(r)}
+        status={phoneStatus(r)}
         actions={cardActions(t, {
           move: canChange ? () => setTransfer({ rowIds: [r.id], mode: "move" }) : undefined,
           duplicate: editable && !phoneLocked ? () => void recordsAction([r.id], "duplicate") : undefined,
@@ -5417,7 +5429,7 @@ function DatabaseViewBody({
     return result;
   }
   // A property's editor in the quick-add and selection sheets.
-  const phoneEditor = (fieldId: string, value: unknown, onChange: (value: unknown) => void) => {
+  const phoneEditor = (fieldId: string, value: unknown, onChange: (value: unknown) => void, done?: () => void) => {
     const f = fields.find((x) => x.id === fieldId);
     if (!f) return null;
     return (
@@ -5429,6 +5441,9 @@ function DatabaseViewBody({
         related={related}
         onChange={onChange}
         optionPicker={optionPicker(f)}
+        // One choice in a sheet of its own: the options are there at once.
+        editing={!!done}
+        onCancel={done}
         relationCreate={relationCreate(f)}
         relationFilter={relationFilter(f)}
         upload={uploadFile}
@@ -5448,10 +5463,15 @@ function DatabaseViewBody({
     const once = f.type === "select" || (f.type === "person" && !isMultiPerson(f)) || f.type === "checkbox";
     return (
       <>
-        {phoneEditor(fieldId, value, (next) => {
-          onChange(next);
-          if (once) done();
-        })}
+        {phoneEditor(
+          fieldId,
+          value,
+          (next) => {
+            onChange(next);
+            if (once) done();
+          },
+          f.type === "select" ? done : undefined,
+        )}
         <div className="phone-sheet-footer">
           <button type="button" className="button primary" onClick={done}>
             {t("Fertig", "Done")}
@@ -8378,6 +8398,8 @@ function DatabaseViewBody({
                 formulaFields,
                 "store",
               );
+            // Conditions still without a value are left out (#1709).
+            if (draft.pickerFilter) draft.pickerFilter = readyPersonal(draft.pickerFilter) as typeof draft.pickerFilter;
             // Options edited as text: a renamed option takes its records
             // along, an existing name written in its place merges it. That
             // changes records, so it is confirmed first (`carry`); declining
@@ -8485,11 +8507,12 @@ function DatabaseViewBody({
                   e.target.value === "@ai"
                     ? { ...f, type: AI_OUTPUT_TYPES.includes(f.type) ? f.type : "text", parent: undefined, ai: { prompt: f.ai?.prompt || "" } }
                     : e.target.value === "@parent"
-                    ? { ...f, type: "relation", parent: true, relationPage: page.id, ai: undefined }
+                    ? { ...f, type: "relation", parent: true, relationPage: page.id, pickerFilter: undefined, ai: undefined }
                     : {
                         ...f,
                         type: e.target.value as FieldType,
                         parent: undefined,
+                        pickerFilter: undefined,
                         ai: undefined,
                         ...(() => {
                           const options = optionsOfValues(e.target.value as FieldType, f);
@@ -8985,6 +9008,8 @@ function DatabaseViewBody({
                     setFieldDraft((f) => ({
                       ...f,
                       relationPage: e.target.value,
+                      // Its conditions name properties of the database before (#1709).
+                      pickerFilter: undefined,
                     }))
                   }
                 >
@@ -9041,6 +9066,19 @@ function DatabaseViewBody({
                 </p>
               )}
             </>
+          )}
+          {/* The conditions the picker opens with (#1709); also for the parent record of subtasks. */}
+          {fieldDraft.type === "relation" && editable && allowFieldChanges && (
+            <RelationDefaultFilter
+              field={fieldDraft}
+              fields={
+                fieldDraft.relationPage === page.id
+                  ? fields
+                  : (relationTarget?.id === fieldDraft.relationPage && relationTarget?.fields) || data.relatedSchemas?.[fieldDraft.relationPage || ""]
+              }
+              members={members}
+              onChange={(pickerFilter) => setFieldDraft((f) => ({ ...f, pickerFilter }))}
+            />
           )}
           {fieldDraft.type === "rollup" && (
             <>
@@ -9541,7 +9579,17 @@ function DatabaseViewBody({
                 </button>
               </div>
             )}
-            {backStep && <RecordCameFrom step={backStep} />}
+            {backStep && !phoneRecord && <RecordCameFrom step={backStep} />}
+            {backStep && phoneRecord && (
+              <p className="related-record-origin">
+                <PageIcon name={shownPageIcon(page.icon, "database")} size={15} />
+                <span>{page.title}</span>
+                <button type="button" className="text-button record-to-database" onClick={() => setRowId(null)}>
+                  <ArrowSquareOut size={14} aria-hidden />
+                  {t("Zur Datenbank", "Go to database")}
+                </button>
+              </p>
+            )}
             {record && (
               // Opened from a relation in another view (#192): where the
               // record lives, and the way there.
@@ -9776,7 +9824,7 @@ function DatabaseViewBody({
                     sections={recordLayout.sections}
                     // Phones arrange in a mode of their own ("Eigenschaften
                     // anordnen" in the ⋯ sheet), no handles otherwise.
-                    arrange={!!editable && allowFieldChanges && (!phoneRecord || phoneArrange)}
+                    arrange={!!editable && allowFieldChanges && (!phoneRecord || phoneArrange || layoutOpen)}
                     editSections={layoutOpen}
                     save={(arrangement) => act({ action: "database.recordLayout", layout: { ...recordLayout, ...arrangement } })}
                     render={(f) => (
@@ -9980,7 +10028,7 @@ function DatabaseViewBody({
                 }}
               >
                 <Trash />
-                {t("Eintrag löschen", "Delete record")}
+                {t("In den Papierkorb", "Move to trash")}
               </button>
             )}
           </div>
@@ -10037,7 +10085,7 @@ function DatabaseViewBody({
         actions={selected && (phoneRecord ? phoneRecordBar(selected) : recordActions(selected))}
         className={`record-dialog ${
           phoneRecord
-            ? "modal-full record-dialog-phone"
+            ? `modal-full record-dialog-phone${routeNavigation && !record ? " record-routed" : ""}`
             : recordMode === "full"
             ? `modal-full${recordFullWidth ? " modal-full-wide" : ""}`
             : recordMode === "side"

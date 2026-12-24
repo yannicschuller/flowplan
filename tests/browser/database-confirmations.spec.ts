@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { recordAction } from "./phone-record";
 
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
@@ -27,7 +28,7 @@ test("database confirmations show as info toasts, not as errors", async ({ page 
   // "Link kopieren" in the record dialog.
   await page.goto(`/#page=${source.id}&row=${first.id}`);
   const record = page.getByRole("dialog", { name: "Eintrag" });
-  await record.getByRole("button", { name: "Link kopieren" }).click();
+  await recordAction(page, record, "Link kopieren");
   await expect(confirmation("Link kopiert")).toBeVisible();
   await expect(record.getByRole("alert")).toHaveCount(0);
   await expect(page.locator(".toast-error")).toHaveCount(0);

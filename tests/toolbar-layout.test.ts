@@ -292,24 +292,27 @@ test("each person saves a layout; it comes with the bootstrap, is validated, and
   assert.ok(L.isDefaultToolbarLayout((await bootstrap(ben, wid)).toolbarLayout!), "a broken value reads as the default");
 });
 
-// On a touch phone (#1354) the default starts with what is used most while
-// writing there – all of it on screen in the row above the keyboard; the
-// rest keeps its order. A layout of one's own stays exactly as chosen.
-test("the phone's default toolbar starts with the most used actions; an own layout stays", () => {
-  const phone = L.phoneToolbarLayout(L.defaultToolbarLayout());
-  const shown = L.toolbarEntries(phone, (item) => item !== "imageTools");
-  assert.deepEqual(shown.slice(0, 13), ["undo", "redo", "|", "bold", "italic", "link", "|", "heading", "taskList", "list", "indent", "outdent", "|"]);
-  assert.ok(!phone.hidden.includes("taskList"), "the task list is a button of its own on phones");
-  // Nothing lost, nothing twice, the rest in its usual order.
-  assert.deepEqual([...items(phone.order)].sort(), [...items(L.defaultToolbarLayout().order)].sort());
-  const rest = items(phone.order).slice(11);
-  const usual = items(L.DEFAULT_TOOLBAR_ORDER).filter((item) => rest.includes(item));
-  assert.deepEqual(rest, usual);
-  // Valid as stored (the schema), dividers only between entries.
-  assert.ok(L.toolbarLayoutSchema.safeParse(phone).success);
-  assert.notEqual(phone.order[0], "|");
-  assert.notEqual(phone.order.at(-1), "|");
-  // One's own layout (or the instance's) is not reordered.
-  const own = L.toolbarLayoutOf({ order: ["link", "bold", "|", "italic"], hidden: [] });
-  assert.equal(L.phoneToolbarLayout(own), own);
+// On a touch phone the default is a short bar for what one is doing, the
+// rest behind "Mehr"; a layout of one's own stays as chosen.
+test("the phone's bar: + first, at most six and Mehr, nothing lost", () => {
+  const layout = L.defaultToolbarLayout();
+  const media = ["imageTools", "mediaWidth"];
+  const text = L.phoneToolbar(layout, "text", (item) => !media.includes(item) && item !== "taskDue")!;
+  assert.deepEqual(text.bar, ["addBlock", "heading", "taskList", "list", "bold", "undo"]);
+  assert.deepEqual(L.phoneToolbar(layout, "list")!.bar, ["addBlock", "list", "outdent", "indent", "taskDue", "undo"]);
+  assert.deepEqual(L.phoneToolbar(layout, "list", (item) => item !== "taskDue")!.bar, ["addBlock", "list", "outdent", "indent", "undo", "bold"]);
+  assert.deepEqual(L.phoneToolbar(layout, "selection")!.bar, ["bold", "italic", "link", "highlight", "color", "comment"]);
+  assert.ok(L.phoneToolbar(layout, "selection", (item) => item !== "comment")!.bar.includes("underline"));
+  assert.deepEqual(L.phoneToolbar(layout, "media")!.bar, ["addBlock", "imageTools", "mediaWidth", "align", "undo"]);
+  // Every button the default shows is on the bar or behind "Mehr", once.
+  const usual = L.toolbarEntries(layout).filter((e) => e !== "|") as string[];
+  for (const context of ["text", "list", "selection", "media"] as const) {
+    const { bar, more } = L.phoneToolbar(layout, context)!;
+    assert.ok(bar.length <= L.PHONE_TOOLBAR_SLOTS);
+    const all = [...bar, ...more.flatMap((g) => g.items)];
+    assert.equal(new Set(all).size, all.length, context);
+    for (const item of usual) assert.ok((all as string[]).includes(item), `${context}: ${item}`);
+  }
+  // One's own layout (or the instance's) is not shortened.
+  assert.equal(L.phoneToolbar(L.toolbarLayoutOf({ order: ["link", "bold", "|", "italic"], hidden: [] }), "text"), null);
 });

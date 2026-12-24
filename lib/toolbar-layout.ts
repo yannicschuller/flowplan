@@ -231,22 +231,42 @@ export function defaultToolbarLayout(): ToolbarLayout {
   return { order: [...DEFAULT_TOOLBAR_ORDER], hidden: [...DEFAULT_HIDDEN] };
 }
 
-// On a touch phone the toolbar is one row above the keyboard that scrolls
-// sideways (#1354, mobile track): about eight 44 px buttons fit on screen,
-// so the default order put the link, headings and lists out of reach behind
-// underline, code and colour. There the default starts with what is used
-// most while writing on a phone – undo, bold, italic and the link, then the
-// text style, the task list (a button of its own: one tap, not the list
-// menu's two) and the list menu with indent and outdent right after it
-// (#785, what Tab and ⇧Tab do); the rest follows in its usual order. Only
-// the default changes: a layout of one's own (or the instance's) stays
-// exactly as chosen.
-export const PHONE_TOOLBAR_FIRST: ToolbarEntry[] = ["undo", "redo", "imageTools", "|", "bold", "italic", "link", "|", "heading", "taskList", "list", "indent", "outdent", "|"];
-export function phoneToolbarLayout(layout: ToolbarLayout): ToolbarLayout {
-  if (!isDefaultToolbarLayout(layout)) return layout;
-  const first = new Set(PHONE_TOOLBAR_FIRST.filter((e): e is ToolbarItem => e !== TOOLBAR_DIVIDER));
-  const rest = layout.order.filter((e) => isToolbarGroup(e) || e === TOOLBAR_DIVIDER || !first.has(e));
-  return { order: tidy([...PHONE_TOOLBAR_FIRST, ...rest]), hidden: layout.hidden.filter((item) => item !== "taskList") };
+// On a touch phone the toolbar is one row above the keyboard, where about
+// eight 44 px buttons fit. The default therefore shows only what fits what
+// one is doing – "+" (every block, as a sheet) first, then six for writing,
+// for a list, for selected text or for a picture or video – and keeps the
+// rest behind "Mehr", a sheet of its own; nothing has to be found at the
+// end of a row that scrolls. Only the default changes: a layout of one's
+// own (or the instance's) stays exactly as chosen and scrolls.
+export type PhoneToolbarContext = "text" | "list" | "selection" | "media";
+export const PHONE_TOOLBAR_SLOTS = 6;
+const PHONE_BAR: Record<PhoneToolbarContext, ToolbarItem[]> = {
+  text: ["addBlock", "heading", "taskList", "list", "bold", "undo"],
+  // The due date only applies in a task; the last ones step aside for it.
+  list: ["addBlock", "list", "outdent", "indent", "taskDue", "undo", "bold"],
+  selection: ["bold", "italic", "link", "highlight", "color", "comment", "underline"],
+  media: ["addBlock", "imageTools", "mediaWidth", "align", "undo"],
+};
+// What "Mehr" holds, under its headings, in this order.
+export const PHONE_MORE_GROUPS = {
+  format: ["bold", "italic", "underline", "strike", "code", "highlight", "link", "comment", "superscript", "subscript", "spoiler", "cloze", "color"],
+  paragraph: ["heading", "list", "align", "indent", "outdent", "blockUp", "blockDown", "taskDue", "mediaWidth", "imageTools", "addBlock", "inlineMath"],
+  page: ["undo", "redo", "outline", "suggest", "authors"],
+} as const satisfies Record<string, readonly ToolbarButton[]>;
+export type PhoneMoreGroup = keyof typeof PHONE_MORE_GROUPS;
+/** The phone's bar and what "Mehr" holds; null for a layout of one's own. */
+export function phoneToolbar(
+  layout: ToolbarLayout,
+  context: PhoneToolbarContext,
+  applies: (item: ToolbarItem) => boolean = () => true,
+): { bar: ToolbarItem[]; more: { group: PhoneMoreGroup; items: ToolbarButton[] }[] } | null {
+  if (!isDefaultToolbarLayout(layout)) return null;
+  const bar = PHONE_BAR[context].filter(applies).slice(0, PHONE_TOOLBAR_SLOTS);
+  const more = (Object.keys(PHONE_MORE_GROUPS) as PhoneMoreGroup[]).map((group) => ({
+    group,
+    items: PHONE_MORE_GROUPS[group].filter((item) => !bar.includes(item) && applies(item)),
+  }));
+  return { bar, more: more.filter((g) => g.items.length) };
 }
 
 // Groups to apply with one click in the settings (#292's examples).

@@ -182,7 +182,7 @@ export function SidebarToolRow({ tools, onHide, onCustomize }: { tools: SidebarT
                   }}
                 >
                   <SlidersHorizontal />
-                  {t("Leiste anpassen …", "Customize toolbar…")}
+                  {t("Leiste anpassen …", "Customise toolbar…")}
                 </Dropdown.Item>
               )}
             </MenuContent>

@@ -10,7 +10,7 @@ import { securityEvent } from "./security-events";
 import { HttpError, inviteToken } from "./auth";
 import { memberRole, requirePage } from "./permissions";
 import { canManageSpace, removeFromWorkspace } from "./workspace-lifecycle";
-import { queueShareMail } from "./mail";
+import { mailConfig, queueShareMail } from "./mail";
 import { limitInviter, mailAllowed } from "./action-limits";
 import { isGuest } from "./permissions";
 import type { Identity, Page, Role, Space } from "./types";
@@ -55,9 +55,20 @@ export async function pageShares(user: Identity, pageId: string) {
     page.id,
     page.workspace_id,
   )).map((p) => ({ ...p, email: manage ? p.email : "", guest: !!p.guest }));
-  const pending = manage
-    ? (await all<{ email: string; role: Role }>("SELECT email,role FROM invite_grants WHERE resource_id=? ORDER BY email", page.id))
-    : [];
+  // Where the instance sends no e-mail, the invitation's own link is the
+  // only way in: owners of the workspace, who find it under Settings →
+  // Members as well, can copy it here. The owner of a space cannot: the link
+  // takes over the whole invitation, also what somebody else shared with the
+  // address or a membership added to it later.
+  const links = manage && !mailConfig() && (await memberRole(user, page.workspace_id)) === "owner";
+  const pending: { email: string; role: Role; inviteToken?: string }[] = !manage
+    ? []
+    : links
+      ? (await all<{ email: string; role: Role; token: string | null }>(
+          "SELECT g.email,g.role,(SELECT i.token FROM invites i WHERE i.workspace_id=g.workspace_id AND lower(i.email)=lower(g.email)) token FROM invite_grants g WHERE g.resource_id=? ORDER BY g.email",
+          page.id,
+        )).map(({ token, ...p }) => ({ ...p, ...(token ? { inviteToken: token } : {}) }))
+      : await all<{ email: string; role: Role }>("SELECT email,role FROM invite_grants WHERE resource_id=? ORDER BY email", page.id);
   return { manage, people, pending, ...requests };
 }
 

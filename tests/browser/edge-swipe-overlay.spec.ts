@@ -33,6 +33,8 @@ async function setUp(page: Page, inApp: boolean) {
   await page.addInitScript((inApp) => {
     try {
       localStorage.setItem("flowplan-app-promo", "1");
+      // The edge for the sidebar ("Seitenleiste öffnen"; "Zurück" is the default).
+      if (!localStorage.getItem("flowplan.edge-swipe")) localStorage.setItem("flowplan.edge-swipe", "drawer");
     } catch {}
     const w = window as unknown as Record<string, unknown>;
     // What the page told the app (src/bridge-script.ts in flowplan-app).
@@ -128,7 +130,7 @@ test.describe("iPhone (app)", () => {
     test.skip(info.project.name !== "mobile", "Touch emulation runs in the mobile project.");
     const { pageId } = await setUp(page, true);
     await openPage(page, pageId);
-    // The app is told to leave the edge to the sidebar (the default).
+    // The app is told to leave the edge to the sidebar.
     await swipeReady(page);
     const before = await place(page);
 

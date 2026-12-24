@@ -2,9 +2,9 @@
   "source": "github.com/yannicschuller/flowplan",
   "slash": {
     "groups": {
-      "recent": [
-        "Zuletzt verwendet",
-        "Recently used"
+      "common": [
+        "Grundlagen",
+        "Basics"
       ],
       "ai": [
         "KI",
@@ -28,7 +28,7 @@
       ],
       "math": [
         "Mathematik",
-        "Math"
+        "Maths"
       ],
       "database": [
         "Datenbank & Einbettungen",
@@ -642,7 +642,7 @@
         ],
         "description": [
           "Mathematik direkt im Satz",
-          "Math right inside a sentence"
+          "Maths right inside a sentence"
         ]
       },
       {
@@ -815,6 +815,79 @@
         "description": [
           "Neue Unterseite erstellen und hier verlinken",
           "Create a sub-page and link it here"
+        ],
+        "note": [
+          "Wo du Seiten anlegen darfst; nicht in eingebetteten Seiten und Journal-Entwürfen",
+          "Where you may create pages; not in embedded pages and journal drafts"
+        ]
+      },
+      {
+        "id": "database",
+        "group": "database",
+        "name": [
+          "Datenbank",
+          "Database"
+        ],
+        "keywords": [
+          "datenbank",
+          "database"
+        ],
+        "description": [
+          "Neu in dieser Seite, als Tabelle, Board oder Kalender",
+          "New in this page, as a table, board or calendar"
+        ],
+        "children": [
+          {
+            "id": "database-table",
+            "name": [
+              "Datenbank als Tabelle",
+              "Database as a table"
+            ],
+            "keywords": [
+              "table",
+              "tabelle",
+              "datenbank",
+              "database"
+            ],
+            "description": [
+              "Neue Datenbank in dieser Seite",
+              "New database in this page"
+            ]
+          },
+          {
+            "id": "database-board",
+            "name": [
+              "Datenbank als Board",
+              "Database as a board"
+            ],
+            "keywords": [
+              "kanban",
+              "board",
+              "datenbank",
+              "database"
+            ],
+            "description": [
+              "Neue Datenbank in dieser Seite",
+              "New database in this page"
+            ]
+          },
+          {
+            "id": "database-calendar",
+            "name": [
+              "Datenbank als Kalender",
+              "Database as a calendar"
+            ],
+            "keywords": [
+              "calendar",
+              "kalender",
+              "datenbank",
+              "database"
+            ],
+            "description": [
+              "Neue Datenbank in dieser Seite",
+              "New database in this page"
+            ]
+          }
         ],
         "note": [
           "Wo du Seiten anlegen darfst; nicht in eingebetteten Seiten und Journal-Entwürfen",
@@ -2322,11 +2395,11 @@
         "category": "ai",
         "name": [
           "KI: Zusammenfassen",
-          "AI: Summarize"
+          "AI: Summarise"
         ],
         "description": [
           "Fasst einen Text zusammen.",
-          "Summarizes a text."
+          "Summarises a text."
         ]
       },
       {

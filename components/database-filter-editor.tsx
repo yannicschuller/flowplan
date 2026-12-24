@@ -33,6 +33,7 @@ import {
   operatorsFor,
   multiValueOperators,
   valuelessOperators,
+  withoutUnfinished,
 } from "@/lib/database-filters";
 import { cellText, queryRows } from "@/lib/database";
 import type {
@@ -674,7 +675,7 @@ export default function DatabaseFilterEditor({
               setBusy(true);
               setError("");
               try {
-                const result = await onSave(draft, baseVersion);
+                const result = await onSave(withoutUnfinished(draft, draft), baseVersion);
                 if (result) {
                   onClose();
                 } else

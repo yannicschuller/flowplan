@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { onPhone, openRecord, recordAction } from "./phone-record";
 
 // Issue #449: the record layout's "Position der Unterseiten" – "Über dem
 // Inhalt" puts a record's sub-pages above its document, directly below the
@@ -48,7 +49,7 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
 
   // The default: below the document, on the record's page.
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);
-  const recordPage = page.locator(".record-page");
+  const recordPage = openRecord(page);
   await expect(recordPage.locator(".row-document")).toContainText("Absatz 40");
   await expect(recordPage.locator(".record-subpages .record-subpage")).toHaveCount(1);
   expect(await above(recordPage.locator(".row-document"), recordPage.locator(".record-subpages"))).toBe(true);
@@ -57,7 +58,7 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
   await page.goto(`/#page=${db.id}&row=${record.id}`);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(entry.locator(".row-document")).toContainText("Absatz 40");
-  await entry.getByRole("button", { name: "Layout anpassen" }).click();
+  await recordAction(page, entry, "Layout anpassen");
   const layout = entry.getByRole("group", { name: "Layout der Einträge" });
   const place = layout.getByLabel("Position der Unterseiten");
   await expect(place).toHaveValue("bottom");
@@ -72,7 +73,8 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
 
   // The side panel.
   await layout.getByLabel("Einträge öffnen als").selectOption("side");
-  await expect(entry).toHaveClass(/modal-side/);
+  // A phone shows it across the screen, whatever is chosen.
+  await expect(entry).toHaveClass(onPhone(page) ? /record-dialog-phone/ : /modal-side/);
   await expect(subPages.locator(".record-subpage")).toHaveCount(1);
   expect(await above(subPages, entry.locator(".row-document"))).toBe(true);
 

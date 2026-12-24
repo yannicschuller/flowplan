@@ -1,7 +1,7 @@
 "use client";
 // The date sheet on phones (#992): what a date property of the full-screen
-// record and of quick add opens. Quick choices as chips (Heute, Morgen,
-// Nächste Woche, Kein Datum), a month to tap a day in, a switch for the
+// record and of quick add opens. Quick choices as chips (Heute, Jetzt with
+// a time of day (#904), Morgen, Nächste Woche, Kein Datum), a month to tap a day in, a switch for the
 // time of day with hour and minute in the person's clock (#986), the
 // reminder and the further date choices (recurrence, repeating task) as
 // rows, and "Fertig" at the sheet's foot. The month is the shared grid of
@@ -17,7 +17,7 @@ import { LOCALE_TAG, WEEK_START } from "@/lib/locale-tag";
 import { CalendarGrid } from "./calendar-grid";
 import { currentClockHours } from "@/lib/clock";
 import { useClockVersion } from "@/lib/use-clock";
-import { browserZone, dateInZone, dateToSave, draftDateValue, fieldValue, isTimed, repeatedLocalTime, InvalidDateDraft, type TimeChoice } from "@/lib/date-values";
+import { browserZone, dateInZone, dateToSave, draftDateValue, fieldValue, isTimed, nowInZone, repeatedLocalTime, InvalidDateDraft, type TimeChoice } from "@/lib/date-values";
 import { draftTime, minuteChoices, quickDates, twelveHours, withDay, withTime, type QuickDate } from "@/lib/database-phone";
 
 export type PhoneReminder = {
@@ -98,8 +98,9 @@ export function PhoneDatePanel({
     const format = new Intl.DateTimeFormat(LOCALE_TAG, { hour: "numeric", hourCycle: "h12", timeZone: "UTC" });
     return (h: number) => (twelve ? format.format(new Date(Date.UTC(2026, 0, 1, h))) : String(h).padStart(2, "0"));
   }, [twelve]);
-  const chips: [QuickDate | "none", string][] = [
+  const chips: [QuickDate | "now" | "none", string][] = [
     ["today", t("Heute", "Today")],
+    ...(allowTime ? ([["now", t("Jetzt", "Now")]] as ["now", string][]) : []),
     ["tomorrow", t("Morgen", "Tomorrow")],
     ["nextWeek", t("Nächste Woche", "Next week")],
     ["none", t("Kein Datum", "No date")],
@@ -108,6 +109,22 @@ export function PhoneDatePanel({
     <div className="phone-date">
       <div className="phone-date-chips" role="group" aria-label={t("Schnellauswahl", "Quick choices")}>
         {chips.map(([id, label]) => {
+          if (id === "now")
+            return (
+              <button
+                key={id}
+                type="button"
+                className="phone-date-chip"
+                data-choice={id}
+                aria-label={t(`Jetzt: ${name}`, `Now: ${name}`)}
+                onClick={() => {
+                  const { local, occurrence } = nowInZone(zone);
+                  void save(local, occurrence);
+                }}
+              >
+                {label}
+              </button>
+            );
           const target = id === "none" ? "" : quick[id];
           return (
             <button

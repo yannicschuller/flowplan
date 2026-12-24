@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { effectiveFilterGroup, filterGroupSchema, filterSchema, filterCount, valuelessOperators } from "./database-filters";
+import { effectiveFilterGroup, filterGroupSchema, filterSchema, filterCount, conditionReady } from "./database-filters";
 import type { FilterGroup, FilterNode, View } from "./types";
 
 // Personal filters (#1347): where a person may not change a view – in
@@ -52,11 +52,6 @@ export function readyPersonal(group: FilterGroup): FilterGroup {
   return {
     kind: "group",
     join: "and",
-    rules: group.rules.filter((rule) => (rule.kind === "group" ? filterCount(rule) > 0 && filterGroupSchema.safeParse(rule).success : conditionReady(rule))),
+    rules: group.rules.filter((rule) => (rule.kind === "group" ? filterCount(rule) > 0 && filterGroupSchema.safeParse(rule).success : conditionReady(rule) && condition.safeParse(rule).success)),
   };
-}
-function conditionReady(rule: Extract<FilterNode, { kind: "condition" }>) {
-  if (!condition.safeParse(rule).success) return false;
-  if (valuelessOperators.has(rule.op)) return true;
-  return !!String(rule.value ?? "").trim() || !!rule.values?.length;
 }

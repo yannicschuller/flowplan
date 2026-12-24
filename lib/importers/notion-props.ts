@@ -136,8 +136,10 @@ const looksLikeRelation = (values: string[]) => {
 
 // Notion's dates: "September 24, 2026", "September 24, 2026 10:15 AM",
 // ISO, a range "A → B" (its start).
-export function notionDate(value: string): string | null {
-  const start = value.split(/\s+→\s+/)[0].trim();
+// `times`: dates the HTML export spells out (notionTimes), in any language.
+export function notionDate(value: string, times?: Map<string, string>): string | null {
+  const known = times?.get(value.replace(/\s+/g, " ").trim().replace(/^@/, ""));
+  const start = (known?.split("/")[0] || value.split(/\s+→\s+/)[0]).trim();
   const day = importDate(start);
   if (!day) return null;
   const iso = /^\d{4}-\d{2}-\d{2}[T ](\d{2}):(\d{2})/.exec(start);
@@ -192,7 +194,9 @@ export function notionCsvColumns(
   types: Map<string, NotionType>,
   member: (name: string) => string | undefined,
   escapeText: (value: string) => string,
+  times?: Map<string, string>,
 ): CsvColumn[] {
+  const dateOf = (raw: string) => notionDate(raw, times);
   return header.map((rawName, i) => {
     const name = (rawName || `Spalte ${i + 1}`).slice(0, 200);
     const values = records.map((r) => r[i] || "");
@@ -216,7 +220,9 @@ export function notionCsvColumns(
       case "multi_select":
         return as({ field: { id: fid, name, type: "multiselect", options: options(filled.flatMap(splitList)) }, value: (raw) => splitList(raw).map((v) => v.slice(0, 500)) });
       case "date":
-        return as({ field: { id: fid, name, type: "date" }, value: (raw) => notionDate(raw) });
+        // A date that cannot be read is kept as text rather than lost.
+        if (filled.some((raw) => !dateOf(raw))) return as(text("property"));
+        return as({ field: { id: fid, name, type: "date" }, value: dateOf });
       case "checkbox":
         return as({ field: { id: fid, name, type: "checkbox" }, value: (raw) => /^(yes|ja|true|1|✓|checked)$/i.test(raw.trim()) });
       case "url":
@@ -229,7 +235,7 @@ export function notionCsvColumns(
       case "last_edited_time":
         return as({
           field: { id: fid, name, type: notion === "created_time" ? "created_at" : "updated_at" },
-          value: (raw) => notionDate(raw),
+          value: dateOf,
           timestamp: notion === "created_time" ? "created" : "updated",
         });
       case "people":
@@ -269,7 +275,7 @@ export function notionCsvColumns(
       case "checkbox":
         return { field: inferred, value: (raw) => /^(yes|ja|true)$/i.test(raw.trim()) };
       case "date":
-        return { field: inferred, value: (raw) => notionDate(raw) };
+        return { field: inferred, value: dateOf };
       case "select":
         return { field: inferred, value: (raw) => raw.trim().slice(0, 10000) || null };
     }

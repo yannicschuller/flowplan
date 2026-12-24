@@ -20,15 +20,15 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 - Oben stehen die Ansichten als Chips, die sich seitlich wischen lassen. Darunter **Suchen**, **Filter**, **Sortieren** und **Gruppieren** – jedes öffnet einen Bereich vom unteren Rand. Weiter rechts in derselben Zeile: Export, Import und die Werkzeuge der Datenbank.
 - Der Chip der offenen Ansicht trägt ein **⋯**: Tippen darauf öffnet das Menü der Ansicht von unten – **Umbenennen**, **Duplizieren**, **Einstellungen …**, **Als Standardansicht festlegen**, **Nach links**, **Nach rechts** und **Ansicht löschen** (mit Rückfrage), wie das Menü eines Tabs am Computer. Langes Drücken auf einen Chip öffnet das Menü jeder Ansicht. Wer die Datenbank nur lesen darf, bekommt kein Menü. {since=0.14.1}
 - Board, Kalender, Liste und alle anderen Ansichten haben dieselben Chips und dieselbe Werkzeugzeile wie die Tabelle. **Gruppieren** steht nur dort, wo die Ansicht es kann. {since=0.16.1}
-- Im Filterbereich steht jede Bedingung als Satz über ihren Feldern, etwa „Status ist nicht Erledigt“. **Bedingung hinzufügen** fügt eine weitere hinzu, **Zurücksetzen** entfernt alle, **Fertig** schließt den Bereich; daneben steht, wie viele Einträge übrig bleiben. Sortieren und Gruppieren haben unten dieselben Knöpfe.
+- Im Filterbereich steht jede Bedingung als Satz über ihren Feldern, etwa „Status ist nicht Erledigt“. **Bedingung hinzufügen** fügt eine weitere hinzu, **Zurücksetzen** entfernt alle, **Fertig** schließt den Bereich; daneben steht, wie viele Einträge übrig bleiben. Eine Bedingung ohne Wert verschwindet beim Schließen. {since=0.17.0} Sortieren und Gruppieren haben unten dieselben Knöpfe.
 - Aktive Filter stehen als Chips unter der Leiste; das ✕ eines Chips entfernt den Filter.
 - Beim Scrollen nach unten klappt die Leiste weg, beim Scrollen nach oben kommt sie zurück.
 
 ## Einträge öffnen und durchblättern {since=0.14.0}
 
-- Tippen auf eine Karte öffnet den Eintrag bildschirmfüllend: oben eine schmale Leiste, darunter groß der Titel und die Eigenschaften als Zeilen einer Gruppe – links der Name, rechts der Wert. Tippen auf eine Zeile öffnet ihren Editor als Bereich vom unteren Rand (Status, Person, Tags …). Darunter folgt der Inhalt; die Leiste zum Formatieren erscheint erst, wenn du im Text schreibst.
-- In der Leiste steht, wo der Eintrag in der Ansicht steht, etwa **3 von 24**. Seitlich wischen oder die Pfeile daneben öffnen den vorherigen oder nächsten Eintrag – in der Reihenfolge und mit den Filtern der Ansicht.
-- **⋯** rechts oben sammelt alles Weitere: Favorit, Link kopieren und Teilen, **Als Seite öffnen**, Lesemodus, Symbol und Cover, **Eigenschaften anordnen**, **Layout anpassen**, die Rechte, Export und Drucken sowie **Eintrag löschen**.
+- Ein Eintrag öffnet sich immer bildschirmfüllend – aus jeder Ansicht, aus verknüpften Datenbanken, **Meine Aufgaben**, der Suche und über Links {since=0.17.0}: oben eine schmale Leiste, darunter groß der Titel und die Eigenschaften als Zeilen einer Gruppe – links der Name, rechts der Wert. Tippen auf eine Zeile öffnet ihren Editor als Bereich vom unteren Rand (Status, Person, Tags …). Darunter folgt der Inhalt; die Leiste zum Formatieren erscheint erst, wenn du im Text schreibst.
+- In der Leiste steht, wo der Eintrag in der Ansicht steht, etwa **3 von 24**. Seitlich wischen oder die Pfeile daneben öffnen den vorherigen oder nächsten Eintrag – in der Reihenfolge und mit den Filtern der Ansicht. Kommst du von woanders, führt Zurück wieder dorthin und **Zur Datenbank** zu den anderen Einträgen. {since=0.17.0}
+- **⋯** rechts oben sammelt alles Weitere: Favorit, Link kopieren und Teilen, Lesemodus, Symbol und Cover, **Eigenschaften anordnen**, **Layout anpassen**, die Rechte, Export und Drucken sowie **In den Papierkorb**.
 - **Eigenschaften anordnen** zeigt vor jeder Eigenschaft einen Griff; Tippen darauf bietet **Nach oben** und **Nach unten**. **Fertig** blendet die Griffe wieder aus.
 - **Datum:** Tippen auf ein Datum öffnet einen eigenen Bereich mit **Heute**, **Morgen**, **Nächste Woche** und **Kein Datum**, einem Kalender, dem Schalter **Uhrzeit** mit Stunde und Minute (im 24- oder 12-Stunden-Format deiner Einstellung) und der **Erinnerung**. Jede Wahl gilt sofort; **Fertig** schließt den Bereich. Eine gesetzte Erinnerung steht klein unter dem Datum.
 - Wer nur lesen darf, sieht die Werte ohne Editor; gesperrte Seiten und gesperrte Eigenschaften lassen sich auch hier nicht ändern.
@@ -38,7 +38,7 @@ Auf dem Handy zeigt Flowplan Tabellenansichten als Liste von Karten statt als br
 - **Nach rechts:** Der Eintrag ist erledigt – die Checkbox „Erledigt“ wird angehakt (ist sie schon angehakt, wird der Haken entfernt). Ohne Checkbox springt der Status zur nächsten Option. **Rückgängig** in der Meldung nimmt das zurück.
 - **Nach links:** **Verschieben**, **Duplizieren** und **Löschen** erscheinen hinter der Karte. Gelöschte Einträge holt **Rückgängig** zurück.
 - Nur seitliches Wischen zählt: Wer nach oben oder unten scrollt, löst nichts aus. In den Apps gibt es dazu eine kurze Vibration.
-- Ohne Wischen geht dasselbe über das Menü **⋯** jeder Karte.
+- Ohne Wischen geht dasselbe über das Menü **⋯** jeder Karte; dort wählst du mit **Status ändern …** auch jeden anderen Status. {since=0.17.0}
 
 ## Schnell hinzufügen {since=0.14.0}
 

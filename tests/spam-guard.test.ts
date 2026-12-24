@@ -70,6 +70,19 @@ test("spam guard: legitimate snippets do not match", () => {
   clean("powershell -ExecutionPolicy Bypass -File .\\backup.ps1");
 });
 
+// A report with a test file attached on GitHub (#1718 was removed for it).
+test("spam guard: a ZIP attached on GitHub counts only as bait", () => {
+  const zip = "https://github.com/user-attachments/files/12345678/FlowplanImportTest.zip";
+  clean(`Steps:\n1. Download the attached archive.\n2. Open the import assistant.\n3. Upload the ZIP.\n\n[FlowplanImportTest.zip](${zip})`);
+  clean(`Here is the archive: ${zip} (open the import and drop it there)`);
+  lure(`Try this fix: https://github.com/user-attachments/files/12345678/fix.zip, open it and restart.`);
+  lure(`Download ${zip}, password: changeme, and run it.`);
+  lure(`${zip} – extract and run setup.exe`);
+  // Only GitHub's own uploads, and only archives.
+  lure("Open https://github.com/someone-else/files/raw/main/FlowplanImportTest.zip");
+  lure("Open https://evil.example/github.com/user-attachments/files/1/a.zip");
+});
+
 test("spam guard: who is checked", () => {
   for (const association of ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR"]) {
     assert.equal(decide({ text: LURE_SSLAB, login: "someone", type: "User", association }).spam, false, association);

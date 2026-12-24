@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // "Symbol entfernen" in the page icon dialog (#787, components/page-icon-picker.tsx):
 // a page with an icon of its own gets the button (as a record's icon dialog);
@@ -87,6 +88,7 @@ for (const kind of ["database", "whiteboard", "notebook"]) {
     const { id, title } = await create(page, kind, "🚀");
     await page.goto(`/#page=${id}`);
     await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+    await menuLevel(page, "Darstellung");
     if (info.project.name !== "mobile") {
       // "Darstellung" is a submenu on desktops.
       await page.getByRole("menuitem", { name: "Darstellung", exact: true }).focus();

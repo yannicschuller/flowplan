@@ -34,8 +34,9 @@ At the start of a line or after a space, `/` opens the block menu right at the c
 | draw.io diagram | `/drawio` | Draw diagrams with the draw.io editor |
 | Formula, inline formula | `/math`, `/inlinemath` | LaTeX, rendered with KaTeX |
 | Mention a page, record or person | `/mention` or `@` | A reference to a page, database record or person |
-| Whiteboard | `/board` | Embed a whiteboard in the document |
+| Whiteboard | `/whiteboard` | Embed a whiteboard in the document |
 | Draw | `/draw`, `/sketch`, `/handwriting` | Handwriting and sketches with a pen or finger ([Handwriting in documents](/notebooks#handwriting-in-documents)) |
+| Database {since=0.17.0} | `/database`, `/table`, `/board`, `/kanban`, `/calendar` | A new [database in the page](/blocks#new-database-in-the-page) |
 | Linked database | `/db` | A view of an existing database |
 | Query, task query {since=0.13.0} | `/query`, `/task query` | Pages and records of a collection or filter, or tasks – live and with the reader's permissions ([Query block](/query-block)) |
 | Table of contents, sub-pages, recently updated {since=0.13.0} | `/toc`, `/sub-pages`, `/recent` | The page's headings, its sub-pages or the pages changed last – live ([more](/blocks#table-of-contents-sub-pages-and-recently-updated)) |

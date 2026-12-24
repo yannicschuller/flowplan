@@ -50,6 +50,18 @@ test("removing a date with a tap removes it and keeps it removed after a reload"
   await expect(value).toHaveAccessibleName("Fällig am: 3. Nov. 2026, ändern");
   if (info.project.name === "mobile") await value.tap();
   else await value.click();
+  if (info.project.name === "mobile") {
+    // A phone has a sheet with a month and quick choices, no date input.
+    const sheet = page.getByRole("dialog", { name: "Fällig am ändern" });
+    await sheet.getByRole("button", { name: "Kein Datum" }).tap();
+    await expect.poll(async () => (await read()).rows[0].cells.due ?? "", { timeout: 15000 }).toBe("");
+    await sheet.getByRole("button", { name: "Fertig" }).tap();
+    await expect(dialog.getByRole("button", { name: "Fällig am: leer, ändern" })).toBeVisible();
+    await page.reload();
+    await expect(dialog.getByRole("button", { name: "Fällig am: leer, ändern" })).toBeVisible();
+    expect(errors).toEqual([]);
+    return;
+  }
   const date = page.getByLabel("Fällig am", { exact: true });
   await expect(date).toHaveValue("2026-11-03");
   // No <label> around the date: WebKit would pass the tap on "Datum
@@ -58,8 +70,7 @@ test("removing a date with a tap removes it and keeps it removed after a reload"
   const remove = page.getByRole("button", { name: "Datum entfernen: Fällig am" });
   // The editor focuses the date when it opens; leave it as a tap would find it.
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  if (info.project.name === "mobile") await remove.tap();
-  else await remove.click();
+  await remove.click();
   await expect(date).toHaveValue("");
   // The picker did not open: the date input did not take the focus.
   expect(await date.evaluate((el) => el === document.activeElement)).toBe(false);
