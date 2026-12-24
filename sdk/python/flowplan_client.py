@@ -428,6 +428,7 @@ Field = TypedDict("Field", {
     "optionColors": dict[str, Literal["gray", "blue", "green", "red", "yellow", "orange", "purple", "pink", "teal"]],
     "formula": str,
     "relationPage": str,
+    "pickerFilter": dict[str, Any],  # Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before.
     "relationField": str,
     "rollupField": str,
     "aggregate": Literal["count", "show_original", "show_unique", "count_values", "count_unique", "count_empty", "count_not_empty", "percent_empty", "percent_not_empty", "sum", "average", "median", "min", "max", "range", "count_checked", "count_unchecked", "percent_checked", "percent_unchecked", "earliest_date", "latest_date", "date_range"],

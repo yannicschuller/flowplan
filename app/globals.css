@@ -12013,6 +12013,17 @@ body:has(.public-page:not(.public-wide) .public-embed) {
     height: var(--control-touch);
   }
 }
+/* The same bar in a relation's settings (#1709). */
+.relation-default-filter {
+  margin-bottom: var(--space-4);
+}
+.relation-default-filter-title {
+  font-weight: 500;
+}
+.relation-default-filter > small {
+  display: block;
+  margin-top: var(--space-2);
+}
 /* "+ Create …" below the records (#1517). */
 .relation-create {
   display: flex;

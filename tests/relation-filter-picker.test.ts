@@ -35,6 +35,7 @@ const { createRoot } = await import("react-dom/client");
 const { CellInput } = await import("../components/cell-input");
 const { InlineCellEditor } = await import("../components/inline-cell-editor");
 const { RelationFilterBar } = await import("../components/relation-filter-bar");
+const { RelationDefaultFilter } = await import("../components/relation-default-filter");
 
 const asked: FilterGroup[] = [];
 let answer: () => Response = () => Response.json({ ids: [] });
@@ -49,7 +50,7 @@ const fields: Field[] = [
 ];
 const rows = ["Acme", "Contoso", "Northwind"].map((title) => ({ id: title, cells: { title } }));
 const wait = (ms: number) => act(async () => new Promise<void>((r) => setTimeout(r, ms)));
-async function picker(options: { filter?: boolean; value?: string[] } = {}) {
+async function picker(options: { filter?: boolean; value?: string[]; initial?: FilterGroup; disabled?: boolean } = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   const saved: unknown[] = [];
@@ -65,7 +66,8 @@ async function picker(options: { filter?: boolean; value?: string[] } = {}) {
           members: [],
           related: { p: rows } as never,
           relationCreate: { database: "Customers", create: async () => true },
-          relationFilter: options.filter === false ? undefined : { pageId: "p", fields, Bar: RelationFilterBar },
+          relationFilter: options.filter === false ? undefined : { pageId: "p", fields, Bar: RelationFilterBar, initial: options.initial },
+          disabled: options.disabled,
           onChange: (v: unknown) => void saved.push(v),
         }),
       }),
@@ -168,4 +170,73 @@ test("a filter the server refuses hides nothing and says so", async () => {
   assert.equal(p.$('.relation-filter [role="alert"]'), null);
   assert.deepEqual(p.labels(), ["Contoso"]);
   await p.done();
+});
+
+// #1709: the conditions of the property's settings.
+const active: FilterGroup = { kind: "group", join: "and", rules: [{ kind: "condition", field: "state", op: "eq", value: "Active" }] };
+test("the picker opens with the property's filter; changing it lasts until it closes", async () => {
+  asked.length = 0;
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  const fetched = globalThis.fetch;
+  globalThis.fetch = (async (...args: Parameters<typeof fetch>) => (await held, fetched(...args))) as typeof fetch;
+  answer = () => Response.json({ ids: ["Acme"] });
+  const p = await picker({ value: ["Northwind"], initial: active });
+  try {
+    assert.match(p.$(".toolbar-chip").textContent!, /Active/);
+    // Until the server has answered: no list that shrinks under the pointer,
+    // and Enter creates nothing.
+    assert.deepEqual(p.labels(), []);
+    assert.equal(p.$(".relation-options .muted"), null);
+    await p.type("Con");
+    await p.key(p.$('input[type="search"]'), "Enter");
+    assert.deepEqual(p.saved, []);
+    await p.type("");
+    release();
+    await wait(50);
+  } finally {
+    globalThis.fetch = fetched;
+  }
+  assert.deepEqual(asked, [active]);
+  assert.deepEqual(p.labels(), ["Acme", "Northwind"]);
+  // Removed: every record again.
+  await p.click(".personal-filter-remove");
+  assert.deepEqual(p.labels(), ["Acme", "Contoso", "Northwind"]);
+  assert.equal(p.$(".toolbar-chip"), null);
+  await p.done();
+  // Opened again it is back.
+  const again = await picker({ initial: active });
+  assert.ok(again.$(".toolbar-chip"));
+  await wait(50);
+  assert.deepEqual(again.labels(), ["Acme"]);
+  await again.done();
+});
+
+test("a picker nobody may change is not filtered", async () => {
+  asked.length = 0;
+  const p = await picker({ initial: active, disabled: true, value: ["Contoso"] });
+  await wait(50);
+  assert.deepEqual([asked.length, p.labels().length], [0, 3]);
+  await p.done();
+});
+
+test("the relation's settings show the same bar", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  let field = { id: "customer", name: "Customer", type: "relation", relationPage: "p", pickerFilter: active } as Field;
+  const render = (offered: Field[]) =>
+    root.render(createElement(RelationDefaultFilter, { field, fields: offered, members: [], onChange: (pickerFilter) => ((field = { ...field, pickerFilter }), render(offered)) }));
+  const draw = (offered: Field[]) => act(async () => render(offered));
+  await draw(fields);
+  assert.match(host.querySelector(".relation-default-filter .toolbar-chip")!.textContent!, /Active/);
+  await act(async () => host.querySelector<HTMLElement>(".relation-filter-chips > .personal-filter-add")!.click());
+  // Also a condition without its value yet stays while it is edited.
+  assert.equal(host.querySelectorAll(".toolbar-chip").length, 2);
+  await act(async () => host.querySelector<HTMLElement>(".personal-filter-remove")!.click());
+  assert.equal(field.pickerFilter!.rules.length, 1);
+  // A linked database with nothing to filter by: no setting.
+  await draw([fields[0]]);
+  assert.equal(host.querySelector(".relation-default-filter"), null);
+  await act(async () => (root.unmount(), host.remove()));
 });

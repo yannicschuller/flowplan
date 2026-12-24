@@ -20,6 +20,7 @@ import {
   mergesOf,
   optionRenamesSchema,
   renameCells,
+  renameCondition,
   renameInFormConfig,
   renameInSettings,
   renameInViews,
@@ -27,7 +28,9 @@ import {
   type OptionRename,
   type RenameMaps,
 } from "./option-renames";
-import type { Field, Identity, Page, View } from "./types";
+import { changePickerFilters } from "./relation-default-filter";
+import { followInPickerFilters } from "./relation-default-filter-server";
+import type { Field, Filter, Identity, Page, View } from "./types";
 
 const choice = (f: Field | undefined) => !!f && (f.type === "select" || f.type === "multiselect") && !isTagField(f);
 
@@ -117,6 +120,11 @@ export async function applyOptionRenames(
     await run("UPDATE row_trash SET payload=? WHERE id=?", JSON.stringify(payload), trashed.id);
   }
   renameInViews(views, maps);
+  // Relations that filter their picker by these options (#1709), here and in
+  // other databases.
+  const rename = (c: Filter) => renameCondition(c, maps);
+  after.splice(0, after.length, ...changePickerFilters(after, page.id, rename));
+  await followInPickerFilters(page, rename, page.id);
   // The version goes up once, with the schema (api.ts).
   if (settings) await run("UPDATE databases SET settings=? WHERE page_id=?", JSON.stringify(settings), page.id);
   const form = await one<{ config: string }>("SELECT config FROM forms WHERE page_id=?", page.id);

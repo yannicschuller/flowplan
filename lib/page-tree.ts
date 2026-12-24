@@ -6,6 +6,8 @@ import { visibleRows } from "./row-access";
 import { mapFileCell } from "./file-cells";
 import { quotaCheckpoint } from "./instance-ops";
 import { remapViewReferences } from "./view-references";
+import { copiedPickerFilter } from "./relation-default-filter";
+import { readablePickerFilters } from "./relation-default-filter-server";
 import { remapLinkedAttributes } from "./linked-view-references";
 import { remapFlowletBindings } from "./flowlet-copy";
 import { movedViews } from "./flowlet-surfaces";
@@ -302,18 +304,13 @@ export async function duplicatePages(
           target,
         );
         const fields = JSON.parse(source.fields) as Field[];
+        // Picker filters (#1709) without what the copier does not see.
+        const copied = (await readablePickerFilters(user, fields)).map((f) =>
+          f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageIds.get(f.relationPage) || f.relationPage }, pageIds.has(f.relationPage) ? rowIds : undefined) : f,
+        );
         await run(
           "UPDATE databases SET fields=?,views=? WHERE page_id=?",
-          JSON.stringify(
-            fields.map((f) => ({
-              ...f,
-              ...(f.relationPage
-                ? {
-                    relationPage: pageIds.get(f.relationPage) || f.relationPage,
-                  }
-                : {}),
-            })),
-          ),
+          JSON.stringify(copied),
           JSON.stringify(
             remapViewReferences(
               movedViews(JSON.parse(source.views), pageIds),
