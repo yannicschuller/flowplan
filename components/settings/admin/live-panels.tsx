@@ -40,7 +40,6 @@ import { LiveBadge, rangeLabel, RequestsChart } from "./live";
 import { useLive } from "./use-live";
 import { bytes, clock, compact, dateTime, dayAt, longDay, ms, num, percent, shortDay, uptime } from "./monitoring-format";
 import { LOCALE_TAG } from "@/lib/locale-tag";
-import { markOpenedFromHome } from "../shell";
 
 type T = (de: string, en: string) => string;
 export type StripItem = { id: string; title: string; badge?: string; href?: string };
@@ -574,7 +573,7 @@ export function InstanceLive({ problems, notices: tileNotices, version, uptimeSe
             {panels.map((panel) => (
               <div key={panel.id} className={`sv-glance-panel${panel.alert ? " alert" : ""}${panel.wide ? " wide" : ""}`} data-panel={panel.id} role="group" aria-labelledby={`sv-glance-${panel.id}`}>
                 <h3 id={`sv-glance-${panel.id}`}>
-                  <a href={settingsHash({ area: "admin", section: panel.section, anchor: panel.anchor })} onClick={markOpenedFromHome}>
+                  <a href={settingsHash({ area: "admin", section: panel.section, anchor: panel.anchor })}>
                     <span className="sv-start-icon" aria-hidden>
                       <panel.Icon size={17} />
                     </span>

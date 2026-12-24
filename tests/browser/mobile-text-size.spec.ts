@@ -104,9 +104,13 @@ test("on a phone nothing to read is below 14 px and the drawer's rows are 16 px"
   expect(await fontSize(page, ".inbox .inbox-detail")).toBe("14px");
 
   await page.goto("/#settings");
-  await expect(page.locator(".sv-start-setup a").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".sv-side-home a:visible").first()).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(500);
   found.push(...report("settings", await smallText(page, "main")));
+  await page.goto("/#settings/overview");
+  await expect(page.locator(".sv-start-setup a").first()).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(500);
+  found.push(...report("settings overview", await smallText(page, "main")));
 
   await page.goto("/#settings/account");
   await expect(page.locator(".settings-detail .setting-group").first()).toBeVisible({ timeout: 30_000 });

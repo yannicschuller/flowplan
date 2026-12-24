@@ -217,7 +217,7 @@ const PAGES = [
   // The start page with its widgets; customizing loads on demand
   // (components/home/home-editor.tsx).
   { path: "/#home", name: "home", signedIn: true, measuredKb: 973.6, ready: ".home-grid" },
-  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1008.4, ready: ".sv-start .sv-start-ring, .sv-start .sv-start-setup a" },
+  { path: "/#settings", name: "settings", signedIn: true, measuredKb: 1008.4, ready: ".sv-side-home a:visible" },
   { path: "/#settings/account", name: "settings section", signedIn: true, measuredKb: 1072.2, ready: ".settings-detail .setting-group" },
   // The start page of an admin: the instance at a glance (#532, the former
   // administration landing page).

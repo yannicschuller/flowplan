@@ -9,6 +9,8 @@ import { setPageModeLocal, setSpacePageModes, useOpenMode } from "@/lib/page-mod
 import { foldAllSections } from "@/lib/heading-folds";
 import { PAGES_BULK_MAX } from "@/lib/bulk-limits";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/lib/settings-sections";
+import { isSettingsOverview } from "@/lib/settings-back";
+import { useSettingsBack } from "./settings-back";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/lib/history-nav";
 import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-buttons";
@@ -3604,8 +3606,14 @@ export default function WorkspaceApp({
       const area = settings.area === "admin" ? t("Einstellungen: Instanz", "Settings: instance") : t("Einstellungen", "Settings");
       const section = findSection(settings.area, settings.section);
       return {
-        title: section ? t(section.title.de, section.title.en) : t("Einstellungen", "Settings"),
-        detail: section ? area : undefined,
+        title: section
+          ? t(section.title.de, section.title.en)
+          : isSettingsOverview(hash)
+            ? t("Übersicht", "Overview")
+            : settings.area === "admin"
+              ? t("Instanz", "Instance")
+              : t("Einstellungen", "Settings"),
+        detail: section ? area : isSettingsOverview(hash) || settings.area === "admin" ? t("Einstellungen", "Settings") : undefined,
         icon: <GearSix size={16} />,
       };
     }
@@ -3659,6 +3667,7 @@ export default function WorkspaceApp({
   const describeStepRef = useRef(describeStep);
   describeStepRef.current = describeStep;
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
+  const settingsBack = useSettingsBack(describeStep);
   // The settings' callbacks, stable: the settings are memoised and render
   // again only when their data changes, not with every render of the app.
   const settingsLatest = useRef({ switchWorkspace, chooseTheme });
@@ -8073,11 +8082,16 @@ export default function WorkspaceApp({
             >
               <ListDashes size={20} />
             </button>}
-            <HistoryButtons
-              backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
-              forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
-              describe={describeStep}
-            />
+            {/* Phones: none on the main tabs (the bar below leads there);
+                in the settings the one arrow says where it leads. */}
+            {!(phone && (screen === "home" || screen === "inbox")) && (
+              <HistoryButtons
+                backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
+                forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
+                describe={describeStep}
+                named={phone && screen === "settings" ? settingsBack : undefined}
+              />
+            )}
             <a className="breadcrumb-workspace" href="#home">{boot.workspace.name}</a>
             <span className="breadcrumb-divider">/</span>
             {screen === "page" && data ? (
@@ -8120,7 +8134,7 @@ export default function WorkspaceApp({
                 )}
               </span>
             ) : (
-              <span className={screen === "home" ? "breadcrumb-home" : undefined}>
+              <span className={screen === "home" ? "breadcrumb-home" : screen === "settings" ? "breadcrumb-settings" : undefined}>
                 {
                   {
                     home: t("Startseite", "Home"),

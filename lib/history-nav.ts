@@ -24,6 +24,7 @@
 // the workspace.
 import { parsePageLocation, pageLocationHash } from "./page-location";
 import { parseSettingsHash, settingsHash } from "./settings-sections";
+import { isSettingsOverview } from "./settings-back";
 import { HISTORY_TITLES_KEY, RECENT_PLACES_KEY } from "./tab-storage";
 import { noteViewDirection } from "./view-direction";
 import { layerBase, layerDepth } from "./layer-entry";
@@ -52,6 +53,7 @@ export function stepOf(fragment: string): string | null {
     const target = parsePageLocation(hash);
     return target ? pageLocationHash({ pageId: target.pageId, rowId: target.rowId, full: target.full, edit: target.edit }).slice(1) : null;
   }
+  if (isSettingsOverview(hash)) return hash;
   const settings = parseSettingsHash(hash);
   if (settings) return settingsHash(settings).slice(1);
   if (SCREENS.includes(hash)) return hash;

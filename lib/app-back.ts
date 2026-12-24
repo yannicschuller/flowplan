@@ -26,6 +26,7 @@
 // Escape does, so what back reports follows them.
 import { parsePageLocation, pageLocationHash } from "./page-location";
 import { parseSettingsHash, settingsHash } from "./settings-sections";
+import { isSettingsOverview } from "./settings-back";
 import { createBackPreview, type BackEdge, type BackPhase, type BackTarget } from "./back-preview";
 import { browserGo, browserPlaceAt, goForward, historySteps, tabSteps } from "./history-nav";
 import { noteViewDirection } from "./view-direction";
@@ -84,8 +85,12 @@ export function parentLocation(fragment: string, stack: readonly string[], befor
   if (settings?.section) {
     // Opened from elsewhere (#775): back there, as the browser's back does.
     if (before && !parseSettingsHash(before)) return { hash: before, pop: true };
+    // From one of the overviews: back to it.
+    if (before && (isSettingsOverview(before) || before === settingsHash({ area: "admin" }).slice(1))) return { hash: before, pop: false };
     return { hash: settingsHash({ area: "settings" }).slice(1), pop: false };
   }
+  // The overviews (the phone's own, the instance's): the list above them.
+  if ((isSettingsOverview(hash) || settings?.area === "admin") && (!before || parseSettingsHash(before))) return { hash: settingsHash({ area: "settings" }).slice(1), pop: false };
   const key = locationKey(hash);
   if (key === "home") return null;
   // The place before this one.

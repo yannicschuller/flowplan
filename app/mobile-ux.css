@@ -1253,8 +1253,8 @@ label.hit-check {
 }
 
 /* ===== The page's top bar on phones (components/workspace-app.tsx): the
-   sidebar button, the title and ⋯. Follow, favourite, share and reading
-   mode are at the top of the ⋯ menu; comments show only when there are
+   sidebar button, the title and ⋯. Favourite and share are at the top of
+   the ⋯ menu, follow and reading mode in its "Mehr …"; comments show only when there are
    open ones (with their count, else "Kommentare" in the menu); the saving
    cloud only when there is something to report – while all is saved, and
    offline (the offline icon says it, #332), it stays for screen readers
@@ -1351,6 +1351,11 @@ label.hit-check {
   flex-shrink: 0;
   width: 22px;
   height: 22px;
+}
+/* A level of its own ("Darstellung …", "Mehr …"): the small arrow at the end. */
+.page-menu-sheet-list button.dropdown-item svg.page-menu-sub-caret {
+  width: 16px;
+  height: 16px;
 }
 .page-menu-sheet-list button.page-menu-quick-item {
   width: 100%;

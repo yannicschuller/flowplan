@@ -3266,7 +3266,10 @@ const pages: Scene[] = [
       await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
     },
   },
-  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/user/tiles.ts", "components/settings.tsx", "components/settings/registry.tsx", "components/settings/user-context.tsx", "components/settings/admin-context.tsx"] },
+  // Phones: the search and the list; its first entry leads to the cards.
+  { id: "settings-overview", group: "Pages", title: "Settings on a phone: the overview behind the list", path: "#settings/overview", devices: ["phone"], covers: ["components/settings/start.tsx", "lib/settings-back.ts"] },
+  { id: "settings-section", group: "Pages", title: "A settings section – on phones one named arrow back", path: "#settings/appearance", covers: ["components/settings/shell.tsx", "components/settings-back.tsx", "components/history-buttons.tsx", "app/settings-screen.css"] },
+  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["components/settings/start.tsx", "components/settings/nav.tsx", "components/settings/user/tiles.ts", "components/settings.tsx", "components/settings/registry.tsx", "components/settings/user-context.tsx", "components/settings/admin-context.tsx"] },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
   // The setup wizards of the settings (step dialog): SSO / directory,
@@ -3341,9 +3344,6 @@ const pages: Scene[] = [
       await waitDialog(page, "Set up a custom domain");
     },
   },
-  // On phones the list of sections, with its search and the fold button
-  // beside it, sits below the overview (the page scrolls in its own
-  // container, so a full-page shot would not reach it): scroll it in.
   {
     id: "admin-home",
     group: "Pages",
@@ -3351,9 +3351,7 @@ const pages: Scene[] = [
     path: "#settings/instance",
     covers: ["components/charts.tsx", "components/settings/admin/live-panels.tsx", "components/settings/nav.tsx", "app/settings-screen.css"],
     steps: async (page) => {
-      const top = page.locator(".sv-side-top");
-      await top.waitFor();
-      await top.evaluate((e) => e.scrollIntoView({ block: "start" }));
+      await page.locator(".sv-start-instance .sv-start-tile").first().waitFor();
     },
   },
   // The key figures of Überwachung with the numbers of a busy instance
