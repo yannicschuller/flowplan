@@ -1,6 +1,6 @@
 import { all } from "@/modules/platform/db";
 import type { FilterGroup, Identity } from "@/modules/shared/types";
-import { personalFiltersSchema } from "./personal-filters";
+import { personalFiltersSchema } from "@/modules/database-model/personal-filters";
 
 // Every stored personal filter of the person on one page, by view.
 export async function personalFilters(user: Pick<Identity, "id">, pageId: string, viewIds?: string[]): Promise<Record<string, FilterGroup>> {

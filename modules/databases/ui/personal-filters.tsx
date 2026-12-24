@@ -18,7 +18,7 @@ import { browserZone } from "@/modules/shared/date-values";
 import { conditionTimeZone, effectiveFilterGroup, filterCount, hasRelativeFilters, operatorsFor } from "@/modules/database-model/database-filters";
 import { filterChipText } from "@/modules/database-model/database-phone";
 import { filterChipLabel } from "@/modules/databases/view-toolbar";
-import { MAX_PERSONAL_FILTERS, replacePersonalRule } from "@/modules/databases/personal-filters";
+import { MAX_PERSONAL_FILTERS, replacePersonalRule } from "@/modules/database-model/personal-filters";
 import type { Field, FilterGroup, FilterNode, Row, User, View } from "@/modules/shared/types";
 
 export function PersonalFilterBar({

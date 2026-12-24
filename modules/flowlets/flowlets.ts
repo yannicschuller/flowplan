@@ -41,7 +41,7 @@ import { requirePlaintext } from "@/modules/auth/e2ee-server";
 import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { filterGroupSchema, matchesFilterGroup } from "@/modules/database-model/database-filters";
 import { queryDatabaseRows } from "@/modules/databases/database-query";
-import { personalFiltersSchema, withPersonalFilters } from "@/modules/databases/personal-filters";
+import { personalFiltersSchema, withPersonalFilters } from "@/modules/database-model/personal-filters";
 import { cellText } from "@/modules/shared/cell-text";
 import { personIds } from "@/modules/database-model/person-values";
 import { patchBase } from "@/modules/databases/row-patch";

@@ -204,7 +204,7 @@ import {
 import { defaultFeed } from "@/modules/database-model/database-feed";
 import { checklistBulkCommands, checklistConfig, checklistNewRecord, checklistRule, groupableForChecklist, tickValue, type ChecklistBulk } from "@/modules/database-model/checklist-view";
 import { CHECKLIST_META_MAX } from "@/modules/shared/checklist-schema";
-import { EMPTY_PERSONAL, hasPersonalFilters, readyPersonal, replacePersonalRule, withPersonalFilters } from "@/modules/databases/personal-filters";
+import { EMPTY_PERSONAL, hasPersonalFilters, readyPersonal, replacePersonalRule, withPersonalFilters } from "@/modules/database-model/personal-filters";
 import { PersonalFilterBar, ViewSortLine } from "@/modules/databases/ui/personal-filters";
 import { dropCommitted, dropTicker, keepSame } from "@/modules/ui/drag-feedback";
 import { useFilterClock } from "@/modules/databases/ui/use-filter-clock";

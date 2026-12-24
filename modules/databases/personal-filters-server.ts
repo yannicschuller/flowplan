@@ -1,4 +1,4 @@
-// Personal filters (#1347, modules/databases/personal-filters.ts), stored in the person's
+// Personal filters (#1347, modules/database-model/personal-filters.ts), stored in the person's
 // account (table view_personal_filters) and therefore the same on all their
 // devices. Keyed by the page that holds the view – the database, or the
 // document (or the database whose record) a linked database sits in – and
@@ -12,7 +12,7 @@ import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { HttpError } from "@/modules/platform/http-error";
 import { transformFilterGroup } from "@/modules/database-model/database-filters";
-import { hasPersonalFilters, personalFiltersSchema } from "./personal-filters";
+import { hasPersonalFilters, personalFiltersSchema } from "@/modules/database-model/personal-filters";
 import type { Field, FilterGroup, Identity, View } from "@/modules/shared/types";
 
 const uuid = z.string().uuid();

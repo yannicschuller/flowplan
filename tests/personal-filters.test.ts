@@ -20,7 +20,7 @@ const { queryRows } = await import("../modules/database-model/database");
 const { commandActionNames, commandActions } = await import("../modules/api/openapi");
 const { deleteInactiveAccount } = await import("../modules/auth/account-deletion");
 const { USER_REFERENCES } = await import("../modules/auth/account-merge");
-const { hasPersonalFilters, personalFiltersSchema, readyPersonal, replacePersonalRule, withPersonalFilters, MAX_PERSONAL_FILTERS } = await import("../modules/databases/personal-filters");
+const { hasPersonalFilters, personalFiltersSchema, readyPersonal, replacePersonalRule, withPersonalFilters, MAX_PERSONAL_FILTERS } = await import("../modules/database-model/personal-filters");
 
 const cond = (field: string, op: Filter["op"], value = "", extra = {}) => ({ kind: "condition" as const, field, op, value, ...extra });
 const group = (...rules: FilterGroup["rules"]): FilterGroup => ({ kind: "group", join: "and", rules });
