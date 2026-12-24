@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Am Handy lassen sich Blöcke zuverlässig am Griff verschieben: Gerade nach oben oder unten gezogen passierte bisher nichts, und ein leicht seitlich verrutschter Finger baute Spalten",
+  "en": "On phones, blocks move reliably by their handle: dragged straight up or down nothing happened before, and a finger drifting slightly sideways built columns",
+  "fr": "Sur téléphone, les blocs se déplacent de façon fiable par leur poignée : tirés tout droit vers le haut ou le bas, rien ne se passait, et un doigt légèrement dévié créait des colonnes",
+  "zh": "在手机上，现在可以通过手柄可靠地移动块：以前垂直向上或向下拖动时没有任何反应，而手指稍微偏向一侧就会创建分栏",
+  "issues": []
+}
