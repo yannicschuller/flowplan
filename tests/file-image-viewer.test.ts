@@ -32,6 +32,7 @@ const React = await import("react");
 const { act } = React;
 const { createRoot } = await import("react-dom/client");
 const { FileImageHost, fileImageAt, fileImageProps, isViewableImage } = await import("../modules/databases/ui/file-image-viewer");
+const { viewerEntryLeft } = await import("../modules/ui/ui/use-viewer-entry");
 
 const FILE = "/api/files/0b7c2a8e-4c1d-4e5f-9a6b-1c2d3e4f5a6b";
 const link = (href: string, text: string, attrs: Record<string, string> = {}) => {
@@ -163,5 +164,7 @@ test("in a modal record: the viewer opens in it, Escape and a click beside it cl
 
   document.removeEventListener("keydown", recordKey, true);
   await act(async () => root.unmount());
+  // The last viewer's step of the history is left before the window goes.
+  await viewerEntryLeft();
   document.body.replaceChildren();
 });

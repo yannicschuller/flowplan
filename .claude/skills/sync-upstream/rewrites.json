@@ -44787,7 +44787,7 @@
       "to": [
         "tests/file-image-viewer.test.ts"
       ],
-      "note": "Set the React act environment flag explicitly without casting globalThis. Run dispatchEvent and click in block callbacks and return undefined explicitly to preserve the inferred return type. Pass the original firstChild to fileImageAt, whose MouseEvent target already accepts ChildNode or null. Restore the DOM environment and handle actual element targets and click events when testing modal focus and Escape."
+      "note": "Set the React act environment flag explicitly without casting globalThis. Run dispatchEvent and click in block callbacks and return undefined explicitly to preserve the inferred return type. Pass the original firstChild to fileImageAt, whose MouseEvent target already accepts ChildNode or null. Restore the DOM environment and handle actual element targets and click events when testing modal focus and Escape. Waits for viewerEntryLeft() at the end: its timer ran after the test's window was gone, and the file failed now and then."
     },
     {
       "from": "tests/list-keys.test.ts",

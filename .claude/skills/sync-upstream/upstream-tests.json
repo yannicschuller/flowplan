@@ -6716,7 +6716,7 @@
     },
     "tests/file-image-viewer.test.ts": {
       "upstream": "3e783e3d50be9a73583f4f9115e23d3e8396ac4b",
-      "fork": "d9dddb1ddced48c015a6707fcc4fe044f725f3e4"
+      "fork": "8e28b1d7b57851fe1c0e7d8863e6981527e1e7a5"
     },
     "tests/file-live-name-1143.test.ts": {
       "upstream": "34e3b3970dc18ba9d0a6f7f38ccff14115bcaf70",
