@@ -5,6 +5,10 @@
 // starts and ends is decided in modules/admin-console/ops-warnings-rules.ts; the numbers, the
 // stored state and the sending are in modules/admin-console/ops-warnings-server.ts.
 
+import { z } from "zod";
+import { isOneOf } from "./is-one-of";
+import { jsonMembers, type JsonValue } from "./json-value";
+
 export const WARNING_TRIGGERS = ["memory", "disk", "cpu", "errors", "queues", "services"] as const;
 export type WarningTrigger = (typeof WARNING_TRIGGERS)[number];
 export type WarningLevel = "warning" | "critical";
@@ -35,7 +39,9 @@ export const WARNING_DEFAULTS = {
 };
 export type WarningThresholds = typeof WARNING_DEFAULTS;
 export type WarningThreshold = keyof WarningThresholds;
-export const WARNING_LIMITS: Record<WarningThreshold, [min: number, max: number]> = {
+const isWarningThreshold = (key: string): key is WarningThreshold => Object.hasOwn(WARNING_DEFAULTS, key);
+export const WARNING_THRESHOLDS = Object.keys(WARNING_DEFAULTS).filter(isWarningThreshold);
+export const WARNING_LIMITS = {
   memoryWarnShare: [0.5, 0.98],
   memoryCriticalShare: [0.6, 0.99],
   memoryMinutes: [3, 60],
@@ -53,18 +59,18 @@ export const WARNING_LIMITS: Record<WarningThreshold, [min: number, max: number]
   errorsMinutes: [5, 60],
   queueMinutes: [10, 1440],
   serviceMinutes: [2, 60],
-};
+} satisfies Record<WarningThreshold, [min: number, max: number]>;
 export const isShareThreshold = (key: WarningThreshold) => key.endsWith("Share");
 // Whole numbers only (minutes, hours, a count).
 export const isWholeThreshold = (key: WarningThreshold) => /Minutes|Hours|Count/.test(key);
-export const TRIGGER_THRESHOLDS: Record<WarningTrigger, readonly WarningThreshold[]> = {
+export const TRIGGER_THRESHOLDS = {
   memory: ["memoryWarnShare", "memoryCriticalShare", "memoryMinutes", "memoryRiseShare", "memoryRiseFloorShare"],
   disk: ["diskWarnShare", "diskWarnGb", "diskCriticalShare", "diskWarnHours", "diskCriticalHours"],
   cpu: ["cpuShare", "cpuMinutes"],
   errors: ["errorsCount", "errorsShare", "errorsMinutes"],
   queues: ["queueMinutes"],
   services: ["serviceMinutes"],
-};
+} satisfies Record<WarningTrigger, readonly WarningThreshold[]>;
 // Pairs whose critical side must be the worse one.
 export function thresholdConflict(t: WarningThresholds): "memory" | "disk" | "diskHours" | null {
   if (t.memoryCriticalShare < t.memoryWarnShare) return "memory";
@@ -76,22 +82,23 @@ export function thresholdConflict(t: WarningThresholds): "memory" | "disk" | "di
 export type WarningSettings = { off: WarningTrigger[]; thresholds: WarningThresholds };
 // Stored settings, however old or broken: unknown keys go, values outside
 // their bounds are brought back, a pair that contradicts itself is the default.
-export function cleanWarningSettings(raw: unknown): WarningSettings {
-  const source = (raw && typeof raw === "object" ? raw : {}) as { off?: unknown; thresholds?: unknown };
-  const given = (source.thresholds && typeof source.thresholds === "object" ? source.thresholds : {}) as Record<string, unknown>;
+export function cleanWarningSettings(raw: JsonValue): WarningSettings {
+  const source = jsonMembers(raw);
+  const given = jsonMembers(source.thresholds);
   const thresholds = { ...WARNING_DEFAULTS };
-  for (const key of Object.keys(WARNING_DEFAULTS) as WarningThreshold[]) {
-    const value = given[key];
-    if (typeof value !== "number" || !Number.isFinite(value)) continue;
+  for (const key of WARNING_THRESHOLDS) {
+    const value = z.number().safeParse(given[key]);
+    if (!value.success) continue;
     const [min, max] = WARNING_LIMITS[key];
-    const bounded = Math.min(max, Math.max(min, value));
+    const bounded = Math.min(max, Math.max(min, value.data));
     thresholds[key] = isWholeThreshold(key) ? Math.round(bounded) : bounded;
   }
   const back = (...keys: WarningThreshold[]) => keys.forEach((key) => (thresholds[key] = WARNING_DEFAULTS[key]));
   if (thresholds.memoryCriticalShare < thresholds.memoryWarnShare) back("memoryWarnShare", "memoryCriticalShare");
   if (thresholds.diskCriticalShare > thresholds.diskWarnShare) back("diskWarnShare", "diskCriticalShare");
   if (thresholds.diskCriticalHours > thresholds.diskWarnHours) back("diskWarnHours", "diskCriticalHours");
-  const off = Array.isArray(source.off) ? WARNING_TRIGGERS.filter((trigger) => (source.off as unknown[]).includes(trigger)) : [];
+  const stored = Array.isArray(source.off) ? source.off : [];
+  const off = WARNING_TRIGGERS.filter((trigger) => stored.includes(trigger));
   return { off, thresholds };
 }
 
@@ -201,13 +208,13 @@ function warningDetail(p: Record<string, string>, t: T, tag: string): string {
 }
 
 // A warning in words; null when the values are not one (an older or broken row).
-export function warningText(params: Record<string, unknown>, t: T, tag: string): { title: string; detail: string; host: string } | null {
+export function warningText(params: z.core.$loose["in"], t: T, tag: string): { title: string; detail: string; host: string } | null {
   const p = Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v ?? "")]));
-  if (!(WARNING_TRIGGERS as readonly string[]).includes(p.trigger)) return null;
+  if (!isOneOf(WARNING_TRIGGERS, p.trigger)) return null;
   return { title: warningTitle(p, t), detail: warningDetail(p, t, tag), host: p.host || "" };
 }
 // … as one line, for push, e-mail, chat apps and the webhook.
-export function warningLine(params: Record<string, unknown>, t: T, tag: string): string | null {
+export function warningLine(params: z.core.$loose["in"], t: T, tag: string): string | null {
   const text = warningText(params, t, tag);
   // The titles of an all-clear have a colon of their own.
   return text && `${text.title}${text.host ? ` (${text.host})` : ""}${params.state === "end" ? "." : ":"} ${text.detail}`;

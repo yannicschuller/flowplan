@@ -113,6 +113,6 @@ export async function fileSha256(file: Blob, { signal, onRead }: { signal?: Abor
       onRead?.(value.length);
     }
   } finally {
-    void reader.cancel().catch(() => {});
+    reader.cancel().catch(() => console.debug("The file was already closed"));
   }
 }

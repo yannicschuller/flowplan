@@ -28,6 +28,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { journalLocked } from "@/modules/workspaces/page-lock-check";
 import { hiddenFileIds } from "./row-files";
+import { fileContainers } from "@/modules/files/file-containers";
 import { mayDeleteFiles } from "@/modules/files/media-library";
 import { readableFile } from "@/modules/files/file-access";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
@@ -47,6 +48,7 @@ const PROBLEMS = {
 } satisfies Record<FileNameProblem, string>;
 export const RENAME_ENCRYPTED = "In verschlüsselten Bereichen lassen sich Dateien nicht umbenennen.";
 export const RENAME_CHAT = "Dateien aus dem Chat lassen sich nicht umbenennen.";
+export const NAME_TAKEN = "In diesem Ordner gibt es schon eine Datei mit diesem Namen.";
 
 type FileRow = { id: string; page_id: string | null; name: string; deleted_at: string | null; chat_channel_id: string | null; former_names: string | null; in_folder: number };
 
@@ -83,9 +85,8 @@ export async function fileNameState(user: Identity, fileId: string) {
   try {
     const { blocked } = await fileChange(user, fileId);
     // New versions (#1659) need the same right; some files have none.
-    const { versionChange } = await import("@/modules/file-versions/file-versions");
     const version = await one<{ version: number; inked: number }>("SELECT f.version,(SELECT COUNT(*) FROM file_ink i WHERE i.file_id=f.id) inked FROM files f WHERE f.id=?", fileId);
-    const canVersion = !blocked && !(await versionChange(user, fileId)).blocked;
+    const canVersion = !blocked && !(await fileContainers().versionBlocked(user, fileId));
     return {
       id: readable.id,
       name: readable.name,
@@ -145,7 +146,7 @@ export async function renameFile(user: Identity, input: Parameters<CommandRunner
   await transaction(async () => {
     // Names in a folder are unique (#1658, modules/folders/folders.ts).
     if (file.in_folder) {
-      const { folderEdited, nameInFolder, NAME_TAKEN } = await import("@/modules/folders/folders");
+      const { folderEdited, nameInFolder } = fileContainers();
       if ((await nameInFolder(page.id, name, file.id)) !== name) throw new HttpError(409, NAME_TAKEN);
       await folderEdited(user, page.id);
     }

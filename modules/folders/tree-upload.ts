@@ -12,15 +12,19 @@
 // SHA-256 (modules/folders/file-sha256.ts) and left out.
 import { filePageForm } from "@/modules/files/file-page-uploads";
 import { fileSha256 } from "./file-sha256";
+import type { z } from "zod";
 import { TREE_LIMITS } from "./folder-paths";
 import type { CreatedFolder, TreeCheck, TreeMatch } from "./folder-tree";
 import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
+import { errorMessage } from "@/modules/platform/error-message";
 import type { SameNameChoice } from "@/modules/shared/same-names";
 import type { LocalTree, TreeFile } from "./tree-files";
 import { isCancelled, type Progress } from "@/modules/ui/upload-progress";
 
 export type TreeTarget = { spaceId: string; parentId: string | null };
-export type Command = <T>(body: Record<string, unknown>) => Promise<T>;
+// `name`: of the folder, page or space it goes into.
+export type TreePlace = TreeTarget & { name: string };
+export type Command = <T>(body: z.core.$loose["in"]) => Promise<T>;
 
 export type TreePlan = {
   target: TreeTarget;
@@ -239,7 +243,7 @@ export function uploadTree(
     reason = null;
     refusals = { text: "", count: 0 };
     tell(true);
-    void next();
+    go();
   };
   const finish = () => {
     if (state !== "running" || making || folders.length || queue.length || running.size) return;
@@ -260,7 +264,7 @@ export function uploadTree(
         tell();
       }
     } catch (error) {
-      pause(error instanceof Interrupted ? "" : (error as Error).message, error instanceof Interrupted);
+      pause(error instanceof Interrupted ? "" : (errorMessage(error) ?? ""), error instanceof Interrupted);
     } finally {
       making = false;
     }
@@ -279,7 +283,7 @@ export function uploadTree(
       if (cancelled) return interrupted();
       const folder = ids.get(item.file.path);
       if (!folder) throw new Error("");
-      const request = options.send(filePageForm(file, { spaceId: plan.target.spaceId, parentId: null, folder, ...(item.version ? { version: item.version } : {}) }), {
+      const request = options.send(filePageForm(file, { spaceId: plan.target.spaceId, parentId: null, folder, version: item.version ?? undefined }), {
         size: file.size,
         key: item.key,
         again,
@@ -306,14 +310,15 @@ export function uploadTree(
         running.delete(item);
         return pause("", true);
       }
-      const text = (error as Error).message;
+      const text = errorMessage(error) ?? "";
       failed.push({ item, error: text });
       refusals = { text, count: refusals.text === text ? refusals.count + 1 : 1 };
       if (refusals.count >= SAME_REFUSALS && queue.length) pause(text, false);
     } finally {
       running.delete(item);
       onTheirWay--;
-      for (const go of [...waiting]) go();
+      const ready = [...waiting];
+      for (const start of ready) start();
       tell();
     }
   }
@@ -323,12 +328,14 @@ export function uploadTree(
     waiting.delete(go);
     while (state === "running" && queue.length && onTheirWay < AT_ONCE) {
       onTheirWay++;
-      void sendOne(queue.shift()!).then(go);
+      sendOne(queue.shift()!).then(go).catch(console.error);
     }
     if (state === "running" && queue.length) waiting.add(go);
     finish();
   }
-  const go = () => void next();
+  const go = () => {
+    next().catch(console.error);
+  };
   tell(true);
   go();
   return {

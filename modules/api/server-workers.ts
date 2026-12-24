@@ -110,7 +110,8 @@ export async function startWorkers() {
   // E-mail inbound capture over IMAP (INBOUND_IMAP_*), every two minutes.
   startInboundMailWorker();
   // Google / Microsoft 365 calendar sync (modules/calendar/calendar-sync.ts), every ten minutes.
-  startCalendarSyncWorker();
+  // with the calendars of the booking pages (#1666), every minute.
+  startCalendarSyncWorker(async () => await (await import("@/modules/appointments/calendar-round")).appointmentCalendarsRound());
   // External calendars of meeting rooms (modules/rooms/external.ts), every 15 seconds.
   startRoomCalendarWorker();
   // Operations dashboard: refusal counters, daily sweep and health alerts.

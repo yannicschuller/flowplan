@@ -23,6 +23,10 @@ const SendDisplay = lazy(() => loadView(() => import("@/modules/displays/ui/send
 // The upload queue's question for names a folder already has
 // (modules/files/ui/file-page-uploads.tsx, #1659).
 const SameNamesDialog = lazy(() => loadView(() => import("@/modules/file-versions/ui/file-versions-dialog").then((m) => ({ default: m.SameNamesDialog }))));
+// A booked meeting's question about the calendar, and handing it over
+// (modules/scheduling/ui/meeting-view.tsx): the booking pages are built on the meetings.
+const CalendarChanged = lazy(() => loadView(() => import("@/modules/appointments/ui/meeting-booking").then((m) => ({ default: m.CalendarChanged }))));
+const HostChange = lazy(() => loadView(() => import("@/modules/appointments/ui/meeting-booking").then((m) => ({ default: m.HostChange }))));
 // My tasks uses the chat's picker only when assigning a task or record.
 const PeoplePicker = lazy(() => loadView(() => import("@/modules/chat/ui/people-picker").then((m) => ({ default: m.PeoplePicker }))));
 
@@ -44,6 +48,10 @@ declare module "@/modules/ui/host-slots" {
     PeoplePicker: typeof PeoplePicker;
     // The upload queue's: a new version, both, or none of files with a name that is there.
     SameNamesDialog: typeof SameNamesDialog;
+    // The meeting screen's: what happens to a booking whose calendar event changed.
+    CalendarChanged: typeof CalendarChanged;
+    // The meeting screen's: a team's booking goes to another member.
+    HostChange: typeof HostChange;
   }
 }
 
@@ -52,4 +60,4 @@ registerHosts({
   databaseView: () => import("@/modules/screens/ui/database-view"),
 });
 
-registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, SendDisplay, PeoplePicker, SameNamesDialog });
+registerSlots({ SidePanel, useSoftKeyboard, undoFor, ConversationCallChat, SendDisplay, PeoplePicker, SameNamesDialog, CalendarChanged, HostChange });

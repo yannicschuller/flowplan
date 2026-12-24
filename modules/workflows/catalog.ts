@@ -522,6 +522,12 @@ const bookingConfig = z.object({
   // The questions (for the picker only; kept by the editor).
   fields: z.array(z.object({ name: z.string().min(1).max(210) })).max(100).optional(),
 });
+const BOOKING_BEFORE: OutputField[] = [
+  { key: "previousStart", label: OUT.previousStart, type: "datetime" },
+  { key: "previousEnd", label: OUT.previousEnd, type: "datetime" },
+];
+const BOOKING_URL: OutputField[] = [{ key: "url", label: OUT.url, type: "text" }];
+const BOOKING_REASON: OutputField[] = [{ key: "reason", label: OUT.reason, type: "text" }];
 const bookingOutputs = (kind: "made" | "moved" | "cancelled"): OutputField[] => [
   {
     key: "booking",
@@ -532,10 +538,10 @@ const bookingOutputs = (kind: "made" | "moved" | "cancelled"): OutputField[] => 
       { key: "type", label: OUT.bookingType, type: "text" },
       { key: "start", label: OUT.start, type: "datetime" },
       { key: "end", label: OUT.end, type: "datetime" },
-      ...(kind === "moved" ? ([{ key: "previousStart", label: OUT.previousStart, type: "datetime" }, { key: "previousEnd", label: OUT.previousEnd, type: "datetime" }] as OutputField[]) : []),
+      ...(kind === "moved" ? BOOKING_BEFORE : []),
       { key: "page", label: OUT.bookingPage, type: "text" },
       { key: "hosts", label: OUT.hosts, type: "list", item: "text" },
-      ...(kind === "cancelled" ? [] : ([{ key: "url", label: OUT.url, type: "text" }] as OutputField[])),
+      ...(kind === "cancelled" ? [] : BOOKING_URL),
     ],
   },
   {
@@ -551,7 +557,7 @@ const bookingOutputs = (kind: "made" | "moved" | "cancelled"): OutputField[] => 
   },
   // The children are the page's questions (filled in by the editor).
   { key: "answers", label: OUT.answers, type: "object" },
-  ...(kind === "made" ? [] : ([{ key: "reason", label: OUT.reason, type: "text" }] as OutputField[])),
+  ...(kind === "made" ? [] : BOOKING_REASON),
 ];
 
 export const NODE_TYPES: NodeSpec[] = [

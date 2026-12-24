@@ -133,6 +133,8 @@ import "@/modules/chat/chat-registrations";
 // The displays of a call and the calls of a booked room (modules/calls/call-extras-registry.ts, modules/rooms/meeting-calls.ts).
 import "@/modules/displays/call-registration";
 import "@/modules/calls/room-calls";
+// The booking of a meeting and whose bookings start a workflow (modules/calls/meeting-bookings.ts, modules/workflows/booking-triggers.ts).
+import "@/modules/appointments/registrations";
 // The calendar statuses of the chat's presence register from scheduling (modules/chat/presence.ts).
 import "@/modules/scheduling/calendar-status";
 // Install the document search port for command and data-step entry points.
@@ -2875,7 +2877,7 @@ async function runCommand(
         break;
       // Names a folder already has, before an upload into it (#1659).
       case "folder.sameNames":
-        result = await (await import("@/modules/file-versions/file-versions")).sameNames(user, b);
+        result = await (await import("@/modules/folders/folder-same-names")).sameNames(user, b);
         break;
       // A folder with its subfolders on its way in (#1660, modules/folders/folder-tree.ts):
       // what is there already, and the folders themselves, in one step.

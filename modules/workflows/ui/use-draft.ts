@@ -6,7 +6,7 @@
 // The people editing along come back with every answer (presence).
 // Edits go through `change(graph => graph)`: the new graph is written into
 // the document as changes (writeGraph), undo and redo cover only the own.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffectEvent, useRef, useState } from "react";
 import { errorText } from "@/modules/platform/error-message";
 import * as Y from "yjs";
 import { api, ApiError, sessionEnded } from "@/modules/ui/ui/ui";
@@ -93,18 +93,22 @@ export function useWorkflowDraft(input: { pageId: string; state: string; generat
     kept.current = now;
     part.current?.keep({ update: Y.encodeStateAsUpdate(doc, lastVector.current) }).catch(console.error);
   }, [doc]);
+  // Kept by an earlier window and not sent yet: shown here, sent by the sender.
+  const showKept = useEffectEvent((draft: Y.Doc, name: string, writer: PartWriter<BoardPart> | null) => {
+    waitingParts<BoardPart>(name, writer?.key)
+      .then((waiting) => {
+        if (part.current !== writer) return;
+        for (const p of waiting) Y.applyUpdate(draft, p.content.update, "remote");
+      })
+      .catch(console.error);
+  });
   useSubscription(() => {
     part.current = null;
     if (!editable) return () => {};
     const name = `flowplan-workflow:${pageId}:${generation}`;
     const writer = openPartWriter<BoardPart>({ kind: "workflow", name, pageId, generation });
     part.current = writer;
-    waitingParts<BoardPart>(name, writer?.key)
-      .then((waiting) => {
-        if (part.current !== writer) return;
-        for (const p of waiting) Y.applyUpdate(doc, p.content.update, "remote");
-      })
-      .catch(console.error);
+    showKept(doc, name, writer);
     // Closed, not forgotten: the save on leaving (below) runs after this and still keeps its changes.
     return () => writer?.close();
   }, [doc, editable, generation, pageId]);

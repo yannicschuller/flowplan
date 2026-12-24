@@ -23,7 +23,7 @@ import { HttpError } from "@/modules/platform/http-error";
 import { contentLocale } from "@/modules/platform/content-locale";
 import { all, id as newId, one, run, sql, transaction } from "@/modules/platform/db";
 import { validZone } from "@/modules/shared/date-values";
-import { CHALLENGE_TTL_MS, MIN_ANSWER_MS, POW_FAILED, TOO_FAST, issueChallenge, proofSchema, readChallenge, solves } from "@/modules/forms/form-protection";
+import { MIN_ANSWER_MS, POW_FAILED, TOO_FAST, issueChallenge, proofSchema, readChallenge, solves, takeChallenge } from "@/modules/forms/form-protection";
 import { cancelMeeting, createMeeting, meetingRow, updateMeeting } from "@/modules/calls/meetings";
 import { localToMs, msToLocal } from "@/modules/shared/time";
 import { readToken } from "@/modules/calls/tokens";
@@ -91,13 +91,13 @@ async function shownPeople(page: Offer["page"], offers: Offer[]): Promise<{ peop
   return { people: rows.map((r) => ({ name: r.name, picture: r.avatar || null })) };
 }
 // A picture shown on an open team page; anything else is not there.
-export async function personPicture(pageSlug: unknown, version: unknown, address: string, now = Date.now()) {
+export async function personPicture(pageSlug: string | null, version: string | null, address: string, now = Date.now()) {
   limit("book-picture", address, 300, 10 * MINUTE, now);
-  const open = typeof pageSlug === "string" && typeof version === "string" && /^[0-9a-f]{16}$/.test(version) ? await publicPageOf(pageSlug) : null;
+  const open = pageSlug !== null && version !== null && /^[0-9a-f]{16}$/.test(version) ? await publicPageOf(pageSlug) : null;
   // Whoever can be booked there, also through a type only by one-time link.
   const row =
     open && !open.page.user_id && open.page.people
-      ? await one<{ mime: string; data: Uint8Array }>("SELECT a.mime,a.data FROM user_avatars a JOIN users u ON u.id=a.user_id AND u.disabled=0 JOIN appt_members m ON m.user_id=u.id AND m.page_id=? AND m.hosts=1 AND m.agreed_at IS NOT NULL WHERE u.avatar=?", open.page.id, version as string)
+      ? await one<{ mime: string; data: Uint8Array }>("SELECT a.mime,a.data FROM user_avatars a JOIN users u ON u.id=a.user_id AND u.disabled=0 JOIN appt_members m ON m.user_id=u.id AND m.page_id=? AND m.hosts=1 AND m.agreed_at IS NOT NULL WHERE u.avatar=?", open.page.id, version)
       : undefined;
   return row ?? fail(404, BOOKING_TEXTS.gone);
 }
@@ -108,11 +108,11 @@ export const linkOffer = async (token: string, now = Date.now()): Promise<Public
 async function offerView(o: Offer | null, now: number): Promise<PublicOffer | null> {
   if (!o) return null;
   const c = o.config;
-  return { page: { slug: o.page.slug, name: o.name }, type: typeView(o.type, c), questions: c.questions, asksPhone: asksPhone(c), confirm: c.confirm, kept: !!c.contact, timeZone: c.timeZone, lastDay: now + (c.horizon + 1) * DAY, ...(o.team ? { ...(await shownPeople(o.page, [o])), together: o.together } : {}) };
+  return { page: { slug: o.page.slug, name: o.name }, type: typeView(o.type, c), questions: c.questions, asksPhone: asksPhone(c), confirm: c.confirm, kept: !!c.contact, timeZone: c.timeZone, lastDay: now + (c.horizon + 1) * DAY, ...(o.team && { ...(await shownPeople(o.page, [o])), together: o.together }) };
 }
 
 const span = z.object({ from: z.coerce.number().int().nonnegative(), to: z.coerce.number().int() }).refine((s) => s.to > s.from && s.to - s.from <= 45 * DAY, "Ungültiger Zeitraum.");
-export async function bookingSlots(where: Where, range: unknown, address: string, now = Date.now()) {
+export async function bookingSlots(where: Where, range: Parameters<typeof span.parse>[0], address: string, now = Date.now()) {
   limit("book-slots", address, 120, 10 * MINUTE, now);
   const o = await offerFor(where, now);
   const { from, to } = span.parse(range);
@@ -137,7 +137,7 @@ const requestInput = z.object({
   timeZone: z.string().max(100).refine(validZone, "Ungültige Zeitzone."),
   answers: z.record(z.string().max(60), z.string().max(5000)).default({}),
   proof: z.unknown().optional(),
-  website: z.unknown().optional(),
+  website: z.union([z.string().trim(), z.unknown()]).optional(),
 });
 export type Requested = { state: "held" | "confirmed"; after?: AfterBooking };
 // What a visitor gets to see once it is firm: from the type's settings only.
@@ -145,12 +145,12 @@ const afterOf = (c: TypeConfig | undefined): AfterBooking => {
   const url = c?.after.kind === "redirect" ? onwardUrl(c.after.url) : null;
   return url ? { url } : c?.after.kind === "text" && c.after.text ? { text: c.after.text } : null;
 };
-export async function requestBooking(input: unknown, address: string, now = Date.now()): Promise<Requested> {
+export async function requestBooking(input: Parameters<typeof requestInput.parse>[0], address: string, now = Date.now()): Promise<Requested> {
   const b = requestInput.parse(input);
   limit("book-request", address, 12, HOUR, now);
   const offer = await offerFor(b, now);
   // A field people never see: answered as if it had worked.
-  if (typeof b.website === "string" ? b.website.trim() : b.website) return { state: offer.config.confirm ? "held" : "confirmed" };
+  if (b.website) return { state: offer.config.confirm ? "held" : "confirmed" };
   const proof = proofSchema.safeParse(b.proof);
   const challenge = proof.success ? readChallenge(proof.data.challenge, challengeFor(offer.type.id), now) : null;
   if (!proof.success || !challenge || !solves(proof.data.challenge, proof.data.nonce, challenge.d)) return fail(400, POW_FAILED);
@@ -165,7 +165,7 @@ export async function requestBooking(input: unknown, address: string, now = Date
     const o = await offerOfType(offer.type.id);
     // Since a moment ago only by a one-time link?
     if (!o || (!o.team && o.hosts[0].id !== offer.hosts[0].id) || (!offer.linkId && o.type.enabled !== TYPE_LISTED)) return fail(404, BOOKING_TEXTS.gone);
-    if (!(await run("INSERT INTO form_challenges(id,expires) VALUES(?,?) ON CONFLICT(id) DO NOTHING", challenge.i, challenge.t + CHALLENGE_TTL_MS)).changes) fail(400, POW_FAILED);
+    if (!(await takeChallenge(challenge))) fail(400, POW_FAILED);
     // Asked again: someone else may have used the link meanwhile.
     if (offer.linkId && !(await linkFree(offer.linkId, now))) fail(404, BOOKING_TEXTS.used);
     // Nobody keeps many times to themselves by not clicking.
@@ -226,9 +226,9 @@ async function makeFirm(hosts: string[], b: Booking, now: number, verified: bool
         start: exact ? local : msToLocal(b.starts_at, "UTC"),
         timeZone: exact ? zone : "UTC",
         duration: Math.round((b.ends_at - b.starts_at) / MINUTE),
-        ...(hosts.length > 1 ? { members: hosts.slice(1) } : {}),
+        ...(hosts.length > 1 && { members: hosts.slice(1) }),
         emails: [{ email: b.visitor.email, name: b.visitor.name }],
-        ...(b.room_id ? { room: { id: b.room_id } } : {}),
+        ...(!!b.room_id && { room: { id: b.room_id } }),
       },
       now,
       {
@@ -264,7 +264,8 @@ export type PublicBooking = {
   // Only in the answer to the click that made it firm.
   after?: AfterBooking;
 };
-async function byToken(token: unknown, now: number) {
+type Token = Parameters<typeof readToken>[0];
+async function byToken(token: Token, now: number) {
   const t = readToken(token, "booking", now);
   const b = t && (await bookingById(t.meeting));
   if (!t || !b || b.nonce !== t.nonce) return fail(404, BOOKING_TEXTS.link);
@@ -272,7 +273,7 @@ async function byToken(token: unknown, now: number) {
 }
 const stateOf = (b: Booking, now: number): BookingState =>
   b.state === "cancelled" ? "cancelled" : b.state === "held" ? (Number(b.hold_until) > now ? "held" : "expired") : !b.meeting_id ? "cancelled" : b.ends_at <= now ? "over" : "confirmed";
-export async function publicBooking(token: unknown, address: string, now = Date.now()): Promise<PublicBooking> {
+export async function publicBooking(token: Token, address: string, now = Date.now()): Promise<PublicBooking> {
   limit("book-link", address, 120, 10 * MINUTE, now);
   const b = await byToken(token, now);
   const offer = await offerOfType(b.type_id);
@@ -305,7 +306,7 @@ function askedFor(o: Offer, b: Booking, hosts: string[], every = true): Asked {
   };
 }
 
-export async function confirmBooking(token: unknown, address: string, now = Date.now()): Promise<PublicBooking> {
+export async function confirmBooking(token: Token, address: string, now = Date.now()): Promise<PublicBooking> {
   limit("book-change", address, 30, 10 * MINUTE, now);
   const first = await byToken(token, now);
   if (first.state === "held") {
@@ -349,20 +350,23 @@ export async function confirmBooking(token: unknown, address: string, now = Date
 }
 
 // The other times this booking could take.
-export async function moveSlots(token: unknown, range: unknown, address: string, now = Date.now()) {
+export async function moveSlots(token: Token, range: Parameters<typeof span.parse>[0], address: string, now = Date.now()) {
   limit("book-slots", address, 120, 10 * MINUTE, now);
   const b = await byToken(token, now);
   const { from, to } = span.parse(range);
   const offer = stateOf(b, now) === "confirmed" ? await offerOfType(b.type_id) : null;
-  if (!offer) return { starts: [] as number[] };
+  const none: number[] = [];
+  if (!offer) return { starts: none };
   const hosts = await hostsOf(b);
   return { starts: !hosts.length ? [] : (await listedTimes(askedFor(offer, b, hosts), from, to, { now, except: b })).filter((s) => s !== b.starts_at) };
 }
 
 const reasonInput = z.string().trim().max(500).default("");
-export async function moveBooking(token: unknown, start: unknown, reason: unknown, address: string, now = Date.now()): Promise<PublicBooking> {
+const startInput = z.number().int().positive();
+type Reason = Parameters<typeof reasonInput.parse>[0];
+export async function moveBooking(token: Token, start: Parameters<typeof startInput.parse>[0], reason: Reason, address: string, now = Date.now()): Promise<PublicBooking> {
   limit("book-change", address, 30, 10 * MINUTE, now);
-  const to = z.number().int().positive().parse(start);
+  const to = startInput.parse(start);
   const why = reasonInput.parse(reason ?? undefined);
   const first = await byToken(token, now);
   const offer = await offerOfType(first.type_id);
@@ -394,7 +398,7 @@ export async function moveBooking(token: unknown, start: unknown, reason: unknow
   return await publicBooking(token, "", now);
 }
 
-export async function cancelBooking(token: unknown, reason: unknown, address: string, now = Date.now()): Promise<PublicBooking> {
+export async function cancelBooking(token: Token, reason: Reason, address: string, now = Date.now()): Promise<PublicBooking> {
   limit("book-change", address, 30, 10 * MINUTE, now);
   const why = reasonInput.parse(reason ?? undefined);
   const first = await byToken(token, now);

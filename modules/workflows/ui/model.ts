@@ -3,7 +3,7 @@
 // nodes (triggers first, then along the edges), labels, one-line summaries
 // and the output tree of the placeholder picker. Client-only helpers; the
 // graph model itself is modules/workflows/graph.ts.
-import type { FollowablePage } from "@/modules/appointments/follow";
+import type { FollowablePage } from "@/modules/workflows/booking-triggers";
 import { aiFieldOutputs, isTrigger, nodeSpec, NODE_TYPES, PORT_TEXT, RECORD_OUTPUT, type NodeCategory, type NodeSpec, type OutputField } from "@/modules/workflows/catalog";
 import { isConfigText } from "@/modules/workflows/node-schema";
 import { z } from "zod";

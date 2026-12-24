@@ -173,7 +173,7 @@ export function NewPageDialog({
   // Kinds of a switched-off feature leave out their tile (#378) – unless
   // one was asked for already (it stays chosen).
   // Nor folders in an end-to-end encrypted space (#1658).
-  const noFolder = !!(boot.spaces.find((s) => s.id === spaceId) as { encrypted?: number } | undefined)?.encrypted;
+  const noFolder = !!boot.spaces.find((s) => s.id === spaceId)?.encrypted;
   const types = allTypes.filter(
     (type) => type.id === chosen || type.id === "template" || (moduleShownIn(hiddenModules, PAGE_KIND_MODULE[type.id]) && !(type.id === "folder" && noFolder)),
   );

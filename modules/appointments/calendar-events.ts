@@ -20,8 +20,7 @@ import { meetingWhenParams } from "@/modules/shared/when-text";
 import type { Identity } from "@/modules/shared/types";
 import { changeEvent, enterEvent, eventTime, plannedId, removeEvent, type BookedEvent } from "./calendar-api";
 import { connectionById, targetOf, tellPerson } from "./calendars";
-import type { BookingChange } from "./events";
-import type { CalendarQuestion } from "./shared";
+import type { BookingChange, CalendarQuestion } from "./shared";
 import { bookingById, hostsOf, meetingAddress, offerOfType, placeOf } from "./store";
 
 const MINUTE = 60_000,
@@ -90,7 +89,7 @@ const personOf = async (row: EventRow) => (await connectionById(row.connection_i
 
 // ---- Telling the calendar ----
 
-const runtime = globalThis as unknown as { flowplanEntering?: Promise<void> };
+const runtime: typeof globalThis & { flowplanEntering?: Promise<void> } = globalThis;
 // One worker per process; what is queued meanwhile is picked up by it or by
 // a second look afterwards.
 export function work(now = Date.now()): Promise<void> {
@@ -159,7 +158,10 @@ async function again(row: EventRow) {
     return;
   }
   // Over by now: nothing to enter any more.
-  if (b.ends_at < now) return void (await run("UPDATE appt_events SET done=version WHERE id=?", row.id));
+  if (b.ends_at < now) {
+    await run("UPDATE appt_events SET done=version WHERE id=?", row.id);
+    return;
+  }
   const m = tries === 7 && b.meeting_id ? await meetingRow(b.meeting_id) : undefined;
   const person = m && (await personOf(row));
   if (m && person)
@@ -213,7 +215,7 @@ async function compare(row: EventRow, found: Awaited<ReturnType<typeof eventTime
     subtype: "booking_ask",
     body: `${ask === "deleted" ? "Im Kalender gelöscht" : "Im Kalender verschoben"}: ${m.title}`,
     link: `#meeting/${m.id}`,
-    params: { meeting: m.title, found: ask, ...(ask === "moved" ? meetingWhenParams(start!, Math.max(1, Math.round((end! - start!) / MINUTE)), m.time_zone) : {}) },
+    params: { meeting: m.title, found: ask, ...(ask === "moved" && meetingWhenParams(start!, Math.max(1, Math.round((end! - start!) / MINUTE)), m.time_zone)) },
   });
 }
 
@@ -234,7 +236,7 @@ const answerInput = z.object({ bookingId: z.uuid(), answer: z.enum(["cancel", "m
 // time in the calendar. keep: the booking stays, the calendar gets it back.
 // With several members any of them may cancel or move it for all; keeping it
 // concerns only the own calendar.
-export async function answerCalendar(user: Identity, input: unknown, now = Date.now()) {
+export async function answerCalendar(user: Identity, input: Parameters<typeof answerInput.parse>[0], now = Date.now()) {
   const a = answerInput.parse(input);
   const b = await bookingById(a.bookingId);
   if (!b || !(await hostsOf(b)).includes(user.id)) throw new HttpError(404, "Diese Buchung gibt es nicht (mehr).");

@@ -15,7 +15,6 @@
 // the format version), every mapped id is checked against what the
 // importing person may read, and nothing in it runs before a person
 // activates the draft.
-import { followablePages } from "@/modules/appointments/follow";
 import type { CommandRunner } from "@/modules/platform/command-runner";
 import { errorMessage } from "@/modules/platform/error-message";
 import { z } from "zod";
@@ -35,6 +34,7 @@ import { appUrl } from "@/modules/platform/app-url";
 import { HttpError } from "@/modules/platform/http-error";
 import { pageRole } from "@/modules/workspaces/permissions";
 import type { Identity, Page } from "@/modules/shared/types";
+import { bookingTriggers } from "./booking-triggers";
 import { GRAPH_FORMAT, GRAPH_LIMITS, GRAPH_VERSION, parseGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { draftOf, replaceDraft, requireWorkflow } from "./store";
 import { databaseFields } from "./nodes/data";
@@ -106,7 +106,7 @@ const idsIn = (graph: WorkflowGraph) => {
 // own; of the types only those of that page.
 async function ownBookings(user: Identity, workspaceId: string, graph: WorkflowGraph): Promise<WorkflowGraph> {
   if (!graph.nodes.some((n) => n.type.startsWith("trigger.booking."))) return graph;
-  const pages = await followablePages(user, workspaceId);
+  const pages = await bookingTriggers().pages(user, workspaceId);
   return {
     ...graph,
     nodes: graph.nodes.map((n) => {

@@ -106,7 +106,7 @@ function WorkspaceTrash({
     const reload = liveReload(
       () => reloadAll(),
       LIVE_GAP_MS,
-      { now: () => Date.now(), hidden: () => document.visibilityState === "hidden", setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (id) => window.clearTimeout(id as number) },
+      { now: () => Date.now(), hidden: () => document.visibilityState === "hidden", setTimeout: (fn, ms) => window.setTimeout(fn, ms), clearTimeout: (id) => window.clearTimeout(id) },
     );
     window.addEventListener("flowplan:workspace-changed", reload.signal);
     document.addEventListener("visibilitychange", reload.shown);

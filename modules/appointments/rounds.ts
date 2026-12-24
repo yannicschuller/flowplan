@@ -1,5 +1,5 @@
 // The appointments' round (#1655), with the meetings' reminders on the
-// cluster's leader (modules/scheduling/reminders.ts): the reminder mails to
+// cluster's leader (modules/api/notification-hooks.ts): the reminder mails to
 // visitors, those afterwards (./afterwards.ts), visitors still to be entered
 // in a database (./entries.ts), times held that nobody confirmed, and what is forgotten – a
 // visitor's name, address, answers and reason 30 days after the appointment

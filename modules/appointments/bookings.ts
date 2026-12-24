@@ -1,16 +1,13 @@
 // Bookings for the API and MCP (#1657): GET /api/scheduling/bookings, the
-// tools of modules/mcp/mcp-appointments.ts and the command "appointments.cancel".
-// The same rights as in the interface: one's own bookings with everything
-// the visitor gave, those of a team page one manages with the name only
-// (./follow.ts bookingFor), and cancelling by whoever may cancel the
-// booking's meeting.
+// tools of modules/mcp/mcp-appointments.ts. The same rights as in the
+// interface: one's own bookings with everything the visitor gave, those of a
+// team page one manages with the name only (./follow.ts bookingFor).
 import { z } from "zod";
 import { all } from "@/modules/platform/db";
-import { cancelMeeting } from "@/modules/calls/meetings";
 import type { Identity } from "@/modules/shared/types";
-import { bookingFor, maySee } from "./follow";
+import { bookingFor } from "./follow";
 import { ownAppointments } from "./manage";
-import { fail, requireOwn, uuid } from "./own";
+import { requireOwn, uuid } from "./own";
 import { HOSTED, bookingById } from "./store";
 import { teamAppointments } from "./team";
 
@@ -38,14 +35,14 @@ export async function listBookings(user: Identity, input: { workspaceId: unknown
   const bookings = [];
   for (const { id } of rows) {
     const b = await bookingById(id);
-    const view = b && (await bookingFor(user.id, b));
+    const view = b && (await bookingFor(user, b));
     if (view) bookings.push(view);
   }
   return { bookings };
 }
 
 // The types one can be booked with, and those of the team pages one manages.
-export async function listTypes(user: Identity, workspaceId: unknown, now = Date.now()) {
+export async function listTypes(user: Identity, workspaceId: Parameters<typeof uuid.parse>[0], now = Date.now()) {
   const own = await ownAppointments(user, workspaceId, now);
   const view = (page: { slug: string; title: string; enabled: boolean }, base: string, types: typeof own.types) => ({
     address: `${base}${page.slug}`,
@@ -59,15 +56,4 @@ export async function listTypes(user: Identity, workspaceId: unknown, now = Date
     teams.push({ id: t.id, ...view(team.page, team.base, team.types) });
   }
   return { page: view(own.page, own.base, own.types), teams };
-}
-
-// The visitor gets the same e-mail as after a click.
-export async function cancelBooked(user: Identity, input: unknown, now = Date.now()) {
-  const { bookingId } = z.object({ bookingId: uuid }).parse(input);
-  const b = await bookingById(bookingId);
-  if (!b || !(await maySee(user, b))) return fail(404, "Diese Buchung gibt es nicht (mehr).");
-  await requireOwn(user, b.workspace_id);
-  if (b.state !== "confirmed" || !b.meeting_id || b.ends_at <= now) return fail(409, "Das geht nur bei kommenden Terminen.");
-  await cancelMeeting(user, { meetingId: b.meeting_id }, now);
-  return { ok: true };
 }

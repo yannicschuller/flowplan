@@ -24,7 +24,7 @@ const WAIT_MS = 5000;
 async function savesDone() {
   if (!running.size) return;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  await Promise.race([Promise.allSettled([...running]), new Promise((done) => (timer = setTimeout(done, WAIT_MS)))]);
+  await Promise.race([Promise.allSettled(running), new Promise((done) => (timer = setTimeout(done, WAIT_MS)))]);
   clearTimeout(timer);
 }
 // `load`'s answer, from after the last save that ended. Someone who saves

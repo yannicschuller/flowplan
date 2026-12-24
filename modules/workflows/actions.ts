@@ -26,9 +26,9 @@ import { sealWorkflowCredential } from "@/modules/platform/sealed-values";
 import { workflowChatHooks } from "@/modules/notifications/webhooks";
 import { workflowPdfPort } from "./pdf-port";
 import { flowletPowers } from "@/modules/flowlets/flowlet-actions";
-import { followablePages } from "@/modules/appointments/follow";
 import type { Identity, Page } from "@/modules/shared/types";
 import { afterStep, type RunRow } from "./engine";
+import { bookingTriggers } from "./booking-triggers";
 import { graphOf } from "./graph-store";
 import { approvalResult } from "./nodes/logic";
 import { personValue } from "./nodes/data";
@@ -389,7 +389,7 @@ export async function workflowResources(user: Identity, pageId: string) {
   return {
     flowlets,
     // Whose bookings start a workflow (#1657).
-    bookingPages: await followablePages(user, page.workspace_id),
+    bookingPages: await bookingTriggers().pages(user, page.workspace_id),
     chatHooks: await workflowChatHooks(page.workspace_id),
     addresses: addresses.map((a) => ({ id: a.id, label: a.label, signed: !!a.secret, senders: storedSenders(a.senders) })),
     journals,

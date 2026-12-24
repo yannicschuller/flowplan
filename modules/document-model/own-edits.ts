@@ -12,8 +12,8 @@ type SyncMeta = { isChangeOrigin?: boolean; isUndoRedoOperation?: boolean };
 // The Yjs binding's note on a change – for a step another plugin appended,
 // that of the change it was appended to. None on this person's own edits.
 export function syncMetaOf(tr: Transaction): SyncMeta | undefined {
-  const root = (tr.getMeta("appendedTransaction") as Transaction | undefined) ?? tr;
-  return root.getMeta(ySyncPluginKey) as SyncMeta | undefined;
+  const appendedTo: Transaction | undefined = tr.getMeta("appendedTransaction");
+  return (appendedTo ?? tr).getMeta(ySyncPluginKey);
 }
 // Changes of others, the document as it loads, versions shown. This
 // person's own undo and redo come through the binding too, but are own.

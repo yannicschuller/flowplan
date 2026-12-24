@@ -24,9 +24,9 @@ import { APPOINTMENT_LIMITS, slugOf } from "./config";
 import { readWebsites } from "./embed";
 import { entryTargets } from "./entries";
 import { teamOf } from "./hosts";
-import { freePageSlug, savePage, typeView, type OwnType } from "./manage";
 import { ownLinks } from "./one-time";
 import { fail, ownsWorkspace, requireOwn, teamPage, uuid, websitesInput } from "./own";
+import { freePageSlug, savePage, typeView, type OwnType } from "./pages";
 import type { BookingNumbers, OneTimeLink } from "./shared";
 import { bookingById, callsWork, teamHosts, type PageRow, type TypeRow } from "./store";
 
@@ -75,7 +75,7 @@ async function typesOf(page: PageRow): Promise<TeamType[]> {
     out.push({ ...typeView(t), together: !!t.together, hosts: hosts.filter((h) => h.type_id === t.id).map((h) => ({ id: h.user_id, priority: Number(h.priority) })), open: (await teamHosts(t)).length > 0 });
   return out;
 }
-export async function teamAppointments(user: Identity, teamId: unknown, now = Date.now()): Promise<TeamAppointments> {
+export async function teamAppointments(user: Identity, teamId: Parameters<typeof uuid.parse>[0], now = Date.now()): Promise<TeamAppointments> {
   const page = await teamPage(user, uuid.parse(teamId));
   const wid = page.workspace_id;
   const people = await all<TeamPerson>(`SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=? AND ${FULL} ORDER BY u.name,u.id`, wid);
@@ -85,7 +85,8 @@ export async function teamAppointments(user: Identity, teamId: unknown, now = Da
   for (const { id } of await all<{ id: string }>("SELECT id FROM appt_bookings WHERE team_id=? AND ends_at>? AND (state='confirmed' OR (state='held' AND hold_until>?)) ORDER BY starts_at,id LIMIT 200", page.id, now, now)) {
     const b = await bookingById(id);
     const team = b && (await teamOf(b, now));
-    if (b && team) upcoming.push({ id: b.id, meetingId: b.meeting_id, type: b.type_name, name: b.visitor.name, start: b.starts_at, end: b.ends_at, state: b.state as TeamBooking["state"], hosts: team.hosts, others: team.others });
+    // Cancelled since the list was read.
+    if (b && team && b.state !== "cancelled") upcoming.push({ id: b.id, meetingId: b.meeting_id, type: b.type_name, name: b.visitor.name, start: b.starts_at, end: b.ends_at, state: b.state, hosts: team.hosts, others: team.others });
   }
   return {
     id: page.id,
@@ -113,7 +114,7 @@ export async function teamAppointments(user: Identity, teamId: unknown, now = Da
 const title = z.string().trim().min(1).max(120);
 const teamInput = z.object({ workspaceId: uuid.optional(), teamId: uuid.optional(), title: title.optional(), slug: z.string().trim().max(60).optional(), intro: z.string().trim().max(APPOINTMENT_LIMITS.intro).optional(), enabled: z.boolean().optional(), people: z.boolean().optional(), websites: websitesInput.optional() });
 // Without `teamId` a new page, off: owners only.
-export async function setTeam(user: Identity, input: unknown, now = Date.now()) {
+export async function setTeam(user: Identity, input: Parameters<typeof teamInput.parse>[0], now = Date.now()) {
   const b = teamInput.parse(input);
   let page: PageRow;
   if (b.teamId) page = await teamPage(user, b.teamId);
@@ -133,10 +134,11 @@ export async function setTeam(user: Identity, input: unknown, now = Date.now()) 
   const team = await teamAppointments(user, page.id, now);
   return { id: team.id, ...team.page, url: `${team.base}${team.page.slug}` };
 }
+const deleteInput = z.object({ teamId: uuid });
 // What is booked stays with whom it is with, as their own; what nobody has
 // any more is only counted for the page and goes with it.
-export async function deleteTeam(user: Identity, input: unknown) {
-  const page = await teamPage(user, z.object({ teamId: uuid }).parse(input).teamId, true);
+export async function deleteTeam(user: Identity, input: Parameters<typeof deleteInput.parse>[0]) {
+  const page = await teamPage(user, deleteInput.parse(input).teamId, true);
   await transaction(async () => {
     await run("DELETE FROM appt_bookings WHERE team_id=? AND (state='held' OR host_id IS NULL)", page.id);
     await run("DELETE FROM appt_pages WHERE id=?", page.id);
@@ -151,10 +153,11 @@ async function dropMember(pageId: string, userId: string) {
   await run("UPDATE appt_members SET hosts=0,agreed_at=NULL WHERE page_id=? AND user_id=?", pageId, userId);
   await run("DELETE FROM appt_members WHERE page_id=? AND user_id=? AND hosts=0 AND manages=0", pageId, userId);
 }
+const memberInput = z.object({ teamId: uuid, userId: uuid, hosts: z.boolean().optional(), manages: z.boolean().optional() });
 // hosts: asked to be booked through the page, or not any more; manages: may
 // change it (owners decide that). Upcoming bookings stay with whom they are.
-export async function setTeamMember(user: Identity, input: unknown, now = Date.now()) {
-  const b = z.object({ teamId: uuid, userId: uuid, hosts: z.boolean().optional(), manages: z.boolean().optional() }).parse(input);
+export async function setTeamMember(user: Identity, input: Parameters<typeof memberInput.parse>[0], now = Date.now()) {
+  const b = memberInput.parse(input);
   const page = await teamPage(user, b.teamId, b.manages !== undefined);
   const row = await one<{ hosts: number; manages: number }>("SELECT hosts,manages FROM appt_members WHERE page_id=? AND user_id=?", page.id, b.userId);
   if ((b.hosts || b.manages) && !(await one(`SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=? AND u.id=? AND ${FULL}`, page.workspace_id, b.userId))) fail(400, NOT_A_MEMBER);
@@ -174,9 +177,10 @@ export async function setTeamMember(user: Identity, input: unknown, now = Date.n
   await audit(user.id, "appointments.teamMember", page.id, [b.hosts === undefined ? "" : b.hosts ? "+host" : "-host", b.manages === undefined ? "" : b.manages ? "+manager" : "-manager"].filter(Boolean).join(" "));
   return { ok: true };
 }
+const answerInput = z.object({ teamId: uuid, agree: z.boolean() });
 // The member's own yes, or leaving – for nobody else, not even an owner.
-export async function answerTeam(user: Identity, input: unknown, now = Date.now()) {
-  const b = z.object({ teamId: uuid, agree: z.boolean() }).parse(input);
+export async function answerTeam(user: Identity, input: Parameters<typeof answerInput.parse>[0], now = Date.now()) {
+  const b = answerInput.parse(input);
   const row = await one<{ workspace_id: string }>("SELECT p.workspace_id FROM appt_members m JOIN appt_pages p ON p.id=m.page_id WHERE m.page_id=? AND m.user_id=? AND m.hosts=1", b.teamId, user.id);
   if (!row) return fail(404, "Diese Team-Buchungsseite gibt es nicht (mehr).");
   await requireOwn(user, row.workspace_id);

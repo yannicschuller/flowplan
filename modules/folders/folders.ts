@@ -28,12 +28,14 @@
 // such a lock.
 import { z } from "zod";
 import { all, audit, id, lockFor, nowText, one, run, sql, transaction } from "@/modules/platform/db";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { HttpError } from "@/modules/platform/http-error";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { linkFile, linkTarget, type LinkedFile } from "@/modules/files/file-links";
 import { addFormerName } from "@/modules/files/file-live-names";
 import { freeFileName } from "./folder-names";
+import { pageIsPublic } from "./public-tree";
 import { fileUses, pageUsesFile } from "@/modules/workspaces/file-usage";
 import { journalLocked, requireUnlocked } from "@/modules/workspaces/page-lock-check";
 import { lockedPageIds, SHIELDED_FILE, shieldsCover } from "@/modules/workspaces/page-locks";
@@ -47,6 +49,7 @@ import { pagesChanged } from "@/modules/workspaces/workspace-live";
 import { moduleOffIn, requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 import type { Identity, Page, PageKind } from "@/modules/shared/types";
 
+type CommandBody = Parameters<CommandRunner>[1];
 const uuid = z.string().uuid();
 export const FOLDER_WINDOW = 100;
 export const FOLDER_SORTS = ["name", "date", "size", "kind", "person"] as const;
@@ -82,7 +85,6 @@ export type FolderListing = {
 export const NOT_A_FOLDER = "Diese Seite ist kein Ordner.";
 export const NOT_IN_FOLDER = "Nur Dateien aus Ordnern lassen sich verschieben.";
 export const OTHER_WORKSPACE = "Dateien lassen sich nur innerhalb des Arbeitsbereichs verschieben.";
-export const NAME_TAKEN = "In diesem Ordner gibt es schon eine Datei mit diesem Namen.";
 
 const listInput = z.object({
   sort: z.enum(FOLDER_SORTS).default("name"),
@@ -139,7 +141,7 @@ export async function folderFiles(pageId: string, query: FolderQuery = {}) {
   return { files: files.map(present), total: Number(sum?.n || 0), bytes: Number(sum?.b || 0), options: { ...o, q } };
 }
 
-export async function requireFolder(user: Identity, pageId: unknown, write = false) {
+export async function requireFolder(user: Identity, pageId: string, write = false) {
   const page = await requirePage(user, uuid.parse(pageId), write);
   if (page.kind !== "folder") throw new HttpError(400, NOT_A_FOLDER);
   await requireUnlocked(user, page);
@@ -160,7 +162,7 @@ export async function listFolder(user: Identity, pageId: string, query: FolderQu
   );
   // A filter for files leaves the pages out; a search finds them by title.
   const pages = options.offset || options.kind !== "all" || options.person ? [] : await subPages(user, page, options);
-  return { pageId: page.id, pages, files, total, bytes, offset: options.offset, people, canEdit: !blocked, ...(blocked ? { blocked } : {}) };
+  return { pageId: page.id, pages, files, total, bytes, offset: options.offset, people, canEdit: !blocked, ...(!!blocked && { blocked }) };
 }
 
 type SubPageRow = Page & { created_at?: string };
@@ -191,7 +193,7 @@ async function subPages(user: Identity, folder: Page, options: { sort: FolderSor
       if (options.sort === "date") return way * (String(a.updated_at || "").localeCompare(String(b.updated_at || "")) || byTitle(a, b));
       return (options.sort === "name" ? way : 1) * byTitle(a, b);
     })
-    .map((p) => ({ id: p.id, title: p.title, icon: p.icon, kind: p.kind, updatedAt: p.updated_at, ...(p.kind === "folder" ? { files: counts.get(p.id) || 0 } : {}) }));
+    .map((p) => ({ id: p.id, title: p.title, icon: p.icon, kind: p.kind, updatedAt: p.updated_at, ...(p.kind === "folder" && { files: counts.get(p.id) || 0 }) }));
 }
 
 // Changes with every change of the folder's files: the open views look at
@@ -231,14 +233,14 @@ export async function folderEdited(user: Identity, pageId: string) {
 }
 
 type MovingFile = LinkedFile & { in_folder: number; former_names: string | null; page: Page };
-const fileIds = (value: unknown) => {
+const fileIds = (value: CommandBody[string]) => {
   if (Array.isArray(value) && value.length > FILES_BULK_MAX) throw new HttpError(400, "Höchstens 500 Dateien auf einmal.");
   return [...new Set(z.array(uuid).min(1).max(FILES_BULK_MAX).parse(value))];
 };
 
 // The target folder of a move or copy: a folder this person may edit, not
 // locked, behind no lock they have not opened, not encrypted.
-async function targetFolder(user: Identity, pageId: unknown) {
+async function targetFolder(user: Identity, pageId: CommandBody[string]) {
   const target = await linkTarget(user, pageId);
   if (target.kind !== "folder") throw new HttpError(400, "Dateien lassen sich nur in Ordner verschieben oder kopieren.");
   // Switched off (#386, #836): folders stay readable, nothing new goes in.
@@ -282,7 +284,7 @@ async function movable(user: Identity, ids: string[], target: Page): Promise<Mov
 }
 
 // file.move: files of folders into another folder, all or none.
-export async function moveFiles(user: Identity, input: Record<string, unknown>, after?: (() => unknown)[]) {
+export async function moveFiles(user: Identity, input: CommandBody, after?: (() => void)[]) {
   const ids = fileIds(input.fileIds);
   const signal = new Set<string>();
   const result = await transaction(async () => {
@@ -342,7 +344,7 @@ export type MoveCheck = {
 
 // file.moveCheck: what the move changes, for the question before it.
 // Changes nothing; refuses what the move would refuse.
-export async function moveCheck(user: Identity, input: Record<string, unknown>): Promise<MoveCheck> {
+export async function moveCheck(user: Identity, input: CommandBody): Promise<MoveCheck> {
   const target = await targetFolder(user, input.targetId);
   await assertSharingRight(user, target);
   const files = (await movable(user, fileIds(input.fileIds), target)).filter((f) => f.page_id !== target.id);
@@ -386,7 +388,7 @@ export async function moveCheck(user: Identity, input: Record<string, unknown>):
   out.keeps.sort(byTitle);
   out.loses.sort(byTitle);
   if (files.length) {
-    out.public = await (await import("./folder-share")).pageIsPublic(target);
+    out.public = await pageIsPublic(target);
     Object.assign(out, await audienceChange([...sources.values()], target));
   }
   return out;
@@ -418,7 +420,7 @@ async function audienceChange(sources: Page[], target: Page): Promise<{ gain: nu
 // edit – from another folder, a document or the media library. A copy is a
 // file of its own (its own address, counted against the storage); notes
 // written on a PDF stay with the original.
-export async function copyFiles(user: Identity, input: Record<string, unknown>, after?: (() => unknown)[]) {
+export async function copyFiles(user: Identity, input: CommandBody, after?: (() => void)[]) {
   const ids = fileIds(input.fileIds);
   const target = await targetFolder(user, input.targetId);
   const { readableFile } = await import("@/modules/files/file-access");

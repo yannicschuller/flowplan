@@ -158,16 +158,20 @@ export async function senderAnswers(token: string, sender: string, now = Date.no
   return Number(row?.n || 0);
 }
 
+// Uses a challenge up; false: it was used before. Inside the transaction that
+// stores what it was solved for, so it is undone when storing fails.
+export async function takeChallenge(challenge: Pick<AnswerGuard["challenge"], "i" | "t">): Promise<boolean> {
+  return !!(await changes(
+    orm
+      .insert(formChallengesTable)
+      .values({ id: challenge.i, expires: challenge.t + CHALLENGE_TTL_MS })
+      .onConflictDoNothing({ target: formChallengesTable.id }),
+  ));
+}
 // Inside the transaction that stores the answer: the challenge is used up
 // and the sender counted – both undone when storing fails.
 export async function takeAnonymousAnswer(token: string, guard: AnswerGuard, now = Date.now()) {
-  const taken = await changes(
-    orm
-      .insert(formChallengesTable)
-      .values({ id: guard.challenge.i, expires: guard.challenge.t + CHALLENGE_TTL_MS })
-      .onConflictDoNothing({ target: formChallengesTable.id }),
-  );
-  if (!taken) throw refused("pow", 400, POW_FAILED);
+  if (!(await takeChallenge(guard.challenge))) throw refused("pow", 400, POW_FAILED);
   if (guard.sender) {
     await orm.delete(formSendersTable).where(and(eq(formSendersTable.form_token, token), lte(formSendersTable.at, now - SENDER_WINDOW_MS)));
     await orm.insert(formSendersTable).values({ form_token: token, sender: guard.sender, at: now });

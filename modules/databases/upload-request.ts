@@ -100,17 +100,10 @@ export async function checkUploadFields(user: Identity, fields: UploadFields) {
 // A new version of a file (#1659, modules/file-versions/file-versions.ts): which one, and the
 // version it is based on.
 async function versionTarget(user: Identity, fields: UploadFields) {
-  const { requireVersionChange } = await import("@/modules/file-versions/file-versions");
   const fileId = z.uuid().parse(fields.get("fileId")).toLowerCase();
-  const { page } = await requireVersionChange(user, fileId);
+  const { page } = await fileContainers().requireVersionChange(user, fileId);
   const expected = fields.get("expectedVersion");
   return { fileId, page, expected: expected ? z.coerce.number().int().min(1).parse(expected) : null };
-}
-// What it would add at most: without earlier versions kept, the content it
-// replaces goes. Checked again, exactly, with the change itself.
-async function versionRoom(fileId: string, size: number) {
-  const { fileRow, versionLimits } = await import("@/modules/file-versions/file-versions");
-  return (await versionLimits()).max ? size : Math.max(0, size - Number((await fileRow(fileId))?.size || 0));
 }
 
 // The hash of a photo as it was sent: it may lose its location, and the same
@@ -137,7 +130,7 @@ export async function checkUploadStart(user: Identity, fields: UploadFields, fil
     await enforceQuota(p.workspace_id, file.size);
   } else if (fields.get("purpose") === "version") {
     const { fileId, page } = await versionTarget(user, fields);
-    const room = await versionRoom(fileId, file.size);
+    const room = await fileContainers().versionRoom(fileId, file.size);
     await enforceQuota(page.workspace_id, room);
     return await enforceUserStorage(user, room);
   } else {
@@ -185,7 +178,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     const { fileId, page, expected } = await versionTarget(user, fields);
     if (!file) throw new HttpError(400, "Datei fehlt.");
     if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload, user);
-    const room = await versionRoom(fileId, file.size);
+    const room = await fileContainers().versionRoom(fileId, file.size);
     await enforceQuota(page.workspace_id, room);
     await enforceUserStorage(user, room);
     // The same checks as for any upload: the type from the content, no
@@ -194,8 +187,7 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     const sent = await sentHash(file.path, mime);
     const stripped = await stripLocationFile(file.path, mime);
     if (stripped) file.size = statSync(file.path).size;
-    const { replaceFileContent } = await import("@/modules/file-versions/file-versions");
-    return await replaceFileContent(user, fileId, { path: file.path, name: sanitizeFileName(file.name), mime, size: file.size, sourceSha256: stripped ? sent : null }, { expected });
+    return await fileContainers().replaceFileContent(user, fileId, { path: file.path, name: sanitizeFileName(file.name), mime, size: file.size, sourceSha256: stripped ? sent : null }, { expected });
   }
   if (fields.get("purpose") === "record") {
     const { p, choice } = await recordTarget(user, fields);

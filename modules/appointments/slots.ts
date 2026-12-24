@@ -5,8 +5,9 @@
 // out in ./free.ts. Pure (tests/appointments-slots.test.ts).
 import { Temporal } from "@js-temporal/polyfill";
 import { localToMs } from "@/modules/shared/time";
-import type { TimeRange, TypeConfig, Weekday } from "./config";
+import type { TimeRange, TypeConfig } from "./config";
 import { holidayOn } from "./holidays";
+import { WEEKDAYS } from "./shared";
 
 const MINUTE = 60_000;
 export type Span = [number, number];
@@ -23,7 +24,7 @@ export function rangesOf(c: Pick<TypeConfig, "weekly" | "exceptions" | "holidays
   const own = c.exceptions.find((e) => e.date === key)?.ranges;
   if (own) return own;
   if (c.holidays && !c.holidays.open.includes(key) && holidayOn(c.holidays, key)) return [];
-  return c.weekly[String(date.dayOfWeek) as Weekday] ?? [];
+  return c.weekly[WEEKDAYS[date.dayOfWeek - 1]] ?? [];
 }
 
 // Every start in [from, to) the availability allows: not sooner than the

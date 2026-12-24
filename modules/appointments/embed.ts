@@ -8,6 +8,7 @@
 // localhost – checked when it is saved and again whenever it is read. No
 // entry, no frame. What is reached with a private link (the visitor's own,
 // a one-time link) is never shown in a frame at all.
+import { z } from "zod";
 import { validPageSlug, validTypeSlug } from "./slugs";
 import { APPOINTMENT_LIMITS } from "./shared";
 
@@ -19,9 +20,10 @@ const LOCAL = new Set(["localhost", "127.0.0.1"]);
 
 // "https://www.example.com/" → "https://www.example.com". Null: not the
 // address of a website alone.
-export function websiteOrigin(raw: unknown): string | null {
-  if (typeof raw !== "string") return null;
-  const text = raw.trim();
+const typed = z.string().trim();
+export function websiteOrigin(raw: Parameters<typeof typed.safeParse>[0]): string | null {
+  const text = typed.safeParse(raw).data;
+  if (text === undefined) return null;
   if (text.length > 300 || !/^https?:\/\/[^\s/\\?#@]+\/?$/i.test(text) || !URL.canParse(text)) return null;
   const { origin } = new URL(text);
   const m = ORIGIN.exec(origin);
@@ -32,7 +34,7 @@ export function websiteOrigin(raw: unknown): string | null {
 export function readWebsites(stored: string | null | undefined): string[] {
   try {
     const list: unknown = JSON.parse(stored || "[]");
-    return Array.isArray(list) ? [...new Set(list.map(websiteOrigin).filter((o): o is string => o !== null))].slice(0, APPOINTMENT_LIMITS.websites) : [];
+    return Array.isArray(list) ? [...new Set(list.map((entry) => websiteOrigin(entry)).filter((o): o is string => o !== null))].slice(0, APPOINTMENT_LIMITS.websites) : [];
   } catch {
     return [];
   }
@@ -49,7 +51,8 @@ export function bookingAddress(path: string): { page: string | null } | null {
 }
 // The value of frame-ancestors, and of X-Frame-Options – which cannot name
 // a website, so it is left out where one is allowed.
-export function framing(address: { page: string | null }, websites: string[]): { ancestors: string; options: "SAMEORIGIN" | "DENY" | null } {
+type Framing = { ancestors: string; options: "SAMEORIGIN" | "DENY" | null };
+export function framing(address: { page: string | null }, websites: string[]): Framing {
   if (!address.page) return { ancestors: "'none'", options: "DENY" };
   return websites.length ? { ancestors: ["'self'", ...websites].join(" "), options: null } : { ancestors: "'self'", options: "SAMEORIGIN" };
 }

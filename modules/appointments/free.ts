@@ -156,10 +156,13 @@ export async function listedTimes(a: Asked, from: number, to: number, options: O
 // Calendars outside of Flowplan asked for exactly this time, live: false
 // when one says it is taken. Registered once; may go over the network.
 export type CalendarCheck = (hostId: string, start: number, end: number, except?: Options["except"]) => Promise<boolean>;
-const checks = ((globalThis as { flowplanCalendarChecks?: Set<CalendarCheck> }).flowplanCalendarChecks ??= new Set());
+const runtime: typeof globalThis & { flowplanCalendarChecks?: Set<CalendarCheck> } = globalThis;
+const checks = (runtime.flowplanCalendarChecks ??= new Set());
 export function registerCalendarCheck(check: CalendarCheck) {
   checks.add(check);
-  return () => void checks.delete(check);
+  return () => {
+    checks.delete(check);
+  };
 }
 // Who of the hosts has nothing in their calendars then. Refuses when that
 // is not enough; one that is not reached does not count.

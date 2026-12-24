@@ -15,7 +15,8 @@
 //     says whether somebody was known.
 //   - Encrypted databases and those behind a PIN are never a target: the
 //     server cannot, or must not, write there without a person.
-import { registeredCommandRunner } from "@/modules/platform/command-runner";
+import { z } from "zod";
+import { registeredCommandRunner, type CommandRunner } from "@/modules/platform/command-runner";
 import { all, lockFor, one, run, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { writable } from "@/modules/capture/capture";
@@ -24,7 +25,7 @@ import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { unwritableFieldIds } from "@/modules/record-access/field-access";
 import { toPlain } from "@/modules/shared/inline-markdown";
 import { titleMode } from "@/modules/database-model/title-input";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 import { runnerIdentity } from "@/modules/workflows/runner";
 import { behindJournalPin } from "@/modules/workspaces/lock-ancestors";
 import { fullMember } from "@/modules/calls/meetings";
@@ -33,7 +34,10 @@ import { PHONE_QUESTION } from "./shared";
 import { answersOf, bookingById, hostsOf, type Booking } from "./store";
 
 const TRIES = 5;
-type Entry = { pageId: string; confirmed: boolean; tries: number };
+const storedEntry = z.object({ pageId: z.string(), confirmed: z.boolean(), tries: z.number() });
+type Entry = z.infer<typeof storedEntry>;
+// The commands' work for after the commit.
+type After = NonNullable<Parameters<CommandRunner>[4]>;
 type Target = { page: Page; fields: Field[]; address: Field; unwritable: Set<string> };
 
 // A database `user` may enter visitors in: they may add records, the
@@ -42,7 +46,7 @@ async function targetFor(user: Identity, workspaceId: string, pageId: string): P
   const page = await one<Page>("SELECT * FROM pages WHERE id=? AND workspace_id=? AND kind='database' AND deleted_at IS NULL AND synced=0", pageId, workspaceId);
   if (!page || !(await fullMember(user, workspaceId)) || !(await writable(user, page)) || (await isEncryptedPage(page)) || (await behindJournalPin(page))) return null;
   const raw = await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id);
-  const fields = JSON.parse(raw?.fields || "[]") as Field[];
+  const fields: Field[] = JSON.parse(raw?.fields || "[]");
   const unwritable = await unwritableFieldIds(user, page, fields);
   const address = fields.find((f, i) => i > 0 && f.type === "email" && !unwritable.has(f.id));
   return address ? { page, fields, address, unwritable } : null;
@@ -69,8 +73,8 @@ export async function noteEntry(b: Booking, confirmed: boolean, now: number) {
 export async function enterVisitors(now = Date.now()) {
   let done = 0;
   for (const row of await all<{ id: string; entry: string }>("SELECT id,entry FROM appt_bookings WHERE entry IS NOT NULL AND entry_at<=? ORDER BY entry_at LIMIT 50", now)) {
-    const entry = JSON.parse(row.entry) as Entry;
-    const after: (() => unknown)[] = [];
+    const entry = storedEntry.parse(JSON.parse(row.entry));
+    const after: After = [];
     try {
       await transaction(async () => {
         // Taken once, whoever comes first: this request, another, the round.
@@ -91,8 +95,8 @@ export async function enterVisitors(now = Date.now()) {
   return done;
 }
 
-const plain = (v: unknown) => toPlain(cellText(v)).trim();
-async function enter(b: Booking, entry: Entry, after: (() => unknown)[]) {
+const plain = (v: Row["cells"][string]) => toPlain(cellText(v)).trim();
+async function enter(b: Booking, entry: Entry, after: After) {
   for (const id of await hostsOf(b)) {
     const user = await runnerIdentity(id);
     const target = user && (await targetFor(user, b.workspace_id, entry.pageId));
@@ -103,7 +107,7 @@ async function enter(b: Booking, entry: Entry, after: (() => unknown)[]) {
     const known = await recordWith(b.visitor.email, target);
     if (!known) await command(user, { action: "row.create", pageId: target.page.id, cells }, true, undefined, after);
     else if (entry.confirmed) {
-      const have = JSON.parse(known.cells) as Record<string, unknown>;
+      const have: Row["cells"] = JSON.parse(known.cells);
       // A name in other properties than the title counts as one, too.
       const named = ["firstName", "lastName"].some((f) => plain(have[f]));
       const empty = Object.fromEntries(Object.entries(cells).filter(([f]) => !plain(have[f]) && !(named && f === target.fields[0].id)));
@@ -113,8 +117,9 @@ async function enter(b: Booking, entry: Entry, after: (() => unknown)[]) {
   }
 }
 // Name, address and the number the visitor gave to be called at.
-function visitorCells(b: Booking, t: Target): Record<string, unknown> {
-  const cells: Record<string, unknown> = { [t.address.id]: b.visitor.email };
+function visitorCells(b: Booking, t: Target) {
+  const cells: Record<string, string> = {};
+  cells[t.address.id] = b.visitor.email;
   const title = t.fields[0];
   if (title && !t.unwritable.has(title.id) && titleMode(title) === "text") cells[title.id] = b.visitor.name;
   const number = answersOf(b.visitor).find((a) => a.id === PHONE_QUESTION)?.value;
@@ -130,7 +135,7 @@ async function recordWith(email: string, t: Target) {
   const addresses = t.fields.filter((f) => f.type === "email");
   const rows = await all<{ id: string; cells: string; version: number }>("SELECT id,cells,version FROM rows WHERE page_id=? AND lower(cells) LIKE ? ESCAPE '\\' ORDER BY created_at,id", t.page.id, like);
   return rows.find((r) => {
-    const cells = JSON.parse(r.cells) as Record<string, unknown>;
+    const cells: Row["cells"] = JSON.parse(r.cells);
     return addresses.some((f) => plain(cells[f.id]).toLowerCase() === email);
   });
 }

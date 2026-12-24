@@ -27,9 +27,11 @@
 // and restoring brings them back.
 import { copyFile } from "node:fs/promises";
 import { linkSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { z } from "zod";
 import { all, audit, id, lockFor, nowText, one, run, sql, transaction } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { readableFile, type StoredFile } from "@/modules/files/file-access";
+import { fileContainers, type NewContent, type Replaced } from "@/modules/files/file-containers";
 import { sameFileKind, versionName } from "@/modules/files/file-kinds";
 import { addFormerName } from "@/modules/files/file-live-names";
 import { sha256File } from "@/modules/files/file-hashes";
@@ -44,7 +46,7 @@ import { pagesChanged } from "@/modules/workspaces/workspace-live";
 import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 
 // Annotations were all rubbed out again: the row stays, without items.
-const INKED = `data NOT LIKE '%"pages":{}%'`;
+export const INKED = `data NOT LIKE '%"pages":{}%'`;
 export const VERSION_CHAT = "Dateien aus dem Chat haben keine Versionen.";
 export const VERSION_ENCRYPTED = "In verschlüsselten Bereichen gibt es noch keine Dateiversionen.";
 export const VERSION_ATTACHED = "Diese Datei gehört zu einer Aufnahme, einem Clip oder einem Kommentar und lässt sich nicht ersetzen.";
@@ -54,14 +56,14 @@ export const VERSION_CONFLICT = "Die Datei wurde inzwischen von jemand anderem g
 export const VERSION_MISSING = "Diese Version gibt es nicht mehr.";
 
 export type VersionBlock = "chat" | "encrypted" | "locked" | "read-only" | "attached" | "notebook";
-const REFUSALS: Record<VersionBlock, [number, string]> = {
+const REFUSALS = {
   chat: [409, VERSION_CHAT],
   encrypted: [409, VERSION_ENCRYPTED],
   locked: [409, "Diese Seite ist gesperrt."],
   "read-only": [403, "Keine Berechtigung für diese Seite."],
   attached: [409, VERSION_ATTACHED],
   notebook: [409, VERSION_NOTEBOOK],
-};
+} satisfies Record<VersionBlock, [number, string]>;
 
 type FileRow = {
   id: string;
@@ -145,17 +147,13 @@ export async function requireVersionChange(user: Identity, fileId: string): Prom
 
 export const fileRow = async (fileId: string) => await one<FileRow>("SELECT * FROM files WHERE id=?", fileId);
 
-export type NewContent = {
-  // A complete file next to the uploads folder; moved into place, removed on
-  // a refusal by whoever made it.
-  path: string;
-  name: string;
-  mime: string;
-  size: number;
-  sha256?: string | null;
-  // Its hash as it was sent, when a photo lost its location (#1660).
-  sourceSha256?: string | null;
-};
+// What a new content of this size would add at most: without earlier versions
+// kept, the content it replaces goes. Checked again, exactly, with the change
+// itself.
+export async function versionRoom(fileId: string, size: number) {
+  return (await versionLimits()).max ? size : Math.max(0, size - Number((await fileRow(fileId))?.size || 0));
+}
+
 export type ReplaceOptions = {
   // The version the change is based on: another current one is refused (409).
   expected?: number | null;
@@ -166,7 +164,6 @@ export type ReplaceOptions = {
   // The version that is brought back (restoreFileVersion).
   restore?: VersionRow;
 };
-export type Replaced = { id: string; url: string; name: string; mime: string; size: number; version: number; unchanged?: boolean; placeholder?: { w: number; h: number; hash?: string } };
 
 // The new content of a file. Every path that changes one ends here.
 export async function replaceFileContent(user: Identity, fileId: string, next: NewContent, options: ReplaceOptions = {}): Promise<Replaced> {
@@ -180,7 +177,7 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
   linkSync(next.path, path);
   const discard = async () => {
     rmSync(path, { force: true });
-    await unpublishUpload(key).catch(() => {});
+    await unpublishUpload(key).catch((error) => console.error("File version: unpublish after a refused content failed", { fileId, error }));
   };
   const changed = new Set<string>();
   let result: Replaced;
@@ -207,7 +204,7 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
       if (collapsed) await run("DELETE FROM file_versions WHERE id=?", versionId);
 
       let name = versionName(file.name || "Datei", next.name);
-      if (file.in_folder && name !== file.name) name = await (await import("@/modules/folders/folders")).nameInFolder(page.id, name, file.id);
+      if (file.in_folder && name !== file.name) name = await fileContainers().nameInFolder(page.id, name, file.id);
       await run(
         `UPDATE files SET content_key=?,version=version+1,content_at=?,version_session=?,name=?,former_names=?,mime=?,size=?,sha256=?,source_sha256=?,created_by=?,created_at=?,width=?,height=?,thumbhash=? WHERE id=?`,
         key,
@@ -234,7 +231,7 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
       // Only growth counts: a content that takes the place of a larger one fits.
       await quota();
       await storage();
-      if (file.in_folder) await (await import("@/modules/folders/folders")).folderEdited(user, page.id);
+      if (file.in_folder) await fileContainers().folderEdited(user, page.id);
       for (const pageId of await markFileShown(file.id, page)) changed.add(pageId);
       await audit(user.id, restore ? "file.versionRestored" : "file.version", file.id, restore ? `${name} (${restore.version})` : name);
       return answer((await fileRow(file.id))!);
@@ -255,7 +252,7 @@ const answer = (file: FileRow): Replaced => ({
   mime: file.mime,
   size: Number(file.size),
   version: Number(file.version),
-  ...(file.width && file.height ? { placeholder: { w: file.width, h: file.height, ...(file.thumbhash ? { hash: file.thumbhash } : {}) } } : {}),
+  ...(!!file.width && !!file.height && { placeholder: { w: file.width, h: file.height, ...(!!file.thumbhash && { hash: file.thumbhash }) } }),
 });
 
 // The current content becomes an earlier version: its facts, its
@@ -296,15 +293,17 @@ async function keepCurrent(file: FileRow) {
   await run("DELETE FROM file_ink_versions WHERE file_id=?", file.id);
   return versionId;
 }
+// A credit as keepCurrent stored it; a missing value is an empty one.
+const storedCredit = z.record(z.string(), z.string().catch(""));
 // What a restored version had besides its content.
 async function bringBack(fileId: string, version: VersionRow) {
   if (version.credit) {
-    const c = JSON.parse(version.credit) as Record<string, string>;
+    const credit = storedCredit.parse(JSON.parse(version.credit));
     await run(
       "INSERT INTO file_credits(file_id,created_at,provider,author,author_url,source_url,title,license,license_url) VALUES(?,?,?,?,?,?,?,?,?)",
       fileId,
       Date.now(),
-      ...["provider", "author", "author_url", "source_url", "title", "license", "license_url"].map((k) => c[k] ?? ""),
+      ...["provider", "author", "author_url", "source_url", "title", "license", "license_url"].map((k) => credit[k] ?? ""),
     );
   }
   const newest = "version=(SELECT MAX(version) FROM file_version_ink WHERE version_id=?)";
@@ -433,7 +432,7 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
 // The lock hides nothing from those who could edit the page without it.
 async function mayListLocked(user: Identity, fileId: string) {
   const page = await one<Page>("SELECT p.* FROM pages p JOIN files f ON f.page_id=p.id WHERE f.id=?", fileId);
-  return !!page && (await (await import("@/modules/files/media-library")).mayDeleteFiles(user, { ...page, locked: 0 } as unknown as Page));
+  return !!page && (await (await import("@/modules/files/media-library")).mayDeleteFiles(user, { ...page, locked: 0 }));
 }
 
 // The file a request reads: its current content, or with ?fileVersion=<id>
@@ -457,27 +456,6 @@ export async function versionInkData(user: Identity, fileId: string, versionId: 
     "SELECT version,data,recognized,created_by,created_at FROM file_version_ink WHERE version_id=? ORDER BY version DESC LIMIT 1",
     versionId,
   );
-}
-
-// folder.sameNames: which of these names a folder already has (the question
-// before an upload into it, #1659), with what a new version would need.
-export type SameName = { name: string; file: { id: string; name: string; mime: string; version: number; annotated: boolean; replaceable: boolean } };
-export async function sameNames(user: Identity, input: Record<string, unknown>): Promise<{ files: SameName[]; limits: { max: number; days: number } }> {
-  const { z } = await import("zod");
-  const body = z.object({ pageId: z.uuid(), names: z.array(z.string().min(1).max(1000)).min(1).max(1000) }).parse(input);
-  const { requireFolder } = await import("@/modules/folders/folders");
-  const page = await requireFolder(user, body.pageId, true);
-  const { sanitizeFileName } = await import("@/modules/shared/file-name");
-  const files: SameName[] = [];
-  for (const name of new Set(body.names)) {
-    const file = await one<FileRow & { inked: number }>(
-      `SELECT f.*,(SELECT COUNT(*) FROM file_ink i WHERE i.file_id=f.id AND ${INKED}) inked FROM files f WHERE f.page_id=? AND f.in_folder=1 AND f.deleted_at IS NULL AND lower(f.name)=lower(?) LIMIT 1`,
-      page.id,
-      sanitizeFileName(name),
-    );
-    if (file) files.push({ name, file: { id: file.id, name: file.name, mime: file.mime, version: Number(file.version), annotated: Number(file.inked) > 0, replaceable: !(await versionChange(user, file.id)).blocked } });
-  }
-  return { files, limits: await versionLimits() };
 }
 
 // The round (modules/documents/version-history.ts, retention): what is too old or more

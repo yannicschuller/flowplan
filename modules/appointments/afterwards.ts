@@ -27,8 +27,9 @@ const configOf = async (typeId: string | null): Promise<TypeConfig | null> => {
   return type ? readConfig(type.config) : null;
 };
 
-export async function setNoShow(user: Identity, input: unknown, now = Date.now()) {
-  const { bookingId, noShow } = z.object({ bookingId: uuid, noShow: z.boolean() }).parse(input);
+const noShowInput = z.object({ bookingId: uuid, noShow: z.boolean() });
+export async function setNoShow(user: Identity, input: Parameters<typeof noShowInput.parse>[0], now = Date.now()) {
+  const { bookingId, noShow } = noShowInput.parse(input);
   const own = await bookingById(bookingId);
   if (!own || !(await hostsOf(own)).includes(user.id)) return fail(404, "Diese Buchung gibt es nicht (mehr).");
   await requireOwn(user, own.workspace_id);

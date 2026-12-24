@@ -24,6 +24,7 @@ import { all, one, sql } from "@/modules/platform/db";
 import { FILES_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { zipNames, zipSafeName } from "./folder-paths";
 import { requireFolder } from "./folders";
+import { registeredPublicTree } from "./public-tree";
 import { lockedPageIds } from "@/modules/workspaces/page-locks";
 import { pageRole, workspaceRoles } from "@/modules/workspaces/permissions";
 import { openUpload } from "@/modules/platform/storage";
@@ -91,7 +92,7 @@ async function planZip(folder: Page, ids: string[] | null, visible: Visible): Pr
       `SELECT id,page_id,name,size,created_at FROM files WHERE in_folder=1 AND deleted_at IS NULL AND page_id IN ${sql.jsonValues()} ORDER BY lower(name),id`,
       parents,
     );
-    const byDir = new Map(level.map((dir) => [dir.page.id, { dir, files: [] as FileRow[] }]));
+    const byDir = new Map(level.map((dir): [string, { dir: Dir; files: FileRow[] }] => [dir.page.id, { dir, files: [] }]));
     for (const file of files) {
       if (top && !picked(file.id)) continue;
       byDir.get(file.page_id)!.files.push(file);
@@ -149,7 +150,13 @@ async function* entriesOf(plan: ZipPlan): AsyncGenerator<ZipStreamEntry> {
     }
     // Its content now: replaced, deleted or moved since the start.
     const row = await one<{ page_id: string; content_key: string | null }>("SELECT page_id,content_key FROM files WHERE id=? AND in_folder=1 AND deleted_at IS NULL", entry.file.id);
-    const opened = row && row.page_id === entry.file.pageId ? await openUpload(row.content_key ?? entry.file.id).catch(() => null) : null;
+    const opened =
+      row && row.page_id === entry.file.pageId
+        ? await openUpload(row.content_key ?? entry.file.id).catch((error) => {
+            console.error("Folder ZIP: a file could not be read", { fileId: entry.file.id, error });
+            return null;
+          })
+        : null;
     if (!opened) {
       missing.push(entry.path);
       continue;
@@ -175,7 +182,7 @@ async function* entriesOf(plan: ZipPlan): AsyncGenerator<ZipStreamEntry> {
 // ---- One download at a time per slot ----
 
 // Running downloads per key, in this process.
-const holder = globalThis as unknown as { flowplanZipSlots?: Map<string, number> };
+const holder: typeof globalThis & { flowplanZipSlots?: Map<string, number> } = globalThis;
 const slots = () => (holder.flowplanZipSlots ??= new Map<string, number>());
 export function takeZipSlots(wanted: [key: string, max: number, refusal: string][]): () => void {
   for (const [key, max, refusal] of wanted) if ((slots().get(key) ?? 0) >= max) throw new HttpError(429, refusal);
@@ -217,9 +224,11 @@ function zipResponse(req: Request, plan: ZipPlan, slotsWanted: Parameters<typeof
     free();
     req.signal?.removeEventListener("abort", stop);
     // Closes the file that is open.
-    await source.return().catch(() => {});
+    await source.return().catch((error) => console.error("Folder ZIP: the open file could not be closed", error));
   };
-  const stop = () => void end();
+  const stop = () => {
+    end().catch((error) => console.error("Folder ZIP: the download could not be ended", error));
+  };
   const wait = () => {
     const timer = setTimeout(stop, IDLE_MS);
     timer.unref?.();
@@ -290,8 +299,7 @@ export async function publicFolderZip(req: Request, token: string, pageId: strin
 // On a share link or a publication: the pages the link shows, checked with
 // its password and end date (modules/publishing/publication.ts publicTree).
 async function sharedZip(req: Request, token: string, pageId: string): Promise<Response> {
-  const { publicTree } = await import("@/modules/publishing/publication");
-  const { pages } = await publicTree(token);
+  const { pages } = await registeredPublicTree()(token);
   const folder = pages.find((p) => p.id === pageId && p.kind === "folder");
   if (!folder) throw new HttpError(404, "Datei nicht veröffentlicht.");
   const address = clientAddress(req.headers);
@@ -300,8 +308,8 @@ async function sharedZip(req: Request, token: string, pageId: string): Promise<R
   const shown = new Set(pages.map((p) => p.id));
   const plan = await planZip(folder, selectionIds(new URL(req.url).searchParams.get("ids")), async (page) => (shown.has(page.id) ? "yes" : "no"));
   if (!plan.files && !plan.folders) throw new HttpError(404, ZIP_EMPTY);
-  return zipResponse(req, plan, [
-    ...(address ? [[`visitor:${token}:${address}`, ZIP_LIMITS.perVisitor, ZIP_BUSY] as [string, number, string]] : []),
-    [`link:${token}`, ZIP_LIMITS.perLink, ZIP_BUSY_LINK],
-  ]);
+  const running: Parameters<typeof takeZipSlots>[0] = [];
+  if (address) running.push([`visitor:${token}:${address}`, ZIP_LIMITS.perVisitor, ZIP_BUSY]);
+  running.push([`link:${token}`, ZIP_LIMITS.perLink, ZIP_BUSY_LINK]);
+  return zipResponse(req, plan, running);
 }

@@ -28,7 +28,12 @@ registerNotificationHooks({
     dueRound: async (now) => await (await import("@/modules/rooms/round")).roomsRound(now),
   },
   scheduling: {
-    dueRound: async (now) => (await import("@/modules/scheduling/reminders")).schedulingDueRound(now),
+    // Then the booked appointments (#1655): their visitors' reminders, held times.
+    dueRound: async (now) => {
+      const { schedulingDueRound } = await import("@/modules/scheduling/reminders");
+      const { appointmentsRound } = await import("@/modules/appointments/rounds");
+      return (await schedulingDueRound(now)) + (await appointmentsRound(now));
+    },
   },
   mobile: {
     widgetPushWaiting: async (now) => (await import("@/modules/mobile/widget-push-flush")).widgetPushWaiting(now),

@@ -276,9 +276,9 @@ export function formLogic(fields: Field[], config: FormConfig, values: Row["cell
 // checkboxes are asked, leaving them unticked is an answer ("none of
 // these"); a form that asks nothing can always be sent.
 export const EMPTY_FORM_ANSWER = "Bitte fülle mindestens ein Feld aus.";
-export function emptyFormAnswer(fields: Field[], config: FormConfig, values: Record<string, unknown>, internal = false) {
-  const given = (value: unknown) =>
-    typeof value === "string" ? !!value.trim() : Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== false;
+export function emptyFormAnswer(fields: Field[], config: FormConfig, values: Row["cells"], internal = false) {
+  const given = (value: Row["cells"][string]) =>
+    isCellText(value) ? !!value.trim() : Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== false;
   if (config.survey?.enabled) {
     const { shown } = surveyLogic(config.survey, values);
     const questions = config.survey.items.filter(isQuestion).filter((q) => shown.has(q.id));

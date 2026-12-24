@@ -21,7 +21,7 @@ import { parseRule } from "@/modules/shared/time";
 import { userClockHours } from "@/modules/notifications/user-clock";
 import { userLocale } from "@/modules/platform/user-locale";
 import { PHONE_QUESTION } from "./config";
-import { textParts } from "./links";
+import { textParts, type TextPart } from "./links";
 import { TYPE_BY_LINK, answersOf, bookingPageUrl, hostsOf, identityOf, offerOfType, manageUrl, meetingAddress, placeOf, type Booking } from "./store";
 
 type Tr = (de: string, en: string) => string;
@@ -83,18 +83,19 @@ const visitorLocale = async (b: Booking): Promise<Locale> => {
 const visitorWhen = (b: Booking, locale: Locale) => meetingWhen(b.starts_at, minutesOf(b), b.visitor.time_zone, localeTag(locale), null);
 // `own`: the member's text, with its links (./links.ts).
 type Paragraph = string | { text: string; url: string } | { own: string };
-const ownHtml = (text: string) => textParts(text).map((p) => (typeof p === "string" ? mailEscape(p).replace(/\n/g, "<br>") : `<a href="${mailEscape(p.url)}">${mailEscape(p.label)}</a>`)).join("");
-const ownText = (text: string) => textParts(text).map((p) => (typeof p === "string" ? p : p.label === p.url ? p.url : `${p.label} (${p.url})`)).join("");
+const isPlain = (part: Paragraph | TextPart): part is string => typeof part === "string";
+const ownHtml = (text: string) => textParts(text).map((p) => (isPlain(p) ? mailEscape(p).replace(/\n/g, "<br>") : `<a href="${mailEscape(p.url)}">${mailEscape(p.label)}</a>`)).join("");
+const ownText = (text: string) => textParts(text).map((p) => (isPlain(p) ? p : p.label === p.url ? p.url : `${p.label} (${p.url})`)).join("");
 async function toVisitor(b: Booking, locale: Locale, subject: string, paragraphs: Paragraph[], action: { label: string; url: string } | undefined, ics?: string) {
-  const shown = paragraphs.filter((p) => typeof p !== "string" || p);
+  const shown = paragraphs.filter((p) => !isPlain(p) || p);
   const html = await mailLayout(
     subject,
-    shown.map((p) => (typeof p === "string" ? mailEscape(p).replace(/\n/g, "<br>") : "own" in p ? ownHtml(p.own) : `${mailEscape(p.text)}: <a href="${mailEscape(p.url)}">${mailEscape(p.url)}</a>`)),
+    shown.map((p) => (isPlain(p) ? mailEscape(p).replace(/\n/g, "<br>") : "own" in p ? ownHtml(p.own) : `${mailEscape(p.text)}: <a href="${mailEscape(p.url)}">${mailEscape(p.url)}</a>`)),
     action,
     locale,
     "booking",
   );
-  const text = [...shown.map((p) => (typeof p === "string" ? p : "own" in p ? ownText(p.own) : `${p.text}: ${p.url}`)), action ? `${action.label}: ${action.url}` : ""].filter(Boolean).join("\n\n");
+  const text = [...shown.map((p) => (isPlain(p) ? p : "own" in p ? ownText(p.own) : `${p.text}: ${p.url}`)), action ? `${action.label}: ${action.url}` : ""].filter(Boolean).join("\n\n");
   return await queueMail(b.visitor.email, subject, `${text}\n`, html, { ics });
 }
 

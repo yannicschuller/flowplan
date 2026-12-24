@@ -18,7 +18,7 @@ import type { Identity } from "@/modules/shared/types";
 
 // `after`: inside the caller's transaction, the command's work for after the
 // commit goes to this list; the caller runs it (as in command(), api.ts).
-export type CommandRunner<Result = unknown> = (user: Identity, body: z.core.$loose["in"], withinTransaction?: boolean, keyed?: undefined, after?: (() => unknown)[]) => Promise<Result>;
+export type CommandRunner<Result = unknown> = (user: Identity, body: z.core.$loose["in"], withinTransaction?: boolean, keyed?: undefined, after?: (() => void)[]) => Promise<Result>;
 
 const holder: typeof globalThis & { flowplanCommandRunner?: { runner: CommandRunner } } = globalThis;
 

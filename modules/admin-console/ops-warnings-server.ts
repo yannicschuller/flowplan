@@ -38,7 +38,7 @@ import { metricsEnabled } from "@/modules/platform/metrics";
 import { NOTIFICATION_FIELDS, NOTIFICATION_FIELD_VALUES, notificationFields } from "@/modules/platform/notification-fields";
 import { hostOf } from "@/modules/platform/server-metrics";
 import { storageConfig } from "@/modules/platform/storage";
-import { cleanWarningSettings, isWholeThreshold, thresholdConflict, warningLine, warningLink, WARNING_DEFAULTS, WARNING_LIMITS, WARNING_QUEUES, WARNING_TRIGGERS } from "@/modules/shared/ops-warnings";
+import { cleanWarningSettings, isWholeThreshold, thresholdConflict, warningLine, warningLink, WARNING_LIMITS, WARNING_QUEUES, WARNING_THRESHOLDS, WARNING_TRIGGERS } from "@/modules/shared/ops-warnings";
 import type { WarningFacts, WarningLevel, WarningQueue, WarningSettings, WarningState, WarningThreshold, WarningTrigger } from "@/modules/shared/ops-warnings";
 import { cpuReading, diskReading, errorsReading, memoryReading, nextStep, noteCheck, PACE_HOURS, queueReading, REMIND_AFTER_MS, RISE_MINUTES, serviceReading, type CpuSample, type DiskSample, type MemorySample, type QueueState, type Reading, type ServiceWatch } from "./ops-warnings-rules";
 import type { Identity } from "@/modules/shared/types";
@@ -60,15 +60,30 @@ export async function warningSettings(): Promise<WarningSettings> {
     return cleanWarningSettings(null);
   }
 }
-const thresholdSchema = z.strictObject(
-  Object.fromEntries(
-    (Object.keys(WARNING_DEFAULTS) as WarningThreshold[]).map((key) => {
-      const [min, max] = WARNING_LIMITS[key];
-      const value = z.number().min(min).max(max);
-      return [key, (isWholeThreshold(key) ? value.int() : value).optional()];
-    }),
-  ) as Record<WarningThreshold, z.ZodOptional<z.ZodNumber>>,
-);
+const threshold = (key: WarningThreshold) => {
+  const [min, max] = WARNING_LIMITS[key];
+  const value = z.number().min(min).max(max);
+  return (isWholeThreshold(key) ? value.int() : value).optional();
+};
+const thresholdSchema = z.strictObject({
+  memoryWarnShare: threshold("memoryWarnShare"),
+  memoryCriticalShare: threshold("memoryCriticalShare"),
+  memoryMinutes: threshold("memoryMinutes"),
+  memoryRiseShare: threshold("memoryRiseShare"),
+  memoryRiseFloorShare: threshold("memoryRiseFloorShare"),
+  diskWarnShare: threshold("diskWarnShare"),
+  diskWarnGb: threshold("diskWarnGb"),
+  diskCriticalShare: threshold("diskCriticalShare"),
+  diskWarnHours: threshold("diskWarnHours"),
+  diskCriticalHours: threshold("diskCriticalHours"),
+  cpuShare: threshold("cpuShare"),
+  cpuMinutes: threshold("cpuMinutes"),
+  errorsCount: threshold("errorsCount"),
+  errorsShare: threshold("errorsShare"),
+  errorsMinutes: threshold("errorsMinutes"),
+  queueMinutes: threshold("queueMinutes"),
+  serviceMinutes: threshold("serviceMinutes"),
+} satisfies Record<WarningThreshold, z.ZodOptional<z.ZodNumber>>);
 export const warningAction = z.object({ action: z.literal("warnings.save"), off: z.array(z.enum(WARNING_TRIGGERS)).max(WARNING_TRIGGERS.length).optional(), thresholds: thresholdSchema.optional() });
 
 export async function saveWarningSettings(user: Identity, input: z.input<typeof warningAction>) {
@@ -86,7 +101,7 @@ export async function saveWarningSettings(user: Identity, input: z.input<typeof 
   await run("INSERT INTO instance_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", KEY, JSON.stringify(next));
   // What is switched off no longer holds – without an all-clear.
   for (const trigger of next.off) await run("DELETE FROM ops_warnings WHERE kind=?", trigger);
-  const changed = (Object.keys(next.thresholds) as WarningThreshold[]).filter((key) => next.thresholds[key] !== before.thresholds[key]);
+  const changed = WARNING_THRESHOLDS.filter((key) => next.thresholds[key] !== before.thresholds[key]);
   await audit(user.id, "admin.warnings", "instance", [`off: ${next.off.join(", ") || "–"}`, ...changed.map((key) => `${key}: ${before.thresholds[key]} → ${next.thresholds[key]}`)].join("; ").slice(0, 500));
 }
 

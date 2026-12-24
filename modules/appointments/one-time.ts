@@ -27,9 +27,11 @@ export async function linkFree(linkId: string, now: number, except = ""): Promis
   await lockFor(`appointment-link:${linkId}`);
   return !!(await one("SELECT 1 FROM appt_links WHERE id=?", linkId)) && !(await one(`SELECT 1 FROM appt_bookings b WHERE b.link_id=? AND b.id<>? AND ${TAKES}`, linkId, except, now));
 }
-export async function offerOfLink(token: unknown, now: number): Promise<(Offer & { linkId: string }) | null> {
-  if (typeof token !== "string" || !/^[\w-]{40,50}$/.test(token)) return null;
-  const link = await one<LinkRow>("SELECT * FROM appt_links WHERE token_hash=? AND expires_at>?", hashOf(token), now);
+const tokenText = z.string().regex(/^[\w-]{40,50}$/);
+export async function offerOfLink(token: Parameters<typeof tokenText.safeParse>[0], now: number): Promise<(Offer & { linkId: string }) | null> {
+  const text = tokenText.safeParse(token);
+  if (!text.success) return null;
+  const link = await one<LinkRow>("SELECT * FROM appt_links WHERE token_hash=? AND expires_at>?", hashOf(text.data), now);
   if (!link || (await one(`SELECT 1 FROM appt_bookings b WHERE b.link_id=? AND ${TAKES}`, link.id, now))) return null;
   const offer = await offerOfType(link.type_id);
   return offer && { ...offer, linkId: link.id };
@@ -53,8 +55,9 @@ export async function ownLinks(pageId: string, now: number): Promise<OneTimeLink
   }));
 }
 
-export async function createLink(user: Identity, input: unknown, now = Date.now()) {
-  const b = z.object({ typeId: uuid, days: z.number().int().min(1).max(APPOINTMENT_LIMITS.linkDays).default(30), note: z.string().trim().max(120).default("") }).parse(input);
+const linkInput = z.object({ typeId: uuid, days: z.number().int().min(1).max(APPOINTMENT_LIMITS.linkDays).default(30), note: z.string().trim().max(120).default("") });
+export async function createLink(user: Identity, input: Parameters<typeof linkInput.parse>[0], now = Date.now()) {
+  const b = linkInput.parse(input);
   const type = await ownType(user, b.typeId);
   const open = await one<{ n: number }>("SELECT COUNT(*) n FROM appt_links WHERE type_id=? AND expires_at>?", type.id, now);
   if (Number(open?.n) >= APPOINTMENT_LIMITS.links) fail(400, "Mehr Einmal-Links passen nicht zu einer Terminart. Zieh erst welche zurück.");
@@ -65,10 +68,11 @@ export async function createLink(user: Identity, input: unknown, now = Date.now(
   await audit(user.id, "appointments.link", id, type.name);
   return { id, url: `${publicBase()}/book/link/${token}`, expires };
 }
+const deleteInput = z.object({ linkId: uuid });
 // Withdrawn: nobody books with it any more, a time held through it is free
 // again. What is booked stays booked.
-export async function deleteLink(user: Identity, input: unknown) {
-  const { linkId } = z.object({ linkId: uuid }).parse(input);
+export async function deleteLink(user: Identity, input: Parameters<typeof deleteInput.parse>[0]) {
+  const { linkId } = deleteInput.parse(input);
   const link = await one<LinkRow>("SELECT * FROM appt_links WHERE id=?", linkId);
   if (!link) return fail(404, "Diesen Link gibt es nicht (mehr).");
   await ownType(user, link.type_id);

@@ -3,15 +3,16 @@
 // off, whose block is off, whose member left or that could not do what it
 // promises (no e-mail, no guest link for its call) is all the same to a
 // visitor: not there.
+import { z } from "zod";
 import { one, all } from "@/modules/platform/db";
 import { appUrl } from "@/modules/platform/app-url";
 import { mailConfig } from "@/modules/notifications/mail";
 import { publicBase } from "@/modules/publishing/public-pages";
 import { signToken } from "@/modules/calls/tokens";
-import type { Identity } from "@/modules/shared/types";
+import type { Identity, User } from "@/modules/shared/types";
 import { moduleOffIn } from "@/modules/feature-modules/workspace-modules";
 import { readWebsites } from "./embed";
-import { readConfig, type Answer, type Place, type TypeConfig } from "./config";
+import { PLACE_KINDS, readConfig, type Answer, type Place, type TypeConfig } from "./config";
 
 export type PageRow = { id: string; workspace_id: string; user_id: string | null; slug: string; title: string; intro: string; enabled: number; people: number; websites: string; created_at: number; updated_at: number };
 export type TypeRow = { id: string; page_id: string; slug: string; name: string; enabled: number; position: number; config: string; together: number; created_at: number; updated_at: number };
@@ -53,16 +54,22 @@ export type BookingRow = {
 export type VisitorRow = { booking_id: string; name: string; email: string; time_zone: string; locale: string; answers: string; reason: string };
 export type Booking = BookingRow & { visitor: VisitorRow };
 
-const parsed = <T>(raw: string, fallback: T): T => {
+// As they were written with the booking; what is odd about one part does not
+// lose the others.
+const storedPlace: z.ZodType<Place> = z.object({ kind: z.enum(PLACE_KINDS).catch("phone"), value: z.string().catch("") });
+const storedReminders = z.array(z.number());
+const answerPart = z.string().catch("");
+const storedAnswers: z.ZodType<Answer[]> = z.array(z.object({ id: answerPart, label: answerPart, value: answerPart }));
+const parsed = <T>(schema: z.ZodType<T>, raw: string, fallback: T): T => {
   try {
-    return (JSON.parse(raw) as T) ?? fallback;
+    return schema.safeParse(JSON.parse(raw)).data ?? fallback;
   } catch {
     return fallback;
   }
 };
-export const placeOf = (b: Pick<BookingRow, "place">) => parsed<Place>(b.place, { kind: "phone", value: "" });
-export const remindersOf = (b: Pick<BookingRow, "reminders">) => parsed<number[]>(b.reminders, []);
-export const answersOf = (v: Pick<VisitorRow, "answers">) => parsed<Answer[]>(v.answers, []);
+export const placeOf = (b: Pick<BookingRow, "place">) => parsed<Place>(storedPlace, b.place, { kind: "phone", value: "" });
+export const remindersOf = (b: Pick<BookingRow, "reminders">) => parsed<number[]>(storedReminders, b.reminders, []);
+export const answersOf = (v: Pick<VisitorRow, "answers">) => parsed<Answer[]>(storedAnswers, v.answers, []);
 
 const maybe = (n: number | null) => (n === null ? null : Number(n));
 const numbers = (b: BookingRow): BookingRow => ({ ...b, no_show_at: maybe(b.no_show_at), no_show_mail_at: maybe(b.no_show_mail_at), no_show_mailed_at: maybe(b.no_show_mailed_at), starts_at: Number(b.starts_at), ends_at: Number(b.ends_at), hold_until: maybe(b.hold_until), since: Number(b.since), created_at: Number(b.created_at) });
@@ -106,27 +113,28 @@ export type Offer = {
   name: string;
 };
 
+type Account = Pick<User, "id" | "name" | "email" | "disabled" | "created_at">;
 async function hostOf(userId: string, workspaceId: string): Promise<Host | null> {
-  const row = await one<{ id: string; name: string; email: string }>(
-    `SELECT u.id,u.name,u.email FROM users u JOIN members m ON m.user_id=u.id AND m.workspace_id=? WHERE u.id=? AND u.disabled=0
+  const row = await one<Account>(
+    `SELECT u.id,u.name,u.email,u.disabled,u.created_at FROM users u JOIN members m ON m.user_id=u.id AND m.workspace_id=? WHERE u.id=? AND u.disabled=0
        AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=m.workspace_id AND g.user_id=u.id)`,
     workspaceId,
     userId,
   );
   return row ? asHost(row, 1) : null;
 }
-const asHost = (row: { id: string; name: string; email: string }, priority: number) => ({ id: row.id, name: row.name, email: row.email, groups: [], isAdmin: false, priority }) as unknown as Host;
+const asHost = ({ id, name, email, disabled, created_at }: Account, priority: number): Host => ({ id, name, email, disabled, created_at, groups: [], isAdmin: false, priority });
 // Somebody a booking is with, whatever their page says by now.
 export async function identityOf(userId: string | null): Promise<Host | null> {
-  const row = userId ? await one<{ id: string; name: string; email: string }>("SELECT id,name,email FROM users WHERE id=?", userId) : undefined;
+  const row = userId ? await one<Account>("SELECT id,name,email,disabled,created_at FROM users WHERE id=?", userId) : undefined;
   return row ? asHost(row, 1) : null;
 }
 // Whom a team's type can be booked with right now: chosen for it, still
 // full members of the workspace, and they said yes. Together it needs
 // everyone who was chosen; nobody is booked without having agreed.
 export async function teamHosts(type: Pick<TypeRow, "id" | "page_id" | "together">): Promise<Host[]> {
-  const rows = await all<{ id: string; name: string; email: string; priority: number; agreed_at: number | null }>(
-    `SELECT u.id,u.name,u.email,h.priority,am.agreed_at FROM appt_hosts h
+  const rows = await all<Account & { priority: number; agreed_at: number | null }>(
+    `SELECT u.id,u.name,u.email,u.disabled,u.created_at,h.priority,am.agreed_at FROM appt_hosts h
        JOIN appt_pages p ON p.id=? JOIN appt_members am ON am.page_id=p.id AND am.user_id=h.user_id AND am.hosts=1
        JOIN users u ON u.id=h.user_id AND u.disabled=0 JOIN members m ON m.workspace_id=p.workspace_id AND m.user_id=u.id
      WHERE h.type_id=? AND NOT EXISTS(SELECT 1 FROM workspace_guests g WHERE g.workspace_id=p.workspace_id AND g.user_id=u.id) ORDER BY u.name,u.id`,

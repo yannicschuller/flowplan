@@ -98,7 +98,5 @@ export async function schedulingDueRound(now = Date.now()) {
   await orm.delete(schedSentTable).where(lt(schedSentTable.start_ms, now - 2 * 86_400_000));
   await dropStale(null, now);
   await purgeEnded(now);
-  // Booked appointments (#1655): their visitors' reminders, held times.
-  fired += await (await import("@/modules/appointments/rounds")).appointmentsRound(now);
   return fired;
 }

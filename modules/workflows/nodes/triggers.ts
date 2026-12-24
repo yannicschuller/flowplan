@@ -7,12 +7,12 @@ import { one } from "@/modules/platform/db";
 import { orm } from "@/modules/platform/orm";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { HttpError } from "@/modules/platform/http-error";
-import { bookingOutput, FOLLOWED, timesOfOutput, triggerFits } from "@/modules/appointments/follow";
 import { cellText } from "@/modules/shared/cell-text";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import type { Identity, Page, Row } from "@/modules/shared/types";
 import type { Locale } from "@/modules/i18n/i18n";
 import { completedValue } from "./journal-completed";
+import { bookingTriggers, FOLLOWED, timesOfOutput } from "../booking-triggers";
 import type { EmitInput } from "../events";
 import type { WorkflowNode } from "../graph";
 import type { WorkflowScope } from "../catalog";
@@ -143,7 +143,7 @@ export async function triggerMatches(type: string, config: WorkflowNode["config"
     case "trigger.booking.made":
     case "trigger.booking.moved":
     case "trigger.booking.cancelled":
-      return await triggerFits(config, payload, runner);
+      return await bookingTriggers().fits(config, payload, runner);
     case "trigger.page.created": {
       if (hasSelection(config.kinds) && !includes(config.kinds, String(payload.kind || ""))) return false;
       return await matchesScope(config.scope, event.page_id);
@@ -215,7 +215,7 @@ export async function outputFor(type: string, output: Payload, who: Identity, co
   const booked = bookingKind(type);
   if (booked) {
     const kept = timesOfOutput(output);
-    const now = kept && (await bookingOutput(who, kept.id, kept.times, booked));
+    const now = kept && (await bookingTriggers().output(who, kept.id, kept.times, booked));
     if (!now) throw new HttpError(404, "Noch kein echtes Ereignis.");
     return now;
   }
@@ -242,7 +242,7 @@ export async function triggerOutput(
   options: { timeZone?: string; locale?: Locale } = {},
 ): Promise<Payload> {
   const booked = bookingKind(type);
-  if (booked) return (await bookingOutput(who, payload.bookingId, bookingTimes.safeParse(payload.times).data, booked)) ?? { booking: null, visitor: null, answers: {} };
+  if (booked) return (await bookingTriggers().output(who, payload.bookingId, bookingTimes.safeParse(payload.times).data, booked)) ?? { booking: null, visitor: null, answers: {} };
   const actor = await personValue(event.actor_id, event.workspace_id);
   const record = async () => (event.row_id ? await recordValue(who, event.row_id) : null);
   switch (type) {

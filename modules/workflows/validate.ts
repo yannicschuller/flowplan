@@ -19,6 +19,7 @@ import { pageRole } from "@/modules/workspaces/permissions";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import type { Field, Identity, Page } from "@/modules/shared/types";
 import { nodeSpec, RECORD_TRIGGERS, AI_TYPES, fixedHost } from "./catalog";
+import { triggerProblem } from "./booking-triggers";
 import { checkGraph, type GraphIssue, type WorkflowGraph } from "./graph";
 import { conditionField } from "./legacy";
 import { hasPlaceholders } from "./placeholders";
@@ -32,7 +33,6 @@ import { titlePatternProblems } from "./title-pattern";
 import { flowletActionIssues, flowletEventIssues } from "@/modules/flowlets/flowlet-actions";
 import { replyConfig } from "@/modules/databases/requester-records";
 import { workflowPdfPort } from "./pdf-port";
-import { triggerProblem } from "@/modules/appointments/follow";
 
 const WRITE_TYPES = new Set(["ai.title", "action.record.create", "action.record.update", "action.record.template", "action.page.create", "action.page.append", "action.page.tag", "action.page.move", "action.task.create", "action.journal.append", "action.flowlet.run"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

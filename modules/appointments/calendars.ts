@@ -87,11 +87,18 @@ export async function personZone(userId: string) {
   return type ? readConfig(type.config).timeZone : "UTC";
 }
 
-// Never longer than `ms`, whatever a server does.
+// Never longer than `ms`, whatever a server does. An error that comes after
+// that is the race's as well, nobody has to catch it.
+class NotInTime extends Error {}
 async function patient<T>(ms: number, work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.race([work, new Promise<never>((_, reject) => void (timer = setTimeout(() => reject(new Error("Calendar did not answer in time")), ms)))]);
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new NotInTime("Calendar did not answer in time")), ms);
+      }),
+    ]);
   } finally {
     clearTimeout(timer);
   }
@@ -110,9 +117,7 @@ async function ask(userId: string, rows: CalendarRow[], from: number, to: number
       try {
         const conn = await connectionById(cid);
         if (off || !conn || !allows(conn, "busy") || conn.last_error === REVOKED) throw new Error("Not connected");
-        const work = busyIn({ ...conn, ...(quick ? { quick: QUICK_MS } : {}) }, mine.map((r) => r.calendar_id), from, to, zone);
-        // Its answer may still come after nobody waits any more.
-        work.catch(() => {});
+        const work = busyIn({ ...conn, ...(quick && { quick: QUICK_MS }) }, mine.map((r) => r.calendar_id), from, to, zone);
         const found = quick ? await patient(PATIENCE_MS, work) : await work;
         for (const r of mine) out.set(r.id, found.get(r.calendar_id) ?? new Error("No answer"));
       } catch (error) {
@@ -123,9 +128,10 @@ async function ask(userId: string, rows: CalendarRow[], from: number, to: number
   return out;
 }
 
+const storedBlocks = z.array(z.tuple([z.number(), z.number()]));
 const blocksOf = (r: Pick<CalendarRow, "blocks">): Span[] => {
   try {
-    return JSON.parse(r.blocks) as Span[];
+    return storedBlocks.parse(JSON.parse(r.blocks));
   } catch {
     return [];
   }
@@ -140,7 +146,13 @@ async function ownTime(userId: string, except: Except): Promise<Span | null> {
   const b = except && (await one<{ starts_at: number; ends_at: number }>(`SELECT b.starts_at,b.ends_at FROM appt_bookings b WHERE b.id=? AND b.state='confirmed' AND ${HOSTED}`, except.id, userId, userId));
   return b ? [Number(b.starts_at), Number(b.ends_at)] : null;
 }
-export const without = (blocks: Span[], own: Span | null): Span[] => (own ? blocks.flatMap(([s, e]) => [[s, Math.min(e, own[0])] as Span, [Math.max(s, own[1]), e] as Span].filter(([a, b]) => b > a)) : blocks);
+export function without(blocks: Span[], own: Span | null): Span[] {
+  if (!own) return blocks;
+  return blocks.flatMap(([s, e]) => {
+    const rest: Span[] = [[s, Math.min(e, own[0])], [Math.max(s, own[1]), e]];
+    return rest.filter(([a, b]) => b > a);
+  });
+}
 
 // ---- A single time, live ----
 
@@ -170,7 +182,7 @@ export async function isFree(userId: string, start: number, end: number, except?
 
 // ---- The overview ----
 
-const runtime = globalThis as unknown as { flowplanBusyReads?: Map<string, Promise<void>> };
+const runtime: typeof globalThis & { flowplanBusyReads?: Map<string, Promise<void>> } = globalThis;
 const reads = (runtime.flowplanBusyReads ??= new Map());
 // Reads the busy times of everything that can be booked at all. One read
 // per person at a time; whoever comes meanwhile waits for it.
@@ -206,7 +218,12 @@ export async function overview(userId: string, from: number, to: number, except?
   const stale = rows.filter((r) => due(r, Date.now()));
   if (stale.length) {
     const work = refreshCalendars(userId, { quick: true, only: stale.map((r) => r.id) });
-    if (brief) await patient(BRIEF_MS, work).catch(() => {});
+    if (brief)
+      try {
+        await patient(BRIEF_MS, work);
+      } catch (error) {
+        if (!(error instanceof NotInTime)) console.error("Appointment calendars", error instanceof Error ? error.message : error);
+      }
     else await work;
     rows = await busyCalendars(userId);
   }
@@ -267,7 +284,7 @@ type Choice = z.infer<typeof choice>;
 const same = (a: Choice, b: Choice) => a.connection === b.connection && a.calendar === b.calendar;
 // The whole list of busy calendars, the calendar bookings go to, or both.
 // What is already booked stays where it was entered.
-export async function setCalendars(user: Identity, input: unknown): Promise<AppointmentCalendars> {
+export async function setCalendars(user: Identity, input: Parameters<typeof calendarsInput.parse>[0]): Promise<AppointmentCalendars> {
   const b = calendarsInput.parse(input);
   if (user.demo) throw new HttpError(403, "Kalender lassen sich nur im Browser verbinden.");
   const have = await calendarsWhere(user.id, "1=1");

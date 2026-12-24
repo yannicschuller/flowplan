@@ -47,6 +47,8 @@ import "@/modules/chat/chat-registrations";
 // (modules/calls/call-extras-registry.ts, modules/rooms/meeting-calls.ts).
 import "@/modules/displays/call-registration";
 import "@/modules/calls/room-calls";
+// The booking of a meeting and whose bookings start a workflow (modules/calls/meeting-bookings.ts, modules/workflows/booking-triggers.ts).
+import "@/modules/appointments/registrations";
 // The calendar statuses of the chat's presence register from scheduling (modules/chat/presence.ts).
 import "@/modules/scheduling/calendar-status";
 // The command runner the task actions of the database rules write

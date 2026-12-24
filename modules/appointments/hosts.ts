@@ -9,7 +9,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { all, audit, one, run, transaction } from "@/modules/platform/db";
-import { fullMember, meetingRow, type BookingTeam } from "@/modules/calls/meetings";
+import type { BookingTeam } from "@/modules/calls/meeting-bookings";
+import { fullMember, meetingRow } from "@/modules/calls/meetings";
 import type { Identity } from "@/modules/shared/types";
 import { knownFree } from "./calendars";
 import { defaultConfig } from "./config";
@@ -124,7 +125,8 @@ async function give(b: Booking, from: string, to: string | null, now: number, by
 const input = z.object({ bookingId: uuid, from: uuid.optional(), to: uuid.nullable().default(null) });
 // The booking, who gives it away and who could have it – for the members it
 // is with and for who manages the team.
-async function wanted(user: Identity, raw: unknown, now: number) {
+type Handover = Parameters<typeof input.parse>[0];
+async function wanted(user: Identity, raw: Handover, now: number) {
   const a = input.parse(raw);
   const b = await bookingById(a.bookingId);
   const hosts = b ? await hostsOf(b) : [];
@@ -137,7 +139,7 @@ async function wanted(user: Identity, raw: unknown, now: number) {
   return { b, from, one: !!a.to, others: a.to ? [a.to] : others };
 }
 // Before the transaction: whose calendars are free then.
-export async function askHandover(user: Identity, raw: unknown, now = Date.now()): Promise<string[]> {
+export async function askHandover(user: Identity, raw: Handover, now = Date.now()): Promise<string[]> {
   const w = await wanted(user, raw, now);
   try {
     return await askCalendars(askedOf(w.b, w.others), w.b.starts_at, { now, except: w.b, settled: true });
@@ -147,7 +149,7 @@ export async function askHandover(user: Identity, raw: unknown, now = Date.now()
 }
 // `to`: null, whoever is free and next in turn. `live`: who said they are
 // free just now (askHandover); without it their last known calendars count.
-export async function changeHost(user: Identity, raw: unknown, now = Date.now(), live?: string[]) {
+export async function changeHost(user: Identity, raw: Handover, now = Date.now(), live?: string[]) {
   const first = await wanted(user, raw, now);
   return await transaction(async () => {
     await lockTurn({ team: true, typeId: first.b.type_id, hostIds: [...(await hostsOf(first.b)), ...first.others] });

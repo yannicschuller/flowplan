@@ -1,14 +1,16 @@
 // The containers a file can sit in that the files module must not know: a
 // chat conversation (uploads, who may read, the media library's chat files),
-// a database's records (files used only by records hidden from the person)
-// and a folder (names are unique in it, its content has a "changed" time,
-// #1658). chat, databases and folders are features above files, so
+// a database's records (files used only by records hidden from the person),
+// a folder (names are unique in it, its content has a "changed" time, #1658)
+// and the versions of a file (its content is replaced, #1659), which the upload
+// and the rename in databases ask for. chat, databases, file-versions and
+// folders are features above files, so
 // modules/api/file-containers-registration.ts registers how to ask them when
-// it loads; the entries that load it – modules/api/api.ts, app/layout.tsx and
-// through api.ts data-steps.ts and the job worker – find it registered. Asking with nothing registered throws
-// (FileContainersNotRegisteredError, an HTTP 500), never allows a read or
-// skips a hidden file. On globalThis because bundles may hold this module more
-// than once.
+// it loads; the entries that load it – modules/api/api.ts and through it
+// data-steps.ts (every request) and the job worker – find it registered.
+// Asking with nothing registered throws (FileContainersNotRegisteredError, an
+// HTTP 500), never allows a read or a change or skips a hidden file. On
+// globalThis because bundles may hold this module more than once.
 import { all } from "@/modules/platform/db";
 import type { Identity, Page } from "@/modules/shared/types";
 
@@ -16,6 +18,21 @@ export type ChatFileRow = { id: string; chat_channel_id?: string | null; created
 export type ChatChannelRef = { id: string; workspace_id: string };
 export type ChatMediaItem = { id: string; name: string; mime: string; size: number; created_at: string; url: string; channelId: string; messageId: string; kind: "direct" | "channel"; channelName: string | null; general: boolean };
 type PageRef = Pick<Page, "id" | "kind" | "workspace_id"> & Partial<Page>;
+
+// The next content of a file and what replacing it answers
+// (modules/file-versions/file-versions.ts replaceFileContent).
+export type NewContent = {
+  // A complete file next to the uploads folder; moved into place, removed on
+  // a refusal by whoever made it.
+  path: string;
+  name: string;
+  mime: string;
+  size: number;
+  sha256?: string | null;
+  // Its hash as it was sent, when a photo lost its location (#1660).
+  sourceSha256?: string | null;
+};
+export type Replaced = { id: string; url: string; name: string; mime: string; size: number; version: number; unchanged?: boolean; placeholder?: { w: number; h: number; hash?: string } };
 
 export type FileContainers = {
   readableChatFile(user: Identity, file: ChatFileRow): Promise<boolean>;
@@ -33,6 +50,13 @@ export type FileContainers = {
   // file itself), and that the folder's content changed.
   nameInFolder(pageId: string, name: string, except?: string): Promise<string>;
   folderEdited(user: Identity, pageId: string): Promise<void>;
+  // Whether this person may not replace the file's content; the page of a file
+  // whose content they may replace (refused otherwise); what a new content of
+  // this size adds to the storage at most; and the replacing itself.
+  versionBlocked(user: Identity, fileId: string): Promise<boolean>;
+  requireVersionChange(user: Identity, fileId: string): Promise<{ page: Page }>;
+  versionRoom(fileId: string, size: number): Promise<number>;
+  replaceFileContent(user: Identity, fileId: string, next: NewContent, options: { expected: number | null }): Promise<Replaced>;
 };
 
 const holder: typeof globalThis & { flowplanFileContainers?: { containers: FileContainers } } = globalThis;
@@ -47,7 +71,7 @@ export const FILE_CONTAINERS_NOT_REGISTERED = "FILE_CONTAINERS_NOT_REGISTERED";
 export class FileContainersNotRegisteredError extends Error {
   readonly code = FILE_CONTAINERS_NOT_REGISTERED;
   constructor() {
-    super('File containers are not registered: import "@/modules/api/file-containers-registration" (api.ts and app/layout.tsx do) before a file is read, listed or uploaded (modules/files/file-containers.ts).');
+    super('File containers are not registered: import "@/modules/api/file-containers-registration" (api.ts does) before a file is read, listed, renamed, uploaded or replaced (modules/files/file-containers.ts).');
     this.name = "FileContainersNotRegisteredError";
   }
 }

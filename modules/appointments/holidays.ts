@@ -25,7 +25,7 @@ type Country = { regions?: Record<string, string>; moves?: "next" | "nearest"; r
 
 const CHRISTIAN: Rule[] = [["E+1", "easter-monday"], ["E+39", "ascension"], ["E+50", "whit-monday"]];
 const CHRISTMAS: Rule[] = [["12-25", "christmas"], ["12-26", "second-christmas"]];
-export const COUNTRIES: Record<string, Country> = {
+export const COUNTRIES = Object.fromEntries<Country>(Object.entries<Country>({
   DE: {
     regions: { BW: "Baden-Württemberg", BY: "Bayern", BE: "Berlin", BB: "Brandenburg", HB: "Bremen", HH: "Hamburg", HE: "Hessen", MV: "Mecklenburg-Vorpommern", NI: "Niedersachsen", NW: "Nordrhein-Westfalen", RP: "Rheinland-Pfalz", SL: "Saarland", SN: "Sachsen", ST: "Sachsen-Anhalt", SH: "Schleswig-Holstein", TH: "Thüringen" },
     rules: [
@@ -83,7 +83,7 @@ export const COUNTRIES: Record<string, Country> = {
     moves: "nearest",
     rules: [["~01-01", "new-year"], ["1/3/1", "Martin Luther King Jr. Day"], ["2/3/1", "Washington’s Birthday"], ["5/-1/1", "Memorial Day"], ["~06-19", "Juneteenth"], ["~07-04", "Independence Day"], ["9/1/1", "Labor Day"], ["10/2/1", "Columbus Day"], ["~11-11", "Veterans Day"], ["11/4/4", "Thanksgiving Day"], ["~12-25", "christmas"]],
   },
-};
+}));
 export const COUNTRY_CODES = Object.keys(COUNTRIES);
 export const regionsOf = (country: string): Record<string, string> => (Object.hasOwn(COUNTRIES, country) ? (COUNTRIES[country].regions ?? {}) : {});
 

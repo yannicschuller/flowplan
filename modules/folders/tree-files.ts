@@ -47,11 +47,20 @@ export async function readTree(items: Dropped, { signal, onRead, limits = TREE_L
   const walk = async (folder: DirectoryEntryLike, parent: string, depth: number): Promise<void> => {
     signal?.throwIfAborted();
     const shown = parent ? `${parent}/${folder.name}` : folder.name;
-    if (isSystemFolder(folder.name)) return void tree.system++;
+    if (isSystemFolder(folder.name)) {
+      tree.system++;
+      return;
+    }
     if (isPackageName(folder.name)) return addPackage(parent, folder);
     const name = cleanFolderName(folder.name);
-    if (!name) return void tree.unnamed.push(shown);
-    if (depth > limits.depth) return void tree.deep.push(shown);
+    if (!name) {
+      tree.unnamed.push(shown);
+      return;
+    }
+    if (depth > limits.depth) {
+      tree.deep.push(shown);
+      return;
+    }
     const wanted = parent ? `${parent}/${name}` : name;
     const key = folderKey(wanted);
     const path = paths.get(key) ?? wanted;
@@ -64,7 +73,8 @@ export async function readTree(items: Dropped, { signal, onRead, limits = TREE_L
     try {
       entries = await entriesOf(folder);
     } catch {
-      return void tree.unreadable.push(shown);
+      tree.unreadable.push(shown);
+      return;
     }
     entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const files = entries.filter((e): e is FileEntryLike => e.isFile);
@@ -72,8 +82,8 @@ export async function readTree(items: Dropped, { signal, onRead, limits = TREE_L
     for (let i = 0; i < files.length; i += 100) {
       signal?.throwIfAborted();
       const group = files.slice(i, i + 100).filter((entry) => !(isSystemFile(entry.name) && ++tree.system));
-      const read = await Promise.all(group.map((entry) => new Promise<File>((done, failed) => entry.file(done, failed)).catch(() => null)));
-      read.forEach((file, j) => (file ? addFile(path, file) : tree.unreadable.push(`${path}/${group[j].name}`)));
+      const read = await Promise.allSettled(group.map((entry) => new Promise<File>((done, failed) => entry.file(done, failed))));
+      read.forEach((file, j) => (file.status === "fulfilled" ? addFile(path, file.value) : tree.unreadable.push(`${path}/${group[j].name}`)));
     }
     for (const entry of entries) if (entry.isDirectory) await walk(entry, path, depth + 1);
   };

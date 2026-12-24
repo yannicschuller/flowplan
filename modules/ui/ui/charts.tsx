@@ -117,13 +117,14 @@ function useLabelRoom(ready: boolean, groups: Record<"left" | "right" | "across"
   // Digits are all as wide (tabular), so "10:35" and "22:40" are measured
   // once: every measurement makes the browser lay the page out again, and a
   // day has 288 times. A sample is enough for long axes.
-  const shapes = (texts: string[]) => [...new Set(texts.map((text) => text.replace(/\d/g, "0")))];
-  const key = JSON.stringify([shapes(groups.left), shapes(groups.right), shapes(groups.across)]);
+  const distinct = (texts: string[]) => [...new Set(texts.map((text) => text.replace(/\d/g, "0")))];
+  const key = JSON.stringify([distinct(groups.left), distinct(groups.right), distinct(groups.across)]);
   useLayoutSync(() => {
-    let gone = false;
+    // The hidden label is drawn once the chart has a width.
+    if (!ready) return;
     const measure = () => {
       const el = probe.current;
-      if (!el || gone) return;
+      if (!el) return;
       const samples: string[][] = JSON.parse(key);
       const [left, right, across] = samples.map((texts) => {
         let widest = 0;
@@ -138,10 +139,9 @@ function useLabelRoom(ready: boolean, groups: Record<"left" | "right" | "across"
     };
     measure();
     // Again once the interface font is there.
-    if (document.fonts?.status === "loading") document.fonts.ready.then(measure, console.error);
-    return () => {
-      gone = true;
-    };
+    const loading = document.fonts?.status === "loading" ? document.fonts : null;
+    loading?.addEventListener("loadingdone", measure, { once: true });
+    return () => loading?.removeEventListener("loadingdone", measure);
   }, [key, ready]);
   return [probe, room] as const;
 }

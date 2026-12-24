@@ -128,3 +128,4 @@ export async function journalDayEvent(dayId: string, journal: Page, date: string
 }
 // The documents module calls it through the platform slot (modules/documents/page-properties-server.ts).
 registerWorkflowPageHook("pageTaggedEvent", pageTaggedEvent);
+registerWorkflowPageHook("pageCreatedEvent", pageCreatedEvent);

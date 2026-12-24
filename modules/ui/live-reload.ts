@@ -3,16 +3,16 @@
 // modules/ui/ui/use-workspace-signals.ts): at once, but at most every `gap` ms
 // while signals keep coming, and only while the tab is shown – a hidden tab
 // asks when it is shown again. The last signal is never dropped.
-export type LiveReloadEnv = {
+export type LiveReloadEnv<Timer> = {
   now: () => number;
   hidden: () => boolean;
-  setTimeout: (fn: () => void, ms: number) => unknown;
-  clearTimeout: (timer: unknown) => void;
+  setTimeout: (fn: () => void, ms: number) => Timer;
+  clearTimeout: (timer: Timer) => void;
 };
 
-export function liveReload(run: () => void, gap: number, env: LiveReloadEnv) {
+export function liveReload<Timer>(run: () => void, gap: number, env: LiveReloadEnv<Timer>) {
   let last = -Infinity,
-    timer: unknown = null,
+    timer: Timer | null = null,
     waiting = false;
   const fire = () => {
     timer = null;

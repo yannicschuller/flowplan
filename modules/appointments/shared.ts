@@ -22,8 +22,7 @@ export type AppointmentCalendars = {
   accounts: { id: string; provider: "google" | "microsoft" | "caldav"; account: string; reads: boolean; enters: boolean; ended: boolean; synced: boolean }[];
   calendars: { connection: string; calendar: string; name: string; busy: boolean; target: boolean; failing: boolean; closed: boolean }[];
 };
-// Its event was deleted in the calendar, moved, or made a whole day.
-export type CalendarQuestion = { found: "deleted" | "moved" | "day"; start: number; end: number; canMove: boolean };
+export type { CalendarQuestion } from "@/modules/calls/meeting-bookings";
 
 // A link for a single booking (#1667, ./one-time.ts). `held`: somebody has a
 // time and has not confirmed it yet; `over`: its end passed unused.
@@ -33,3 +32,8 @@ export type BookingNumbers = { typeId: string | null; type: string; month: strin
 // What a visitor sees once the appointment is firm: a text or an address to
 // go on to.
 export type AfterBooking = { text: string } | { url: string } | null;
+
+// What happened to a firm booking (./events.ts).
+// hosts: everyone it is with (now); for "handed" gone: who gave it away; for
+// "moved" before: when it was.
+export type BookingChange = { kind: "made" | "moved" | "cancelled" | "handed"; bookingId: string; hosts: string[]; gone?: string; typeId: string | null; meetingId: string | null; start: number; end: number; before?: { start: number; end: number } };

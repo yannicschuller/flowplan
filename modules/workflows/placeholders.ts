@@ -5,6 +5,7 @@
 // ({{Neue Seite.Eintrag.Titel | kürzen: 140}}). Client-safe.
 import { z } from "zod";
 import { translate, type Locale } from "@/modules/i18n/i18n";
+import type { WorkflowNode } from "./node-schema";
 
 export type PathKey = string | number;
 export type Path = { root: string; keys: PathKey[] };
@@ -219,6 +220,8 @@ function formatPlaceholder(p: Placeholder, filterName: (n: string) => string = (
 
 /* ---------- Values ---------- */
 
+// Whatever a node's settings may hold, its output may, too.
+type Value = WorkflowNode["config"][string];
 export type RenderScope = {
   // Roots: node ids and built-ins ($trigger, $run, …) with their values.
   values: {
@@ -228,7 +231,7 @@ export type RenderScope = {
     $run?: { id: string; url: string; mode: string };
     $workflow?: { id: string; title: string; url: string };
     $runner?: { id: string; name: string; email?: string } | null;
-    [root: string]: unknown;
+    [root: string]: Value;
   };
   timeZone: string;
   locale: Locale;
@@ -236,13 +239,13 @@ export type RenderScope = {
   warn?: (message: string) => void;
 };
 
-const isText = <T>(value: T): value is T & string => z.util.getParsedType(value) === "string";
-const isNumber = <T>(value: T): value is T & number => Number.isNaN(value) || z.util.getParsedType(value) === "number";
+export const isText = <T>(value: T): value is T & string => z.util.getParsedType(value) === "string";
+export const isNumber = <T>(value: T): value is T & number => Number.isNaN(value) || z.util.getParsedType(value) === "number";
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 export const isEmpty = <T>(v: T) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
 
-const hasProperties = <T>(value: T): value is T & Readonly<Record<string, unknown>> => z.util.isObject(value) || Array.isArray(value);
+const hasProperties = <T>(value: T): value is T & Readonly<Record<string, Value>> => z.util.isObject(value) || Array.isArray(value);
 
 export function resolvePath(path: Path, scope: RenderScope) {
   let value = scope.values[path.root];

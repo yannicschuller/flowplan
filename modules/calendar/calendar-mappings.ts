@@ -10,7 +10,7 @@ import { audit, id } from "@/modules/platform/db";
 import { changes as changed, orm } from "@/modules/platform/orm";
 import { calendarSyncMappingsTable } from "@/modules/platform/db-schema/calendar-sync-mappings";
 import { databasesTable } from "@/modules/platform/db-schema/databases";
-import { calendarConnectionsTable } from "./db-schema/calendar-connections";
+import { calendarConnectionsTable } from "@/modules/platform/db-schema/calendar-connections";
 import { HttpError } from "@/modules/platform/http-error";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { requireUnlocked } from "@/modules/page-locks/page-locks";
@@ -50,14 +50,14 @@ export type ConnectionRow = {
 export type CalendarUse = "sync" | "busy" | "enter";
 const G = "https://www.googleapis.com/auth/";
 const M = "https://graph.microsoft.com/";
-export const GRANTS: Record<OAuthProvider, Record<CalendarUse, string[]>> = {
+export const GRANTS = {
   google: {
     sync: [`${G}calendar`],
     busy: [`${G}calendar.calendarlist.readonly`, `${G}calendar.events.freebusy`],
     enter: [`${G}calendar.calendarlist.readonly`, `${G}calendar.events.freebusy`, `${G}calendar.events.owned`],
   },
   microsoft: { sync: [`${M}Calendars.ReadWrite`], busy: [`${M}Calendars.ReadBasic`], enter: [`${M}Calendars.ReadWrite`] },
-};
+} satisfies Record<OAuthProvider, Record<CalendarUse, string[]>>;
 // calendar_connections.scope: NULL for connections from before #1666, which
 // were all made for syncing.
 export const scopesOf = (conn: Pick<ConnectionRow, "provider" | "scope">) =>

@@ -6004,6 +6004,104 @@
         "davCalendar",
         "ownConnection"
       ]
+    },
+    {
+      "from": "modules/appointments/manage.ts",
+      "to": "modules/appointments/pages.ts",
+      "names": [
+        "TypeOpen",
+        "OwnType",
+        "freePageSlug",
+        "typeView",
+        "savePage"
+      ]
+    },
+    {
+      "from": "modules/appointments/bookings.ts",
+      "to": "modules/appointments/cancel-booked.ts",
+      "names": [
+        "cancelBooked"
+      ]
+    },
+    {
+      "from": "modules/appointments/follow.ts",
+      "to": "modules/workflows/booking-triggers.ts",
+      "names": [
+        "FOLLOWED",
+        "Followed",
+        "BookingTimes",
+        "FollowablePage",
+        "timesOfOutput",
+        "keptOutput",
+        "triggerProblem"
+      ]
+    },
+    {
+      "from": "modules/appointments/events.ts",
+      "to": "modules/appointments/shared.ts",
+      "names": [
+        "BookingChange"
+      ]
+    },
+    {
+      "from": "modules/appointments/shared.ts",
+      "to": "modules/calls/meeting-bookings.ts",
+      "names": [
+        "CalendarQuestion"
+      ]
+    },
+    {
+      "from": "modules/calls/meetings.ts",
+      "to": "modules/calls/meeting-bookings.ts",
+      "names": [
+        "BookingInfo",
+        "BookingTeam"
+      ]
+    },
+    {
+      "from": "modules/file-versions/file-versions.ts",
+      "to": "modules/folders/folder-same-names.ts",
+      "names": [
+        "sameNames",
+        "SameName"
+      ]
+    },
+    {
+      "from": "modules/file-versions/file-versions.ts",
+      "to": "modules/files/file-containers.ts",
+      "names": [
+        "NewContent",
+        "Replaced"
+      ]
+    },
+    {
+      "from": "modules/folders/folder-share.ts",
+      "to": "modules/folders/public-tree.ts",
+      "names": [
+        "pageIsPublic"
+      ]
+    },
+    {
+      "from": "modules/folders/folders.ts",
+      "to": "modules/databases/file-rename-server.ts",
+      "names": [
+        "NAME_TAKEN"
+      ]
+    },
+    {
+      "from": "modules/folders/ui/folder-tree-uploads.tsx",
+      "to": "modules/folders/tree-upload.ts",
+      "names": [
+        "TreePlace"
+      ]
+    },
+    {
+      "from": "modules/scheduling/ui/meet-page.ts",
+      "to": "modules/appointments/ui/styles.ts",
+      "names": [
+        "bookingPage",
+        "bookingCard"
+      ]
     }
   ],
   "packages": [

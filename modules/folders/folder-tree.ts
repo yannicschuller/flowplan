@@ -20,6 +20,7 @@
 // Paths are never trusted: cleaned like page titles, refused when absolute,
 // with "..", with empty parts or deeper than TREE_LIMITS.depth.
 import { z } from "zod";
+import type { CommandRunner } from "@/modules/platform/command-runner";
 import { all, lockFor, sql } from "@/modules/platform/db";
 import { HttpError } from "@/modules/platform/http-error";
 import { filePagePlace } from "@/modules/databases/file-pages";
@@ -34,16 +35,16 @@ import { createPage } from "@/modules/workspaces/seed";
 import type { Identity, Page } from "@/modules/shared/types";
 import { effectiveUserLimits, maxUploadMbFor, userBytes } from "@/modules/admin/user-limits";
 import { emitWebhook } from "@/modules/notifications/webhooks";
-import { pageCreatedEvent } from "@/modules/workflows/hooks";
+import { pageCreatedEvent } from "@/modules/platform/workflow-page-hooks";
 import { pagesChanged } from "@/modules/workspaces/workspace-live";
 import { requireModuleIn } from "@/modules/feature-modules/workspace-modules";
 
-export const TREE_REFUSED: Record<PathProblem, string> = {
+export const TREE_REFUSED = {
   absolute: "Ordnerpfade müssen innerhalb des Ziels liegen.",
   traversal: "Ordnerpfade müssen innerhalb des Ziels liegen.",
   empty: "Ein Ordner in diesem Pfad hat keinen Namen.",
   deep: "Höchstens 20 Ordner ineinander.",
-};
+} satisfies Record<PathProblem, string>;
 
 const place = { spaceId: z.uuid(), parentId: z.uuid().nullish() };
 const path = z.string().min(1).max(10_000);
@@ -133,7 +134,7 @@ export type CreatedFolder = { path: string; id: string; created: boolean };
 // folder.createTree: the missing folders of these paths (and the ones between),
 // all or none. The live signal of the tree goes out once, like for every
 // change of it (modules/workspaces/workspace-live.ts).
-export async function createTree(user: Identity, raw: Record<string, unknown>, after?: (() => unknown)[]): Promise<{ folders: CreatedFolder[] }> {
+export async function createTree(user: Identity, raw: Parameters<CommandRunner>[1], after?: (() => void)[]): Promise<{ folders: CreatedFolder[] }> {
   const input = folderCreateInput.parse(raw);
   const root = treeOf(input.paths);
   const target = await treeTarget(user, input);
@@ -202,7 +203,7 @@ export type TreeCheck = {
   };
 };
 // folder.checkTree: changes nothing; refuses what folder.createTree would refuse.
-export async function checkTree(user: Identity, raw: Record<string, unknown>): Promise<TreeCheck> {
+export async function checkTree(user: Identity, raw: Parameters<CommandRunner>[1]): Promise<TreeCheck> {
   const input = folderCheckInput.parse(raw);
   const target = await treeTarget(user, input);
   const root = treeOf([...input.paths, ...new Set(input.files.map((f) => f.path).filter(Boolean))]);

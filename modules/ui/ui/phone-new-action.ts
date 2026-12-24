@@ -1,7 +1,9 @@
 // The one "+" of the phone layout (#1606): the bottom bar's. A database
 // opened as the page gives it its own job – a new record – while it shows;
 // everywhere else it makes a new page (modules/app-shell/ui/mobile-tab-bar.tsx).
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
+import { useSubscription } from "./effects";
+import { useLiveRef } from "./use-live-ref";
 
 export type PhoneNewAction = { run: () => void };
 let actions: PhoneNewAction[] = [];
@@ -21,15 +23,16 @@ export const phoneNewAction = () => actions.at(-1) ?? null;
 
 /** The "+" runs `run` as long as the calling component is on screen. */
 export function useRegisterPhoneNew(run: () => void) {
-  const latest = useRef(run);
-  latest.current = run;
-  useEffect(() => setPhoneNewAction(() => latest.current()), []);
+  const latest = useLiveRef(run);
+  useSubscription(() => setPhoneNewAction(() => latest.current?.()), [latest]);
 }
 export const usePhoneNewAction = () =>
   useSyncExternalStore(
     (listener) => {
       listeners.add(listener);
-      return () => void listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     phoneNewAction,
     () => null,

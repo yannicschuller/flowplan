@@ -2,6 +2,7 @@
 // between a folder's view, the sidebar's tree and the workspace's upload
 // queue, what a dragged file carries, and how the view is shown (kept on
 // this device). Free of React and the DOM apart from `window` events.
+import { z } from "zod";
 import type { Dropped } from "@/modules/files/dropped-files";
 import type { MoveCheck } from "./folders";
 import type { MoveTarget } from "@/modules/database-model/move-targets";
@@ -24,11 +25,13 @@ export const folderChanged = (...ids: string[]) => window.dispatchEvent(new Cust
 // Files dragged out of a folder's view, onto a folder in it or in the tree.
 export const FOLDER_FILES_TYPE = "application/x-flowplan-files";
 export type DraggedFiles = { fromId: string; files: { id: string; name: string }[] };
+const dragged = z.object({ fromId: z.string(), files: z.array(z.unknown()) });
+const draggedFile = z.object({ id: z.string(), name: z.string().catch("") });
 export function draggedFiles(raw: string): DraggedFiles | null {
   try {
-    const value = JSON.parse(raw) as DraggedFiles;
-    const files = Array.isArray(value?.files) ? value.files.filter((f) => typeof f?.id === "string").map((f) => ({ id: f.id, name: String(f.name ?? "") })) : [];
-    return typeof value?.fromId === "string" && files.length ? { fromId: value.fromId, files } : null;
+    const value = dragged.safeParse(JSON.parse(raw)).data;
+    const files = value?.files.flatMap((f) => draggedFile.safeParse(f).data ?? []) ?? [];
+    return value && files.length ? { fromId: value.fromId, files } : null;
   } catch {
     return null;
   }
@@ -43,14 +46,14 @@ export const moveNeedsAsking = (check: MoveCheck) =>
 export type FolderLook = { view: "list" | "tiles"; sort: "name" | "date" | "size" | "kind" | "person"; dir: "asc" | "desc" };
 export const FOLDER_LOOK_KEY = "flowplan.folder-look";
 export const DEFAULT_LOOK: FolderLook = { view: "list", sort: "name", dir: "asc" };
+const savedLook = z.object({
+  view: z.enum(["list", "tiles"]).catch(DEFAULT_LOOK.view),
+  sort: z.enum(["name", "date", "size", "kind", "person"]).catch(DEFAULT_LOOK.sort),
+  dir: z.enum(["asc", "desc"]).catch(DEFAULT_LOOK.dir),
+});
 export function parseFolderLook(raw: string | null | undefined): FolderLook {
   try {
-    const value = JSON.parse(raw || "{}") as Partial<FolderLook> | null;
-    return {
-      view: value?.view === "tiles" ? "tiles" : "list",
-      sort: (["name", "date", "size", "kind", "person"] as const).find((s) => s === value?.sort) ?? "name",
-      dir: value?.dir === "desc" ? "desc" : "asc",
-    };
+    return savedLook.safeParse(JSON.parse(raw || "{}")).data ?? DEFAULT_LOOK;
   } catch {
     return DEFAULT_LOOK;
   }

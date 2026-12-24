@@ -1,7 +1,8 @@
-// What the documents module asks of the workflows when a page changes: the
-// "tag added" trigger fires (`pageTaggedEvent`), a trashed workflow page is
-// paused (`pauseWorkflow`), a duplicated workflow page copies its draft
-// (`copyWorkflow`). `workflows` sits above `documents`, so documents may not
+// What the documents and folders modules ask of the workflows when a page
+// changes: the "page created" trigger fires for the folders of an uploaded tree
+// (`pageCreatedEvent`) and the "tag added" one (`pageTaggedEvent`), a trashed
+// workflow page is paused (`pauseWorkflow`), a duplicated workflow page copies
+// its draft (`copyWorkflow`). `workflows` sits above both, so they may not
 // import it; each declaration is registered here by the workflows file that
 // owns it when that file loads (modules/workflows/hooks.ts, run-control.ts,
 // store.ts), and the wrappers below call what is registered.
@@ -9,12 +10,14 @@
 // the pause or the copy. On globalThis because bundles may hold this module
 // more than once (as in modules/platform/command-runner.ts).
 export type WorkflowPageHooks = {
+  pageCreatedEvent: (pageId: string, actorId: string | null | undefined) => Promise<void>;
   pageTaggedEvent: (pageId: string, actorId: string | null | undefined, tags: { id: string; name: string }[]) => Promise<void>;
   pauseWorkflow: (pageId: string, options: { status: "paused" | "auto_paused"; reason: string; by: string | null; cancelRuns?: boolean }) => Promise<boolean>;
   copyWorkflow: (source: string, target: string, workspaceId: string, userId: string) => Promise<void>;
 };
 
 const OWNERS = {
+  pageCreatedEvent: "@/modules/workflows/hooks",
   pageTaggedEvent: "@/modules/workflows/hooks",
   pauseWorkflow: "@/modules/workflows/run-control",
   copyWorkflow: "@/modules/workflows/store",
@@ -43,6 +46,7 @@ function registered<K extends keyof WorkflowPageHooks>(name: K): WorkflowPageHoo
   return hook;
 }
 
+export const pageCreatedEvent: WorkflowPageHooks["pageCreatedEvent"] = async (...args) => await registered("pageCreatedEvent")(...args);
 export const pageTaggedEvent: WorkflowPageHooks["pageTaggedEvent"] = async (...args) => await registered("pageTaggedEvent")(...args);
 export const pauseWorkflow: WorkflowPageHooks["pauseWorkflow"] = async (...args) => await registered("pauseWorkflow")(...args);
 export const copyWorkflow: WorkflowPageHooks["copyWorkflow"] = async (...args) => await registered("copyWorkflow")(...args);

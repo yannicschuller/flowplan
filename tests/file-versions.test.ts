@@ -14,6 +14,7 @@ import { z } from "zod";
 import { onPostgres } from "./helpers/backend";
 import type { JsonMembers } from "../modules/shared/json-value";
 import type { Identity } from "../modules/shared/types";
+import type { sameNames } from "../modules/folders/folder-same-names";
 import { hasStatus, rejectionMessage } from "./helpers/rejection";
 
 const dir = mkdtempSync(join(tmpdir(), "flowplan-versions-"));
@@ -439,7 +440,7 @@ test("the trash and deleting for good take the versions along; a copy starts wit
 test("same names in a folder: asked before the upload", async () => {
   const folder = await page("Namen");
   const file = await upload(owner, folder, "Plan.PDF", PDF("1"), "application/pdf");
-  const result = (await command(editor, { action: "folder.sameNames", pageId: folder, names: ["plan.pdf", "neu.txt"] })) as Awaited<ReturnType<typeof versions.sameNames>>;
+  const result = (await command(editor, { action: "folder.sameNames", pageId: folder, names: ["plan.pdf", "neu.txt"] })) as Awaited<ReturnType<typeof sameNames>>;
   assert.deepEqual(result.files, [{ name: "plan.pdf", file: { id: file.id, name: "Plan.PDF", mime: "application/pdf", version: 1, annotated: false, replaceable: true } }]);
   assert.deepEqual(result.limits, { max: 20, days: 90 });
   await assert.rejects(command(viewer, { action: "folder.sameNames", pageId: folder, names: ["plan.pdf"] }));

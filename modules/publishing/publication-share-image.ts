@@ -13,7 +13,7 @@
 import { createHash } from "node:crypto";
 import { renderedTheme } from "./custom-domains";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
-import type { publicPage, PublicTree } from "./publication";
+import type { publicPage } from "./publication";
 import type { ShareImage } from "./share-image";
 import { DEFAULT_APP_NAME } from "./web-manifest";
 import { sharpModule } from "@/modules/platform/sharp-module";
@@ -44,7 +44,7 @@ export async function publicationShareImage(token: string, context: Context, sho
   const { drawable } = await import("./share-image");
   // The published space as its side bar names it, else the instance's own
   // name, else the address.
-  const site = "site" in context ? (context as PublicTree).site : null;
+  const site = "site" in context ? context.site : null;
   const meta = [site?.sidebar ? site.space?.name : "", shown.siteName === DEFAULT_APP_NAME ? "" : shown.siteName, shown.host].map(drawable).find(Boolean) ?? undefined;
   const title = drawable(page.title || root.title);
   // Letters the image's fonts lack (Cyrillic, Chinese …), only emoji, or no

@@ -62,7 +62,7 @@ export async function filePicture(reader: Reader, address: string, view: ImageVi
   if (!size || size.width * size.height > MAX_PIXELS) return null;
   const shown = viewSize(size.width, size.height, view);
   return {
-    imageUrl: mediaUrl({ kind: "file", host: reader.host, source, file: file.id, view: viewQuery(view), ...(file.content_key ? { content: file.content_key } : {}) }),
+    imageUrl: mediaUrl({ kind: "file", host: reader.host, source, file: file.id, view: viewQuery(view), ...(!!file.content_key && { content: file.content_key }) }),
     width: Math.max(1, Math.round(shown.width)),
     height: Math.max(1, Math.round(shown.height)),
   };

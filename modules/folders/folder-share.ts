@@ -4,7 +4,7 @@
 // downloads them – never uploads, renames or moves, also not with a link
 // that lets guests edit (modules/publishing/publication.ts publicPage). Who uploaded a
 // file is not shown.
-import { all, one } from "@/modules/platform/db";
+import { one } from "@/modules/platform/db";
 import { FOLDER_WINDOW, folderFiles, type FolderFile, type FolderSort } from "./folders";
 import type { Page } from "@/modules/shared/types";
 
@@ -13,7 +13,10 @@ export type PublicFolderState = { sort: Exclude<FolderSort, "person">; dir: "asc
 
 // The state in the page's address (?sort=, ?dir=, ?view=, ?part=).
 export function publicFolderState(query: Record<string, string | string[] | undefined> = {}): PublicFolderState {
-  const value = (key: string) => (typeof query[key] === "string" ? (query[key] as string) : "");
+  const value = (key: string) => {
+    const given = query[key];
+    return Array.isArray(given) ? "" : (given ?? "");
+  };
   const sort = (["name", "date", "size", "kind"] as const).find((s) => s === value("sort")) ?? "name";
   const part = Math.floor(Number(value("part")));
   return { sort, dir: value("dir") === "desc" ? "desc" : "asc", view: value("view") === "tiles" ? "tiles" : "list", part: part > 1 && part < 100_000 ? part : 1 };
@@ -38,29 +41,6 @@ export async function publicFolder(token: string, page: Page, state: PublicFolde
     bytes,
     parts: Math.max(1, Math.ceil(total / FOLDER_WINDOW)),
   };
-}
-
-// Whether a page can be opened without an account: it, a page above it or
-// its space is published, or a link includes it. For the question before a
-// move (modules/folders/folders.ts moveCheck).
-export async function pageIsPublic(page: Pick<Page, "id" | "space_id">): Promise<boolean> {
-  const tokens = await all<{ token: string }>(
-    `WITH RECURSIVE up(id) AS (SELECT id FROM pages WHERE id=? UNION SELECT p.parent_id FROM pages p JOIN up u ON p.id=u.id WHERE p.parent_id IS NOT NULL)
-     SELECT p.public_token token FROM pages p JOIN up u ON u.id=p.id WHERE p.public_token IS NOT NULL
-     UNION SELECT s.token FROM share_links s JOIN up u ON u.id=s.root_id
-     UNION SELECT p.public_token token FROM publications b JOIN pages p ON p.id=b.page_id WHERE b.space_id=? AND p.public_token IS NOT NULL`,
-    page.id,
-    page.space_id,
-  );
-  const { publicTree } = await import("@/modules/publishing/publication");
-  for (const { token } of tokens) {
-    try {
-      if ((await publicTree(token)).pages.some((p) => p.id === page.id)) return true;
-    } catch {
-      // Ended or expired: opens nothing.
-    }
-  }
-  return false;
 }
 
 // A file that lies in this folder (not in the trash).

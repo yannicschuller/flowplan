@@ -1,5 +1,5 @@
 // Files on their way into a folder that already has their names (#1659,
-// folder.sameNames in modules/file-versions/file-versions.ts): which ones to ask about, and
+// folder.sameNames in modules/folders/folder-same-names.ts): which ones to ask about, and
 // what each choice does with the upload queue (modules/files/file-page-uploads.ts).
 // Of two files of one drop with the same name only the first is asked about;
 // the others come beside it, so neither replaces the other. Pure.

@@ -212,11 +212,12 @@ export async function emitWebhook(
   if (queued) queueMicrotask(() => holder.flowplanHookDispatch?.());
 }
 
+type BookingData = DeliveryData & { bookingId: string };
 // A booking (#1657), for every webhook of the workspace whose maker may
 // follow it: `dataFor` answers what they may know, null for nothing. Not for
 // webhooks of a single page: a booking belongs to none. Without a maker
 // (their account is gone) nobody is asked in their place.
-export async function emitBookingWebhook<Data extends Record<string, unknown>>(workspaceId: string, event: BookingEvent, dataFor: (userId: string) => Promise<Data | null>, notice: (data: Data, config: HookConfig) => Notice) {
+export async function emitBookingWebhook<Data extends BookingData>(workspaceId: string, event: BookingEvent, dataFor: (reader: Identity) => Promise<Data | null>, notice: (data: Data, config: HookConfig) => Notice) {
   const hooks = await orm
     .select({ id: w.id, workspace_id: w.workspace_id, events: w.events, format: w.format, config: w.config, created_by: w.created_by })
     .from(w)
@@ -225,7 +226,8 @@ export async function emitBookingWebhook<Data extends Record<string, unknown>>(w
   for (const hook of hooks) {
     const events: WebhookEvent[] = JSON.parse(hook.events);
     if (!hook.created_by || !events.includes(event)) continue;
-    const data = (await hookReader(hook)) && (await dataFor(hook.created_by));
+    const reader = await hookReader(hook);
+    const data = reader && (await dataFor(reader));
     if (!data) continue;
     await queueDelivery(hook, workspaceId, event, data, () => notice(data, parseConfig(hook.config)));
     queued++;

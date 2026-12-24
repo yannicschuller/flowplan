@@ -45,8 +45,9 @@ export function useViewerEntry<T>(beforeBack?: BeforeBack) {
   const [value, setValue] = useState<T | null>(null);
   const open = value !== null;
   useSubscription(() => {
+    if (!open) return () => undefined;
     return () => {
-      if (open) window.dispatchEvent(new Event(VIEWER_CLOSED_EVENT));
+      window.dispatchEvent(new Event(VIEWER_CLOSED_EVENT));
     };
   }, [open]);
   // The open viewer's entry ("" while closed), and whether it is there yet.

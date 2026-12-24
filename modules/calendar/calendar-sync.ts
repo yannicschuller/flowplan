@@ -34,7 +34,7 @@ import { calendarSyncMappingsTable } from "@/modules/platform/db-schema/calendar
 import { groupMembersTable } from "@/modules/platform/db-schema/group-members";
 import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { rowsTable } from "@/modules/platform/db-schema/rows";
-import { calendarConnectionsTable } from "./db-schema/calendar-connections";
+import { calendarConnectionsTable } from "@/modules/platform/db-schema/calendar-connections";
 import { calendarOauthFlowsTable } from "./db-schema/calendar-oauth-flows";
 import { hash } from "@/modules/auth/auth";
 import { appUrl } from "@/modules/platform/app-url";
@@ -73,6 +73,7 @@ import { CALDAV_REJECTED, GRANTS, NOT_FOR_SYNC, allows, caldavAad, caldavSecret,
 
 export { deleteCalendarMapping, disconnectCalendar, saveCalendarMapping } from "./calendar-mappings";
 import type { Field, Identity, Page, Row, View } from "@/modules/shared/types";
+import type { JsonMembers } from "@/modules/shared/json-value";
 import { flatMapAsync } from "@/modules/shared/each-async";
 import { leaderDuty } from "@/modules/platform/cluster/leader";
 import { workersPaused } from "@/modules/instance/instance-read-only";
@@ -390,7 +391,7 @@ export async function accessToken(conn: ConnectionRow) {
 // once; 429, 5xx and Google's rate-limit 403 wait and try again (1, 2, 4 …
 // seconds, at most four times).
 type Answer = { status: number; data: ReturnType<typeof providerObject> };
-export async function call(conn: ConnectionRow, method: CalendarRequest["method"], url: string, body?: object, headers: Record<string, string> = {}): Promise<Answer> {
+export async function call(conn: ConnectionRow, method: CalendarRequest["method"], url: string, body?: JsonMembers, headers: Record<string, string> = {}): Promise<Answer> {
   let refreshed = false;
   for (let attempt = 0; ; attempt++) {
     const token = await accessToken(conn);
@@ -2026,14 +2027,15 @@ export async function syncDueCalendars(now = Date.now()) {
   }
 }
 // Checks every minute for mappings that are due (each every ten minutes).
-export function startCalendarSyncWorker() {
+// `bookingPages`: the round of the calendars of the booking pages (#1666),
+// which are built on this module (modules/api/server-workers.ts passes it).
+export function startCalendarSyncWorker(bookingPages: () => Promise<void>) {
   if (runtime.flowplanCalendarTimer) return;
   runtime.flowplanCalendarTimer = setInterval(() => {
     // Cluster mode: the leader only (modules/platform/cluster/leader.ts).
     if (!calendarProviders.some(providerConfigured)) return;
     leaderDuty("calendar-sync", () => syncDueCalendars()).catch((error) => console.error("Calendar sync worker", error));
-    // The calendars of the booking pages (#1666).
-    leaderDuty("appointment-calendars", async () => await (await import("@/modules/appointments/calendar-round")).appointmentCalendarsRound()).catch((error) => console.error("Appointment calendars", error));
+    leaderDuty("appointment-calendars", bookingPages).catch((error) => console.error("Appointment calendars", error));
   }, 60_000);
   runtime.flowplanCalendarTimer.unref?.();
 }

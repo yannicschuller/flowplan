@@ -6,12 +6,12 @@
 import { and, count, eq, gt, inArray, sql as q } from "drizzle-orm";
 import { id } from "@/modules/platform/db";
 import { changes, orm } from "@/modules/platform/orm";
-import { keptOutput } from "@/modules/appointments/follow";
 import { workflowRunsTable } from "@/modules/platform/db-schema/workflow-runs";
 import { workflowsTable } from "@/modules/platform/db-schema/workflows";
 import type { Page } from "@/modules/shared/types";
 import { workflowStepsTable } from "./db-schema/workflow-steps";
 import type { RunRow, WorkflowRow } from "@/modules/workflows/workflow-rows";
+import { keptOutput } from "./booking-triggers";
 import { outgoing, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { rememberGraph } from "./graph-store";
 import { noteWorkflow } from "./monitoring";

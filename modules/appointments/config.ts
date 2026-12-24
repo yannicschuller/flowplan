@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { PAGE_TAG_COLORS } from "@/modules/shared/page-properties";
 import { validZone } from "@/modules/shared/date-values";
+import type { JsonMembers } from "@/modules/shared/json-value";
 import { COUNTRY_CODES, regionsOf } from "./holidays";
 import { onwardUrl } from "./links";
 import { APPOINTMENT_LIMITS, PHONE_QUESTION, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS } from "./shared";
@@ -69,7 +70,7 @@ const day = z.string().regex(DATE).refine((d) => !Number.isNaN(Date.parse(`${d}T
 // Public holidays of a country and region are blocked (./holidays.ts), but
 // for the days in `open`.
 const holidays = z
-  .object({ country: z.enum(COUNTRY_CODES as [string, ...string[]]), region: z.string().max(10).nullable().default(null), open: z.array(day).max(200).default([]).transform((l) => [...new Set(l)].sort()) })
+  .object({ country: z.enum(COUNTRY_CODES), region: z.string().max(10).nullable().default(null), open: z.array(day).max(200).default([]).transform((l) => [...new Set(l)].sort()) })
   .refine((h) => h.region === null || Object.hasOwn(regionsOf(h.country), h.region));
 // Once the appointment is firm (#1667): a text with links or an address to
 // go on to. The address comes from here only, never from a request.
@@ -77,7 +78,7 @@ const after = z
   .object({ kind: z.enum(["none", "text", "redirect"]), text: z.string().trim().max(APPOINTMENT_LIMITS.ownText).default(""), url: z.string().trim().max(2000).default("") })
   .refine((a) => a.kind !== "redirect" || onwardUrl(a.url) !== null, "Die Adresse zum Weiterleiten muss mit https:// beginnen.");
 const ownMail = { on: z.boolean(), text: z.string().trim().max(APPOINTMENT_LIMITS.ownText).default("") };
-const shape = {
+const settings = {
   description: z.string().trim().max(APPOINTMENT_LIMITS.description),
   color: z.enum(PAGE_TAG_COLORS),
   duration: z.number().int().min(5).max(720),
@@ -107,13 +108,15 @@ const shape = {
   // The database the visitor is entered in (#1657, ./entries.ts); null: none.
   contact: z.object({ pageId: z.uuid() }).nullable(),
 };
-const workday: TimeRange[] = [["09:00", "17:00"]];
-const DEFAULTS = {
+export const configInput = z.object(settings).partial();
+export type TypeConfig = { [K in keyof typeof settings]: z.output<(typeof settings)[K]> };
+const workday = (): TimeRange[] => [["09:00", "17:00"]];
+export const defaultConfig = (timeZone = "UTC"): TypeConfig => ({
   description: "",
   color: "blue",
   duration: 30,
-  timeZone: "UTC",
-  weekly: { "1": workday, "2": workday, "3": workday, "4": workday, "5": workday },
+  timeZone,
+  weekly: { "1": workday(), "2": workday(), "3": workday(), "4": workday(), "5": workday() },
   exceptions: [],
   holidays: null,
   bufferBefore: 0,
@@ -130,24 +133,26 @@ const DEFAULTS = {
   thanksMail: { on: false, text: "", minutes: 24 * 60 },
   noShowMail: { on: false, text: "" },
   contact: null,
-} as const;
-export const configInput = z.object(shape).partial();
-export type TypeConfig = { [K in keyof typeof shape]: z.output<(typeof shape)[K]> };
-export const defaultConfig = (timeZone = "UTC"): TypeConfig => ({ ...structuredClone(DEFAULTS), timeZone }) as unknown as TypeConfig;
+});
 
 // What is stored, with a default for whatever is missing or no longer valid.
-export function readConfig(raw: unknown): TypeConfig {
-  let stored: Record<string, unknown> = {};
+const storedText = z.string();
+type Stored = Parameters<typeof storedText.safeParse>[0];
+function storedSettings(raw: Stored) {
+  const text = storedText.safeParse(raw);
   try {
-    stored = (typeof raw === "string" ? JSON.parse(raw) : raw) ?? {};
-  } catch {}
-  const out = defaultConfig() as unknown as Record<string, unknown>;
-  for (const [key, schema] of Object.entries(shape)) {
-    if (stored[key] === undefined) continue;
-    const parsed = schema.safeParse(stored[key]);
-    if (parsed.success) out[key] = parsed.data;
+    const value: Stored = text.success ? JSON.parse(text.data) : raw;
+    return z.util.isObject(value) ? value : undefined;
+  } catch {
+    return undefined;
   }
-  return out as unknown as TypeConfig;
+}
+export function readConfig(raw: Stored): TypeConfig {
+  const stored = storedSettings(raw);
+  const out = defaultConfig();
+  // Each on its own: one that is not valid leaves the others as they are.
+  for (const key of configInput.keyof().options) if (stored?.[key] !== undefined) Object.assign(out, configInput.safeParse({ [key]: stored[key] }).data);
+  return out;
 }
 
 // ---- What visitors answer ----
@@ -161,9 +166,9 @@ export const ANSWER_TEXTS = {
 };
 // The answers as they are kept (question text with them, so a changed type
 // changes no booking), or the first thing that is wrong.
-export function readAnswers(c: TypeConfig, given: Record<string, unknown>): { answers: Answer[] } | { error: string } {
+export function readAnswers(c: TypeConfig, given: JsonMembers): { answers: Answer[] } | { error: string } {
   const answers: Answer[] = [];
-  const text = (id: string) => (typeof given[id] === "string" ? (given[id] as string).replace(/\r\n?/g, "\n").trim().slice(0, APPOINTMENT_LIMITS.answer) : "");
+  const text = (id: string) => (storedText.safeParse(given[id]).data ?? "").replace(/\r\n?/g, "\n").trim().slice(0, APPOINTMENT_LIMITS.answer);
   if (asksPhone(c)) {
     const value = text(PHONE_QUESTION);
     if (!validPhone(value)) return { error: ANSWER_TEXTS.phone };

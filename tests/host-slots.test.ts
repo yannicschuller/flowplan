@@ -39,7 +39,7 @@ function loaders(tag: string) {
 }
 const slots = () => {
   const unused = () => assert.fail("The registry must only forward the slots");
-  return { SidePanel: lazy(async () => ({ default: unused })), useSoftKeyboard: unused, undoFor: unused, PeoplePicker: lazy(async () => ({ default: unused })), ConversationCallChat: lazy(async () => ({ default: unused })), SendDisplay: lazy(async () => ({ default: unused })), SameNamesDialog: lazy(async () => ({ default: unused })) };
+  return { SidePanel: lazy(async () => ({ default: unused })), useSoftKeyboard: unused, undoFor: unused, PeoplePicker: lazy(async () => ({ default: unused })), ConversationCallChat: lazy(async () => ({ default: unused })), SendDisplay: lazy(async () => ({ default: unused })), SameNamesDialog: lazy(async () => ({ default: unused })), CalendarChanged: lazy(async () => ({ default: unused })), HostChange: lazy(async () => ({ default: unused })) };
 };
 
 test("hosts: without a registration loadHost throws at once with the error that names the registration file", () => {

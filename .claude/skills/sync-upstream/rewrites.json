@@ -20664,7 +20664,9 @@
         "FOREIGN_LIMIT",
         "MAX_RATIO"
       ],
-      "to": "modules/instance/read-zip.ts",
+      "to": [
+        "modules/instance/read-zip.ts"
+      ],
       "note": "Upward-edge cut (files/office-text → import-export/archive): readZip with its zip-bomb checks and the per-entry limit (archiveFileLimit, FOREIGN_LIMIT, MAX_RATIO) moved verbatim to instance/read-zip.ts (the limit reads the instance's upload size, so not platform); archive.ts re-exports readZip and ZipOptions, imports archiveFileLimit and MAX_RATIO back for readArchiveFile and readZipFile. An upstream edit to those lines is ported to read-zip.ts. The in-memory and disk readers share isZipStart from instance/read-zip.ts."
     },
     {
@@ -20672,7 +20674,9 @@
       "names": [
         "EXPANDED_LIMIT"
       ],
-      "to": "modules/platform/zip-write.ts",
+      "to": [
+        "modules/platform/zip-write.ts"
+      ],
       "note": "EXPANDED_LIMIT (4 GB, a const of archive.ts) is now exported from platform/zip-write.ts next to ARCHIVE_LIMIT and MANIFEST_LIMIT, because readZip (instance/read-zip.ts) and archive.ts both check it."
     },
     {
@@ -20690,7 +20694,9 @@
         "DAY",
         "dayOf"
       ],
-      "to": "modules/instance/call-failures.ts",
+      "to": [
+        "modules/instance/call-failures.ts"
+      ],
       "note": "Upward-edge cut (admin/comms-stats → calls/failures): the read side of the per-day counts (stored, callFailures, KEY, DAY, dayOf, KEEP_DAYS) moved verbatim to instance/call-failures.ts, which the administration reads without importing the calls; calls/failures.ts imports it, keeps noteCallFailure and re-exports callFailures. An upstream edit to those lines is ported to call-failures.ts."
     },
     {
@@ -20698,7 +20704,9 @@
       "names": [
         "realApi"
       ],
-      "to": "modules/instance/media-server-api.ts",
+      "to": [
+        "modules/instance/media-server-api.ts"
+      ],
       "note": "Upward-edge cut (admin/comms-stats → calls/media-status → calls/livekit): the server API client (MediaServerApi, realApi, setMediaServerApi, mediaServerApi) moved verbatim to instance/media-server-api.ts so media-status.ts (instance) can ping the media server; calls/livekit.ts imports and re-exports it. An upstream edit to those lines is ported to media-server-api.ts."
     },
     {
@@ -100868,7 +100876,7 @@
       "to": [
         "tests/browser/appointments.spec.ts"
       ],
-      "note": "No own time limits; the second server is awaited with expect.poll."
+      "note": "No own time limits; the second server is awaited with expect.poll. The dialogs are found beside the settings dialog, and the bookings are read after a reload."
     },
     {
       "from": "tests/browser/offline-unsent.spec.ts",
@@ -100933,6 +100941,1130 @@
         "tests/browser/viewer-back.spec.ts"
       ],
       "note": "Lint: no casts, no empty catch, no fixed waits."
+    },
+    {
+      "from": "modules/calls/meetings.ts",
+      "names": [
+        "announceMeeting",
+        "updateMeeting",
+        "cancelMeeting",
+        "meetingView"
+      ],
+      "to": [
+        "modules/calls/meetings.ts"
+      ],
+      "note": "Sync 59fc4c9c: Asks the slot meetingBookings() instead of importing appointments."
+    },
+    {
+      "from": "modules/calls/meetings.ts",
+      "names": [
+        "bookingInfo"
+      ],
+      "to": [
+        "modules/appointments/registrations.ts"
+      ],
+      "note": "Sync 59fc4c9c: The booking part of a meeting is registered by appointments."
+    },
+    {
+      "from": "modules/appointments/events.ts",
+      "names": [
+        "tell"
+      ],
+      "to": [
+        "modules/appointments/events.ts"
+      ],
+      "note": "Sync 59fc4c9c: Static imports; no cycle needs import() any more."
+    },
+    {
+      "from": "modules/appointments/manage.ts",
+      "names": [
+        "appointmentsCommand"
+      ],
+      "to": [
+        "modules/appointments/manage.ts"
+      ],
+      "note": "Sync 59fc4c9c: appointments.cancel is in COMMANDS; the cycle that kept it out is gone."
+    },
+    {
+      "from": "modules/scheduling/reminders.ts",
+      "names": [
+        "schedulingDueRound"
+      ],
+      "to": [
+        "modules/scheduling/reminders.ts",
+        "modules/api/notification-hooks.ts"
+      ],
+      "note": "Sync 59fc4c9c: The appointments round runs from api/notification-hooks.ts, after it."
+    },
+    {
+      "from": "modules/calendar/calendar-sync.ts",
+      "names": [
+        "startCalendarSyncWorker"
+      ],
+      "to": [
+        "modules/calendar/calendar-sync.ts",
+        "modules/api/server-workers.ts"
+      ],
+      "note": "Sync 59fc4c9c: Takes the round of the booking pages as an argument."
+    },
+    {
+      "from": "modules/workflows/portable.ts",
+      "names": [
+        "ownBookings"
+      ],
+      "to": [
+        "modules/workflows/portable.ts"
+      ],
+      "note": "Sync 59fc4c9c: Asks bookingTriggers()."
+    },
+    {
+      "from": "modules/appointments/book.ts",
+      "names": [
+        "requestBooking"
+      ],
+      "to": [
+        "modules/appointments/book.ts",
+        "modules/forms/form-protection.ts"
+      ],
+      "note": "Sync 59fc4c9c: takeChallenge of forms instead of SQL on form_challenges."
+    },
+    {
+      "from": "modules/forms/form-protection.ts",
+      "names": [
+        "takeAnonymousAnswer"
+      ],
+      "to": [
+        "modules/forms/form-protection.ts"
+      ],
+      "note": "Sync 59fc4c9c: Uses takeChallenge, which appointments shares."
+    },
+    {
+      "from": "modules/databases/upload-request.ts",
+      "names": [
+        "versionTarget",
+        "checkUploadStart",
+        "acceptUpload"
+      ],
+      "to": [
+        "modules/databases/upload-request.ts"
+      ],
+      "note": "Sync 59fc4c9c: Asks fileContainers() for the versions instead of importing them."
+    },
+    {
+      "from": "modules/databases/upload-request.ts",
+      "names": [
+        "versionRoom"
+      ],
+      "to": [
+        "modules/file-versions/file-versions.ts"
+      ],
+      "note": "Sync 59fc4c9c: Moved next to the versions and exported."
+    },
+    {
+      "from": "modules/databases/file-rename-server.ts",
+      "names": [
+        "renameFile"
+      ],
+      "to": [
+        "modules/databases/file-rename-server.ts"
+      ],
+      "note": "Sync 59fc4c9c: Asks fileContainers() for versions and folder names."
+    },
+    {
+      "from": "modules/file-versions/file-versions.ts",
+      "names": [
+        "replaceFileContent"
+      ],
+      "to": [
+        "modules/file-versions/file-versions.ts"
+      ],
+      "note": "Sync 59fc4c9c: nameInFolder and folderEdited come from fileContainers()."
+    },
+    {
+      "from": "modules/file-versions/file-versions.ts",
+      "names": [
+        "sameNames"
+      ],
+      "to": [
+        "modules/folders/folder-same-names.ts"
+      ],
+      "note": "Sync 59fc4c9c: Selects the columns it uses; static imports."
+    },
+    {
+      "from": "modules/folders/folder-zip.ts",
+      "names": [
+        "sharedZip"
+      ],
+      "to": [
+        "modules/folders/folder-zip.ts"
+      ],
+      "note": "Sync 59fc4c9c: publicTree through the slot of public-tree.ts."
+    },
+    {
+      "from": "modules/folders/folders.ts",
+      "names": [
+        "moveCheck"
+      ],
+      "to": [
+        "modules/folders/folders.ts"
+      ],
+      "note": "Sync 59fc4c9c: pageIsPublic is imported statically from public-tree.ts."
+    },
+    {
+      "from": "modules/folders/folder-tree.ts",
+      "names": [
+        "createTree"
+      ],
+      "to": [
+        "modules/folders/folder-tree.ts"
+      ],
+      "note": "Sync 59fc4c9c: pageCreatedEvent through platform/workflow-page-hooks.ts."
+    },
+    {
+      "from": "modules/appointments/afterwards.ts",
+      "names": [
+        "setNoShow"
+      ],
+      "to": [
+        "modules/appointments/afterwards.ts"
+      ],
+      "note": "Sync 59fc4c9c: input schema hoisted, typed parameter."
+    },
+    {
+      "from": "modules/appointments/book.ts",
+      "names": [
+        "personPicture",
+        "bookingSlots",
+        "requestInput",
+        "requestBooking",
+        "makeFirm",
+        "byToken",
+        "publicBooking",
+        "confirmBooking",
+        "moveSlots",
+        "moveBooking",
+        "cancelBooking",
+        "offerView"
+      ],
+      "to": [
+        "modules/appointments/book.ts"
+      ],
+      "note": "Sync 59fc4c9c: typed parameters, honeypot trimmed by the schema, no empty-object spreads."
+    },
+    {
+      "from": "modules/appointments/bookings.ts",
+      "names": [
+        "listBookings",
+        "listTypes"
+      ],
+      "to": [
+        "modules/appointments/bookings.ts"
+      ],
+      "note": "Sync 59fc4c9c: passes the person to bookingFor, typed parameter."
+    },
+    {
+      "from": "modules/appointments/calendar-events.ts",
+      "names": [
+        "work",
+        "again",
+        "compare",
+        "answerCalendar"
+      ],
+      "to": [
+        "modules/appointments/calendar-events.ts"
+      ],
+      "note": "Sync 59fc4c9c: typed global, no void, typed parameter."
+    },
+    {
+      "from": "modules/appointments/calendars.ts",
+      "names": [
+        "patient",
+        "ask",
+        "blocksOf",
+        "without",
+        "reads",
+        "overview",
+        "setCalendars"
+      ],
+      "to": [
+        "modules/appointments/calendars.ts"
+      ],
+      "note": "Sync 59fc4c9c: schema for blocks, NotInTime error; an error other than the time limit is now logged in overview instead of swallowed; the empty catch in ask is gone because Promise.race handles a late rejection."
+    },
+    {
+      "from": "modules/appointments/cancel-booked.ts",
+      "names": [
+        "cancelBooked"
+      ],
+      "to": [
+        "modules/appointments/cancel-booked.ts"
+      ],
+      "note": "Sync 59fc4c9c: input schema hoisted."
+    },
+    {
+      "from": "modules/appointments/config.ts",
+      "names": [
+        "shape",
+        "DEFAULTS",
+        "configInput",
+        "TypeConfig",
+        "defaultConfig",
+        "readConfig",
+        "readAnswers"
+      ],
+      "to": [
+        "modules/appointments/config.ts"
+      ],
+      "note": "Sync 59fc4c9c: no casts; each setting still read on its own."
+    },
+    {
+      "from": "modules/appointments/embed.ts",
+      "names": [
+        "websiteOrigin",
+        "readWebsites",
+        "framing"
+      ],
+      "to": [
+        "modules/appointments/embed.ts"
+      ],
+      "note": "Sync 59fc4c9c: schema instead of typeof, named return type."
+    },
+    {
+      "from": "modules/appointments/entries.ts",
+      "names": [
+        "Entry",
+        "targetFor",
+        "enterVisitors",
+        "plain",
+        "enter",
+        "visitorCells",
+        "recordWith"
+      ],
+      "to": [
+        "modules/appointments/entries.ts"
+      ],
+      "note": "Sync 59fc4c9c: schema for the noted entry, typed cells."
+    },
+    {
+      "from": "modules/appointments/events.ts",
+      "names": [
+        "listeners",
+        "onBookingChange"
+      ],
+      "to": [
+        "modules/appointments/events.ts"
+      ],
+      "note": "Sync 59fc4c9c: typed global, no void."
+    },
+    {
+      "from": "modules/appointments/follow.ts",
+      "names": [
+        "mayFollow",
+        "maySee",
+        "bookingFollowed",
+        "triggerFits",
+        "bookingOutput",
+        "bookingFor",
+        "webhookData",
+        "webhookNotice",
+        "followablePages"
+      ],
+      "to": [
+        "modules/appointments/follow.ts"
+      ],
+      "note": "Sync 59fc4c9c: full Identity instead of casts, typed outputs; bookingFor takes the person, not an id; followablePages reads the person by id."
+    },
+    {
+      "from": "modules/appointments/free.ts",
+      "names": [
+        "checks",
+        "registerCalendarCheck"
+      ],
+      "to": [
+        "modules/appointments/free.ts"
+      ],
+      "note": "Sync 59fc4c9c: typed global, no void."
+    },
+    {
+      "from": "modules/appointments/holidays.ts",
+      "names": [
+        "COUNTRIES"
+      ],
+      "to": [
+        "modules/appointments/holidays.ts"
+      ],
+      "note": "Sync 59fc4c9c: Object.fromEntries, same content."
+    },
+    {
+      "from": "modules/appointments/hosts.ts",
+      "names": [
+        "wanted",
+        "askHandover",
+        "changeHost"
+      ],
+      "to": [
+        "modules/appointments/hosts.ts"
+      ],
+      "note": "Sync 59fc4c9c: typed parameter."
+    },
+    {
+      "from": "modules/appointments/mails.ts",
+      "names": [
+        "ownHtml",
+        "ownText",
+        "toVisitor"
+      ],
+      "to": [
+        "modules/appointments/mails.ts"
+      ],
+      "note": "Sync 59fc4c9c: type guard isPlain instead of typeof."
+    },
+    {
+      "from": "modules/appointments/manage.ts",
+      "names": [
+        "ownAppointments",
+        "setPage",
+        "configOf",
+        "createType",
+        "updateType",
+        "deleteType",
+        "appointmentsCommand",
+        "exportAppointments"
+      ],
+      "to": [
+        "modules/appointments/manage.ts"
+      ],
+      "note": "Sync 59fc4c9c: typed parameters, isCommand guard."
+    },
+    {
+      "from": "modules/appointments/one-time.ts",
+      "names": [
+        "offerOfLink",
+        "createLink",
+        "deleteLink"
+      ],
+      "to": [
+        "modules/appointments/one-time.ts"
+      ],
+      "note": "Sync 59fc4c9c: schemas hoisted."
+    },
+    {
+      "from": "modules/appointments/slots.ts",
+      "names": [
+        "rangesOf"
+      ],
+      "to": [
+        "modules/appointments/slots.ts"
+      ],
+      "note": "Sync 59fc4c9c: weekday from WEEKDAYS instead of a cast."
+    },
+    {
+      "from": "modules/appointments/store.ts",
+      "names": [
+        "parsed",
+        "placeOf",
+        "remindersOf",
+        "answersOf",
+        "hostOf",
+        "asHost",
+        "identityOf",
+        "teamHosts"
+      ],
+      "to": [
+        "modules/appointments/store.ts"
+      ],
+      "note": "Sync 59fc4c9c: schemas for JSON columns; the host queries also read disabled and created_at, so Host is a real Identity."
+    },
+    {
+      "from": "modules/appointments/team.ts",
+      "names": [
+        "teamAppointments",
+        "setTeam",
+        "deleteTeam",
+        "setTeamMember",
+        "answerTeam"
+      ],
+      "to": [
+        "modules/appointments/team.ts"
+      ],
+      "note": "Sync 59fc4c9c: typed parameters; a booking cancelled between the list and its read is left out of \"upcoming\"."
+    },
+    {
+      "from": "modules/calendar/calendar-mappings.ts",
+      "names": [
+        "GRANTS"
+      ],
+      "to": [
+        "modules/calendar/calendar-mappings.ts"
+      ],
+      "note": "Sync 59fc4c9c: satisfies."
+    },
+    {
+      "from": "modules/calendar/calendar-sync.ts",
+      "names": [
+        "call"
+      ],
+      "to": [
+        "modules/calendar/calendar-sync.ts"
+      ],
+      "note": "Sync 59fc4c9c: body is JsonMembers instead of object."
+    },
+    {
+      "from": "modules/notifications/webhook-emit.ts",
+      "names": [
+        "emitBookingWebhook"
+      ],
+      "to": [
+        "modules/notifications/webhook-emit.ts"
+      ],
+      "note": "Sync 59fc4c9c: dataFor gets the reader (Identity), Data extends the delivery data."
+    },
+    {
+      "from": "modules/workflows/booking-triggers.ts",
+      "names": [
+        "BookingTriggers",
+        "timesOfOutput",
+        "keptOutput",
+        "triggerProblem"
+      ],
+      "to": [
+        "modules/workflows/booking-triggers.ts"
+      ],
+      "note": "Sync 59fc4c9c: schemas, new type BookingOutput."
+    },
+    {
+      "from": "modules/workflows/catalog.ts",
+      "names": [
+        "bookingOutputs"
+      ],
+      "to": [
+        "modules/workflows/catalog.ts"
+      ],
+      "note": "Sync 59fc4c9c: conditional fields as typed constants."
+    },
+    {
+      "from": "modules/workflows/draft.ts",
+      "names": [
+        "draftGraph"
+      ],
+      "to": [
+        "modules/workflows/draft.ts"
+      ],
+      "note": "Sync 59fc4c9c: z.custom instead of a cast, still unchecked."
+    },
+    {
+      "from": "modules/workflows/placeholder-check.ts",
+      "names": [
+        "Shape",
+        "shapeOf",
+        "below",
+        "closed",
+        "names",
+        "EXTRA",
+        "BUILTIN",
+        "knownOutputs",
+        "leads",
+        "pathText",
+        "placeholderPaths",
+        "placeholderProblem"
+      ],
+      "to": [
+        "modules/workflows/placeholder-check.ts"
+      ],
+      "note": "Sync 59fc4c9c: forbidden name, Maps, guards."
+    },
+    {
+      "from": "modules/workflows/placeholders.ts",
+      "names": [
+        "RenderScope",
+        "hasProperties",
+        "isText",
+        "isNumber"
+      ],
+      "to": [
+        "modules/workflows/placeholders.ts"
+      ],
+      "note": "Sync 59fc4c9c: value type from the node config; both guards exported."
+    },
+    {
+      "from": "modules/workflows/ui/use-draft.ts",
+      "names": [
+        "useWorkflowDraft"
+      ],
+      "to": [
+        "modules/workflows/ui/use-draft.ts"
+      ],
+      "note": "Sync 59fc4c9c: kept changes shown through useEffectEvent (showKept), as in whiteboard.tsx."
+    },
+    {
+      "from": "modules/ui/marketplace-connect.ts",
+      "names": [
+        "isConnectReady",
+        "parseGrant",
+        "parseConnectAnswer",
+        "request",
+        "revokeGrant",
+        "offersDirect",
+        "LICENSE_URLS",
+        "findingsOf",
+        "submitResult",
+        "submitDirect"
+      ],
+      "to": [
+        "modules/ui/marketplace-connect.ts"
+      ],
+      "note": "Sync 59fc4c9c: zod schemas for messages and answers; `answerOf` new; a failed revoke is logged."
+    },
+    {
+      "from": "modules/shared/ops-warnings.ts",
+      "names": [
+        "WARNING_LIMITS",
+        "TRIGGER_THRESHOLDS",
+        "cleanWarningSettings",
+        "warningText",
+        "warningLine"
+      ],
+      "to": [
+        "modules/shared/ops-warnings.ts"
+      ],
+      "note": "Sync 59fc4c9c: `satisfies`, jsonMembers and isOneOf instead of casts; `WARNING_THRESHOLDS` new."
+    },
+    {
+      "from": "modules/admin-console/ops-warnings-server.ts",
+      "names": [
+        "thresholdSchema",
+        "saveWarningSettings"
+      ],
+      "to": [
+        "modules/admin-console/ops-warnings-server.ts"
+      ],
+      "note": "Sync 59fc4c9c: the 17 keys written out so the schema needs no cast (a new threshold is a type error until added)."
+    },
+    {
+      "from": "modules/databases/client-cells.ts",
+      "names": [
+        "empty",
+        "looseCellValue",
+        "checkedNewCells",
+        "checkImportedRows",
+        "relationMatchKeys",
+        "checkedMutation"
+      ],
+      "to": [
+        "modules/databases/client-cells.ts"
+      ],
+      "note": "Sync 59fc4c9c: Row[\"cells\"], isCellText, isCellNumber, CommandRunner body."
+    },
+    {
+      "from": "modules/database-model/form-settings.ts",
+      "names": [
+        "emptyFormAnswer"
+      ],
+      "to": [
+        "modules/database-model/form-settings.ts"
+      ],
+      "note": "Sync 59fc4c9c: Row[\"cells\"], isCellText."
+    },
+    {
+      "from": "modules/file-versions/file-versions.ts",
+      "names": [
+        "REFUSALS",
+        "replaceFileContent",
+        "answer",
+        "bringBack",
+        "mayListLocked"
+      ],
+      "to": [
+        "modules/file-versions/file-versions.ts"
+      ],
+      "note": "Sync 59fc4c9c: `satisfies`, schema `storedCredit`; a failed unpublish is logged."
+    },
+    {
+      "from": "modules/folders/folder-same-names.ts",
+      "names": [
+        "sameNames"
+      ],
+      "to": [
+        "modules/folders/folder-same-names.ts"
+      ],
+      "note": "Sync 59fc4c9c: CommandRunner body type."
+    },
+    {
+      "from": "modules/folders/folder-share.ts",
+      "names": [
+        "publicFolderState"
+      ],
+      "to": [
+        "modules/folders/folder-share.ts"
+      ],
+      "note": "Sync 59fc4c9c: no typeof/cast."
+    },
+    {
+      "from": "modules/folders/folder-tree.ts",
+      "names": [
+        "TREE_REFUSED",
+        "createTree",
+        "checkTree"
+      ],
+      "to": [
+        "modules/folders/folder-tree.ts"
+      ],
+      "note": "Sync 59fc4c9c: `satisfies`, CommandRunner body type."
+    },
+    {
+      "from": "modules/folders/folder-zip.ts",
+      "names": [
+        "planZip",
+        "entriesOf",
+        "holder",
+        "zipResponse",
+        "sharedZip"
+      ],
+      "to": [
+        "modules/folders/folder-zip.ts"
+      ],
+      "note": "Sync 59fc4c9c: typed map/holder/slots; an unreadable file and a failed close are logged."
+    },
+    {
+      "from": "modules/folders/folders.ts",
+      "names": [
+        "requireFolder",
+        "listFolder",
+        "subPages",
+        "fileIds",
+        "targetFolder",
+        "moveFiles",
+        "moveCheck",
+        "copyFiles"
+      ],
+      "to": [
+        "modules/folders/folders.ts"
+      ],
+      "note": "Sync 59fc4c9c: CommandRunner body type, no empty-object spreads."
+    },
+    {
+      "from": "modules/platform/command-runner.ts",
+      "names": [
+        "CommandRunner"
+      ],
+      "to": [
+        "modules/platform/command-runner.ts"
+      ],
+      "note": "Sync 59fc4c9c: `after` is `(() => void)[]`."
+    },
+    {
+      "from": "modules/ui/live-reload.ts",
+      "names": [
+        "LiveReloadEnv",
+        "liveReload"
+      ],
+      "to": [
+        "modules/ui/live-reload.ts"
+      ],
+      "note": "Sync 59fc4c9c: generic over the timer."
+    },
+    {
+      "from": "modules/documents/ui/trash-view.tsx",
+      "names": [
+        "TrashView"
+      ],
+      "to": [
+        "modules/documents/ui/trash-view.tsx"
+      ],
+      "note": "Sync 59fc4c9c: no cast of the timer."
+    },
+    {
+      "from": "modules/documents/ui/new-page-dialog.tsx",
+      "names": [
+        "noFolder"
+      ],
+      "to": [
+        "modules/documents/ui/new-page-dialog.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Space already has `encrypted`."
+    },
+    {
+      "from": "modules/ui/ui/charts.tsx",
+      "names": [
+        "useLabelRoom"
+      ],
+      "to": [
+        "modules/ui/ui/charts.tsx"
+      ],
+      "note": "Sync 59fc4c9c: waits for `ready`, listens to \"loadingdone\" instead of fonts.ready.then."
+    },
+    {
+      "from": "modules/ui/ui/phone-new-action.ts",
+      "names": [
+        "useRegisterPhoneNew",
+        "usePhoneNewAction"
+      ],
+      "to": [
+        "modules/ui/ui/phone-new-action.ts"
+      ],
+      "note": "Sync 59fc4c9c: useLiveRef and useSubscription."
+    },
+    {
+      "from": "modules/ui/ui/use-viewer-entry.ts",
+      "names": [
+        "useViewerEntry"
+      ],
+      "to": [
+        "modules/ui/ui/use-viewer-entry.ts"
+      ],
+      "note": "Sync 59fc4c9c: subscribes only while open."
+    },
+    {
+      "from": "modules/ui/own-setting-saves.ts",
+      "names": [
+        "savesDone"
+      ],
+      "to": [
+        "modules/ui/own-setting-saves.ts"
+      ],
+      "note": "Sync 59fc4c9c: no needless spread."
+    },
+    {
+      "from": "modules/appearance/theme.ts",
+      "names": [
+        "themeChoice"
+      ],
+      "to": [
+        "modules/appearance/theme.ts"
+      ],
+      "note": "Sync 59fc4c9c: compared instead of cast."
+    },
+    {
+      "from": "modules/displays/render/picture.ts",
+      "names": [
+        "filePicture"
+      ],
+      "to": [
+        "modules/displays/render/picture.ts"
+      ],
+      "note": "Sync 59fc4c9c: no empty-object spread."
+    },
+    {
+      "from": "modules/document-model/own-edits.ts",
+      "names": [
+        "syncMetaOf"
+      ],
+      "to": [
+        "modules/document-model/own-edits.ts"
+      ],
+      "note": "Sync 59fc4c9c: annotated instead of cast."
+    },
+    {
+      "from": "modules/publishing/publication-share-image.ts",
+      "names": [
+        "publicationShareImage"
+      ],
+      "to": [
+        "modules/publishing/publication-share-image.ts"
+      ],
+      "note": "Sync 59fc4c9c: `in` narrows, no cast."
+    },
+    {
+      "from": "modules/appointments/ui/ask.ts",
+      "names": [
+        "ask"
+      ],
+      "to": [
+        "modules/appointments/ui/ask.ts"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/labels.ts",
+      "names": [
+        "holidayName"
+      ],
+      "to": [
+        "modules/appointments/ui/labels.ts"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/after-booking.tsx",
+      "names": [
+        "AfterBooking",
+        "OwnText"
+      ],
+      "to": [
+        "modules/appointments/ui/after-booking.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/booking-client.tsx",
+      "names": [
+        "BookingClient",
+        "Field",
+        "QuestionField"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-client.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/booking-frame.tsx",
+      "names": [
+        "BookingFrame"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-frame.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/booking-head.tsx",
+      "names": [
+        "BookingHead"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-head.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/booking-manage.tsx",
+      "names": [
+        "BookingManage"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-manage.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/booking-not-found.tsx",
+      "names": [
+        "BookingNotFound"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-not-found.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/booking-people.tsx",
+      "names": [
+        "BookingPeople"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-people.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/calendar-question.tsx",
+      "names": [
+        "CalendarChanged"
+      ],
+      "to": [
+        "modules/appointments/ui/calendar-question.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/calendar-settings.tsx",
+      "names": [
+        "AppointmentCalendarSettings",
+        "CalDavForm"
+      ],
+      "to": [
+        "modules/appointments/ui/calendar-settings.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/embed-settings.tsx",
+      "names": [
+        "EmbedSettings",
+        "EmbedDialog"
+      ],
+      "to": [
+        "modules/appointments/ui/embed-settings.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/holiday-settings.tsx",
+      "names": [
+        "HolidaySettings"
+      ],
+      "to": [
+        "modules/appointments/ui/holiday-settings.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/host-change.tsx",
+      "names": [
+        "HostChange"
+      ],
+      "to": [
+        "modules/appointments/ui/host-change.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/one-time-links.tsx",
+      "names": [
+        "OneTimeLinks"
+      ],
+      "to": [
+        "modules/appointments/ui/one-time-links.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/page-settings.tsx",
+      "names": [
+        "PageSettings",
+        "pick",
+        "TypeList"
+      ],
+      "to": [
+        "modules/appointments/ui/page-settings.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/past-bookings.tsx",
+      "names": [
+        "PastBookings",
+        "BookingNumbers"
+      ],
+      "to": [
+        "modules/appointments/ui/past-bookings.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/slot-picker.tsx",
+      "names": [
+        "SlotPicker"
+      ],
+      "to": [
+        "modules/appointments/ui/slot-picker.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/team-list.tsx",
+      "names": [
+        "TeamList"
+      ],
+      "to": [
+        "modules/appointments/ui/team-list.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/team-page.tsx",
+      "names": [
+        "TeamPage",
+        "TeamMembers"
+      ],
+      "to": [
+        "modules/appointments/ui/team-page.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/type-editor.tsx",
+      "names": [
+        "TypeEditor",
+        "TeamTab",
+        "Ranges",
+        "TimesTab",
+        "PlaceTab",
+        "QuestionsTab",
+        "BookingTab"
+      ],
+      "to": [
+        "modules/appointments/ui/type-editor.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/settings/ui/user/appointments.tsx",
+      "names": [
+        "OwnPage"
+      ],
+      "to": [
+        "modules/settings/ui/user/appointments.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/workflows/ui/booking-config.tsx",
+      "names": [
+        "BookingConfig"
+      ],
+      "to": [
+        "modules/workflows/ui/booking-config.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "src/routes/book.$page.index.tsx",
+      "names": [
+        "Page"
+      ],
+      "to": [
+        "src/routes/book.$page.index.tsx"
+      ],
+      "note": "Sync 59fc4c9c: utilities instead of the sheet's classes, lint without casts."
+    },
+    {
+      "from": "modules/appointments/ui/appointments.css",
+      "names": [
+        "*"
+      ],
+      "prefixes": [
+        "booking-"
+      ],
+      "to": [
+        "modules/appointments/ui/after-booking.tsx",
+        "modules/appointments/ui/after-settings.tsx",
+        "modules/appointments/ui/booking-client.tsx",
+        "modules/appointments/ui/booking-frame.tsx",
+        "modules/appointments/ui/booking-head.tsx",
+        "modules/appointments/ui/booking-manage.tsx",
+        "modules/appointments/ui/booking-not-found.tsx",
+        "modules/appointments/ui/booking-page.tsx",
+        "modules/appointments/ui/booking-people.tsx",
+        "modules/appointments/ui/calendar-question.tsx",
+        "modules/appointments/ui/calendar-settings.tsx",
+        "modules/appointments/ui/embed-settings.tsx",
+        "modules/appointments/ui/holiday-settings.tsx",
+        "modules/appointments/ui/host-change.tsx",
+        "modules/appointments/ui/one-time-links.tsx",
+        "modules/appointments/ui/page-settings.tsx",
+        "modules/appointments/ui/past-bookings.tsx",
+        "modules/appointments/ui/slot-picker.tsx",
+        "modules/appointments/ui/team-list.tsx",
+        "modules/appointments/ui/team-page.tsx",
+        "modules/appointments/ui/type-editor.tsx",
+        "modules/appointments/ui/type-swatch.tsx",
+        "modules/appointments/ui/styles.ts",
+        "modules/settings/ui/user/appointments.tsx",
+        "modules/workflows/ui/booking-config.tsx"
+      ],
+      "note": "Tailwind: the whole sheet is utilities in the components, shared looks in styles.ts. Kept as hooks without a style: booking-times, booking-day, booking-time, booking-state, booking-link-made, booking-url."
+    },
+    {
+      "from": "src/routes/book.$page.index.tsx",
+      "names": [
+        "Page"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-page.tsx"
+      ],
+      "note": "Sync 59fc4c9c: the route's markup is BookingPage."
     }
   ]
 }

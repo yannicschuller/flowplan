@@ -17,19 +17,23 @@ import { assertFieldsWritable } from "@/modules/record-access/field-access";
 import { aliasList } from "@/modules/shared/aliases";
 import { personIds } from "@/modules/database-model/person-values";
 import { isTagField } from "@/modules/shared/tag-field";
-import type { Field, Identity, Page } from "@/modules/shared/types";
+import { isCellNumber, isCellText } from "@/modules/database-model/empty-value";
+import type { CommandRunner } from "@/modules/platform/command-runner";
+import type { Field, Identity, Page, Row } from "@/modules/shared/types";
 
+type CellValue = Row["cells"][string];
+type CommandBody = Parameters<CommandRunner>[1];
 const LISTS = ["multiselect", "relation", "files"];
 const PLAIN = ["text", "url", "email", "phone", "select"];
-const empty = (value: unknown) => value === undefined || value === null || value === "";
+const empty = (value: CellValue) => value === undefined || value === null || value === "";
 
 // What scripts and AI clients write differently but unmistakably: one value
 // for a list, a number typed as text. Shared with the MCP tools.
-export function looseCellValue(f: Field, value: unknown): unknown {
-  if (f.type === "aliases" && typeof value === "string") return aliasList(value);
-  if (LISTS.includes(f.type) && typeof value === "string") return value ? [value] : [];
-  if (f.type === "number" && typeof value === "string" && value.trim() && !Number.isNaN(Number(value))) return Number(value);
-  if (PLAIN.includes(f.type) && typeof value === "number") return String(value);
+export function looseCellValue(f: Field, value: CellValue): CellValue {
+  if (f.type === "aliases" && isCellText(value)) return aliasList(value);
+  if (LISTS.includes(f.type) && isCellText(value)) return value ? [value] : [];
+  if (f.type === "number" && isCellText(value) && value.trim() && !Number.isNaN(Number(value))) return Number(value);
+  if (PLAIN.includes(f.type) && isCellNumber(value)) return String(value);
   return value;
 }
 
@@ -41,10 +45,10 @@ function knownField(fields: Field[], key: string) {
 
 // The cells of one new record (row.create). Empty values stay as they are:
 // they get the property's default.
-export async function checkedNewCells(user: Identity, page: Page, fields: Field[], cells: Record<string, unknown>) {
+export async function checkedNewCells(user: Identity, page: Page, fields: Field[], cells: Row["cells"]) {
   await assertFieldsWritable(user, page, fields, Object.keys(cells));
   const out = { ...cells };
-  const patch: Record<string, unknown> = {};
+  const patch: Row["cells"] = {};
   for (const [key, value] of Object.entries(cells)) {
     const f = knownField(fields, key);
     if (isComputedField(f) || !empty(value)) patch[key] = looseCellValue(f, value);
@@ -57,16 +61,16 @@ export async function checkedNewCells(user: Identity, page: Page, fields: Field[
 // numbers, checkboxes and dates are checked by validateImportedCells, new
 // options and tags are added, ticket numbers read, and `matched` relations
 // hold values of another property (relationMatch).
-export async function checkImportedRows(user: Identity, page: Page, fields: Field[], rows: Record<string, unknown>[], matched: ReadonlySet<string>) {
+export async function checkImportedRows(user: Identity, page: Page, fields: Field[], rows: Row["cells"][], matched: ReadonlySet<string>) {
   await assertFieldsWritable(user, page, fields, new Set(rows.flatMap((cells) => Object.keys(cells))));
   const refused = (f: Field) => new HttpError(400, `${f.name}: Ungültiger Wert.`);
   const people = new Map<Field, Set<string>>();
   const links = new Map<Field, Set<string>>();
-  const collect = (map: Map<Field, Set<string>>, f: Field, ids: unknown[]) => {
+  const collect = (map: Map<Field, Set<string>>, f: Field, ids: CellValue[]) => {
     const set = map.get(f) ?? new Set<string>();
     map.set(f, set);
     for (const id of ids) {
-      if (typeof id !== "string") throw refused(f);
+      if (!isCellText(id)) throw refused(f);
       set.add(id);
     }
   };
@@ -78,11 +82,11 @@ export async function checkImportedRows(user: Identity, page: Page, fields: Fiel
       if (["number", "checkbox", "date"].includes(f.type) || isTagField(f) || empty(raw)) continue;
       const value = (cells[key] = looseCellValue(f, raw));
       if (f.type === "select") {
-        if (typeof value !== "string") throw refused(f);
+        if (!isCellText(value)) throw refused(f);
       } else if (f.type === "multiselect") {
         if (!z.array(z.string()).max(100).safeParse(value).success) throw refused(f);
       } else if (f.type === "person") {
-        if (typeof value !== "string" && !Array.isArray(value)) throw refused(f);
+        if (!isCellText(value) && !Array.isArray(value)) throw refused(f);
         collect(people, f, Array.isArray(value) ? value : personIds(value));
       } else if (f.type === "relation") {
         if (!Array.isArray(value)) throw refused(f);
@@ -100,11 +104,11 @@ export async function checkImportedRows(user: Identity, page: Page, fields: Fiel
     for (let i = 0; i < ids.length; i += 500) await validateCellPatch(user, page, [{ ...f, parent: undefined }], { [f.id]: ids.slice(i, i + 500) });
   }
 }
-export const relationMatchKeys = (value: unknown) => new Set(value && typeof value === "object" ? Object.keys(value) : []);
+export const relationMatchKeys = (value: CommandBody[string]) => new Set(z.util.isObject(value) || Array.isArray(value) ? Object.keys(value) : []);
 
 // row.create and rows.import of an API token in an embedded view
 // (modules/databases/linked-databases.ts), which runs them inside its own transaction.
-export async function checkedMutation(user: Identity, page: Page, fields: Field[], mutation: Record<string, unknown>) {
+export async function checkedMutation(user: Identity, page: Page, fields: Field[], mutation: CommandBody) {
   if (!user.apiScope) return mutation;
   if (mutation.action === "row.create" && mutation.cells)
     return { ...mutation, cells: await checkedNewCells(user, page, fields, z.record(z.string(), z.unknown()).parse(mutation.cells)) };

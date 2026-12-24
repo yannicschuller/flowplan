@@ -44,7 +44,7 @@ function SameNamesDialog(props: { files: SameNameFile[]; limits: SameNamesAnswer
   );
 }
 type SameNamesAnswer = { files: Parameters<typeof filesToAsk>[1]; limits: { max: number; days: number } };
-// Names asked about in one request (modules/file-versions/file-versions.ts sameNames).
+// Names asked about in one request (modules/folders/folder-same-names.ts sameNames).
 const NAMES_MAX = 500;
 
 export function useFilePageUploads({

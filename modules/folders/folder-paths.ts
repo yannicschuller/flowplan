@@ -23,7 +23,7 @@ export function cleanFolderName(name: string): string | null {
     .toWellFormed()
     .normalize("NFC")
     .replace(/\s+/gu, " ")
-    .replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069/\\]/g, "")
+    .replace(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069/\\]/gu, "")
     .trim();
   if (clean.length > FOLDER_NAME_MAX) clean = clean.slice(0, /[\ud800-\udbff]/.test(clean[FOLDER_NAME_MAX - 1]) ? FOLDER_NAME_MAX - 1 : FOLDER_NAME_MAX).trimEnd();
   return /^\.{0,2}$/.test(clean) ? null : clean;
@@ -67,7 +67,7 @@ export function zipSafeName(name: string, fallback: string): string {
     .toWellFormed()
     .normalize("NFC")
     .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "")
-    .replace(/[\u0000-\u001f\u007f-\u009f<>:"/\\|?*]/g, "_")
+    .replace(/[\p{Cc}<>:"/\\|?*]/gu, "_")
     .replace(/^\s+|[\s.]+$/gu, "");
   if (!clean) clean = fallback;
   if (DEVICES.test(clean.replace(/\s+(?=\.|$)/g, ""))) clean = `_${clean}`;

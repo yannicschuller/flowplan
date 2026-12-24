@@ -6,6 +6,7 @@
 // at once. Invalid intermediate states are allowed in the draft.
 // Client-safe (the canvas uses the same functions).
 import * as Y from "yjs";
+import { z } from "zod";
 import { isConfigText } from "./node-schema";
 import { emptyGraph, GRAPH_FORMAT, GRAPH_VERSION, type WorkflowEdge, type WorkflowGraph, type WorkflowNode } from "./graph";
 
@@ -71,6 +72,8 @@ export function graphDoc(graph: WorkflowGraph = emptyGraph()) {
   writeGraph(doc, graph);
   return doc;
 }
+const draftNode = z.object({ id: z.string(), config: z.object({}) });
+const uncheckedNode = z.custom<WorkflowNode>((node) => draftNode.safeParse(node).success);
 // The draft as graph JSON (§5.1); unchecked – the check reports problems.
 export function draftGraph(doc: Y.Doc): WorkflowGraph {
   const nodes: WorkflowNode[] = [];
@@ -81,7 +84,7 @@ export function draftGraph(doc: Y.Doc): WorkflowGraph {
     if (c instanceof Y.Map) c.forEach((value, key) => (config[key] = value instanceof Y.Text ? value.toString() : value instanceof Y.AbstractType ? value.toJSON() : value));
     const node: DraftNode = { id: nodeId, config };
     for (const key of NODE_KEYS) if (map.has(key)) node[key] = map.get(key);
-    nodes.push(node as WorkflowNode);
+    nodes.push(uncheckedNode.parse(node));
   });
   const edges: WorkflowEdge[] = [];
   doc.getMap<{ from: WorkflowEdge["from"]; to: WorkflowEdge["to"] }>("edges").forEach((e, edgeId) => e && edges.push({ id: edgeId, from: e.from, to: e.to }));

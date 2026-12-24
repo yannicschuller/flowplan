@@ -4,22 +4,25 @@
 // booking row is written here; listeners get the change inside the same
 // transaction, so they queue work rather than do it (no network).
 import { run } from "@/modules/platform/db";
+import { bookingChanged } from "./calendar-events";
+import { bookingFollowed } from "./follow";
+import type { BookingChange } from "./shared";
 import { bookingById, bookingOfMeeting, hostsOf } from "./store";
 
-// hosts: everyone it is with (now); for "handed" gone: who gave it away; for
-// "moved" before: when it was.
-export type BookingChange = { kind: "made" | "moved" | "cancelled" | "handed"; bookingId: string; hosts: string[]; gone?: string; typeId: string | null; meetingId: string | null; start: number; end: number; before?: { start: number; end: number } };
 type Listener = (change: BookingChange) => Promise<void>;
-const listeners = ((globalThis as { flowplanBookingListeners?: Set<Listener> }).flowplanBookingListeners ??= new Set());
+const runtime: typeof globalThis & { flowplanBookingListeners?: Set<Listener> } = globalThis;
+const listeners = (runtime.flowplanBookingListeners ??= new Set());
 export function onBookingChange(listener: Listener) {
   listeners.add(listener);
-  return () => void listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 async function tell(change: BookingChange) {
   // Into the calendar the member chose (#1666).
-  await (await import("./calendar-events")).bookingChanged(change);
+  await bookingChanged(change);
   // To workflows and webhooks (#1657).
-  await (await import("./follow")).bookingFollowed(change);
+  await bookingFollowed(change);
   for (const listener of listeners) await listener(change);
 }
 

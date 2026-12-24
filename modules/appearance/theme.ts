@@ -11,7 +11,7 @@ const SYSTEM_DARK = "(prefers-color-scheme: dark)";
 const EMBEDDED = /[?&]theme=(light|dark)(?:&|$)/;
 export function themeChoice(): ThemeChoice {
   const asked = typeof location !== "undefined" && location.pathname.startsWith("/book/") ? EMBEDDED.exec(location.search)?.[1] : null;
-  if (asked) return asked as ThemeChoice;
+  if (asked === "light" || asked === "dark") return asked;
   try {
     const value = localStorage.getItem(THEME_KEY);
     return value === "light" || value === "dark" ? value : "system";

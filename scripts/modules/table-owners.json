@@ -12,7 +12,6 @@
     "automation_runs": "workflows",
     "bibliography": "documents",
     "caldav_profile_links": "calendar",
-    "calendar_connections": "calendar",
     "calendar_oauth_flows": "calendar",
     "call_answer_tickets": "calls",
     "call_app_tokens": "calls",
