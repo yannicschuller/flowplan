@@ -130,6 +130,8 @@ test("startPointerDrag: onMove and the copy's transform at most once per frame, 
     }
     assert.equal(moves.length, 12);
     assert.equal(dropped, null);
+    // The drag ends here, or its hold on the cursor stays for the next test.
+    d.window.dispatchEvent(new d.window.KeyboardEvent("keydown", { key: "Escape" }));
   } finally {
     d.restore();
   }
