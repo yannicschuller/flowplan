@@ -3,7 +3,7 @@
 // it returns to the table it was opened from. Ctrl/⌘-, Shift-, Alt- and
 // middle clicks keep the link's own behaviour (a new tab or window, or the
 // record in its own database), as does a click some other handler took.
-import { currentEntryKey, noteHistoryEntry } from "./history-nav";
+import { currentEntryKey, noteHistoryEntry } from "./history-entry";
 import { layerState } from "./layer-entry";
 
 export type RelationClick = {

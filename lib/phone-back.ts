@@ -24,7 +24,8 @@
 // Not in the apps (their back asks the page) and not on wider screens, where
 // dialogs stay as they are.
 import { closeTopmost, openLayerCount, watchLayers } from "./app-back";
-import { currentEntryKey, noteHistoryEntry, takePassing } from "./history-nav";
+import { currentEntryKey, noteHistoryEntry } from "./history-entry";
+import { takePassing } from "./history-nav";
 import { layerDepth, layerMove, layerState } from "./layer-entry";
 import { PHONE_MEDIA } from "./phone-media";
 import { RELATED_STATE } from "./related-record";
@@ -55,7 +56,8 @@ export function installPhoneBack(): () => void {
       fresh = true;
       passed = false;
     }
-    at.hash = location.hash;
+    // Another place already, before its event: the steps are its own.
+    if (location.hash !== at.hash) at = { hash: location.hash, depth, related: related() };
     const open = phone.matches ? openLayerCount() : 0;
     const need = open > at.depth || (open > seen && !fresh);
     if (need && !touched) return;

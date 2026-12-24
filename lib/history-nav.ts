@@ -27,7 +27,8 @@ import { parseSettingsHash, settingsHash } from "./settings-sections";
 import { isSettingsOverview } from "./settings-back";
 import { HISTORY_TITLES_KEY, RECENT_PLACES_KEY } from "./tab-storage";
 import { noteViewDirection } from "./view-direction";
-import { layerBase, layerDepth } from "./layer-entry";
+import { followHistoryEntries, navigationApi } from "./history-entry";
+import { layerDepth } from "./layer-entry";
 import { mailHash, parseMailHash } from "./mail-app/route";
 
 // At most this many places in the list of a long press or right click.
@@ -208,18 +209,6 @@ export function recentList(recent: readonly string[], steps: Steps, size = RECEN
 // ---------------------------------------------------------------------------
 // In the page.
 
-type NavigationEntry = { key: string; url: string | null; index: number };
-type NavigationLike = EventTarget & {
-  currentEntry: NavigationEntry | null;
-  entries: () => NavigationEntry[];
-  traverseTo: (key: string) => { committed: Promise<unknown>; finished: Promise<unknown> };
-};
-const navigationApi = (): NavigationLike | null => {
-  if (typeof window === "undefined") return null;
-  const nav = (window as unknown as { navigation?: NavigationLike }).navigation;
-  return nav && typeof nav.entries === "function" && typeof nav.traverseTo === "function" ? nav : null;
-};
-
 const TRAIL_KEY = "flowplan-history-trail";
 const TITLES_KEY = HISTORY_TITLES_KEY;
 const hereUrl = () => trailUrl(`${location.pathname}${location.hash}`, history.state);
@@ -323,15 +312,6 @@ function visitHere() {
 }
 let workspacePath = "/";
 
-// The current entry of the tab's history, the same on every return to it by
-// back and forward and new for every new step (the Navigation API's key;
-// null without it). components/workspace-app.tsx keeps the pane's scroll
-// position per entry with it (#262).
-export function currentEntryKey(): string | null {
-  const nav = navigationApi();
-  // A sheet's step (lib/layer-entry.ts) belongs to the page under it.
-  return nav ? (layerBase(history.state) ?? nav.currentEntry?.key ?? null) : null;
-}
 export function subscribeHistory(listener: () => void) {
   listeners.add(listener);
   return () => void listeners.delete(listener);
@@ -441,11 +421,6 @@ export function takePassing(): boolean {
   passing = 0;
   return own;
 }
-// The page added a step of its own (history.pushState reports nothing).
-export function noteHistoryEntry() {
-  followHere?.();
-}
-let followHere: (() => void) | null = null;
 
 // Takes the current entry's place with `hash` (with "#"): stepping to the
 // record before or after the open one (#1200) is no step of its own, so
@@ -554,14 +529,14 @@ export function installHistory(): () => void {
     visitHere();
     update();
   };
-  followHere = changed;
+  const unfollow = followHistoryEntries(changed);
   window.addEventListener("hashchange", changed);
   window.addEventListener("popstate", changed);
   nav?.addEventListener("currententrychange", changed);
   visitHere();
   update();
   return () => {
-    if (followHere === changed) followHere = null;
+    unfollow();
     window.removeEventListener("hashchange", changed);
     window.removeEventListener("popstate", changed);
     nav?.removeEventListener("currententrychange", changed);
