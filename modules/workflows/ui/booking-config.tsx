@@ -4,20 +4,26 @@
 // its appointment types. What it offers comes from
 // GET /api/workflows/{id}/resources.
 import { useCallback, useId } from "react";
-import type { FollowablePage } from "@/modules/appointments/follow";
+import { z } from "zod";
+import type { FollowablePage } from "@/modules/workflows/booking-triggers";
+import type { WorkflowNode } from "@/modules/workflows/graph";
 import { Select } from "@/modules/ui/ui/select";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { Labeled, useResources, type FormContext } from "./config-form";
 import { useStableT } from "./model";
 import { CHECK, CHECKS } from "./styles";
 
-type Config = { team?: string; types?: string[]; fields?: { name: string }[] };
+const stored = z.object({
+  team: z.string().optional().catch(undefined),
+  types: z.array(z.string()).optional().catch(undefined),
+  fields: z.array(z.object({ name: z.string() })).optional().catch(undefined),
+});
 
-export function BookingConfig({ ctx, onChange }: { ctx: FormContext; onChange: (config: Record<string, unknown>) => void }) {
+export function BookingConfig({ ctx, onChange }: { ctx: FormContext; onChange: (config: WorkflowNode["config"]) => void }) {
   const t = useStableT();
   const id = useId();
   const { res } = useResources(ctx.pageId);
-  const c = ctx.node.config as Config;
+  const c = stored.parse(ctx.node.config);
   const pages = res?.bookingPages ?? [];
   const own = pages.find((p) => !p.id);
   const teams = pages.filter((p) => p.id);

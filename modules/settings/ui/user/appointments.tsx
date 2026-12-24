@@ -17,6 +17,7 @@ import { EmbedSettings } from "@/modules/appointments/ui/embed-settings";
 import { OneTimeLinks } from "@/modules/appointments/ui/one-time-links";
 import { PageSettings, TypeList } from "@/modules/appointments/ui/page-settings";
 import { BookingNumbers, PastBookings } from "@/modules/appointments/ui/past-bookings";
+import { ROW, ROW_NOTE, ROW_TEXT, ROWS } from "@/modules/appointments/ui/styles";
 import { TeamList } from "@/modules/appointments/ui/team-list";
 import { TeamPage } from "@/modules/appointments/ui/team-page";
 import { TypeEditor } from "@/modules/appointments/ui/type-editor";
@@ -29,8 +30,6 @@ import { StatusBadge } from "@/modules/ui/ui/form-primitives";
 import { api } from "@/modules/ui/ui/ui";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { settingsError, useUserSettings } from "../user-context";
-import "@/modules/appointments/ui/appointments.css";
-import "@/modules/ui/ui/option-colors.css";
 
 export default function AppointmentsSection() {
   const shown = moduleShownIn(useHiddenModules(), "appointments");
@@ -63,8 +62,8 @@ function OwnPage() {
   return (
     <>
       {!data.mail && (
-        <p className="setting-note booking-warning" role="note">
-          <WarningCircle size={16} aria-hidden /> {t("Diese Instanz kann noch keine E-Mails verschicken. Ohne sie lassen sich keine Termine bestätigen, deshalb bleibt deine Seite aus. Eine Verwaltung richtet den Mailversand ein.", "This instance can't send e-mail yet. Without it no appointment can be confirmed, so your page stays off. An administrator sets up sending e-mail.")}
+        <p className="setting-note flex items-start gap-2 text-warn" role="note">
+          <WarningCircle size={16} className="mt-1 flex-none" aria-hidden /> {t("Diese Instanz kann noch keine E-Mails verschicken. Ohne sie lassen sich keine Termine bestätigen, deshalb bleibt deine Seite aus. Eine Verwaltung richtet den Mailversand ein.", "This instance can't send e-mail yet. Without it no appointment can be confirmed, so your page stays off. An administrator sets up sending e-mail.")}
         </p>
       )}
       {asked && teams}
@@ -76,12 +75,12 @@ function OwnPage() {
       <AppointmentCalendarSettings value={data.calendars} onChanged={load} />
       {data.upcoming.length > 0 && (
         <SettingGroup id="appointment-bookings" title={t("Kommende Buchungen", "Upcoming bookings")} description={t("Verschieben und absagen kannst du sie im Meeting.", "You move and cancel them in the meeting.")}>
-          <ul className="booking-upcoming">
+          <ul className={ROWS}>
             {data.upcoming.map((b) => (
-              <li key={b.id}>
-                <span>
-                  <strong>{b.meetingId ? <a href={meetingHash(b.meetingId)}>{b.name}</a> : b.name}</strong>
-                  <small>
+              <li key={b.id} className={ROW}>
+                <span className={ROW_TEXT}>
+                  <strong className="font-medium">{b.meetingId ? <a href={meetingHash(b.meetingId)}>{b.name}</a> : b.name}</strong>
+                  <small className={ROW_NOTE}>
                     {b.type}
                     {b.team && ` (${b.team.name})`} · {formatWhen(b.start, Math.round((b.end - b.start) / 60_000), browserZone(), LOCALE_TAG)}
                   </small>

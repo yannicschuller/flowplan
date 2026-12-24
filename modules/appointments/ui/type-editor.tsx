@@ -9,7 +9,7 @@ import type { OwnAppointments, OwnType, TypeOpen } from "@/modules/appointments/
 import type { TeamMember, TeamType } from "@/modules/appointments/team";
 import { APPOINTMENT_LIMITS, PLACE_KINDS, QUESTION_KINDS, WEEKDAYS, type PlaceKind, type QuestionKind, type Weekday } from "@/modules/appointments/shared";
 import { newIdempotencyKey } from "@/modules/platform/idempotency-key";
-import { OPTION_COLORS, type OptionColor } from "@/modules/shared/option-colors";
+import { OPTION_COLORS, isOptionColor } from "@/modules/shared/option-colors";
 import { colorLabel } from "@/modules/document-model/ui/color-label";
 import { confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { DateField, deviceToday } from "@/modules/ui/ui/date-picker";
@@ -22,6 +22,7 @@ import { api } from "@/modules/ui/ui/ui";
 import { AfterTab } from "./after-settings";
 import { HolidaySettings } from "./holiday-settings";
 import { durationLabel } from "./labels";
+import { ROW, ROW_NOTE, ROW_TEXT, TICK } from "./styles";
 
 type Hosts = { together: boolean; hosts: TeamType["hosts"] };
 type Draft = { name: string; slug: string; enabled: TypeOpen; config: TypeConfig } & Partial<Hosts>;
@@ -39,7 +40,7 @@ export function TypeEditor({ type, data, members, onClose, onSaved }: { type: Ow
   const [tab, setTab] = useState<Tab>("general");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [status, run] = useSaveState();
-  const value: Draft = draft ?? { name: type.name, slug: type.slug, enabled: type.enabled, config: type.config, ...("hosts" in type ? { together: type.together, hosts: type.hosts } : {}) };
+  const value: Draft = draft ?? { name: type.name, slug: type.slug, enabled: type.enabled, config: type.config, together: "hosts" in type ? type.together : undefined, hosts: "hosts" in type ? type.hosts : undefined };
   const change = (patch: Partial<Draft>) => setDraft({ ...value, ...patch });
   const set = (patch: Partial<TypeConfig>) => change({ config: { ...value.config, ...patch } });
   const save = () =>
@@ -82,7 +83,7 @@ export function TypeEditor({ type, data, members, onClose, onSaved }: { type: Ow
                 <button type="button" className="button" onClick={() => setDraft(null)}>
                   {t("Verwerfen", "Discard")}
                 </button>
-                <button type="button" className="button primary" disabled={status.state === "saving" || !value.name.trim()} onClick={() => void save()}>
+                <button type="button" className="button primary" disabled={status.state === "saving" || !value.name.trim()} onClick={save}>
                   {t("Speichern", "Save")}
                 </button>
               </>
@@ -127,7 +128,7 @@ export function TypeEditor({ type, data, members, onClose, onSaved }: { type: Ow
               </Select>
             </SettingsRow>
             <SettingsRow label={t("Farbe", "Colour")} htmlFor={`${id}-color`}>
-              <Select id={`${id}-color`} value={value.config.color} onChange={(e) => set({ color: e.target.value as OptionColor })}>
+              <Select id={`${id}-color`} value={value.config.color} onChange={(e) => isOptionColor(e.target.value) && set({ color: e.target.value })}>
                 {OPTION_COLORS.map((c) => (
                   <option key={c} value={c}>
                     {colorLabel(c, t)}
@@ -135,13 +136,13 @@ export function TypeEditor({ type, data, members, onClose, onSaved }: { type: Ow
                 ))}
               </Select>
             </SettingsRow>
-            <SettingsRow label={t("Ende der Adresse", "End of the address")} htmlFor={`${id}-slug`} hint={value.enabled === "link" ? t("Gilt, sobald die Terminart auf der Buchungsseite steht.", "Applies once the type is on the booking page.") : <span className="booking-url">{`${data.base}${data.page.slug}/${value.slug}`}</span>}>
+            <SettingsRow label={t("Ende der Adresse", "End of the address")} htmlFor={`${id}-slug`} hint={value.enabled === "link" ? t("Gilt, sobald die Terminart auf der Buchungsseite steht.", "Applies once the type is on the booking page.") : <span className="wrap-anywhere">{`${data.base}${data.page.slug}/${value.slug}`}</span>}>
               <input id={`${id}-slug`} maxLength={60} autoComplete="off" spellCheck={false} value={value.slug} onChange={(e) => change({ slug: e.target.value })} />
             </SettingsRow>
           </SettingsGroup>
           <SettingsGroup danger>
             <SettingsRow label={t("Terminart löschen", "Delete appointment type")} hint={t("Was schon gebucht ist, bleibt gebucht.", "What is already booked stays booked.")}>
-              <button type="button" className="button danger" onClick={() => void remove()}>
+              <button type="button" className="button danger" onClick={remove}>
                 {t("Löschen", "Delete")}
               </button>
             </SettingsRow>
@@ -182,16 +183,16 @@ function TeamTab({ together, hosts, members, change }: Hosts & { members: TeamMe
       <SettingsGroup title={t("Mitglieder", "Members")}>
         <SettingsBlock>
           {people.length ? (
-            <ul className="booking-hosts">
+            <ul className="m-0 list-none p-0">
               {people.map((m) => {
                 const host = hosts.find((h) => h.id === m.id);
                 return (
-                  <li key={m.id}>
-                    <label>
+                  <li key={m.id} className={ROW}>
+                    <label className={`${TICK} flex-[1_1_12rem]`}>
                       <input type="checkbox" checked={!!host} onChange={(e) => change({ hosts: e.target.checked ? [...hosts, { id: m.id, priority: 1 }] : hosts.filter((h) => h.id !== m.id) })} />
-                      <span>
+                      <span className={ROW_TEXT}>
                         {m.name}
-                        {!m.agreed && <small>{t("Hat noch nicht zugestimmt", "Has not agreed yet")}</small>}
+                        {!m.agreed && <small className={ROW_NOTE}>{t("Hat noch nicht zugestimmt", "Has not agreed yet")}</small>}
                       </span>
                     </label>
                     {host && !together && (
@@ -214,7 +215,10 @@ function TeamTab({ together, hosts, members, change }: Hosts & { members: TeamMe
   );
 }
 
-// "Von 09:00 bis 12:00", several a day.
+// "Von 09:00 bis 12:00", several a day. From, to and the bin stay on one line:
+// the fields give way, on a phone without the clock, which would cut off "AM"
+// (a tap on the field opens the picker).
+const TIME = "w-auto min-w-0 flex-[0_1_auto] px-2 ldap-narrow:[&::-webkit-calendar-picker-indicator]:hidden";
 function Ranges({ label, value, onChange }: { label: string; value: TimeRange[]; onChange: (next: TimeRange[]) => void }) {
   const t = useT();
   const add = () => {
@@ -223,13 +227,13 @@ function Ranges({ label, value, onChange }: { label: string; value: TimeRange[];
     onChange([...value, last ? [from || "22:00", from ? `${String(Math.min(23, Number(from.slice(0, 2)) + 2)).padStart(2, "0")}:${from.slice(3)}` : "23:00"] : WORKDAY]);
   };
   return (
-    <div className="booking-ranges" role="group" aria-label={label}>
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2" role="group" aria-label={label}>
       {value.map((r, i) => (
-        <span key={i} className="booking-range">
-          <input type="time" aria-label={t("Von", "From")} value={r[0]} onChange={(e) => e.target.value && onChange(value.map((x, j) => (j === i ? [e.target.value, x[1]] : x)))} />
+        <span key={i} className="flex max-w-full items-center gap-1">
+          <input type="time" className={TIME} aria-label={t("Von", "From")} value={r[0]} onChange={(e) => e.target.value && onChange(value.map((x, j) => (j === i ? [e.target.value, x[1]] : x)))} />
           <span aria-hidden>–</span>
           {/* Midnight as an end is 24:00; the field knows 00:00 only. */}
-          <input type="time" aria-label={t("Bis", "To||range")} value={r[1] === "24:00" ? "00:00" : r[1]} onChange={(e) => e.target.value && onChange(value.map((x, j) => (j === i ? [x[0], e.target.value === "00:00" ? "24:00" : e.target.value] : x)))} />
+          <input type="time" className={TIME} aria-label={t("Bis", "To||range")} value={r[1] === "24:00" ? "00:00" : r[1]} onChange={(e) => e.target.value && onChange(value.map((x, j) => (j === i ? [x[0], e.target.value === "00:00" ? "24:00" : e.target.value] : x)))} />
           <button type="button" className="icon-button" aria-label={t("Zeit entfernen", "Remove time")} title={t("Zeit entfernen", "Remove time")} onClick={() => onChange(value.filter((_, j) => j !== i))}>
             <Trash size={16} aria-hidden />
           </button>
@@ -274,7 +278,7 @@ function TimesTab({ config, set }: TabProps) {
         {config.exceptions.map((e, i) => {
           const put = (patch: Partial<typeof e>) => set({ exceptions: config.exceptions.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
           return (
-            <SettingsBlock key={i} className="booking-exception">
+            <SettingsBlock key={i} className="flex flex-wrap items-center gap-2">
               <DateField label={t("Tag", "Day")} value={e.date} onChange={(date) => date && put({ date })} />
               <Ranges label={e.date} value={e.ranges} onChange={(ranges) => put({ ranges })} />
               <button type="button" className="text-button" onClick={() => set({ exceptions: config.exceptions.filter((_, j) => j !== i) })}>
@@ -286,7 +290,7 @@ function TimesTab({ config, set }: TabProps) {
         <SettingsBlock>
           <small>{t("Für einen Tag andere Zeiten, oder gar keine: zum Beispiel Urlaub.", "Other times for one day, or none at all: a holiday, for example.")}</small>
           {config.exceptions.length < APPOINTMENT_LIMITS.exceptions && (
-            <button type="button" className="button compact booking-add" onClick={() => set({ exceptions: [...config.exceptions, { date: deviceToday(), ranges: [] }] })}>
+            <button type="button" className="button compact justify-self-start" onClick={() => set({ exceptions: [...config.exceptions, { date: deviceToday(), ranges: [] }] })}>
               <Plus size={16} aria-hidden /> {t("Tag hinzufügen", "Add day")}
             </button>
           )}
@@ -300,12 +304,12 @@ function PlaceTab({ config, set, data }: TabProps & { data: EditorData }) {
   const t = useT();
   const id = useId();
   const { kind, value } = config.place;
-  const titles: Record<PlaceKind, { title: string; hint: string }> = {
+  const titles = {
     call: { title: t("Anruf in K-Note", "Call in K-Note"), hint: data.calls ? t("Mit einem eigenen Gastlink je Termin.", "With a guest link of its own for each appointment.") : t("Dafür müssen Anrufe und Gastlinks in diesem Arbeitsbereich an sein.", "Calls and guest links must be on in this workspace for this.") },
     link: { title: t("Eigener Link", "Your own link"), hint: t("Zum Beispiel dein fester Videoraum.", "Your permanent video room, for example.") },
     phone: { title: t("Telefon", "Phone"), hint: t("Du rufst an, oder du wirst angerufen.", "You call, or you are called.") },
     address: { title: t("Vor Ort", "In person"), hint: t("Eine Adresse.", "An address.") },
-  };
+  } satisfies { [kind in PlaceKind]: { title: string; hint: string } };
   return (
     <SettingsSection title={t("Ort", "Place")} hint={t("Auf der Seite steht nur die Art des Ortes. Link, Nummer oder Adresse stehen in der E-Mail, sobald der Termin fest ist.", "The page only shows which kind of place it is. The link, number or address is in the e-mail once the appointment is firm.")}>
       <ChoiceCards
@@ -349,7 +353,7 @@ function PlaceTab({ config, set, data }: TabProps & { data: EditorData }) {
 function QuestionsTab({ config, set, address }: TabProps & { address: string }) {
   const t = useT();
   const id = useId();
-  const kinds: Record<QuestionKind, string> = { short: t("Kurzer Text", "Short text"), long: t("Langer Text", "Long text"), choice: t("Auswahl", "Choice"), phone: t("Telefonnummer", "Phone number") };
+  const kinds = { short: t("Kurzer Text", "Short text"), long: t("Langer Text", "Long text"), choice: t("Auswahl", "Choice"), phone: t("Telefonnummer", "Phone number") } satisfies { [kind in QuestionKind]: string };
   const put = (i: number, patch: Partial<Question>) => set({ questions: config.questions.map((q, j) => (j === i ? { ...q, ...patch } : q)) });
   return (
     <SettingsSection title={t("Fragen", "Questions")} hint={t("Nach Name und E-Mail-Adresse fragt die Seite immer.", "The page always asks for a name and an e-mail address.")}>
@@ -359,7 +363,7 @@ function QuestionsTab({ config, set, address }: TabProps & { address: string }) 
             <input id={`${id}-${q.id}-label`} maxLength={200} value={q.label} onChange={(e) => put(i, { label: e.target.value })} />
           </SettingsRow>
           <SettingsRow label={t("Antwort", "Answer")} htmlFor={`${id}-${q.id}-kind`}>
-            <Select id={`${id}-${q.id}-kind`} value={q.kind} onChange={(e) => put(i, { kind: e.target.value as QuestionKind, options: e.target.value === "choice" && !q.options.length ? [t("Ja", "Yes"), t("Nein", "No")] : q.options })}>
+            <Select id={`${id}-${q.id}-kind`} value={q.kind} onChange={(e) => put(i, { kind: QUESTION_KINDS.find((k) => k === e.target.value) ?? q.kind, options: e.target.value === "choice" && !q.options.length ? [t("Ja", "Yes"), t("Nein", "No")] : q.options })}>
               {QUESTION_KINDS.map((k) => (
                 <option key={k} value={k}>
                   {kinds[k]}
@@ -374,21 +378,21 @@ function QuestionsTab({ config, set, address }: TabProps & { address: string }) 
           )}
           <SettingsToggle label={t("Muss beantwortet werden", "Must be answered")} checked={q.required} onChange={(required) => put(i, { required })} />
           <SettingsBlock>
-            <button type="button" className="text-button booking-add" onClick={() => set({ questions: config.questions.filter((_, j) => j !== i) })}>
+            <button type="button" className="text-button justify-self-start" onClick={() => set({ questions: config.questions.filter((_, j) => j !== i) })}>
               {t("Frage entfernen", "Remove question")}
             </button>
           </SettingsBlock>
         </SettingsGroup>
       ))}
       {config.questions.length < APPOINTMENT_LIMITS.questions && (
-        <button type="button" className="button booking-add" onClick={() => set({ questions: [...config.questions, { id: newIdempotencyKey().slice(0, 40), label: t("Worum geht es?", "What is it about?"), kind: "short", required: false, options: [] }] })}>
+        <button type="button" className="button self-start justify-self-start" onClick={() => set({ questions: [...config.questions, { id: newIdempotencyKey().slice(0, 40), label: t("Worum geht es?", "What is it about?"), kind: "short", required: false, options: [] }] })}>
           <Plus size={16} aria-hidden /> {t("Frage hinzufügen", "Add question")}
         </button>
       )}
       <SettingsGroup title={t("Im Link schon ausfüllen", "Fill in through the link")}>
         <SettingsBlock>
           <small>{t("Hänge an, was du schon weißt. q1 ist die erste Frage. Alles steht im Formular und lässt sich dort ändern.", "Add what you already know. q1 is the first question. Everything is in the form and can be changed there.")}</small>
-          <code className="booking-url">{`${address}#name=Eva&email=eva@example.com${config.questions.length ? "&q1=…" : ""}`}</code>
+          <code className="wrap-anywhere">{`${address}#name=Eva&email=eva@example.com${config.questions.length ? "&q1=…" : ""}`}</code>
         </SettingsBlock>
       </SettingsGroup>
     </SettingsSection>
@@ -442,11 +446,11 @@ function BookingTab({ config, set, targets }: TabProps & { targets: OwnAppointme
       <SettingsGroup title={t("Erinnerungen", "Reminders")}>
         <SettingsBlock>
           <small>{t("E-Mails an die Person, die gebucht hat.", "E-mails to the person who booked.")}</small>
-          <span className="booking-reminders" role="group" aria-label={t("Erinnerungen", "Reminders")}>
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1" role="group" aria-label={t("Erinnerungen", "Reminders")}>
             {[...new Set([...REMINDERS, ...config.reminders])]
               .sort((a, b) => b - a)
               .map((m) => (
-                <label key={m}>
+                <label key={m} className={TICK}>
                   <input type="checkbox" checked={config.reminders.includes(m)} disabled={!config.reminders.includes(m) && config.reminders.length >= APPOINTMENT_LIMITS.reminders} onChange={(e) => set({ reminders: e.target.checked ? [...config.reminders, m] : config.reminders.filter((x) => x !== m) })} />
                   {before(m)}
                 </label>

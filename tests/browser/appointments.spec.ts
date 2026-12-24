@@ -59,6 +59,9 @@ test.afterAll(async () => {
   await stopped;
 });
 
+// A dialog opened from the settings: on a wide window they are a dialog themselves.
+const opened = (page: Page) => page.getByRole("dialog", { name: /^(?!Einstellungen & Mitglieder$)/ });
+
 // An owner of the demo's workspace, with the building block on.
 async function host(page: Page, browser: Browser, phone: boolean) {
   await page.request.post(`${origin}/api/auth/demo`, { headers: { origin } });
@@ -103,7 +106,7 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     own.on("pageerror", (e) => errors.push(e.message));
     await own.goto(`${origin}/#settings/appointments`);
     await own.getByRole("button", { name: "Terminart hinzufügen" }).click({ timeout: 30_000 });
-    const dialog = own.getByRole("dialog"); // its title is the name being typed
+    const dialog = opened(own); // its title is the name being typed
     await dialog.getByLabel("Name", { exact: true }).fill("Kennenlernen");
     await dialog.getByRole("button", { name: "Speichern", exact: true }).click();
     await expect(dialog).toContainText("Gespeichert");
@@ -169,8 +172,7 @@ test("setting up a page, booking, confirming, moving and cancelling without an a
     expect(state()).toBe("confirmed");
 
     // The member sees who booked, with the answer.
-    await own.goto(`${origin}/#meetings`);
-    await own.goto(`${origin}/#settings/appointments`);
+    await own.reload();
     await own.getByRole("link", { name: "Eva Gast" }).click();
     await expect(own.getByText("Ein Boot")).toBeVisible({ timeout: 15_000 });
     await expect(own.getByRole("link", { name: email })).toBeVisible();
@@ -281,7 +283,7 @@ test("a one-time link fills in the form, books once and shows one's own text; a 
 
     // The type's new tabs.
     await own.getByRole("button", { name: /^Kennenlernen/ }).click();
-    const dialog = own.getByRole("dialog");
+    const dialog = opened(own);
     await dialog.getByRole("tab", { name: "Zeiten" }).click();
     await dialog.getByLabel("Land").selectOption("DE");
     await dialog.getByLabel("Region").selectOption("BY");
@@ -382,7 +384,7 @@ test("a booking page in a frame of an allowed website, the visitor becomes a con
     await sites.getByRole("button", { name: "Erlauben" }).click();
     await expect(sites.getByRole("listitem")).toContainText(site);
     await sites.getByRole("button", { name: "Code anzeigen" }).click();
-    const dialog = own.getByRole("dialog");
+    const dialog = opened(own);
     await dialog.getByLabel("Was", { exact: true }).selectOption("kennenlernen");
     code = await dialog.getByLabel("Füge das in den HTML-Code deiner Website ein").inputValue();
     expect(code).toContain(`/book/${slug}/kennenlernen?`);

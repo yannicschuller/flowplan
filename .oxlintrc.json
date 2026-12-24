@@ -1204,6 +1204,83 @@
       }
     },
     {
+      "files": ["modules/folders/ui/**", "modules/file-versions/ui/**", "modules/unsent/ui/**"],
+      "rules": {
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": [
+              "icon-button", "field-error", "segmented", "sr-only", "ui-button", "ui-button-secondary", "ui-icon-button", "ui-size-sm",
+              "folder-page-link", "folder-file-link", "folder-picture", "folder-date", "folder-effects", "as-tiles",
+              "folder-tree-upload", "folder-tree-summary", "folder-tree-names", "folder-tree-notes", "file-page-uploads", "file-page-uploads-head",
+              "upload-placeholder-status", "file-version", "file-version-notes", "unsent-note-button", "unsent-list"
+            ]
+          }
+        ],
+        "shadcn/no-raw-colors": "error",
+        "shadcn/no-arbitrary-values": [
+          "error",
+          { "allow": ["*-[*rem]", "*:*-[*rem]", "grid-cols-[*", "*:grid-cols-[*", "flex-[1_1_*", "leading-[1.*]", "*:content-['']", "[-webkit-touch-callout:none]"] }
+        ],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": [
+          "error",
+          {
+            "allow": ["layout"],
+            "contracts": [
+              { "pattern": "^Button$", "allow": ["layout", "mt-*", "w-full"] },
+              { "pattern": "^Modal$", "allow": ["layout"] },
+              { "pattern": "^(Content|SubContent)$", "allow": ["layout", "dropdown"] },
+              { "pattern": "^(Item|CheckboxItem|RadioItem|SubTrigger)$", "allow": ["layout", "dropdown-item"] },
+              { "pattern": "^Separator$", "allow": ["dropdown-separator"] }
+            ]
+          }
+        ]
+      }
+    },
+    // The booking pages and their settings. Allowed names: the shared classes of controls and
+    // settings (button … modal-actions), the option colours (option-swatch, opt-*) and the hooks
+    // booking-* of appointments.spec.ts and the gallery. no-arbitrary-values allows rem sizes,
+    // grid tracks, the calendar's own --calendar-cell and the code font of the embed code.
+    {
+      "files": ["modules/appointments/ui/**", "modules/settings/ui/user/appointments.tsx"],
+      "rules": {
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": [
+              "button", "primary", "compact", "danger", "danger-solid", "text-button", "icon-button", "muted", "setting-note", "modal-actions",
+              "option-swatch", "opt-*", "booking-day", "booking-time", "booking-times", "booking-state", "booking-link-made", "booking-url"
+            ]
+          }
+        ],
+        "shadcn/no-raw-colors": ["error", { "allow": ["text-button"] }],
+        "shadcn/no-arbitrary-values": [
+          "error",
+          {
+            "allow": [
+              "*-[*rem]", "*:*-[*rem]", "*-[min(*", "*-[calc(*", "*:*-[calc(*", "grid-cols-[*", "*:grid-cols-[*", "flex-[*",
+              "[--calendar-cell:*]", "*:[--calendar-cell:*]", "[font-family:var(--font-mono)]"
+            ]
+          }
+        ],
+        "shadcn/require-static-classes": "error",
+        "shadcn/no-restyle": [
+          "error",
+          {
+            "allow": ["layout"],
+            "contracts": [
+              { "pattern": "^Button$", "allow": ["layout", "mt-*", "w-full"] },
+              { "pattern": "^Modal$", "allow": ["layout"] },
+              { "pattern": "^(Content|SubContent)$", "allow": ["layout", "dropdown"] },
+              { "pattern": "^(Item|CheckboxItem|RadioItem|SubTrigger)$", "allow": ["layout", "dropdown-item"] },
+              { "pattern": "^Separator$", "allow": ["dropdown-separator"] }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["modules/scheduling/ui/**"],
       "rules": {
         "shadcn/no-unknown-classes": [

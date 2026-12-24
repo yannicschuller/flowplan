@@ -6,7 +6,7 @@
 // minutes page (a series' occurrence gets its own when opened); action
 // items into a database; the poll; and for moderators the guest link
 // (switch "guestlinks") with the waiting room, editing and cancelling.
-import { useCallback, useRef, useState } from "react";
+import { Suspense, useCallback, useRef, useState } from "react";
 import { useSubscription } from "@/modules/ui/ui/effects";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { ArrowsClockwise, CalendarBlank, CalendarCheck, CalendarPlus, CaretLeft, Copy, DotsThree, FileText, Hourglass, LinkBreak, MapPin, PencilSimple, PhoneCall, Plus, UserCirclePlus } from "@phosphor-icons/react";
@@ -31,8 +31,8 @@ import type { MeetingDialogContext } from "./plan-fields";
 import { ANSWERS, VoteSelect, answerText } from "./meeting-answers";
 import { cn } from "@/modules/ui/cn";
 import { z } from "zod";
-import { CalendarChanged } from "@/modules/appointments/ui/calendar-question";
-import { HostChange } from "@/modules/appointments/ui/host-change";
+import type { BookingTeam, CalendarQuestion } from "@/modules/calls/meeting-bookings";
+import { slot } from "@/modules/ui/host-slots";
 import { useRooms } from "@/modules/rooms/ui/room-data";
 import { RoomState } from "@/modules/rooms/ui/room-state";
 
@@ -42,6 +42,25 @@ const MeetingWizard = dynamic(() => import("./meeting-wizard").then((m) => ({ de
 const RoomsDay = dynamic(() => loadView(() => import("@/modules/rooms/ui/rooms-day").then((m) => ({ default: m.RoomsDay }))), { ssr: false });
 // Who was in the meeting's calls, for its moderators (modules/calls/history.ts).
 const MeetingAttendance = dynamic(() => import("@/modules/calls/ui/call-history-views").then((m) => ({ default: m.MeetingAttendance })), { ssr: false });
+
+// The booking pages are built on the meetings: what they show in a booked one
+// (modules/appointments/ui/meeting-booking.ts) comes from the shell as slots.
+function CalendarChanged(props: { bookingId: string; question: CalendarQuestion; zone: string; onAnswered: (cancelled: boolean) => Promise<void> }) {
+  const [Question] = useState(() => slot("CalendarChanged"));
+  return (
+    <Suspense fallback={null}>
+      <Question {...props} />
+    </Suspense>
+  );
+}
+function HostChange(props: { bookingId: string; name: string; hosts: BookingTeam["hosts"]; others: BookingTeam["others"]; me: string; onChanged: (from: string) => Promise<void> | void }) {
+  const [Handover] = useState(() => slot("HostChange"));
+  return (
+    <Suspense fallback={null}>
+      <Handover {...props} />
+    </Suspense>
+  );
+}
 
 type MeetingScreenProps = {
   ctx: MeetingDialogContext;

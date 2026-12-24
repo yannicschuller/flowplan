@@ -1916,6 +1916,22 @@
 /* The inbox panel beside the sidebar and the inbox bell in the sidebar's head. */
 @source "../../app-shell/ui/inbox-panel.tsx";
 @source "../../app-shell/ui/sidebar/sidebar-toolbar.tsx";
+/* Folder pages, uploads of whole folders and the versions of a file. */
+@source "../../folders/ui";
+@source "../../file-versions/ui";
+/* The file list follows its own width, also beside a panel. */
+@custom-variant folder-narrow (@container folder (width <= 38.75rem));
+/* Actions that wait for hover or focus: only where every pointer can hover. */
+@custom-variant mouse-only (@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)));
+/* The booking pages, their settings and the bookings in them. */
+@source "../../appointments/ui";
+@source "../../settings/ui/user/appointments.tsx";
+/* Changes that are only on this device. */
+@source "../../unsent/ui";
+@theme inline reference {
+  --color-unsent: color-mix(in srgb, var(--warn) 14%, var(--bg));
+  --color-unsent-hover: color-mix(in srgb, var(--warn) 24%, var(--bg));
+}
 
 /* shadcn/ui components for new fork UI (unit U3; components.json aliases.ui). */
 @source "shadcn";

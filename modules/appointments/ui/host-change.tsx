@@ -9,6 +9,8 @@ import { Select } from "@/modules/ui/ui/select";
 import { SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { showToast } from "@/modules/ui/ui/toast";
 import { api } from "@/modules/ui/ui/ui";
+import { Button } from "@/modules/ui/ui/ui-kit";
+import { ACTIONS, FIELD, FIELD_LABEL, FIELD_LINE, ROW_BUTTON } from "./styles";
 
 export function HostChange({ bookingId, name, hosts, others, me, onChanged }: { bookingId: string; name: string; hosts: TeamPerson[]; others: TeamPerson[]; me: string; onChanged: (from: string) => Promise<void> | void }) {
   const t = useT();
@@ -22,9 +24,9 @@ export function HostChange({ bookingId, name, hosts, others, me, onChanged }: { 
   const taker = others.some((o) => o.id === to) ? to : "";
   if (!open)
     return (
-      <button type="button" className="button compact" aria-label={t(`Übergeben: ${name}`, `Hand over: ${name}`)} onClick={() => setOpen(true)}>
+      <Button variant="ghost" size="sm" className={ROW_BUTTON} aria-label={t(`Übergeben: ${name}`, `Hand over: ${name}`)} onClick={() => setOpen(true)}>
         {t("Übergeben", "Hand over")}
-      </button>
+      </Button>
     );
   const give = () =>
     run(async () => {
@@ -35,15 +37,15 @@ export function HostChange({ bookingId, name, hosts, others, me, onChanged }: { 
     });
   return (
     <form
-      className="booking-handover"
-      onSubmit={(e) => {
+      className={`${FIELD_LINE} w-full min-w-0 flex-[1_1_100%]`}
+      onSubmit={async (e) => {
         e.preventDefault();
-        void give();
+        await give();
       }}
     >
       {hosts.length > 1 && (
-        <div className="booking-field">
-          <label htmlFor={`${id}-from`}>{t("Wer gibt ab", "Who hands over")}</label>
+        <div className={FIELD}>
+          <label className={FIELD_LABEL} htmlFor={`${id}-from`}>{t("Wer gibt ab", "Who hands over")}</label>
           <Select id={`${id}-from`} value={giver.id} onChange={(e) => setFrom(e.target.value)}>
             {hosts.map((h) => (
               <option key={h.id} value={h.id}>
@@ -53,8 +55,8 @@ export function HostChange({ bookingId, name, hosts, others, me, onChanged }: { 
           </Select>
         </div>
       )}
-      <div className="booking-field">
-        <label htmlFor={`${id}-to`}>{t("Wer übernimmt", "Who takes over")}</label>
+      <div className={FIELD}>
+        <label className={FIELD_LABEL} htmlFor={`${id}-to`}>{t("Wer übernimmt", "Who takes over")}</label>
         <Select id={`${id}-to`} value={taker} onChange={(e) => setTo(e.target.value)}>
           <option value="">{t("Wer frei und an der Reihe ist", "Whoever is free and next in turn")}</option>
           {others.map((o) => (
@@ -64,7 +66,7 @@ export function HostChange({ bookingId, name, hosts, others, me, onChanged }: { 
           ))}
         </Select>
       </div>
-      <div className="booking-actions">
+      <div className={ACTIONS}>
         <button type="submit" className="button primary" disabled={status.state === "saving"}>
           {t("Übergeben", "Hand over")}
         </button>

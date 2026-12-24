@@ -11,6 +11,7 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingsBlock, SettingsGroup, SettingsRow } from "@/modules/settings-kit/ui/settings-dialog";
 import { holidayName } from "./labels";
+import { TICK } from "./styles";
 
 const dayText = (date: string) => displayWeekdayDate(Date.parse(`${date}T12:00:00Z`), LOCALE_TAG, "short", "UTC");
 export function HolidaySettings({ config, set }: { config: TypeConfig; set: (patch: Partial<TypeConfig>) => void }) {
@@ -49,13 +50,13 @@ export function HolidaySettings({ config, set }: { config: TypeConfig; set: (pat
       {value && (
         <SettingsBlock>
           <small>{t("Ohne Haken ist der Tag wieder offen, mit den Zeiten der Woche.", "Without a tick the day is open again, with the times of the week.")}</small>
-          <ul className="booking-holidays" aria-label={t("Feiertage", "Public holidays")}>
+          <ul className="m-0 list-none p-0" aria-label={t("Feiertage", "Public holidays")}>
             {coming.map((h) => (
               <li key={h.date}>
-                <label>
+                <label className={TICK}>
                   <input type="checkbox" checked={!value.open.includes(h.date)} onChange={(e) => set({ holidays: { ...value, open: e.target.checked ? value.open.filter((d) => d !== h.date) : [...value.open.filter((d) => d >= today), h.date] } })} />
-                  <span>
-                    {holidayName(h.name, t)} <small>{dayText(h.date)}</small>
+                  <span className="min-w-0">
+                    {holidayName(h.name, t)} <small className="text-muted-foreground">{dayText(h.date)}</small>
                   </span>
                 </label>
               </li>

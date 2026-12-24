@@ -791,7 +791,7 @@ async function folderDates(page: Page) {
 }
 // How a folder is shown is kept on the device: set before the page opens.
 const folderLook = (page: Page, view: "list" | "tiles") => page.addInitScript((value) => localStorage.setItem("flowplan.folder-look", value), JSON.stringify({ view, sort: "name", dir: "asc" }));
-const folderCovers = ["modules/folders/ui/folder-view.tsx", "modules/files/ui/file-thumb.tsx", "modules/ui/ui/item-menu.ts", "modules/folders/ui/folder.css"];
+const folderCovers = ["modules/folders/ui/folder-view.tsx", "modules/files/ui/file-thumb.tsx", "modules/ui/ui/item-menu.ts", "modules/folders/ui/folder-styles.ts"];
 const folderScenes: Scene[] = [
   {
     id: "folder-list",
@@ -851,7 +851,7 @@ const folderScenes: Scene[] = [
     id: "folder-move",
     group: "Dialogs",
     title: "Move files to another folder",
-    covers: ["modules/folders/ui/folder-target-dialog.tsx", "modules/documents/ui/move-target-picker.tsx", "modules/folders/ui/folder.css"],
+    covers: ["modules/folders/ui/folder-target-dialog.tsx", "modules/documents/ui/move-target-picker.tsx", "modules/folders/ui/folder-styles.ts"],
     steps: async (page, ctx) => {
       const { id, contracts, files } = await folderFixture(ctx, `Renovation (${ctx.variant.id})`);
       await ctx.fixture({ title: "Plan of the flat", html: `<p>The plan:</p><img src="${files[0].url}" alt="Floor plan">` });
@@ -871,7 +871,7 @@ const folderScenes: Scene[] = [
 
 // Versions of a file (#1659): a PDF with three contents, the second one
 // annotated. The days are the run's: the list shows fixed ones.
-const versionCovers = ["modules/file-versions/ui/file-versions-dialog.tsx", "modules/file-versions/ui/file-versions.tsx", "modules/ui/ui/file-content.ts", "modules/file-versions/ui/file-versions.css"];
+const versionCovers = ["modules/file-versions/ui/file-versions-dialog.tsx", "modules/file-versions/ui/file-versions.tsx", "modules/ui/ui/file-content.ts"];
 async function versionedPdf(page: Page, ctx: SceneContext, title: string, annotateLast = false) {
   const { samplePdf } = await import("../../tests/helpers/pdf");
   const folder = await ctx.fixture({ kind: "folder", title });
@@ -918,7 +918,7 @@ async function pickTree(page: Page, folderId: string, spaceId: string, files: Re
     { folderId, spaceId, files },
   );
 }
-const treeCovers = ["modules/folders/ui/folder-tree-upload.tsx", "modules/folders/ui/folder-tree-uploads.tsx", "modules/folders/ui/folder-tree.css"];
+const treeCovers = ["modules/folders/ui/folder-tree-upload.tsx", "modules/folders/ui/folder-tree-uploads.tsx"];
 const treeFiles = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Building site/Week ${1 + (i % 6)}/Report ${i + 1}.txt`, `Report ${i + 1}\n`.repeat(4000)]));
 const folderTreeScenes: Scene[] = [
   {
@@ -953,7 +953,7 @@ const folderTreeScenes: Scene[] = [
     id: "folder-tree-names",
     group: "Dialogs",
     title: "Upload a whole folder: new version, keep both or skip",
-    covers: [...treeCovers, "modules/file-versions/ui/file-versions-dialog.tsx", "modules/file-versions/ui/file-versions.css"],
+    covers: [...treeCovers, "modules/file-versions/ui/file-versions-dialog.tsx"],
     steps: async (page, ctx) => {
       const id = await ctx.fixture({ kind: "folder", title: "Archive" });
       const { folders } = z.object({ folders: z.array(z.object({ id: z.string() })) }).parse(await ctx.command({ action: "folder.createTree", spaceId: ctx.ids.spaceId, parentId: id, paths: ["Offers", "Offers/2026"] }));
@@ -8263,7 +8263,7 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
   await page.getByText("Eva Guest").waitFor();
   await page.getByLabel("Team holidays").waitFor();
 }
-const appointmentSettingsCovers = ["modules/settings/ui/user/appointments.tsx", "modules/appointments/ui/calendar-settings.tsx", "modules/appointments/ui/calendar-question.tsx", "modules/appointments/ui/page-settings.tsx", "modules/appointments/ui/team-list.tsx", "modules/appointments/ui/one-time-links.tsx", "modules/appointments/ui/embed-settings.tsx", "modules/appointments/ui/past-bookings.tsx", "modules/appointments/shared.ts", "modules/appointments/ui/labels.ts", "modules/settings-kit/settings-sections.ts", "modules/appointments/ui/appointments.css"];
+const appointmentSettingsCovers = ["modules/settings/ui/user/appointments.tsx", "modules/appointments/ui/calendar-settings.tsx", "modules/appointments/ui/calendar-question.tsx", "modules/appointments/ui/page-settings.tsx", "modules/appointments/ui/team-list.tsx", "modules/appointments/ui/one-time-links.tsx", "modules/appointments/ui/embed-settings.tsx", "modules/appointments/ui/past-bookings.tsx", "modules/appointments/shared.ts", "modules/appointments/ui/labels.ts", "modules/settings-kit/settings-sections.ts", "modules/appointments/ui/styles.ts"];
 async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
   await openAppointmentSettings(page, ctx);
   await button(page, /^Introduction/).click();
@@ -8281,7 +8281,7 @@ const appointmentScenes: Scene[] = [
     group: "Settings",
     title: "Appointments – a team's booking page, handing a booking over",
     fullPage: true,
-    covers: ["modules/appointments/ui/team-page.tsx", "modules/appointments/ui/host-change.tsx", "modules/appointments/ui/page-settings.tsx", "modules/appointments/ui/embed-settings.tsx", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/team-page.tsx", "modules/appointments/ui/host-change.tsx", "modules/appointments/ui/page-settings.tsx", "modules/appointments/ui/embed-settings.tsx", "modules/appointments/ui/styles.ts"],
     steps: async (page, ctx) => {
       await openTeamPage(page, ctx);
       await button(page, "Hand over: Jo Visitor").click();
@@ -8292,7 +8292,7 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-team-type",
     group: "Settings",
     title: "Appointments – a team's type: in turn or together, with whom",
-    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/styles.ts"],
     steps: async (page, ctx) => {
       await openTeamPage(page, ctx);
       await button(page, /^First advice/).click();
@@ -8306,7 +8306,7 @@ const appointmentScenes: Scene[] = [
     group: "Settings",
     title: "Appointments – a calendar that is not reached, connecting CalDAV",
     fullPage: true,
-    covers: ["modules/appointments/ui/calendar-settings.tsx", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/calendar-settings.tsx", "modules/appointments/ui/styles.ts"],
     steps: async (page, ctx) => {
       await openAppointmentSettings(page, ctx, true);
       await button(page, "Connect CalDAV").click();
@@ -8317,28 +8317,28 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-type",
     group: "Settings",
     title: "Appointments – an appointment type",
-    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/styles.ts"],
     steps: (page, ctx) => openAppointmentType(page, ctx),
   },
   {
     id: "settings-appointment-times",
     group: "Settings",
     title: "Appointments – times of a type, public holidays",
-    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/holiday-settings.tsx", "modules/appointments/ui/labels.ts", "modules/appointments/holidays.ts", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/holiday-settings.tsx", "modules/appointments/ui/labels.ts", "modules/appointments/holidays.ts", "modules/appointments/ui/styles.ts"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Times"),
   },
   {
     id: "settings-appointment-booking",
     group: "Settings",
     title: "Appointments – rules of booking",
-    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/styles.ts"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Booking"),
   },
   {
     id: "settings-appointment-holidays",
     group: "Settings",
     title: "Appointments – public holidays, one by one",
-    covers: ["modules/appointments/ui/holiday-settings.tsx", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/holiday-settings.tsx", "modules/appointments/ui/styles.ts"],
     steps: async (page, ctx) => {
       await openAppointmentType(page, ctx, "Times");
       await page.getByRole("list", { name: "Public holidays" }).scrollIntoViewIfNeeded();
@@ -8348,14 +8348,14 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-questions",
     group: "Settings",
     title: "Appointments – questions, filled in through the link",
-    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/type-editor.tsx", "modules/appointments/ui/styles.ts"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Questions"),
   },
   {
     id: "settings-appointment-after",
     group: "Settings",
     title: "Appointments – afterwards: thank-you page and e-mails",
-    covers: ["modules/appointments/ui/after-settings.tsx", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/after-settings.tsx", "modules/appointments/ui/styles.ts"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Afterwards"),
   },
   {
@@ -8382,7 +8382,7 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-embed",
     group: "Settings",
     title: "Appointments – the code for one's own website",
-    covers: ["modules/appointments/ui/embed-settings.tsx", "modules/appointments/embed.ts", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/embed-settings.tsx", "modules/appointments/embed.ts", "modules/appointments/ui/styles.ts"],
     steps: async (page, ctx) => {
       await openAppointmentSettings(page, ctx);
       await button(page, "Show code").click();
@@ -8393,7 +8393,7 @@ const appointmentScenes: Scene[] = [
     id: "settings-appointment-link",
     group: "Settings",
     title: "Appointments – a link for one booking, just made",
-    covers: ["modules/appointments/ui/one-time-links.tsx", "modules/appointments/ui/appointments.css"],
+    covers: ["modules/appointments/ui/one-time-links.tsx", "modules/appointments/ui/styles.ts"],
     steps: async (page, ctx) => {
       await openAppointmentSettings(page, ctx);
       await page.route("**/api/command", async (route) => {
@@ -8470,7 +8470,7 @@ async function openAppointment(page: Page, ctx: SceneContext, state: "held" | "c
   await ctx.open("/book/m/gallery-example");
   await page.locator(".booking-state").waitFor();
 }
-const appointmentCovers = ["modules/appointments/ui/booking-manage.tsx", "modules/appointments/ui/booking-head.tsx", "modules/appointments/ui/booking-frame.tsx", "src/routes/book.m.$token.tsx", "modules/appointments/ui/appointments.css"];
+const appointmentCovers = ["modules/appointments/ui/booking-manage.tsx", "modules/appointments/ui/booking-head.tsx", "modules/appointments/ui/type-swatch.tsx", "modules/appointments/ui/booking-frame.tsx", "src/routes/book.m.$token.tsx", "modules/appointments/ui/styles.ts"];
 const publicScenes: Scene[] = [
   {
     id: "appointment-confirm",
@@ -8635,7 +8635,7 @@ const publicScenes: Scene[] = [
     title: `Published folder as ${view === "list" ? "a list" : "tiles"}`,
     signedOut: true,
     fullPage: true,
-    covers: ["modules/folders/ui/public-folder.tsx", "modules/publishing/ui/public-page.tsx", "modules/files/ui/file-thumb.tsx", "modules/folders/ui/folder.css"],
+    covers: ["modules/folders/ui/public-folder.tsx", "modules/publishing/ui/public-page.tsx", "modules/files/ui/file-thumb.tsx", "modules/folders/ui/folder-styles.ts"],
     steps: async (page, ctx) => {
       const { id } = await folderFixture(ctx, "Renovation documents");
       await ctx.command({ action: "page.publish", pageId: id, enabled: true, includeChildren: true });

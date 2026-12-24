@@ -10,8 +10,10 @@ import { useT } from "@/modules/i18n/ui/i18n";
 import { browserZone, formatTime, formatWhen } from "@/modules/ui/ui/meeting-format";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup } from "@/modules/settings-kit/ui/settings-ui";
-import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
+import { ResponsiveTable, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { api } from "@/modules/ui/ui/ui";
+import { Button } from "@/modules/ui/ui/ui-kit";
+import { FIELD_LABEL, ROW, ROW_ACTIONS, ROW_BUTTON, ROW_NOTE, ROW_TEXT, ROWS, SETTING_BLOCK } from "./styles";
 
 const FEW = 5;
 export function PastBookings({ data, onChanged }: { data: OwnAppointments; onChanged: () => Promise<void> }) {
@@ -26,29 +28,29 @@ export function PastBookings({ data, onChanged }: { data: OwnAppointments; onCha
     });
   return (
     <SettingGroup id="appointment-past" title={t("Vergangene Buchungen", "Past bookings")} description={t("30 Tage lang, danach löscht K-Note die Angaben der Person.", "For 30 days, then K-Note deletes the person's details.")} actions={<SaveState status={status} />}>
-      <ul className="booking-upcoming">
+      <ul className={ROWS}>
         {(all ? data.past : data.past.slice(0, FEW)).map((b) => (
-          <li key={b.id}>
-            <span>
-              <strong>{b.name}</strong>
-              <small>
+          <li key={b.id} className={ROW}>
+            <span className={ROW_TEXT}>
+              <strong className="font-medium">{b.name}</strong>
+              <small className={ROW_NOTE}>
                 {b.type}
                 {b.team && ` (${b.team})`} · {formatWhen(b.start, Math.round((b.end - b.start) / 60_000), browserZone(), LOCALE_TAG)}
               </small>
-              {b.mailAt && <small role="status">{t(`Die E-Mail geht um ${formatTime(b.mailAt, LOCALE_TAG)} raus.`, `The e-mail goes out at ${formatTime(b.mailAt, LOCALE_TAG)}.`)}</small>}
+              {b.mailAt && <small role="status" className={ROW_NOTE}>{t(`Die E-Mail geht um ${formatTime(b.mailAt, LOCALE_TAG)} raus.`, `The e-mail goes out at ${formatTime(b.mailAt, LOCALE_TAG)}.`)}</small>}
             </span>
-            <span className="booking-actions">
-              {b.noShow && <StatusBadge tone="warn">{t("Nicht erschienen", "Did not show up")}</StatusBadge>}
-              <button type="button" className="button compact" disabled={status.state === "saving"} aria-label={b.noShow ? t(`Rückgängig: ${b.name}`, `Undo: ${b.name}`) : t(`Nicht erschienen: ${b.name}`, `Did not show up: ${b.name}`)} onClick={() => void mark(b)}>
+            <span className={ROW_ACTIONS}>
+              <Button variant="ghost" size="sm" className={ROW_BUTTON} disabled={status.state === "saving"} aria-label={b.noShow ? t(`Rückgängig: ${b.name}`, `Undo: ${b.name}`) : t(`Nicht erschienen: ${b.name}`, `Did not show up: ${b.name}`)} onClick={() => mark(b)}>
                 {b.noShow ? t("Rückgängig", "Undo") : t("Nicht erschienen", "Did not show up")}
-              </button>
+              </Button>
             </span>
+            {b.noShow && <StatusBadge tone="warn">{t("Nicht erschienen", "Did not show up")}</StatusBadge>}
           </li>
         ))}
       </ul>
       {!all && data.past.length > FEW && (
-        <div className="booking-connect">
-          <button type="button" className="button" onClick={() => setAll(true)}>
+        <div className={SETTING_BLOCK}>
+          <button type="button" className="text-button hover-none:min-h-11" onClick={() => setAll(true)}>
             {t(`Alle ${data.past.length} zeigen`, `Show all ${data.past.length}`)}
           </button>
         </div>
@@ -73,9 +75,11 @@ export function BookingNumbers({ numbers, team = false }: { numbers: Numbers[]; 
   }
   return (
     <SettingGroup id="appointment-numbers" title={team ? t("Zahlen des Teams", "The team's numbers") : t("Deine Zahlen", "Your numbers")} description={team ? t("Zusammen für alle, nicht je Mitglied. Nach dem Monat des Termins.", "For everyone together, not per member. By the month of the appointment.") : t("Nach dem Monat des Termins. Aufrufe deiner Seite zählt K-Note nicht.", "By the month of the appointment. K-Note doesn't count visits to your page.")}>
-      <div className="booking-numbers">
-        <div className="booking-field">
-          <label htmlFor={`${id}-month`}>{t("Zeitraum", "Period")}</label>
+      <div className={`${SETTING_BLOCK} flex min-w-0 flex-col gap-4`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className={FIELD_LABEL} htmlFor={`${id}-month`}>
+            {t("Zeitraum", "Period")}
+          </label>
           <Select id={`${id}-month`} value={chosen} onChange={(e) => setChosen(e.target.value)}>
             <option value="">{t("Alle seit einem Jahr", "All since a year ago")}</option>
             {months.map((m) => (
@@ -85,26 +89,18 @@ export function BookingNumbers({ numbers, team = false }: { numbers: Numbers[]; 
             ))}
           </Select>
         </div>
-        {[...rows].map(([key, n]) => (
-          <section key={key} aria-label={n.type}>
-            <h4>{n.type}</h4>
-            <dl>
-              {(
-                [
-                  [t("Buchungen", "Bookings"), n.bookings],
-                  [t("Abgesagt", "Cancelled"), n.cancellations],
-                  [t("Verschoben", "Moved||appointment"), n.moves],
-                  [t("Nicht erschienen", "Did not show up"), n.noShows],
-                ] as const
-              ).map(([label, count]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{count.toLocaleString(LOCALE_TAG)}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ))}
+        <ResponsiveTable
+          label={team ? t("Zahlen des Teams", "The team's numbers") : t("Deine Zahlen", "Your numbers")}
+          rows={[...rows]}
+          rowKey={([key]) => key}
+          columns={[
+            { key: "type", header: t("Terminart", "Appointment type"), primary: true, render: ([, n]) => n.type },
+            { key: "bookings", header: t("Buchungen", "Bookings"), align: "end", render: ([, n]) => n.bookings.toLocaleString(LOCALE_TAG) },
+            { key: "cancellations", header: t("Abgesagt", "Cancelled"), align: "end", render: ([, n]) => n.cancellations.toLocaleString(LOCALE_TAG) },
+            { key: "moves", header: t("Verschoben", "Moved||appointment"), align: "end", render: ([, n]) => n.moves.toLocaleString(LOCALE_TAG) },
+            { key: "noShows", header: t("Nicht erschienen", "Did not show up"), align: "end", render: ([, n]) => n.noShows.toLocaleString(LOCALE_TAG) },
+          ]}
+        />
       </div>
     </SettingGroup>
   );

@@ -14,6 +14,10 @@ import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/s
 import { NumberField, SaveState, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { showToast } from "@/modules/ui/ui/toast";
 import { api, Modal } from "@/modules/ui/ui/ui";
+import { Button } from "@/modules/ui/ui/ui-kit";
+import { FIELD, FIELD_INPUT, FIELD_LABEL, FIELD_LINE, PROBLEM, ROW, ROW_ACTIONS, ROW_BUTTON, ROW_TEXT, ROWS, SETTING_BLOCK } from "./styles";
+
+const THEMES = ["auto", "light", "dark"] as const satisfies EmbedLook["theme"][];
 
 type Data = { base: string; page: { slug: string; title: string; enabled: boolean; websites: string[] }; types: OwnType[] };
 export function EmbedSettings({ data, workspaceId, team, onSaved }: { data: Data; workspaceId: string; team?: string; onSaved: () => Promise<void> }) {
@@ -39,37 +43,39 @@ export function EmbedSettings({ data, workspaceId, team, onSaved }: { data: Data
       actions={<SaveState status={status} />}
     >
       {list.length > 0 && (
-        <ul className="booking-upcoming">
+        <ul className={ROWS}>
           {list.map((site) => (
-            <li key={site}>
-              <span>{site}</span>
-              <button type="button" className="button compact" disabled={saving} aria-label={t(`Entfernen: ${site}`, `Remove: ${site}`)} onClick={() => void save(list.filter((x) => x !== site))}>
-                {t("Entfernen", "Remove")}
-              </button>
+            <li key={site} className={ROW}>
+              <span className={ROW_TEXT}>{site}</span>
+              <span className={ROW_ACTIONS}>
+                <Button variant="ghost" size="sm" className={ROW_BUTTON} disabled={saving} aria-label={t(`Entfernen: ${site}`, `Remove: ${site}`)} onClick={() => save(list.filter((x) => x !== site))}>
+                  {t("Entfernen", "Remove")}
+                </Button>
+              </span>
             </li>
           ))}
         </ul>
       )}
       {list.length < APPOINTMENT_LIMITS.websites && (
         <form
-          className="booking-link-form"
-          onSubmit={(e) => {
+          className={`${SETTING_BLOCK} ${FIELD_LINE}`}
+          onSubmit={async (e) => {
             e.preventDefault();
             const site = websiteOrigin(text);
             setWrong(!site);
-            if (site) void save([...new Set([...list, site])]).then((ok) => ok && setText(""));
+            if (site && (await save([...new Set([...list, site])]))) setText("");
           }}
         >
-          <div className="booking-field">
-            <label htmlFor={`${id}-site`}>{t("Adresse der Website", "Address of the website")}</label>
-            <input id={`${id}-site`} required maxLength={300} inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://www.example.com" aria-invalid={wrong} aria-describedby={wrong ? `${id}-wrong` : undefined} value={text} onChange={(e) => { setText(e.target.value); setWrong(false); }} />
+          <div className={FIELD}>
+            <label className={FIELD_LABEL} htmlFor={`${id}-site`}>{t("Adresse der Website", "Address of the website")}</label>
+            <input id={`${id}-site`} className={FIELD_INPUT} required maxLength={300} inputMode="url" autoComplete="off" spellCheck={false} placeholder="https://www.example.com" aria-invalid={wrong} aria-describedby={wrong ? `${id}-wrong` : undefined} value={text} onChange={(e) => { setText(e.target.value); setWrong(false); }} />
             {wrong && (
-              <small id={`${id}-wrong`} role="alert" className="booking-error">
+              <small id={`${id}-wrong`} role="alert" className={PROBLEM}>
                 {t("Nur die Adresse der Website, mit https:// und ohne Pfad. Mit und ohne www sind zwei Websites.", "Only the website’s address, with https:// and without a path. With and without www are two websites.")}
               </small>
             )}
           </div>
-          <button type="submit" className="button" disabled={saving}>
+          <button type="submit" className="button h-11 justify-self-start" disabled={saving}>
             {t("Erlauben", "Allow")}
           </button>
         </form>
@@ -99,7 +105,7 @@ function EmbedDialog({ data, onClose }: { data: Data; onClose: () => void }) {
   const code = embedCode(`${data.base}${data.page.slug}`, one?.name ?? (data.page.title || t("Termin buchen", "Book appointment")), { type: one?.slug ?? null, theme, clear, height });
   return (
     <Modal open title={t("Auf deiner Website einbetten", "Embed on your website")} onClose={onClose}>
-      <div className="booking-embed-options">
+      <div className="[&_.setting-row]:px-0 [&_.setting-row:first-child]:border-t-0">
         <SettingRow id={`${id}-what`} label={t("Was", "What")}>
           <Select id={`${id}-what`} value={type} onChange={(e) => setType(e.target.value)}>
             <option value="">{t("Die ganze Buchungsseite", "The whole booking page")}</option>
@@ -111,7 +117,7 @@ function EmbedDialog({ data, onClose }: { data: Data; onClose: () => void }) {
           </Select>
         </SettingRow>
         <SettingRow id={`${id}-theme`} label={t("Farben", "Colours")}>
-          <Select id={`${id}-theme`} value={theme} onChange={(e) => setTheme(e.target.value as EmbedLook["theme"])}>
+          <Select id={`${id}-theme`} value={theme} onChange={(e) => setTheme(THEMES.find((x) => x === e.target.value) ?? "auto")}>
             <option value="auto">{t("Wie das Gerät", "As the device")}</option>
             <option value="light">{t("Hell", "Light")}</option>
             <option value="dark">{t("Dunkel", "Dark")}</option>
@@ -122,15 +128,17 @@ function EmbedDialog({ data, onClose }: { data: Data; onClose: () => void }) {
           <NumberField id={`${id}-height`} label={t("Höhe", "Height")} unit="px" min={EMBED_HEIGHT.min} max={EMBED_HEIGHT.max} required value={height} onChange={(n) => n !== null && setHeight(n)} />
         </SettingRow>
       </div>
-      <div className="booking-embed-code">
-        <label htmlFor={`${id}-code`}>{t("Füge das in den HTML-Code deiner Website ein", "Put this into the HTML code of your website")}</label>
-        <textarea id={`${id}-code`} readOnly rows={5} spellCheck={false} value={code} onFocus={(e) => e.target.select()} />
+      <div className={`${FIELD} my-4`}>
+        <label className={FIELD_LABEL} htmlFor={`${id}-code`}>{t("Füge das in den HTML-Code deiner Website ein", "Put this into the HTML code of your website")}</label>
+        <textarea id={`${id}-code`} className="w-full text-sm wrap-anywhere [font-family:var(--font-mono)]" readOnly rows={5} spellCheck={false} value={code} onFocus={(e) => e.target.select()} />
       </div>
       <div className="modal-actions">
         <button type="button" className="button" onClick={onClose}>
           {t("Schließen", "Close")}
         </button>
-        <button type="button" className="button primary" onClick={() => void copyToClipboard(code).then((ok) => ok && showToast({ text: t("Code kopiert.", "Code copied.") }))}>
+        <button type="button" className="button primary" onClick={async () => {
+            if (await copyToClipboard(code)) showToast({ text: t("Code kopiert.", "Code copied.") });
+          }}>
           {t("Code kopieren", "Copy code")}
         </button>
       </div>

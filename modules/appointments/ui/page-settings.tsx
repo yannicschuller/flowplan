@@ -9,21 +9,25 @@ import { APPOINTMENT_LIMITS } from "@/modules/appointments/shared";
 import type { TeamType } from "@/modules/appointments/team";
 import { copyToClipboard } from "@/modules/ui/ui/clipboard-fallback";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { errorText } from "@/modules/platform/error-message";
 import { browserZone } from "@/modules/ui/ui/meeting-format";
 import { SettingGroup, SettingRow, SwitchRow } from "@/modules/settings-kit/ui/settings-ui";
 import { EmptyState, SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { showToast } from "@/modules/ui/ui/toast";
 import { api } from "@/modules/ui/ui/ui";
 import { durationLabel, placeLabel } from "./labels";
+import { ACTIONS, ROW_NOTE, ROW_TEXT, ROW_WARNING, ROWS, SETTING_BLOCK } from "./styles";
+import { TypeSwatch } from "./type-swatch";
 
+type PageText = { slug: string; title: string; intro: string };
 type PageData = { base: string; mail: boolean; page: { slug: string; title: string; intro: string; enabled: boolean; people?: boolean } };
 export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageData; workspaceId: string; team?: string; onSaved: () => Promise<void> }) {
   const t = useT();
-  const [draft, setDraft] = useState<{ slug: string; title: string; intro: string } | null>(null);
+  const [draft, setDraft] = useState<PageText | null>(null);
   const [status, run] = useSaveState();
   const value = draft ?? data.page;
   const url = `${data.base}${data.page.slug}`;
-  const save = (patch: Record<string, unknown>) =>
+  const save = (patch: Partial<PageText> & { enabled?: boolean; people?: boolean }) =>
     run(async () => {
       await api("/api/command", { ...(team ? { action: "appointments.team", teamId: team } : { action: "appointments.page", workspaceId }), ...patch });
       await onSaved();
@@ -41,7 +45,7 @@ export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageD
         description={team ? t("Wer die Adresse kennt, kann ohne Konto einen Termin beim Team buchen.", "Whoever knows the address can book an appointment with the team, without an account.") : t("Wer die Adresse kennt, kann ohne Konto einen Termin bei dir buchen.", "Whoever knows the address can book an appointment with you, without an account.")}
         checked={data.page.enabled}
         disabled={status.state === "saving" || (!data.mail && !data.page.enabled)}
-        onChange={(enabled) => void save({ enabled })}
+        onChange={(enabled) => save({ enabled })}
       />
       {team && (
         <SwitchRow
@@ -49,7 +53,7 @@ export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageD
           description={t("Namen und Bilder stehen auf der Seite. Aus: Wer bucht, erfährt erst mit dem festen Termin, mit wem er ist.", "Names and pictures are on the page. Off: whoever books only learns with the firm appointment whom it is with.")}
           checked={!!data.page.people}
           disabled={status.state === "saving"}
-          onChange={(people) => void save({ people })}
+          onChange={(people) => save({ people })}
         />
       )}
       {data.page.enabled && (
@@ -57,17 +61,18 @@ export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageD
           <button
             type="button"
             className="button"
-            onClick={() => void copyToClipboard(url).then((ok) => ok && showToast({ text: t("Adresse kopiert.", "Address copied.") }))}
+            onClick={async () => {
+              if (await copyToClipboard(url)) showToast({ text: t("Adresse kopiert.", "Address copied.") });
+            }}
           >
             {t("Kopieren", "Copy")}
           </button>
         </SettingRow>
       )}
       <form
-        className="booking-page-form"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (draft) void save(draft).then((ok) => ok && setDraft(null));
+          if (draft && (await save(draft))) setDraft(null);
         }}
       >
         <SettingRow id="appointment-slug" label={t("Ende der Adresse", "End of the address")} description={t("Kleinbuchstaben, Ziffern und Bindestriche. Links mit der alten Adresse gelten danach nicht mehr.", "Small letters, digits and hyphens. Links with the old address stop working.")}>
@@ -80,7 +85,7 @@ export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageD
           <textarea id="appointment-intro" rows={2} maxLength={APPOINTMENT_LIMITS.intro} value={value.intro} onChange={(e) => setDraft({ ...pick(value), intro: e.target.value })} />
         </SettingRow>
         {draft && (
-          <div className="booking-actions">
+          <div className={`${SETTING_BLOCK} ${ACTIONS}`}>
             <button type="submit" className="button primary" disabled={status.state === "saving"}>
               {t("Speichern", "Save")}
             </button>
@@ -93,7 +98,7 @@ export function PageSettings({ data, workspaceId, team, onSaved }: { data: PageD
     </SettingGroup>
   );
 }
-const pick = ({ slug, title, intro }: { slug: string; title: string; intro: string }) => ({ slug, title, intro });
+const pick = ({ slug, title, intro }: PageText) => ({ slug, title, intro });
 
 // The types, and a new one: made at once, then opened.
 export function TypeList({ types, calls, workspaceId, team, onEdit, onChanged, onError }: { types: (OwnType | TeamType)[]; calls: boolean; workspaceId: string; team?: string; onEdit: (id: string) => void; onChanged: () => Promise<void>; onError: (message: string) => void }) {
@@ -102,11 +107,11 @@ export function TypeList({ types, calls, workspaceId, team, onEdit, onChanged, o
   const add = async () => {
     setBusy(true);
     try {
-      const type = await api<OwnType>("/api/command", { action: "appointments.create", workspaceId, ...(team ? { teamId: team } : {}), name: t("Neuer Termin", "New appointment"), timeZone: browserZone() });
+      const type = await api<OwnType>("/api/command", { action: "appointments.create", workspaceId, teamId: team, name: t("Neuer Termin", "New appointment"), timeZone: browserZone() });
       await onChanged();
       onEdit(type.id);
     } catch (e) {
-      onError((e as Error).message);
+      onError(errorText(e));
     } finally {
       setBusy(false);
     }
@@ -118,25 +123,26 @@ export function TypeList({ types, calls, workspaceId, team, onEdit, onChanged, o
       description={team ? t("Was andere beim Team buchen können: reihum bei einem Mitglied oder mit mehreren gemeinsam.", "What others can book with the team: with one member in turn or with several together.") : t("Was andere bei dir buchen können. Jede Art hat ihre Dauer, ihre Zeiten und ihren Ort.", "What others can book with you. Each type has its length, its times and its place.")}
       actions={
         types.length > 0 && types.length < APPOINTMENT_LIMITS.types ? (
-          <button type="button" className="button" disabled={busy} onClick={() => void add()}>
+          <button type="button" className="button" disabled={busy} onClick={add}>
             <Plus size={16} aria-hidden /> {t("Terminart hinzufügen", "Add type")}
           </button>
         ) : undefined
       }
     >
       {types.length ? (
-        <ul className="booking-own-types">
+        <ul className={ROWS}>
           {types.map((type) => (
-            <li key={type.id}>
-              <button type="button" className={`booking-own-type opt-${type.config.color}`} onClick={() => onEdit(type.id)}>
-                <span>
-                  <strong>{type.name}</strong>
-                  <small>
+            <li key={type.id} className="border-t border-border first:border-t-0">
+              <button type="button" className="-mx-2 flex min-h-11 w-[calc(100%+1rem)] flex-wrap items-center justify-start gap-3 px-2 py-3 text-start font-normal hover-hover:hover:bg-hover" onClick={() => onEdit(type.id)}>
+                <TypeSwatch color={type.config.color} />
+                <span className={ROW_TEXT}>
+                  <strong className="font-medium">{type.name}</strong>
+                  <small className={ROW_NOTE}>
                     {durationLabel(type.config.duration, t)} · {placeLabel(type.config.place.kind, t)}
                     {"hosts" in type && ` · ${type.together ? t("Gemeinsam", "Together||appointment") : t("Reihum", "In turn")} · ${type.hosts.length === 1 ? t("1 Mitglied", "1 member") : t(`${type.hosts.length} Mitglieder`, `${type.hosts.length} members`)}`}
                   </small>
-                  {type.config.place.kind === "call" && !calls && <small className="booking-warning">{t("Fehlt auf deiner Seite: Anrufe und Gastlinks sind in diesem Arbeitsbereich aus.", "Missing on your page: calls and guest links are off in this workspace.")}</small>}
-                  {"hosts" in type && !type.open && <small className="booking-warning">{notOpen(type, t)}</small>}
+                  {type.config.place.kind === "call" && !calls && <small className={ROW_WARNING}>{t("Fehlt auf deiner Seite: Anrufe und Gastlinks sind in diesem Arbeitsbereich aus.", "Missing on your page: calls and guest links are off in this workspace.")}</small>}
+                  {"hosts" in type && !type.open && <small className={ROW_WARNING}>{notOpen(type, t)}</small>}
                 </span>
                 <StatusBadge tone={type.enabled ? "ok" : "off"}>{type.enabled === "link" ? t("Nur mit Einmal-Link", "One-time link only") : type.enabled ? t("Buchbar", "Bookable") : t("Aus", "Off")}</StatusBadge>
               </button>
@@ -148,7 +154,7 @@ export function TypeList({ types, calls, workspaceId, team, onEdit, onChanged, o
           icon={<CalendarPlus size={24} />}
           title={t("Noch keine Terminart", "No appointment type yet")}
           action={
-            <button type="button" className="button primary" disabled={busy} onClick={() => void add()}>
+            <button type="button" className="button primary" disabled={busy} onClick={add}>
               <Plus size={16} aria-hidden /> {t("Terminart hinzufügen", "Add type")}
             </button>
           }

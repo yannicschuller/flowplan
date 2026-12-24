@@ -16,7 +16,7 @@ export const placeLabel = (kind: PlaceKind, t: T) => ({ call: t("Videoanruf", "V
 // A public holiday's name (modules/appointments/holidays.ts): those every country
 // shares are translated, the others keep the name they have at home.
 export function holidayName(name: string, t: T): string {
-  const shared: Record<HolidayKey, string> = {
+  const shared = {
     "new-year": t("Neujahr", "New Year’s Day"),
     epiphany: t("Heilige Drei Könige", "Epiphany"),
     "saint-joseph": t("Josefstag", "Saint Joseph’s Day"),
@@ -37,6 +37,6 @@ export function holidayName(name: string, t: T): string {
     "christmas-eve": t("Heiligabend", "Christmas Eve"),
     christmas: t("1. Weihnachtstag", "Christmas Day"),
     "second-christmas": t("2. Weihnachtstag", "Second day of Christmas"),
-  };
-  return Object.hasOwn(shared, name) ? shared[name as HolidayKey] : name;
+  } satisfies { [key in HolidayKey]: string };
+  return Object.entries(shared).find(([key]) => key === name)?.[1] ?? name;
 }

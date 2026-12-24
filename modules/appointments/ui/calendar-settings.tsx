@@ -4,21 +4,25 @@
 // that count as busy, the one bookings are entered in, and connecting an
 // account for it without a database view. Google and Microsoft are asked
 // for as little as the choice needs: more when bookings are to be entered.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { CalendarBlank, GoogleLogo, LinkBreak, MicrosoftOutlookLogo, Plus, WarningCircle } from "@phosphor-icons/react";
 import type { AccountCalendar } from "@/modules/appointments/calendar-api";
 import type { AppointmentCalendars } from "@/modules/appointments/shared";
 import { caldavAddress } from "@/modules/calendar/calendar-connect";
 import { providerName, sameCalendar } from "@/modules/calendar/calendar-sync-view";
 import { RowMenu } from "@/modules/calendar/ui/calendar-list";
+import { errorText } from "@/modules/platform/error-message";
 import { confirmAsk, confirmDanger } from "@/modules/ui/ui/confirm-dialog";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Select } from "@/modules/ui/ui/select";
 import { SettingGroup, SettingRow } from "@/modules/settings-kit/ui/settings-ui";
 import { SaveState, StatusBadge, useSaveState } from "@/modules/ui/ui/form-primitives";
 import { api } from "@/modules/ui/ui/ui";
+import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
+import { ACTIONS, PROBLEM, SETTING_BLOCK, TICK } from "./styles";
 
 type Account = AppointmentCalendars["accounts"][number];
+type Place = { connection: string; calendar: string };
 type Listed = { calendars: AccountCalendar[] | null; error: string };
 const icon = (provider: string) => (provider === "google" ? <GoogleLogo size={18} aria-hidden /> : provider === "microsoft" ? <MicrosoftOutlookLogo size={18} aria-hidden /> : <CalendarBlank size={18} aria-hidden />);
 // To the provider's page and back to these settings.
@@ -26,25 +30,25 @@ const signIn = (provider: string, query: Record<string, string>) => {
   window.location.href = `/api/calendar-sync/connect/${provider}?${new URLSearchParams(query)}`;
 };
 
-export function AppointmentCalendarSettings({ value, onChanged }: { value: AppointmentCalendars; onChanged: () => Promise<unknown> }) {
+export function AppointmentCalendarSettings({ value, onChanged }: { value: AppointmentCalendars; onChanged: () => Promise<void> }) {
   const t = useT();
   const [status, run] = useSaveState();
   const [lists, setLists] = useState<Record<string, Listed>>({});
   const [form, setForm] = useState(false);
   const readable = value.accounts.filter((a) => a.reads && !a.ended && !value.off).map((a) => a.id).join(" ");
-  const list = useCallback(async (id: string) => {
+  const list = useCallback(async (id: string, signal?: AbortSignal) => {
     let next: Listed;
     try {
-      next = { calendars: (await api<{ calendars: AccountCalendar[] }>(`/api/calendar-sync/account?connection=${encodeURIComponent(id)}`)).calendars, error: "" };
+      next = { calendars: (await api<{ calendars: AccountCalendar[] }>(`/api/calendar-sync/account?connection=${encodeURIComponent(id)}`, undefined, {}, signal)).calendars, error: "" };
     } catch (e) {
-      next = { calendars: null, error: (e as Error).message };
+      next = { calendars: null, error: errorText(e) };
     }
+    if (signal?.aborted) return;
     setLists((all) => ({ ...all, [id]: next }));
   }, []);
-  useEffect(() => {
-    for (const id of readable.split(" ").filter(Boolean)) void list(id);
-  }, [readable, list]);
-  const save = (patch: Record<string, unknown>) =>
+  const listAll = useCallback((signal: AbortSignal) => Promise.all(readable.split(" ").filter(Boolean).map((id) => list(id, signal))), [readable, list]);
+  useAbortableTask(listAll, { onError: console.error });
+  const save = (patch: { busy?: Place[]; target?: Place | null }) =>
     run(async () => {
       await api("/api/command", { action: "appointments.calendars", ...patch });
       await onChanged();
@@ -53,7 +57,7 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
   const busyNow = value.calendars.filter((c) => c.busy).map((c) => ({ connection: c.connection, calendar: c.calendar }));
   const tick = (connection: string, calendar: string, on: boolean) => {
     const rest = busyNow.filter((c) => !(c.connection === connection && sameCalendar(c.calendar, calendar)));
-    void save({ busy: on ? [...rest, { connection, calendar }] : rest });
+    return save({ busy: on ? [...rest, { connection, calendar }] : rest });
   };
   const disconnect = async (a: Account) => {
     const text = a.synced
@@ -75,9 +79,11 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
   const key = (connection: string, calendar: string) => `${connection} ${calendar.replace(/\/+$/, "")}`;
   const enterIn = async (wanted: string) => {
     const found = targets.find((x) => key(x.account.id, x.calendar.id) === wanted);
-    if (!found) return void save({ target: null });
+    if (!found || found.account.enters) {
+      await save({ target: found ? { connection: found.account.id, calendar: found.calendar.id } : null });
+      return;
+    }
     const { account, calendar } = found;
-    if (account.enters) return void save({ target: { connection: account.id, calendar: calendar.id } });
     const name = providerName(account.provider);
     if (await confirmAsk(t(`Dafür braucht K-Note die Erlaubnis, Termine einzutragen. Du meldest dich noch einmal bei ${name} an.`, `For this K-Note needs permission to enter events. You sign in with ${name} once more.`), t("Weiter", "Continue")))
       signIn(account.provider, { for: "enter", connection: account.id, calendar: calendar.id });
@@ -93,15 +99,15 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
     >
       {value.off && <p className="setting-note">{t("Kalenderverbindungen sind auf dieser Instanz ausgeschaltet.", "Calendar connections are switched off on this instance.")}</p>}
       {closed && (
-        <p className="setting-note booking-warning" role="note">
-          <WarningCircle size={16} aria-hidden /> {t("Ein Kalender ist seit über einer Stunde nicht erreichbar. Solange kann niemand bei dir buchen. Verbinde ihn neu oder nimm den Haken weg.", "A calendar could not be reached for more than an hour. Until it can, nobody can book with you. Connect it again or untick it.")}
+        <p className="setting-note flex items-start gap-2 text-warn" role="note">
+          <WarningCircle size={16} className="mt-1 flex-none" aria-hidden /> {t("Ein Kalender ist seit über einer Stunde nicht erreichbar. Solange kann niemand bei dir buchen. Verbinde ihn neu oder nimm den Haken weg.", "A calendar could not be reached for more than an hour. Until it can, nobody can book with you. Connect it again or untick it.")}
         </p>
       )}
       {value.accounts.map((a) => (
-        <div key={a.id} className="booking-account">
-          <div className="booking-account-head">
+        <div key={a.id} className={`${SETTING_BLOCK} border-t border-border first:border-t-0`}>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-md">
             {icon(a.provider)}
-            <strong>{a.account || providerName(a.provider)}</strong>
+            <strong className="min-w-0 flex-[1_1_12rem] font-medium wrap-anywhere">{a.account || providerName(a.provider)}</strong>
             {a.ended && <StatusBadge tone="error">{t("Getrennt", "Disconnected")}</StatusBadge>}
             {a.provider !== "caldav" && !value.off && (a.ended || !a.reads) && (
               <button type="button" className="button" onClick={() => signIn(a.provider, { for: "busy", connection: a.id })}>
@@ -113,14 +119,14 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
                 {t("Neu verbinden", "Connect again")}
               </button>
             )}
-            <RowMenu label={t(`Aktionen für ${a.account || providerName(a.provider)}`, `Actions for ${a.account || providerName(a.provider)}`)} disabled={saving} items={[{ icon: <LinkBreak size={16} />, label: t("Trennen", "Disconnect"), danger: true, run: () => void disconnect(a) }]} />
+            <RowMenu label={t(`Aktionen für ${a.account || providerName(a.provider)}`, `Actions for ${a.account || providerName(a.provider)}`)} disabled={saving} items={[{ icon: <LinkBreak size={16} />, label: t("Trennen", "Disconnect"), danger: true, run: () => { disconnect(a).catch(console.error); } }]} />
           </div>
-          <ul className="booking-account-calendars" aria-label={t("Zählt als belegt", "Counts as busy")}>
+          <ul className="mx-0 mt-1 mb-0 list-none p-0" aria-label={t("Zählt als belegt", "Counts as busy")}>
             {calendarsIn(a).map((c) => {
               const mine = chosen(a, c.id);
               return (
-                <li key={c.id}>
-                  <label>
+                <li key={c.id} className="flex flex-wrap items-center gap-2">
+                  <label className={TICK}>
                     <input type="checkbox" checked={!!mine?.busy} disabled={saving} onChange={(e) => tick(a.id, mine?.calendar ?? c.id, e.target.checked)} />
                     <span>{c.name}</span>
                   </label>
@@ -131,7 +137,7 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
           </ul>
           {!lists[a.id] && readable.split(" ").includes(a.id) && <p className="setting-note">{t("Lädt …", "Loading …")}</p>}
           {lists[a.id]?.error && (
-            <p className="booking-error" role="alert">
+            <p className={PROBLEM} role="alert">
               {lists[a.id].error}
             </p>
           )}
@@ -139,7 +145,7 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
       ))}
       {targets.length > 0 && (
         <SettingRow id="appointment-target" label={t("Buchungen eintragen in", "Enter bookings in")} description={t("K-Note trägt sie direkt ein, verschiebt und löscht sie mit dem Meeting. Ohne Kalender kommen sie per E-Mail mit Kalenderdatei.", "K-Note enters them directly, and moves and deletes them with the meeting. Without a calendar they come by e-mail with a calendar file.")}>
-          <Select id="appointment-target" value={target ? key(target.connection, target.calendar) : ""} disabled={saving || value.off} onChange={(e) => void enterIn(e.target.value)}>
+          <Select id="appointment-target" value={target ? key(target.connection, target.calendar) : ""} disabled={saving || value.off} onChange={(e) => enterIn(e.target.value)}>
             <option value="">{t("Keinen, per E-Mail", "None, by e-mail")}</option>
             {targets.map(({ account, calendar }) => (
               <option key={key(account.id, calendar.id)} value={key(account.id, calendar.id)}>
@@ -150,9 +156,9 @@ export function AppointmentCalendarSettings({ value, onChanged }: { value: Appoi
         </SettingRow>
       )}
       {!value.off && (
-        <div className="booking-connect">
+        <div className={`${SETTING_BLOCK} ${ACTIONS}`}>
           {value.providers.map((p) => (
-            <button key={p} type="button" className="button" aria-expanded={p === "caldav" ? form : undefined} onClick={() => (p === "caldav" ? setForm((open) => !open) : signIn(p, { for: "busy" }))}>
+            <button key={p} type="button" className="button compact max-w-full whitespace-normal hover-none:min-h-11" aria-expanded={p === "caldav" ? form : undefined} onClick={() => (p === "caldav" ? setForm((open) => !open) : signIn(p, { for: "busy" }))}>
               <Plus size={16} aria-hidden /> {p === "caldav" ? t("CalDAV verbinden", "Connect CalDAV") : t(`${providerName(p)} verbinden`, `Connect ${providerName(p)}`)}
             </button>
           ))}
@@ -184,7 +190,6 @@ function CalDavForm({ onDone, onClose }: { onDone: (connectionId: string) => Pro
     <form
       method="post"
       action="/api/auth/no-script"
-      className="booking-page-form"
       onSubmit={async (e) => {
         e.preventDefault();
         const address = caldavAddress(server);
@@ -195,7 +200,7 @@ function CalDavForm({ onDone, onClose }: { onDone: (connectionId: string) => Pro
           const made = await api<{ id: string }>("/api/calendar-sync/caldav", { url: address.url, username: username.trim(), password });
           await onDone(made.id);
         } catch (x) {
-          setError((x as Error).message);
+          setError(errorText(x));
           setBusy(false);
         }
       }}
@@ -210,11 +215,11 @@ function CalDavForm({ onDone, onClose }: { onDone: (connectionId: string) => Pro
         <input id="appointment-dav-password" required type="password" autoComplete="new-password" maxLength={1000} value={password} onChange={(e) => setPassword(e.target.value)} />
       </SettingRow>
       {error && (
-        <p className="setting-note booking-error" role="alert">
+        <p className="setting-note text-danger" role="alert">
           {error}
         </p>
       )}
-      <div className="booking-actions">
+      <div className={`${SETTING_BLOCK} ${ACTIONS}`}>
         <button type="submit" className="button primary" disabled={busy}>
           {busy ? t("Verbinde …", "Connecting …") : t("Verbinden", "Connect")}
         </button>
