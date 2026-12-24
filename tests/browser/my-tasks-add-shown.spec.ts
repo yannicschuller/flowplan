@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { chooseSource } from "./my-tasks-filters";
 
 // "Aufgabe hinzufügen" in My tasks shows what became of the task: it is
 // scrolled to and highlighted; when a filter leaves it out, a line says
@@ -25,8 +24,11 @@ test("a new task shows itself, or says where it is", async ({ page }, info) => {
   const row = (text: string) => page.locator(".my-tasks-group li", { hasText: text });
   await expect(row(`Blumen gießen ${tag}`)).toBeInViewport({ timeout: 15_000 });
 
-  // Only databases: the task goes to the page "Aufgaben", out of sight.
-  await chooseSource(page, "Datenbanken");
+  // The search leaves the next one out.
+  const search = page.getByRole("searchbox", { name: "Aufgaben durchsuchen" });
+  if (info.project.name === "mobile") await page.getByRole("button", { name: "Aufgaben durchsuchen" }).click();
+  await search.fill(`Blumen gießen ${tag}`);
+  await expect(row(`Blumen gießen ${tag}`)).toBeVisible();
   await field.fill(`Post holen ${tag}`);
   await field.press("Enter");
   const line = page.getByText(`„Post holen ${tag}“ ist in „`);

@@ -24,7 +24,7 @@
 // Not in the apps (their back asks the page) and not on wider screens, where
 // dialogs stay as they are.
 import { closeTopmost, openLayerCount, watchLayers } from "./app-back";
-import { currentEntryKey, noteHistoryEntry } from "./history-entry";
+import { currentEntryKey, navigationApi, noteHistoryEntry } from "./history-entry";
 import { takePassing } from "./history-nav";
 import { layerDepth, layerMove, layerState } from "./layer-entry";
 import { PHONE_MEDIA } from "./phone-media";
@@ -37,7 +37,8 @@ export function installPhoneBack(): () => void {
   if (typeof window === "undefined") return () => {};
   const phone = window.matchMedia(PHONE_MEDIA);
   const related = () => !!(history.state as Record<string, unknown> | null)?.[RELATED_STATE];
-  let at = { hash: location.hash, depth: layerDepth(history.state), related: false };
+  const here = (own = related()) => ({ hash: location.hash, depth: layerDepth(history.state), related: own, state: history.state as unknown, index: navigationApi()?.currentEntry?.index ?? null });
+  let at = here(false);
   // The open layers at the last look; whether the current step was added by
   // this visit (nothing lies ahead of it), and a touch since the last step.
   let seen = 0,
@@ -52,12 +53,12 @@ export function installPhoneBack(): () => void {
     const depth = layerDepth(history.state);
     // A step added by a file viewer or a related record for itself.
     if (depth > at.depth || related() !== at.related) {
-      at = { hash: location.hash, depth, related: related() };
+      at = here();
       fresh = true;
       passed = false;
     }
     // Another place already, before its event: the steps are its own.
-    if (location.hash !== at.hash) at = { hash: location.hash, depth, related: related() };
+    if (location.hash !== at.hash) at = here();
     const open = phone.matches ? openLayerCount() : 0;
     const need = open > at.depth || (open > seen && !fresh);
     if (need && !touched) return;
@@ -65,7 +66,7 @@ export function installPhoneBack(): () => void {
     if (!need) return;
     do {
       history.pushState(layerState(history.state, currentEntryKey()), "");
-      at = { hash: location.hash, depth: layerDepth(history.state), related: false };
+      at = here(false);
     } while (at.depth < open);
     fresh = true;
     noteHistoryEntry();
@@ -91,10 +92,17 @@ export function installPhoneBack(): () => void {
 
   const moved = () => {
     const before = at;
-    at = { hash: location.hash, depth: layerDepth(history.state), related: related() };
+    at = here();
     fresh = false;
     touched = false;
     if (takePassing() || at.hash !== before.hash) return;
+    // No move: a link to this very place takes the entry a closed layer left
+    // (a browser replaces it), which stays such a step.
+    if (at.index !== null && at.index === before.index && at.depth < before.depth) {
+      history.replaceState(before.state, "");
+      at = here();
+      return;
+    }
     const open = openLayerCount();
     // A viewer or a related record closes itself when its step is left.
     if (before.related && at.depth < before.depth && (open > 0 || !passed)) return;
@@ -114,7 +122,7 @@ export function installPhoneBack(): () => void {
     sync();
   };
   const onHash = () => {
-    at = { hash: location.hash, depth: layerDepth(history.state), related: related() };
+    at = here();
     passed = false;
     sync();
   };

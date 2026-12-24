@@ -122,13 +122,16 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
   await expect(page.getByRole("region", { name: "Arbeitsbereich auf einen Blick" })).toBeVisible();
   // The card and the sidebar's "Übersicht" under "Instanz" lead there.
   const overview = nav(page).locator("a[data-section='overview'][data-area='admin']");
-  await expect(overview).toHaveAttribute("href", "#settings/instance");
   if (info.project.name === "mobile") {
     await open(page, "#settings");
     await expect(overview).toBeVisible({ timeout: 30_000 });
+    await expect(overview).toHaveAttribute("href", "#settings/instance");
     await expect(nav(page).getByRole("heading", { name: /^Instanz/ })).toBeVisible();
     await open(page, start);
-  } else await expect(overview).toBeVisible();
+  } else {
+    await expect(overview).toBeVisible();
+    await expect(overview).toHaveAttribute("href", "#settings/instance");
+  }
   await card.getByRole("link", { name: "Zur Instanz-Übersicht" }).click();
   await expect(page).toHaveURL(/#settings\/instance$/);
   await expect(page.getByRole("heading", { name: "Instanz auf einen Blick", level: 1 })).toBeVisible({ timeout: 30_000 });
@@ -136,7 +139,7 @@ test("an admin: instance at a glance, its tiles lead into the sections, #admin r
   await expect(page.locator(".sv-start-you")).toHaveCount(0);
   if (info.project.name === "desktop") {
     await expect(overview).toHaveAttribute("aria-current", "page");
-    await expect(nav(page).locator(".sv-side-home a")).not.toHaveAttribute("aria-current", "page");
+    await expect(nav(page).locator(".sv-side-start")).not.toHaveAttribute("aria-current", "page");
   }
   // The state and the live panels on top (live-panels.tsx).
   await expect(instance.getByRole("region", { name: "Zustand der Instanz" })).toBeVisible();
