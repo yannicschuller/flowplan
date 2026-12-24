@@ -69,15 +69,17 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   // line between (#1374).
   await expect(menu.locator(".workspace-menu-list + .workspace-menu-create")).toHaveText("Arbeitsbereich erstellen");
   // The account's entries in one group below (#1374): the workspace's
-  // settings, "Über Flowplan | Was ist neu" in one row ("Was ist neu" an
-  // icon with its name as a tooltip), the design; signing out last, in the
-  // danger colour.
+  // settings, "Was ist neu", the design; signing out last, in the danger
+  // colour. "Über Flowplan" is in the help menu (#1704), on phones here in
+  // one row with "Was ist neu" (an icon with its name as a tooltip).
   const account = menu.getByRole("group", { name: "Konto" });
   const entries = (await account.getByRole("menuitem").allTextContents()).map((s) => s.trim());
   expect(entries[0]).toBe("Arbeitsbereich-Einstellungen");
-  expect(entries.slice(-3)).toEqual(["Über Flowplan", "Was ist neu", "Dunkles Design"]);
+  expect(entries.slice(-3)).toEqual([phone ? "Über Flowplan" : "Arbeitsbereich-Einstellungen", "Was ist neu", "Dunkles Design"]);
   expect(texts.slice(create + 1, create + 1 + entries.length)).toEqual(entries);
   const row = account.locator(".workspace-menu-split").filter({ hasText: "Über Flowplan" });
+  if (!phone) await expect(row).toHaveCount(0);
+  else {
   await expect(row.getByRole("menuitem")).toHaveCount(2);
   await expect(row.getByRole("menuitem", { name: "Was ist neu" })).toHaveAttribute("title", "Was ist neu");
   // Measured once the phone's sheet has settled (it slides and resizes in).
@@ -87,6 +89,7 @@ test("the workspace menu shows the person, the workspaces and the account, signi
       return Math.abs((about?.y ?? 0) - (news?.y ?? 100));
     })
     .toBeLessThan(2);
+  }
   expect(texts.at(-1)).toBe("Abmelden");
   await expect(account.getByRole("menuitem", { name: "Abmelden" })).toHaveCount(0);
   await expect(menu.getByRole("menuitem", { name: "Abmelden" })).toHaveClass(/workspace-menu-sign-out/);
@@ -111,7 +114,11 @@ test("the workspace menu shows the person, the workspaces and the account, signi
 
   // "Über Flowplan" leads to the settings' about page.
   await showSidebar(page, phone && !(await page.locator(".app-shell.nav-open").count()));
-  await (await openMenu(page)).getByRole("menuitem", { name: "Über Flowplan" }).click();
+  if (phone) await (await openMenu(page)).getByRole("menuitem", { name: "Über Flowplan" }).click();
+  else {
+    await sidebar(page).locator(".sidebar-tools").getByRole("button", { name: "Hilfe & Feedback", exact: true }).click();
+    await page.getByRole("menu", { name: "Hilfe" }).getByRole("menuitem", { name: "Über Flowplan" }).click();
+  }
   await expect(page).toHaveURL(/#settings\/about$/);
 
   // "Arbeitsbereich-Einstellungen" leads to the workspace's settings (#1374).

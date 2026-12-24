@@ -173,6 +173,7 @@ Flowplan's own layout.
 | `documentListButton` | `true`, `false` | The top bar's button for the document list. Off, it shows only while the list is open (on phones the way back to it); the shortcut and the quick search open the list. `components/workspace-app.tsx`. |
 | `defaultPageIcon` | `true`, `false` | The symbol of a page's kind for a page without an icon of its own, in the path and above the title. Off, "Symbol hinzufügen" stands with "Cover hinzufügen". The sidebar, menus and a whiteboard's title card keep it. `components/page-chrome.tsx`, `components/page-breadcrumb.tsx`. |
 | `subpageButton` | `true`, `false` | "Unterseite hinzufügen" below a page; the "+" of the sidebar's rows stays. `components/workspace-app.tsx`. |
+| `quietTree` | `false`, `true` | The spaces' titles as the other sections': the name, then the arrow, no folder (a symbol someone chose stays). With a mouse a row's arrow shows in place of its icon while the row is pointed at or focused; touch screens keep it beside the icon. `app/ui-theme.css`, `components/workspace-app.tsx`. |
 
 Nothing is removed by a switch: what it moves stays reachable (the inbox in
 the bell, the workspace menu in the foot, the tools in "Mehr" and the quick

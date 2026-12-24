@@ -1,7 +1,8 @@
 "use client";
 // The help menu (#846): the "?" at the bottom of the sidebar opens it –
 // keyboard shortcuts, the documentation and "Feedback" (lib/feedback.ts):
-// report a bug, suggest an idea, ask in Discord, or the instance's own form.
+// report a bug, suggest an idea, ask in Discord, or the instance's own form;
+// last the instance's legal pages and "Über Flowplan" (#1704).
 // On phones the Feedback entries are a part of the "Mehr" sheet
 // (FeedbackSheetPart); the command palette has them as commands
 // (components/workspace-app.tsx). The "?" key still opens the shortcuts.
@@ -92,12 +93,15 @@ export function HelpMenu({
   docsUrl,
   onShortcuts,
   feedback,
+  info,
 }: {
   trigger: ReactElement;
   docsUrl: string;
   onShortcuts: () => void;
   // Built when the menu opens.
   feedback: () => FeedbackEntry[];
+  // The instance's legal pages and "Über Flowplan" (#1704).
+  info: { id: string; label: string; icon: Icon; href?: string; external?: boolean }[];
 }) {
   const t = useT();
   return (
@@ -116,6 +120,17 @@ export function HelpMenu({
             </a>
           </Dropdown.Item>
           <FeedbackItems entries={feedback()} />
+          <Dropdown.Separator className="dropdown-separator" />
+          <Dropdown.Group aria-label={t("Über diese Instanz", "About this instance")}>
+            {info.map(({ id, label, icon: InfoIcon, href, external }) => (
+              <Dropdown.Item key={id} className="dropdown-item" asChild>
+                <a href={href} {...(external ? { target: "_blank", rel: "noopener" } : {})}>
+                  <InfoIcon />
+                  {label}
+                </a>
+              </Dropdown.Item>
+            ))}
+          </Dropdown.Group>
         </MenuContent>
       </Dropdown.Portal>
     </Dropdown.Root>

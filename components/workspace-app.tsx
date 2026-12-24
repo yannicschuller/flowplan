@@ -435,7 +435,7 @@ import { setNextcloudConsent } from "@/lib/nextcloud-consent";
 import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
 import { setToolbarLayoutFromServer } from "@/lib/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/lib/sidebar-tools-pref-client";
-import { isSidebarToolId, moreSheetOf, setSidebarToolShown, settingsInMenu, toolRowOf } from "@/lib/sidebar-tools-pref";
+import { isSidebarToolId, moreSheetOf, setSidebarToolShown, settingsInMenu, helpInMenu, toolRowOf } from "@/lib/sidebar-tools-pref";
 import { setSettingsLevelFromServer } from "@/lib/settings-level-client";
 import { primeFeatureModules, setFeatureModulesFromServer, useFeatureModules } from "@/lib/feature-modules-client";
 import { moduleShownIn, PAGE_KIND_MODULE, type FeatureModule } from "@/lib/feature-modules";
@@ -5650,11 +5650,11 @@ export default function WorkspaceApp({
     return treeLevel(parentId, sid).map((p) => treeRow(p, sid, level, stop));
   }
   // Sub-spaces (#818): a folder row per sub-space of `parentId` with its
-  // pages and sub-spaces below, then "Unterbereich hinzufügen". Open by
-  // hand (so:<id>), while filtering when something below matches.
+  // pages and sub-spaces below. Open by hand (so:<id>), while filtering
+  // when something below matches. "Unterbereich hinzufügen" is in the
+  // space's and the sub-space's menu (#1704).
   function subspaceRows(parentId: string, level: number, stop: string | null): React.ReactNode {
     if (level > SUBSPACE_DEPTH + 1) return null;
-    const depth = spaceAncestors(boot.spaces, { id: parentId, parent_id: boot.spaces.find((sp) => sp.id === parentId)?.parent_id }).length;
     return (
       <>
         {childSpaces(boot.spaces, parentId)
@@ -5764,15 +5764,6 @@ export default function WorkspaceApp({
               </JournalTreeItem>
             );
           })}
-        {/* Only once, at the end of a space: deeper sub-spaces are added
-            from a sub-space's overview ("Unterbereich hinzufügen" there). */}
-        {level === 0 && writesIn(parentId) && !filterMatches && depth < SUBSPACE_DEPTH && !(boot.spaces.find((sp) => sp.id === parentId) as { encrypted?: number } | undefined)?.encrypted && (
-          <button type="button" role="treeitem" aria-selected={false} className="page-nav add-subspace" onClick={() => setNewSubspace({ id: parentId, name: boot.spaces.find((sp) => sp.id === parentId)?.name ?? "" })}>
-            <span className="tree-toggle" aria-hidden="true" />
-            <Plus size={15} aria-hidden />
-            <span>{t("Unterbereich hinzufügen", "Add sub-space")}</span>
-          </button>
-        )}
       </>
     );
   }
@@ -6514,6 +6505,16 @@ export default function WorkspaceApp({
     };
   };
   const feedback = () => feedbackEntries(boot.instance?.feedback, feedbackContext, t);
+  // The instance's legal pages and "Über Flowplan": in the help menu, or in
+  // the workspace menu while there is no "?" (#1704).
+  const legal = boot.instance?.legal;
+  type AccountItem = { id: string; label: string; icon: Icon; href?: string; external?: boolean; onSelect?: () => void; iconOnly?: boolean };
+  const legalItems: AccountItem[] = [
+    ...(legal?.imprint ? [{ id: "imprint", label: t("Impressum", "Legal notice"), icon: Scales, href: legal.imprint, external: true }] : []),
+    ...(legal?.privacy ? [{ id: "privacy", label: t("Datenschutzerklärung", "Privacy policy"), icon: ShieldCheck, href: legal.privacy, external: true }] : []),
+  ];
+  const aboutItem: AccountItem = { id: "about", label: t("Über Flowplan", "About Flowplan"), icon: InfoIcon, href: "#settings/about" };
+  const infoInMenu = phone || helpInMenu(hiddenTools);
   // The less used places at the sidebar's bottom: a row of symbols, on
   // phones behind "Mehr" (components/sidebar-tools.tsx).
   const sidebarTools: SidebarTool[] = [
@@ -6537,7 +6538,7 @@ export default function WorkspaceApp({
       className: "sidebar-help",
       onSelect: () => setShortcuts(true),
       menu: (button) => (
-        <HelpMenu trigger={button} docsUrl={`https://docs.flowplan.org/${docsLanguage(locale)}`} onShortcuts={() => setShortcuts(true)} feedback={feedback} />
+        <HelpMenu trigger={button} docsUrl={`https://docs.flowplan.org/${docsLanguage(locale)}`} onShortcuts={() => setShortcuts(true)} feedback={feedback} info={[...legalItems, aboutItem]} />
       ),
     },
   ];
@@ -6570,21 +6571,15 @@ export default function WorkspaceApp({
   };
   // The account's entries: in the workspace menu (#565) on every screen –
   // the phone's "Mehr" sheet holds the tools alone (#613); signing out
-  // comes last, set apart, in the danger colour (#1374). Rows of two
-  // (#1374): the legal pages (both open outside the app) and "Über
-  // Flowplan" with "Was ist neu" as an icon.
-  const legal = boot.instance?.legal;
-  type AccountItem = { id: string; label: string; icon: Icon; href?: string; external?: boolean; onSelect?: () => void; iconOnly?: boolean };
-  const legalItems: AccountItem[] = [
-    ...(legal?.imprint ? [{ id: "imprint", label: t("Impressum", "Legal notice"), icon: Scales, href: legal.imprint, external: true }] : []),
-    ...(legal?.privacy ? [{ id: "privacy", label: t("Datenschutzerklärung", "Privacy policy"), icon: ShieldCheck, href: legal.privacy, external: true }] : []),
-  ];
+  // comes last, set apart, in the danger colour (#1374). The legal pages
+  // and "Über Flowplan" are in the help menu (#1704); here, in rows of two,
+  // while the "?" does not show: on phones and for who hid it.
   const accountRows: AccountItem[][] = [
     ...(boot.workspace.guest ? [] : [[{ id: "workspace-settings", label: t("Arbeitsbereich-Einstellungen", "Workspace settings"), icon: SlidersHorizontal, href: settingsHash({ area: "settings", section: "workspace" }) }]]),
-    ...(legalItems.length ? [legalItems] : []),
+    ...(infoInMenu && legalItems.length ? [legalItems] : []),
     [
-      { id: "about", label: t("Über Flowplan", "About Flowplan"), icon: InfoIcon, href: "#settings/about" },
-      { id: "whats-new", label: t("Was ist neu", "What’s new"), icon: Megaphone, onSelect: openWhatsNew, iconOnly: true },
+      ...(infoInMenu ? [aboutItem] : []),
+      { id: "whats-new", label: t("Was ist neu", "What’s new"), icon: Megaphone, onSelect: openWhatsNew, iconOnly: infoInMenu },
     ],
     [{ id: "theme", label: dark ? t("Helles Design", "Light theme") : t("Dunkles Design", "Dark theme"), icon: dark ? Sun : Moon, onSelect: toggleTheme }],
   ];
@@ -7537,7 +7532,8 @@ export default function WorkspaceApp({
                   onClick={() => foldSpace(space.id, !folded)}
                 >
                   <CaretRight size={10} className="space-caret" aria-hidden="true" />
-                  <SpaceIcon icon={space.icon} color={space.icon_color} />
+                  {/* A quiet tree shows only a symbol someone chose (#1704). */}
+                  {(!ui.quietTree || !!space.icon) && <SpaceIcon icon={space.icon} color={space.icon_color} />}
                   {(space as { encrypted?: number }).encrypted ? (
                     <LockKey size={12} weight="fill" className="e2ee-space-icon" aria-label={t("Verschlüsselter Bereich", "Encrypted space")} />
                   ) : space.visibility === "private" && (
@@ -7564,6 +7560,16 @@ export default function WorkspaceApp({
                               <Dropdown.Item className="dropdown-item" onSelect={() => setSpaceManager({ space })}>
                                 <GearSix />
                                 {t("Bereich bearbeiten …", "Edit space …")}
+                              </Dropdown.Item>
+                              <Dropdown.Separator className="dropdown-separator" />
+                            </>
+                          )}
+                          {/* As in a sub-space's menu (#909); encrypted spaces have none. */}
+                          {writesIn(space.id) && !(space as { encrypted?: number }).encrypted && (
+                            <>
+                              <Dropdown.Item className="dropdown-item" onSelect={() => setNewSubspace({ id: space.id, name: space.name })}>
+                                <FolderSimplePlus />
+                                {t("Unterbereich hinzufügen", "Add sub-space")}
                               </Dropdown.Item>
                               <Dropdown.Separator className="dropdown-separator" />
                             </>
