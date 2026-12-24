@@ -5087,6 +5087,51 @@ const databaseScenes: Scene[] = [
       await picker.getByRole("group", { name: "Not matching the filter" }).waitFor();
     },
   },
+  // The filter the picker opens with (#1709), in the relation's settings.
+  {
+    id: "relation-default-filter-settings",
+    group: "Databases",
+    title: "Property settings (relation with a filter when choosing)",
+    devices: ["desktop"],
+    covers: [
+      "components/relation-default-filter.tsx",
+      "components/relation-filter-bar.tsx",
+      "components/database-view.tsx",
+      "lib/relation-default-filter.ts",
+      "lib/relation-default-filter-server.ts",
+    ],
+    steps: async (page, ctx) => {
+      const { orders } = await relationFilterExample(ctx);
+      await ctx.open(`#page=${orders}`);
+      await page.locator(".data-table th").getByRole("button", { name: "Customer" }).click();
+      await waitDialog(page, "Edit property");
+      const setting = page.getByRole("group", { name: "Filter when choosing" });
+      const condition = async (property: string, value: string) => {
+        await setting.locator(".relation-filter-chips > .personal-filter-add").first().click();
+        await setting.getByLabel("Filter property").selectOption({ label: property });
+        await setting.getByLabel("Filter value", { exact: true }).selectOption({ label: value });
+      };
+      await condition("Status", "Active");
+      await condition("Country", "Germany");
+      await setting.scrollIntoViewIfNeeded();
+    },
+  },
+  // The picker of such a relation, just opened (also on phones).
+  {
+    id: "record-relation-default-filter",
+    group: "Databases",
+    title: "Relation picker – opened with the property's filter",
+    covers: ["components/cell-input.tsx", "components/use-relation-filter.ts", "lib/relation-default-filter.ts"],
+    steps: async (page, ctx) => {
+      const { orders, order } = await relationFilterExample(ctx);
+      const { database: db } = await (await ctx.api.get(`/api/pages/${orders}`)).json();
+      const pickerFilter = { kind: "group", join: "and", rules: [{ kind: "condition", field: "status", op: "eq", value: "Active" }] };
+      await ctx.command({ action: "database.update", pageId: orders, version: db.version, views: db.views, fields: db.fields.map((f: { id: string }) => (f.id === "customer" ? { ...f, pickerFilter } : f)) });
+      await ctx.open(`#page=${orders}&row=${order}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page.locator(".relation-picker").getByText("· 3 matches").waitFor();
+    },
+  },
   // The same picker without a filter: one small button.
   {
     id: "record-relation-filter-off",

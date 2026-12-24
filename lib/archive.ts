@@ -44,6 +44,8 @@ import {
 } from "./page-appearance";
 import { validateCover, validateIcon } from "./page-covers";
 import { remapViewReferences } from "./view-references";
+import { copiedPickerFilter } from "./relation-default-filter";
+import { readablePickerFilters } from "./relation-default-filter-server";
 import { remapLinkedAttributes } from "./linked-view-references";
 import {
   savedRowTemplateSchema,
@@ -468,6 +470,7 @@ const archivedVersion = ({ html_gzip, ...s }: StoredVersion): ArchivedVersion =>
 // flowplan.json stays within MANIFEST_LIMIT; older ones stay behind, the
 // current records always go. Only the chosen versions are read.
 async function addDatabaseVersions(
+  user: Identity,
   manifest: { pages: { id: string; snapshots: ArchivedVersion[] }[] },
   versions: VersionSize[],
 ) {
@@ -480,6 +483,12 @@ async function addDatabaseVersions(
     const stored = await one<StoredVersion>("SELECT html,html_gzip,title,created_at,appearance FROM snapshots WHERE id=?", v.id);
     if (!stored) continue;
     const version = archivedVersion(stored);
+    // Picker filters (#1709) as in the current schema: only what they see.
+    if (version.html.includes('"pickerFilter"')) {
+      const payload = JSON.parse(version.html) as { database?: { fields?: Field[] } };
+      if (payload.database?.fields) payload.database.fields = await readablePickerFilters(user, payload.database.fields);
+      version.html = JSON.stringify(payload);
+    }
     const cost = Buffer.byteLength(JSON.stringify(version)) + 16;
     if (cost > room) continue;
     room -= cost;
@@ -858,7 +867,7 @@ async function snapshotFor(user: Identity, wid: string) {
   };
   if (binaries.size > MAX_ARCHIVE_FILES)
     throw new HttpError(413, "Höchstens 20.000 Dateien pro Inhaltsarchiv.");
-  await addDatabaseVersions(manifest, databaseVersions);
+  await addDatabaseVersions(user, manifest, databaseVersions);
   const validated = archiveSchema.parse(manifest);
   const encoded = Buffer.from(JSON.stringify(validated));
   if (encoded.length > MANIFEST_LIMIT) throw new HttpError(413, MANIFEST_TOO_LARGE);
@@ -1542,12 +1551,7 @@ async function importEntries(
           return { tagName, attribs: attrs };
         });
       const rewriteFields = (fields: Field[]) =>
-        fields.map((f) => ({
-          ...f,
-          ...(f.relationPage
-            ? { relationPage: pageMap.get(f.relationPage) }
-            : {}),
-        }));
+        fields.map((f) => (f.relationPage ? copiedPickerFilter({ ...f, relationPage: pageMap.get(f.relationPage) }, rowMap) : f));
       const rewriteCells = (values: Record<string, unknown>, fields: Field[]) =>
         Object.fromEntries(
           Object.entries(values).map(([key, value]) => {
@@ -2041,7 +2045,7 @@ async function importEntries(
                 page_id: templatePage,
                 fields: rewriteFields(fields).map((f, i) =>
                   fields[i].relationPage === sourcePage && sourcePage
-                    ? { ...f, relationPage: templatePage }
+                    ? copiedPickerFilter({ ...fields[i], relationPage: templatePage }, rowMap)
                     : f,
                 ),
                 views: remapViewReferences(

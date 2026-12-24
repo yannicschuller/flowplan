@@ -6,7 +6,9 @@
 // not in a panel above it: a table cell would clip one, and the cell's
 // editor, a record's panel and the sheet on phones each close when the focus
 // or a press goes elsewhere. data-layer: Escape closes the controls only
-// (components/layer-host.ts).
+// (components/layer-host.ts). The settings of a relation show the same bar
+// for the filter the picker opens with (#1709,
+// components/relation-default-filter.tsx).
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Funnel, Plus, X } from "@phosphor-icons/react";
 import { useT } from "./i18n";
@@ -91,7 +93,7 @@ export function RelationFilterBar({ name, source, group, onChange, members, erro
     if (e.key === "Enter" && !e.defaultPrevented && e.target instanceof HTMLInputElement && e.target.type !== "checkbox") {
       e.preventDefault();
       e.stopPropagation();
-      done(search.current);
+      done(search?.current ?? add.current);
       return;
     }
     // A select or date picker that only closed its own list keeps the controls.

@@ -633,6 +633,23 @@ export type Field = {
   optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
   formula?: string;
   relationPage?: string;
+  /** Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before. */
+  pickerFilter?: {
+    kind: "group";
+    join: "and";
+    rules: ({
+      field: string;
+      op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+      value: string;
+      timeZone?: string;
+      days?: number;
+      values?: string[];
+      to?: string;
+      kind: "condition";
+      /** The property's type when the condition was set; written by the server. */
+      type?: string;
+    })[];
+  };
   relationField?: string;
   rollupField?: string;
   aggregate?: "count" | "show_original" | "show_unique" | "count_values" | "count_unique" | "count_empty" | "count_not_empty" | "percent_empty" | "percent_not_empty" | "sum" | "average" | "median" | "min" | "max" | "range" | "count_checked" | "count_unchecked" | "percent_checked" | "percent_unchecked" | "earliest_date" | "latest_date" | "date_range";
@@ -5047,6 +5064,23 @@ export type CommandDatabaseUpdate = {
     optionColors?: Record<string, "gray" | "blue" | "green" | "red" | "yellow" | "orange" | "purple" | "pink" | "teal">;
     formula?: string;
     relationPage?: string;
+    /** Since 0.17.0 (#1709), relations only: the conditions the record picker opens with, all of which must match; people can change them while choosing. `field` is a property ID of the linked database. Conditions that do not fit it, or on properties you may not see, are left out without an error. Another `relationPage` drops the conditions set before. */
+    pickerFilter?: {
+      kind: "group";
+      join: "and";
+      rules: ({
+        field: string;
+        op: "contains" | "not_contains" | "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "starts_with" | "ends_with" | "before" | "after" | "on_or_before" | "on_or_after" | "empty" | "notempty" | "in_relative" | "not_in_relative" | "any_of" | "none_of" | "all_of" | "between" | "checked" | "unchecked" | "complete" | "incomplete";
+        value: string;
+        timeZone?: string;
+        days?: number;
+        values?: string[];
+        to?: string;
+        kind: "condition";
+        /** The property's type when the condition was set; written by the server. */
+        type?: string;
+      })[];
+    };
     relationField?: string;
     rollupField?: string;
     aggregate?: "count" | "show_original" | "show_unique" | "count_values" | "count_unique" | "count_empty" | "count_not_empty" | "percent_empty" | "percent_not_empty" | "sum" | "average" | "median" | "min" | "max" | "range" | "count_checked" | "count_unchecked" | "percent_checked" | "percent_unchecked" | "earliest_date" | "latest_date" | "date_range";

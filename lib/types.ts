@@ -206,6 +206,10 @@ export type Field = {
   optionColors?: Record<string, import("./option-colors").OptionColor>;
   formula?: string;
   relationPage?: string;
+  // "relation": "Filter beim Auswählen" (#1709, lib/relation-default-filter.ts)
+  // – the conditions its picker opens with, on properties of the linked
+  // database.
+  pickerFilter?: import("./relation-default-filter").PickerFilter;
   relationField?: string;
   rollupField?: string;
   aggregate?: import("./rollups").RollupAggregate;

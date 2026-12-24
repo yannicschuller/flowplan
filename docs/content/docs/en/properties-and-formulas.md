@@ -7,7 +7,7 @@ keywords: formula, rollup, relation, link, calculation
 Relations connect databases, rollups calculate across linked records, formulas calculate values from the properties of the same record.
 
 > [!NOTE]
-> This is about the properties of database records. The [properties of pages](/page-tags#tags-and-properties) (under the page title) apply in the whole workspace or only in one space, see [Scope](/page-tags#scope-workspace-or-space).
+> This is about the properties of database records. The [properties of pages](/page-tags#tags-and-properties) apply in the whole workspace or only in one space, see [Scope](/page-tags#scope-workspace-or-space).
 
 ## Edit properties
 
@@ -15,11 +15,11 @@ A click on the column header or **View and properties** opens the property dialo
 
 A date's **Time format** **Automatic** follows the reader's [time format](/languages#time-format-24-or-12-hours); **24 hours** or **12 hours** applies to everyone. A formula with **Format** **Date** shows its result like a date property, and a calendar can place records by it, read-only; exports and the API keep the ISO value. {since=0.16.0}
 
-**Now** beside them fills in today's date and current time in your time zone – once; you can change both afterwards. {since=0.13.2}
+**Now** beside them fills in today's date and current time in your time zone, once. {since=0.13.2}
 
-You add a new property in any view with **⋯ → Add property …** – also in lists, boards and galleries, which have no column headers; in tables also with **+** at the end of the column headers. {since=0.13.0}
+You add a new property in any view with **⋯ → Add property …**, in tables also with **+** at the end of the column headers. {since=0.13.0}
 
-A number can have its own **Unit** (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. You only type the number; “12 kg” pasted or imported from CSV becomes 12. Values stay numbers for sorting, filters, sums, the CSV export and the API. Currency and percent have no unit. {since=0.11.6}
+A number can have its own **Unit** (up to 12 characters, e.g. kg, m, h or m²), shown after every value – “12.5 kg”, also for sum, average, minimum and maximum. “12 kg” pasted or imported from CSV becomes 12. Values stay numbers for sorting, filters, sums, the CSV export and the API. Currency and percent have no unit. {since=0.11.6}
 
 If a date needs no time – for example in a form other people fill in – switch off **With time** in the property dialog. {since=0.10.0} Then **+ Time** no longer appears for that property – not in table, record, forms, surveys, calendar or quick capture. Values with a time keep and show it, and **Remove time** stays available for them; the dialog counts them. The API and MCP refuse a new time; the CSV import, automations ("Now") and quick capture take the date only.
 
@@ -42,8 +42,8 @@ What you may not change is left out: sorting, hiding and widths only for whoever
 Records store a select or multi-select value as the option's name. When you rename an option in the property dialog, the dialog lists what changes along with it before saving, for example *Rename “Open” to “To do” in 12 records.*
 
 - **Update records** carries the new name everywhere: into the records (also record templates, the trash and form drafts), into the views' filters, groups and board columns, into [linked views](/views#linked-databases) of the database on other pages and into the database's rules – done rule, workflow, automations, form conditions and the issue sync's status mapping. Records keep their value under the new name; workflow checks and automations don't fire for it. Flowplan first keeps a version in the version history.
-- **Merge:** write another option's name in an option's place and the two are merged (*Merge “Done” into “Finished”*). The records get the remaining option, which keeps its own rules; the merged option's settings under **Status rules and done** go away – the dialog points this out.
-- **Save options only** saves just the list; records, filters and rules stay on the old names, as before.
+- **Merge:** write another option's name in an option's place and the two are merged (*Merge “Done” into “Finished”*). The records get the remaining option, which keeps its own rules; the merged option's settings under **Status rules and done** go away.
+- **Save options only** saves just the list; records, filters and rules stay on the old names.
 - **Formulas** are not rewritten: if a formula compares against an option's name (such as `prop("Status") == "Open"`), adjust it yourself.
 
 Renaming needs edit access to the property. For the [workspace tags](/database-properties#multi-select-with-the-workspace-tags), renaming happens under **Settings → Tags & properties**.
@@ -54,11 +54,11 @@ If a database has many properties, group them into named sections in the open re
 
 - **Add:** open **Adjust layout** at the top of the record; below the properties, **+ Section** adds one. While these settings are open, the buttons next to its heading rename it, move it up or down or delete it.
 - **Put properties in:** drag one by its handle (`⋮⋮`) onto the heading or into the section, tap or click the handle and pick **Move to section**, or use ++⌥ ↑/↓++ on the handle, which also crosses the edge of a section.
-- Properties in no section stay at the top without a heading – until someone adds a section, everything looks as before.
+- Properties in no section stay at the top without a heading.
 - **Fold and unfold** a section for yourself by its heading; your device remembers it per database.
 - **Deleting** loses nothing: the section's properties move back to the top.
 - Hidden properties stay hidden; a section without a visible property shows only for those who may change the layout.
-- Forms, tables and the other views, as well as the records' data in the API, stay as they are. Duplicates, templates, versions and the database's export carry the sections.
+- Forms, views and the API stay as they are. Duplicates, templates, versions and the database's export carry the sections.
 
 ## Aliases
 
@@ -70,7 +70,7 @@ Aliases work like the title:
 - **Unlinked mentions** also look for every alias – as a whole word, from two characters, ignoring case. **Link** keeps the text as written: "PAC" becomes a link to "Chauffage" that still reads "PAC".
 - The **Markdown export** writes them as `aliases:` into the frontmatter, the Markdown import reads `aliases:` and `alias:` back ([Frontmatter](/import-export-versions#frontmatter-records-as-markdown-files)).
 
-Filters ("contains", "is"), sorting, formulas (as a list, like multi-select), CSV and the other exports treat aliases as a list of texts. An alias may be used by several records; then both appear. Only people who may read a record find it by its aliases.
+Filters ("contains", "is"), sorting, formulas (as a list, like multi-select), CSV and the other exports treat aliases as a list of texts. Several records may share an alias. Only people who may read a record find it by its aliases.
 
 Pages keep their aliases under **… → Aliases …** – see [Pages and spaces](/page-tags#aliases).
 
@@ -123,6 +123,8 @@ The list of target databases is grouped by space. When a title exists twice, the
 {since=0.16.0} To link a missing record, type its title and choose **Create “Example Foundation” in Customers** at the bottom (or press Enter when nothing matches). It is linked at once; your record stays open. Not in forms, offline, or without create rights there.
 
 {since=0.17.0} **Filter** below the search narrows the list by the target database's properties until you close the picker; all conditions must match. Linked records that don't match stay below. Not in forms or offline.
+
+{since=0.17.0} **Filter when choosing** in the relation's settings opens the picker already filtered, for example by **Type: Workshop** or a date in **This month**. You can change or remove it while choosing. Conditions on properties someone may not see don't apply to them. Another target database clears it.
 
 Relations appear as links in the record. The database search and relation filters know the linked records by name.
 

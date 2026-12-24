@@ -341,6 +341,8 @@ import { versionHtml } from "./version-payload";
 import { cleanNoTime, validZone, withoutNewTimes } from "./date-values";
 import { cleanMultiPerson, personCell, personIds } from "./person-values";
 import { convertPersonValues } from "./person-values-server";
+import { copiedPickerFilter } from "./relation-default-filter";
+import { keepPickerFilters, readablePickerFilters } from "./relation-default-filter-server";
 import { field, view } from "./database-schema";
 import { publishPage, publicationSettings, protectPublication } from "./publication";
 import { publicAppearanceSchema } from "./public-appearance";
@@ -816,7 +818,7 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
           database: await (async () => {
             // Of the settings only the card mapping (flashcards §8.4).
             const { settings, ...rest } = await database(p.id);
-            return { ...rest, ...(settings?.study ? { settings: { study: settings.study } } : {}) };
+            return { ...rest, fields: await readablePickerFilters(user, rest.fields), ...(settings?.study ? { settings: { study: settings.study } } : {}) };
           })(),
           // Only the records this person sees go into the template.
           rows: await visibleRows(user, p, await rows(p.id)),
@@ -2172,12 +2174,9 @@ async function runCommand(
                   .max(MAX_ARCHIVE_ROWS),
               })
               .parse(p.data);
-            const fields = d.database.fields.map((f) => ({
-              ...f,
-              relationPage: f.relationPage
-                ? mapped.get(f.relationPage)
-                : undefined,
-            }));
+            const fields = d.database.fields.map((f) =>
+              copiedPickerFilter({ ...f, relationPage: f.relationPage ? mapped.get(f.relationPage) : undefined }, rowIds),
+            );
             // Exports from before #868: their options get their colours.
             fillOptionColors(fields);
             await run(
@@ -3672,6 +3671,9 @@ async function runCommand(
         // The title stays a property one can type (#463).
         assertEditableTitle(fields, d.fields);
         await validateFieldAccess(user, await write(), fields, d.fields);
+        // "Filter beim Auswählen" of relations (#1709): only conditions that
+        // work, and those hidden from this person as they were.
+        await keepPickerFilters(user, await write(), fields, d.fields);
         // A new option written like another one of its property (case and
         // accents aside) would be a second "Erledigt" (#423).
         const twin = duplicateNewOptions(fields, d.fields);

@@ -1,6 +1,7 @@
 "use client";
 // The filter of a relation's picker while it is open (#1694): its conditions
-// – kept nowhere else – and the records that match them, asked of the server
+// – at first those of the property's settings (#1709), changes are kept
+// nowhere – and the records that match them, asked of the server
 // (lib/relation-matching.ts), since the browser only has the linked records'
 // titles.
 import { useEffect, useState, type ComponentType, type RefObject } from "react";
@@ -13,18 +14,19 @@ import type { Field, FilterGroup, User } from "@/lib/types";
 // person sees, lib/relation-matching-schema.ts relationFilterFields()) and
 // the bar with the controls (components/relation-filter-bar.tsx) – handed in
 // by the database view, so forms, which have no filter, do not load it.
-export type RelationFilterSource = { pageId: string; fields: Field[]; Bar: ComponentType<RelationFilterBarProps> };
+// `initial`: the conditions it opens with (lib/relation-default-filter.ts).
+export type RelationFilterSource = { pageId: string; fields: Field[]; Bar: ComponentType<RelationFilterBarProps>; initial?: FilterGroup };
 export type RelationFilterBarProps = {
   // The relation's name, for the controls' names.
   name: string;
-  source: RelationFilterSource;
+  source: Pick<RelationFilterSource, "pageId" | "fields">;
   group: FilterGroup;
   onChange: (group: FilterGroup) => void;
   members: Pick<User, "id" | "name">[];
-  error: string;
-  onRetry: () => void;
+  error?: string;
+  onRetry?: () => void;
   // The picker's search: takes the focus when a condition is done.
-  search: RefObject<HTMLInputElement | null>;
+  search?: RefObject<HTMLInputElement | null>;
 };
 
 const PAUSE = 250;
@@ -33,14 +35,19 @@ const NONE: Result = { within: null, error: "" };
 
 // `records`: how many the linked database has – one more or less asks again.
 export function useRelationFilter(source: RelationFilterSource | undefined, records: number) {
-  const [group, setGroup] = useState<FilterGroup>(EMPTY_PERSONAL);
+  // Null until the person changes something.
+  const [changed, setGroup] = useState<FilterGroup | null>(null);
+  const group = changed ?? source?.initial ?? EMPTY_PERSONAL;
   const [result, setResult] = useState(NONE);
   const [loading, setLoading] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  // Whether the server has answered (or refused) once.
+  const [answered, setAnswered] = useState(false);
   // Conditions still being filled in do not limit the list yet.
   const ready = readyPersonal(group);
   const key = ready.rules.length ? JSON.stringify(ready) : "";
   const pageId = source?.pageId;
+  const untouched = changed === null;
   useEffect(() => {
     if (!key || !pageId) {
       setResult(NONE);
@@ -60,13 +67,19 @@ export function useRelationFilter(source: RelationFilterSource | undefined, reco
       }
       if (request.signal.aborted) return;
       setResult(next);
+      setAnswered(true);
       setLoading(false);
-    }, PAUSE);
+      // Nobody is typing yet when the picker opens with conditions.
+    }, untouched ? 0 : PAUSE);
     return () => {
       clearTimeout(timer);
       request.abort();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `untouched` only shortens the pause
   }, [key, pageId, records, attempt]);
+  // The picker opened with conditions whose records are not known yet: the
+  // list waits instead of showing every record for a moment.
+  const opening = untouched && !!key && !!pageId && !answered;
   // Without conditions at once, not only after the effect.
-  return { group, setGroup, loading: !!key && loading, ...(key ? result : NONE), retry: () => setAttempt((n) => n + 1) };
+  return { group, setGroup, opening, loading: opening || (!!key && loading), ...(key ? result : NONE), retry: () => setAttempt((n) => n + 1) };
 }
