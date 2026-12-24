@@ -192,6 +192,8 @@ test("the page opened comes into view in the sidebar; one already visible does n
   test.setTimeout(120_000);
   const { context, page, errors } = await signedIn(browser, account("Tara Baum"), info);
   try {
+    // The first page load gives a new account its workspace.
+    await page.request.get(`${origin}/`);
     const boot = await bootOf(page);
     const ids: string[] = [];
     for (let i = 0; i < 40; i++)
@@ -231,6 +233,8 @@ test("sharing with an unknown address without e-mail says so and offers the link
   test.setTimeout(120_000);
   const { context, page, errors } = await signedIn(browser, account("Tom Teilt"), info);
   try {
+    // The first page load gives a new account its workspace.
+    await page.request.get(`${origin}/`);
     const boot = await bootOf(page);
     test.skip(!!boot.instance?.mail, "This server sends e-mail.");
     const created = await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: "Reiseplan" });
