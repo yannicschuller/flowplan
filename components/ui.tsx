@@ -162,9 +162,9 @@ export function Modal({
   onCloseAutoFocus,
   onOpenAutoFocus,
   onEscapeKeyDown,
-  className = "",
+  className: classNow = "",
   actions,
-  sheet = true,
+  sheet: sheetNow = true,
   subtitle,
 }: {
   className?: string;
@@ -187,6 +187,13 @@ export function Modal({
   // Escape, before the dialog closes (preventDefault keeps it open).
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }) {
+  // Closing keeps the look: another one (a phone's full-screen record turning
+  // into a sheet once no record is chosen) starts that look's animation, which
+  // Radix waits for – an empty sheet moved in, and the closing dialog took the
+  // tap that opened the next record as one beside it and closed that too.
+  const look = useRef({ className: classNow, sheet: sheetNow });
+  if (open) look.current = { className: classNow, sheet: sheetNow };
+  const { className, sheet } = look.current;
   // Failures while the dialog is open show at its top instead of as a toast
   // behind it (see showError below); confirmations likewise, as a neutral
   // notice (showNotice).
