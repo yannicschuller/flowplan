@@ -28,7 +28,7 @@
       ],
       "math": [
         "Mathematik",
-        "Math"
+        "Maths"
       ],
       "database": [
         "Datenbank & Einbettungen",
@@ -642,7 +642,7 @@
         ],
         "description": [
           "Mathematik direkt im Satz",
-          "Math right inside a sentence"
+          "Maths right inside a sentence"
         ]
       },
       {
@@ -2395,11 +2395,11 @@
         "category": "ai",
         "name": [
           "KI: Zusammenfassen",
-          "AI: Summarize"
+          "AI: Summarise"
         ],
         "description": [
           "Fasst einen Text zusammen.",
-          "Summarizes a text."
+          "Summarises a text."
         ]
       },
       {

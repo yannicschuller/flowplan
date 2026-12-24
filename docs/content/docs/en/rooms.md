@@ -67,7 +67,7 @@ The instance allows servers in your own network with [`FLOWPLAN_CALDAV_ALLOW_PRI
 
 ## What the room shows {since=0.16.0}
 
-A room display is a TV or tablet that you pair under [Displays](/displays#pairing-a-display) and assign to the room. It only says **Busy** and the time of a booking. Title and name appear once you, as the organizer, switch on **Show title and organizer on the room display**. Events in encrypted spaces, behind a journal PIN or page protection, and records only certain people may see always stay private.
+A room display is a TV or tablet that you pair under [Displays](/displays#pairing-a-display) and assign to the room. It only says **Busy** and the time of a booking. Title and name appear once you, as the organizer, switch on **Show title and organiser on the room display**. Events in encrypted spaces, behind a journal PIN or page protection, and records only certain people may see always stay private.
 
 ### Live notes in the room {since=0.16.0}
 

@@ -101,7 +101,7 @@ This list is generated from Flowplan's node catalogue; `GET /api/workflows/catal
 
 | Node | Type | What it does | Ports | Outputs |
 | --- | --- | --- | --- | --- |
-| AI: Summarize | `ai.summarize` | Summarizes a text. | out | `summary` |
+| AI: Summarise | `ai.summarize` | Summarises a text. | out | `summary` |
 | AI: Classify | `ai.classify` | Puts a text into one of the categories. | out, unclear | `category`, `categories`, `confidence` |
 | AI: Extract fields | `ai.extract` | Reads named values from a text. | out | `fields`, `missing` |
 | AI: Custom prompt | `ai.prompt` | A prompt of your own, answered as text or JSON. | out | `text`, `json` |

@@ -367,9 +367,9 @@ export default function HomeEditor({
   const editing = widgets.find((w) => w.id === settings) || null;
   return (
     <>
-      <div className="home-edit-bar" role="toolbar" aria-label={t("Startseite anpassen", "Customize home page")}>
+      <div className="home-edit-bar" role="toolbar" aria-label={t("Startseite anpassen", "Customise home page")}>
         <div className="home-edit-title">
-          <strong>{t("Startseite anpassen", "Customize home page")}</strong>
+          <strong>{t("Startseite anpassen", "Customise home page")}</strong>
           <small>{t("Ziehen zum Sortieren · Pfeiltasten am Griff verschieben", "Drag to reorder · arrow keys on the handle move")}</small>
         </div>
         <div className="home-edit-actions">

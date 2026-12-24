@@ -27,7 +27,7 @@ export const slashGroupLabels = (t: T): Record<SlashGroup, string> => ({
   lists: t("Listen", "Lists"),
   blocks: t("Blöcke", "Blocks"),
   media: t("Medien", "Media"),
-  math: t("Mathematik", "Math"),
+  math: t("Mathematik", "Maths"),
   database: t("Datenbank & Einbettungen", "Database & embeds"),
   extensions: t("Erweiterungen", "Extensions"),
   advanced: t("Weitere", "More"),

@@ -3687,8 +3687,8 @@ const editorScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML);
       await blockMenu(page, "Alpha");
-      await page.getByRole("menuitem", { name: "Colour", exact: true }).hover();
-      await page.getByRole("menu", { name: "Colour" }).waitFor();
+      await page.getByRole("menuitem", { name: "Color", exact: true }).hover();
+      await page.getByRole("menu", { name: "Color" }).waitFor();
     },
   },
   {
@@ -3817,8 +3817,8 @@ const editorScenes: Scene[] = [
       const listing = (await (await ctx.api.get(`/api/tags?workspace=${ctx.ids.workspaceId}`)).json()) as { tags: { id: string; name: string }[] };
       const tag = listing.tags.find((x) => x.name === name)!;
       await ctx.open(`#tags/${tag.id}`);
-      await button(page, "Colour and icon").click();
-      await waitDialog(page, `Colour and icon of “${name}”`);
+      await button(page, "Color and icon").click();
+      await waitDialog(page, `Color and icon of “${name}”`);
     },
   },
   {
@@ -6400,9 +6400,9 @@ const databaseScenes: Scene[] = [
       for (let i = 0; i < reviews.length; i += 500) await ctx.command({ action: "study.reviews", reviews: reviews.slice(i, i + 500) });
       await ctx.open(`#page=${db}`);
       await button(page.locator(".study-deck"), "My settings").click();
-      await button(dialog(page, "My settings"), "Optimise parameters …").click();
-      const optimize = dialog(page, "Optimise parameters");
-      await button(optimize, "Optimise").click();
+      await button(dialog(page, "My settings"), "Optimize parameters …").click();
+      const optimize = dialog(page, "Optimize parameters");
+      await button(optimize, "Optimize").click();
       await optimize.locator(".study-optimize-result").waitFor({ timeout: 60_000 });
     },
   },
@@ -6800,8 +6800,8 @@ const whiteboardScenes: Scene[] = [
     covers: ["components/whiteboard/table-tools.tsx"],
     steps: async (page, ctx) => {
       await boardTable(page, ctx);
-      await button(page, "Colour of row or column").click();
-      await waitDialog(page, "Table colours");
+      await button(page, "Color of row or column").click();
+      await waitDialog(page, "Table colors");
     },
   },
   {
@@ -6872,7 +6872,7 @@ const whiteboardScenes: Scene[] = [
     covers: ["components/whiteboard/board-color-picker.tsx"],
     steps: async (page) => {
       await button(page, "Draw").click();
-      await page.locator(".wb-pen-menu").getByRole("button", { name: "Custom colour", exact: true }).click();
+      await page.locator(".wb-pen-menu").getByRole("button", { name: "Custom color", exact: true }).click();
       await page.locator(".wb-own-color-panel .color-picker").waitFor();
     },
   },
@@ -9165,7 +9165,7 @@ const publicScenes: Scene[] = [
     covers: ["components/study/public-practice.tsx"],
     steps: async (page, ctx) => {
       await ctx.open(`/share/${await publishedDeck(ctx)}`);
-      await button(page, "Practise").click();
+      await button(page, "Practice").click();
       await page.locator(".public-study-note").waitFor();
       await button(page, /^Show answer/).click();
       await page.locator(".study-ratings").waitFor();

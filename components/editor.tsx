@@ -2843,7 +2843,7 @@ function DocumentEditor({
       group: "math",
       name: t("Inline-Formel", "Inline formula"),
       keywords: ["inlinemath"],
-      description: t("Mathematik direkt im Satz", "Math right inside a sentence"),
+      description: t("Mathematik direkt im Satz", "Maths right inside a sentence"),
       icon: FunctionIcon,
       run: () => openInlineMath(),
     },

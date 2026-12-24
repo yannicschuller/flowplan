@@ -89,7 +89,7 @@ export function CustomStudyDialog({ onClose, onStart }: { onClose: () => void; o
           {rescheduled
             ? t(
                 "Deine Wertungen planen die Karten neu, wie beim normalen Lernen, und zählen zu den heutigen Wiederholungen. FSRS berücksichtigt, dass du früher wiederholst.",
-                "Your ratings reschedule the cards as in normal study and count toward today's reviews. FSRS takes into account that you review early.",
+                "Your ratings reschedule the cards as in normal study and count towards today's reviews. FSRS takes into account that you review early.",
               )
             : t("Nur Übung: Deine Wertungen ändern nichts an Fälligkeit, Intervall oder Stabilität der Karten.", "Practice only: your ratings change nothing about the cards' due dates, intervals or stability.")}
         </p>
