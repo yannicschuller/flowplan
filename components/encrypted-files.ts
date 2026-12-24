@@ -12,7 +12,7 @@ import * as e2ee from "@/lib/e2ee";
 import type { EncryptedFolderListing } from "@/lib/e2ee-folders";
 import { drawable, secretKind, secretMime, SECRET_FILE_MAX, SECRET_ZIP_MAX, type SecretFile } from "@/lib/encrypted-folder";
 import { sanitizeFileName } from "@/lib/file-name";
-import { folderChanged } from "@/lib/folder-client";
+import { folderChanged, SECRET_TRANSFER_EVENT } from "@/lib/folder-client";
 import { freeFileName } from "@/lib/folder-names";
 import { folderKey, zipNames } from "@/lib/folder-paths";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
@@ -288,6 +288,7 @@ const errorText = (error: unknown) => serverMessage((error as Error).message) ||
 function startJob(label: string, prepare: (signal: AbortSignal) => Promise<Item[]>, { finished, after }: { finished: (done: number, failed: boolean) => string; after?: () => Promise<void> | void }) {
   const id = ++serial;
   jobs = [...jobs, { id, label, state: "running", total: 0, done: 0, share: 0, current: "", failed: [], finished: "" }];
+  window.dispatchEvent(new Event(SECRET_TRANSFER_EVENT));
   let done = 0;
   const work = async (find: (signal: AbortSignal) => Promise<Item[]>) => {
     const controller = new AbortController();

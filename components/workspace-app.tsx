@@ -374,6 +374,7 @@ import { FileVersionsHost } from "./file-versions";
 import { canPickFolders, draggedFiles, folderZipUrl, FOLDER_FILES_TYPE, FOLDER_UPLOAD_EVENT, folderChanged, type DraggedFiles, type FolderUpload, type TreeSource } from "@/lib/folder-client";
 import { FilePageUploadDialog, useFilePageUploads } from "./file-page-uploads";
 import { useFolderTreeUploads } from "./folder-tree-uploads";
+import { EncryptedTransfersHost } from "./encrypted-transfers-host";
 import { carriesFiles, type CreatedFilePage, type FilePagePlace } from "@/lib/file-page-uploads";
 import { hasFolders, resolveDropped, takeDropped, type Dropped } from "@/lib/dropped-files";
 import { ROWS_BULK_MAX } from "@/lib/bulk-limits";
@@ -536,7 +537,6 @@ const PageReminderDialog = dynamic(() => loadView(() => import("./page-reminder"
 // Folders (#1658): the view, and files dragged onto a folder in the tree.
 const loadFolderView = () => import("./folder-view");
 const FolderView = dynamic(() => loadView(loadFolderView), { ssr: false, loading: () => <ListSkeleton rows={6} /> });
-const EncryptedTransfers = dynamic(() => import("./encrypted-transfers").then((m) => m.EncryptedTransfers), { ssr: false });
 const FolderDrop = dynamic(() => import("./folder-target-dialog").then((m) => m.FolderDrop), { ssr: false });
 const DashboardView = dynamic(() => loadView(() => import("./dashboard-view")), { ssr: false });
 // The media library (#164): loaded when opened (#796: with its menus, not
@@ -11006,7 +11006,7 @@ export default function WorkspaceApp({
       <Toaster />
       <div className="upload-panels">
         {folderTrees.panel}
-        <EncryptedTransfers />
+        <EncryptedTransfersHost />
         {filePages.panel}
       </div>
       <FileVersionsHost />
