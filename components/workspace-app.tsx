@@ -3576,6 +3576,9 @@ export default function WorkspaceApp({
     const keys = keyHints.visible ? shortcutHint(action, mac) : "";
     return keys ? ` (${keys})` : "";
   };
+  // Encrypted titles are decrypted here, in the browser, once unlocked.
+  // Above describeStep: the settings' back arrow calls it while rendering.
+  const titledPages = useDecryptedTitles(boot.pages, boot.spaces);
   // How a place of the back and forward lists reads (components/history-
   // buttons.tsx): pages with their icon and current title, records with
   // their title (remembered while they were open) and their database,
@@ -3714,8 +3717,6 @@ export default function WorkspaceApp({
         ? `library:${libraryPlace?.spaceId ?? ""}:${libraryPlace?.bookId ?? ""}:${libraryPlace?.chapterId ?? ""}`
         : `${screen}:${collectionId ?? ""}`;
   usePaneScroll(mainScroll, shownPlace, tabs.on ? tabs.entryKey : undefined);
-  // Encrypted titles are decrypted here, in the browser, once unlocked.
-  const titledPages = useDecryptedTitles(boot.pages, boot.spaces);
   // The record open in the database page (components/database-view.tsx,
   // #231): the breadcrumb's last segment; "full": shown as a page of its
   // own, in place of the database's title and actions.
