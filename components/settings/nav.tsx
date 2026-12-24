@@ -4,8 +4,9 @@
 // and, for admins only, the instance's groups under the heading "Instanz",
 // led by its own "Übersicht" (#settings/instance, #832) outside the folds.
 // Wide screens: a sticky column next to the section, with a search while a
-// section is open (the start page has its own). Phones: the list under the
-// start page, one line of facts per section; a section opens full screen.
+// section is open (the start page has its own). Phones: #settings is the
+// search and this list, one line of facts per section, led by "Übersicht"
+// (the start page's cards, #settings/overview); each opens full screen.
 // Each group folds by its heading (#744, lib/settings-nav-groups.ts): the
 // choice is remembered on the device; the group of the open section can't
 // be folded (its toggle is disabled) and search results never fold.
@@ -15,6 +16,7 @@ import { settingsHash, type GroupMeta, type Text } from "@/lib/settings-sections
 import { searchSettings } from "@/lib/settings-search";
 import { openDesktopSettings, useDesktopSettings } from "@/lib/desktop-settings";
 import { NAV_GROUPS_STORAGE_KEY, allGroupsOpen, isGroupOpen, navGroupKey, parseNavGroups, serializeNavGroups, setAllGroups, setGroupOpen, type NavGroupState } from "@/lib/settings-nav-groups";
+import { SETTINGS_OVERVIEW } from "@/lib/settings-back";
 import { useT } from "../i18n";
 import { Sparkline } from "../sparkline";
 import type { TileSummary } from "./shell";
@@ -104,18 +106,11 @@ export function SettingsNav({
           instead of squaring off its right corners (#825, as #205). */}
       <div ref={nav} className="sv-side-scroll">
         {searchOn && (
-          // Phones: the search and the button that folds every group share
-          // one line (the "Übersicht" line above the groups is hidden there).
           <div className="sv-side-top">
             <div className="settings-search sv-side-search" role="search">
               <MagnifyingGlass size={16} aria-hidden />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen …", "Search …")} aria-label={t("Einstellung suchen", "Search settings")} />
             </div>
-            {!results && shown.length > 1 && (
-              <button type="button" className="sv-side-fold-all sv-side-fold-all-top" aria-label={foldAllLabel} title={foldAllLabel} onClick={() => change(setAllGroups(folds, shown, !allOpen))}>
-                {allOpen ? <ArrowsInLineVertical size={16} aria-hidden /> : <ArrowsOutLineVertical size={16} aria-hidden />}
-              </button>
-            )}
           </div>
         )}
         {results ? (
@@ -146,15 +141,23 @@ export function SettingsNav({
         ) : (
           <>
             {/* "Übersicht" and, on its right, one icon button that folds or
-                unfolds every group (#826); phones hide the link (the start
-                page is above the list) and keep the button. */}
+                unfolds every group (#826). */}
             <ul className="sv-side-list sv-side-home">
               <li>
-                <a href={settingsHash({ area: "settings" })} aria-current={home === "settings" ? "page" : undefined}>
+                <a className="sv-side-start" href={settingsHash({ area: "settings" })} aria-current={home === "settings" ? "page" : undefined}>
                   <SquaresFour size={17} aria-hidden />
                   <span className="sv-side-text">
                     <span>{t("Übersicht", "Overview")}</span>
                   </span>
+                </a>
+                {/* Narrow: #settings is this list, its cards a page of their own. */}
+                <a className="sv-side-overview" href={`#${SETTINGS_OVERVIEW}`}>
+                  <SquaresFour size={17} aria-hidden />
+                  <span className="sv-side-text">
+                    <span>{t("Übersicht", "Overview")}</span>
+                    <small>{t("Konto, Speicher, Arbeitsbereich", "Account, storage, workspace")}</small>
+                  </span>
+                  <CaretRight size={14} className="sv-side-caret" aria-hidden />
                 </a>
                 {shown.length > 1 && (
                   <button type="button" className="sv-side-fold-all" aria-label={foldAllLabel} title={foldAllLabel} onClick={() => change(setAllGroups(folds, shown, !allOpen))}>

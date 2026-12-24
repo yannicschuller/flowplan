@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // #806: archiving a page from its menu, finding it in the space's archive
 // and restoring it; the content manager archiving several pages at once;
@@ -46,6 +47,7 @@ test("archive a page from its menu, find it in the space's archive, restore it",
   // From the page menu: the page stays open with the banner, the tree and
   // the search no longer have it (nor its sub-page).
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Archivieren", exact: true }).click();
   const banner = page.locator(".page-archived-banner");
   await expect(banner).toContainText("Archiviert am", { timeout: 15_000 });

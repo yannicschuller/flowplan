@@ -8,7 +8,7 @@
 // the Navigation API's key; without it every place starts at the top) and
 // only for this tab while it is open.
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
-import { currentEntryKey } from "./history-nav";
+import { currentEntryKey } from "./history-entry";
 
 type Kept = { place: string; top: number };
 // Entries kept (the oldest go first).

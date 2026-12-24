@@ -43,7 +43,7 @@ async function database(page: Page) {
   return { command, id: p.id as string };
 }
 
-test("the phone's formatting toolbar starts with the most used actions, all on screen", async ({ page }, info) => {
+test("the phone's formatting bar starts with + and fits the screen", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The toolbar along the bottom edge is the phone's.");
   test.setTimeout(90_000);
   const { command, boot } = await setup(page);
@@ -59,15 +59,16 @@ test("the phone's formatting toolbar starts with the most used actions, all on s
     const bar = page.getByRole("toolbar", { name: "Textformatierung" });
     await expect(bar).toBeVisible();
     const first = [
-      bar.getByRole("button", { name: /^Rückgängig/ }),
-      bar.getByRole("button", { name: /^Wiederholen/ }),
-      bar.getByRole("button", { name: /^Fett/ }),
-      bar.getByRole("button", { name: /^Kursiv/ }),
-      bar.getByRole("button", { name: "Link", exact: true }),
+      bar.getByRole("button", { name: "Block hinzufügen", exact: true }),
       bar.getByRole("button", { name: /Textstil/ }),
       bar.getByRole("button", { name: "Aufgabenliste", exact: true }),
       bar.getByRole("button", { name: /^Liste/ }),
+      bar.getByRole("button", { name: /^Fett/ }),
+      bar.getByRole("button", { name: /^Rückgängig/ }),
+      bar.getByRole("button", { name: "Mehr Formatierung" }),
+      bar.getByRole("button", { name: "Tastatur ausblenden" }),
     ];
+    await expect(bar.getByRole("button")).toHaveCount(first.length);
     const width = page.viewportSize()!.width;
     let left = -1;
     for (const button of first) {
@@ -81,12 +82,7 @@ test("the phone's formatting toolbar starts with the most used actions, all on s
       expect(box.width).toBeGreaterThanOrEqual(43.5);
     }
     expect(await bar.evaluate((el) => el.scrollLeft)).toBe(0);
-    // Indent and outdent stay right after the list (#785), underline and
-    // the rest follow.
-    const names = await bar.evaluate((el) => [...el.children].map((c) => c.getAttribute("aria-label") || c.getAttribute("title") || ""));
-    const list = names.findIndex((n) => n.startsWith("Liste"));
-    expect(names.slice(list, list + 3)).toEqual(["Liste", "Einrücken", "Ausrücken"]);
-    expect(names.findIndex((n) => n.startsWith("Unterstrichen"))).toBeGreaterThan(list);
+    expect(await bar.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     // The task list button turns the line into a task.
     await bar.getByRole("button", { name: "Aufgabenliste", exact: true }).tap();
     await expect(page.getByLabel("Dokumentinhalt", { exact: true }).locator('ul[data-type="taskList"] li', { hasText: "Ein Absatz" })).toBeVisible();

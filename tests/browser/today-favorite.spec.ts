@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { openPageMenu, phoneTopBar } from "./page-top-bar";
+import { menuLevel, openPageMenu, phoneTopBar } from "./page-top-bar";
 
 // Issue #537: a journal's "Heute" link as a favourite of its own –
 // "<Journal> – Heute" in the sidebar's favourites opens the day of the date
@@ -49,11 +49,15 @@ test("a journal's Heute favourite: added from the page menu, opens today's day, 
   await expect(page.locator(".journal-today")).toBeVisible();
 
   // The page menu adds it; the journal page's own favourite stays off.
-  await (await openPageMenu(page)).getByRole("menuitem", { name: "Heute zu Favoriten", exact: true }).click();
+  const actions = await openPageMenu(page);
+  await menuLevel(page);
+  await actions.getByRole("menuitem", { name: "Heute zu Favoriten", exact: true }).click();
   await expect.poll(async () => (await s.bootstrap()).todayFavorites).toContain(s.journalId);
   expect((await s.bootstrap()).favorites).not.toContain(s.journalId);
   // The menu now offers to remove it.
-  await expect((await openPageMenu(page)).getByRole("menuitem", { name: "Heute aus Favoriten entfernen", exact: true })).toBeVisible();
+  await openPageMenu(page);
+  await menuLevel(page);
+  await expect(actions.getByRole("menuitem", { name: "Heute aus Favoriten entfernen", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Both at once: the journal's favourite, then its "Heute" right after it.

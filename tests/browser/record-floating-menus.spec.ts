@@ -60,7 +60,7 @@ test("menus and outline stay at the text in a scrolled record", async ({ page },
       }, html);
     }
     await expect.poll(() => editor.locator("p").count(), { timeout: 15_000 }).toBeGreaterThanOrEqual(36);
-    await expect(dialog).toHaveClass(mode === "side" ? /modal-side/ : /record-dialog/);
+    await expect(dialog).toHaveClass(mode === "side" && !phone ? /modal-side/ : /record-dialog/);
     // Nothing between the text and the window captures fixed elements.
     await page.waitForTimeout(400); // the opening animation
     expect(await captors(page)).toEqual([]);

@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { onPhone, recordAction } from "./phone-record";
 
 test("record pages get their own permissions and layout options", async ({
   page,
@@ -57,7 +58,7 @@ test("record pages get their own permissions and layout options", async ({
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
 
   // Permissions: private with a grant for another member.
-  await entry.getByRole("button", { name: /Rechte des Eintrags/ }).click();
+  await recordAction(page, entry, /Rechte des Eintrags/);
   const access = entry.getByRole("group", { name: "Eintragsrechte" });
   await access.getByLabel("Zugriff").selectOption("private");
   await access
@@ -74,12 +75,10 @@ test("record pages get their own permissions and layout options", async ({
       return [r.access, r.grants?.[0]?.user_id, r.grants?.[0]?.role];
     })
     .toEqual(["private", other.id, "editor"]);
-  await expect(
-    entry.getByRole("button", { name: /Privater Eintrag/ }),
-  ).toBeVisible();
+  if (!onPhone(page)) await expect(entry.getByRole("button", { name: /Privater Eintrag/ })).toBeVisible();
 
   // Layout: properties beside the content, hidden and collapsed empty ones.
-  await entry.getByRole("button", { name: "Layout anpassen" }).click();
+  await recordAction(page, entry, "Layout anpassen");
   const layout = entry.getByRole("group", { name: "Layout der Einträge" });
   await layout.getByLabel("Position der Eigenschaften").selectOption("side");
   // Phones keep the properties above the text (#1070, propertiesBeside()).
@@ -106,7 +105,8 @@ test("record pages get their own permissions and layout options", async ({
     .click();
   await expect(entry.locator(".row-properties")).toContainText("Notiz");
   await layout.getByLabel("Einträge öffnen als").selectOption("side");
-  await expect(entry).toHaveClass(/modal-side/);
+  // A phone shows a record across the screen, whatever is chosen.
+  await expect(entry).toHaveClass(onPhone(page) ? /record-dialog-phone/ : /modal-side/);
   await expect
     .poll(async () => (await read()).database.recordLayout)
     .toEqual({
@@ -118,11 +118,13 @@ test("record pages get their own permissions and layout options", async ({
     });
   // "Als Seite öffnen" shows this record as a page of its own (#231);
   // back to the side panel it came from.
-  await entry.getByRole("link", { name: "Als Seite öffnen", exact: true }).click();
-  await expect(page.locator(".record-page")).toBeVisible();
-  await expect(entry).toHaveCount(0);
-  await page.locator(".record-page").getByRole("button", { name: "Zurück zur Ansicht „Seitenleiste“", exact: true }).click();
-  await expect(entry).toHaveClass(/modal-side/);
+  if (!onPhone(page)) {
+    await entry.getByRole("link", { name: "Als Seite öffnen", exact: true }).click();
+    await expect(page.locator(".record-page")).toBeVisible();
+    await expect(entry).toHaveCount(0);
+    await page.locator(".record-page").getByRole("button", { name: "Zurück zur Ansicht „Seitenleiste“", exact: true }).click();
+    await expect(entry).toHaveClass(/modal-side/);
+  }
   // A view may open its records differently from the database default.
   await entry.getByRole("button", { name: "Schließen", exact: true }).click();
   await page.getByTitle("Ansicht und Eigenschaften", { exact: true }).click();

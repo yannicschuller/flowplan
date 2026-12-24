@@ -47,6 +47,8 @@ At the very top is **Overview**, the start page. Below it come the sections in t
 - **Instance** (admins only): one card with the instance's state – problems and notices, version, uptime – and **To the instance overview**, which opens [Instance at a glance](/administration#instance-at-a-glance). {since=0.13.0}
 - **Settings level**: the switch for your [level](#settings-levels).
 
+**On a phone** the search and the list of all sections come first. **Overview**, the first entry of the list, opens the start page's cards; the level is below the list. A single arrow at the top left leads back and says where to. {since=0.17.0}
+
 
 ### Previews {since=0.11.6}
 

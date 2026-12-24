@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { recordMenuItem } from "./phone-record";
 
 // The reverse of "Move into database": a record becomes a page (#29).
 test("a record turns into a page from its menu", async ({ page }, testInfo) => {
@@ -18,8 +19,7 @@ test("a record turns into a page from its menu", async ({ page }, testInfo) => {
   await page.goto(`/#page=${db.id}&row=${row.id}`);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(entry).toBeVisible({ timeout: 30_000 });
-  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
-  await page.getByRole("menuitem", { name: "In Seite umwandeln …" }).click();
+  await recordMenuItem(page, entry, "In Seite umwandeln …");
   const dialog = page.getByRole("dialog", { name: "In Seite umwandeln" });
   await expect(dialog.getByText("Die Seite folgt den Rechten ihres Orts.", { exact: false })).toBeVisible();
   await page.screenshot({ path: `test-results/record-to-page/${testInfo.project.name}-dialog.png` });

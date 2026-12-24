@@ -35,7 +35,7 @@ test("the overlay's history entry keeps the address and is told apart by its tok
   };
   assert.equal(onRelatedEntry(history, "a"), false);
   pushRelatedEntry(history, "a");
-  assert.deepEqual(calls, [{ kind: "push", state: { [RELATED_STATE]: "a" }, url: undefined }]);
+  assert.deepEqual(calls, [{ kind: "push", state: { [RELATED_STATE]: "a", flowplanLayers: 1 }, url: undefined }]);
   assert.equal(onRelatedEntry(history, "a"), true);
   assert.equal(onRelatedEntry(history, "b"), false);
   assert.equal(onRelatedEntry(history, ""), false);

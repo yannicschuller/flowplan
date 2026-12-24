@@ -9,17 +9,20 @@ import { setPageModeLocal, setSpacePageModes, useOpenMode } from "@/lib/page-mod
 import { foldAllSections } from "@/lib/heading-folds";
 import { PAGES_BULK_MAX } from "@/lib/bulk-limits";
 import { findSection, parseSettingsHash, redirectedSettingsHash, settingsHash } from "@/lib/settings-sections";
+import { isSettingsOverview } from "@/lib/settings-back";
+import { useSettingsBack } from "./settings-back";
 import { connectDesktop, goBack, goForward, installHistory, installMouseButtons, rememberedTitle } from "@/lib/history-nav";
 import { usePaneScroll } from "@/lib/pane-scroll";
 import { HistoryButtons, StepDescribeProvider, type StepLook } from "./history-buttons";
 import { addBackCloser, installAppBack, locationKey } from "@/lib/app-back";
+import { installPhoneBack } from "@/lib/phone-back";
 import { firstRun, installAppShortcuts } from "@/lib/app-shortcuts";
 import { desktopApp, desktopPageLink, inDesktopApp, nativeApp, nativeQuickCapture, nativeSignedIn, offerDesktopApp, openInWindow, openProfileSwitcher, useProfileSwitcherWay } from "@/lib/native-app";
 import { ownDragImage } from "@/lib/drag-image";
 import { currentOS } from "@/lib/device-os";
 import { LOCALE_TAG, tr } from "@/lib/locale-tag";
 import { useLocale, useT, writeLocaleCookie } from "./i18n";
-import { confirmDanger } from "./confirm-dialog";
+import { confirmDanger, promptText } from "./confirm-dialog";
 import { OfflineStatus } from "./offline-status";
 import { UnsentNote } from "./unsent-note";
 import { useUnsentSync } from "./unsent-sync";
@@ -222,6 +225,7 @@ import {
   BookOpen,
   PaintBrush,
   PencilSimple,
+  PencilSimpleLine,
   GearSix,
   SidebarSimple,
   ListDashes,
@@ -437,7 +441,7 @@ import { setFormattingToolbarLocal } from "@/lib/toolbar-pref-client";
 import { typeAhead } from "@/lib/typed-ahead";
 import { setToolbarLayoutFromServer } from "@/lib/toolbar-layout-client";
 import { hiddenSidebarTools, primeHiddenSidebarTools, saveHiddenSidebarTools, setHiddenSidebarToolsFromServer, useHiddenSidebarTools } from "@/lib/sidebar-tools-pref-client";
-import { isSidebarToolId, moreSheetOf, setSidebarToolShown, settingsInMenu, helpInMenu, toolRowOf } from "@/lib/sidebar-tools-pref";
+import { isSidebarToolId, moreSheetOf, setSidebarToolShown, helpInMenu, toolRowOf } from "@/lib/sidebar-tools-pref";
 import { setSettingsLevelFromServer } from "@/lib/settings-level-client";
 import { primeFeatureModules, setFeatureModulesFromServer, useFeatureModules } from "@/lib/feature-modules-client";
 import { moduleShownIn, PAGE_KIND_MODULE, type FeatureModule } from "@/lib/feature-modules";
@@ -2021,8 +2025,9 @@ export default function WorkspaceApp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // "Back" in the apps (swipe from the edge, Android's back): closes what is
-  // open, then goes up and to the place before (lib/app-back.ts).
-  useEffect(() => (nativeApp() ? installAppBack() : undefined), []);
+  // open, then goes up and to the place before (lib/app-back.ts). In a
+  // browser on phones the same for what is open (lib/phone-back.ts).
+  useEffect(() => (nativeApp() ? installAppBack() : installPhoneBack()), []);
   useEffect(() => nativeSignedIn(), []);
   // Back and forward (#125, lib/history-nav.ts): the arrows in the top bar
   // follow the tab's history; the desktop app's menu, swipe and mouse
@@ -2963,8 +2968,11 @@ export default function WorkspaceApp({
       setDark(isDark);
       setTheme(choice);
     });
+    let opening = true;
     const navigate = () => {
-      const fragment = location.hash.slice(1);
+      // The plain address is the start page's too: back to it from a page
+      // shows it (as the app opens, it is on the screen already).
+      const fragment = location.hash.slice(1) || (opening ? "" : "home");
       // The address changed by a workspace switch in the sidebar: the
       // drawer on phones stays open (go, goStart).
       const keepNav = keepNavOnce.current;
@@ -3142,6 +3150,7 @@ export default function WorkspaceApp({
     };
     // What the app opens with comes without a transition.
     withoutViewTransition(navigate);
+    opening = false;
     // The address names no other place (or one that does not open): the
     // start page is the right one. Otherwise the layout effect below ends
     // the wait with the commit that draws the place.
@@ -3567,6 +3576,9 @@ export default function WorkspaceApp({
     const keys = keyHints.visible ? shortcutHint(action, mac) : "";
     return keys ? ` (${keys})` : "";
   };
+  // Encrypted titles are decrypted here, in the browser, once unlocked.
+  // Above describeStep: the settings' back arrow calls it while rendering.
+  const titledPages = useDecryptedTitles(boot.pages, boot.spaces);
   // How a place of the back and forward lists reads (components/history-
   // buttons.tsx): pages with their icon and current title, records with
   // their title (remembered while they were open) and their database,
@@ -3597,8 +3609,14 @@ export default function WorkspaceApp({
       const area = settings.area === "admin" ? t("Einstellungen: Instanz", "Settings: instance") : t("Einstellungen", "Settings");
       const section = findSection(settings.area, settings.section);
       return {
-        title: section ? t(section.title.de, section.title.en) : t("Einstellungen", "Settings"),
-        detail: section ? area : undefined,
+        title: section
+          ? t(section.title.de, section.title.en)
+          : isSettingsOverview(hash)
+            ? t("Übersicht", "Overview")
+            : settings.area === "admin"
+              ? t("Instanz", "Instance")
+              : t("Einstellungen", "Settings"),
+        detail: section ? area : isSettingsOverview(hash) || settings.area === "admin" ? t("Einstellungen", "Settings") : undefined,
         icon: <GearSix size={16} />,
       };
     }
@@ -3652,6 +3670,7 @@ export default function WorkspaceApp({
   const describeStepRef = useRef(describeStep);
   describeStepRef.current = describeStep;
   const describePlace = useCallback((hash: string) => describeStepRef.current(hash), []);
+  const settingsBack = useSettingsBack(describeStep);
   // The settings' callbacks, stable: the settings are memoised and render
   // again only when their data changes, not with every render of the app.
   const settingsLatest = useRef({ switchWorkspace, chooseTheme });
@@ -3698,8 +3717,6 @@ export default function WorkspaceApp({
         ? `library:${libraryPlace?.spaceId ?? ""}:${libraryPlace?.bookId ?? ""}:${libraryPlace?.chapterId ?? ""}`
         : `${screen}:${collectionId ?? ""}`;
   usePaneScroll(mainScroll, shownPlace, tabs.on ? tabs.entryKey : undefined);
-  // Encrypted titles are decrypted here, in the browser, once unlocked.
-  const titledPages = useDecryptedTitles(boot.pages, boot.spaces);
   // The record open in the database page (components/database-view.tsx,
   // #231): the breadcrumb's last segment; "full": shown as a page of its
   // own, in place of the database's title and actions.
@@ -4513,6 +4530,28 @@ export default function WorkspaceApp({
       document.removeEventListener("dragleave", end);
     };
   }, []);
+  // "Link kopieren" and "Umbenennen …" of the page's menus (⋯ and the tree).
+  const copyPageLink = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: id })}`);
+      notify(t("Link kopiert", "Link copied"));
+    } catch {
+      notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
+    }
+  };
+  const renamePage = async (page: Page) => {
+    const before = titledPages.find((p) => p.id === page.id)?.title ?? page.title;
+    const title = await promptText(t("Wie soll die Seite heißen?", "What should the page be called?"), { value: before, confirm: t("Umbenennen", "Rename") });
+    if (!title || title === before) return;
+    const space = boot.spaces.find((s) => s.id === page.space_id) as { encrypt_titles?: number } | undefined;
+    if (!space?.encrypt_titles) return void act({ action: "page.update", pageId: page.id, patch: { title } });
+    try {
+      await openSpace(page.space_id);
+      await act({ action: "e2ee.title", pageId: page.id, cipher: await encryptTitle(page.space_id, page.id, title) });
+    } catch (error) {
+      notifyError(error);
+    }
+  };
   const filePagesAllowed = (sid: string, parentId: string | null, folders = false) => {
     if (!canCreate) return false;
     const space = boot.spaces.find((s) => s.id === sid) as { encrypted?: number; encrypt_titles?: number } | undefined;
@@ -6897,7 +6936,7 @@ export default function WorkspaceApp({
                 signed in, the workspaces, then the account's entries (on
                 phones too: "Mehr" holds the tools alone, #613) and signing
                 out last, apart. */}
-            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" align="start" sideOffset={4}>
+            <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown workspace-menu" sheetTitle={t("Arbeitsbereich & Konto", "Workspace & account")} align="start" sideOffset={4}>
               <Dropdown.Label className="workspace-menu-person">
                 <Avatar name={boot.user.name} userId={boot.user.id} small />
                 <span className="workspace-menu-person-name">
@@ -6914,10 +6953,10 @@ export default function WorkspaceApp({
                 onSwitch={(id) => void switchWorkspace(id, { fromSidebar: true })}
                 onReorder={reorderWorkspaces}
               />
-              {/* Right below the workspaces, without a line: a button in
-                  the accent, plainly not one more workspace (#1374). */}
+              {/* Right below the workspaces, without a line; an entry like
+                  the others (interface rules, 2026-12-24). */}
               {boot.instance?.allowWorkspaceCreation !== false && (
-                <Dropdown.Item className="dropdown-item workspace-menu-create" onSelect={() => setNewWorkspace(true)}>
+                <Dropdown.Item className="dropdown-item" onSelect={() => setNewWorkspace(true)}>
                   <Plus />
                   {t("Arbeitsbereich erstellen", "Create workspace")}
                 </Dropdown.Item>
@@ -6933,14 +6972,12 @@ export default function WorkspaceApp({
               )}
               <Dropdown.Separator className="dropdown-separator" />
               <Dropdown.Group aria-label={t("Konto", "Account")}>
-                {/* Settings hidden from the row (#589): here instead, so the
-                    choice can always be undone in one step. */}
-                {settingsInMenu(hiddenTools) && (
-                  <Dropdown.Item className="dropdown-item" onSelect={() => go("settings")}>
-                    <GearSix />
-                    {t("Einstellungen", "Settings")}
-                  </Dropdown.Item>
-                )}
+                {/* The person's own settings: always, also when they are
+                    hidden from the tools' row (#589). */}
+                <Dropdown.Item className="dropdown-item" onSelect={() => go("settings")}>
+                  <GearSix />
+                  {t("Einstellungen", "Settings")}
+                </Dropdown.Item>
                 {accountRows.map((row) => {
                   const items = row.map(({ id, label, icon: ItemIcon, href, external, onSelect, iconOnly }) => {
                     const className = `dropdown-item${iconOnly ? " workspace-menu-icon-only" : ""}`;
@@ -8046,11 +8083,16 @@ export default function WorkspaceApp({
             >
               <ListDashes size={20} />
             </button>}
-            <HistoryButtons
-              backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
-              forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
-              describe={describeStep}
-            />
+            {/* Phones: none on the main tabs (the bar below leads there);
+                in the settings the one arrow says where it leads. */}
+            {!(phone && (screen === "home" || screen === "inbox")) && (
+              <HistoryButtons
+                backHint={keyHints.visible ? preferredCombo("back", mac) : ""}
+                forwardHint={keyHints.visible ? preferredCombo("forward", mac) : ""}
+                describe={describeStep}
+                named={phone && screen === "settings" ? settingsBack : undefined}
+              />
+            )}
             <a className="breadcrumb-workspace" href="#home">{boot.workspace.name}</a>
             <span className="breadcrumb-divider">/</span>
             {screen === "page" && data ? (
@@ -8093,7 +8135,7 @@ export default function WorkspaceApp({
                 )}
               </span>
             ) : (
-              <span className={screen === "home" ? "breadcrumb-home" : undefined}>
+              <span className={screen === "home" ? "breadcrumb-home" : screen === "settings" ? "breadcrumb-settings" : undefined}>
                 {
                   {
                     home: t("Startseite", "Home"),
@@ -8240,39 +8282,22 @@ export default function WorkspaceApp({
                   className="icon-button topbar-copy-link topbar-phone-hidden"
                   title={t("Link kopieren", "Copy link")}
                   aria-label={t("Link kopieren", "Copy link")}
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(`${location.origin}${location.pathname}${pageLocationHash({ pageId: data.page.id })}`);
-                      notify(t("Link kopiert", "Link copied"));
-                    } catch {
-                      notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
-                    }
-                  }}
+                  onClick={() => void copyPageLink(data.page.id)}
                 >
                   <LinkIcon size={20} />
                 </button>
               )}
               <PageMenu.Root label={t("Seitenaktionen", "Page actions")} sheet={sheetMenus} icon={<DotsThree size={24} />}>
-                    {phone && (
-                      <>
-                        {/* Phones: what the top bar leaves out. Menu items
-                            (a menu takes no Tab stops), their state as
-                            aria-checked; follow and favourite keep the menu
-                            open so the change shows. */}
+                    {/* The page tree's menu (below) has the same first entries
+                        in the same order; what is rarer follows, grouped with
+                        labels (design review). On phones the first level ends
+                        there: the rest is behind "Darstellung …" and "Mehr …". */}
+                    <PageMenu.First>
+                      {phone ? (
+                        // What the top bar leaves out. Menu items (a menu takes
+                        // no Tab stops), the favourite's state as aria-checked;
+                        // it keeps the menu open so the change shows.
                         <PageMenu.Group className="page-menu-quick">
-                          {data.following !== undefined && (
-                            <PageMenu.CheckboxItem
-                              className="page-menu-quick-item follow"
-                              checked={data.following}
-                              onSelect={(e) => {
-                                e.preventDefault();
-                                void act({ action: "page.follow", pageId: data.page.id, follow: !data.following });
-                              }}
-                            >
-                              <Bell size={22} weight={data.following ? "fill" : "regular"} />
-                              <span>{t("Folgen", "Follow")}</span>
-                            </PageMenu.CheckboxItem>
-                          )}
                           <PageMenu.CheckboxItem
                             className="page-menu-quick-item favourite"
                             checked={boot.favorites.includes(data.page.id)}
@@ -8296,33 +8321,78 @@ export default function WorkspaceApp({
                             </PageMenu.Item>
                           )}
                         </PageMenu.Group>
-                        {!data.encrypted && commentsShown && !openComments && !comments && (
-                          <PageMenu.Item className="dropdown-item" onSelect={() => setComments(true)}>
-                            <ChatCircle />
-                            {t("Kommentare", "Comments")}
+                      ) : (
+                        <>
+                          <PageMenu.Item
+                            className="dropdown-item"
+                            onSelect={() => void act({ action: "favorite", pageId: data.page.id, value: !boot.favorites.includes(data.page.id) })}
+                          >
+                            <Star weight={boot.favorites.includes(data.page.id) ? "fill" : "regular"} />
+                            {boot.favorites.includes(data.page.id) ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
                           </PageMenu.Item>
-                        )}
-                        {canRead && (
-                          <PageMenu.Item className="dropdown-item" onSelect={toggleReading}>
-                            {reading ? <PencilSimple /> : <BookOpen />}
-                            {reading ? t("Bearbeiten", "Edit") : t("Lesemodus", "Reading mode")}
+                          {!data.encrypted && (
+                            <PageMenu.Item className="dropdown-item" onSelect={() => setShare(true)}>
+                              <ShareNetwork />
+                              {t("Teilen", "Share")}
+                            </PageMenu.Item>
+                          )}
+                          <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(data.page.id)}>
+                            <LinkIcon />
+                            {t("Link kopieren", "Copy link")}
                           </PageMenu.Item>
-                        )}
-                      </>
-                    )}
-                    {/* A journal and its days: the journal's "Heute" link as a
-                        favourite of its own (#537). */}
-                    {todayJournal && (
-                      <PageMenu.Item className="dropdown-item" onSelect={() => void toggleTodayFavorite(todayJournal.id)}>
-                        <CalendarDot />
-                        {boot.todayFavorites?.includes(todayJournal.id)
-                          ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
-                          : t("Heute zu Favoriten", "Add today to favourites")}
+                        </>
+                      )}
+                      {/* While reading on a phone the way back to writing. */}
+                      {phone && reading && (
+                        <PageMenu.Item className="dropdown-item" onSelect={toggleReading}>
+                          <PencilSimple />
+                          {t("Bearbeiten", "Edit")}
+                        </PageMenu.Item>
+                      )}
+                      {mayEdit && !data.locked && !data.page.journal_date && (
+                        <PageMenu.Item className="dropdown-item" onSelect={() => void renamePage(data.page)}>
+                          <PencilSimpleLine />
+                          {t("Umbenennen …", "Rename …")}
+                        </PageMenu.Item>
+                      )}
+                      <PageMenu.Item
+                        className="dropdown-item"
+                        onSelect={() => setMove(true)}
+                      >
+                        <ArrowRight />
+                        {t("Verschieben", "Move")}
                       </PageMenu.Item>
-                    )}
-                    {/* Grouped with labels (design review): appearance as a
-                        submenu (a section of its own in the phone sheet), then
-                        editing, sharing and export, the view, and managing. */}
+                      {!data.encrypted && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          onSelect={async () => {
+                            const r = await act({
+                              action: "page.duplicate",
+                              pageId,
+                            });
+                            if (r?.id) void openPage(String(r.id));
+                          }}
+                        >
+                          <Copy />
+                          {t("Duplizieren", "Duplicate")}
+                        </PageMenu.Item>
+                      )}
+                      {phone && !data.encrypted && commentsShown && (
+                        <PageMenu.Item className="dropdown-item" onSelect={() => setComments(true)}>
+                          <ChatCircle />
+                          {t("Kommentare", "Comments")}
+                        </PageMenu.Item>
+                      )}
+                      {!data.encrypted && (
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          onSelect={() => setPageExport(true)}
+                        >
+                          <DownloadSimple />
+                          {t("Exportieren", "Export")}
+                        </PageMenu.Item>
+                      )}
+                    </PageMenu.First>
                     <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />}>
                       <PageMenu.Item
                         className="dropdown-item"
@@ -8411,29 +8481,45 @@ export default function WorkspaceApp({
                         {t("Schrift wechseln", "Change font")}
                       </PageMenu.Item>
                     </PageMenu.Sub>
-                    <PageMenu.Section label={t("Bearbeiten", "Edit")}>
-                      {!data.encrypted && (
-                        <PageMenu.Item
-                          className="dropdown-item"
-                          onSelect={async () => {
-                            const r = await act({
-                              action: "page.duplicate",
-                              pageId,
-                            });
-                            if (r?.id) void openPage(String(r.id));
-                          }}
-                        >
-                          <Copy />
-                          {t("Duplizieren", "Duplicate")}
-                        </PageMenu.Item>
+                    <PageMenu.More>
+                      {phone && (
+                        <>
+                          {data.following !== undefined && (
+                          <PageMenu.CheckboxItem
+                            className="dropdown-item"
+                            checked={data.following}
+                            onSelect={(e) => {
+                              e.preventDefault();
+                              void act({ action: "page.follow", pageId: data.page.id, follow: !data.following });
+                            }}
+                          >
+                            <Bell weight={data.following ? "fill" : "regular"} />
+                            {t("Folgen", "Follow")} {data.following ? "✓" : ""}
+                          </PageMenu.CheckboxItem>
+                        )}
+                          <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(data.page.id)}>
+                      <LinkIcon />
+                      {t("Link kopieren", "Copy link")}
+                    </PageMenu.Item>
+                          {canRead && !reading && (
+                            <PageMenu.Item className="dropdown-item" onSelect={toggleReading}>
+                              <BookOpen />
+                              {t("Lesemodus", "Reading mode")}
+                            </PageMenu.Item>
+                          )}
+                        </>
                       )}
-                      <PageMenu.Item
-                        className="dropdown-item"
-                        onSelect={() => setMove(true)}
-                      >
-                        <ArrowRight />
-                        {t("Verschieben", "Move")}
+                    {/* A journal and its days: the journal's "Heute" link as a
+                        favourite of its own (#537). */}
+                    {todayJournal && (
+                      <PageMenu.Item className="dropdown-item" onSelect={() => void toggleTodayFavorite(todayJournal.id)}>
+                        <CalendarDot />
+                        {boot.todayFavorites?.includes(todayJournal.id)
+                          ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
+                          : t("Heute zu Favoriten", "Add today to favourites")}
                       </PageMenu.Item>
+                    )}
+                    <PageMenu.Section label={t("Bearbeiten", "Edit")}>
                       {/* Phones (#1315): the page's blocks as rows to move
                           by touch, without the keyboard
                           (components/block-arrange.tsx). */}
@@ -8549,15 +8635,6 @@ export default function WorkspaceApp({
                         <PageMenu.Item className="dropdown-item" onSelect={() => void downloadFolder(data.page.id)}>
                           <FileZip />
                           {t("Als ZIP herunterladen", "Download as ZIP")}
-                        </PageMenu.Item>
-                      )}
-                      {!data.encrypted && (
-                        <PageMenu.Item
-                          className="dropdown-item"
-                          onSelect={() => setPageExport(true)}
-                        >
-                          <DownloadSimple />
-                          {t("Exportieren", "Export")}
                         </PageMenu.Item>
                       )}
                       {!data.encrypted && (
@@ -8750,6 +8827,9 @@ export default function WorkspaceApp({
                       <Archive />
                       {data.page.archived_at ? t("Aus dem Archiv holen", "Restore from archive") : t("Archivieren", "Archive")}
                     </PageMenu.Item>
+                    </PageMenu.More>
+                    <PageMenu.First>
+                      {sheetMenus && <PageMenu.Separator className="dropdown-separator" />}
                     <PageMenu.Item
                       className="dropdown-item danger"
                       onSelect={async () => {
@@ -8763,6 +8843,7 @@ export default function WorkspaceApp({
                       <Trash />
                       {t("In den Papierkorb", "Move to trash")}
                     </PageMenu.Item>
+                    </PageMenu.First>
               </PageMenu.Root>
               </>)}
             </div>
@@ -10716,7 +10797,8 @@ export default function WorkspaceApp({
             />
           </Dropdown.Trigger>
           <Dropdown.Portal>
-            <MenuContent
+            <PageMenu.Content
+              sheet={sheetMenus}
               className="dropdown"
               align="start"
               sideOffset={2}
@@ -10791,125 +10873,65 @@ export default function WorkspaceApp({
                 const starred = boot.favorites.includes(target.id);
                 return (
                   <>
-                    {/* The iPad app and the desktop app open the page in a window of its own. */}
-                    {openInWindow() ? (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => openInWindow()?.(url())}>
-                        <ArrowSquareOut />
-                        {t("In neuem Fenster öffnen", "Open in new window")}
-                      </Dropdown.Item>
-                    ) : (
+                    {/* The same first entries in the same order as the page's
+                        own ⋯ menu; then opening it elsewhere and the rest. */}
+                    <PageMenu.First>
                       <Dropdown.Item
                         className="dropdown-item"
-                        onSelect={() => window.open(url(), "_blank", "noopener")}
-                      >
-                        <ArrowSquareOut />
-                        {tabs.on ? t("In neuem Browser-Tab öffnen", "Open in new browser tab") : t("In neuem Tab öffnen", "Open in new tab")}
-                      </Dropdown.Item>
-                    )}
-                    {/* Tabs of the app (#279). */}
-                    {tabs.on && (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => tabs.openPlace(`page=${target.id}`, "tab")}>
-                        <Browsers />
-                        {t("In neuem Tab öffnen", "Open in new tab")}
-                      </Dropdown.Item>
-                    )}
-                    {wide && tabs.on && (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => openSplit(target.id)}>
-                        <SquareSplitHorizontal />
-                        {t("In geteilter Ansicht öffnen", "Open in split view")}
-                      </Dropdown.Item>
-                    )}
-                    {/* A large window over the page one is on (#859). */}
-                    <Dropdown.Item className="dropdown-item" onSelect={() => openPageAs(target.id, "center")}>
-                      <AppWindow />
-                      {openAsLabel(t, "center")}
-                    </Dropdown.Item>
-                    {/* Only pages with sub-pages: a branch of one row helps nobody (#318). */}
-                    {branchRef.current === target.id ? (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(null, { moveFocus: true })}>
-                        <X />
-                        {t("Ganzen Seitenbaum zeigen", "Show whole page tree")}
-                      </Dropdown.Item>
-                    ) : (
-                      hasSubPages(target.id) && (
-                        <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(target.id, { moveFocus: true })}>
-                          <Crosshair />
-                          {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
-                        </Dropdown.Item>
-                      )
-                    )}
-                    <Dropdown.Item
-                      className="dropdown-item"
-                      onSelect={async () => {
-                        try {
-                          await navigator.clipboard.writeText(url());
-                          notify(t("Link kopiert", "Link copied"));
-                        } catch {
-                          notifyError(t("Der Link konnte nicht kopiert werden. Bitte erlaube den Zugriff auf die Zwischenablage.", "The link could not be copied. Please allow access to the clipboard."));
+                        onSelect={() =>
+                          act({ action: "favorite", pageId: target.id, value: !starred })
                         }
-                      }}
-                    >
-                      <LinkIcon />
-                      {t("Link kopieren", "Copy link")}
-                    </Dropdown.Item>
-                    <Dropdown.Item
-                      className="dropdown-item"
-                      onSelect={() =>
-                        act({ action: "favorite", pageId: target.id, value: !starred })
-                      }
-                    >
-                      <Star />
-                      {starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
-                    </Dropdown.Item>
-                    {target.kind === "journal" && (
-                      <Dropdown.Item className="dropdown-item" onSelect={() => void toggleTodayFavorite(target.id)}>
-                        <CalendarDot />
-                        {boot.todayFavorites?.includes(target.id)
-                          ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
-                          : t("Heute zu Favoriten", "Add today to favourites")}
+                      >
+                        <Star />
+                        {starred ? t("Aus Favoriten entfernen", "Remove from favourites") : t("Zu Favoriten", "Add to favourites")}
                       </Dropdown.Item>
-                    )}
-                    <Dropdown.Item
-                      className="dropdown-item"
-                      onSelect={() => openThen(() => setShare(true))}
-                    >
-                      <ShareNetwork />
-                      {t("Teilen", "Share")}
-                    </Dropdown.Item>
-                    {canCreate && (
-                      <>
-                        <Dropdown.Separator className="dropdown-separator" />
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() => addPage("document", target.id, target.space_id)}
-                        >
-                          <Plus />
-                          {t("Unterseite hinzufügen", "Add sub-page")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() => openThen(() => setIconPicker(true))}
-                        >
-                          <Flag />
-                          {t("Icon ändern", "Change icon")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={async () => {
-                            const r = await act({ action: "page.duplicate", pageId: target.id });
-                            if (r?.id) void openPage(String(r.id));
-                          }}
-                        >
-                          <Copy />
-                          {t("Duplizieren", "Duplicate")}
-                        </Dropdown.Item>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() => openThen(() => setMove(true))}
-                        >
-                          <ArrowRight />
-                          {t("Verschieben", "Move")}
-                        </Dropdown.Item>
+                      <Dropdown.Item
+                        className="dropdown-item"
+                        onSelect={() => openThen(() => setShare(true))}
+                      >
+                        <ShareNetwork />
+                        {t("Teilen", "Share")}
+                      </Dropdown.Item>
+                      {!sheetMenus && (
+                        <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(target.id)}>
+                          <LinkIcon />
+                          {t("Link kopieren", "Copy link")}
+                        </PageMenu.Item>
+                      )}
+                      {canCreate && (
+                        <>
+                          {!target.locked && !target.journal_date && (
+                            <PageMenu.Item className="dropdown-item" onSelect={() => void renamePage(target)}>
+                              <PencilSimpleLine />
+                              {t("Umbenennen …", "Rename …")}
+                            </PageMenu.Item>
+                          )}
+                          <Dropdown.Item
+                            className="dropdown-item"
+                            onSelect={() => openThen(() => setMove(true))}
+                          >
+                            <ArrowRight />
+                            {t("Verschieben", "Move")}
+                          </Dropdown.Item>
+                          <Dropdown.Item
+                            className="dropdown-item"
+                            onSelect={async () => {
+                              const r = await act({ action: "page.duplicate", pageId: target.id });
+                              if (r?.id) void openPage(String(r.id));
+                            }}
+                          >
+                            <Copy />
+                            {t("Duplizieren", "Duplicate")}
+                          </Dropdown.Item>
+                        </>
+                      )}
+                      {sheetMenus && commentsShown && (
+                        <PageMenu.Item className="dropdown-item" onSelect={() => openThen(() => setComments(true))}>
+                          <ChatCircle />
+                          {t("Kommentare", "Comments")}
+                        </PageMenu.Item>
+                      )}
+                      {canCreate && (
                         <Dropdown.Item
                           className="dropdown-item"
                           onSelect={() => openThen(() => setPageExport(true))}
@@ -10917,40 +10939,154 @@ export default function WorkspaceApp({
                           <DownloadSimple />
                           {t("Exportieren", "Export")}
                         </Dropdown.Item>
-                        {target.kind === "folder" && (
-                          <Dropdown.Item className="dropdown-item" onSelect={() => void downloadFolder(target.id)}>
-                            <FileZip />
-                            {t("Als ZIP herunterladen", "Download as ZIP")}
-                          </Dropdown.Item>
-                        )}
+                      )}
+                      {!sheetMenus && <Dropdown.Separator className="dropdown-separator" />}
+                    </PageMenu.First>
+                    {canCreate && sheetMenus && (
+                      <PageMenu.Sub label={t("Darstellung", "Appearance")} icon={<PaintBrush />}>
                         <Dropdown.Item
                           className="dropdown-item"
-                          onSelect={() =>
-                            act({
-                              action: "page.update",
-                              pageId: target.id,
-                              patch: { locked: !target.locked },
-                            })
-                          }
+                          onSelect={() => openThen(() => setIconPicker(true))}
                         >
-                          <Lock />
-                          {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
+                          <Flag />
+                          {t("Icon ändern", "Change icon")}
                         </Dropdown.Item>
-                        {/* Protected pages (#950); unmarking needs the space unlocked. */}
-                        {PROTECTABLE_KINDS.includes(target.kind) && (
+                        <PageMenu.Item className="dropdown-item" onSelect={() => openThen(() => setCoverPicker(true))}>
+                          <ImageIcon />
+                          {t("Cover ändern", "Change cover")}
+                        </PageMenu.Item>
+                        <PageMenu.Item
+                          className="dropdown-item"
+                          disabled={allPagesWide}
+                          onSelect={() => void act({ action: "page.update", pageId: target.id, patch: { full_width: !target.full_width } })}
+                        >
+                          <ArrowsOutLineHorizontal />
+                          {t("Volle Breite", "Full width")} {showsFullWidth(target.full_width, allPagesWide) ? "✓" : ""}
+                          {allPagesWide && <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small>}
+                        </PageMenu.Item>
+                      </PageMenu.Sub>
+                    )}
+                    <PageMenu.More>
+                      {sheetMenus && (
+                        <PageMenu.Item className="dropdown-item" onSelect={() => void copyPageLink(target.id)}>
+                          <LinkIcon />
+                          {t("Link kopieren", "Copy link")}
+                        </PageMenu.Item>
+                      )}
+                      {/* The iPad app and the desktop app open the page in a window of its own. */}
+                      {openInWindow() ? (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => openInWindow()?.(url())}>
+                          <ArrowSquareOut />
+                          {t("In neuem Fenster öffnen", "Open in new window")}
+                        </Dropdown.Item>
+                      ) : (
+                        <Dropdown.Item
+                          className="dropdown-item"
+                          onSelect={() => window.open(url(), "_blank", "noopener")}
+                        >
+                          <ArrowSquareOut />
+                          {tabs.on ? t("In neuem Browser-Tab öffnen", "Open in new browser tab") : t("In neuem Tab öffnen", "Open in new tab")}
+                        </Dropdown.Item>
+                      )}
+                      {/* Tabs of the app (#279). */}
+                      {tabs.on && (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => tabs.openPlace(`page=${target.id}`, "tab")}>
+                          <Browsers />
+                          {t("In neuem Tab öffnen", "Open in new tab")}
+                        </Dropdown.Item>
+                      )}
+                      {wide && tabs.on && (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => openSplit(target.id)}>
+                          <SquareSplitHorizontal />
+                          {t("In geteilter Ansicht öffnen", "Open in split view")}
+                        </Dropdown.Item>
+                      )}
+                      {/* A large window over the page one is on (#859). */}
+                      <Dropdown.Item className="dropdown-item" onSelect={() => openPageAs(target.id, "center")}>
+                        <AppWindow />
+                        {openAsLabel(t, "center")}
+                      </Dropdown.Item>
+                      {/* Only pages with sub-pages: a branch of one row helps nobody (#318). */}
+                      {branchRef.current === target.id ? (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(null, { moveFocus: true })}>
+                          <X />
+                          {t("Ganzen Seitenbaum zeigen", "Show whole page tree")}
+                        </Dropdown.Item>
+                      ) : (
+                        hasSubPages(target.id) && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(target.id, { moveFocus: true })}>
+                            <Crosshair />
+                            {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
+                          </Dropdown.Item>
+                        )
+                      )}
+                      {target.kind === "journal" && (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => void toggleTodayFavorite(target.id)}>
+                          <CalendarDot />
+                          {boot.todayFavorites?.includes(target.id)
+                            ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
+                            : t("Heute zu Favoriten", "Add today to favourites")}
+                        </Dropdown.Item>
+                      )}
+                      {canCreate && (
+                        <>
+                          <Dropdown.Separator className="dropdown-separator" />
                           <Dropdown.Item
                             className="dropdown-item"
-                            onSelect={() => void act({ action: "protection.page", pageId: target.id, protected: !target.protected_at })}
+                            onSelect={() => addPage("document", target.id, target.space_id)}
                           >
-                            <LockKey />
-                            {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
+                            <Plus />
+                            {t("Unterseite hinzufügen", "Add sub-page")}
                           </Dropdown.Item>
-                        )}
-                        <Dropdown.Separator className="dropdown-separator" />
-                        <Dropdown.Item className="dropdown-item" onSelect={() => void act({ action: "page.archive", pageId: target.id })}>
-                          <Archive />
-                          {t("Archivieren", "Archive")}
-                        </Dropdown.Item>
+                          {target.kind === "folder" && (
+                            <Dropdown.Item className="dropdown-item" onSelect={() => void downloadFolder(target.id)}>
+                              <FileZip />
+                              {t("Als ZIP herunterladen", "Download as ZIP")}
+                            </Dropdown.Item>
+                          )}
+                          <Dropdown.Item
+                            className="dropdown-item"
+                            onSelect={() =>
+                              act({
+                                action: "page.update",
+                                pageId: target.id,
+                                patch: { locked: !target.locked },
+                              })
+                            }
+                          >
+                            <Lock />
+                            {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
+                          </Dropdown.Item>
+                          {/* Protected pages (#950); unmarking needs the space unlocked. */}
+                          {PROTECTABLE_KINDS.includes(target.kind) && (
+                            <Dropdown.Item
+                              className="dropdown-item"
+                              onSelect={() => void act({ action: "protection.page", pageId: target.id, protected: !target.protected_at })}
+                            >
+                              <LockKey />
+                              {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
+                            </Dropdown.Item>
+                          )}
+                          {!sheetMenus && (
+                            <Dropdown.Item
+                              className="dropdown-item"
+                              onSelect={() => openThen(() => setIconPicker(true))}
+                            >
+                              <Flag />
+                              {t("Icon ändern", "Change icon")}
+                            </Dropdown.Item>
+                          )}
+                          <Dropdown.Separator className="dropdown-separator" />
+                          <Dropdown.Item className="dropdown-item" onSelect={() => void act({ action: "page.archive", pageId: target.id })}>
+                            <Archive />
+                            {t("Archivieren", "Archive")}
+                          </Dropdown.Item>
+                        </>
+                      )}
+                    </PageMenu.More>
+                    {canCreate && (
+                      <PageMenu.First>
+                        {sheetMenus && <Dropdown.Separator className="dropdown-separator" />}
                         <Dropdown.Item
                           className="dropdown-item danger"
                           onSelect={async () => {
@@ -10963,12 +11099,12 @@ export default function WorkspaceApp({
                           <Trash />
                           {t("In den Papierkorb", "Move to trash")}
                         </Dropdown.Item>
-                      </>
+                      </PageMenu.First>
                     )}
                   </>
                 );
               })()}
-            </MenuContent>
+            </PageMenu.Content>
           </Dropdown.Portal>
         </Dropdown.Root>
       )}

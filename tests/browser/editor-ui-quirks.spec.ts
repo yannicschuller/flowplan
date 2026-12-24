@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { wholeBar } from "./phone-bar";
 import { toggleReadingMode } from "./page-top-bar";
 
 // Editor UI quirks (#278): text style and alignment as menus in the
@@ -31,11 +32,15 @@ const selectedIn = (editor: Locator) =>
 const overlaps = (a: { x: number; y: number; width: number; height: number }, b: { x: number; y: number; width: number; height: number }) =>
   a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
 
+// (The short bar of a phone lacks some of the buttons used here.)
+test.afterEach(({ page }) => wholeBar(page, false));
+
 test("text style and alignment are menus in the toolbar", async ({ page }, info) => {
   test.setTimeout(150_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const f = await fixture(page, `Menüs ${info.project.name} ${Date.now()}`, "<p>Erster Absatz</p><p>Zweiter Absatz</p>");
+  await wholeBar(page, true);
   await page.goto(`/#page=${f.host.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor.getByText("Zweiter Absatz")).toBeVisible({ timeout: 20_000 });
@@ -100,6 +105,7 @@ test("text style and alignment are menus in the toolbar", async ({ page }, info)
 test("the suggest mode's label has a surface of its own and covers no button", async ({ page }, info) => {
   test.setTimeout(150_000);
   const f = await fixture(page, `Vorschlagen ${info.project.name} ${Date.now()}`, "<p>Ein Satz</p>");
+  await wholeBar(page, true);
   await page.goto(`/#page=${f.host.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor.getByText("Ein Satz")).toBeVisible({ timeout: 20_000 });

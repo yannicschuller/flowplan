@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { openRecord } from "./phone-record";
 
 // Editing and deleting page and record comments (#450), as text comments:
 // pencil and bin on one's own comment, the edit in place with the
@@ -139,7 +140,7 @@ test("a record comment: edited and deleted in the record", async ({ page }, test
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot schreiben" } });
   await command({ action: "comment.create", pageId: db.id, rowId: row.id, body: "Bis Montag" });
   await page.goto(`/#page=${db.id}&row=${row.id}&full=1`);
-  const record = page.locator(".record-page");
+  const record = openRecord(page);
   const comment = record.locator(".comment").filter({ hasText: "Bis Montag" });
   await expect(comment).toBeVisible({ timeout: LOAD });
   await comment.getByRole("button", { name: "Kommentar bearbeiten" }).click();

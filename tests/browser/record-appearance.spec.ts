@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { onPhone, recordAction } from "./phone-record";
 
 const png = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==",
@@ -59,8 +60,8 @@ test("records get their own icon and cover, shown in dialog, table and gallery",
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(entry).toBeVisible();
   // Seen without the pointer over the title.
-  await expect(entry.getByRole("button", { name: "Symbol hinzufügen" })).toHaveCSS("opacity", "1");
-  await entry.getByRole("button", { name: "Symbol hinzufügen" }).click();
+  if (!onPhone(page)) await expect(entry.getByRole("button", { name: "Symbol hinzufügen" })).toHaveCSS("opacity", "1");
+  await recordAction(page, entry, "Symbol hinzufügen");
   const iconDialog = page.getByRole("dialog", {
     name: "Symbol des Eintrags",
     exact: true,
@@ -76,7 +77,7 @@ test("records get their own icon and cover, shown in dialog, table and gallery",
     entry.getByRole("heading", { name: "Messestand", exact: true }),
   ).toContainText("🚀");
 
-  await entry.getByRole("button", { name: "Cover hinzufügen" }).click();
+  await recordAction(page, entry, "Cover hinzufügen");
   const coverDialog = page.getByRole("dialog", {
     name: "Cover auswählen",
     exact: true,

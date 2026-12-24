@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // Text sizes, error colours, focus rings and the "almost full" colour in
 // light and dark (#748 #753 #754 #757 #758 #763 #766 #772, #739): the
@@ -288,6 +289,7 @@ test("presentation: the controls clear the bottom safe area; the overview lists 
   // (Through the CSSOM: the CSP allows no inline style sheet.)
   await page.evaluate(() => document.documentElement.style.setProperty("--safe-bottom", "34px"));
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Präsentieren" }).click();
   const controls = page.locator(".presentation-controls");
   await expect(controls).toBeVisible();

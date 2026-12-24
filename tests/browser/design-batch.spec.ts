@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 import { withTaskFilters } from "./my-tasks-filters";
 
 // Design review (vote feedback): the date range of "Meine Aufgaben" as a
@@ -104,14 +105,20 @@ test("the page menu is grouped in labelled sections, appearance as a submenu", a
   await page.locator(".ProseMirror").first().waitFor();
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   const menu = page.getByRole("menu").last();
+  // The same first entries as in the page tree's own menu.
+  const first = info.project.name === "mobile" ? ["Teilen", "Umbenennen …", "Verschieben"] : ["Zu Favoriten", "Teilen", "Link kopieren", "Umbenennen …", "Verschieben", "Duplizieren", "Exportieren"];
+  expect((await menu.getByRole("menuitem").allInnerTexts()).slice(0, first.length)).toEqual(first);
+  await menuLevel(page);
   for (const name of ["Bearbeiten", "Teilen & Export", "Ansicht", "Verwaltung"]) await expect(menu.getByRole("group", { name, exact: true })).toBeVisible();
-  await expect(menu.getByRole("group", { name: "Bearbeiten", exact: true }).getByRole("menuitem", { name: "Duplizieren" })).toBeVisible();
-  await expect(menu.getByRole("group", { name: "Teilen & Export", exact: true }).getByRole("menuitem", { name: "Exportieren" })).toBeVisible();
+  await expect(menu.getByRole("group", { name: "Bearbeiten", exact: true }).getByRole("menuitem", { name: "Als Vorlage speichern" })).toBeVisible();
+  await expect(menu.getByRole("group", { name: "Teilen & Export", exact: true }).getByRole("menuitem", { name: "Drucken / PDF" })).toBeVisible();
   await expect(menu.getByRole("group", { name: "Verwaltung", exact: true }).getByRole("menuitem", { name: "Versionsverlauf" })).toBeVisible();
+  if (info.project.name === "mobile") await menu.getByRole("menuitem", { name: "Zurück", exact: true }).click();
   await expect(menu.getByRole("menuitem", { name: "In den Papierkorb" })).toBeVisible();
   if (info.project.name === "mobile") {
-    // The sheet: appearance is a section of its own, no second level.
-    await expect(menu.getByRole("group", { name: "Darstellung", exact: true }).getByRole("menuitem", { name: "Icon ändern" })).toBeVisible();
+    // The sheet: appearance is a level of its own.
+    await menuLevel(page, "Darstellung");
+    await expect(menu.getByRole("menuitem", { name: "Icon ändern" })).toBeVisible();
   } else {
     // A submenu: closed at first, opened with the right arrow.
     await expect(page.getByRole("menuitem", { name: "Icon ändern" })).toHaveCount(0);

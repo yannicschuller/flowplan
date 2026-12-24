@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 test("version history marks manual versions and shows word-level changes since a version", async ({
   page,
@@ -32,6 +33,7 @@ test("version history marks manual versions and shows word-level changes since a
   await expect.poll(html, { timeout: 15000 }).toContain("bellt");
   const openHistory = async () => {
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
+    await menuLevel(page);
     await page.getByRole("menuitem", { name: "Versionsverlauf" }).click();
     return page.getByRole("dialog", { name: "Versionsverlauf" });
   };
@@ -183,6 +185,7 @@ test("restoring a version asks first, by keyboard too, and keeps the current sta
   await expect.poll(html, { timeout: 15000 }).toContain("Erste Fassung");
   const openHistory = async () => {
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
+    await menuLevel(page);
     await page.getByRole("menuitem", { name: "Versionsverlauf" }).click();
     return page.getByRole("dialog", { name: "Versionsverlauf" });
   };

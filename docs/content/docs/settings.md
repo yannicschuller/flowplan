@@ -47,6 +47,8 @@ Ganz oben steht **Übersicht**, die Startseite. Darunter folgen die Abschnitte i
 - **Instanz** (nur für Admins): eine Karte mit dem Zustand der Instanz – Störungen und Hinweise, Version, Laufzeit – und **Zur Instanz-Übersicht**, die [Instanz auf einen Blick](/administration#instanz-auf-einen-blick) öffnet. {since=0.13.0}
 - **Einstellungsstufe**: der Schalter für deine [Stufe](#einstellungsstufen).
 
+**Auf dem Handy** kommen zuerst die Suche und die Liste aller Abschnitte. Die Karten der Startseite öffnest du mit **Übersicht**, dem ersten Eintrag der Liste; die Stufe steht unter der Liste. Oben links führt ein einziger Pfeil zurück und sagt, wohin. {since=0.17.0}
+
 
 ### Vorschauen {since=0.11.6}
 

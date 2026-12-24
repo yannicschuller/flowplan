@@ -19,7 +19,7 @@ import { quotaPossible } from "@/lib/limits-summary";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { useAiQuota } from "./ai-quota";
-import { SettingsDetail, useSettingsRoute, type TileSummary } from "./settings/shell";
+import { SettingsDetail, useSettingsOverview, useSettingsRoute, type TileSummary } from "./settings/shell";
 import { groupsOf, preloadSection, sectionDefs, type SectionDef } from "./settings/registry";
 import { UserSettingsProvider, type UserSettingsProps } from "./settings/user-context";
 import { AdminProvider, useAdmin, useAdminOrNull, type AdminView } from "./settings/admin-context";
@@ -174,6 +174,8 @@ function SettingsScreen(props: UserSettingsProps) {
   // #settings/instance: the instance's overview (the sidebar's "Übersicht"
   // under "Instanz", #832).
   const atInstance = onHome && route.area === "admin" && admin;
+  // Phones: the start page's cards on their own (lib/settings-back.ts).
+  const overview = useSettingsOverview() && onHome && !atInstance;
   useEffect(() => {
     if (refused) history.replaceState(history.state, "", `${location.pathname}${location.search}${settingsHash({ area: "settings" })}`);
   }, [refused]);
@@ -203,7 +205,7 @@ function SettingsScreen(props: UserSettingsProps) {
       onPointerDown={preloadLink}
       onFocus={preloadLink}
     >
-      <div className="sv-layout" data-home={onHome ? "true" : "false"}>
+      <div className="sv-layout" data-home={onHome && !atInstance && !overview ? "true" : "false"} data-overview={overview ? "true" : undefined}>
         <SettingsNav sections={listed} searchable={searchable} groups={groups} groupName={groupName} current={found} home={onHome ? (atInstance ? "admin" : "settings") : null} summaryOf={summaryOf} tx={tx} searchOn={!onHome || atInstance} />
         <div className="sv-main">
           {found ? (
@@ -228,6 +230,8 @@ function SettingsScreen(props: UserSettingsProps) {
               level={levelProp}
               admin={admin ? { summary, tiles: adminSummaries, sections: ADMIN } : null}
               atInstance={atInstance}
+              overview={overview}
+              describePlace={props.describePlace}
               tx={tx}
             />
           )}
