@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type Browser } from "@playwright/test";
 import * as Y from "yjs";
 import { fakeDisplay } from "../../scripts/gallery/present-display";
+import { menuLevel } from "./page-top-bar";
 
 // "Show on a display" (#1479) on desktop and phone: from the page menu to a
 // display nobody stands in front of (it speaks the display's API), the
@@ -66,6 +67,7 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   await page.goto(`${origin}/#page=${pageId}`);
   await page.reload();
   await page.getByRole("button", { name: "Page actions" }).first().click();
+  await menuLevel(page, "More");
   await page.getByRole("menuitem", { name: "Show on a display …" }).click();
   await expect(page.getByRole("dialog").getByRole("button", { name: display.name })).toBeVisible();
   // Pictures for the report of the run.
@@ -126,6 +128,7 @@ test("present a page on a display, control it, and hand it over", async ({ brows
   const theirs = await other.context.newPage();
   await theirs.goto(`${origin}/#page=${pageId}`);
   await theirs.getByRole("button", { name: "Page actions" }).first().click();
+  await menuLevel(theirs, "More");
   await theirs.getByRole("menuitem", { name: "Show on a display …" }).click();
   await expect(theirs.getByRole("dialog")).toContainText("Dana Presents is presenting");
   await theirs.getByRole("dialog").getByRole("button", { name: display.name }).click();
@@ -171,6 +174,7 @@ test("a whiteboard on a display: its frames one after the other", async ({ brows
   await page.goto(`${origin}/#page=${pageId}`);
   await page.reload();
   await page.getByRole("button", { name: "Page actions" }).first().click();
+  await menuLevel(page, "More");
   await page.getByRole("menuitem", { name: "Show on a display …" }).click();
   await page.getByRole("dialog").getByRole("button", { name: display.name }).click();
   // A picture that really arrives, on the remote and on the display.

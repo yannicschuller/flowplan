@@ -6,7 +6,8 @@
 // step back the way the interface is built:
 //
 //   1. an open dialog, sheet or menu closes (the topmost one);
-//   2. a part of a page closes: a comment thread, then an open record;
+//   2. a part of a page closes: a comment thread, then an open record (one
+//      opened from another place goes back there);
 //   3. a section of the settings (personal or the instance's, #532) goes to
 //      the settings' start page – or, opened from another place (a
 //      notification of the inbox, a link on a page, #775), back to that
@@ -75,6 +76,8 @@ export function parentLocation(fragment: string, stack: readonly string[], befor
   if (hash.startsWith("page=")) {
     const target = parsePageLocation(hash);
     if (target?.threadId) return { hash: pageLocationHash({ pageId: target.pageId, rowId: target.rowId }).slice(1), pop: false };
+    // Opened from elsewhere (My tasks, a link): back there; else the database.
+    if (target?.rowId && before && locationKey(before) && parsePageLocation(before)?.pageId !== target.pageId) return { hash: before, pop: true };
     if (target?.rowId) return { hash: pageLocationHash({ pageId: target.pageId }).slice(1), pop: false };
   }
   const settings = parseSettingsHash(hash);
@@ -101,7 +104,11 @@ export function parentLocation(fragment: string, stack: readonly string[], befor
 // the last in the document (portals go to the end of <body>).
 const LAYERS =
   '[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [role="alertdialog"][data-state="open"], [aria-modal="true"]';
-const openLayerElements = () => [...document.querySelectorAll<HTMLElement>(LAYERS)].filter((el) => el.isConnected && !el.closest("[hidden], [inert]"));
+// A record that fills a phone's screen under an address of its own is the
+// place itself, not something on top of one: back leaves it through the
+// history, to wherever it was opened from.
+const ROUTED_RECORD = "record-routed";
+const openLayerElements = () => [...document.querySelectorAll<HTMLElement>(LAYERS)].filter((el) => el.isConnected && !el.classList.contains(ROUTED_RECORD) && !el.closest("[hidden], [inert]"));
 const topLayer = (): HTMLElement | null => openLayerElements().at(-1) ?? null;
 const isOpen = (el: HTMLElement) => el.isConnected && el.getAttribute("data-state") !== "closed";
 

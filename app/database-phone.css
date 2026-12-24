@@ -999,8 +999,16 @@
 .record-dialog-phone .editor-wrapper:not(.focus-inside) .editor-toolbar.record-toolbar {
   display: none;
 }
-.modal.record-dialog-phone:has(.record-toolbar)::after {
+.modal.record-dialog-phone:not(:has(.editor-wrapper.writing)):has(.record-toolbar)::after {
   height: 24px;
+}
+/* The way to its database, of a record opened from elsewhere. */
+.record-to-database {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-left: auto;
 }
 
 /* ---- The ⋯ sheet of the record ---- */

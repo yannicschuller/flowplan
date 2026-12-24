@@ -197,16 +197,6 @@ export function swipeRightChange(
   return { field: status, value: options[(at + 1) % options.length], kind: "status" };
 }
 
-// ---- The full-screen record ----
-
-/** Where a record stands in the view's order: "3 von 24" and its neighbours. */
-export function pagerPosition(ids: readonly string[], current: string) {
-  const order = [...new Set(ids)];
-  const index = order.indexOf(current);
-  if (index < 0) return null;
-  return { index, total: order.length, previous: order[index - 1] ?? null, next: order[index + 1] ?? null };
-}
-
 // ---- "Tabelle" per view on this device ----
 
 export const PHONE_TABLE_KEY = "flowplan-phone-table";

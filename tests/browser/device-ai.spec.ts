@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
+import { menuLevel } from "./page-top-bar";
 
 keepInstanceAi();
 
@@ -95,6 +96,7 @@ async function selectParagraph(page: Page) {
 }
 async function openPageMenu(page: Page) {
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await menuLevel(page);
 }
 
 test("writing assistant runs on the device: streamed, with the chip, nothing to the server", async ({ page }, info) => {

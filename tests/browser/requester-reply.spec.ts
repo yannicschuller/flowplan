@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { openRecord } from "./phone-record";
 
 // Replies to requesters by e-mail (#1093): a record of a database fed by an
 // inbound address with replies on shows "Intern | Antwort an Anfragende"
@@ -56,7 +57,7 @@ test("reply to requester: the choice above the comment box, marks of sent replie
   expect(status).toMatchObject({ enabled: true, requesters: ["kim@customer.example"], mayReply: true });
 
   await page.goto(`/#page=${db.id}&row=${row.id}&full=1`);
-  const record = page.locator(".record-page");
+  const record = openRecord(page);
   const kind = record.locator(".record-comment-kind");
   await expect(kind).toBeVisible({ timeout: LOAD });
   await expect(kind.getByRole("button", { name: "Intern" })).toHaveAttribute("aria-pressed", "true");

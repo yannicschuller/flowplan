@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { openPageMenu } from "./page-top-bar";
+import { menuLevel, openPageMenu } from "./page-top-bar";
 
 // On a phone the page's top bar holds the sidebar button, the title and ⋯
 // (components/workspace-app.tsx); follow, favourite and share are at the top
@@ -46,18 +46,46 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
   await expect
     .poll(async () => (await (await page.request.get("/api/bootstrap")).json()).favorites as string[])
     .toContain(pageId);
-  const bell = menu.getByRole("menuitemcheckbox", { name: "Folgen", exact: true });
-  await expect(bell).toHaveAttribute("aria-checked", "true");
-  await bell.click();
-  await expect(bell).toHaveAttribute("aria-checked", "false");
-  await bell.click();
-  await expect(bell).toHaveAttribute("aria-checked", "true");
   // Share opens the share dialog.
   await menu.getByRole("menuitem", { name: "Teilen", exact: true }).click();
   const share = page.getByRole("dialog", { name: "Seite teilen", exact: true });
   await expect(share).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(share).toHaveCount(0);
+
+  // The first level fits the screen: what one looks for, the trash last.
+  await openPageMenu(page);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Teilen", "Umbenennen …", "Verschieben", "Duplizieren", "Kommentare", "Exportieren", "Darstellung …", "Mehr …", "In den Papierkorb"]);
+  await expect(menu.getByRole("menuitem", { name: "In den Papierkorb" })).toBeInViewport({ ratio: 1 });
+  // A level of its own names itself and leads back, by its row and by the
+  // browser's back; the page stays.
+  await menuLevel(page, "Darstellung");
+  const sheet = page.locator(".page-menu-sheet");
+  await expect(sheet.getByRole("heading", { name: "Darstellung", exact: true })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "In den Papierkorb" })).toHaveCount(0);
+  await menu.getByRole("menuitem", { name: "Zurück", exact: true }).click();
+  await expect(menu.getByRole("menuitem", { name: "Darstellung …" })).toBeFocused();
+  await menuLevel(page);
+  await expect(sheet.getByRole("heading", { name: "Mehr", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(menu.getByRole("menuitem", { name: "Mehr …" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`page=${pageId}`));
+  await menuLevel(page);
+  const bell = menu.getByRole("menuitemcheckbox", { name: /^Folgen/ });
+  await expect(bell).toHaveAttribute("aria-checked", "true");
+  await bell.click();
+  await expect(bell).toHaveAttribute("aria-checked", "false");
+  await bell.click();
+  await expect(bell).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  // "Umbenennen …" asks for the name.
+  await openPageMenu(page);
+  await menu.getByRole("menuitem", { name: "Umbenennen …" }).click();
+  const rename = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Umbenennen", exact: true }) });
+  await expect(rename.getByRole("textbox")).toHaveValue(title);
+  await rename.getByRole("textbox").fill(`${title} neu`);
+  await rename.getByRole("button", { name: "Umbenennen", exact: true }).click();
+  await expect(crumb).toHaveText(`${title} neu`);
 
   // No comments yet: "Kommentare" in the menu, none in the bar.
   await expect(bar.getByRole("button", { name: /^Kommentare/ })).toHaveCount(0);
@@ -72,7 +100,6 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
   await expect(comments).toBeVisible();
   await expect(comments).toContainText("1");
   await (await openPageMenu(page)).getByRole("menuitemcheckbox", { name: "Favorit", exact: true }).waitFor();
-  await expect(page.getByRole("menu").getByRole("menuitem", { name: "Kommentare", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await comments.click();
   await expect(panel).toBeVisible();

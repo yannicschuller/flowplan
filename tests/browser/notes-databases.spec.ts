@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { onPhone, openRecord, recordMenuItem } from "./phone-record";
+import { menuLevel } from "./page-top-bar";
 
 // Databases as note collections (issues #26, #27, #28): the kind on
 // creation, quick capture and sharing into a database, Markdown import.
@@ -109,6 +111,7 @@ test("a page moves into a database; records and databases export from their menu
   await page.keyboard.type("Schritt eins.");
   await expect.poll(async () => (await (await page.request.get(`/api/pages/${guide}`)).json()).html as string, { timeout: 15000 }).toContain("Schritt eins");
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "In Datenbank verschieben …" }).click();
   const dialog = page.getByRole("dialog", { name: "In Datenbank verschieben" });
   await dialog.getByLabel("Datenbank").selectOption(database);
@@ -116,21 +119,18 @@ test("a page moves into a database; records and databases export from their menu
   await dialog.getByRole("button", { name: "Verschieben" }).click();
   await expect(page).toHaveURL(new RegExp(`page=${database}&row=`));
   // A documents database opens its records as pages of their own (#231).
-  const record = page.locator(".record-page");
+  const record = openRecord(page);
   await expect(record).toContainText("Schritt eins.");
 
   // The record's menu exports it as Markdown with frontmatter.
-  await record.getByRole("button", { name: "Weitere Aktionen" }).click();
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByRole("menuitem", { name: "Als Markdown exportieren (.md)" }).click(),
-  ]);
+  const [download] = await Promise.all([page.waitForEvent("download"), recordMenuItem(page, record, "Als Markdown exportieren (.md)")]);
   const text = await (await import("node:fs/promises")).readFile((await download.path())!, "utf8");
   expect(text).toMatch(new RegExp(`^---\\ntitle: Anleitung ${stamp}\\n`));
   expect(text).toContain("Schritt eins.");
   await page.keyboard.press("Escape");
   // Back to the database by the path in the top bar.
-  await page.locator(".topbar .breadcrumb-path").getByRole("link", { name: `Wissen ${stamp}` }).click();
+  if (onPhone(page)) await page.goto(`/#page=${database}`);
+  else await page.locator(".topbar .breadcrumb-path").getByRole("link", { name: `Wissen ${stamp}` }).click();
 
   // The database toolbar has one export menu with CSV and Markdown.
   await page.getByRole("button", { name: "Exportieren", exact: true }).click();

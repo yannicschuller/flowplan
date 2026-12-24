@@ -314,7 +314,7 @@ test("the record's ⋯ holds the rarer actions as one sheet", async ({ page }, i
   await dialog.getByRole("button", { name: "Weitere Aktionen" }).tap();
   const menu = page.getByRole("dialog", { name: "Rechnung prüfen" });
   await expect(menu).toBeVisible();
-  for (const name of ["Zu Favoriten", "Link kopieren", "Teilen", "Als Seite öffnen", "Symbol hinzufügen", "Cover hinzufügen", "Eigenschaften anordnen", "Als Markdown exportieren (.md)", "Eintrag löschen"])
+  for (const name of ["Zu Favoriten", "Link kopieren", "Teilen", "Symbol hinzufügen", "Cover hinzufügen", "Eigenschaften anordnen", "Als Markdown exportieren (.md)", "In den Papierkorb"])
     await expect(menu.getByRole("button", { name })).toBeVisible();
   // Arranging the properties shows their handles, until "Fertig".
   await menu.getByRole("button", { name: "Eigenschaften anordnen" }).tap();
@@ -324,7 +324,7 @@ test("the record's ⋯ holds the rarer actions as one sheet", async ({ page }, i
   await expect(dialog.locator(".record-property-handle")).toHaveCount(0);
   // Deleting from the sheet closes the record.
   await dialog.getByRole("button", { name: "Weitere Aktionen" }).tap();
-  await menu.getByRole("button", { name: "Eintrag löschen" }).tap();
+  await menu.getByRole("button", { name: "In den Papierkorb" }).tap();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator(".phone-card")).toHaveCount(2);
   await expect.poll(async () => ((await read(db.id)).rows as { id: string }[]).some((r) => r.id === db.rows[1])).toBe(false);

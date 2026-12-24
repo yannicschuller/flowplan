@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // "Kompakter Kopf" (#1078, lib/compact-header.ts): switched on in the page
 // menu, a database page shows its title small in the row of the view tabs,
@@ -36,8 +37,9 @@ test("the compact header puts the title beside the view tabs and saves room (#10
   const welcome = page.getByRole("dialog", { name: /Willkommen bei Flowplan/ });
   if (await welcome.isVisible().catch(() => false)) await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
-  // In the submenu "Darstellung"; on phones a section of the sheet
-  // (components/page-menu.tsx Sub), no item to open.
+  await menuLevel(page, "Darstellung");
+  // In the submenu "Darstellung"; on phones a level of the sheet
+  // (components/page-menu.tsx Sub).
   if (!phone) await page.getByRole("menuitem", { name: "Darstellung", exact: true }).click();
   const compact = page.getByRole("menuitem", { name: /Kompakter Kopf/ });
   if (!phone) {

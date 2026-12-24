@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
+import { recordMenuItem } from "./phone-record";
+import { menuLevel } from "./page-top-bar";
 
 // QR codes for every page and record and QR label sheets of a database
 // (#448): the page's ⋯ menu and a record's menu open the form's QR dialog
@@ -56,6 +58,7 @@ test("a page's QR code: from the ⋯ menu, its own address, SVG download and a p
   await stubPrint(page);
 
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "QR-Code", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "QR-Code der Seite" });
   await expect(dialog).toBeVisible();
@@ -97,8 +100,7 @@ test("a record's QR code: from the record's menu, the record's own address", asy
   await page.goto(`/#page=${db.id}&row=${row.id}`);
   await dismissWelcome(page);
   const record = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Weitere Aktionen" }) });
-  await record.getByRole("button", { name: "Weitere Aktionen" }).click();
-  await page.getByRole("menuitem", { name: "QR-Code", exact: true }).click();
+  await recordMenuItem(page, record, "QR-Code");
   const dialog = page.getByRole("dialog", { name: "QR-Code des Eintrags" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("img", { name: "QR-Code mit dem Link zum Eintrag" })).toBeVisible();

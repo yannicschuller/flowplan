@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { menuLevel } from "./page-top-bar";
 
 // Footnotes, right-to-left text and the Markdown source view in the editor.
 async function newPage(page: Page, title: string) {
@@ -107,6 +108,7 @@ test("Markdown source view: edit, apply as one undoable change, kept blocks", as
   await page.keyboard.type("Ein **fetter** Absatz");
   await page.waitForTimeout(800);
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Als Markdown bearbeiten" }).click();
   const source = page.getByRole("textbox", { name: "Markdown" });
   await expect(source).toHaveValue(/^## Titel\n\nEin \*\*fetter\*\* Absatz\n$/);

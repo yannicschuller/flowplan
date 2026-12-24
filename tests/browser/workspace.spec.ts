@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
-import { openShare } from "./page-top-bar";
+import { openShare, menuLevel } from "./page-top-bar";
 import { formProof } from "./form-proof";
 import { addViewButton, openAdvancedFilter, openView, phoneNewRecord, searchView } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
@@ -864,6 +864,7 @@ test("saved page templates create complete independent databases from the galler
   await page
     .getByRole("button", { name: "Seitenaktionen", exact: true })
     .click();
+  await menuLevel(page);
   await page
     .getByRole("menuitem", { name: "Als Vorlage speichern", exact: true })
     .click();
