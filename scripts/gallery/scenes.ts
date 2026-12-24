@@ -356,6 +356,36 @@ async function slaExample(ctx: SceneContext) {
   await update("Password reset mail", { status: "Done" });
   return { db, rows };
 }
+// An order whose customer is chosen from a database with a status and a
+// country (#1694); one linked customer is not active.
+async function relationFilterExample(ctx: SceneContext) {
+  const table = { id: "table", name: "Table", type: "table", filters: [], sorts: [], default: true };
+  const database = async (title: string, fields: unknown[]) => {
+    const id = await ctx.fixture({ kind: "database", title });
+    const { database: db } = await (await ctx.api.get(`/api/pages/${id}`)).json();
+    await ctx.command({ action: "database.update", pageId: id, version: db.version, fields, views: [table] });
+    return id;
+  };
+  const customers = await database("Customers", [
+    { id: "title", name: "Name", type: "text" },
+    { id: "status", name: "Status", type: "select", options: ["Active", "Former"], optionColors: { Active: "green" } },
+    { id: "country", name: "Country", type: "select", options: ["Germany", "France"] },
+  ]);
+  const ids: string[] = [];
+  for (const [title, status, country] of [
+    ["Example Foundation", "Active", "Germany"],
+    ["Northwind", "Former", "Germany"],
+    ["Acme", "Active", "Germany"],
+    ["Contoso", "Active", "France"],
+  ])
+    ids.push((await ctx.command({ action: "row.create", pageId: customers, cells: { title, status, country } })).id);
+  const orders = await database("Orders", [
+    { id: "title", name: "Order", type: "text" },
+    { id: "customer", name: "Customer", type: "relation", relationPage: customers },
+  ]);
+  const { id: order } = await ctx.command({ action: "row.create", pageId: orders, cells: { title: "Spring campaign", customer: [ids[0], ids[1]] } });
+  return { orders, order: order as string };
+}
 // Birthdays with a formula "Next birthday" in the format "Date" (#1385),
 // and a calendar placed by it; the next birthdays fall in the gallery's
 // month (GALLERY_DAY), so nothing depends on today's date.
@@ -712,6 +742,708 @@ async function openDrawer(page: Page) {
   await page.locator(".mobile-tab-bar, .topbar").getByRole("button", { name: "Open navigation", exact: true }).first().click();
   await page.locator(".nav-open .sidebar").waitFor();
 }
+
+// A folder (#1658) with two subfolders, a document below it and some files.
+// The files' dates are the day of the run: the scenes show a fixed one.
+async function folderFixture(ctx: SceneContext, title: string) {
+  const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
+  const { samplePdf } = await import("../../tests/helpers/pdf");
+  const id = await ctx.fixture({ kind: "folder", title });
+  const below = async (kind: string, name: string) =>
+    (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, parentId: id, kind, title: name })).id as string;
+  const upload = async (pageId: string, name: string, mimeType: string, buffer: Buffer) => {
+    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
+    if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+    return (await response.json()) as { id: string; url: string };
+  };
+  const contracts = await below("folder", "Contracts");
+  await below("folder", "Photos");
+  await below("document", "What belongs here");
+  await upload(contracts, "Lease.pdf", "application/pdf", samplePdf(["Lease"]));
+  const picture = (i: number) => diagramPng(480, 360, DIAGRAM_REGIONS.map((r, k) => ({ ...r, x: (r.x + i * 0.17 + k * 0.03) % 0.75, y: (r.y + i * 0.11) % 0.7 })));
+  const files = [
+    await upload(id, "Floor plan.png", "image/png", picture(1)),
+    await upload(id, "Offer kitchen.pdf", "application/pdf", samplePdf(["Offer for the new kitchen"])),
+    await upload(id, "Costs 2026.csv", "text/csv", Buffer.from("Item,Amount\nPaint,240\nTiles,1180\n")),
+    await upload(id, "Living room before the renovation, seen from the hallway door.png", "image/png", picture(2)),
+    await upload(id, "Measurements.txt", "text/plain", Buffer.from("Hall 3.2 m\n")),
+  ];
+  return { id, contracts, files };
+}
+async function folderDates(page: Page) {
+  await page.locator(".folder-date").first().waitFor({ state: "attached" });
+  await page.locator(".folder-date").evaluateAll((dates) => dates.forEach((d, i) => (d.textContent = `9/${20 - i}/2026`)));
+}
+// How a folder is shown is kept on the device: set before the page opens.
+const folderLook = (page: Page, view: "list" | "tiles") => page.addInitScript((value) => localStorage.setItem("flowplan.folder-look", value), JSON.stringify({ view, sort: "name", dir: "asc" }));
+const folderCovers = ["components/folder-view.tsx", "components/file-thumb.tsx", "components/item-menu.ts", "app/folder.css"];
+const folderScenes: Scene[] = [
+  {
+    id: "folder-list",
+    group: "Pages",
+    title: "Folder as a list",
+    covers: [...folderCovers, "components/workspace-app.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Floor plan.png" }).waitFor();
+      await folderDates(page);
+    },
+  },
+  {
+    id: "folder-tiles",
+    group: "Pages",
+    title: "Folder as tiles",
+    covers: folderCovers,
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (tiles)");
+      await folderLook(page, "tiles");
+      await ctx.open(`#page=${id}`);
+      await page.locator(".folder-picture canvas, .folder-picture img").first().waitFor();
+      await folderDates(page);
+    },
+  },
+  {
+    id: "folder-empty",
+    group: "Pages",
+    title: "Empty folder",
+    covers: folderCovers,
+    steps: async (page, ctx) => {
+      await ctx.open(`#page=${await ctx.fixture({ kind: "folder", title: "Receipts" })}`);
+      await page.getByText("The folder is empty").waitFor();
+    },
+  },
+  {
+    id: "folder-selection",
+    group: "Pages",
+    title: "Folder: several files selected, a file's menu",
+    covers: [...folderCovers, "components/context-menu.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (selected)");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("checkbox", { name: "Select Floor plan.png" }).check({ force: true });
+      await page.getByRole("checkbox", { name: "Select Offer kitchen.pdf" }).check({ force: true });
+      await folderDates(page);
+      await button(page, "Actions for Offer kitchen.pdf").click();
+      await page.getByRole("menuitem", { name: "Move …" }).waitFor();
+    },
+  },
+  {
+    // The target is published and a document shows one of the files: what
+    // the move changes is said before it.
+    id: "folder-move",
+    group: "Dialogs",
+    title: "Move files to another folder",
+    covers: ["components/folder-target-dialog.tsx", "components/move-target-picker.tsx", "app/folder.css"],
+    steps: async (page, ctx) => {
+      const { id, contracts, files } = await folderFixture(ctx, `Renovation (${ctx.variant.id})`);
+      await ctx.fixture({ title: "Plan of the flat", html: `<p>The plan:</p><img src="${files[0].url}" alt="Floor plan">` });
+      await ctx.command({ action: "page.publish", pageId: contracts, enabled: true });
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await button(page, "Actions for Floor plan.png").click();
+      await page.getByRole("menuitem", { name: "Move …" }).click();
+      await waitDialog(page, "Move to a folder");
+      await page.getByLabel("Search folder").fill("Contracts");
+      // This run's own: the other variants have a folder of the same name.
+      await page.getByRole("option").filter({ hasText: `Renovation (${ctx.variant.id})` }).filter({ hasText: "Contracts" }).first().click();
+      await page.locator(".folder-effects").waitFor();
+    },
+  },
+];
+
+// Versions of a file (#1659): a PDF with three contents, the second one
+// annotated. The days are the run's: the list shows fixed ones.
+const versionCovers = ["components/file-versions-dialog.tsx", "components/file-versions.tsx", "components/file-content.ts", "app/file-versions.css"];
+async function versionedPdf(page: Page, ctx: SceneContext, title: string, annotateLast = false) {
+  const { samplePdf } = await import("../../tests/helpers/pdf");
+  const folder = await ctx.fixture({ kind: "folder", title });
+  const send = async (fields: Record<string, string>, text: string) => {
+    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { ...fields, file: { name: "Offer kitchen.pdf", mimeType: "application/pdf", buffer: samplePdf([text]) } } });
+    if (!response.ok()) throw new Error(`upload: ${response.status()} ${await response.text()}`);
+    return (await response.json()) as { id: string; url: string };
+  };
+  const annotate = async (id: string) => {
+    const doc = { format: "flowplan-ink", version: 1, unit: "pt", pages: { "1": [{ id: "mark", type: "highlighter", color: "#ffd54a", width: 14, points: [70, 68, 0.5, 170, 68, 0.5, 260, 68, 0.5] }] } };
+    const response = await ctx.api.post(`/api/files/${id}/ink`, { headers: { origin: ctx.origin }, data: { base: 0, doc } });
+    if (!response.ok()) throw new Error(`ink: ${response.status()} ${await response.text()}`);
+  };
+  const { id } = await send({ pageId: folder }, "Offer for the new kitchen: 8,400");
+  const next = (text: string) => send({ purpose: "version", fileId: id }, text);
+  await next("Offer for the new kitchen: 7,900");
+  if (!annotateLast) await annotate(id);
+  await next("Offer for the new kitchen, with the worktop: 8,150");
+  if (annotateLast) await annotate(id);
+  await page.route(`**/api/files/${id}/versions`, async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    if (Array.isArray(json.versions)) json.versions.forEach((v: { createdAt: string }, i: number) => (v.createdAt = `2026-09-${20 - 4 * i} 0${9 - i}:15:00`));
+    await route.fulfill({ response, json });
+  });
+  await folderLook(page, "list");
+  await ctx.open(`#page=${folder}`);
+  await page.getByRole("link", { name: "Offer kitchen.pdf" }).waitFor();
+  await folderDates(page);
+  return { folder, id };
+}
+// A whole folder chosen on the computer (#1660): handed to the page as its
+// folder picker does, which phones do not have.
+async function pickTree(page: Page, folderId: string, spaceId: string, files: Record<string, string>) {
+  await page.evaluate(
+    ({ folderId, spaceId, files }) => {
+      const picked = Object.entries(files).map(([path, content]) => {
+        const file = new File([content], path.split("/").pop()!, { type: path.endsWith(".pdf") ? "application/pdf" : "text/plain" });
+        Object.defineProperty(file, "webkitRelativePath", { value: path });
+        return file;
+      });
+      window.dispatchEvent(new CustomEvent("flowplan:folder-upload", { detail: { folderId, spaceId, files: [], tree: { picked } } }));
+    },
+    { folderId, spaceId, files },
+  );
+}
+// Links to collect files (#1661): the owner's dialog on a real folder, the
+// visitor's page on a real link with the sending made up, so nothing depends
+// on the spam check's seconds.
+const collectOwnerCovers = ["components/collect-dialog.tsx", "app/collect.css"];
+const collectPageCovers = ["components/collect-client.tsx", "components/collect-frame.tsx", "components/form-proof.tsx", "app/collect.css"];
+const COLLECT_UNTIL = Date.UTC(2030, 5, 30, 16);
+async function collectLink(ctx: SceneContext, title: string, extra: Record<string, unknown> = {}) {
+  const pageId = await ctx.fixture({ kind: "folder", title });
+  const link = (await ctx.command({
+    action: "collect.create",
+    pageId,
+    title: "Photos of the summer party",
+    intro: "Please send your best pictures by the end of June.\nWe make a book out of them.",
+    expiresAt: COLLECT_UNTIL,
+    options: { types: ["image", "video"] },
+    ...extra,
+  })) as { id: string; url: string };
+  return { pageId, id: link.id, path: new URL(link.url).pathname };
+}
+const collectFile = (name: string, kb: number, mimeType = "image/jpeg") => ({ name, mimeType, buffer: Buffer.alloc(kb * 1024, 1) });
+// Files whose name begins with "Way" stay on their way.
+async function collectAnswers(page: Page) {
+  let last = 0;
+  const onWay = new Set<string>();
+  await page.route("**/api/collect/**", async (route) => {
+    const request = route.request();
+    const [, what, file] = new URL(request.url()).pathname.split("/").slice(3);
+    const json = (body: unknown) => route.fulfill({ json: body });
+    if (what === "challenge") return await json({ challenge: null });
+    if (what === "visit") return await json(request.method() === "GET" ? { files: [] } : { visit: "gallery" });
+    if (what === "done") return await json({ ok: true });
+    if (!file) {
+      const { name } = request.postDataJSON() as { name: string };
+      const id = String(++last);
+      if (name.startsWith("Way")) onWay.add(id);
+      return await json({ id, partSize: 8 * 1024 * 1024 });
+    }
+    if (request.method() === "PUT") return onWay.has(file) ? undefined : await json({ received: 1 });
+    return await json({ id: file, name: file === "1" ? "Dance floor.jpg" : "Garland.jpg", size: file === "1" ? 2_400 * 1024 : 1_100 * 1024 });
+  });
+}
+async function collectStart(page: Page, ctx: SceneContext, title: string) {
+  const { path } = await collectLink(ctx, title);
+  await collectAnswers(page);
+  await ctx.open(path);
+  await page.getByLabel("Your name").fill("Ada Jensen");
+  await button(page, "On to the files").click();
+  await page.getByText("Choose files", { exact: true }).waitFor();
+}
+const collectPick = (page: Page, files: ReturnType<typeof collectFile>[]) => page.locator('.collect-pick input[type="file"]').setInputFiles(files);
+const collectScenes: Scene[] = [
+  {
+    id: "collect-links",
+    group: "Dialogs",
+    title: "Collect files: a folder's links",
+    covers: [...collectOwnerCovers, "components/folder-view.tsx", "components/link-protection.tsx"],
+    steps: async (page, ctx) => {
+      const { pageId } = await collectLink(ctx, "Party (links)");
+      const second = (await ctx.command({ action: "collect.create", pageId, title: "Receipts for the tax return", password: crypto.randomUUID(), expiresAt: null })) as { id: string };
+      await ctx.command({ action: "collect.update", pageId, id: second.id, enabled: false });
+      await ctx.open(`#page=${pageId}`);
+      await button(page, "Collect files …").first().click();
+      await waitDialog(page, "Collect files");
+      await dialog(page, "Collect files").getByText("paused").waitFor();
+      // The addresses are new with every run.
+      await page.locator(".collect-url input").evaluateAll((inputs) => inputs.forEach((i, n) => ((i as HTMLInputElement).value = `https://flowplan.example/collect/${n + 1}`)));
+    },
+  },
+  {
+    id: "collect-new",
+    group: "Dialogs",
+    title: "Collect files: a new link",
+    covers: collectOwnerCovers,
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Party (new)" });
+      await ctx.open(`#page=${id}`);
+      await button(page, "Collect files …").first().click();
+      await waitDialog(page, "Collect files");
+      await button(dialog(page, "Collect files"), "New link to collect files").click();
+      await page.getByRole("textbox", { name: "Title" }).last().fill("Photos of the summer party");
+      await page.getByRole("checkbox", { name: "Images" }).check();
+      await page.getByText("Limits", { exact: true }).click();
+    },
+  },
+  {
+    id: "collect-share-dialog",
+    group: "Dialogs",
+    title: "Share dialog of a folder – links and collecting files",
+    covers: ["components/share-dialog.tsx", "app/share-dialog.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Party (share)" });
+      await ctx.open(`#page=${id}`);
+      await openShare(page, ctx);
+      await waitDialog(page, "Share page");
+      await dialog(page, "Share page").getByRole("tab", { name: /^Links/ }).click();
+      await dialog(page, "Share page").getByText("Collect files", { exact: true }).waitFor();
+    },
+  },
+  {
+    id: "collect-start",
+    group: "Public",
+    title: "Send files – the start",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      const { path } = await collectLink(ctx, "Party (start)", { options: { types: ["image", "video"], email: "optional" } });
+      await collectAnswers(page);
+      await ctx.open(path);
+      await page.getByLabel("Your name").waitFor();
+    },
+  },
+  {
+    id: "collect-sending",
+    group: "Public",
+    title: "Send files – on their way, arrived and refused",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      await collectStart(page, ctx, "Party (sending)");
+      await collectPick(page, [collectFile("Dance floor.jpg", 2_400), collectFile("Garland.jpg", 1_100)]);
+      await page.locator('.collect-files [data-state="sent"]').nth(1).waitFor();
+      await collectPick(page, [collectFile("Way to the lake.jpg", 3_100), collectFile("Way back.mp4", 5_200, "video/mp4"), collectFile("Cake.jpg", 900), collectFile("Guest list.xlsx", 40)]);
+      await page.locator('.collect-files [data-state="refused"]').waitFor();
+      await page.locator('.collect-files [data-state="sending"]').nth(1).waitFor();
+    },
+  },
+  {
+    id: "collect-done",
+    group: "Public",
+    title: "Send files – done",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      await collectStart(page, ctx, "Party (done)");
+      await collectPick(page, [collectFile("Dance floor.jpg", 2_400), collectFile("Garland.jpg", 1_100)]);
+      await page.locator('.collect-files [data-state="sent"]').nth(1).waitFor();
+      await button(page, "Done").click();
+      await page.getByRole("heading", { name: "Thank you, everything is there" }).waitFor();
+    },
+  },
+  {
+    id: "collect-ended",
+    group: "Public",
+    title: "Send files – a link that takes nothing",
+    signedOut: true,
+    covers: collectPageCovers,
+    steps: async (page, ctx) => {
+      const { pageId, id, path } = await collectLink(ctx, "Party (ended)");
+      await ctx.command({ action: "collect.update", pageId, id, enabled: false });
+      await ctx.open(path);
+      await page.getByRole("heading", { name: "You can't send anything here right now" }).waitFor();
+    },
+  },
+  {
+    id: "collect-password",
+    group: "Public",
+    title: "Send files – the password",
+    signedOut: true,
+    covers: [...collectPageCovers, "components/share-password-form.tsx"],
+    steps: async (page, ctx) => {
+      const { path } = await collectLink(ctx, "Party (password)", { password: crypto.randomUUID() });
+      await ctx.open(path);
+      await page.getByRole("heading", { name: "This link is protected" }).waitFor();
+    },
+  },
+];
+// Editing office files (#1664). The gallery's server has no office server;
+// one for all would add its buttons to every other folder scene. So what the
+// app hears of it is made up here, scene by scene, and the editor is a sheet
+// of paper served from this origin.
+const officeCovers = ["components/office-edit-link.tsx", "lib/office-client.ts", "app/office-edit.css"];
+const officePageCovers = ["components/office-page.tsx", "app/office/[id]/page.tsx", "app/office-edit.css"];
+const OFFICE_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const OFFICE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+async function officeFiles(ctx: SceneContext, pageId: string) {
+  const { docx } = await import("../../tests/helpers/office-fixtures");
+  const upload = async (name: string, mimeType: string, buffer: Buffer) => {
+    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
+    if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+    return (await response.json()) as { id: string; url: string };
+  };
+  return {
+    letter: await upload("Letter to the landlord.docx", OFFICE_DOCX, await docx([{ heading: 1, text: "The kitchen" }, { text: "Dear Ms Jensen, we would like to renovate the kitchen in spring." }, { bullet: "New worktop" }, { bullet: "Tiles behind the sink" }])),
+    costs: await upload("Costs.xlsx", OFFICE_XLSX, await excelWorkbook({ Costs: [["Item", "Amount"], ["Paint", "240"], ["Tiles", "1180"]] })),
+  };
+}
+// Opens `hash` with an office server the app was told of.
+async function withOffice(page: Page, ctx: SceneContext, hash: string) {
+  const office = { edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], newFormat: "ooxml" };
+  const answer = async (route: Parameters<Parameters<Page["route"]>[1]>[0], patch: (json: any) => object) => {
+    const headers = { ...route.request().headers() };
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
+    if (!response.ok()) return route.fulfill({ response });
+    await route.fulfill({ response, json: patch(await response.json()) });
+  };
+  await page.route("**/api/bootstrap?*", (route) => answer(route, (boot) => ({ ...boot, instance: { ...boot.instance, office } })));
+  await page.route("**/api/pages/*/folder?*", (route) => answer(route, (listing) => ({ ...listing, office: true })));
+  await page.route("**/api/files/*/name", (route) => answer(route, (file) => ({ ...file, office: "edit" })));
+  await ctx.open("#tasks");
+  // The start page loads the bootstrap again, through this route.
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
+  await page.evaluate((h) => {
+    location.hash = h;
+  }, hash);
+}
+async function officeEditor(page: Page, ctx: SceneContext, title: string, { mode = "edit", minutes = 600 }: { mode?: "edit" | "view"; minutes?: number } = {}) {
+  const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title }));
+  await page.route("**/api/office/open", async (route) =>
+    route.fulfill({
+      json: { name: "Letter to the landlord.docx", mode, action: `${ctx.origin}/gallery-office-editor`, origin: ctx.origin, token: "gallery", ttl: (await page.evaluate(() => Date.now())) + minutes * 60_000 },
+    }),
+  );
+  await page.route("**/gallery-office-editor", (route) =>
+    route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: `<!doctype html><meta charset="utf-8"><title>Editor</title><style>body{margin:0;padding:24px;background:#d9d9d9;font:16px/1.6 sans-serif}article{max-width:560px;min-height:640px;margin:auto;padding:48px;background:#fff;color:#222}</style><article><h1>The kitchen</h1><p>Dear Ms Jensen, we would like to renovate the kitchen in spring.</p></article><script>parent.postMessage(JSON.stringify({MessageId:"App_LoadingStatus",Values:{Status:"Document_Loaded"}}),"*")</script>`,
+    }),
+  );
+  await ctx.open(`/office/${letter.id}`);
+  await page.frameLocator(".office-page-frame").getByRole("heading", { name: "The kitchen" }).waitFor();
+}
+const officeScenes: Scene[] = [
+  {
+    id: "office-folder-new",
+    group: "Pages",
+    title: "Folder with an office server: a new file",
+    covers: [...officeCovers, "components/folder-view.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (office)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).waitFor();
+      await folderDates(page);
+      await button(page, "New office file").click();
+      await page.getByRole("menuitem", { name: "Spreadsheet" }).waitFor();
+    },
+  },
+  {
+    id: "office-folder-menu",
+    group: "Pages",
+    title: "Folder with an office server: a file's menu",
+    covers: [...officeCovers, "components/folder-view.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (edit)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).waitFor();
+      await folderDates(page);
+      await button(page, "Actions for Letter to the landlord.docx").click();
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).waitFor();
+    },
+  },
+  {
+    id: "office-cards",
+    group: "Pages",
+    title: "Office files in a document, with Edit",
+    covers: [...officeCovers, "components/office-card.tsx", "components/sheet-card.tsx"],
+    steps: async (page, ctx) => {
+      const { letter, costs } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (files)" }));
+      const card = (kind: "office" | "sheet", url: string, name: string) => `<div data-${kind}-file="true" data-title="${name}" class="${kind}-block"><a href="${url}">${name}</a></div>`;
+      const id = await ctx.fixture({ title: "The kitchen", html: `<p>What we have so far:</p>${card("office", letter.url, "Letter to the landlord.docx")}${card("sheet", costs.url, "Costs.xlsx")}<p>Answer by Friday.</p>` });
+      await withOffice(page, ctx, `page=${id}`);
+      await page.locator("a.office-card-edit").nth(1).waitFor();
+    },
+  },
+  {
+    id: "office-viewer-edit",
+    group: "Dialogs",
+    title: "Preview of a text document, with Edit",
+    covers: [...officeCovers, "components/office-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (preview)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Letter to the landlord.docx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Letter to the landlord.docx" });
+      await viewer.getByText("New worktop").waitFor();
+      await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  {
+    id: "office-sheet-viewer-edit",
+    group: "Dialogs",
+    title: "Preview of a spreadsheet, with Edit",
+    covers: [...officeCovers, "components/sheet-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (sheet)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Costs.xlsx" });
+      await viewer.getByText("Tiles").waitFor();
+      await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  {
+    id: "office-record-files",
+    group: "Databases",
+    title: "Files property with office files, with Edit",
+    covers: [...officeCovers, "components/cell-input.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Renovation papers" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "papers", name: "Papers", type: "files" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [] }],
+      });
+      const { letter, costs } = await officeFiles(ctx, db);
+      const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "Kitchen", papers: [letter.url, costs.url] } })) as { id: string };
+      await withOffice(page, ctx, `page=${db}&row=${row.id}`);
+      await button(page, /^Papers: .*, change$/).click();
+      await page.getByRole("group", { name: "Papers", exact: true }).locator("[data-office-edit]").nth(1).waitFor();
+    },
+  },
+  {
+    id: "office-editor",
+    group: "Pages",
+    title: "Office editor",
+    covers: officePageCovers,
+    steps: async (page, ctx) => await officeEditor(page, ctx, "Renovation (editor)"),
+  },
+  {
+    // Only to look at, and shortly before the session ends.
+    id: "office-editor-ending",
+    group: "Pages",
+    title: "Office editor: view only, the session ends soon",
+    covers: officePageCovers,
+    steps: async (page, ctx) => {
+      await officeEditor(page, ctx, "Renovation (ending)", { mode: "view", minutes: 10 });
+      await page.getByText("This session ends in a few minutes.").waitFor();
+    },
+  },
+  {
+    id: "office-editor-refused",
+    group: "Pages",
+    title: "Office editor: a file that cannot be opened",
+    covers: officePageCovers,
+    steps: async (page, ctx) => {
+      // The gallery's server has no office server: its own answer.
+      const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (refused)" }));
+      await ctx.open(`/office/${letter.id}`);
+      await button(page, "Try again").waitFor();
+    },
+  },
+  {
+    // The connection test is made up; nothing is saved.
+    id: "admin-office-server",
+    group: "Admin",
+    title: "Extensions & domains: the office server",
+    covers: ["components/settings/admin/office-server.tsx", "components/settings/admin/extensions.tsx", "app/office-edit.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/office/test", (route) =>
+        route.fulfill({ json: { product: "collabora", edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], signed: true, host: "flowplan.example.org" } }),
+      );
+      await ctx.open("#settings/instance/extensions");
+      const group = page.locator("#office-server");
+      await group.scrollIntoViewIfNeeded();
+      await group.locator('input[type="url"]').fill("https://office.example.org");
+      await button(group, "Test connection").click();
+      await group.getByText("Collabora Online answers.").waitFor();
+    },
+  },
+];
+const treeCovers = ["components/folder-tree-upload.tsx", "components/folder-tree-uploads.tsx", "app/folder-tree.css"];
+const treeFiles = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Building site/Week ${1 + (i % 6)}/Report ${i + 1}.txt`, `Report ${i + 1}\n`.repeat(4000)]));
+const folderTreeScenes: Scene[] = [
+  {
+    // The storage and the largest file are the server's: shown smaller here,
+    // so something stays out.
+    id: "folder-tree-summary",
+    group: "Dialogs",
+    title: "Upload a whole folder: the summary before the start",
+    covers: [...treeCovers, "components/file-versions-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (tree)");
+      await folderLook(page, "list");
+      await page.route("**/api/command", async (route) => {
+        if (route.request().postDataJSON()?.action !== "folder.checkTree") return await route.continue();
+        const response = await route.fetch();
+        const json = await response.json();
+        json.limits.maxFileBytes = 100_000;
+        await route.fulfill({ response, json });
+      });
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Floor plan.png" }).waitFor();
+      await folderDates(page);
+      await pickTree(page, id, ctx.ids.spaceId, {
+        ...treeFiles(18),
+        "Building site/.DS_Store": "x",
+        "Building site/Film of the hall.txt": "x".repeat(120_000),
+      });
+      await waitDialog(page, "Upload “Building site”");
+    },
+  },
+  {
+    id: "folder-tree-names",
+    group: "Dialogs",
+    title: "Upload a whole folder: new version, keep both or skip",
+    covers: [...treeCovers, "components/file-versions-dialog.tsx", "app/file-versions.css"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Archive" });
+      const { folders } = (await ctx.command({ action: "folder.createTree", spaceId: ctx.ids.spaceId, parentId: id, paths: ["Offers", "Offers/2026"] })) as unknown as { folders: { id: string }[] };
+      for (const [i, name] of ["Kitchen.txt", "Bathroom.txt", "Windows.txt"].entries())
+        await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId: folders[i ? 1 : 0].id, file: { name, mimeType: "text/plain", buffer: Buffer.from("First offer\n") } } });
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Offers" }).first().waitFor();
+      await pickTree(page, id, ctx.ids.spaceId, { "Offers/Kitchen.txt": "Second offer\n", "Offers/2026/Bathroom.txt": "Second offer\n", "Offers/2026/Windows.txt": "First offer\n", "Offers/2026/Doors.txt": "New\n" });
+      await waitDialog(page, "Upload “Offers”");
+      await page.getByRole("radiogroup", { name: "For Offers/2026/Bathroom.txt" }).getByRole("radio", { name: "Skip" }).check();
+    },
+  },
+  {
+    // Some files arrive, the others stay on their way.
+    id: "folder-tree-progress",
+    group: "Pages",
+    title: "A whole folder on its way up",
+    covers: [...treeCovers, "components/file-page-uploads.tsx", "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Photos of the year" });
+      await ctx.open(`#page=${id}`);
+      await page.getByText("The folder is empty").waitFor();
+      let sent = 0;
+      await page.route("**/api/upload", async (route) => (++sent <= 9 ? await route.continue() : undefined));
+      await pickTree(page, id, ctx.ids.spaceId, treeFiles(24));
+      await waitDialog(page, "Upload “Building site”");
+      await dialog(page, "Upload “Building site”").getByRole("button", { name: "Upload", exact: true }).click();
+      await page.getByText("9 of 24 files").waitFor();
+      await page.getByRole("link", { name: "Building site" }).first().waitFor();
+    },
+  },
+  {
+    id: "folder-tree-paused",
+    group: "Pages",
+    title: "A whole folder stops: the same refusal again and again",
+    covers: treeCovers,
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Photos of the summer" });
+      await ctx.open(`#page=${id}`);
+      await page.getByText("The folder is empty").waitFor();
+      let sent = 0;
+      await page.route("**/api/upload", async (route) => (++sent <= 3 ? await route.continue() : await route.fulfill({ status: 413, json: { error: "The storage of the workspace is full." } })));
+      await pickTree(page, id, ctx.ids.spaceId, treeFiles(12));
+      await waitDialog(page, "Upload “Building site”");
+      await dialog(page, "Upload “Building site”").getByRole("button", { name: "Upload", exact: true }).click();
+      await page.getByText("The upload is waiting").waitFor();
+      await page.getByRole("link", { name: "Building site" }).first().waitFor();
+    },
+  },
+];
+const fileVersionScenes: Scene[] = [
+  {
+    id: "file-versions",
+    group: "Dialogs",
+    title: "Versions of a file",
+    covers: versionCovers,
+    steps: async (page, ctx) => {
+      await versionedPdf(page, ctx, "Offers");
+      await button(page, "Actions for Offer kitchen.pdf").click();
+      await page.getByRole("menuitem", { name: "Versions …" }).click();
+      await waitDialog(page, "Versions");
+      await page.locator(".file-version").nth(2).waitFor();
+    },
+  },
+  {
+    id: "file-version-upload",
+    group: "Dialogs",
+    title: "Upload a new version of an annotated PDF",
+    covers: [...versionCovers, "components/upload-bar.tsx"],
+    steps: async (page, ctx) => {
+      const { samplePdf } = await import("../../tests/helpers/pdf");
+      await versionedPdf(page, ctx, "Offers (annotated)", true);
+      await button(page, "Actions for Offer kitchen.pdf").click();
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("menuitem", { name: "Upload new version …" }).click()]);
+      await chooser.setFiles({ name: "Offer kitchen final.pdf", mimeType: "application/pdf", buffer: samplePdf(["Final offer"]) });
+      await waitDialog(page, "Upload new version");
+      await page.locator(".file-version-notes").waitFor();
+    },
+  },
+  {
+    id: "file-version-viewer",
+    group: "Dialogs",
+    title: "PDF viewer with annotations and versions",
+    covers: ["components/pdf-viewer-dialog.tsx", "components/pdf-viewer.tsx", "components/pdf-annotations.tsx", "components/pdf-links.tsx"],
+    steps: async (page, ctx) => {
+      await versionedPdf(page, ctx, "Offers (viewer)", true);
+      await page.getByRole("link", { name: "Offer kitchen.pdf" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Versions", exact: true }).waitFor();
+      await page.getByRole("dialog").locator("canvas").first().waitFor();
+    },
+  },
+  {
+    id: "folder-same-names",
+    group: "Dialogs",
+    title: "Files a folder already has: new version, keep both or skip",
+    covers: [...versionCovers, "components/file-page-uploads.tsx", "lib/same-names.ts"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation (again)");
+      await folderLook(page, "list");
+      await ctx.open(`#page=${id}`);
+      await page.getByRole("link", { name: "Floor plan.png" }).waitFor();
+      await folderDates(page);
+      const text = (name: string) => ({ name, mimeType: "text/plain", buffer: Buffer.from("New\n") });
+      const { samplePdf } = await import("../../tests/helpers/pdf");
+      await page.getByTestId("folder-upload-input").setInputFiles([
+        text("Measurements.txt"),
+        { name: "Offer kitchen.pdf", mimeType: "application/pdf", buffer: samplePdf(["Second offer"]) },
+        { name: "Costs 2026.csv", mimeType: "text/csv", buffer: Buffer.from("Item,Amount\nPaint,260\n") },
+      ]);
+      await waitDialog(page, "3 files already exist here");
+      await page.getByRole("radiogroup", { name: "For Costs 2026.csv" }).getByRole("radio", { name: "Keep both" }).check();
+    },
+  },
+  {
+    id: "admin-file-versions",
+    group: "Admin",
+    title: "Limits & retention: versions of files",
+    covers: ["components/settings/admin/limits.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(settingsHash({ area: "admin", section: "limits" }));
+      const field = page.getByText("Versions per file", { exact: true }).first();
+      await field.waitFor();
+      await field.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    },
+  },
+];
 
 // Templates, media, trash, settings …: a row of symbols, on phones
 // behind "More" in the drawer (tests/browser/sidebar-tools.ts). The keyboard
@@ -1319,13 +2051,28 @@ const pages: Scene[] = [
       await ctx.open(`#chat/${general.id}`);
       const field = page.locator(".chat-composer textarea").first();
       await field.waitFor();
-      await field.evaluate((el) => {
+      await field.evaluate(async (el) => {
         const data = new DataTransfer();
-        const png = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
-        data.items.add(new File([png], "screenshot.png", { type: "image/png" }));
+        for (const [name, from, to] of [
+          ["screenshot.png", "#7c9cf5", "#c9d6ff"],
+          ["plan.png", "#f2b36d", "#fbe6c9"],
+        ]) {
+          const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 300 });
+          const draw = canvas.getContext("2d")!;
+          const fill = draw.createLinearGradient(0, 0, 480, 300);
+          fill.addColorStop(0, from);
+          fill.addColorStop(1, to);
+          draw.fillStyle = fill;
+          draw.fillRect(0, 0, 480, 300);
+          draw.fillStyle = "#ffffff";
+          draw.fillRect(150, 90, 180, 24);
+          draw.fillRect(150, 138, 120, 24);
+          const png = await new Promise<Blob>((done) => canvas.toBlob((b) => done(b!), "image/png"));
+          data.items.add(new File([png], name, { type: "image/png" }));
+        }
         el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
       });
-      await page.locator(".chat-composer-files button").first().waitFor();
+      await page.locator(".chat-composer-files img").nth(1).waitFor();
     },
   },
   {
@@ -2257,7 +3004,7 @@ const pages: Scene[] = [
   },
   { id: "graph", group: "Pages", title: "Graph", path: "#graph" },
   { id: "trash", group: "Pages", title: "Trash", path: "#trash" },
-  { id: "media", group: "Pages", title: "Media library", path: "#media" },
+  { id: "media", group: "Pages", title: "Media library", path: "#media", covers: ["components/media-library.tsx", "components/file-thumb.tsx", "components/item-menu.ts"] },
   // A space shown as a library (#329): "New book" asks for a name only.
   {
     id: "library-new-book",
@@ -4307,6 +5054,50 @@ const databaseScenes: Scene[] = [
       await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
       await page.getByRole("searchbox", { name: "Customer: search records" }).fill("Example");
       await page.getByRole("button", { name: "Create “Example” in Customers" }).waitFor();
+    },
+  },
+  // The picker's filter (#1694): two conditions, one open, and a linked
+  // record that does not match them.
+  {
+    id: "record-relation-filter",
+    group: "Databases",
+    title: "Relation picker – filter the records",
+    covers: [
+      "components/cell-input.tsx",
+      "components/relation-filter-bar.tsx",
+      "components/use-relation-filter.ts",
+      "components/database-filter-editor.tsx",
+      "lib/relation-search.ts",
+      "lib/relation-matching.ts",
+      "lib/relation-matching-schema.ts",
+    ],
+    steps: async (page, ctx) => {
+      const { orders, order } = await relationFilterExample(ctx);
+      await ctx.open(`#page=${orders}&row=${order}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      const picker = page.locator(".relation-picker");
+      const condition = async (property: string, value: string) => {
+        await picker.locator(".personal-filter-add").first().click();
+        await picker.getByLabel("Filter property").selectOption({ label: property });
+        await picker.getByLabel("Filter value", { exact: true }).selectOption({ label: value });
+      };
+      await condition("Status", "Active");
+      await condition("Country", "Germany");
+      await picker.getByText("· 2 matches").waitFor();
+      await picker.getByRole("group", { name: "Not matching the filter" }).waitFor();
+    },
+  },
+  // The same picker without a filter: one small button.
+  {
+    id: "record-relation-filter-off",
+    group: "Databases",
+    title: "Relation picker – no filter yet",
+    covers: ["components/cell-input.tsx", "components/relation-filter-bar.tsx"],
+    steps: async (page, ctx) => {
+      const { orders, order } = await relationFilterExample(ctx);
+      await ctx.open(`#page=${orders}&row=${order}`);
+      await page.getByRole("button", { name: /^Customer: .*, change$/ }).click();
+      await page.locator(".relation-picker .personal-filter-add").waitFor();
     },
   },
   {
@@ -7001,6 +7792,46 @@ const dialogScenes: Scene[] = [
     },
   })),
   {
+    // A booking as the trigger (#1657), the booking pages made up.
+    id: "workflow-booking",
+    group: "Dialogs",
+    title: "Workflow: an appointment is booked",
+    devices: ["desktop"],
+    covers: ["components/workflow/booking-config.tsx", "components/workflow/node-icon.tsx"],
+    steps: async (page, ctx) => {
+      const team = "00000000-0000-4000-8000-0000000000e1";
+      const types = [
+        { id: "00000000-0000-4000-8000-0000000000e2", name: "First advice", questions: ["What is it about?"] },
+        { id: "00000000-0000-4000-8000-0000000000e3", name: "Job interview", questions: [] },
+      ];
+      await page.route("**/api/workflows/*/resources", async (route) => {
+        const response = await route.fetch();
+        await route.fulfill({ response, json: { ...((await response.json()) as object), bookingPages: [{ id: "", name: "", types }, { id: team, name: "Advice team", types }] } });
+      });
+      const id = await ctx.fixture({ kind: "workflow", title: "Prepare first advice" });
+      await ctx.command({
+        action: "workflow.draft",
+        pageId: id,
+        graph: { nodes: [{ id: "n_booked01", type: "trigger.booking.made", typeVersion: 1, label: "Appointment booked", note: "", position: { x: 0, y: 0 }, disabled: false, config: { team, types: [types[0].id] } }], edges: [] },
+      });
+      await ctx.open(`#page=${id}`);
+      await page.locator(".react-flow__node", { hasText: "Appointment booked" }).click();
+      await page.locator(".wf-panel").getByLabel("First advice").waitFor();
+    },
+  },
+  {
+    // Settings → Webhooks → Create webhook: every event with its switch.
+    id: "settings-webhook-new",
+    group: "Settings",
+    title: "Webhooks – a new one",
+    path: "#settings/webhooks/new",
+    fullPage: true,
+    covers: ["components/webhook-settings.tsx"],
+    steps: async (page) => {
+      await page.getByText("booking.created").waitFor();
+    },
+  },
+  {
     id: "dashboard-add-tile",
     group: "Dialogs",
     title: "Dashboard: add a tile",
@@ -7112,6 +7943,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "admin-extensions": ["components/settings/admin/flowlets.tsx"],
   "admin-users": ["app/admin-users.css", "components/settings/admin-context.tsx"],
   "admin-signin": ["components/settings/admin/signin.tsx"],
+  "admin-storage": ["components/admin-storage.tsx"],
   "admin-audit": ["components/settings/admin/audit.tsx"],
   "admin-ai": ["components/ai-settings.tsx"],
   "settings-security": ["components/settings/user/security.tsx"],
@@ -7547,7 +8379,10 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
     after: { kind: "text", text: "How to find us: https://example.com/way", url: "" },
     thanksMail: { on: true, text: "Thank you! Tell us how it was: [short survey](https://example.com/survey)", minutes: 1440 },
     noShowMail: { on: true, text: "" },
+    contact: { pageId: "00000000-0000-4000-8000-0000000000aa" },
   };
+  // Databases visitors can be entered in (#1657).
+  const targets = [{ id: "00000000-0000-4000-8000-0000000000aa", title: "Contacts" }];
   const start = Date.UTC(2026, 9, 20, 8);
   const google = "00000000-0000-4000-8000-0000000000c1",
     dav = "00000000-0000-4000-8000-0000000000c2";
@@ -7560,7 +8395,8 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
   const person = ({ id, name }: { id: string; name: string }) => ({ id, name });
   const teamPage = {
     id: "00000000-0000-4000-8000-0000000000e1",
-    page: { slug: "advice", title: "Advice team", intro: "One of us has time for you.", enabled: true, people: true },
+    page: { slug: "advice", title: "Advice team", intro: "One of us has time for you.", enabled: true, people: true, websites: [] },
+    targets,
     base: "https://flowplan.example.com/book/",
     owner: true,
     types: [
@@ -7587,7 +8423,8 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
           { id: "00000000-0000-4000-8000-0000000000e4", title: "Support", slug: "support", enabled: false, people: true, manages: false, asked: true, agreed: false },
         ],
         owner: true,
-        page: { slug: "mara", title: "Mara Plan", intro: "Nice to have you here.", enabled: true },
+        page: { slug: "mara", title: "Mara Plan", intro: "Nice to have you here.", enabled: true, websites: ["https://www.example.com", "https://example.org"] },
+        targets,
         base: "https://flowplan.example.com/book/",
         types: [
           { id: "00000000-0000-4000-8000-0000000000a1", slug: "introduction", name: "Introduction", enabled: true, config },
@@ -7641,7 +8478,7 @@ async function openAppointmentSettings(page: Page, ctx: SceneContext, closed = f
   await page.getByText("Eva Guest").waitFor();
   await page.getByLabel("Team holidays").waitFor();
 }
-const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "components/appointments/page-settings.tsx", "components/appointments/team-list.tsx", "components/appointments/one-time-links.tsx", "components/appointments/past-bookings.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
+const appointmentSettingsCovers = ["components/settings/user/appointments.tsx", "components/appointments/calendar-settings.tsx", "components/appointments/calendar-question.tsx", "components/appointments/page-settings.tsx", "components/appointments/team-list.tsx", "components/appointments/one-time-links.tsx", "components/appointments/embed-settings.tsx", "components/appointments/past-bookings.tsx", "lib/appointments/shared.ts", "components/appointments/labels.ts", "lib/settings-sections.ts", "app/appointments.css"];
 async function openAppointmentType(page: Page, ctx: SceneContext, tab?: string) {
   await openAppointmentSettings(page, ctx);
   await button(page, /^Introduction/).click();
@@ -7659,7 +8496,7 @@ const appointmentScenes: Scene[] = [
     group: "Settings",
     title: "Appointments – a team's booking page, handing a booking over",
     fullPage: true,
-    covers: ["components/appointments/team-page.tsx", "components/appointments/host-change.tsx", "components/appointments/page-settings.tsx", "app/appointments.css"],
+    covers: ["components/appointments/team-page.tsx", "components/appointments/host-change.tsx", "components/appointments/page-settings.tsx", "components/appointments/embed-settings.tsx", "app/appointments.css"],
     steps: async (page, ctx) => {
       await openTeamPage(page, ctx);
       await button(page, "Hand over: Jo Visitor").click();
@@ -7735,6 +8572,37 @@ const appointmentScenes: Scene[] = [
     title: "Appointments – afterwards: thank-you page and e-mails",
     covers: ["components/appointments/after-settings.tsx", "app/appointments.css"],
     steps: (page, ctx) => openAppointmentType(page, ctx, "Afterwards"),
+  },
+  {
+    id: "settings-appointment-websites",
+    group: "Settings",
+    title: "Appointments – websites that may show the page",
+    covers: ["components/appointments/embed-settings.tsx"],
+    steps: async (page, ctx) => {
+      await openAppointmentSettings(page, ctx);
+      await button(page, "Show code").scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-appointment-contacts",
+    group: "Settings",
+    title: "Appointments – entering visitors as contacts",
+    covers: ["components/appointments/type-editor.tsx"],
+    steps: async (page, ctx) => {
+      await openAppointmentType(page, ctx, "Booking");
+      await page.getByText(/^Entered with the rights/).scrollIntoViewIfNeeded();
+    },
+  },
+  {
+    id: "settings-appointment-embed",
+    group: "Settings",
+    title: "Appointments – the code for one's own website",
+    covers: ["components/appointments/embed-settings.tsx", "lib/appointments/embed.ts", "app/appointments.css"],
+    steps: async (page, ctx) => {
+      await openAppointmentSettings(page, ctx);
+      await button(page, "Show code").click();
+      await waitDialog(page, "Embed on your website");
+    },
   },
   {
     id: "settings-appointment-link",
@@ -7975,6 +8843,23 @@ const publicScenes: Scene[] = [
       if (!ctx.phone) await page.getByRole("navigation", { name: "Pages of the publication" }).waitFor();
     },
   },
+  // A published folder: its files read-only, the pages below it as links.
+  ...(["list", "tiles"] as const).map((view): Scene => ({
+    id: `public-folder-${view}`,
+    group: "Public",
+    title: `Published folder as ${view === "list" ? "a list" : "tiles"}`,
+    signedOut: true,
+    fullPage: true,
+    covers: ["components/public-folder.tsx", "components/public-page.tsx", "components/file-thumb.tsx", "app/folder.css"],
+    steps: async (page, ctx) => {
+      const { id } = await folderFixture(ctx, "Renovation documents");
+      await ctx.command({ action: "page.publish", pageId: id, enabled: true, includeChildren: true });
+      const token = (await (await ctx.api.get(`/api/pages/${id}`)).json()).page.public_token as string;
+      await ctx.open(`/share/${token}${view === "tiles" ? "?view=tiles" : ""}`);
+      await page.getByRole("link", { name: "Floor plan.png", exact: true }).waitFor();
+      await folderDates(page);
+    },
+  })),
   {
     id: "public-site-search",
     group: "Public",
@@ -9589,6 +10474,11 @@ const themeScenes: Scene[] = [
 
 export const SCENES: Scene[] = [
   ...pages,
+  ...folderScenes,
+  ...folderTreeScenes,
+  ...collectScenes,
+  ...officeScenes,
+  ...fileVersionScenes,
   ...editorScenes,
   ...databaseScenes,
   ...whiteboardScenes,

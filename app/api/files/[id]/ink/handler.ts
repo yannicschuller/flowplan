@@ -11,7 +11,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { HttpError, checkOrigin, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
-import { fileInkVersion, fileInkVersions, readFileInk, saveFileInk, saveFileRecognized } from "@/lib/ink-store";
+import { fileInkVersion, fileInkVersions, readFileInk, readVersionInk, saveFileInk, saveFileRecognized } from "@/lib/ink-store";
 import { INK_LIMITS } from "@/lib/ink/model";
 
 export const runtime = "nodejs";
@@ -34,6 +34,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
     const user = await requireUser();
     const fileId = z.uuid().parse((await params).id);
     const url = new URL(req.url);
+    // The annotations of an earlier version of the file (#1659), read-only.
+    const fileVersion = url.searchParams.get("fileVersion");
+    if (fileVersion !== null) return NextResponse.json(await readVersionInk(user, fileId, z.uuid().parse(fileVersion)), noStore);
     if (url.searchParams.has("versions")) return NextResponse.json({ versions: await fileInkVersions(user, fileId) }, noStore);
     const version = url.searchParams.get("version");
     if (version !== null) return NextResponse.json(await fileInkVersion(user, fileId, z.coerce.number().int().min(1).parse(version)), noStore);

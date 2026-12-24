@@ -12,10 +12,10 @@
 // minute.
 import { accessSync, constants, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { all, one } from "./db";
+import { all, one, STORED_CONTENTS } from "./db";
 import { activeWarnings, warningsForAdmin } from "./ops-warnings-server";
 import { buildInfo } from "./build-info";
-import { instanceMetrics } from "./instance-ops";
+import { instanceMetrics, fileVersionUsage } from "./instance-ops";
 import { MAIL_ATTEMPTS, mailStatus } from "./mail";
 import { backupRuns, scheduledBackupStatus } from "./scheduled-backup";
 import { markdownExportStatus } from "./scheduled-markdown-export";
@@ -221,13 +221,13 @@ async function storageBlockUncached(now: number) {
   let counted = 0,
     countedFiles = 0;
   for (const [key, where] of MEDIA) {
-    const row = await one<{ bytes: number; n: number }>(`SELECT COALESCE(SUM(size),0) bytes,COUNT(*) n FROM files WHERE ${where}`);
+    const row = await one<{ bytes: number; n: number }>(`SELECT COALESCE(SUM(size),0) bytes,COUNT(*) n FROM ${STORED_CONTENTS} f WHERE ${where}`);
     const bytes = Number(row?.bytes || 0);
     counted += bytes;
     countedFiles += Number(row?.n || 0);
     byType.push({ key, bytes, files: Number(row?.n || 0) });
   }
-  byType.push({ key: "other", bytes: Math.max(0, metrics.uploadBytes - counted), files: Math.max(0, metrics.files - countedFiles) });
+  byType.push({ key: "other", bytes: Math.max(0, metrics.uploadBytes - counted), files: Math.max(0, metrics.files + (await fileVersionUsage()).files - countedFiles) });
   const trend = await storageTrend(now, 30);
   const total = metrics.databaseBytes + metrics.uploadBytes;
   // The value of a week ago (or the oldest within the week).

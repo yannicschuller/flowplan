@@ -11,7 +11,7 @@ import { hiddenFileIds } from "./row-files";
 import { readableThroughLink } from "./file-links";
 import type { Identity } from "./types";
 
-export type StoredFile = { id: string; page_id: string; name: string; mime: string };
+export type StoredFile = { id: string; page_id: string; name: string; mime: string; content_key?: string | null };
 type FileRow = StoredFile & { deleted_at?: string | null; chat_channel_id?: string | null; created_by?: string | null };
 
 export async function readableFile(user: Identity, fileId: string): Promise<StoredFile> {

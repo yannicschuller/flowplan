@@ -32,6 +32,10 @@ import { safeFetch } from "./safe-fetch";
 import { uploadsDir } from "./storage";
 import type { Identity } from "./types";
 import { IN_MEMORY_FILE_MB } from "./upload-limit";
+import { fileRow, listFileVersions, requireVersionChange, restoreFileVersion, type Replaced } from "./file-versions";
+import { ASK, COLLECT_DEFAULT_DAYS, COLLECT_DEFAULTS, COLLECT_EMAIL_DAYS, COLLECT_LIMITS, COLLECT_TYPES } from "./collect-config";
+import { listCollectLinks } from "./collect-links";
+import { FOLDER_SORTS, listFolder } from "./folders";
 import { acceptUpload, uploadTooLarge, type UploadFields } from "./upload-request";
 import { maxUploadMbFor } from "./user-limits";
 
@@ -44,7 +48,7 @@ const contentMb = (MCP_CONTENT_MAX_BYTES / 1024 / 1024).toFixed(1);
 
 const uuid = (what: string) => z.uuid().describe(what);
 export const uploadFileInput = z.object({
-  pageId: uuid("Page the file belongs to (a document, database or whiteboard you may edit); put the returned markdown into this page").optional(),
+  pageId: uuid("Page the file belongs to (a document, database or whiteboard you may edit; put the returned markdown into it), or a folder: the file is then in the folder and needs nothing else").optional(),
   content: z
     .string()
     .min(1)
@@ -65,12 +69,83 @@ export const renameFileInput = z.object({
   name: z.string().trim().min(1).max(255).describe("The new name, without the extension or with the file's own; the extension never changes"),
 });
 
+export const uploadFileVersionInput = z.object({
+  fileId: uuid("The file that gets the new version (the id in its address /api/files/<id>)"),
+  content: uploadFileInput.shape.content,
+  url: uploadFileInput.shape.url,
+  name: z.string().trim().min(1).max(255).optional().describe("Name of the new content with its extension (default: the file's name). The file keeps its name; only the extension follows a picture or document of another format"),
+  mime: uploadFileInput.shape.mime,
+  expectedVersion: z.number().int().min(1).optional().describe("Refuse when the file has another version by now (version from list_file_versions)"),
+});
+export const fileVersionsInput = z.object({ fileId: uuid("The file (the id in its address /api/files/<id>)") });
+export const restoreFileVersionInput = z.object({
+  fileId: uuid("The file"),
+  versionId: uuid("The version (id from list_file_versions)"),
+  expectedVersion: z.number().int().min(1).optional().describe("Refuse when the file has another version by now"),
+});
+
+export const listFolderInput = z.object({
+  pageId: uuid("The folder (a page of the kind folder)"),
+  sort: z.enum(FOLDER_SORTS).optional().describe("Default: name"),
+  dir: z.enum(["asc", "desc"]).optional().describe("Default: asc"),
+  kind: z.enum(["all", "image", "video", "audio", "pdf", "model", "other"]).optional().describe("Only files of this kind"),
+  person: z.string().max(100).optional().describe("Only files uploaded by this person (user ID from people)"),
+  q: z.string().max(200).optional().describe("Name contains"),
+  offset: z.number().int().min(0).optional().describe("For the next window: offset + returned files"),
+  limit: z.number().int().min(1).max(500).optional().describe("Files per call (default 100)"),
+});
+export const createFoldersInput = z.object({
+  spaceId: z.uuid().describe("Space ID"),
+  parentId: z.uuid().optional().describe("The page the folders go below; without it the space itself"),
+  paths: z.array(z.string().min(1).max(10_000)).min(1).max(500).describe("Folders, / between the names"),
+});
+// Links to collect files (#1661). A password is set in Flowplan, never
+// through a conversation.
+const collectFields = {
+  title: z.string().trim().min(1).max(COLLECT_LIMITS.title).describe("What visitors read as the title. The folder's name is never shown: do not put it here unless the person wants that"),
+  intro: z.string().max(COLLECT_LIMITS.intro).optional().describe("A text for the visitors"),
+  endsAt: z.iso.datetime({ offset: true }).nullable().optional().describe(`When the link ends, e.g. 2027-02-01T18:00:00+01:00; null: no end (default for a new link: in ${COLLECT_DEFAULT_DAYS} days)`),
+  types: z.array(z.enum(COLLECT_TYPES)).optional().describe("Only these kinds of files (default: everything)"),
+  files: z.number().int().min(1).max(COLLECT_LIMITS.files).optional().describe(`Files altogether (default ${COLLECT_DEFAULTS.files})`),
+  mb: z.number().int().min(1).max(COLLECT_LIMITS.mb).optional().describe(`MB altogether (default ${COLLECT_DEFAULTS.mb})`),
+  visitFiles: z.number().int().min(1).max(COLLECT_LIMITS.visitFiles).optional().describe(`Files per visit (default ${COLLECT_DEFAULTS.visitFiles})`),
+  visitMb: z.number().int().min(1).max(COLLECT_LIMITS.mb).optional().describe(`MB per visit (default ${COLLECT_DEFAULTS.visitMb})`),
+  fileMb: z.number().int().min(1).max(COLLECT_LIMITS.mb).nullable().optional().describe("The largest file in MB (default null: as for the link's owner)"),
+  name: z.enum(ASK).optional().describe(`Ask for the visitor's name (default ${COLLECT_DEFAULTS.name})`),
+  email: z.enum(ASK).optional().describe(`Ask for an e-mail address (default ${COLLECT_DEFAULTS.email}); it is deleted ${COLLECT_EMAIL_DAYS} days after the last file`),
+  subfolders: z.boolean().optional().describe("A subfolder per person (default false)"),
+  followers: z.boolean().optional().describe("Notify the folder's followers too, not only the owner of the link (default false)"),
+};
+const collectFolder = uuid("The folder (a page of the kind folder) you may share publicly");
+const listCollectInput = z.object({ pageId: collectFolder });
+const createCollectInput = z.object({ pageId: collectFolder, ...collectFields });
+const updateCollectInput = z.object({
+  pageId: collectFolder,
+  linkId: uuid("The link, from list_collect_links"),
+  ...collectFields,
+  title: collectFields.title.optional(),
+  paused: z.boolean().optional().describe("true: takes no files for now; false: takes them again"),
+  newAddress: z.boolean().optional().describe("true: a new address; the old one stops working at once"),
+});
+const deleteCollectInput = z.object({ pageId: collectFolder, linkId: uuid("The link, from list_collect_links") });
+const OPTION_KEYS = ["files", "mb", "visitFiles", "visitMb", "fileMb", "types", "name", "email", "subfolders", "followers"] as const;
+const collectBody = ({ title, intro, endsAt, ...rest }: Partial<z.infer<typeof createCollectInput>>) => ({
+  ...(title === undefined ? {} : { title }),
+  ...(intro === undefined ? {} : { intro }),
+  ...(endsAt === undefined ? {} : { expiresAt: endsAt === null ? null : Date.parse(endsAt) }),
+  options: Object.fromEntries(OPTION_KEYS.filter((key) => rest[key] !== undefined).map((key) => [key, rest[key]])),
+});
+const folderFilesInput = z.object({
+  fileIds: z.array(z.uuid()).min(1).max(500).describe("The files (the id in their address /api/files/<id>)"),
+  targetId: uuid("The folder they go into"),
+});
+
 export const UPLOAD_FILE_DESCRIPTION =
   "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in Flowplan, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, a link with the file's name for other files. " +
   "Give the file as base64 `content` with its `name`, or as a public https `url` to download (no internal addresses, at most three redirects). " +
   `The MCP request is limited to ${MCP_MAX_BODY / 1_000_000} MB, so content takes files up to about ${contentMb} MB; use url for larger ones. ` +
   "The same limits as in Flowplan apply: your largest upload, your storage and the workspace's quota. The type is checked against the content: SVG, HTML and other types a browser could run are stored as a plain download (not shown as a picture); photos lose their location. " +
-  "The file belongs to the page (`pageId`, needs edit rights; not locked or encrypted pages): whoever can read that page can open it, so put the snippet into that page. With asFilePage the file becomes a page of its own (in spaceId and/or below parentId), as when uploading into the sidebar; PDFs, videos and Office files show as a card there.";
+  "The file belongs to the page (`pageId`, needs edit rights; not locked or encrypted pages): whoever can read that page can open it, so put the snippet into that page. With a folder as `pageId` (create_page kind folder) the file lies in the folder, under a free name; see list_folder. With asFilePage the file becomes a page of its own (in spaceId and/or below parentId), as when uploading into the sidebar; PDFs, videos and Office files show as a card there.";
 
 // A name from the answer's Content-Disposition, else the address's last part.
 function nameFromAnswer(url: string, headers: Record<string, string>) {
@@ -149,24 +224,21 @@ async function target(user: Identity, args: UploadFileArgs): Promise<UploadField
   return { get: (name) => fields.get(name), has: (name) => fields.has(name) };
 }
 
-// `allowPrivate` only for the tests' local server.
-export async function uploadFile(user: Identity, args: UploadFileArgs, options: { allowPrivate?: boolean } = {}) {
-  if (!args.content === !args.url) throw new HttpError(400, "Gib entweder den Inhalt (content) oder eine Adresse (url) an.");
-  if (args.content && !args.name) throw new HttpError(400, "Mit content braucht die Datei einen Namen mit Endung (name).");
-  const fields = await target(user, args);
+// The file of a call (its content or address) through the one way in for
+// uploads: a temporary file next to the uploads folder, as a streamed
+// upload (lib/multipart-stream.ts), that acceptUpload moves into place.
+async function storeUpload<T>(user: Identity, fields: UploadFields, args: Pick<UploadFileArgs, "content" | "url" | "name" | "mime">, allowPrivate: boolean) {
   const maxUploadMb = await maxUploadMbFor(user);
   let file: { bytes: Buffer; type?: string; name?: string };
   if (args.content) {
     // Refused before decoding when the text alone is too long.
     if (Math.floor((args.content.length * 3) / 4) > maxUploadMb * 1024 * 1024 + 3) throw uploadTooLarge(maxUploadMb, user);
     file = decodeContent(args.content);
-  } else file = await download(user, args.url!, maxUploadMb, !!options.allowPrivate);
+  } else file = await download(user, args.url!, maxUploadMb, allowPrivate);
   const name = args.name || file.name || "datei";
   // The claimed type as a browser sends it: given, from the answer or the
   // data: URL, else from the name; checked against the content below.
   const claimed = (args.mime || file.type || mimeOf(name)).toLowerCase();
-  // A temporary file next to the uploads folder, as a streamed upload
-  // (lib/multipart-stream.ts): acceptUpload moves it into place.
   const uploads = uploadsDir();
   sweepIncoming(uploads);
   const dir = incomingDir(uploads);
@@ -174,12 +246,19 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
   const path = resolve(dir, `${randomBytes(12).toString("hex")}.upload`);
   writeFileSync(path, file.bytes, { flag: "wx", mode: 0o600 });
   const upload = { name, type: claimed, path, size: file.bytes.length, head: Buffer.from(file.bytes.subarray(0, HEAD_BYTES)) };
-  let stored;
   try {
-    stored = (await acceptUpload(user, fields, upload)) as { id: string; url: string; name: string; mime: string; page?: { id: string; title: string } };
+    return { stored: (await acceptUpload(user, fields, upload)) as T, claimed, size: upload.size };
   } finally {
     rmSync(path, { force: true });
   }
+}
+
+// `allowPrivate` only for the tests' local server.
+export async function uploadFile(user: Identity, args: UploadFileArgs, options: { allowPrivate?: boolean } = {}) {
+  if (!args.content === !args.url) throw new HttpError(400, "Gib entweder den Inhalt (content) oder eine Adresse (url) an.");
+  if (args.content && !args.name) throw new HttpError(400, "Mit content braucht die Datei einen Namen mit Endung (name).");
+  const fields = await target(user, args);
+  const { stored, claimed, size } = await storeUpload<{ id: string; url: string; name: string; mime: string; page?: { id: string; title: string } }>(user, fields, args, !!options.allowPrivate);
   const picture = stored.mime.startsWith("image/");
   const alt = args.alt || stored.name.replace(/\.[a-z0-9]{1,8}$/i, "");
   const base = appUrl().replace(/\/$/, "");
@@ -190,7 +269,7 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
     name: stored.name,
     mime: stored.mime,
     // After the location was removed from a photo.
-    size: upload.size,
+    size,
     pageId: stored.page?.id ?? fields.get("pageId"),
     markdown: picture ? `![${markdownText(alt)}](${stored.url})` : markdownLink(stored.name, stored.url),
     ...(stored.page ? { page: { id: stored.page.id, title: stored.page.title, url: `${base}/#page=${stored.page.id}` } } : {}),
@@ -201,7 +280,23 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
   };
 }
 
-export type FileTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; run: (user: Identity, args: never) => unknown };
+// A new version of a file (#1659, lib/file-versions.ts).
+export async function uploadFileVersion(user: Identity, args: z.infer<typeof uploadFileVersionInput>, options: { allowPrivate?: boolean } = {}) {
+  if (!args.content === !args.url) throw new HttpError(400, "Gib entweder den Inhalt (content) oder eine Adresse (url) an.");
+  // Refused before anything is downloaded.
+  await requireVersionChange(user, args.fileId);
+  const file = await fileRow(args.fileId);
+  const map = new Map([
+    ["purpose", "version"],
+    ["fileId", args.fileId],
+    ...(args.expectedVersion ? [["expectedVersion", String(args.expectedVersion)] as const] : []),
+  ] as [string, string][]);
+  const fields: UploadFields = { get: (name) => map.get(name), has: (name) => map.has(name) };
+  const { stored } = await storeUpload<Replaced>(user, fields, { ...args, name: args.name || file?.name }, !!options.allowPrivate);
+  return { id: stored.id, url: stored.url, name: stored.name, mime: stored.mime, size: stored.size, version: stored.version, ...(stored.unchanged ? { unchanged: true, note: "The file already has this content." } : {}) };
+}
+
+export type FileTool = { name: string; title: string; description: string; input: z.ZodObject; write: boolean; openWorld?: boolean; destructive?: boolean; run: (user: Identity, args: never) => unknown };
 export const fileTools: FileTool[] = [
   {
     name: "upload_file",
@@ -223,5 +318,107 @@ export const fileTools: FileTool[] = [
     write: true,
     run: (async (user: Identity, args: z.infer<typeof renameFileInput>) =>
       await command(user, { action: "file.rename", fileId: args.fileId, name: args.name })) as FileTool["run"],
+  },
+  // Versions (#1659, lib/file-versions.ts).
+  {
+    name: "upload_file_version",
+    title: "Upload a new version of a file",
+    description:
+      "Replaces the content of an uploaded file with a new version: its address stays, every page that shows it shows the new content, and the earlier one stays in its versions (list_file_versions). Use it instead of upload_file when a file already exists. Give base64 `content` or a public https `url`, as for upload_file. The kind must stay (a PDF for a PDF, any picture for a picture). Handwriting and highlights on a PDF stay with the earlier version. Needs edit rights on the file's page; not for files of chats, comments, recordings, notebooks and encrypted spaces.",
+    input: uploadFileVersionInput,
+    write: true,
+    openWorld: true,
+    run: (async (user: Identity, args: z.infer<typeof uploadFileVersionInput>) => await uploadFileVersion(user, args)) as FileTool["run"],
+  },
+  {
+    name: "list_file_versions",
+    title: "List the versions of a file",
+    description: "The current and the earlier versions of a file, newest first: who, when, size, and the address to download each. Only for people who may change the file.",
+    input: fileVersionsInput,
+    write: false,
+    run: (async (user: Identity, { fileId }: z.infer<typeof fileVersionsInput>) => await listFileVersions(user, fileId)) as FileTool["run"],
+  },
+  {
+    name: "restore_file_version",
+    title: "Restore a version of a file",
+    description: "Makes an earlier version of a file (from list_file_versions) the current one again, as a new version: the content until now stays in the list.",
+    input: restoreFileVersionInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof restoreFileVersionInput>) => await restoreFileVersion(user, args.fileId, args.versionId, args.expectedVersion)) as FileTool["run"],
+  },
+  // Folders (#1658, lib/folders.ts).
+  {
+    name: "list_folder",
+    title: "List a folder",
+    description:
+      "The files of a folder (a page of the kind folder) with id, name, type, size, date and uploader, and the pages directly below it that you may read. Sorted, filtered and paged: `total` files match, call again with offset for more.",
+    input: listFolderInput,
+    write: false,
+    run: (async (user: Identity, { pageId, ...query }: z.infer<typeof listFolderInput>) => await listFolder(user, pageId, query)) as FileTool["run"],
+  },
+  {
+    name: "create_folders",
+    title: "Create folders",
+    description:
+      "Creates folders with their subfolders in one step, from paths such as Photos/2026/July, in a space or below a page (usually a folder) you may edit. A folder that is there already is used instead of made again. Returns the page ID of each path; put files into them with upload_file.",
+    input: createFoldersInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof createFoldersInput>) => await command(user, { action: "folder.createTree", ...args })) as FileTool["run"],
+  },
+  // Links to collect files (#1661, lib/collect-links.ts).
+  {
+    name: "list_collect_links",
+    title: "List links to collect files",
+    description: "The links through which people without an account send files into a folder: address, whether each takes files, its limits and how much has arrived. Only for those who may share the folder publicly.",
+    input: listCollectInput,
+    write: false,
+    run: (async (user: Identity, { pageId }: z.infer<typeof listCollectInput>) => await listCollectLinks(user, pageId)) as FileTool["run"],
+  },
+  {
+    name: "create_collect_link",
+    title: "Make a link to collect files",
+    description:
+      "Makes a public link through which anybody who has it can send files into a folder without an account, and returns its address. Visitors never see the folder, only the title, the text and what they send. The files count against the storage of the person you act for. Make one only when the person asked for it. A password can only be set in Flowplan.",
+    input: createCollectInput,
+    write: true,
+    run: (async (user: Identity, { pageId, ...args }: z.infer<typeof createCollectInput>) => await command(user, { action: "collect.create", pageId, ...collectBody(args) })) as FileTool["run"],
+  },
+  {
+    name: "update_collect_link",
+    title: "Change a link to collect files",
+    description: "Changes the title, text, end or limits of a link to collect files, pauses it or takes files again, or gives it a new address. What is not named stays.",
+    input: updateCollectInput,
+    write: true,
+    run: (async (user: Identity, { pageId, linkId, paused, newAddress, ...args }: z.infer<typeof updateCollectInput>) => {
+      const changed = await command(user, { action: "collect.update", pageId, id: linkId, ...(paused === undefined ? {} : { enabled: !paused }), ...collectBody(args) });
+      return newAddress ? await command(user, { action: "collect.renew", pageId, id: linkId }) : changed;
+    }) as FileTool["run"],
+  },
+  {
+    name: "delete_collect_link",
+    title: "Delete a link to collect files",
+    description: "Deletes a link to collect files: nobody can send files through it any more. What has arrived stays in the folder.",
+    input: deleteCollectInput,
+    write: true,
+    destructive: true,
+    run: (async (user: Identity, { pageId, linkId }: z.infer<typeof deleteCollectInput>) => await command(user, { action: "collect.delete", pageId, id: linkId })) as FileTool["run"],
+  },
+  {
+    name: "move_files",
+    title: "Move files to a folder",
+    description:
+      "Moves files of folders into another folder of the same workspace, all or none. Needs edit rights on both folders. Addresses and links stay the same; from then on the target folder decides who can open the files. A taken name gets a number. Files of documents and other pages cannot be moved: use copy_files.",
+    input: folderFilesInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof folderFilesInput>) => await command(user, { action: "file.move", ...args })) as FileTool["run"],
+  },
+  {
+    name: "copy_files",
+    title: "Copy files to a folder",
+    description:
+      "Copies files you may read (of folders, documents or other pages) into a folder of the same workspace you may edit. Each copy has its own address and counts against the storage; the originals stay.",
+    input: folderFilesInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof folderFilesInput>) => await command(user, { action: "file.copy", ...args })) as FileTool["run"],
   },
 ];

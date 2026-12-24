@@ -54,6 +54,12 @@ Der [Chat](/chat) steht Mitgliedern des Arbeitsbereichs offen, nicht Gästen, un
 
 `rename_file` benennt eine hochgeladene Datei um (`fileId`, die ID in `/api/files/<ID>`, und der neue `name`); die Endung bleibt, wie beim [Umbenennen in Flowplan](/media-library#dateien-umbenennen). {since=0.15.0}
 
+`upload_file_version` ersetzt den Inhalt einer Datei durch eine [neue Version](/media-library#versionen-einer-datei) (`fileId` und `content` oder `url`); die Adresse bleibt. `list_file_versions` listet die Versionen, `restore_file_version` stellt eine wieder her. Alle drei brauchen Schreibrecht auf der Seite der Datei. {since=0.17.0}
+
+`create_collect_link` erstellt einen [Link zum Sammeln von Dateien](/folders#dateien-sammeln) für einen Ordner, `list_collect_links` listet sie mit Stand und Zahl der Dateien, `update_collect_link` ändert, pausiert oder erneuert einen, `delete_collect_link` löscht ihn. Alle brauchen das Recht, den Ordner öffentlich zu teilen; ein Passwort setzt du nur in Flowplan. {since=0.17.0}
+
+`list_folder` listet die Dateien eines [Ordners](/folders) und die Seiten darunter, sortiert, gefiltert und in Teilen. `create_page` mit `kind: "folder"` legt einen Ordner an, `create_folders` viele mit ihren Unterordnern auf einmal, `upload_file` lädt hinein. `move_files` verschiebt Dateien zwischen Ordnern desselben Arbeitsbereichs – alle oder keine, mit Schreibrechten in beiden –, `copy_files` kopiert lesbare Dateien in einen Ordner. {since=0.17.0}
+
 ## Workflows
 
 Für [Workflows](/workflows) gibt es `list_workflows`, `get_workflow`, `get_workflow_catalog`, `list_workflow_runs`, `get_workflow_run` (lesen) und mit einem Schreib-Token `save_workflow_draft` (Graph-JSON in den Entwurf, auch als neue Workflow-Seite – mit Prüfergebnis), `test_workflow` (immer ein Probelauf {since=0.10.0}) und `run_workflow` (nur Workflows mit manuellem Auslöser). **Aktivieren und Freigaben entscheiden gibt es über MCP nicht** – das sind Entscheidungen einer Person über Rechte. Ein Assistent baut also Entwürfe, du prüfst und aktivierst sie in Flowplan.

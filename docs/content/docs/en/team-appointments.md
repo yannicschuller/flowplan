@@ -60,8 +60,4 @@ When the other person moves the appointment, it stays with the same members. Flo
 
 Whoever manages the page sees bookings, cancellations, moves and no-shows per type and month under **The team's numbers**, for everyone together and not per member. They stay when a member leaves. Under **Your numbers** every member sees their own, including the team's appointments they had.
 
-Only the members an appointment is with see the answers to your questions. The settings of the team page show only the name of the person, neither the e-mail address nor the answers.
-
-## Through the API {since=0.17.0}
-
-`appointments.team` creates or changes a team page, `appointments.teamDelete` deletes it. `appointments.teamMember` asks a member or lets them manage the page, `appointments.teamAnswer` is their own answer. Types are made with `appointments.create` and `teamId`; `together` and `hosts` set whom they are with. `appointments.host` hands a booking over. `GET /api/scheduling/appointments?team=…` reads a team page you manage ([API](/api-and-webhooks)).
+Only the members an appointment is with see the answers to your questions. The settings of the team page show only the name of the person, neither the e-mail address nor the answers. [Workflows](/appointment-integrations#starting-workflows) of those who manage the page do get them, and the booking page says so.

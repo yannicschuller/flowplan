@@ -37,7 +37,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { resolve } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
-import { all, one, run, sql } from "./db";
+import { CONTENT_IN_USE, STORED_CONTENTS, all, one, run, sql } from "./db";
 import { currentKeyId, fileIsEncrypted, OVERHEAD, seal, sealer, unsealFile } from "./encryption";
 import { DELETED_UPLOADS, deletedName } from "./deleted-uploads";
 import { clusterMode } from "./cluster/config";
@@ -163,10 +163,13 @@ export async function setupStorage(d?: DatabaseSync) {
       console.log("Dateispeicher: S3_LOCAL_CACHE wird ignoriert – ohne S3_BUCKET bleiben alle Dateien lokal.");
     if (d)
       d.exec(`DROP TRIGGER IF EXISTS storage_file_insert;
-        DROP TRIGGER IF EXISTS storage_file_delete;`); // sqlite-only
+        DROP TRIGGER IF EXISTS storage_file_content;
+        DROP TRIGGER IF EXISTS storage_file_delete;
+        DROP TRIGGER IF EXISTS storage_version_insert;
+        DROP TRIGGER IF EXISTS storage_version_delete;`); // sqlite-only
     else if (postgres) {
-      await run("DROP TRIGGER IF EXISTS storage_file_insert ON files");
-      await run("DROP TRIGGER IF EXISTS storage_file_delete ON files");
+      for (const name of ["storage_file_insert", "storage_file_content", "storage_file_delete"]) await run(`DROP TRIGGER IF EXISTS ${name} ON files`);
+      for (const name of ["storage_version_insert", "storage_version_delete"]) await run(`DROP TRIGGER IF EXISTS ${name} ON file_versions`);
     }
     await run("DELETE FROM storage_queue");
     await run("DELETE FROM storage_sealed");
@@ -179,13 +182,30 @@ export async function setupStorage(d?: DatabaseSync) {
       setImmediate(kickStorage);
       return null;
     });
+    // A replaced file's content has a key of its own, and so has each earlier
+    // version (#1659, lib/file-versions.ts). Dropped first: a database from
+    // before has the triggers that knew only files.id.
     // sqlite-only
-    d.exec(`CREATE TRIGGER IF NOT EXISTS storage_file_insert AFTER INSERT ON files BEGIN
-        INSERT INTO storage_queue(key,op) VALUES(NEW.id,'put') ON CONFLICT(key) DO UPDATE SET op='put',attempts=0,next_at=0;
+    d.exec(`DROP TRIGGER IF EXISTS storage_file_insert;
+      DROP TRIGGER IF EXISTS storage_file_delete;
+      CREATE TRIGGER storage_file_insert AFTER INSERT ON files BEGIN
+        INSERT INTO storage_queue(key,op) VALUES(COALESCE(NEW.content_key,NEW.id),'put') ON CONFLICT(key) DO UPDATE SET op='put',attempts=0,next_at=0;
         SELECT storage_kick();
       END;
-      CREATE TRIGGER IF NOT EXISTS storage_file_delete AFTER DELETE ON files BEGIN
-        INSERT INTO storage_queue(key,op) VALUES(OLD.id,'delete') ON CONFLICT(key) DO UPDATE SET op='delete',attempts=0,next_at=0;
+      CREATE TRIGGER IF NOT EXISTS storage_file_content AFTER UPDATE OF content_key ON files WHEN NEW.content_key IS NOT NULL AND NEW.content_key IS NOT OLD.content_key BEGIN
+        INSERT INTO storage_queue(key,op) VALUES(NEW.content_key,'put') ON CONFLICT(key) DO UPDATE SET op='put',attempts=0,next_at=0;
+        SELECT storage_kick();
+      END;
+      CREATE TRIGGER storage_file_delete AFTER DELETE ON files BEGIN
+        INSERT INTO storage_queue(key,op) VALUES(COALESCE(OLD.content_key,OLD.id),'delete') ON CONFLICT(key) DO UPDATE SET op='delete',attempts=0,next_at=0;
+        SELECT storage_kick();
+      END;
+      CREATE TRIGGER IF NOT EXISTS storage_version_insert AFTER INSERT ON file_versions WHEN NOT EXISTS(SELECT 1 FROM storage_sealed WHERE key=NEW.content_key) BEGIN
+        INSERT INTO storage_queue(key,op) VALUES(NEW.content_key,'put') ON CONFLICT(key) DO NOTHING;
+        SELECT storage_kick();
+      END;
+      CREATE TRIGGER IF NOT EXISTS storage_version_delete AFTER DELETE ON file_versions BEGIN
+        INSERT INTO storage_queue(key,op) VALUES(OLD.content_key,'delete') ON CONFLICT(key) DO UPDATE SET op='delete',attempts=0,next_at=0;
         SELECT storage_kick();
       END;`);
   } else if (postgres) await ensureStorageTriggers();
@@ -197,12 +217,12 @@ export async function setupStorage(d?: DatabaseSync) {
     // With a cache, files removed locally exist only in the old place: they
     // cannot be uploaded from here (the queue gives up on them).
     if (previous && localCacheMode()) {
-      const missing = (await all<{ id: string }>("SELECT id FROM files")).filter((f) => validKey(String(f.id)) && !existsSync(localPath(String(f.id)))).length;
+      const missing = (await all<{ id: string }>(`SELECT id FROM ${STORED_CONTENTS} c`)).filter((f) => validKey(String(f.id)) && !existsSync(localPath(String(f.id)))).length;
       if (missing)
         console.error(`Dateispeicher: Ziel geändert (${previous} → ${target(config)}), aber ${missing} Dateien liegen nur im bisherigen Bucket – kopiere sie dorthin (z. B. mit rclone copy), sonst fehlen sie.`);
     }
     await run("DELETE FROM storage_sealed");
-    await run("INSERT INTO storage_queue(key,op) SELECT id,'put' FROM files WHERE true ON CONFLICT(key) DO UPDATE SET op='put',attempts=0,next_at=0");
+    await run(`INSERT INTO storage_queue(key,op) SELECT id,'put' FROM ${STORED_CONTENTS} c WHERE true ON CONFLICT(key) DO UPDATE SET op='put',attempts=0,next_at=0`);
     await run("INSERT INTO storage_state(name,value) VALUES('target',?) ON CONFLICT(name) DO UPDATE SET value=excluded.value", target(config));
     rmSync(marker, { force: true });
   }
@@ -255,18 +275,32 @@ export async function ensureStorageTriggers() {
   // uploads it right away. A slow poll catches what a lost connection
   // missed.
   await run(`CREATE OR REPLACE FUNCTION storage_queue_file() RETURNS trigger LANGUAGE plpgsql AS $fn$
+    DECLARE item TEXT;
     BEGIN
       IF TG_OP='DELETE' THEN
-        INSERT INTO storage_queue(key,op) VALUES(OLD.id,'delete') ON CONFLICT(key) DO UPDATE SET op='delete',attempts=0,next_at=0;
-        PERFORM pg_notify('${QUEUE_CHANNEL}_' || current_schema(), 'delete:' || OLD.id);
+        item := COALESCE(OLD.content_key,OLD.id);
+        INSERT INTO storage_queue(key,op) VALUES(item,'delete') ON CONFLICT(key) DO UPDATE SET op='delete',attempts=0,next_at=0;
+        PERFORM pg_notify('${QUEUE_CHANNEL}_' || current_schema(), 'delete:' || item);
       ELSE
-        INSERT INTO storage_queue(key,op) VALUES(NEW.id,'put') ON CONFLICT(key) DO UPDATE SET op='put',attempts=0,next_at=0;
-        PERFORM pg_notify('${QUEUE_CHANNEL}_' || current_schema(), 'put:' || NEW.id);
+        item := COALESCE(NEW.content_key,NEW.id);
+        IF TG_TABLE_NAME='file_versions' THEN
+          IF NOT EXISTS(SELECT 1 FROM storage_sealed WHERE key=item) THEN
+            INSERT INTO storage_queue(key,op) VALUES(item,'put') ON CONFLICT(key) DO NOTHING;
+            PERFORM pg_notify('${QUEUE_CHANNEL}_' || current_schema(), 'put:' || item);
+          END IF;
+        ELSIF TG_OP='INSERT' OR NEW.content_key IS DISTINCT FROM OLD.content_key THEN
+          INSERT INTO storage_queue(key,op) VALUES(item,'put') ON CONFLICT(key) DO UPDATE SET op='put',attempts=0,next_at=0;
+          PERFORM pg_notify('${QUEUE_CHANNEL}_' || current_schema(), 'put:' || item);
+        END IF;
       END IF;
       RETURN NULL;
     END $fn$`);
   await run("CREATE OR REPLACE TRIGGER storage_file_insert AFTER INSERT ON files FOR EACH ROW EXECUTE FUNCTION storage_queue_file()");
+  // A new version and the earlier ones (#1659, lib/file-versions.ts).
+  await run("CREATE OR REPLACE TRIGGER storage_file_content AFTER UPDATE OF content_key ON files FOR EACH ROW EXECUTE FUNCTION storage_queue_file()");
   await run("CREATE OR REPLACE TRIGGER storage_file_delete AFTER DELETE ON files FOR EACH ROW EXECUTE FUNCTION storage_queue_file()");
+  await run("CREATE OR REPLACE TRIGGER storage_version_insert AFTER INSERT ON file_versions FOR EACH ROW EXECUTE FUNCTION storage_queue_file()");
+  await run("CREATE OR REPLACE TRIGGER storage_version_delete AFTER DELETE ON file_versions FOR EACH ROW EXECUTE FUNCTION storage_queue_file()");
 }
 
 // The database is closed and opened again (lib/db.ts, reopenDatabase).
@@ -335,7 +369,7 @@ async function drain() {
             const path = localPath(job.key);
             // Removed again before it was uploaded.
             if (!existsSync(path)) {
-              if (!(await one("SELECT 1 FROM files WHERE id=?", job.key)))
+              if (!(await one(CONTENT_IN_USE, job.key, job.key, job.key)))
                 return await finish();
               // Cluster mode: written on another instance, which uploads it
               // (it hears the NOTIFY); back to the queue soon, as a retry.
@@ -562,14 +596,25 @@ async function settleDownload(key: string, response: Response, target: string, r
 
 // ---- Reading and writing through the storage layer ----
 
-// The local path of a stored file, fetched from the bucket first when this
-// instance does not have it (cluster mode, a new container); null when it
-// exists nowhere. Every reader of the uploads folder goes through this (or
-// readUpload), never through the path alone.
-export async function localUpload(key: string): Promise<string | null> {
+// What a file's current content is stored under: its id until a new version
+// replaced it (#1659, lib/file-versions.ts), then a key of its own. The
+// content of a key never changes. Anything that is no file's id is the key.
+export async function contentKey(id: string): Promise<string> {
+  return (await one<{ content_key: string | null }>("SELECT content_key FROM files WHERE id=?", id))?.content_key ?? id;
+}
+// The local path of a stored content by its key, fetched from the bucket
+// first when this instance does not have it (cluster mode, a new
+// container); null when it exists nowhere.
+export async function localContent(key: string): Promise<string | null> {
   if (!validKey(key)) return null;
   if (!(await ensureLocal(key))) return null;
   return localPath(key);
+}
+// The same for a file: its current content. Every reader of the uploads
+// folder goes through this (or readUpload), never through the path alone:
+// the path of a file's id is its first version, if it is still there.
+export async function localUpload(id: string): Promise<string | null> {
+  return validKey(id) ? await localContent(await contentKey(id)) : null;
 }
 // The names of the stored files to read for a whole-instance copy (instance
 // backup, SFTP mirror, instance move): the uploads folder as it is – in
@@ -583,15 +628,24 @@ export async function localUploadNames(): Promise<string[]> {
   } catch {}
   if (!localCacheMode() || !storageConfig()) return here;
   const names = new Set(here);
-  for (const { id } of await all<{ id: string }>("SELECT f.id FROM files f JOIN storage_sealed s ON s.key=f.id"))
+  for (const { id } of await all<{ id: string }>(`SELECT f.id FROM ${STORED_CONTENTS} f JOIN storage_sealed s ON s.key=f.id`))
     if (validKey(String(id))) names.add(String(id));
   return [...names].sort();
 }
 // The same as a path to read from in any case: fetched first when needed,
 // otherwise the (missing) path, so the caller's own "file missing" check
 // stays as it was.
-export async function uploadSource(key: string): Promise<string> {
-  return (await localUpload(key)) ?? resolve(uploadsDir(), key);
+export async function uploadSource(id: string): Promise<string> {
+  const key = await contentKey(id);
+  return (await localContent(key)) ?? resolve(uploadsDir(), key);
+}
+// The same for a file's row at hand: its key is taken from the row, so one
+// answer reads one content (a new version may be stored meanwhile), and an
+// earlier version is a row with that version's key (lib/file-versions.ts).
+export type StoredContent = { id: string; content_key?: string | null };
+export async function contentSource(file: StoredContent): Promise<string> {
+  const key = file.content_key === undefined ? await contentKey(file.id) : (file.content_key ?? file.id);
+  return (await localContent(key)) ?? resolve(uploadsDir(), key);
 }
 export async function readUpload(key: string): Promise<Buffer | null> {
   const path = await localUpload(key);
@@ -650,7 +704,7 @@ export async function publishUpload(key: string): Promise<void> {
 export async function unpublishUpload(key: string): Promise<void> {
   const config = storageConfig();
   if (!clusterMode() || !config || !validKey(key)) return;
-  if (await one("SELECT 1 FROM files WHERE id=?", key)) return;
+  if (await one(CONTENT_IN_USE, key, key, key)) return;
   const response = await aws(config).fetch(objectUrl(config, key), { method: "DELETE" });
   if (!response.ok && response.status !== 404) throw new Error(`DELETE ${response.status}`);
   await run("DELETE FROM storage_sealed WHERE key=?", key);
@@ -759,7 +813,7 @@ async function confirmedInBucket(config: StorageConfig, key: string, size: numbe
   const response = await aws(config).fetch(objectUrl(config, key), { method: "HEAD", signal: AbortSignal.timeout(10_000) });
   if (response.status === 404) {
     await run("DELETE FROM storage_sealed WHERE key=?", key);
-    await run("INSERT INTO storage_queue(key,op) SELECT id,'put' FROM files WHERE id=? ON CONFLICT(key) DO NOTHING", key);
+    if (await one(CONTENT_IN_USE, key, key, key)) await run("INSERT INTO storage_queue(key,op) VALUES(?,'put') ON CONFLICT(key) DO NOTHING", key);
     setImmediate(kickStorage);
     return false;
   }
@@ -852,7 +906,7 @@ async function recordCacheStats(now: number, limit: number, localFiles: number, 
   // Files confirmed in the bucket that are not here.
   let remoteFiles = 0,
     remoteBytes = 0;
-  for (const row of await all<{ id: string; size: number }>("SELECT f.id,COALESCE(f.size,0) size FROM files f JOIN storage_sealed s ON s.key=f.id"))
+  for (const row of await all<{ id: string; size: number }>(`SELECT f.id,f.size FROM ${STORED_CONTENTS} f JOIN storage_sealed s ON s.key=f.id`))
     if (!(validKey(String(row.id)) && existsSync(localPath(String(row.id))))) {
       remoteFiles++;
       remoteBytes += Number(row.size);
@@ -1023,7 +1077,7 @@ async function hydrate() {
   // A cache (S3_LOCAL_CACHE, cluster mode) is never filled up again: what
   // the round removed comes back only when a request needs it.
   if (!s || localCacheMode()) return;
-  const ids = (await all<{ id: string }>("SELECT id FROM files"))
+  const ids = (await all<{ id: string }>(`SELECT id FROM ${STORED_CONTENTS} c`))
     .map((row) => row.id)
     .filter((key) => validKey(key) && !existsSync(localPath(key)));
   let restored = 0;
@@ -1057,10 +1111,10 @@ export async function storageEncryption() {
   } catch {}
   const count = async (query: string, ...args: string[]) => Number((await one<{ n: number }>(query, ...args))?.n || 0);
   return {
-    files: await count("SELECT count(*) n FROM files"),
+    files: await count(`SELECT count(*) n FROM ${STORED_CONTENTS} f`),
     behind: keyId
       ? (await count(
-          "SELECT count(*) n FROM files f LEFT JOIN storage_sealed x ON x.key=f.id WHERE x.key_id IS NULL OR x.key_id<>?",
+          `SELECT count(*) n FROM ${STORED_CONTENTS} f LEFT JOIN storage_sealed x ON x.key=f.id WHERE x.key_id IS NULL OR x.key_id<>?`,
           keyId,
         ))
       : 0,
@@ -1072,7 +1126,7 @@ export async function encryptExistingObjects() {
   const keyId = currentKeyId();
   if (!s || !keyId) return 0;
   const result = await run(
-    `INSERT INTO storage_queue(key,op) SELECT f.id,'put' FROM files f LEFT JOIN storage_sealed x ON x.key=f.id
+    `INSERT INTO storage_queue(key,op) SELECT f.id,'put' FROM ${STORED_CONTENTS} f LEFT JOIN storage_sealed x ON x.key=f.id
      WHERE (x.key_id IS NULL OR x.key_id<>?) AND f.id NOT IN (SELECT key FROM storage_queue)
      ON CONFLICT(key) DO NOTHING`,
     keyId,

@@ -14,7 +14,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { moveFile } from "./move-file";
 import { resolve } from "node:path";
-import { one, run } from "./db";
+import { one, run, CONTENT_IN_USE } from "./db";
 import { instanceSettings } from "./instance-settings";
 import { bucketFetch, putObject, storageConfig } from "./storage";
 import { lastMarkdownExport, runMarkdownExports } from "./scheduled-markdown-export";
@@ -94,7 +94,7 @@ async function purgeDeleted(prefix: string, oldest: number | null, now: number) 
   for (const key of await listBucket(`${prefix}${DELETED_UPLOADS}/`)) {
     const copy = parseDeleted(key.slice(`${prefix}${DELETED_UPLOADS}/`.length));
     if (!copy) continue;
-    const back = !!(await one("SELECT 1 FROM files WHERE id=?", copy.file)) && !(await one("SELECT 1 FROM storage_queue WHERE key=?", copy.file));
+    const back = !!(await one(CONTENT_IN_USE, copy.file, copy.file, copy.file)) && !(await one("SELECT 1 FROM storage_queue WHERE key=?", copy.file));
     if (!back && !(purgeable(copy, oldest) && copy.at < now - DAY_MS)) continue;
     const response = await bucketFetch(key.slice(prefix.length), { method: "DELETE" });
     if (response.ok || response.status === 404) purged++;

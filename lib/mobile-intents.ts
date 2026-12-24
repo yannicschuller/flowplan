@@ -28,7 +28,7 @@ import { mapAsync } from "./each-async";
 export const MAX_PAGES = 20;
 export const MAX_RESULTS = 10;
 const TITLE = 80;
-const KINDS = ["document", "database", "whiteboard", "dashboard", "journal", "notebook"] as const;
+const KINDS = ["document", "database", "whiteboard", "dashboard", "journal", "notebook", "folder"] as const;
 
 const clip = (text: string, max = TITLE) => {
   const clean = text.replace(/\s+/g, " ").trim();

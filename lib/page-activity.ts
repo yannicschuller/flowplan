@@ -123,7 +123,7 @@ export async function pageReaders(user: Identity, page: Page) {
       self: reader.id === user.id,
     }));
 }
-async function groupsOf(userId: string) {
+export async function groupsOf(userId: string) {
   return (await all<{ group_id: string }>("SELECT group_id FROM group_members WHERE user_id=?", userId)).map(
     (g) => g.group_id,
   );

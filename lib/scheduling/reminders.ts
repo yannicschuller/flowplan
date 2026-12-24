@@ -67,5 +67,9 @@ export async function schedulingDueRound(now = Date.now()) {
   await purgeEnded(now);
   // Booked appointments (#1655): their visitors' reminders, held times.
   fired += await (await import("../appointments/rounds")).appointmentsRound(now);
+  // Files sent through links (#1661): one message per visit, what is forgotten.
+  await (await import("../collect-visits")).collectRound(now);
+  // Office editors nobody has open any more (#1664).
+  await (await import("../office-sessions")).officeRound(now);
   return fired;
 }

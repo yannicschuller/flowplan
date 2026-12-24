@@ -327,7 +327,7 @@ const validZone = (zone: string | undefined) => {
     return "UTC";
   }
 };
-const PAGE_TYPES: Record<string, ItemType> = { document: "document", database: "database", whiteboard: "whiteboard", journal: "journal", dashboard: "dashboard", notebook: "notebook" };
+const PAGE_TYPES: Record<string, ItemType> = { document: "document", database: "database", whiteboard: "whiteboard", journal: "journal", dashboard: "dashboard", notebook: "notebook", folder: "folder" };
 const typeMatches = (item: ItemType, wanted: ItemType | null) =>
   !!wanted && (item === wanted || (wanted === "document" && (item === "journal" || item === "dashboard" || item === "notebook")));
 

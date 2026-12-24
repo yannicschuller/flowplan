@@ -4,14 +4,16 @@
 // lib/chunked-upload.ts, #862), so both answer alike. The fields are the
 // form's: pageId (or purpose "page" with spaceId and parentId, or purpose
 // "chat" with channelId, #951), purpose (cover, comment, e2ee, page,
-// record, chat), rowId, fileId; with purpose
+// record, chat, version), rowId, fileId; with purpose "version" (#1659,
+// lib/file-versions.ts) the file replaces the content of fileId, and
+// expectedVersion refuses it when another version came first; with purpose
 // "record" (files dropped on a database view, #905) also fileField and
 // createFileField.
 import { readFileSync, statSync } from "node:fs";
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { claimFileId } from "./client-ids";
-import { id, transaction } from "./db";
+import { id, one, transaction } from "./db";
 import { isEncryptedPage } from "./e2ee-server";
 import { createFilePage, filePagePlace } from "./file-pages";
 import { createFileRecord, fileFieldChoiceOf, resolveFileField } from "./file-records";
@@ -28,6 +30,8 @@ import { sanitizeFileName, stripLocationFile, uploadMime } from "./upload-safety
 import { reusableFile, sha256File } from "./file-hashes";
 import { fileAnswer, linkFile } from "./file-links";
 import { enforceUserStorage, maxUploadMbFor } from "./user-limits";
+import { pagesChanged } from "./workspace-live";
+import { requireModuleIn } from "./workspace-modules";
 
 export type UploadFields = { get(name: string): string | undefined; has(name: string): boolean };
 export type UploadedFile = { name: string; type: string; path: string; size: number; head: Buffer };
@@ -93,8 +97,30 @@ export async function checkUploadFields(user: Identity, fields: UploadFields) {
     if (fields.has("spaceId")) await uploadFilePlace(user, fields);
   } else if (fields.get("purpose") === "record") {
     if (fields.has("pageId")) await recordTarget(user, fields);
+  } else if (fields.get("purpose") === "version") {
+    if (fields.has("fileId")) await versionTarget(user, fields);
   } else if (fields.has("pageId")) await uploadTarget(user, fields);
 }
+
+// A new version of a file (#1659, lib/file-versions.ts): which one, and the
+// version it is based on.
+async function versionTarget(user: Identity, fields: UploadFields) {
+  const { requireVersionChange } = await import("./file-versions");
+  const fileId = z.uuid().parse(fields.get("fileId")).toLowerCase();
+  const { page } = await requireVersionChange(user, fileId);
+  const expected = fields.get("expectedVersion");
+  return { fileId, page, expected: expected ? z.coerce.number().int().min(1).parse(expected) : null };
+}
+// What it would add at most: without earlier versions kept, the content it
+// replaces goes. Checked again, exactly, with the change itself.
+async function versionRoom(fileId: string, size: number) {
+  const { fileRow, versionLimits } = await import("./file-versions");
+  return (await versionLimits()).max ? size : Math.max(0, size - Number((await fileRow(fileId))?.size || 0));
+}
+
+// The hash of a photo as it was sent: it may lose its location, and the same
+// folder uploaded again is recognised by it (#1660, lib/folder-tree.ts).
+const sentHash = async (path: string, mime: string) => (/^image\/(jpeg|png)$/.test(mime) ? await sha256File(path) : null);
 
 const COVER_TYPES = "Bitte PNG, JPEG, GIF, WebP oder AVIF verwenden.";
 
@@ -114,6 +140,11 @@ export async function checkUploadStart(user: Identity, fields: UploadFields, fil
   } else if (fields.get("purpose") === "record") {
     const { p } = await recordTarget(user, fields);
     await enforceQuota(p.workspace_id, file.size);
+  } else if (fields.get("purpose") === "version") {
+    const { fileId, page } = await versionTarget(user, fields);
+    const room = await versionRoom(fileId, file.size);
+    await enforceQuota(page.workspace_id, room);
+    return await enforceUserStorage(user, room);
   } else {
     const { p } = await uploadTarget(user, fields);
     await enforceQuota(p.workspace_id, file.size);
@@ -154,6 +185,22 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
       ...(placeholder ? { placeholder } : {}),
       page: { id: page.pageId, title: page.title, spaceId: place.spaceId, parentId: place.parentId },
     };
+  }
+  if (fields.get("purpose") === "version") {
+    const { fileId, page, expected } = await versionTarget(user, fields);
+    if (!file) throw new HttpError(400, "Datei fehlt.");
+    if (file.size > maxUpload * 1024 * 1024) throw uploadTooLarge(maxUpload, user);
+    const room = await versionRoom(fileId, file.size);
+    await enforceQuota(page.workspace_id, room);
+    await enforceUserStorage(user, room);
+    // The same checks as for any upload: the type from the content, no
+    // location in photos, a clean name.
+    const mime = uploadMime(file.type, file.name, file.head);
+    const sent = await sentHash(file.path, mime);
+    const stripped = await stripLocationFile(file.path, mime);
+    if (stripped) file.size = statSync(file.path).size;
+    const { replaceFileContent } = await import("./file-versions");
+    return await replaceFileContent(user, fileId, { path: file.path, name: sanitizeFileName(file.name), mime, size: file.size, sourceSha256: stripped ? sent : null }, { expected });
   }
   if (fields.get("purpose") === "record") {
     const { p, choice } = await recordTarget(user, fields);
@@ -203,14 +250,21 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   // their location (rewritten on disk only when they have one).
   if (encrypted && file.head.subarray(0, 4).toString("latin1") !== "FPX1") throw new HttpError(400, "Ungültige Eingabe.");
   const mime = encrypted ? "application/octet-stream" : uploadMime(file.type, file.name, file.head);
-  if (!encrypted && (await stripLocationFile(file.path, mime))) file.size = statSync(file.path).size;
+  // Into a folder (#1658, lib/folders.ts): a file of its own there, whatever
+  // else the workspace has. A cover or a comment's attachment is not an
+  // entry of the folder.
+  const folder = p.kind === "folder" && !encrypted && !purpose;
+  const sent = folder ? await sentHash(file.path, mime) : null;
+  const stripped = !encrypted && (await stripLocationFile(file.path, mime));
+  if (stripped) file.size = statSync(file.path).size;
   const name = encrypted ? "encrypted.bin" : sanitizeFileName(file.name);
   const sha256 = await sha256File(file.path);
+  if (folder) await requireModuleIn("folders", p.workspace_id);
   // The same file already in the workspace, readable by the uploader
   // (#947, lib/file-hashes.ts): used here instead of a second copy. Not for
   // a comment's attachment (its own upload, lib/comment-extras.ts), a file
   // the device named (offline, #370) or an encrypted page.
-  if (!encrypted && !claimed && purpose !== "comment") {
+  if (!encrypted && !claimed && !folder && purpose !== "comment") {
     const existing = await reusableFile(user, p, { sha256, name, size: file.size });
     if (existing) {
       if (existing.page_id !== p.id) await linkFile(existing.id, p.id, user.id);
@@ -218,11 +272,17 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     }
   }
   // Checked again with the insert (parallel uploads, lib/page-upload.ts).
-  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path, sha256 });
+  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path, sha256, sourceSha256: stripped ? sent : null, folder });
   // The size and blurred picture shown while the image loads; encrypted
   // files are never looked into.
   let placeholder = null;
   if (encrypted) await storePlaceholder(fid, null);
   else placeholder = await placeholderForUpload(fid, mime, pageId, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
+  if (folder) {
+    pagesChanged([pageId]);
+    // The name it has there (lib/folder-names.ts).
+    const stored = await one<{ name: string }>("SELECT name FROM files WHERE id=?", fid);
+    return { id: fid, url: `/api/files/${fid}`, name: stored?.name || name, mime, ...(placeholder ? { placeholder } : {}), folder: { id: pageId, title: p.title } };
+  }
   return { id: fid, url: `/api/files/${fid}`, name, mime, ...(placeholder ? { placeholder } : {}) };
 }

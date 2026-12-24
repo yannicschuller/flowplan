@@ -9,7 +9,7 @@
 // with the download's own checks (lib/file-access.ts, lib/publication.ts).
 import { open } from "node:fs/promises";
 import { HttpError } from "./auth";
-import { localUpload, uploadPath } from "./storage";
+import { contentSource } from "./storage";
 import { HTML_PREVIEW_LIMIT, isHtmlName } from "./html-files";
 import { ct } from "./content-locale";
 
@@ -76,7 +76,7 @@ export function htmlCharset(bytes: Uint8Array): string {
 
 export async function htmlPreviewResponse(
   req: Request,
-  file: { id: string; name: string; mime: string },
+  file: { id: string; name: string; mime: string; content_key?: string | null },
   // Asked only when the header is sent (see HTML_PREVIEW_REMEMBERED_HEADER).
   remembered?: () => Promise<boolean>,
 ) {
@@ -86,7 +86,7 @@ export async function htmlPreviewResponse(
     throw new HttpError(415, "Keine HTML-Datei.");
   let handle;
   try {
-    handle = await open((await localUpload(file.id)) ?? uploadPath(file.id), "r");
+    handle = await open(await contentSource(file), "r");
   } catch {
     throw new HttpError(404, "Datei fehlt.");
   }

@@ -165,6 +165,7 @@ import { hiddenFileIds } from "./row-files";
 import { addBookmarks, bookmarksDatabase, parseBookmarksHtml } from "./web-clip";
 import { transcriptionEnabled } from "./transcribe";
 import { drawioServerConfig } from "./drawio-bundle";
+import { officeOffer } from "./office-server";
 import {
   dayEntry,
   inPinJournal,
@@ -493,7 +494,7 @@ async function myLimits(user: Identity, memberOf: { id: string; name: string }[]
 // listed. Only when files lie in more than one workspace.
 async function bytesPerWorkspace(userId: string, memberOf: { id: string; name: string }[]) {
   const rows = await all<{ workspace_id: string | null; n: number | null }>(
-    "SELECT p.workspace_id, SUM(f.size) n FROM files f JOIN pages p ON p.id=f.page_id WHERE f.created_by=? GROUP BY p.workspace_id",
+    "SELECT p.workspace_id, SUM(f.size) n FROM (SELECT page_id,size,created_by FROM files UNION ALL SELECT f.page_id,v.size,v.created_by FROM file_versions v JOIN files f ON f.id=v.file_id) f JOIN pages p ON p.id=f.page_id WHERE f.created_by=? GROUP BY p.workspace_id",
     userId,
   );
   const names = new Map(memberOf.map((w) => [w.id, w.name]));
@@ -737,6 +738,9 @@ export async function bootstrap(user: Identity, wid?: string, agent?: string | n
       ...((await ownDisplays(user)) ? { ownDisplays: true } : {}),
       // The Nextcloud servers whose share links become embeds (#1274, lib/nextcloud.ts).
       nextcloudServers: (await instanceSettings()).nextcloudServers,
+      // Which office files the instance's office server opens (#1664,
+      // lib/office-server.ts); left out without one.
+      ...(await officeOffer().then((office) => (office ? { office } : {}))),
       legal: legalLinks(),
       // The marketplace's origin and this version (lib/marketplace-config.ts); null: off.
       marketplace: (await moduleOffIn("marketplace", workspace.id)) ? null : await marketplaceConfig(),
@@ -801,6 +805,8 @@ async function pageTemplatePayload(user: Identity, p: Page): Promise<string> {
   // Workflows start from the gallery's templates (lib/workflows/templates.ts)
   // or an export (lib/workflows/portable.ts), not from saved page templates.
   if (p.kind === "workflow") throw new HttpError(409, "Workflow-Seiten lassen sich noch nicht als Vorlage speichern.");
+  // A template holds texts and records, not files (#1658).
+  if (p.kind === "folder") throw new HttpError(409, "Ordner lassen sich nicht als Vorlage speichern. Dupliziere den Ordner, um seinen Inhalt mitzunehmen.");
   return templateFlowlets(
     p.kind === "database"
       ? JSON.stringify({
@@ -1047,6 +1053,22 @@ async function pageContent(user: Identity, pid: string, options: { presence?: bo
       present,
       backlinks,
       workflow: await workflowState(user, pid),
+      html: "",
+    };
+  // Folders (#1658): their files come a window at a time from
+  // GET /api/pages/<id>/folder (lib/folders.ts).
+  if (p.kind === "folder")
+    return {
+      page: p,
+      images: await pageImages(pid),
+      publication: await publicationSettings(pid),
+      shareLinks: role === "viewer" ? [] : (await shareLinksFor(user, pid)),
+      role,
+      comments,
+      snapshots,
+      present,
+      backlinks,
+      folder: { revision: await folderRevision(p) },
       html: "",
     };
   if (p.kind === "notebook")
@@ -2353,7 +2375,7 @@ async function runCommand(
         const kind =
           savedTemplate?.kind ||
           z
-            .enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow"])
+            .enum(["document", "database", "whiteboard", "journal", "dashboard", "notebook", "workflow", "folder"])
             .parse(b.kind || "document");
         // Workflows (#168): not when switched off on the instance; no kind
         // switched off for the instance (#386).
@@ -3142,13 +3164,13 @@ async function runCommand(
       // Files in the trash (#164, lib/file-trash.ts): from the media
       // library into the trash, back, or deleted for good.
       case "file.delete":
-        result = await trashFiles(user, b);
+        result = await trashFiles(user, b, afterCommit);
         break;
       case "files.deleteUnused":
         result = await trashUnusedFiles(user, b);
         break;
       case "file.restore":
-        result = await restoreFile(user, b);
+        result = await restoreFile(user, b, afterCommit);
         break;
       case "file.purge":
         result = await purgeTrashedFile(user, b);
@@ -3156,6 +3178,29 @@ async function runCommand(
       // A new stored name, the extension kept (#1138, lib/file-rename-server.ts).
       case "file.rename":
         result = await renameFile(user, b, afterCommit);
+        break;
+      // Files of folders (#1658, lib/folders.ts): into another folder, what
+      // that would change, and copies into a folder.
+      case "file.move":
+        result = await moveFiles(user, b, afterCommit);
+        break;
+      case "file.moveCheck":
+        result = await moveCheck(user, b);
+        break;
+      // Names a folder already has, before an upload into it (#1659).
+      case "folder.sameNames":
+        result = await (await import("./file-versions")).sameNames(user, b);
+        break;
+      // A folder with its subfolders on its way in (#1660, lib/folder-tree.ts):
+      // what is there already, and the folders themselves, in one step.
+      case "folder.checkTree":
+        result = await (await import("./folder-tree")).checkTree(user, b);
+        break;
+      case "folder.createTree":
+        result = await (await import("./folder-tree")).createTree(user, b, afterCommit);
+        break;
+      case "file.copy":
+        result = await copyFiles(user, b, afterCommit);
         break;
       // Files of the media library used elsewhere, duplicates merged (#947,
       // lib/file-links.ts, lib/media-reuse.ts, lib/file-duplicates.ts).
@@ -3400,9 +3445,10 @@ async function runCommand(
         } else if (p.kind === "whiteboard") {
           if (!s.state) throw new HttpError(400, "Version ohne Inhalt.");
           await restoreWhiteboardSnapshot(p, s.state);
-        } else if (p.kind === "dashboard" || p.kind === "notebook") {
-          // Versions of a dashboard or notebook only hold its appearance
-          // (restored above); notebook sheets keep their own ink versions.
+        } else if (p.kind === "dashboard" || p.kind === "notebook" || p.kind === "folder") {
+          // Versions of a dashboard, notebook or folder only hold its
+          // appearance (restored above); notebook sheets keep their own ink
+          // versions, a folder's files are never brought back or removed.
         } else if (p.kind === "document") {
           // The current state is kept as a version first (#943), as record
           // documents do – unless the latest version holds it already.
@@ -4997,6 +5043,14 @@ async function runCommand(
       case "share.role":
         result = await manageShareLink(user, b);
         break;
+      // Links through which people without an account send files into a
+      // folder (#1661, lib/collect-links.ts).
+      case "collect.create":
+      case "collect.update":
+      case "collect.renew":
+      case "collect.delete":
+        result = await (await import("./collect-links")).collectCommand(user, action, b);
+        break;
       // Sharing and publishing a single record (#231, lib/record-share.ts).
       case "record.shares":
         result = await recordShares(user, b);
@@ -6040,6 +6094,7 @@ async function runCommand(
       case "appointments.teamMember":
       case "appointments.teamAnswer":
       case "appointments.host":
+      case "appointments.cancel":
         result = await appointmentsCommand(user, action, b, freeForBooking);
         break;
       default:
@@ -6092,6 +6147,8 @@ async function runCommand(
         "group.delete",
         "group.usage",
         "space.access",
+        // Only reads what a folder has before an upload into it (#1660).
+        "folder.checkTree",
         // Only reads what a template would bring (#653).
         "template.properties",
         // Only reads what moving pages into a database would change (#926).
@@ -6436,6 +6493,7 @@ import { copyPublication } from "./publication-copy";
 import { purgeTrashedRow, restoreTrashedRow, trashRow } from "./row-trash";
 import { purgeTrashedFile, restoreFile, trashFiles, trashUnusedFiles } from "./file-trash";
 import { renameFile } from "./file-rename-server";
+import { copyFiles, folderRevision, moveCheck, moveFiles } from "./folders";
 import { useFile } from "./file-links";
 import { mediaToPage, mediaToRecord } from "./media-reuse";
 import { mergeFiles } from "./file-duplicates";

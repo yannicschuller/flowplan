@@ -321,7 +321,7 @@ const kindLabel = (kind: SimpleKind, t: T) =>
     updated: t("Zuletzt geändert", "Last changed"),
     creator: t("Erstellt von", "Created by"),
   })[kind];
-const QUICK_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal"];
+const QUICK_TYPES = ["document", "database", "whiteboard", "record", "notebook", "journal", "folder"];
 const QUICK_DATES = ["today", "-7d", "-30d", "this-week", "this-month", "this-year"] as const;
 
 // A condition in words: "Tag ist Projekt", "Geändert in den letzten 7 Tagen".
@@ -703,7 +703,7 @@ function ValueEditor({ boot, cond, onChange, t }: { boot: FilterBoot; cond: Cond
     case "type":
       return (
         <Select aria-label={t("Art", "Type")} value={cond.value} onChange={(e) => value(e.target.value)}>
-          {withCurrent(["document", "database", "whiteboard", "record", "notebook", "journal"]).map((x) => (
+          {withCurrent(["document", "database", "whiteboard", "record", "notebook", "journal", "folder"]).map((x) => (
             <option key={x} value={x}>
               {typeName(x, t)}
             </option>

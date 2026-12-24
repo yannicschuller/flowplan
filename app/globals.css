@@ -11936,6 +11936,76 @@ body:has(.public-page:not(.public-wide) .public-embed) {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+/* The filter below the search (#1694, components/relation-filter-bar.tsx):
+   chips with the conditions, and the open one's controls in the picker. */
+.relation-picker:focus {
+  outline: none;
+}
+.relation-filter {
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
+}
+.relation-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+.relation-filter .toolbar-chip {
+  min-width: 0;
+  border-color: color-mix(in srgb, var(--text) 32%, var(--border));
+  background: var(--bg);
+  color: var(--text);
+}
+.relation-filter .toolbar-chip:is(:hover, .open) {
+  background: var(--hover);
+}
+/* As many controls side by side as fit: a table cell is narrow. */
+.relation-filter-panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.relation-filter-panel .filter-field {
+  display: block;
+  min-width: 0;
+}
+.relation-filter-panel :is(.fp-select, input:not([type="checkbox"])) {
+  width: 100%;
+  min-width: 0;
+}
+.relation-filter-panel .filter-values {
+  max-height: 120px;
+}
+.relation-filter-panel .relative-filter-options {
+  padding: 0;
+}
+.relation-filter-panel .relative-filter-options label,
+.relation-filter-panel .filter-values label {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.relation-filter-panel > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.relation-options .relation-outside {
+  margin: var(--space-2) 0 var(--space-1);
+  font-size: var(--text-xs);
+}
+@media (pointer: coarse) {
+  .relation-filter :is(.toolbar-chip, .personal-filter-add) {
+    min-height: var(--control-touch);
+  }
+  .relation-filter .personal-filter-remove {
+    width: var(--control-touch);
+    height: var(--control-touch);
+  }
+}
 /* "+ Create …" below the records (#1517). */
 .relation-create {
   display: flex;
@@ -26851,6 +26921,13 @@ h3 .block-reactions {
   font-size: var(--text-md);
   color: var(--secondary);
 }
+/* The way to the browser's own menu (#1689), last in the right-click menu. */
+.text-menu-hint {
+  margin: 0;
+  padding: var(--space-1) 9px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
 .text-menu-calc button:hover {
   background: var(--hover);
   color: var(--text);
@@ -27025,6 +27102,10 @@ h3 .block-reactions {
   gap: 2px;
   margin-left: auto;
   min-width: 0;
+}
+/* Text buttons (Cancel, Move) need air between them. */
+.modal-heading-actions:has(> :is(.button, .ui-button)) {
+  gap: var(--space-2);
 }
 .modal-heading:has(.modal-heading-actions) > .icon-button {
   order: 1;
@@ -50305,13 +50386,22 @@ td > span > .required-missing:only-child {
 }
 /* Files uploaded as pages (#569, components/file-page-uploads.tsx): one
    line per file at the window's bottom corner, in the look of the upload
-   placeholders of documents (#561). */
-.file-page-uploads {
+   placeholders of documents (#561). Whole folders (#1660) stack above it. */
+.upload-panels {
   position: fixed;
   inset-inline-start: calc(12px + var(--safe-left, 0px));
-  bottom: calc(16px + var(--safe-bottom, 0px));
+  /* Above the phone's tab bar. */
+  bottom: calc(var(--tab-bar-space, var(--safe-bottom, 0px)) + 16px);
   z-index: 79;
+  display: grid;
+  gap: 8px;
   width: min(400px, calc(100vw - 24px - var(--safe-left, 0px) - var(--safe-right, 0px)));
+  pointer-events: none;
+}
+.upload-panels > * {
+  pointer-events: auto;
+}
+.file-page-uploads {
   max-height: min(360px, 60vh);
   overflow: auto;
   padding: 10px 12px;

@@ -2,6 +2,7 @@
 // (.numbers, #790) file opens in a read-only table viewer (components/sheet-viewer.tsx); an old binary Excel
 // file (.xls) only gets a note and its download. Shared by the browser and
 // the server (lib/sheet-preview.ts); nothing here reads a file.
+import { fileSubAddress } from "./file-address";
 
 // Larger files are only downloaded. The default; FLOWPLAN_SHEET_PREVIEW_MB
 // changes it on the server (lib/sheet-preview.ts sheetPreviewLimit()).
@@ -28,7 +29,7 @@ export const isPreviewableSheet = (name: string) => {
 
 // The preview's address next to a file's own (/api/files/<id> and the
 // published /api/share/<token>/files/<id>), for one sheet of a workbook.
-export const sheetPreviewUrl = (src: string, sheet = 0) => `${src}/sheet${sheet ? `?sheet=${sheet}` : ""}`;
+export const sheetPreviewUrl = (src: string, sheet = 0) => fileSubAddress(src, `/sheet${sheet ? `?sheet=${sheet}` : ""}`);
 
 // What GET …/sheet answers.
 export type SheetPreview = {

@@ -6,9 +6,9 @@
 // refused upload leaves no file behind.
 // Large uploads (lib/multipart-stream.ts) arrive as a temporary file:
 // storeUploadFile moves it into place instead of writing bytes.
-import { linkSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, linkSync, mkdirSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { audit, onTransactionRollback, run, transaction } from "./db";
+import { audit, nowText, onTransactionRollback, run, transaction } from "./db";
 import { enforceQuota } from "./instance-ops";
 import { enforceUserStorage } from "./user-limits";
 import type { Identity, Page } from "./types";
@@ -19,6 +19,12 @@ import { sha256Buffer, sha256File } from "./file-hashes";
 // same transaction, after the quota checks (a page made from a file,
 // lib/file-pages.ts) – a refusal leaves neither page nor file.
 export type UploadOwner = Pick<Page, "id" | "workspace_id"> | { workspace_id: string; create: () => Promise<string> };
+
+// A file somebody without an account sent through a link of `user` (#1661,
+// lib/collect-visits.ts): it counts for their storage, but they neither
+// edited the folder nor uploaded it. Called with the insert, in its
+// transaction.
+type Collected = (pageId: string) => Promise<void>;
 
 export async function storeUpload(
   user: Identity,
@@ -43,8 +49,10 @@ export async function storeUpload(
 export async function storeUploadFile(
   user: Identity,
   page: UploadOwner,
-  // sha256: the content hash when the caller has it already.
-  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null },
+  // sha256: the content hash when the caller has it already. folder: an
+  // entry of the folder page (#1658, lib/folders.ts). sourceSha256: the hash
+  // as it was sent, when the server changed it (#1660).
+  file: { id: string; name: string; mime: string; size: number; path: string; sha256?: string | null; sourceSha256?: string | null; folder?: boolean; collected?: Collected },
 ) {
   const sha256 = file.sha256 ?? (await sha256File(file.path));
   const path = uploadPath(file.id);
@@ -62,10 +70,21 @@ export async function storeUploadFile(
   }
 }
 
+// A copy of a stored file (`from`: its local path) as an entry of a folder
+// (#1658, lib/folders.ts copyFiles), with the checks of an upload. Inside
+// the caller's transaction: copied synchronously, like the bytes above.
+export async function storeFolderCopy(
+  user: Identity,
+  page: UploadOwner,
+  file: { id: string; name: string; mime: string; size: number; sha256: string | null; from: string },
+) {
+  return await store(user, page, { ...file, folder: true }, (path) => copyFileSync(file.from, path));
+}
+
 async function store(
   user: Identity,
   page: UploadOwner,
-  file: { id: string; name: string; mime: string; size: number; sha256?: string | null },
+  file: { id: string; name: string; mime: string; size: number; sha256?: string | null; sourceSha256?: string | null; folder?: boolean; collected?: Collected },
   // Writes the file inside the transaction (null: it is in place already).
   write: ((path: string) => void) | null,
 ) {
@@ -91,17 +110,26 @@ async function store(
       // Cluster mode: into the bucket before the answer (lib/storage.ts).
       await publishUpload(file.id);
     }
+    // Names in a folder are unique: a taken one gets a number. Loaded when
+    // needed (lib/folders.ts stores its copies through this module).
+    const name = file.folder ? await (await import("./folders")).nameInFolder(pageId, file.name) : file.name;
     await run(
-      "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256) VALUES(?,?,?,?,?,?,?)",
+      "INSERT INTO files(id,page_id,name,mime,size,created_by,sha256,source_sha256,in_folder) VALUES(?,?,?,?,?,?,?,?,?)",
       file.id,
       pageId,
-      file.name,
+      name,
       file.mime,
       file.size,
       user.id,
       file.sha256 ?? null,
+      file.sourceSha256 ?? null,
+      file.folder ? 1 : 0,
     );
-    await audit(user.id, "file.upload", pageId, file.name);
+    if (file.collected) {
+      await run("UPDATE pages SET updated_at=? WHERE id=?", nowText(), pageId);
+      await file.collected(pageId);
+    } else if (file.folder) await (await import("./folders")).folderEdited(user, pageId);
+    await audit(file.collected ? "guest" : user.id, "file.upload", pageId, name);
     return pageId;
   }, user);
 }

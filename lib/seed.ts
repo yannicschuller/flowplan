@@ -46,7 +46,7 @@ export async function createPage(
     user,
     place.position ?? Math.max(Date.now(), Math.floor(Number(last?.position ?? 0)) + 1),
     place.icon ||
-      (kind === "whiteboard" ? "whiteboard" : kind === "journal" ? "journal" : kind === "dashboard" ? "dashboard" : kind === "notebook" ? "notebook" : kind === "workflow" ? "workflow" : "file"),
+      (kind === "whiteboard" ? "whiteboard" : kind === "journal" ? "journal" : kind === "dashboard" ? "dashboard" : kind === "notebook" ? "notebook" : kind === "workflow" ? "workflow" : kind === "folder" ? "folder" : "file"),
   );
   if (kind === "database") {
     const setup = databaseSetup(databaseKind);

@@ -35,8 +35,16 @@ export const viewerEntryLeft = () => leaving ?? Promise.resolve();
 // first); false keeps it open.
 export type BeforeBack = RefObject<(() => Promise<boolean>) | null>;
 
+// Told once a viewer is closed (the dialog of a file's versions waits for it).
+export const VIEWER_CLOSED_EVENT = "flowplan:viewer-closed";
+
 export function useViewerEntry<T>(beforeBack?: BeforeBack) {
   const [value, setValue] = useState<T | null>(null);
+  const open = value !== null;
+  useEffect(() => {
+    if (!open) return;
+    return () => void window.dispatchEvent(new Event(VIEWER_CLOSED_EVENT));
+  }, [open]);
   // The open viewer's entry ("" while closed), and whether it is there yet.
   const token = useRef("");
   const entered = useRef(false);

@@ -15,6 +15,9 @@ import { LocaleProvider, useLocale, useT } from "./i18n";
 import type { Locale } from "@/lib/i18n";
 import { sizeText } from "@/lib/size-text";
 import { canvasSize } from "@/lib/ink/coords";
+import { fileIdOf } from "@/lib/file-cells";
+import { VERSION_QUERY } from "@/lib/file-address";
+import { onFileContent, useFileContent } from "./file-content";
 import { useViewerEntry } from "./use-viewer-entry";
 
 export type PdfDocument = import("pdfjs-dist").PDFDocumentProxy;
@@ -59,6 +62,10 @@ function pdfjs() {
 }
 // One loaded document per file, shared by previews and the viewer.
 const documents = new Map<string, Promise<PdfDocument>>();
+// A new version of the file (#1659): read again.
+onFileContent((id) => {
+  for (const src of documents.keys()) if (fileIdOf(src)?.toLowerCase() === id) documents.delete(src);
+});
 export function loadPdf(src: string) {
   let doc = documents.get(src);
   if (!doc) {
@@ -147,8 +154,10 @@ export async function renderPage(doc: PdfDocument, number: number, canvas: HTMLC
 export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
+  const content = useFileContent(src);
   useEffect(() => {
     let alive = true;
+    setFailed(false);
     loadPdf(src)
       .then((doc) => {
         if (alive && canvas.current) return renderPage(doc, 1, canvas.current, width);
@@ -157,7 +166,7 @@ export function PdfThumbnail({ src, width = 220 }: { src: string; width?: number
     return () => {
       alive = false;
     };
-  }, [src, width]);
+  }, [src, width, content]);
   return failed ? <FilePdf size={40} className="pdf-thumb-fallback" /> : <canvas ref={canvas} className="pdf-thumb" />;
 }
 
@@ -204,12 +213,14 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  const content = useFileContent(src);
   useEffect(() => {
     if (!near) return;
     let alive = true;
     loadPdf(src)
       .then((loaded) => {
         if (!alive) return;
+        setFailed(false);
         setDoc(loaded);
         // The size of the data pdf.js was given: known without a request.
         loaded.getDownloadInfo().then(
@@ -221,7 +232,7 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
     return () => {
       alive = false;
     };
-  }, [near, src]);
+  }, [near, src, content]);
   const total = doc?.numPages ?? 0;
   const current = total ? Math.min(Math.max(1, page), total) : 1;
   useEffect(() => {
@@ -287,8 +298,9 @@ export function PdfInline({ src, title }: { src: string; title: string }) {
   );
 }
 
-// Also a Nextcloud file loaded for the viewers (#1274, lib/nextcloud.ts).
-export const fileLink = /^\/api\/(files\/[\w-]+|share\/[\w-]+\/files\/[\w-]+|nextcloud\/[0-9a-f]{32}|share\/[\w-]+\/nextcloud\/[0-9a-f]{32})$/;
+// Also a Nextcloud file loaded for the viewers (#1274, lib/nextcloud.ts)
+// and an earlier version of a file (#1659).
+export const fileLink = new RegExp(String.raw`^/api/(files/[\w-]+${VERSION_QUERY}|share/[\w-]+/files/[\w-]+|nextcloud/[0-9a-f]{32}|share/[\w-]+/nextcloud/[0-9a-f]{32})$`);
 // The inline viewers of static PDF blocks at full width, by their element;
 // unmounted once the element has left the page.
 const inlineRoots = new Map<HTMLElement, Root>();

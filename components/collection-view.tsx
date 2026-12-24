@@ -64,6 +64,7 @@ export function typeName(type: string, t: T) {
       notebook: t("Notizbuch", "Notebook"),
       journal: t("Journal", "Journal"),
       dashboard: t("Dashboard", "Dashboard"),
+      folder: t("Ordner", "Folder"),
     } as Record<string, string>
   )[type] ?? type;
 }

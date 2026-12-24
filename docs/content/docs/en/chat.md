@@ -55,7 +55,7 @@ The field understands Markdown like the editor: `**bold**`, `_italic_`, `` `code
 - **#** links a page or a record. Whoever may not read the page sees "No access" instead of its title – a link never gives away the title of a page someone can't open.
 - The paper clip attaches files from the media library. The file isn't copied: whoever may read the conversation sees it there.
 - **Upload** in the same window uploads files from your device straight into the conversation. Until you send the message only you see them, then everyone who may read the conversation. Deleting the message deletes the file too. Uploaded files count towards the storage and show in the [media library](/media-library) under their conversation.
-- Files and screenshots can also be pasted into the field or dropped onto it, except in encrypted spaces. {since=0.17.0}
+- Paste or drop files and screenshots into the field (not in encrypted spaces); pictures show a clickable preview. {since=0.17.0}
 - The camera **Record a clip** records a short video and attaches it, see [Video clips](#video-clips). {since=0.14.0}
 - The clock next to **Send** sends the message later: pick a time up to a year ahead. Scheduled messages are listed above the field and can be taken back. They go out in your name, and only if you may still write there then.
 

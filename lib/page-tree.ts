@@ -237,6 +237,7 @@ export async function duplicatePages(
         name: string;
         mime: string;
         size: number;
+        in_folder: number;
       }>("SELECT * FROM files WHERE page_id=?", p.id)) {
         if (hiddenFiles.has(f.id)) continue;
         const fid = fileIds.get(f.id)!,
@@ -248,13 +249,14 @@ export async function duplicatePages(
         createdFiles.push(destination);
         await publishUpload(fid);
         await run(
-          "INSERT INTO files(id,page_id,name,mime,size,created_by) VALUES(?,?,?,?,?,?)",
+          "INSERT INTO files(id,page_id,name,mime,size,created_by,in_folder) VALUES(?,?,?,?,?,?,?)",
           fid,
           target,
           f.name,
           f.mime,
           f.size,
           owner.id,
+          f.in_folder || 0,
         );
       }
       if (p.kind === "workflow") {
@@ -269,6 +271,8 @@ export async function duplicatePages(
       } else if (p.kind === "notebook") {
         // Sheets, paper and ink; PDF backgrounds point to the copied files.
         await copyNotebook(p.id, target, fileIds, owner.id);
+      } else if (p.kind === "folder") {
+        // Folders (#1658) are their files, copied above.
       } else if (p.kind === "document" || p.kind === "journal") {
         const source = await one<{ html: string }>(
           "SELECT html FROM documents WHERE page_id=?",

@@ -17,6 +17,8 @@
 //                                    its types and upcoming bookings (#1655)
 //   GET /api/scheduling/appointments?team=               a team's page, for who
 //                                    manages it (#1656)
+//   GET /api/scheduling/bookings?workspace=&from=&to=    bookings one has or
+//                                    manages, with who booked (#1657)
 //   GET /api/scheduling/settings                         one's own switch
 //                                    "in finding a time"
 import { serverError } from "@/lib/request-context";
@@ -24,6 +26,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { HttpError, requireUser } from "@/lib/auth";
 import { withRequestLocale } from "@/lib/content-locale";
+import { listBookings } from "@/lib/appointments/bookings";
 import { ownAppointments } from "@/lib/appointments/manage";
 import { teamAppointments } from "@/lib/appointments/team";
 import { withReadMemo } from "@/lib/read-memo";
@@ -82,6 +85,9 @@ export const GET = withRequestLocale(async (req: Request, { params }: Context) =
         case "appointments":
           // A team's, for who manages it (#1656).
           return q("team") ? await teamAppointments(user, q("team")) : await ownAppointments(user, q("workspace"));
+        // Bookings of a time span, for the API (#1657).
+        case "bookings":
+          return await listBookings(user, { workspaceId: q("workspace"), from: q("from") ?? undefined, to: q("to") ?? undefined });
         case "settings":
           return { freebusyOff: !!(await one<{ freebusy_off: number }>("SELECT freebusy_off FROM users WHERE id=?", user.id))?.freebusy_off };
         default:

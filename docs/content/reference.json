@@ -1994,6 +1994,42 @@
         ]
       },
       {
+        "type": "trigger.booking.made",
+        "category": "trigger",
+        "name": [
+          "Termin gebucht",
+          "Appointment booked"
+        ],
+        "description": [
+          "Ein Besucher bucht einen Termin auf deiner Buchungsseite oder einer Team-Buchungsseite.",
+          "A visitor books an appointment on your booking page or a team booking page."
+        ]
+      },
+      {
+        "type": "trigger.booking.moved",
+        "category": "trigger",
+        "name": [
+          "Buchung verschoben",
+          "Booking moved"
+        ],
+        "description": [
+          "Ein gebuchter Termin bekommt eine andere Zeit, durch den Besucher oder durch euch.",
+          "A booked appointment gets another time, by the visitor or by you."
+        ]
+      },
+      {
+        "type": "trigger.booking.cancelled",
+        "category": "trigger",
+        "name": [
+          "Buchung abgesagt",
+          "Booking cancelled"
+        ],
+        "description": [
+          "Ein gebuchter Termin fällt aus, durch den Besucher oder durch euch.",
+          "A booked appointment is called off, by the visitor or by you."
+        ]
+      },
+      {
         "type": "logic.if",
         "category": "logic",
         "name": [
@@ -2587,6 +2623,10 @@
     "NETBOX_ALLOW_PRIVATE",
     "NEXTCLOUD_ALLOW_PRIVATE",
     "NEXT_TELEMETRY_DISABLED",
+    "OFFICE_ALLOW_PRIVATE",
+    "OFFICE_SERVER_INTERNAL_URL",
+    "OFFICE_SERVER_URL",
+    "OFFICE_WOPI_URL",
     "OIDC_ADMIN_GROUP",
     "OIDC_ALLOWED_GROUP",
     "OIDC_ALLOW_LOCAL_HTTP",

@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "@/app/pdf-links.css";
 import { useT } from "./i18n";
+import { useFileContent } from "./file-content";
 import { loadPdf, type PdfDocument } from "./pdf-viewer";
 import { LinkQuestion } from "./link-question";
 import { isPlace, linkLabel, pageLinks, pdfOutline, type PdfDocLike, type PdfLink, type PdfOutlineItem, type PdfPlace } from "@/lib/pdf-links";
@@ -132,6 +133,7 @@ export function SheetPdfLinks({ src, ...props }: { src: string } & Omit<Paramete
   const anchor = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PdfDocument | null>(null);
   const [near, setNear] = useState(false);
+  const content = useFileContent(src);
   useEffect(() => {
     const el = anchor.current;
     if (!el || near) return;
@@ -148,7 +150,7 @@ export function SheetPdfLinks({ src, ...props }: { src: string } & Omit<Paramete
     return () => {
       alive = false;
     };
-  }, [near, src]);
+  }, [near, src, content]);
   return (
     <>
       <div ref={anchor} className="pdf-links-anchor" aria-hidden="true" />

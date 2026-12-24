@@ -76,6 +76,8 @@ import {
 import { mapAsync } from "../lib/each-async";
 import { recordScope } from "@/lib/record-share";
 import { renderPublicRecord } from "./public-record";
+import { PublicFolder } from "./public-folder";
+import { publicFolder, publicFolderState } from "@/lib/folder-share";
 import { publicPageClass } from "@/lib/public-page-class";
 import { recordCrumb, recordHref, viewHref, viewScrollKey, viewStateOf, type ViewState } from "@/lib/public-nav";
 import { PublicThemeToggle } from "./public-theme-toggle";
@@ -568,7 +570,16 @@ async function renderPublishedPage({
           ))}
         </nav>
       )}
-      {page.kind === "notebook" ? (
+      {page.kind === "folder" ? (
+        <PublicFolder
+          {...await publicFolder(token, page, publicFolderState(query))}
+          state={publicFolderState(query)}
+          path={href(page.id)}
+          empty={!pages.some((p) => p.parent_id === page.id)}
+          folders={pages.some((p) => p.parent_id === page.id && p.kind === "folder")}
+          zip={`/api/share/${token}/folders/${page.id}/zip`}
+        />
+      ) : page.kind === "notebook" ? (
         canvas(<PublicNotebook label={page.title} sheets={await publicNotebookSheets(page, token)} />)
       ) : page.kind === "whiteboard" ? (
         canvas(<WhiteboardStatic

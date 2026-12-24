@@ -86,6 +86,13 @@ export function requestPlaceholders(keys: Iterable<string>) {
   if (wanted.size && !flushTimer) flushTimer = setTimeout(() => void flush(), 0);
 }
 
+/** Forgets one: another picture is at the address now (#1659). */
+export function forgetPlaceholder(src: string) {
+  const key = placeholderKey(src);
+  if (!key || !known.delete(key)) return;
+  if (listeners.has(key)) requestPlaceholders([key]);
+}
+
 /** Forgets all placeholders (sign-out, another person in this tab). */
 export function clearPlaceholders() {
   known.clear();

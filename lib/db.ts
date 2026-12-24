@@ -42,7 +42,7 @@ function outsideAsyncTransaction(write: boolean) {
 // PRAGMA user_version: a restore refuses a backup from a newer version
 // (lib/setup-restore.ts); older ones are brought up to date by migrate().
 // Raise it together with the "Schema NN" step at the end of migrate().
-export const SCHEMA_VERSION = 216;
+export const SCHEMA_VERSION = 222;
 // Tables with an explicit insertion order (schema 94): `ORDER BY …,seq`
 // (pages have one as well, filled by the trigger pages_created_at).
 // Schema 97 (workflows): tables created with their seq column (and its
@@ -2222,6 +2222,37 @@ function migrate(d: DatabaseSync) {
   // team's bookings stay when their host goes. An older version would take
   // a booking's first host for its only one, hence the number.
   migrateAppointmentTeams(d);
+  // Schema 217 – booking pages elsewhere (#1657): the websites that may show
+  // a page (lib/appointments/embed.ts) and a booking whose visitor is still
+  // to be entered in a database (lib/appointments/entries.ts). An older
+  // version would drop a type's setting for that on saving, hence the number.
+  migrateAppointmentSites(d);
+  // Schema 218 – folders (#1658, lib/folders.ts): pages of the kind
+  // "folder" and files.in_folder. An older version knows no such page and
+  // would take the files of a folder, which no text names, for unused,
+  // hence the number.
+  migrateFolders(d);
+  // Schema 219 – file versions (#1659, lib/file-versions.ts): the content of
+  // a file under a key of its own (files.content_key) and the earlier ones
+  // in file_versions. An older version would serve and copy the first
+  // content of a replaced file, hence the number.
+  migrateFileVersions(d);
+  // Schema 220 – whole folders (#1660, lib/folder-tree.ts): the hash a photo
+  // had before its location was removed (files.source_sha256). An older
+  // version would leave it standing when it replaces the content, hence the
+  // number.
+  migrateSourceHash(d);
+  // Schema 221 – links to collect files in a folder (#1661,
+  // lib/collect-links.ts): collect_links, the visits through them and who
+  // sent which file. An older version would show the link's owner as the
+  // person who uploaded a visitor's file and keep the visitors' addresses
+  // for good, hence the number.
+  migrateCollectLinks(d);
+  // Schema 222 – editing office files (#1664, lib/office-sessions.ts,
+  // lib/office-locks.ts): office_tokens and office_locks. An older version
+  // would leave the rights of an open editor standing when an account is
+  // deleted or merged, hence the number.
+  migrateOfficeEditing(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2891,6 +2922,17 @@ export function migrateAppointmentTeams(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS appt_hosts_user ON appt_hosts(user_id);
     CREATE TABLE IF NOT EXISTS appt_booking_hosts(booking_id TEXT NOT NULL REFERENCES appt_bookings(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,PRIMARY KEY(booking_id,user_id));
     CREATE INDEX IF NOT EXISTS appt_booking_hosts_user ON appt_booking_hosts(user_id);`);
+}
+// appt_pages.websites: JSON list of origins that may show the page in a frame.
+// appt_bookings.entry: JSON {pageId, confirmed, tries} while the visitor is
+//   to be entered in the database pageId, next tried at entry_at; NULL: none
+//   wanted, or done.
+export function migrateAppointmentSites(d: DatabaseSync) {
+  const has = (table: string, column: string) => (d.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
+  if (!has("appt_pages", "websites")) d.exec("ALTER TABLE appt_pages ADD COLUMN websites TEXT NOT NULL DEFAULT '[]'");
+  if (!has("appt_bookings", "entry")) d.exec("ALTER TABLE appt_bookings ADD COLUMN entry TEXT");
+  if (!has("appt_bookings", "entry_at")) d.exec("ALTER TABLE appt_bookings ADD COLUMN entry_at INTEGER");
+  d.exec("CREATE INDEX IF NOT EXISTS appt_bookings_entry ON appt_bookings(entry_at) WHERE entry IS NOT NULL");
 }
 export function migrateDeviceCalendars(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS device_calendar_links(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,device_id TEXT NOT NULL,calendar_id TEXT NOT NULL,workspace_id TEXT NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,page_id TEXT REFERENCES pages(id) ON DELETE SET NULL,device_name TEXT NOT NULL DEFAULT '',platform TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',color TEXT,account TEXT,created_at INTEGER NOT NULL,last_sync_at INTEGER,unlinked_at INTEGER,UNIQUE(user_id,device_id,calendar_id));
@@ -4441,6 +4483,99 @@ export function migrateFileFormerNames(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "former_names"))
     d.exec("ALTER TABLE files ADD COLUMN former_names TEXT");
 }
+// Schema 218 – files.in_folder (#1658): 1 for a file that lies in the folder
+// page it belongs to (files.page_id) – what the folder lists; 0 for every
+// other file, also the cover of a folder or an attachment of a comment on
+// it. Every sort order of a folder's list has its index, so a folder with
+// thousands of files is read a window at a time.
+export function migrateFolders(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "in_folder"))
+    d.exec("ALTER TABLE files ADD COLUMN in_folder INTEGER NOT NULL DEFAULT 0");
+  d.exec(`CREATE INDEX IF NOT EXISTS files_folder_name ON files(page_id,lower(name),id) WHERE in_folder=1 AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_folder_date ON files(page_id,created_at,id) WHERE in_folder=1 AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_folder_size ON files(page_id,size,id) WHERE in_folder=1 AND deleted_at IS NULL;
+    CREATE INDEX IF NOT EXISTS files_folder_kind ON files(page_id,mime,lower(name),id) WHERE in_folder=1 AND deleted_at IS NULL;`);
+}
+// Schema 219 – versions of a file (#1659, lib/file-versions.ts).
+// files.content_key: the name of the current content in the uploads folder
+// and the bucket; NULL – every file never replaced – is the file's own id.
+// files.version counts the contents (1 is the first), files.content_at says
+// when the current one replaced another (ms; NULL: never), and
+// files.version_session names the editing session that wrote it (saves of
+// one session can become one version). files.created_by, created_at, size,
+// mime, sha256 and the placeholder describe the current content.
+// file_versions keeps the earlier contents with the same facts, since when
+// they are replaced and the attribution of a picture from the image library;
+// file_version_ink the annotations (every saved state, as file_ink_versions)
+// a PDF had in that version. Triggers queue the bytes of a version or a
+// replaced file that is deleted, whatever deletes it.
+export function migrateFileVersions(d: DatabaseSync) {
+  const columns = (d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).map((c) => c.name);
+  if (!columns.includes("content_key")) d.exec("ALTER TABLE files ADD COLUMN content_key TEXT");
+  if (!columns.includes("version")) d.exec("ALTER TABLE files ADD COLUMN version INTEGER NOT NULL DEFAULT 1");
+  if (!columns.includes("content_at")) d.exec("ALTER TABLE files ADD COLUMN content_at INTEGER");
+  if (!columns.includes("version_session")) d.exec("ALTER TABLE files ADD COLUMN version_session TEXT");
+  d.exec(`CREATE UNIQUE INDEX IF NOT EXISTS files_content_key ON files(content_key) WHERE content_key IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS files_content_at ON files(content_at) WHERE content_at IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS file_versions(id TEXT PRIMARY KEY,file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,version INTEGER NOT NULL,content_key TEXT NOT NULL UNIQUE,name TEXT NOT NULL,mime TEXT NOT NULL,size INTEGER NOT NULL DEFAULT 0,sha256 TEXT,width INTEGER,height INTEGER,thumbhash TEXT,credit TEXT,created_by TEXT,created_at TEXT NOT NULL,replaced_at INTEGER NOT NULL,UNIQUE(file_id,version));
+    CREATE INDEX IF NOT EXISTS file_versions_replaced ON file_versions(replaced_at);
+    CREATE INDEX IF NOT EXISTS file_versions_created_by ON file_versions(created_by);
+    CREATE TABLE IF NOT EXISTS file_version_ink(version_id TEXT NOT NULL REFERENCES file_versions(id) ON DELETE CASCADE,version INTEGER NOT NULL,data TEXT NOT NULL,text TEXT NOT NULL DEFAULT '',recognized TEXT NOT NULL DEFAULT '{}',created_by TEXT,created_at INTEGER NOT NULL,PRIMARY KEY(version_id,version));
+    CREATE TRIGGER IF NOT EXISTS file_version_content_delete AFTER DELETE ON file_versions BEGIN INSERT INTO pending_file_deletions SELECT OLD.content_key WHERE NOT EXISTS(SELECT 1 FROM pending_file_deletions WHERE id=OLD.content_key); END;
+    CREATE TRIGGER IF NOT EXISTS file_content_delete AFTER DELETE ON files WHEN OLD.content_key IS NOT NULL BEGIN INSERT INTO pending_file_deletions SELECT OLD.content_key WHERE NOT EXISTS(SELECT 1 FROM pending_file_deletions WHERE id=OLD.content_key); END;
+    CREATE TRIGGER IF NOT EXISTS offline_file_content AFTER UPDATE OF content_key ON files WHEN NEW.page_id IS NOT NULL BEGIN DELETE FROM offline_changes WHERE page_id=NEW.page_id AND row_id=''; INSERT INTO offline_changes VALUES(NEW.page_id,'',CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)); END;`);
+}
+// Schema 220 – files.source_sha256 (#1660): the SHA-256 of a file as it was
+// sent, where the server changed it (a photo loses its location,
+// lib/upload-safety.ts); NULL: stored as sent, then sha256 says it. The same
+// folder uploaded again is recognised by it and not sent twice.
+export function migrateSourceHash(d: DatabaseSync) {
+  if (!(d.prepare("PRAGMA table_info(files)").all() as { name: string }[]).some((c) => c.name === "source_sha256"))
+    d.exec("ALTER TABLE files ADD COLUMN source_sha256 TEXT");
+}
+// Schema 221 – "Collect files" (#1661).
+// collect_links: a link people without an account send files through into
+//   the folder page_id. token: its address, as share_links keeps theirs.
+//   created_by: whose right and storage it uses; without that person it is
+//   closed. options: its limits and questions (lib/collect-config.ts). files
+//   and bytes count what has arrived, also what was moved or deleted since.
+// collect_visits: one visit of the upload page. key_hash is the SHA-256 of
+//   the visit's key, which only that page knows. email goes 90 days after
+//   the last file. folder_id: the visit's own subfolder. told: how many of
+//   its files the owner has heard of. It outlives its link while a file of
+//   it is there.
+// collect_files: a file on its way (file_id NULL: size is held for it,
+//   upload_id names its parts in lib/chunked-upload.ts) or one that arrived,
+//   with the name it was sent under.
+export function migrateCollectLinks(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS collect_links(id TEXT PRIMARY KEY,token TEXT NOT NULL UNIQUE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,created_by TEXT,title TEXT NOT NULL,intro TEXT NOT NULL DEFAULT '',enabled INTEGER NOT NULL DEFAULT 1,password_hash TEXT,expires_at INTEGER,options TEXT NOT NULL DEFAULT '{}',files INTEGER NOT NULL DEFAULT 0,bytes INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS collect_links_page ON collect_links(page_id);
+    CREATE INDEX IF NOT EXISTS collect_links_creator ON collect_links(created_by);
+    CREATE TABLE IF NOT EXISTS collect_visits(id TEXT PRIMARY KEY,link_id TEXT REFERENCES collect_links(id) ON DELETE SET NULL,key_hash TEXT NOT NULL,name TEXT NOT NULL DEFAULT '',email TEXT NOT NULL DEFAULT '',folder_id TEXT REFERENCES pages(id) ON DELETE SET NULL,files INTEGER NOT NULL DEFAULT 0,bytes INTEGER NOT NULL DEFAULT 0,told INTEGER NOT NULL DEFAULT 0,created_at INTEGER NOT NULL,last_at INTEGER NOT NULL,done_at INTEGER);
+    CREATE INDEX IF NOT EXISTS collect_visits_link ON collect_visits(link_id);
+    CREATE INDEX IF NOT EXISTS collect_visits_folder ON collect_visits(folder_id) WHERE folder_id IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS collect_visits_last ON collect_visits(last_at);
+    CREATE TABLE IF NOT EXISTS collect_files(id TEXT PRIMARY KEY,visit_id TEXT NOT NULL REFERENCES collect_visits(id) ON DELETE CASCADE,file_id TEXT UNIQUE REFERENCES files(id) ON DELETE CASCADE,upload_id TEXT,name TEXT NOT NULL,size INTEGER NOT NULL,at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS collect_files_visit ON collect_files(visit_id);`);
+}
+// Schema 222 – editing office files over WOPI (#1664).
+// office_tokens: what an office server shows with every request
+//   (lib/office-sessions.ts). id is the SHA-256 of the token, which only the
+//   browser and the office server know; it opens one file for one person,
+//   as long as the web session it came from (session_hash, sessions.token)
+//   lasts. may_edit: opened for editing, never more than the person's right
+//   at the moment of a request. origin: the address the page was opened on.
+// office_locks: the WOPI lock of a file (lib/office-locks.ts), 30 minutes
+//   from the last request that keeps it. session: the saves under it become
+//   one version (files.version_session). version: the file's version the
+//   office server works on.
+export function migrateOfficeEditing(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS office_tokens(id TEXT PRIMARY KEY,file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,user_id TEXT NOT NULL,session_hash TEXT NOT NULL,may_edit INTEGER NOT NULL DEFAULT 0,origin TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS office_tokens_file ON office_tokens(file_id);
+    CREATE INDEX IF NOT EXISTS office_tokens_user ON office_tokens(user_id);
+    CREATE INDEX IF NOT EXISTS office_tokens_expires ON office_tokens(expires_at);
+    CREATE TABLE IF NOT EXISTS office_locks(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,lock_id TEXT NOT NULL,session TEXT NOT NULL,version INTEGER NOT NULL,expires_at INTEGER NOT NULL);`);
+}
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");
 }
@@ -4756,6 +4891,14 @@ export function migrateIdentities(d: DatabaseSync) {
     d.prepare("INSERT OR IGNORE INTO data_migrations(name,at) VALUES('identities-88',?)").run(Date.now());
   }
 }
+// Whether something stored under a key in the uploads folder is a file's
+// current content or that of an earlier version (#1659); the key thrice.
+export const CONTENT_IN_USE =
+  "SELECT 1 FROM files WHERE id=? AND content_key IS NULL UNION ALL SELECT 1 FROM files WHERE content_key=? UNION ALL SELECT 1 FROM file_versions WHERE content_key=? LIMIT 1";
+// Everything stored in the uploads folder for files: their current contents
+// and the earlier versions (id: the key, size, mime). For FROM.
+export const STORED_CONTENTS =
+  "(SELECT COALESCE(content_key,id) AS id,COALESCE(size,0) AS size,mime FROM files UNION ALL SELECT content_key AS id,size,mime FROM file_versions)";
 // Through one/all/run: the same on SQLite and on PostgreSQL.
 async function cleanDeletedFiles() {
   let cursor = "";
@@ -4770,7 +4913,8 @@ async function cleanDeletedFiles() {
       cursor = fileId;
       if (
         !/^[a-f0-9-]{36}$/i.test(fileId) ||
-        (await one("SELECT 1 FROM files WHERE id=?", fileId))
+        // Shown again meanwhile, or still a file's or a version's content.
+        (await one(CONTENT_IN_USE, fileId, fileId, fileId))
       )
         continue;
       try {

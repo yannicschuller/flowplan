@@ -8,6 +8,7 @@ import { CSV_FORMULA } from "@/lib/cell-text";
 import { jsonTextWithTag, jsonWithTag } from "@/lib/etag";
 import { openDatabase, rowsKind, type RowsKind } from "@/lib/page-open";
 import { windowCsv, windowRows } from "@/lib/row-window";
+import { matchingRecords } from "@/lib/relation-matching";
 import { bootstrapResponse } from "@/lib/bootstrap-pages";
 import { keepAnswer, keptNotModified, trackedAnswer } from "@/lib/kept-answers";
 import { linkTargets } from "@/lib/link-targets";
@@ -56,6 +57,7 @@ import { pendingRestore } from "@/lib/instance-backup";
 import { linkedDatabaseData } from "@/lib/linked-databases";
 import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publishEditorPresence } from "@/lib/editor-presence";
 import { marketplaceOrigin, requireMarketplace } from "@/lib/marketplace-config";
+import { officeServerFromEnv } from "@/lib/office-server";
 import { buildPackage, importPackage, packageDraft, packagePreviewFor, readPackage, MARKETPLACE_KINDS } from "@/lib/marketplace-package";
 import { checkPackage, requireMarketplaceCheck } from "@/lib/marketplace-check";
 import { inlineThreads, inlineMentionCandidates } from "@/lib/inline-comments";
@@ -70,7 +72,7 @@ import {
 import { sendTestPush } from "@/lib/push-test";
 import { listPageTemplates } from "@/lib/page-templates";
 import { fileResponse } from "@/lib/file-response";
-import { readableFile } from "@/lib/file-access";
+import { requestedFile } from "@/lib/file-versions";
 import { MAX_PLACEHOLDER_IDS, placeholderForUpload, placeholdersFor } from "@/lib/image-placeholders";
 import { publicFile } from "@/lib/publication";
 import { withShareRequest } from "@/lib/share-access";
@@ -313,6 +315,11 @@ async function handleGET(
     // Keep public asset authorization identical when the catch-all handles the URL.
     if (path.length === 4 && path[0] === "share" && path[2] === "files")
       return await fileResponse(req, await withShareRequest(req, async () => await publicFile(path[1], path[3])));
+    // A shared folder's files as one ZIP (#1660, lib/folder-zip.ts).
+    if (path.length === 5 && path[0] === "share" && path[2] === "folders" && path[4] === "zip") {
+      const { publicFolderZip } = await import("@/lib/folder-zip");
+      return await withShareRequest(req, async () => await publicFolderZip(req, path[1], z.uuid().parse(path[3])));
+    }
     // Calendar subscriptions: the secret link is the authorization.
     if (path.length === 2 && path[0] === "calendar" && path[1].endsWith(".ics"))
       return new Response(await calendarFeed(path[1].slice(0, -4)), {
@@ -859,6 +866,23 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       const database = await requirePage(user, z.uuid().parse(path[1]));
       if (database.kind !== "database") throw new HttpError(400, "Einträge gibt es nur in Datenbanken.");
       return NextResponse.json(await fileFieldOptions(user, database), { headers: { "Cache-Control": "no-store" } });
+    }
+    // A folder's files and pages, sorted, filtered and a window at a time
+    // (#1658, lib/folders.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "folder") {
+      const { listFolder } = await import("@/lib/folders");
+      return NextResponse.json(await listFolder(user, z.uuid().parse(path[1]), Object.fromEntries([...url.searchParams].filter(([, value]) => value))), { headers: { "Cache-Control": "no-store" } });
+    }
+    // The links to collect files in a folder (#1661, lib/collect-links.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "collect-links") {
+      const { listCollectLinks } = await import("@/lib/collect-links");
+      return NextResponse.json(await listCollectLinks(user, path[1]), { headers: { "Cache-Control": "no-store" } });
+    }
+    // A folder with its subfolders, or a selection of it, as one ZIP
+    // (#1660, lib/folder-zip.ts).
+    if (path.length === 3 && path[0] === "pages" && path[2] === "zip") {
+      const { folderZip } = await import("@/lib/folder-zip");
+      return await folderZip(req, user, z.uuid().parse(path[1]));
     }
     // The tasks of a document and the databases they can move to (#420).
     if (path.length === 3 && path[0] === "pages" && path[2] === "tasks-to-database")
@@ -1872,7 +1896,8 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
       });
     }
     if (path[0] === "files" && path[1]) {
-      const file = await readableFile(user, path[1]);
+      // ?fileVersion=<id>: an earlier version (#1659), for those who may change the file.
+      const file = await requestedFile(req, user, path[1]);
       const response = await fileResponse(req, file);
       // Files of protected pages (#950) stay out of the offline copy.
       return file.page_id && (await noOfflineCopy(file.page_id)) ? withNoCopy(response) : response;
@@ -1927,7 +1952,7 @@ export const POST = withRequestLocale(
   withIdempotency(handlePOST, {
     skip: (req) => {
       const path = new URL(req.url).pathname.replace(/^\/api\//, "");
-      return readsWithBody.has(path) || /^whiteboards\/[^/]+\/cursor$/.test(path);
+      return readsWithBody.has(path) || /^whiteboards\/[^/]+\/cursor$/.test(path) || /^pages\/[^/]+\/matching$/.test(path);
     },
     atomic: (req) => new URL(req.url).pathname === "/api/command",
     check: checkOrigin,
@@ -1992,6 +2017,10 @@ async function handlePOST(
     // the body) and what its widgets do (lib/home-widgets.ts).
     if (path.length === 2 && path[0] === "home" && path[1] === "data")
       return NextResponse.json(await homeData(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
+    // The filter of the relation picker (#1694, lib/relation-matching.ts):
+    // reads, with the conditions in the body.
+    if (path.length === 3 && path[0] === "pages" && path[2] === "matching")
+      return NextResponse.json(await matchingRecords(user, z.uuid().parse(path[1]), await readJsonLimited(req, 1_000_000, "Anfrage zu groß.")), { headers: { "Cache-Control": "no-store" } });
     // The open app reports that it is open and how long it has been idle.
     if (path.length === 1 && path[0] === "activity")
       return NextResponse.json(await recordActivity(user, await req.json().catch(() => null)), { headers: { "Cache-Control": "no-store" } });
@@ -2915,6 +2944,11 @@ function adminParts(user: Identity): Record<AdminView, AdminPart> {
       feedback: async () => await feedbackStatus(),
       // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
       marketplaceOrigin: async () => marketplaceOrigin(),
+      // OFFICE_SERVER_URL (#1664): the setting cannot change it then ("" – "off").
+      officeServerFixed: async () => {
+        const fixed = officeServerFromEnv();
+        return fixed === undefined ? null : (fixed?.url ?? "");
+      },
       // The image library (#831, #1128): provider and where its keys come from, never a key.
       imageLibrary: async () => await imageLibraryAdminView(),
       // How long sessions last, and what the environment would give (#133).

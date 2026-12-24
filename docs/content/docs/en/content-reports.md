@@ -27,6 +27,7 @@ Under every publicly reachable page, the footer row – next to **Legal notice**
 - under pages shared through a [link with its own permissions](/sharing#links-with-their-own-permissions),
 - under [individually shared or published records](/sharing#share-a-single-record),
 - under [public forms](/forms#share-a-form) – not under **Members only** forms,
+- on the page of a [link to collect files](/folders#collect-files), {since=0.17.0}
 - under publications on a [custom domain](/publishing#custom-domain): there the link leads to the instance's own address, because the custom domain shows only the publication.
 
 Not reportable are the [public template gallery](/templates) (filled by the admins themselves) and files someone linked to directly – for those, report the page they are on.

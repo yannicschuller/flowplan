@@ -99,6 +99,10 @@ function offlineKind(request, url) {
   // Windows of a large database and its CSV export (lib/row-window.ts):
   // never kept – each window and query would be an entry of its own.
   if (/^\/api\/pages\/[^/]+\/rows$/.test(url.pathname)) return null;
+  // A folder as a ZIP (#1660): never kept, and read only as fast as it is saved.
+  if (/^\/api\/pages\/[^/]+\/zip$/.test(url.pathname)) return null;
+  // The versions of a file and their contents (#1659): never kept.
+  if (/^\/api\/files\/[^/]+\/versions/.test(url.pathname) || (url.pathname.startsWith("/api/files/") && url.searchParams.has("fileVersion"))) return null;
   if (
     url.pathname === "/api/bootstrap" ||
     url.pathname.startsWith("/api/pages/") ||
@@ -221,6 +225,13 @@ async function drawioFile(request, url) {
   }
   return response;
 }
+// `v` in a file's address (components/file-live-names.ts) only makes an open
+// page load a new version (#1659): the copy is kept under the plain address.
+function fileKey(url) {
+  if (!url.pathname.startsWith("/api/files/") || !url.searchParams.has("v")) return url.pathname + url.search;
+  const search = url.search.slice(1).split("&").filter((part) => !part.startsWith("v=")).join("&");
+  return url.pathname + (search ? `?${search}` : "");
+}
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   const kind = offlineKind(event.request, url);
@@ -232,7 +243,7 @@ self.addEventListener("fetch", (event) => {
       return networkFirst(
         event.request,
         kind === "static" ? await currentStaticCache() : DATA_CACHE,
-        event.request.mode === "navigate" ? "/" : url.pathname + url.search,
+        event.request.mode === "navigate" ? "/" : fileKey(url),
         kind === "static",
       );
     })(),
@@ -340,6 +351,18 @@ const offlinePlan = {
     const missing = [...wanted].filter((id) => !stored.has(id) && (includeRecords || always.has(id)));
     const add = [...missing.filter((id) => keep.has(id)), ...missing.filter((id) => !keep.has(id))].map((id) => `/api/files/${id}`);
     return { add, drop };
+  },
+  planReplaced({ keys, replaced }) {
+    const changed = new Set(replaced.map((id) => id.toLowerCase()));
+    const refresh = [];
+    const drop = [];
+    for (const key of keys) {
+      const file = FILE_KEY.exec(key)?.[1]?.toLowerCase();
+      if (!file || !changed.has(file)) continue;
+      if (key.toLowerCase() === `/api/files/${file}`) refresh.push(key);
+      else drop.push(key);
+    }
+    return { refresh, drop };
   },
   planStudy({ keys, decks }) {
     const wanted = new Set(decks.map((id) => id.toLowerCase()));
@@ -512,6 +535,23 @@ async function backgroundRefresh() {
     for (const ref of offlinePlan.fileRefs((await (await data.match(key))?.text()) || "")) referenced.add(ref);
   }
   for (const key of offlinePlan.planFiles({ keys, referenced: [...referenced], includeRecords: false }).drop) await data.delete(key);
+  // Files with a new version (#1659): the stored ones again, bytes and all.
+  if (Array.isArray(changes.files)) {
+    keys = (await data.keys()).map(cacheKey);
+    const files = offlinePlan.planReplaced({ keys, replaced: changes.files });
+    for (const key of files.drop) await data.delete(key);
+    for (const key of files.refresh)
+      try {
+        const response = await fetch(key, { cache: "no-store", credentials: "same-origin", headers: { "x-flowplan-offline": "1" } });
+        if (response.ok && response.headers.get("X-Flowplan-No-Copy") !== "1") {
+          const body = await response.blob();
+          if (await owner()) await data.put(key, new Response(body, { headers: response.headers }));
+        } else if (response.ok || [403, 404, 410, 423].includes(response.status)) await data.delete(key);
+        else incomplete = true;
+      } catch {
+        incomplete = true;
+      }
+  }
   const current = await offlineMarker();
   if (current?.user !== marker.user) {
     await caches.delete(DATA_CACHE);

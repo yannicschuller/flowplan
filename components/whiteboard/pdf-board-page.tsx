@@ -22,6 +22,8 @@ import { useEffect, useRef, useState } from "react";
 import { CaretLeft, CaretRight, FilePdf, Highlighter } from "@phosphor-icons/react";
 import { useT } from "../i18n";
 import { loadPdf, PDF_INK_EVENT, renderPage, type PdfDocument } from "../pdf-viewer";
+import { onFileContent, useFileContent } from "../file-content";
+import { fileIdOf } from "@/lib/file-cells";
 import { useBoard } from "./board-context";
 import { currentPage, pdfRenderWidth, shownPages } from "@/lib/whiteboard-pdf-pages";
 import type { WhiteboardItem } from "@/lib/whiteboard-model";
@@ -44,6 +46,15 @@ if (typeof window !== "undefined")
     inks.delete(src);
     inkListeners.forEach((l) => l(src));
   });
+onFileContent((id) => {
+  const same = (src: string) => fileIdOf(src)?.toLowerCase() === id;
+  for (const map of [pageCounts, inks, pictureData]) for (const src of map.keys()) if (same(src)) map.delete(src);
+  for (const [key, picture] of kept)
+    if (same(key.split("|")[0])) {
+      kept.delete(key);
+      keptPixels -= pixels(picture);
+    }
+});
 function loadInk(src: string): Promise<Ink | null> {
   let ink = inks.get(src);
   if (!ink) {
@@ -210,6 +221,8 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
   const [aspect, setAspect] = useState(0);
   const [ink, setInk] = useState<Ink | null>(null);
   const [inkVersion, bumpInk] = useState(0);
+  // Another version of the file (#1659): drawn anew.
+  const content = useFileContent(src);
   const page = currentPage(item, count);
   const pages = shownPages(item, count);
   const at = pages.indexOf(page);
@@ -232,7 +245,7 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
     return () => {
       alive = false;
     };
-  }, [src, inkVersion]);
+  }, [src, inkVersion, content]);
 
   const box = { w: Math.max(1, item.w), h: Math.max(1, item.h - BAR) };
   const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
@@ -240,7 +253,7 @@ export function PdfBoardPage({ item, src, interactive }: { item: WhiteboardItem;
   const width = pdfRenderWidth({ box, pageAspect: aspect, zoom: near ? zoom : Math.min(zoom, 1), dpr });
   const items = showInk && ink ? ink.doc.pages[String(page)] || [] : null;
   const inkKey = items?.length ? `ink${ink!.version}` : "plain";
-  const key = `${page}|${inkKey}`;
+  const key = `${page}|${inkKey}|${content}`;
   useEffect(() => {
     // Off screen with a drawing of this page already: kept as it is.
     if (!near && shown.current?.key === key) return;

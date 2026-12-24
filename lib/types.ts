@@ -1,7 +1,7 @@
 import type { CommentNode } from "./comment-content";
 import type { Locale } from "./i18n";
 export type Role = "owner" | "editor" | "viewer";
-export type PageKind = "document" | "database" | "whiteboard" | "journal" | "dashboard" | "notebook" | "workflow";
+export type PageKind = "document" | "database" | "whiteboard" | "journal" | "dashboard" | "notebook" | "workflow" | "folder";
 export type User = {
   id: string;
   name: string;
@@ -685,6 +685,8 @@ export type Bootstrap = {
     ownDisplays?: boolean;
     // Nextcloud servers whose share links become embeds (#1274); [] = off.
     nextcloudServers?: string[];
+    // Which office files the instance's office server opens (#1664).
+    office?: import("./office-edit").OfficeOffer;
     // Legal notice and privacy policy of the operator (IMPRINT_URL, PRIVACY_URL).
     legal?: { imprint?: string; privacy?: string };
     // The Flowplan Marketplace (lib/marketplace-config.ts); null: switched off.

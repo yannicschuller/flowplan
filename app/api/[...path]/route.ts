@@ -49,6 +49,8 @@ import * as chatPath from "../chat/[...path]/handler";
 import * as chatWebhooksToken from "../chat/webhooks/[token]/handler";
 import * as clipperAction from "../clipper/[action]/handler";
 import * as clipsPath from "../clips/[...path]/handler";
+import * as officeAction from "../office/[action]/handler";
+import * as wopiFilesPath from "../wopi/files/[id]/[[...path]]/handler";
 import * as contacts from "../contacts/handler";
 import * as deviceCalendarsPath from "../device-calendars/[[...path]]/handler";
 import * as displayPath from "../display/[...path]/handler";
@@ -74,6 +76,9 @@ import * as nextcloudPath from "../nextcloud/[[...path]]/handler";
 import * as shareTokenNextcloudPath from "../share/[token]/nextcloud/[[...path]]/handler";
 import * as filesIdOfficeImage from "../files/[id]/office/image/handler";
 import * as filesIdSheet from "../files/[id]/sheet/handler";
+import * as filesIdVersions from "../files/[id]/versions/handler";
+import * as filesIdVersionsId from "../files/[id]/versions/[versionId]/handler";
+import * as filesIdVersionsIdRestore from "../files/[id]/versions/[versionId]/restore/handler";
 import * as formsTokenFontsFontId from "../forms/[token]/fonts/[fontId]/handler";
 import * as formsToken from "../forms/[token]/handler";
 import * as formsTokenChallenge from "../forms/[token]/challenge/handler";
@@ -90,6 +95,7 @@ import * as issueSync from "../issue-sync/handler";
 import * as maintenance from "../maintenance/handler";
 import * as markdownExport from "../markdown-export/handler";
 import * as mcp from "../mcp/handler";
+import * as collectTokenPath from "../collect/[token]/[[...path]]/handler";
 import * as bookPath from "../book/[...path]/handler";
 import * as meetPath from "../meet/[...path]/handler";
 import * as meetingsPath from "../meetings/[[...path]]/handler";
@@ -198,6 +204,9 @@ const routes = apiRoutes([
   ["files/[id]/office", filesIdOffice],
   ["files/[id]/office/image", filesIdOfficeImage],
   ["files/[id]/sheet", filesIdSheet],
+  ["files/[id]/versions", filesIdVersions],
+  ["files/[id]/versions/[versionId]", filesIdVersionsId],
+  ["files/[id]/versions/[versionId]/restore", filesIdVersionsIdRestore],
   ["forms/[token]/fonts/[fontId]", formsTokenFontsFontId],
   ["forms/[token]", formsToken],
   ["forms/[token]/challenge", formsTokenChallenge],
@@ -222,6 +231,9 @@ const routes = apiRoutes([
   ["mcp", mcp],
   ["me/[action]", meAction],
   ["book/[...path]", bookPath],
+  ["collect/[token]/[[...path]]", collectTokenPath],
+  ["office/[action]", officeAction],
+  ["wopi/files/[id]/[[...path]]", wopiFilesPath],
   ["meet/[...path]", meetPath],
   ["meetings/[[...path]]", meetingsPath],
   ["messengers", messengers],

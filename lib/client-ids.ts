@@ -54,6 +54,8 @@ export async function claimFileId(user: Identity, pageId: string, raw: unknown):
     fid,
   );
   if (!file) return { id: fid, existing: null };
-  if (file.page_id === pageId && file.created_by === user.id) return { id: fid, existing: { name: file.name, mime: file.mime } };
+  // Replaced by a new version meanwhile (#1659): the first upload counts.
+  const own = file.created_by === user.id || !!(await one("SELECT 1 FROM file_versions WHERE file_id=? AND created_by=?", fid, user.id));
+  if (file.page_id === pageId && own) return { id: fid, existing: { name: file.name, mime: file.mime } };
   throw new HttpError(409, "Diese Kennung ist bereits vergeben.");
 }

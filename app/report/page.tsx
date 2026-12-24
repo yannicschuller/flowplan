@@ -1,6 +1,6 @@
 // "Inhalt melden" (lib/content-reports.ts): the form a visitor reaches from
 // the link under a published or shared page or a public form. The page it
-// is about comes from the address (share, page, row or form) and is shown,
+// is about comes from the address (share, page, row, form or collect) and is shown,
 // not editable. Without the instance setting, or for an address that is
 // not public, the page does not exist (404). No cookies, no tracking.
 import { notFound } from "next/navigation";
@@ -16,7 +16,7 @@ export async function generateMetadata() {
   return { title: t("Inhalt melden", "Report content"), robots: { index: false, follow: false }, referrer: "no-referrer" as const };
 }
 
-type Query = { share?: string; page?: string; row?: string; form?: string; done?: string; mailed?: string; error?: string };
+type Query = { share?: string; page?: string; row?: string; form?: string; collect?: string; done?: string; mailed?: string; error?: string };
 const one = (value: unknown) => (typeof value === "string" ? value : undefined);
 
 export default async function ReportPage({ searchParams }: { searchParams: Promise<Query> }) {
@@ -44,7 +44,7 @@ export default async function ReportPage({ searchParams }: { searchParams: Promi
       </>
     );
   }
-  const target = { share: one(q.share), page: one(q.page), row: one(q.row), form: one(q.form) };
+  const target = { share: one(q.share), page: one(q.page), row: one(q.row), form: one(q.form), collect: one(q.collect) };
   let resolved;
   try {
     resolved = await resolveReportTarget(target);

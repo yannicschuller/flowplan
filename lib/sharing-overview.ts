@@ -13,7 +13,7 @@
 //
 // Nothing is changed here: the list's actions are the share dialog's
 // commands (share.revoke, share.role, page.publish, page.shareUpdate,
-// grant.set, form.update, record.share.revoke, record.publish), each with its
+// grant.set, form.update, record.share.revoke, record.publish, collect.delete), each with its
 // own permission checks; `can` only says which of them would pass, so the
 // list offers no button that is refused. Administrators closing someone
 // else's link or publication in "all" use Offene Zugänge's own actions
@@ -59,7 +59,10 @@ export type SharingItem =
   | { kind: "person"; userId: string; name: string; email: string; role: "viewer" | "editor"; guest: boolean }
   | { kind: "group"; groupId: string; name: string; role: "viewer" | "editor" }
   | { kind: "invitation"; email: string; role: "viewer" | "editor"; since: number | null }
-  | { kind: "form" };
+  | { kind: "form" }
+  // A link to collect files in the folder (#1661, lib/collect-links.ts);
+  // `id`: for those who may delete it, and Offene Zugänge's of it.
+  | { kind: "collect"; id: string; name: string; open: boolean; password: boolean; expiresAt: number | null; since: number | null; by: string; files: number };
 export type SharingKind = SharingItem["kind"];
 
 export type SharingRow = {
@@ -112,6 +115,7 @@ async function candidatePages(user: Identity, scope: SharingScope): Promise<stri
   const shared = `(
     EXISTS(SELECT 1 FROM share_links l WHERE l.root_id=p.id AND l.call_id IS NULL)
     OR EXISTS(SELECT 1 FROM record_shares r WHERE r.page_id=p.id)
+    OR EXISTS(SELECT 1 FROM collect_links c WHERE c.page_id=p.id)
     OR p.public_token IS NOT NULL
     OR EXISTS(SELECT 1 FROM grants g WHERE g.resource_id=p.id AND g.resource_kind='page' AND g.workspace_id=p.workspace_id AND (g.group_id<>'' OR g.user_id<>p.created_by))
     OR EXISTS(SELECT 1 FROM invite_grants i WHERE i.resource_id=p.id)
@@ -124,9 +128,11 @@ async function candidatePages(user: Identity, scope: SharingScope): Promise<stri
        (p.created_by=? AND ${shared})
        OR EXISTS(SELECT 1 FROM share_links l WHERE l.root_id=p.id AND l.created_by=? AND l.call_id IS NULL)
        OR EXISTS(SELECT 1 FROM record_shares r WHERE r.page_id=p.id AND r.created_by=?)
+       OR EXISTS(SELECT 1 FROM collect_links c WHERE c.page_id=p.id AND c.created_by=?)
        OR (p.public_token IS NOT NULL AND EXISTS(SELECT 1 FROM publications u WHERE u.page_id=p.id AND u.published_by=?))
        OR EXISTS(SELECT 1 FROM custom_domains d WHERE d.page_id=p.id AND d.created_by=?)
      ) ORDER BY p.updated_at DESC LIMIT ${MAX_PAGES + 1}`,
+    user.id,
     user.id,
     user.id,
     user.id,
@@ -180,6 +186,12 @@ export async function sharingOverview(user: Identity, scope: SharingScope = "min
        FROM record_shares s LEFT JOIN users u ON u.id=s.created_by WHERE s.page_id IN (${m}) ORDER BY s.created_at,s.token`,
     visible,
   );
+  const collects = await inList<{ id: string; page_id: string; title: string; enabled: number; password: number; expires_at: number | null; created_at: number; files: number; creator: string | null }>(
+    (m) =>
+      `SELECT c.id,c.page_id,c.title,c.enabled,c.password_hash IS NOT NULL password,c.expires_at,c.created_at,c.files,u.name creator FROM collect_links c LEFT JOIN users u ON u.id=c.created_by
+       WHERE c.page_id IN (${m}) ORDER BY c.created_at,c.id`,
+    visible,
+  );
   const publications = await inList<{ page_id: string; password: number; expires_at: number | null; published_at: string | null; creator: string | null }>(
     (m) =>
       `SELECT u.page_id,u.password_hash IS NOT NULL password,u.expires_at,u.published_at,us.name creator FROM publications u LEFT JOIN users us ON us.id=u.published_by WHERE u.page_id IN (${m})`,
@@ -211,6 +223,7 @@ export async function sharingOverview(user: Identity, scope: SharingScope = "min
   };
   const linksOf = byPage(links, "root_id"),
     recordsOf = byPage(records, "page_id"),
+    collectsOf = byPage(collects, "page_id"),
     grantsOf = byPage(grants, "resource_id"),
     invitesOf = byPage(invitations, "resource_id");
   const publicationOf = new Map(publications.map((p) => [p.page_id, p]));
@@ -244,6 +257,19 @@ export async function sharingOverview(user: Identity, scope: SharingScope = "min
         if (r.kind === "link")
           shares.push({ kind: "link", id: r.token.slice(0, 12), ...(write ? { token: r.token } : {}), name: r.name, role: r.role, subpages: !!r.include_children, password: !!r.password, expiresAt: r.expires_at, since: ms(r.created_at), by: r.creator || "", rowId: r.row_id });
     }
+    if (seeLinks)
+      for (const c of collectsOf.get(page.id) || [])
+        shares.push({
+          kind: "collect",
+          id: write ? c.id : c.id.slice(0, 12),
+          name: c.title,
+          open: !!c.enabled && (c.expires_at === null || Number(c.expires_at) > Date.now()),
+          password: !!c.password,
+          expiresAt: c.expires_at === null ? null : Number(c.expires_at),
+          since: ms(Number(c.created_at)),
+          by: c.creator || "",
+          files: Number(c.files),
+        });
     if (seePeople)
       for (const g of grantsOf.get(page.id) || []) {
         if (g.group_id) {

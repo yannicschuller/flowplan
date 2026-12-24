@@ -2,6 +2,8 @@
 // trigger's configuration, and the trigger's output – built with the rights
 // of the person the run runs as (hidden properties left out).
 import { one } from "../../db";
+import { HttpError } from "../../auth";
+import { bookingOutput, timesOfOutput, triggerFits, type BookingTimes, type Followed } from "../../appointments/follow";
 import { cellText } from "../../cell-text";
 import { hiddenFieldsFor } from "../../field-access";
 import type { Identity, Page } from "../../types";
@@ -106,6 +108,11 @@ export async function triggerMatches(type: string, config: Payload, event: Workf
     // from the start page has no page, so only "the whole workspace" fits.
     case "trigger.flowlet.event":
       return config.flowlet === event.scope_id && config.event === payload.event && (await inScope(config.scope as WorkflowScope, event.page_id));
+    // Bookings (#1657): the runner's own page, or a team page they manage.
+    case "trigger.booking.made":
+    case "trigger.booking.moved":
+    case "trigger.booking.cancelled":
+      return await triggerFits(config, payload, runner);
     case "trigger.page.created": {
       const kinds = (config.kinds as string[]) || [];
       if (kinds.length && !kinds.includes(String(payload.kind || ""))) return false;
@@ -162,6 +169,14 @@ export async function outputFor(type: string, output: Payload, who: Identity, co
     }
     if (type === "trigger.record.date" && (!rec || hidden.has(String(config.field || "")))) next.date = null;
     return next;
+  }
+  // A booking (#1657): what is kept names it and its times; the visitor only
+  // for who may follow it.
+  if (type.startsWith("trigger.booking.")) {
+    const kept = timesOfOutput(output);
+    const now = kept && (await bookingOutput(who, kept.id, kept.times, type.slice("trigger.booking.".length) as Followed));
+    if (!now) throw new HttpError(404, "Noch kein echtes Ereignis.");
+    return now;
   }
   const pageRef = output.page as { id?: string } | null | undefined;
   if (pageRef?.id) return { ...output, page: await pageValue(pageRef.id) };
@@ -246,6 +261,10 @@ export async function triggerOutput(
       return { mail: payload.mail || {}, authenticated: payload.authenticated || "unknown" };
     case "trigger.flowlet.event":
       return { event: payload.event ?? "", values: payload.values || {}, page: event.page_id ? await pageValue(event.page_id) : null, actor };
+    case "trigger.booking.made":
+    case "trigger.booking.moved":
+    case "trigger.booking.cancelled":
+      return (await bookingOutput(who, payload.bookingId, payload.times as BookingTimes, type.slice("trigger.booking.".length) as Followed)) ?? { booking: null, visitor: null, answers: {} };
     case "trigger.journal.day":
       return {
         day: event.page_id ? await pageValue(event.page_id) : null,

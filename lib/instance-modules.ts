@@ -52,6 +52,7 @@ export const MODULE_OFF_TEXT: Record<FeatureModule, string> = {
   appointments: "Die Terminbuchung ist auf dieser Instanz ausgeschaltet.",
   calls: "Anrufe sind auf dieser Instanz ausgeschaltet.",
   mail: "Der Mail-Client ist auf dieser Instanz ausgeschaltet.",
+  folders: "Ordner sind auf dieser Instanz ausgeschaltet.",
 };
 export const moduleOffError = (module: FeatureModule) => new HttpError(403, MODULE_OFF_TEXT[module]);
 
@@ -146,6 +147,7 @@ export function addedOffFields(off: readonly FeatureModule[], before: readonly P
 export function toolModule(name: string): FeatureModule | undefined {
   if (name === "study_decks" || name.endsWith("_flashcard_parameters")) return "flashcards";
   if (/(^|_)scheduled_meetings?(_|$)/.test(name)) return "scheduling";
+  if (/(^|_)(appointment_types?|bookings?)(_|$)/.test(name)) return "appointments";
   if (name.endsWith("_meeting_note")) return "meetings";
   if (/(^|_)workflows?(_|$)/.test(name)) return "workflows";
   if (/(^|_)chat(_|$)/.test(name)) return "chat";

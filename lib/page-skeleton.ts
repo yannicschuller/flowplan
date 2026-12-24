@@ -26,6 +26,8 @@ export function pageSkeletonVariant(kind: PageKind | string | null | undefined):
       return "canvas";
     // The journal's days.
     case "journal":
+    // A folder's files.
+    case "folder":
       return "list";
     default:
       return "document";

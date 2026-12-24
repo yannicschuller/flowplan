@@ -103,3 +103,14 @@ test("cancel stops its own file only; cancelling all leaves nothing waiting", as
   assert.deepEqual(items.map((i) => i.state), ["cancelled", "cancelled", "cancelled", "cancelled"]);
   assert.equal(calls.length, 2);
 });
+
+test("a file of a chosen folder goes up under its own name, not its path", () => {
+  for (const place of [{ folder: "f" }, { version: "v" }, {}]) {
+    const picked = file("Plan.txt");
+    Object.defineProperty(picked, "webkitRelativePath", { value: "Baustelle/Plan.txt" });
+    const sent = filePageForm(picked, { spaceId: "s", parentId: null, ...place }).get("file") as File;
+    assert.equal(sent.name, "Plan.txt");
+    // A copy without the path: Chrome would send that instead of the name.
+    assert.notEqual(sent.webkitRelativePath, "Baustelle/Plan.txt");
+  }
+});

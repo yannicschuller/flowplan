@@ -819,6 +819,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Deine Kalender", en: "Your calendars" }, keywords: { de: "belegt eintragen google outlook microsoft caldav verbinden", en: "busy enter google outlook microsoft caldav connect" }, anchor: "appointment-calendars" },
       { title: { de: "Team-Buchungsseiten", en: "Team booking pages" }, keywords: { de: "team gemeinsam reihum mitglieder", en: "team together in turn members" }, anchor: "appointment-teams" },
       { title: { de: "Einmal-Links", en: "One-time links" }, keywords: { de: "einzelne buchung zurückziehen", en: "single booking withdraw" }, anchor: "appointment-links" },
+      { title: { de: "Auf deiner Website", en: "On your website" }, keywords: { de: "einbetten iframe homepage webseite", en: "embed iframe homepage site" }, anchor: "appointment-websites" },
       { title: { de: "Vergangene Buchungen", en: "Past bookings" }, keywords: { de: "nicht erschienen no-show", en: "did not show up no-show" }, anchor: "appointment-past" },
       { title: { de: "Deine Zahlen", en: "Your numbers" }, keywords: { de: "statistik buchungen absagen monat", en: "statistics bookings cancellations month" }, anchor: "appointment-numbers" },
     ],
@@ -952,6 +953,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Grenzen pro Gruppe", en: "Limits per group" }, keywords: { de: "gruppe scim ldap sso verzeichnis speicher arbeitsbereiche upload", en: "group scim ldap sso directory storage workspaces upload" }, anchor: "group-limits" },
       { title: { de: "Export / Import", en: "Export / import" }, keywords: { de: "tarife pläne datei json import export abrechnung ki kontingent modell", en: "plans file json import export billing ai quota model" }, anchor: "limits-file" },
       { title: { de: "Versionen aufbewahren", en: "Keep versions" }, anchor: "retention" },
+      { title: { de: "Versionen je Datei", en: "Versions per file" }, keywords: { de: "dateiversionen frühere versionen anzahl tage", en: "file versions earlier versions number days" }, anchor: "retention" },
       { title: { de: "Workflows", en: "Workflows" }, keywords: { de: "automation läufe ablauf grenzen warteschlange", en: "automation runs flow limits queue" }, anchor: "workflows" },
       {
         title: { de: "KI-Tokens pro Workflow und Tag", en: "AI tokens per workflow per day" },
@@ -1084,7 +1086,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
     group: "services",
     icon: "PuzzlePiece",
     title: { de: "Erweiterungen & Domains", en: "Extensions & domains" },
-    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace, Google- und Nextcloud-Einbettungen und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace, Google and Nextcloud embeds and the image library." },
+    description: { de: "Woher Block-Erweiterungen kommen dürfen, eigene Domains für Veröffentlichungen, der Marketplace, Google- und Nextcloud-Einbettungen, der Office-Server und die Bildbibliothek.", en: "Where block extensions may come from, custom domains for publications, the marketplace, Google and Nextcloud embeds, the office server and the image library." },
     keywords: { de: "erweiterungen plugins blöcke https domains eigene domain veröffentlichen dns marketplace vorlagen google drive docs maps nextcloud einbettungen bildbibliothek pexels pixabay openverse fotos cover", en: "extensions plugins blocks https domains custom domain publish dns marketplace templates google drive docs maps nextcloud embeds image library pexels pixabay openverse photos cover" },
     entries: [
       { title: { de: "Block-Erweiterungen von jeder HTTPS-Adresse", en: "Block extensions from any HTTPS address" }, anchor: "plugins" },
@@ -1093,6 +1095,7 @@ export const SETTINGS_SECTIONS: SectionMeta[] = [
       { title: { de: "Marketplace", en: "Marketplace" }, keywords: { de: "vorlagen veröffentlichen teilen ausschalten", en: "templates publish share switch off" }, anchor: "marketplace" },
       { title: { de: "Google-Einbettungen erlauben", en: "Allow Google embeds" }, keywords: { de: "google drive docs tabellen präsentationen formulare maps karten einbetten datenschutz", en: "google drive docs sheets slides forms maps my maps embed privacy" }, anchor: "google-embeds" },
       { title: { de: "Nextcloud-Server", en: "Nextcloud servers" }, keywords: { de: "nextcloud freigabe freigabelink cloud einbetten selbst gehostet dateien", en: "nextcloud share share link cloud embed self-hosted files" }, anchor: "nextcloud-embeds" },
+      { title: { de: "Office-Dateien bearbeiten", en: "Editing office files" }, keywords: { de: "office collabora onlyoffice wopi word excel powerpoint opendocument docx xlsx pptx odt bearbeiten office-server", en: "office collabora onlyoffice wopi word excel powerpoint opendocument docx xlsx pptx odt edit office server" }, anchor: "office-server" },
       { title: { de: "Bildbibliothek", en: "Image library" }, keywords: { de: "pexels pixabay openverse anbieter fotos cover titelbild api-schlüssel lizenz", en: "pexels pixabay openverse provider photos cover api key license" }, anchor: "image-library" },
     ],
   },

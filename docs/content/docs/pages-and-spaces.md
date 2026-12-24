@@ -28,6 +28,7 @@ Unterseiten unter Seite oder Eintrag: **Einstellungen → Darstellung & Sprache 
 - **Journal**: eine Seite pro Tag, offene Aufgaben wandern mit. Siehe [Journal](/journal).
 - **Dashboard**: Kacheln mit Kennzahlen, Diagrammen, Datenbankansichten, fälligen Aufgaben und Notizen. Siehe [Dashboards](/dashboards).
 - **Workflow**: ein Ablauf aus Auslöser, Logik und Aktionen, der im Hintergrund läuft. Gäste sehen Workflow-Seiten nicht. Siehe [Workflows](/workflows).
+- **Ordner**: Dateien und Unterordner im Seitenbaum. Siehe [Ordner](/folders). {since=0.17.0}
 
 ## Seitenaktionen
 

@@ -55,6 +55,7 @@ async function revokePage(pageId: string) {
   await run("DELETE FROM share_links WHERE root_id=?", pageId);
   await run("DELETE FROM share_link_pages WHERE page_id=?", pageId);
   await revokeRecordSharesOfPage(pageId);
+  await run("DELETE FROM collect_links WHERE page_id=?", pageId);
   await run("UPDATE pages SET public_token=NULL WHERE id=?", pageId);
   await run("UPDATE forms SET enabled=0 WHERE page_id=?", pageId);
   await run("DELETE FROM notifications WHERE page_id=?", pageId);
@@ -69,7 +70,8 @@ export async function purgePages(workspaceId: string, pages: Page[], whole = fal
   // Files of these pages that other pages still show (#944: an image moved
   // to another page by copying its address, a record or a board using it)
   // stay and belong to one of those pages from now on – its rights and its
-  // workspace's storage, as for any file of that page. Only the others are
+  // workspace's storage, as for any file of that page (no longer an entry of
+  // a folder, #1658). Only the others are
   // deleted. One scan of the workspace for the whole batch, and none when
   // the pages have no files.
   const files: string[] = [];
@@ -77,7 +79,7 @@ export async function purgePages(workspaceId: string, pages: Page[], whole = fal
     for (const f of await all<{ id: string }>("SELECT id FROM files WHERE page_id=?", page.id)) files.push(f.id);
   const heirs = whole || !files.length ? new Map<string, string>() : await fileHeirs(workspaceId, files, ids);
   for (const [fileId, heir] of heirs) {
-    await run("UPDATE files SET page_id=? WHERE id=?", heir, fileId);
+    await run("UPDATE files SET page_id=?,in_folder=0 WHERE id=?", heir, fileId);
     await run("INSERT INTO search_dirty(page_id,row_id) VALUES(?,?) ON CONFLICT DO NOTHING", heir, `f:${fileId}`);
   }
   // Sever pairs before deleting their endpoints. Remaining relation fields stay visible,

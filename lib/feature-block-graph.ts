@@ -83,6 +83,12 @@ export const BLOCK_CORE: readonly BlockCore[] = [
     label: { de: "Dashboards", en: "Dashboards" },
   },
   {
+    id: "folders",
+    group: "organising",
+    requires: [],
+    label: { de: "Ordner", en: "Folders" },
+  },
+  {
     id: "journal",
     group: "organising",
     requires: [],

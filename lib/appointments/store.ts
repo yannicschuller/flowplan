@@ -10,9 +10,10 @@ import { publicBase } from "../public-pages";
 import { signToken } from "../scheduling/tokens";
 import type { Identity } from "../types";
 import { moduleOffIn } from "../workspace-modules";
+import { readWebsites } from "./embed";
 import { readConfig, type Answer, type Place, type TypeConfig } from "./config";
 
-export type PageRow = { id: string; workspace_id: string; user_id: string | null; slug: string; title: string; intro: string; enabled: number; people: number; created_at: number; updated_at: number };
+export type PageRow = { id: string; workspace_id: string; user_id: string | null; slug: string; title: string; intro: string; enabled: number; people: number; websites: string; created_at: number; updated_at: number };
 export type TypeRow = { id: string; page_id: string; slug: string; name: string; enabled: number; position: number; config: string; together: number; created_at: number; updated_at: number };
 export type BookingRow = {
   id: string;
@@ -45,6 +46,9 @@ export type BookingRow = {
   no_show_mailed_at: number | null;
   thanks_minutes: number | null;
   thanked_at: number | null;
+  // #1657: the visitor is still to be entered in a database (./entries.ts).
+  entry: string | null;
+  entry_at: number | null;
 };
 export type VisitorRow = { booking_id: string; name: string; email: string; time_zone: string; locale: string; answers: string; reason: string };
 export type Booking = BookingRow & { visitor: VisitorRow };
@@ -169,6 +173,13 @@ export const offerAt = async (pageSlug: string, typeSlug: string) =>
   await offerOf(await one<TypeRow>("SELECT t.* FROM appt_types t JOIN appt_pages p ON p.id=t.page_id WHERE p.slug=? AND t.slug=? AND t.enabled=1", pageSlug, typeSlug));
 // … or for a one-time link and what is booked already.
 export const offerOfType = async (typeId: string | null) => (typeId ? await offerOf(await one<TypeRow>("SELECT * FROM appt_types WHERE id=?", typeId)) : null);
+
+// Who may show a page in a frame (#1657, proxy.ts): nobody but Flowplan
+// itself where there is no open page.
+export async function websitesOf(slug: string): Promise<string[]> {
+  const page = await one<PageRow>("SELECT * FROM appt_pages WHERE slug=? AND websites<>'[]'", slug);
+  return page && (await openPage(page)) ? readWebsites(page.websites) : [];
+}
 
 // ---- Links ----
 

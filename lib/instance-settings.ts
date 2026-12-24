@@ -8,6 +8,7 @@ import { hiddenModulesSchema } from "./feature-modules-schema";
 import { isDefaultToolbarLayout, parsedToolbarLayout, toolbarLayoutSchema, type ToolbarLayout } from "./toolbar-layout";
 import { MAX_UPLOAD_MB } from "./upload-limit";
 import { nextcloudServersOf } from "./nextcloud-links";
+import { OFFICE_FORMATS } from "./office-edit";
 import { mailRelayHostEntry } from "./mail-relay-filter";
 
 // The instance's default formatting toolbar, as stored: read leniently
@@ -28,6 +29,11 @@ export const instanceSettingsSchema = z.object({
   // Days in the trash before pages, spaces, records and templates are
   // deleted for good (0 = never; lib/trash.ts).
   trashDays: z.number().int().min(0).max(3650).default(30),
+  // Earlier versions of a file (#1659, lib/file-versions.ts): at most this
+  // many (0 = none are kept) and for this many days after they were
+  // replaced (0 = no limit).
+  fileVersionsMax: z.number().int().min(0).max(1000).default(20),
+  fileVersionsDays: z.number().int().min(0).max(3650).default(90),
   maxUploadMb: z.number().int().min(1).max(MAX_UPLOAD_MB),
   allowWorkspaceCreation: z.boolean(),
   // Anyone may create an account with e-mail and password (the first
@@ -105,6 +111,13 @@ export const instanceSettingsSchema = z.object({
   // Empty (the default): no Nextcloud embeds. Read leniently, saved
   // strictly (checkedNextcloudServers, below).
   nextcloudServers: z.unknown().transform(nextcloudServersOf),
+  // "Office-Dateien bearbeiten" (#1664, lib/office-server.ts): the address of
+  // the instance's own Collabora Online or OnlyOffice; "" (the default):
+  // office files are only shown. OFFICE_SERVER_URL in the environment wins.
+  // Saved strictly (checkedOfficeServer, below).
+  officeServerUrl: z.string().max(500).default(""),
+  // What a new text document, spreadsheet or presentation is made as.
+  officeNewFormat: z.enum(OFFICE_FORMATS).default("ooxml"),
   // Asking GitHub once a day for a newer release, shown to administrators
   // (lib/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
   updateCheck: z.boolean().default(true),
@@ -260,6 +273,8 @@ const defaults: InstanceSettings = {
   defaultQuotaMb: null,
   retentionDays: null,
   trashDays: 30,
+  fileVersionsMax: 20,
+  fileVersionsDays: 90,
   maxUploadMb: 10,
   allowWorkspaceCreation: true,
   allowSignup: false,
@@ -283,6 +298,8 @@ const defaults: InstanceSettings = {
   imageLibraryProvider: "auto",
   googleEmbeds: true,
   nextcloudServers: [],
+  officeServerUrl: "",
+  officeNewFormat: "ooxml",
   updateCheck: true,
   sessionHours: null,
   sessionRemember: null,
@@ -342,6 +359,12 @@ export async function saveInstanceSettings(input: unknown) {
   // addresses unless NEXTCLOUD_ALLOW_PRIVATE=true (lib/nextcloud.ts).
   if (input && typeof input === "object" && "nextcloudServers" in input)
     input = { ...input, nextcloudServers: (await import("./nextcloud")).checkedNextcloudServers((input as { nextcloudServers: unknown }).nextcloudServers) };
+  // The office server's address strictly (lib/office-server.ts).
+  if (input && typeof input === "object" && "officeServerUrl" in input) {
+    const office = await import("./office-server");
+    if (office.officeServerFromEnv() !== undefined) throw new HttpError(409, office.OFFICE_TEXTS.fixed);
+    input = { ...input, officeServerUrl: office.checkedOfficeServer((input as { officeServerUrl: unknown }).officeServerUrl) };
+  }
   for (const key of ["modulesDefault", "modulesOff"] as const)
     if (input && typeof input === "object" && key in input) hiddenModulesSchema.parse((input as Record<string, unknown>)[key]);
   // Fields a form does not send keep their stored value.

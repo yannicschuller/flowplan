@@ -341,6 +341,8 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "file_links.created_by": "move",
   "file_ink.updated_by": "move",
   "file_ink_versions.created_by": "move",
+  "file_versions.created_by": "move",
+  "file_version_ink.created_by": "move",
   "templates.created_by": "move",
   "whiteboard_templates.created_by": "move",
   "whiteboard_private.started_by": "move",
@@ -368,6 +370,10 @@ export const USER_REFERENCES: Record<string, MergeStrategy> = {
   "invites.created_by": "move",
   "share_links.created_by": "move",
   "record_shares.created_by": "move",
+  // Links to collect files (#1661): the target's right and storage from now on.
+  "collect_links.created_by": "move",
+  // Open office editors (#1664): opened again as the account that stays.
+  "office_tokens.user_id": "drop",
   "publications.published_by": "move",
   "webhooks.created_by": "move",
   "calendar_connections.user_id": "move",

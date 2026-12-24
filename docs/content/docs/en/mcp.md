@@ -112,6 +112,7 @@ Clients that speak Streamable HTTP and accept their own headers use this configu
 | `list_chat_channels`, `read_chat`, `read_chat_thread`, `search_chat` | [Chat](/mcp-tools#chat): list channels and direct messages, read messages and threads and search them {since=0.14.0} | Read |
 | `post_chat_message` | Writes a message to a channel, a direct conversation or a thread {since=0.14.0} | Write |
 | `list_scheduled_meetings`, `create_scheduled_meeting` | List [scheduled meetings](/scheduled-meetings) and (with a write token) plan them | Read, write |
+| `list_appointment_types`, `list_bookings`, `cancel_booking` | Types and bookings of your [booking page](/appointment-integrations#api-and-mcp) and the team pages you manage; cancelling one needs a write token {since=0.17.0} | Read, write |
 | `create_meeting_note`, `get_meeting_note` | Create a [meeting note](/meetings#api-and-mcp) from a recording or transcript and read it; needs "AI and transcription" on the token | Read, write |
 | `set_flashcard_parameters` | Stores your FSRS parameters for a deck, a part of it or all decks, or resets them {since=0.11.0} | Write |
 | `list_features` | The [features](/feature-assistant) with their group, whether each is on for you, where one is off (instance, workspace, you) and whether you may change it {since=0.13.0} | Read |

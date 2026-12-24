@@ -8,6 +8,25 @@
   justify-content: flex-start;
   align-items: center;
 }
+/* In a frame on another website (#1657): it brings the margins, and with
+   "background=none" the background as well. */
+.booking-embed {
+  min-height: 0;
+  padding: 0;
+  background: var(--bg);
+}
+.booking-embed .booking-card {
+  width: min(760px, 100%);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.booking-embed-clear,
+body:has(.booking-embed-clear),
+html:has(.booking-embed-clear) {
+  background: transparent;
+}
 .booking-card h2,
 .booking-card h3,
 .booking-card p {
@@ -268,6 +287,27 @@
 }
 .booking-upcoming li:first-child {
   border-top: 0;
+}
+/* The code for one's own website (#1657). */
+.booking-embed-options .setting-row {
+  padding-inline: 0;
+}
+.booking-embed-options .setting-row:first-child {
+  border-top: 0;
+}
+.booking-embed-code {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+.booking-embed-code label {
+  margin: 0;
+}
+.booking-embed-code textarea {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 /* The connected calendars (#1666): an account, its calendars to tick. */
 .booking-account {

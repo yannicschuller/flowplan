@@ -181,8 +181,8 @@ export async function transcribePendingClips(limit = 3, now = Date.now()) {
       const { transcribe } = await import("./transcribe");
       const { callLanguage } = await import("./calls/captions");
       const language = await callLanguage(home.workspaceId);
-      const { withUploadFile } = await import("./storage");
-      const result = await withUploadFile(file.id, async (path) => {
+      const { contentKey, withUploadFile } = await import("./storage");
+      const result = await withUploadFile(await contentKey(file.id), async (path) => {
         const audio = new Blob([readFileSync(path)], { type: file.mime });
         return await transcribe(audio, file.name || "clip.webm", { language, detect: true, endpoint: { url: transcriber.url, apiKey: transcriber.apiKey, model: transcriber.model, uploadMaxBytes: transcriber.uploadMaxBytes } });
       });

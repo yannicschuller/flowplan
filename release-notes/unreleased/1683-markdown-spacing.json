@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Markdown-Import: Zeilen, die nur Abstand machen (`&nbsp;` oder `<br>`), werden nicht mehr zu leeren Absätzen, und Metadaten am Dateianfang, die nicht übernommen werden, stehen als Codeblock statt als Überschrift da",
+  "en": "Markdown import: lines that only add space (`&nbsp;` or `<br>`) no longer become empty paragraphs, and frontmatter that isn't taken over is shown as a code block instead of a heading",
+  "fr": "Import Markdown : les lignes qui ne servent qu’à espacer (`&nbsp;` ou `<br>`) ne deviennent plus des paragraphes vides, et les métadonnées non reprises s’affichent dans un bloc de code au lieu d’un titre",
+  "zh": "Markdown 导入：仅用于留白的行（`&nbsp;` 或 `<br>`）不再变成空段落；未被采用的前置元数据显示为代码块，而不是标题",
+  "issues": [
+    1683
+  ]
+}

@@ -7,8 +7,13 @@
 // refused file keeps its line with the reason until the panel is closed.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowSquareOut, UploadSimple, X } from "@phosphor-icons/react";
+import dynamic from "next/dynamic";
 import { useT } from "./i18n";
-import { endedSession, Modal } from "./ui";
+import { api, endedSession, Modal } from "./ui";
+import { fileReplaced } from "./file-content";
+import { UploadBar } from "./upload-bar";
+import { sameFileKind } from "@/lib/file-kinds";
+import { filesToAsk, skipped, versionTargets, type SameNameFile } from "@/lib/same-names";
 import { Select } from "./select";
 import { compressImage } from "@/lib/image-compress";
 import { idempotencyHeaders } from "@/lib/idempotency-key";
@@ -25,36 +30,24 @@ import {
   type FilePageUploader,
 } from "@/lib/file-page-uploads";
 
-// The bar's share as a custom property: no style attribute (CSP).
-function Bar({ share, label, text }: { share: number; label: string; text: string }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => ref.current?.style.setProperty("--upload-share", String(share)), [share]);
-  return (
-    <span
-      ref={ref}
-      className="upload-placeholder-bar"
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(share * 100)}
-      aria-valuetext={text}
-    >
-      <span className="upload-placeholder-fill" />
-    </span>
-  );
-}
+const SameNamesDialog = dynamic(() => import("./file-versions-dialog").then((m) => ({ default: m.SameNamesDialog })), { ssr: false });
+type SameNamesAnswer = { files: Parameters<typeof filesToAsk>[1]; limits: { max: number; days: number } };
+// Names asked about in one request (lib/file-versions.ts sameNames).
+const NAMES_MAX = 500;
 
 export function useFilePageUploads({
   onCreated,
   onOpen,
   onSheets,
   onRecords,
+  onStored,
 }: {
   onCreated: (page: CreatedFilePage) => void;
   // Files dropped on a database view (#905): the records a queue made, once
   // it is through (the workspace offers to undo them together).
   onRecords?: (records: CreatedRecord[]) => void;
+  // A file arrived in a folder (#1658).
+  onStored?: (folderId: string) => void;
   onOpen: (pageId: string) => void;
   // Picked for a database ("Neue Seite", kind "Datenbank", #779): the
   // .csv, .xlsx and .numbers files, which become databases instead of pages.
@@ -64,6 +57,8 @@ export function useFilePageUploads({
   const [items, setItems] = useState<FilePageUpload[]>([]);
   const created = useRef(onCreated);
   created.current = onCreated;
+  const stored = useRef(onStored);
+  stored.current = onStored;
   const recordsMade = useRef(onRecords);
   recordsMade.current = onRecords;
   const reported = useRef(new Set<number>());
@@ -76,10 +71,14 @@ export function useFilePageUploads({
         prepare: compressImage,
         onChange: setItems,
         onCreated: (page) => created.current(page),
+        onStored: (folderId) => stored.current?.(folderId),
+        onVersion: (file) => fileReplaced(file),
         onIdle: (done) => {
-          const made = done.filter((i) => i.state === "done" && !i.record).length;
+          const made = done.filter((i) => i.state === "done" && !i.record && !i.place.folder).length;
+          const filed = done.filter((i) => i.state === "done" && i.place.folder).length;
           const tr = texts.current;
-          setNote(made === 1 ? tr("1 Seite aus einer Datei erstellt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien erstellt`, `${made} pages created from files`) : "");
+          if (filed) setNote(filed === 1 ? tr("1 Datei hochgeladen", "1 file uploaded") : tr(`${filed} Dateien hochgeladen`, `${filed} files uploaded`));
+          else setNote(made === 1 ? tr("1 Seite aus einer Datei erstellt", "1 page created from a file") : made ? tr(`${made} Seiten aus Dateien erstellt`, `${made} pages created from files`) : "");
           const records = done.filter((i) => i.state === "done" && i.record && !reported.current.has(i.key));
           for (const i of records) reported.current.add(i.key);
           if (records.length) recordsMade.current?.(records.map((i) => i.record!));
@@ -106,13 +105,36 @@ export function useFilePageUploads({
     return () => window.removeEventListener("beforeunload", warn);
   }, [busy]);
 
+  // One question per drop, one after the other.
+  const [questions, setQuestions] = useState<{ files: File[]; place: FilePagePlace; asked: SameNameFile[]; limits: SameNamesAnswer["limits"] }[]>([]);
+  const question = questions[0];
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<(FilePagePlace & { databases?: boolean }) | null>(null);
   const sheets = useRef(onSheets);
   sheets.current = onSheets;
   const upload = useCallback(
     (files: File[], place: FilePagePlace) => {
-      if (files.length) uploader.add(files, place);
+      if (!files.length) return;
+      if (!place.folder) return uploader.add(files, place);
+      // A folder that already has one of the names (#1659): asked first,
+      // whether the file there gets a new version. Without an answer (an
+      // older server) the new files get a number, as before.
+      void (async () => {
+        const found: SameNamesAnswer = { files: [], limits: { max: 1, days: 0 } };
+        const names = [...new Set(files.map((file) => file.name))];
+        try {
+          for (let i = 0; i < names.length; i += NAMES_MAX) {
+            const answer = await api<SameNamesAnswer>("/api/command", { action: "folder.sameNames", pageId: place.folder, names: names.slice(i, i + NAMES_MAX) });
+            found.files = [...found.files, ...answer.files];
+            found.limits = answer.limits;
+          }
+        } catch {
+          return uploader.add(files, place);
+        }
+        const asked = filesToAsk(files, found.files, sameFileKind);
+        if (!asked.length) uploader.add(files, place);
+        else setQuestions((now) => [...now, { files, place, asked, limits: found.limits }]);
+      })();
     },
     [uploader],
   );
@@ -129,6 +151,8 @@ export function useFilePageUploads({
   const done = items.filter((i) => i.state === "done").length;
   // Records only (#905): their own words.
   const asRecords = items.length > 0 && items.every((i) => i.place.record);
+  // Into folders only (#1658).
+  const asFiles = items.length > 0 && items.every((i) => i.place.folder);
   const active = items.filter((i) => i.state === "waiting" || i.state === "uploading").length;
   const panel = (
     <>
@@ -150,19 +174,38 @@ export function useFilePageUploads({
           e.target.value = "";
         }}
       />
+      {question && (
+        <SameNamesDialog
+          key={question.asked.map((f) => f.fileId).join()}
+          files={question.asked}
+          limits={question.limits}
+          onClose={() => setQuestions((now) => now.slice(1))}
+          onAnswer={(choices) => {
+            const versions = versionTargets(question.files.length, question.asked, choices);
+            const left = skipped(question.asked, choices);
+            const keep = <V,>(list: V[]) => list.filter((_, i) => !left.has(i));
+            uploader.add(keep(question.files), question.place, keep(versions));
+            setQuestions((now) => now.slice(1));
+          }}
+        />
+      )}
       <p className="sr-only" role="status" aria-live="polite">
         {note}
       </p>
       {items.length > 0 && (
         <section
           className="file-page-uploads"
-          aria-label={asRecords ? t("Dateien als Einträge hochladen", "Uploading files as records") : t("Dateien als Seiten hochladen", "Uploading files as pages")}
+          aria-label={asFiles ? t("Dateien hochladen", "Uploading files") : asRecords ? t("Dateien als Einträge hochladen", "Uploading files as records") : t("Dateien als Seiten hochladen", "Uploading files as pages")}
         >
           <header className="file-page-uploads-head">
             <strong>
               {active
                 ? t(`Hochladen … ${done} von ${items.length}`, `Uploading … ${done} of ${items.length}`)
-                : asRecords
+                : asFiles
+                  ? done === 1
+                    ? t("1 Datei hochgeladen", "1 file uploaded")
+                    : t(`${done} Dateien hochgeladen`, `${done} files uploaded`)
+                  : asRecords
                   ? done === 1
                     ? t("1 Eintrag erstellt", "1 record created")
                     : t(`${done} Einträge erstellt`, `${done} records created`)
@@ -191,7 +234,7 @@ export function useFilePageUploads({
                     {item.name}
                   </span>
                   {going && (
-                    <Bar
+                    <UploadBar
                       share={share}
                       label={t(`Hochladen von „${item.name}“`, `Uploading “${item.name}”`)}
                       text={`${percent(share)} – ${of(item.loaded, item.size)}`}
@@ -205,6 +248,10 @@ export function useFilePageUploads({
                         : item.state === "done"
                           ? item.record
                             ? t("Eintrag erstellt", "Record created")
+                            : item.place.folder
+                              ? item.place.version
+                                ? t("Neue Version", "New version")
+                                : t("Hochgeladen", "Uploaded")
                             : t("Seite erstellt", "Page created")
                           : item.state === "cancelled"
                             ? t("Abgebrochen", "Cancelled")

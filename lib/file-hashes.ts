@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { all, one, run } from "./db";
 import { leaderDuty } from "./cluster/leader";
-import { withUploadFile } from "./storage";
+import { contentKey, withUploadFile } from "./storage";
 import { isEncryptedPage } from "./e2ee-server";
 import type { Identity, Page } from "./types";
 import type { LinkedFile } from "./file-links";
@@ -42,12 +42,14 @@ export async function hashPendingFiles(limit = 20, workspaceId?: string) {
     : await all<{ id: string }>("SELECT id FROM files WHERE sha256 IS NULL ORDER BY created_at,seq LIMIT ?", limit);
   for (const file of pending) {
     let hash = "";
+    // A new version meanwhile (#1659) brings its own hash.
+    const key = await contentKey(file.id);
     try {
-      hash = (await withUploadFile(file.id, sha256File)) ?? "";
+      hash = (await withUploadFile(key, sha256File)) ?? "";
     } catch {
       hash = "";
     }
-    await run("UPDATE files SET sha256=? WHERE id=? AND sha256 IS NULL", hash, file.id);
+    await run("UPDATE files SET sha256=? WHERE id=? AND sha256 IS NULL AND COALESCE(content_key,id)=?", hash, file.id, key);
   }
   return pending.length;
 }
@@ -93,8 +95,10 @@ export async function reusableFile(
 ): Promise<LinkedFile | null> {
   if (!upload.sha256) return null;
   const candidates = await all<LinkedFile>(
+    // Never a file of a folder (#1658): moved or deleted there, the page that
+    // reused it without knowing would lose it.
     `SELECT f.id,f.page_id,f.name,f.mime,f.size,f.deleted_at FROM files f JOIN pages p ON p.id=f.page_id
-     WHERE f.sha256=? AND f.size=? AND f.deleted_at IS NULL AND p.workspace_id=? AND p.deleted_at IS NULL
+     WHERE f.sha256=? AND f.size=? AND f.in_folder=0 AND f.deleted_at IS NULL AND p.workspace_id=? AND p.deleted_at IS NULL
      ORDER BY CASE WHEN f.page_id=? THEN 0 ELSE 1 END,f.created_at,f.seq LIMIT 20`,
     upload.sha256,
     upload.size,

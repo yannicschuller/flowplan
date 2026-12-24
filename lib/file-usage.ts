@@ -6,7 +6,8 @@
 // and pictures on sheets, page icons and covers, page
 // properties, database settings, dashboards and start pages. Any form counts:
 // /api/files/<id>, a share link's /api/share/<token>/files/<id>, an absolute
-// address, or a bare id ({"file":"<id>"} of a notebook sheet). Version
+// address, or a bare id ({"file":"<id>"} of a notebook sheet). A file in a folder
+// (#1658) is used by lying there. Version
 // history does not count: restoring a version whose file was deleted shows
 // the image as missing. Pages in the trash still count (they may come back).
 import { all } from "./db";
@@ -35,6 +36,9 @@ const TEXT_SOURCES = [
   "SELECT v.page_id p,v.value t FROM page_property_values v JOIN pages p ON p.id=v.page_id WHERE p.workspace_id=?",
   "SELECT d.page_id p,d.fields||' '||d.views t FROM databases d JOIN pages p ON p.id=d.page_id WHERE p.workspace_id=?",
   "SELECT x.page_id p,x.tiles t FROM dashboards x JOIN pages p ON p.id=x.page_id WHERE p.workspace_id=?",
+  // Files in a folder (#1658, lib/folders.ts): lying there is their use,
+  // no text names them.
+  "SELECT f.page_id p,f.id t FROM files f JOIN pages p ON p.id=f.page_id WHERE p.workspace_id=? AND f.in_folder=1",
   "SELECT NULL p,layout t FROM home_layouts WHERE workspace_id=?",
   "SELECT NULL p,layout t FROM home_defaults WHERE workspace_id=?",
   "SELECT NULL p,icon t FROM workspaces WHERE id=?",
