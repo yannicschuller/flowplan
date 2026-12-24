@@ -5910,6 +5910,100 @@
       "names": [
         "BoardAiControl"
       ]
+    },
+    {
+      "from": "modules/appearance/ui-theme-css.ts",
+      "to": "modules/shared/type-scale.ts",
+      "names": [
+        "typeScale"
+      ]
+    },
+    {
+      "from": "modules/databases/database-operations.ts",
+      "to": "modules/databases/cell-patch.ts",
+      "names": [
+        "isComputedField",
+        "unknownProperty"
+      ]
+    },
+    {
+      "from": "modules/shared/text-size-pref.ts",
+      "to": "modules/appearance/text-size-css.ts",
+      "names": [
+        "textSizeCss",
+        "InterfaceType"
+      ]
+    },
+    {
+      "from": "modules/documents/ui/unsent-rescue.ts",
+      "to": "modules/unsent/ui/rescue-notice.ts",
+      "names": [
+        "announceRescue",
+        "UNSENT_MARK",
+        "RescueOutcome"
+      ]
+    },
+    {
+      "from": "modules/file-versions/ui/file-versions.tsx",
+      "to": "modules/files/ui/file-version-requests.ts",
+      "names": [
+        "VersionedFile",
+        "openFileVersions",
+        "uploadFileVersion"
+      ]
+    },
+    {
+      "from": "modules/admin/admin-ops.ts",
+      "to": "modules/instance/ops-alerts.ts",
+      "names": [
+        "sendWarningAlert",
+        "alertWebhook",
+        "AlertWebhook",
+        "sendWarningDirectly"
+      ]
+    },
+    {
+      "from": "modules/admin-console/ops-warnings-server.ts",
+      "to": "modules/instance/ops-alerts.ts",
+      "names": [
+        "activeWarnings",
+        "ActiveWarning"
+      ]
+    },
+    {
+      "from": "modules/notifications/webhooks.ts",
+      "to": "modules/notifications/webhook-events.ts",
+      "names": [
+        "BookingEvent"
+      ]
+    },
+    {
+      "from": "modules/notifications/webhooks.ts",
+      "to": "modules/notifications/webhook-emit.ts",
+      "names": [
+        "emitBookingWebhook"
+      ]
+    },
+    {
+      "from": "modules/document-model/page-link-icons.ts",
+      "to": "modules/shared/page-kind-icon.ts",
+      "names": [
+        "shownPageIcon",
+        "hasOwnIcon",
+        "GENERIC"
+      ]
+    },
+    {
+      "from": "modules/calendar/calendar-sync.ts",
+      "to": "modules/calendar/calendar-mappings.ts",
+      "names": [
+        "CalendarUse",
+        "allows",
+        "ConnectionRow",
+        "caldavSecret",
+        "davCalendar",
+        "ownConnection"
+      ]
     }
   ],
   "packages": [

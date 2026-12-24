@@ -23902,17 +23902,6 @@
     {
       "from": "app/database-phone.css",
       "names": [
-        ".phone-cards-empty"
-      ],
-      "to": [
-        "modules/screens/ui/database-view.tsx"
-      ],
-      "note": "Tailwind: this rule was re-implemented as utilities in the listed components.",
-      "inlineUtilities": true
-    },
-    {
-      "from": "app/database-phone.css",
-      "names": [
         ".phone-card-title"
       ],
       "to": [
@@ -94626,7 +94615,8 @@
         "themeBackground"
       ],
       "to": [
-        "modules/appearance/ui-theme-css.ts"
+        "modules/appearance/ui-theme-css.ts",
+        "modules/shared/type-scale.ts"
       ],
       "note": "K-Note: shapeVariables is tokenVariables; themes also set K-Note's variables (--text-fixed-*, the steps between, --text-section-title, --radius, --radius-control, --sidebar-list-*, --popover-bg); type scale -4 -4 -2 0 +2 +4 from 12 px, page title narrow 80 %, phones 14/16 px. Types come from modules/shared/boot-theme.ts (no cycle with ui-theme.ts)."
     },
@@ -99171,6 +99161,1778 @@
         "modules/screens/ui/database-view.tsx"
       ],
       "note": "On phones a property's controls sit below its name."
+    },
+    {
+      "from": "modules/settings/ui/admin/monitoring-warnings.tsx",
+      "names": [
+        "ActiveWarnings",
+        "WarningsCard"
+      ],
+      "to": [
+        "modules/settings/ui/admin/monitoring-warnings.tsx"
+      ],
+      "note": "Sync 59fc4c9c: ActiveWarnings, WarningsCard (Tailwind, no effect, errorMessage, K-Note wording)"
+    },
+    {
+      "from": "modules/editor-kit/ui/marketplace-direct.tsx",
+      "names": [
+        "ConnectIntro",
+        "ConnectionNote",
+        "FindingList",
+        "SubmitTerms",
+        "Submitted",
+        "useMarketplaceConnection"
+      ],
+      "to": [
+        "modules/editor-kit/ui/marketplace-direct.tsx"
+      ],
+      "note": "Sync 59fc4c9c: useMarketplaceConnection, ConnectionNote, ConnectIntro, SubmitTerms, FindingList, Submitted (Tailwind, useLiveRef/useSubscription, K-Note wording)"
+    },
+    {
+      "from": "modules/editor-kit/ui/marketplace.tsx",
+      "names": [
+        "MarketplaceReceiver",
+        "PublishDialog"
+      ],
+      "to": [
+        "modules/editor-kit/ui/marketplace.tsx"
+      ],
+      "note": "Sync 59fc4c9c: PublishDialog, MarketplaceReceiver (direct submission inside the fork's abort signals; ERROR/STATUS classes now in marketplace-direct.tsx)"
+    },
+    {
+      "from": "modules/admin-console/ops-warnings-server.ts",
+      "names": [
+        "dispatch",
+        "queueStates",
+        "resetWarningsForTests",
+        "saveWarningSettings",
+        "startWarningsWorker"
+      ],
+      "to": [
+        "modules/admin-console/ops-warnings-server.ts"
+      ],
+      "note": "Sync 59fc4c9c: saveWarningSettings (typed input), dispatch, startWarningsWorker, resetWarningsForTests, queueStates (failed AI settings are logged)"
+    },
+    {
+      "from": "modules/admin-console/admin-monitoring.ts",
+      "names": [
+        "storageBlockUncached"
+      ],
+      "to": [
+        "modules/admin-console/admin-monitoring.ts"
+      ],
+      "note": "Sync 59fc4c9c: storageBlockUncached (Drizzle over STORED_CONTENTS)"
+    },
+    {
+      "from": "modules/marketplace/marketplace-official.ts",
+      "names": [
+        "Meta",
+        "envelope",
+        "extraEntries",
+        "officialPackages"
+      ],
+      "to": [
+        "modules/marketplace/marketplace-official.ts"
+      ],
+      "note": "Sync 59fc4c9c: Meta, envelope, extraEntries, officialPackages (Flowlets, fork's return shape)"
+    },
+    {
+      "from": "modules/appearance/ui-theme-css.ts",
+      "names": [
+        "uiThemeCss"
+      ],
+      "to": [
+        "modules/appearance/ui-theme-css.ts"
+      ],
+      "note": "Sync 59fc4c9c: scaleVariables, uiThemeCss (typeSteps, phoneTypeSteps)"
+    },
+    {
+      "from": "modules/settings/ui/user/appointments.tsx",
+      "names": [
+        "OwnPage"
+      ],
+      "to": [
+        "modules/settings/ui/user/appointments.tsx"
+      ],
+      "note": "Sync 59fc4c9c: OwnPage (useAbortableTask, settingsError)"
+    },
+    {
+      "from": "modules/settings/ui/admin/users.tsx",
+      "names": [
+        "CreateAccountDialog",
+        "UserDrawer",
+        "UsersSection"
+      ],
+      "to": [
+        "modules/settings/ui/admin/users.tsx"
+      ],
+      "note": "Sync 59fc4c9c: UsersSection, CreateAccountDialog, UserDrawer (accountCreated plus `confirmed`)"
+    },
+    {
+      "from": "modules/study/study-stats.ts",
+      "names": [
+        "hiddenCounts",
+        "studyDue"
+      ],
+      "to": [
+        "modules/study/study-stats.ts"
+      ],
+      "note": "Sync 59fc4c9c: hiddenCounts, studyDue (Drizzle, learningDayEnd)"
+    },
+    {
+      "from": "modules/shared/type-scale.ts",
+      "names": [
+        "DEFAULT_TYPE_BASE",
+        "phoneTypeScale",
+        "typeScale"
+      ],
+      "to": [
+        "modules/shared/type-scale.ts"
+      ],
+      "note": "Sync 59fc4c9c: typeScale, DEFAULT_TYPE_BASE (K-Note's scale 12 12 14 16 18 20, base 16); typeSteps, phoneTypeSteps replace upstream's phoneTypeScale"
+    },
+    {
+      "from": "modules/databases/file-rename-server.ts",
+      "names": [
+        "fileNameState"
+      ],
+      "to": [
+        "modules/databases/file-rename-server.ts"
+      ],
+      "note": "Sync 59fc4c9c: fileNameState (fork's fileChange; upstream's renameBlocked is gone)"
+    },
+    {
+      "from": "modules/databases/linked-databases.ts",
+      "names": [
+        "mutateLinkedDatabase"
+      ],
+      "to": [
+        "modules/databases/linked-databases.ts"
+      ],
+      "note": "Sync 59fc4c9c: mutateLinkedDatabase (checkedMutation inside registeredCommandRunner)"
+    },
+    {
+      "from": "modules/databases/upload-request.ts",
+      "names": [
+        "acceptUpload",
+        "checkUploadFields",
+        "checkUploadStart"
+      ],
+      "to": [
+        "modules/databases/upload-request.ts"
+      ],
+      "note": "Sync 59fc4c9c: checkUploadFields, checkUploadStart, acceptUpload, claimFileId (folder and version uploads; fork's ownFile kept)"
+    },
+    {
+      "from": "modules/databases/ui/file-image-viewer.tsx",
+      "names": [
+        "FileImageHost"
+      ],
+      "to": [
+        "modules/databases/ui/file-image-viewer.tsx"
+      ],
+      "note": "Sync 59fc4c9c: FileImageHost (useViewerEntry with useSubscription)"
+    },
+    {
+      "from": "modules/databases/ui/row-document.tsx",
+      "names": [
+        "RowDocument"
+      ],
+      "to": [
+        "modules/databases/ui/row-document.tsx"
+      ],
+      "note": "Sync 59fc4c9c: RowDocument (`place` typed as Pick<Page, …> instead of PagePlace from documents)"
+    },
+    {
+      "from": "modules/database-model/field-format.ts",
+      "names": [
+        "displayText",
+        "formulaNumberText"
+      ],
+      "to": [
+        "modules/database-model/field-format.ts"
+      ],
+      "note": "Sync 59fc4c9c: formulaNumberText, displayText (isCellNumber)"
+    },
+    {
+      "from": "modules/search/search-index.ts",
+      "names": [
+        "searchWorkspace"
+      ],
+      "to": [
+        "modules/search/search-index.ts"
+      ],
+      "note": "Sync 59fc4c9c: searchWorkspace (every word counts, title-only search includes aliases)"
+    },
+    {
+      "from": "modules/search/collections.ts",
+      "names": [
+        "PAGE_TYPES",
+        "evaluateQuery",
+        "textMatches"
+      ],
+      "to": [
+        "modules/search/collections.ts"
+      ],
+      "note": "Sync 59fc4c9c: PAGE_TYPES, textMatches, evaluateQuery"
+    },
+    {
+      "from": "modules/ui/ui/charts.tsx",
+      "names": [
+        "BarChart",
+        "LineChart",
+        "Probe",
+        "useLabelRoom"
+      ],
+      "to": [
+        "modules/ui/ui/charts.tsx"
+      ],
+      "note": "Sync 59fc4c9c: useLabelRoom, Probe, LineChart, BarChart (measured label room, fork's Tailwind axis utilities)"
+    },
+    {
+      "from": "modules/ui/ui/pdf-links.tsx",
+      "names": [
+        "SheetPdfLinks"
+      ],
+      "to": [
+        "modules/ui/ui/pdf-links.tsx"
+      ],
+      "note": "Sync 59fc4c9c: SheetPdfLinks (`revision` of useAbortableTask)"
+    },
+    {
+      "from": "modules/displays/web/client/pair.ts",
+      "names": [
+        "Pairing"
+      ],
+      "to": [
+        "modules/displays/web/client/pair.ts"
+      ],
+      "note": "Sync 59fc4c9c: Pairing (`off` state)"
+    },
+    {
+      "from": "modules/screens/ui/editor.tsx",
+      "names": [
+        "DocumentEditor"
+      ],
+      "to": [
+        "modules/screens/ui/editor.tsx"
+      ],
+      "note": "Sync 59fc4c9c: DocumentEditor, TiptapSession – `place`/`home`, `writer` ref for the unsent note, account header, a confirmed save on leaving clears note and mark only if nothing newer was written"
+    },
+    {
+      "from": "modules/screens/ui/encrypted-editor.tsx",
+      "names": [
+        "EncryptedEditor"
+      ],
+      "to": [
+        "modules/screens/ui/encrypted-editor.tsx"
+      ],
+      "note": "Sync 59fc4c9c: EncryptedEditor, appendBatch – ciphertext kept before sending, kept/gone/release, one retry after a failed running save, parts never opened under another account"
+    },
+    {
+      "from": "modules/whiteboards/ui/whiteboard.tsx",
+      "names": [
+        "NEW_GENERATION",
+        "Whiteboard"
+      ],
+      "to": [
+        "modules/whiteboards/ui/whiteboard.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Whiteboard – kept changes (keep, showKept), NEW_GENERATION, account header, fitContentView"
+    },
+    {
+      "from": "modules/whiteboards/ui/pdf-board-page.tsx",
+      "names": [
+        "PdfBoardPage",
+        "inkListeners"
+      ],
+      "to": [
+        "modules/whiteboards/ui/pdf-board-page.tsx"
+      ],
+      "note": "Sync 59fc4c9c: PdfBoardPage – content change notifies inkListeners by file id"
+    },
+    {
+      "from": "modules/documents/ui/trash-view.tsx",
+      "names": [
+        "FileTrash",
+        "RowTrash",
+        "TrashView"
+      ],
+      "to": [
+        "modules/documents/ui/trash-view.tsx"
+      ],
+      "note": "Sync 59fc4c9c: TrashView, RowTrash, FileTrash – useAbortableTask; onReload is () => Promise<void>"
+    },
+    {
+      "from": "modules/documents/ui/text-menu.tsx",
+      "names": [
+        "TextMenu"
+      ],
+      "to": [
+        "modules/documents/ui/text-menu.tsx"
+      ],
+      "note": "Sync 59fc4c9c: TextMenu – useLiveRef contextAt, one onPointerDown"
+    },
+    {
+      "from": "modules/documents/page-transfer.ts",
+      "names": [
+        "transferPages"
+      ],
+      "to": [
+        "modules/documents/page-transfer.ts"
+      ],
+      "note": "Sync 59fc4c9c: transferPages (versionBytes)"
+    },
+    {
+      "from": "modules/document-model/page-covers.ts",
+      "names": [
+        "pageImages"
+      ],
+      "to": [
+        "modules/document-model/page-covers.ts"
+      ],
+      "note": "Sync 59fc4c9c: pageImages – Drizzle `not(and(in_folder, page_id))`"
+    },
+    {
+      "from": "modules/screens/ui/database-view.tsx",
+      "names": [
+        "DatabaseViewBody"
+      ],
+      "to": [
+        "modules/screens/ui/database-view.tsx"
+      ],
+      "note": "Sync 59fc4c9c: DatabaseViewBody – group menu on phones"
+    },
+    {
+      "from": "modules/files/file-page-uploads.ts",
+      "names": [
+        "Answer",
+        "StoredVersion",
+        "filePageUploads"
+      ],
+      "to": [
+        "modules/files/file-page-uploads.ts"
+      ],
+      "note": "Sync 59fc4c9c: Answer, StoredVersion (zod), filePageUploads"
+    },
+    {
+      "from": "modules/files/dropped-files.ts",
+      "names": [
+        "droppedFiles",
+        "hasFolders",
+        "takePasted"
+      ],
+      "to": [
+        "modules/files/dropped-files.ts"
+      ],
+      "note": "Sync 59fc4c9c: droppedFiles, takePasted, hasFolders (generic entry type)"
+    },
+    {
+      "from": "modules/files/file-hashes.ts",
+      "names": [
+        "hashPendingFiles",
+        "reusableFile"
+      ],
+      "to": [
+        "modules/files/file-hashes.ts"
+      ],
+      "note": "Sync 59fc4c9c: hashPendingFiles, reusableFile (Drizzle)"
+    },
+    {
+      "from": "modules/files/file-text.ts",
+      "names": [
+        "extractPendingFileTexts"
+      ],
+      "to": [
+        "modules/files/file-text.ts"
+      ],
+      "note": "Sync 59fc4c9c: extractPendingFileTexts (version guard in the fork's store)"
+    },
+    {
+      "from": "modules/files/file-trash.ts",
+      "names": [
+        "foldersEdited",
+        "restoreFile",
+        "trashFiles",
+        "visibleFile"
+      ],
+      "to": [
+        "modules/files/file-trash.ts"
+      ],
+      "note": "Sync 59fc4c9c: visibleFile, foldersEdited, trashFiles, restoreFile (folders asked through fileContainers())"
+    },
+    {
+      "from": "modules/files/image-placeholders.ts",
+      "names": [
+        "backfillFile",
+        "storePlaceholder",
+        "uploadPlaceholder"
+      ],
+      "to": [
+        "modules/files/image-placeholders.ts"
+      ],
+      "note": "Sync 59fc4c9c: storePlaceholder, uploadPlaceholder, backfillFile"
+    },
+    {
+      "from": "modules/files/media-library.ts",
+      "names": [
+        "kindSql",
+        "mediaEntries"
+      ],
+      "to": [
+        "modules/files/media-library.ts"
+      ],
+      "note": "Sync 59fc4c9c: mediaEntries, kindSql"
+    },
+    {
+      "from": "modules/files/page-upload.ts",
+      "names": [
+        "store",
+        "storeFolderCopy",
+        "storeUploadFile"
+      ],
+      "to": [
+        "modules/files/page-upload.ts"
+      ],
+      "note": "Sync 59fc4c9c: store, storeUploadFile, storeFolderCopy (Drizzle; fileContainers())"
+    },
+    {
+      "from": "modules/files/ui/file-page-uploads.tsx",
+      "names": [
+        "useFilePageUploads"
+      ],
+      "to": [
+        "modules/files/ui/file-page-uploads.tsx"
+      ],
+      "note": "Sync 59fc4c9c: useFilePageUploads (useLiveRef callbacks; SameNamesDialog from slot(\"SameNamesDialog\"))"
+    },
+    {
+      "from": "modules/files/ui/media-library.tsx",
+      "names": [
+        "MediaLibrary"
+      ],
+      "to": [
+        "modules/files/ui/media-library.tsx"
+      ],
+      "note": "Sync 59fc4c9c: MediaLibrary (renderFolderTarget instead of upstream's pages/spaces props)"
+    },
+    {
+      "from": "modules/files/ui/file-live-names.ts",
+      "names": [
+        "schedule",
+        "shownFor",
+        "watch"
+      ],
+      "to": [
+        "modules/files/ui/file-live-names.ts"
+      ],
+      "note": "Sync 59fc4c9c: ask, schedule, watch, shownFor"
+    },
+    {
+      "from": "modules/ui/ui/use-viewer-entry.ts",
+      "names": [
+        "useViewerEntry"
+      ],
+      "to": [
+        "modules/ui/ui/use-viewer-entry.ts"
+      ],
+      "note": "Sync 59fc4c9c: useViewerEntry (useSubscription)"
+    },
+    {
+      "from": "modules/pdf/ink-store.ts",
+      "names": [
+        "readFileInk",
+        "readVersionInk",
+        "saveFileInk"
+      ],
+      "to": [
+        "modules/pdf/ink-store.ts"
+      ],
+      "note": "Sync 59fc4c9c: readFileInk, readVersionInk, saveFileInk (Drizzle, fileVersion check)"
+    },
+    {
+      "from": "modules/pdf/ui/pdf-annotations.tsx",
+      "names": [
+        "usePdfAnnotations"
+      ],
+      "to": [
+        "modules/pdf/ui/pdf-annotations.tsx"
+      ],
+      "note": "Sync 59fc4c9c: usePdfAnnotations, PdfPanelDocument, PdfViewerDialog (beforeBack through useImperativeHandle)"
+    },
+    {
+      "from": "modules/pdf/ui/pdf-panel.tsx",
+      "names": [
+        "PdfPanelDocument"
+      ],
+      "to": [
+        "modules/pdf/ui/pdf-panel.tsx"
+      ],
+      "note": "Sync 59fc4c9c: usePdfAnnotations, PdfPanelDocument, PdfViewerDialog (beforeBack through useImperativeHandle)"
+    },
+    {
+      "from": "modules/pdf/ui/pdf-viewer-dialog.tsx",
+      "names": [
+        "PdfViewerDialog"
+      ],
+      "to": [
+        "modules/pdf/ui/pdf-viewer-dialog.tsx"
+      ],
+      "note": "Sync 59fc4c9c: usePdfAnnotations, PdfPanelDocument, PdfViewerDialog (beforeBack through useImperativeHandle)"
+    },
+    {
+      "from": "modules/folders/ui/folder-view.tsx",
+      "names": [
+        "FolderView"
+      ],
+      "to": [
+        "modules/folders/ui/folder-view.tsx"
+      ],
+      "note": "Sync 59fc4c9c: FolderView (renderTarget prop instead of importing app-shell's MediaTargetDialog)"
+    },
+    {
+      "from": "modules/folders/folders.ts",
+      "names": [
+        "copyFiles"
+      ],
+      "to": [
+        "modules/folders/folders.ts"
+      ],
+      "note": "Sync 59fc4c9c: copyFiles (fork fix, see owner)"
+    },
+    {
+      "from": "modules/publishing/share-image.tsx",
+      "names": [
+        "PICTOGRAPH",
+        "renderShareImage"
+      ],
+      "to": [
+        "modules/publishing/share-image.tsx"
+      ],
+      "note": "Sync 59fc4c9c: renderShareImage (@vercel/og instead of next/og, name K-Note), PICTOGRAPH"
+    },
+    {
+      "from": "modules/publishing/publication-share-image.ts",
+      "names": [
+        "publicationShareImage"
+      ],
+      "to": [
+        "modules/publishing/publication-share-image.ts"
+      ],
+      "note": "Sync 59fc4c9c: publicationShareImage (K-Note, object built without spreads)"
+    },
+    {
+      "from": "app/api/book/[...path]/handler.ts",
+      "names": [
+        "POST",
+        "error"
+      ],
+      "to": [
+        "app/api/book/[...path]/handler.ts"
+      ],
+      "note": "Sync 59fc4c9c: error, GET, POST (Response.json, localizedMessage, storedObject)"
+    },
+    {
+      "from": "modules/api/api.ts",
+      "names": [
+        "OWN_SETTINGS",
+        "bytesPerWorkspace",
+        "runCommand"
+      ],
+      "to": [
+        "modules/api/api.ts"
+      ],
+      "note": "Sync 59fc4c9c: runCommand, bytesPerWorkspace (raw SQL again because of UNION ALL), OWN_SETTINGS (the fork's OWN_SETTINGS_READS kept)"
+    },
+    {
+      "from": "modules/admin/admin-ops.ts",
+      "names": [
+        "activeAlerts"
+      ],
+      "to": [
+        "modules/admin/admin-ops.ts"
+      ],
+      "note": "Sync 59fc4c9c: activeAlerts (static activeWarnings)"
+    },
+    {
+      "from": "modules/admin/instance-ops.ts",
+      "names": [
+        "fileVersionUsage",
+        "uploadBytes",
+        "workspaceUsage"
+      ],
+      "to": [
+        "modules/admin/instance-ops.ts"
+      ],
+      "note": "Sync 59fc4c9c: fileVersionUsage, uploadBytes, workspaceUsage"
+    },
+    {
+      "from": "modules/admin/user-limits.ts",
+      "names": [
+        "userBytes",
+        "usersUsage"
+      ],
+      "to": [
+        "modules/admin/user-limits.ts"
+      ],
+      "note": "Sync 59fc4c9c: userBytes, usersUsage"
+    },
+    {
+      "from": "modules/auth/security-detect.ts",
+      "names": [
+        "report",
+        "withAccountNames"
+      ],
+      "to": [
+        "modules/auth/security-detect.ts"
+      ],
+      "note": "Sync 59fc4c9c: withAccountNames, report (Drizzle)"
+    },
+    {
+      "from": "modules/i18n/i18n-errors.ts",
+      "names": [
+        "propertyMessage"
+      ],
+      "to": [
+        "modules/i18n/i18n-errors.ts"
+      ],
+      "note": "Sync 59fc4c9c: propertyMessage (Object.hasOwn, returns the text)"
+    },
+    {
+      "from": "modules/import-export/archive.ts",
+      "names": [
+        "importEntries",
+        "snapshotFor"
+      ],
+      "to": [
+        "modules/import-export/archive.ts"
+      ],
+      "note": "Sync 59fc4c9c: snapshotFor, importEntries (Drizzle)"
+    },
+    {
+      "from": "modules/mcp/mcp-files.ts",
+      "names": [
+        "storeUpload",
+        "uploadFileVersion"
+      ],
+      "to": [
+        "modules/mcp/mcp-files.ts"
+      ],
+      "note": "Sync 59fc4c9c: storeUpload, uploadFileVersion (no generic cast), folder tools through registeredCommandRunner"
+    },
+    {
+      "from": "modules/platform/db.ts",
+      "names": [
+        "migrateFileVersions",
+        "migrateFolders",
+        "migrateOpsWarnings",
+        "migrateSourceHash",
+        "scheduleOptimize"
+      ],
+      "to": [
+        "modules/platform/db.ts"
+      ],
+      "note": "Sync 59fc4c9c: scheduleOptimize, migrateOpsWarnings, migrateAppointment*, migrateFolders, migrateFileVersions, migrateSourceHash (pragmaColumnNames instead of casts)"
+    },
+    {
+      "from": "modules/notifications/ui/inbox.tsx",
+      "names": [
+        "Inbox"
+      ],
+      "to": [
+        "modules/notifications/ui/inbox.tsx"
+      ],
+      "note": "Sync 59fc4c9c: helper moreMenu for single rows and clusters (#1594), fork utilities"
+    },
+    {
+      "from": "modules/mobile/ui/watch-devices.tsx",
+      "names": [
+        "WatchDevicesRow"
+      ],
+      "to": [
+        "modules/mobile/ui/watch-devices.tsx"
+      ],
+      "note": "Sync 59fc4c9c: the iOS-only check (#1580) sits in loadDevices (query instead of effect)"
+    },
+    {
+      "from": "modules/app-shell/ui/mobile-tab-bar.tsx",
+      "names": [
+        "MobileTabBar"
+      ],
+      "to": [
+        "modules/app-shell/ui/mobile-tab-bar.tsx"
+      ],
+      "note": "Sync 59fc4c9c: isMobileApp check in the fork's hooks"
+    },
+    {
+      "from": "modules/app-shell/ui/split-pane.tsx",
+      "names": [
+        "SplitPane"
+      ],
+      "to": [
+        "modules/app-shell/ui/split-pane.tsx"
+      ],
+      "note": "Sync 59fc4c9c: passes renderTarget (MediaTargetDialog) to FolderView"
+    },
+    {
+      "from": "modules/editor-kit/slash-commands.ts",
+      "names": [
+        "score",
+        "slashSections"
+      ],
+      "to": [
+        "modules/editor-kit/slash-commands.ts"
+      ],
+      "note": "Sync 59fc4c9c: thresholds moved by one with upstream's new score() values (#1587)"
+    },
+    {
+      "from": "modules/calendar/calendar-sync.ts",
+      "names": [
+        "ConnectIntent",
+        "accessToken",
+        "caldavAddresses",
+        "calendarSyncStatus",
+        "call",
+        "davSend",
+        "describe",
+        "finishCalendarConnection",
+        "graphLink",
+        "listExternalCalendars",
+        "saveCalendarMapping",
+        "startCalendarConnection",
+        "startCalendarSyncWorker",
+        "syncCalendarMapping",
+        "withDav"
+      ],
+      "to": [
+        "modules/calendar/calendar-sync.ts"
+      ],
+      "note": "Sync 59fc4c9c: ConnectIntent, readIntent (zod), graphLink (string|null), startCalendarConnection, finishCalendarConnection, accessToken, call, describe, davSend, withDav, caldavAddresses, listExternalCalendars, saveCalendarMapping, calendarSyncStatus, syncCalendarMapping, startCalendarSyncWorker: Drizzle and zod"
+    },
+    {
+      "from": "modules/calls/meetings.ts",
+      "names": [
+        "cancelMeeting",
+        "createMeeting",
+        "meetingView",
+        "updateMeeting"
+      ],
+      "to": [
+        "modules/calls/meetings.ts"
+      ],
+      "note": "Sync 59fc4c9c: createMeeting, updateMeeting, cancelMeeting, meetingView: Drizzle, booking parameters"
+    },
+    {
+      "from": "modules/calls/clips.ts",
+      "names": [
+        "transcribePendingClips"
+      ],
+      "to": [
+        "modules/calls/clips.ts"
+      ],
+      "note": "Sync 59fc4c9c: fork structure, language detection added"
+    },
+    {
+      "from": "modules/calls/ui/mesh-transport.ts",
+      "names": [
+        "meshTransport"
+      ],
+      "to": [
+        "modules/calls/ui/mesh-transport.ts"
+      ],
+      "note": "Sync 59fc4c9c: meshTransport: lost offer rolled back and sent again; a failed rollback is logged, not swallowed"
+    },
+    {
+      "from": "modules/chat/ui/chat-composer.tsx",
+      "names": [
+        "ChatComposer"
+      ],
+      "to": [
+        "modules/chat/ui/chat-composer.tsx"
+      ],
+      "note": "Sync 59fc4c9c: ChatComposer: thumbnails, dropping, keyboard row as utilities"
+    },
+    {
+      "from": "modules/chat/ui/chat-store.ts",
+      "names": [
+        "serverSnapshot",
+        "useChatList"
+      ],
+      "to": [
+        "modules/chat/ui/chat-store.ts"
+      ],
+      "note": "Sync 59fc4c9c: useChatList, serverSnapshot"
+    },
+    {
+      "from": "modules/chat/ui/chat-view.tsx",
+      "names": [
+        "ChatOverview"
+      ],
+      "to": [
+        "modules/chat/ui/chat-view.tsx"
+      ],
+      "note": "Sync 59fc4c9c: ChatOverview (fork header kept)"
+    },
+    {
+      "from": "modules/scheduling/ui/meeting-view.tsx",
+      "names": [
+        "MeetingDetailView",
+        "MeetingScreen"
+      ],
+      "to": [
+        "modules/scheduling/ui/meeting-view.tsx"
+      ],
+      "note": "Sync 59fc4c9c: MeetingScreen (fork header kept), MeetingDetailView (booking answers, calendar question)"
+    },
+    {
+      "from": "modules/workflows/nodes/triggers.ts",
+      "names": [
+        "outputFor",
+        "triggerMatches",
+        "triggerOutput"
+      ],
+      "to": [
+        "modules/workflows/nodes/triggers.ts"
+      ],
+      "note": "Sync 59fc4c9c: triggerMatches, outputFor, triggerOutput (zod bookingTimes, bookingKind)"
+    },
+    {
+      "from": "modules/workflows/ui/model.ts",
+      "names": [
+        "nodeSummary",
+        "outputTree"
+      ],
+      "to": [
+        "modules/workflows/ui/model.ts"
+      ],
+      "note": "Sync 59fc4c9c: nodeSummary, outputTree; ui/node-panel.tsx picks BookingConfig (ConfigForm does not)"
+    },
+    {
+      "from": "modules/workflows/ui/use-draft.ts",
+      "names": [
+        "useWorkflowDraft"
+      ],
+      "to": [
+        "modules/workflows/ui/use-draft.ts"
+      ],
+      "note": "Sync 59fc4c9c: useWorkflowDraft: unsent changes kept on the device (#1561) with the fork's hooks"
+    },
+    {
+      "from": "modules/workspaces/workspace-lifecycle.ts",
+      "names": [
+        "purgeWorkspace",
+        "removeFromWorkspace"
+      ],
+      "to": [
+        "modules/workspaces/workspace-lifecycle.ts"
+      ],
+      "note": "Sync 59fc4c9c: Appointments end through spaceContentSteps().endAppointments."
+    },
+    {
+      "from": "modules/workspaces/workspace-lifecycle.ts",
+      "names": [
+        "purgePages"
+      ],
+      "to": [
+        "modules/workspaces/page-purge.ts"
+      ],
+      "note": "Sync 59fc4c9c: The heir's update also clears in_folder."
+    },
+    {
+      "from": "modules/auth/account-deletion.ts",
+      "names": [
+        "removeAccount"
+      ],
+      "to": [
+        "modules/auth/account-deletion.ts"
+      ],
+      "note": "Sync 59fc4c9c: Appointments end through AuthHooks.endAppointments."
+    },
+    {
+      "from": "modules/auth/account-merge.ts",
+      "names": [
+        "mergeAccounts"
+      ],
+      "to": [
+        "modules/auth/account-merge.ts"
+      ],
+      "note": "Sync 59fc4c9c: Appointments merge through AuthHooks.mergeAppointments."
+    },
+    {
+      "from": "modules/notifications/mail.ts",
+      "names": [
+        "queueMail"
+      ],
+      "to": [
+        "modules/notifications/mail.ts"
+      ],
+      "note": "Sync 59fc4c9c: Typed queue row; the calendar part of a booking goes with it."
+    },
+    {
+      "from": "modules/workflows/portable.ts",
+      "names": [
+        "ownBookings",
+        "resolveReferences"
+      ],
+      "to": [
+        "modules/workflows/portable.ts"
+      ],
+      "note": "Sync 59fc4c9c: No casts."
+    },
+    {
+      "from": "modules/workflows/events.ts",
+      "names": [
+        "dispatchOne"
+      ],
+      "to": [
+        "modules/workflows/dispatch.ts"
+      ],
+      "note": "Sync 59fc4c9c: triggerMatches gets the runner identity for trigger.booking.* only, null else."
+    },
+    {
+      "from": "modules/mcp/mcp.ts",
+      "names": [
+        "cellPatch",
+        "message"
+      ],
+      "to": [
+        "modules/mcp/mcp.ts"
+      ],
+      "note": "Sync 59fc4c9c: zod instead of casts; messages stay English."
+    },
+    {
+      "from": "proxy.ts",
+      "names": [
+        "proxy"
+      ],
+      "to": [
+        "app/http-entry.ts"
+      ],
+      "note": "Sync 59fc4c9c: Request routing without Next.js."
+    },
+    {
+      "from": "next.config.ts",
+      "names": [
+        "config"
+      ],
+      "to": [
+        "app/http-entry.ts",
+        "scripts/start-server.mjs"
+      ],
+      "note": "Sync 59fc4c9c: X-Frame-Options is set by withDefaults; the preset header is removed when the answer has none."
+    },
+    {
+      "from": "app/book/[page]/page.tsx",
+      "names": [
+        "Page",
+        "Props",
+        "dynamic",
+        "generateMetadata"
+      ],
+      "to": [
+        "src/routes/book.$page.index.tsx",
+        "src/server/booking.ts"
+      ],
+      "note": "Sync 59fc4c9c: TanStack Start route; the loader is loadBookingPage."
+    },
+    {
+      "from": "app/book/[page]/[type]/page.tsx",
+      "names": [
+        "Page",
+        "Props",
+        "dynamic",
+        "generateMetadata",
+        "offerOf"
+      ],
+      "to": [
+        "src/routes/book.$page.$type.tsx",
+        "src/server/booking.ts"
+      ],
+      "note": "Sync 59fc4c9c: TanStack Start route; the loader is loadBookingType."
+    },
+    {
+      "from": "app/book/link/[token]/page.tsx",
+      "names": [
+        "Page",
+        "dynamic",
+        "metadata"
+      ],
+      "to": [
+        "src/routes/book.link.$token.tsx",
+        "src/server/booking.ts"
+      ],
+      "note": "Sync 59fc4c9c: TanStack Start route; the loader is loadBookingLink."
+    },
+    {
+      "from": "app/book/m/[token]/page.tsx",
+      "names": [
+        "Page",
+        "dynamic",
+        "metadata"
+      ],
+      "to": [
+        "src/routes/book.m.$token.tsx",
+        "src/server/booking.ts"
+      ],
+      "note": "Sync 59fc4c9c: TanStack Start route; the loader is loadBookingManage."
+    },
+    {
+      "from": "app/book/not-found.tsx",
+      "names": [
+        "NotFound",
+        "metadata"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-not-found.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Component the /book routes show when nothing is found."
+    },
+    {
+      "from": "modules/app-shell/ui/workspace-app.tsx",
+      "names": [
+        "WorkspaceApp"
+      ],
+      "to": [
+        "modules/app-shell/ui/shell-data/use-page-data.ts",
+        "modules/app-shell/ui/shell-data/use-workspace-services.ts",
+        "modules/app-shell/ui/shell-data/use-workspace-view.ts",
+        "modules/app-shell/ui/use-file-page-drops.ts",
+        "modules/app-shell/ui/page-selection/use-page-selection.tsx",
+        "modules/app-shell/ui/sidebar/use-tree-drag.ts",
+        "modules/app-shell/ui/sidebar/use-space-tree.tsx",
+        "modules/app-shell/ui/sidebar/use-sidebar-tabs.ts",
+        "modules/app-shell/ui/sidebar/shell-sidebar.tsx",
+        "modules/app-shell/ui/sidebar/sidebar-spaces.tsx",
+        "modules/app-shell/ui/sidebar/account-menu.tsx",
+        "modules/app-shell/ui/palette-actions.ts",
+        "modules/app-shell/ui/page-view/page-screen.tsx",
+        "modules/app-shell/ui/page-view/shell-screens.tsx",
+        "modules/app-shell/ui/top-bar/shell-top-bar.tsx",
+        "modules/app-shell/ui/page-context-menu.tsx",
+        "modules/app-shell/ui/dialogs/page-dialogs.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Shell cut into hooks and views: unsent sync and titles in use-page-data, folder uploads and ZIP in use-file-page-drops, Shift range in use-page-selection, page drop on spaces in use-tree-drag and use-space-tree, folder view in page-screen, media targets in shell-screens, unsent note in shell-top-bar."
+    },
+    {
+      "from": "modules/databases/database-operations.ts",
+      "names": [
+        "assertNoNewTimes",
+        "validateCellPatch"
+      ],
+      "to": [
+        "modules/databases/cell-patch.ts"
+      ],
+      "note": "Sync 59fc4c9c: The inner checkCell names the property on every refusal."
+    },
+    {
+      "from": "modules/database-model/collection-query.ts",
+      "names": [
+        "ITEM_TYPES",
+        "TYPE_ALIASES",
+        "tokenize",
+        "parseQuery"
+      ],
+      "to": [
+        "modules/shared/collection-query-parse.ts"
+      ],
+      "note": "Sync 59fc4c9c: Folder type and quoted words in the fork parser."
+    },
+    {
+      "from": "modules/notebooks/ui/ink/use-surface-sync.ts",
+      "names": [
+        "useSurfaceSync"
+      ],
+      "to": [
+        "modules/notebooks/ui/ink/use-surface-sync.ts"
+      ],
+      "note": "Sync 59fc4c9c: Parts kept on the device in the fork session; undone strokes are not sent later."
+    },
+    {
+      "from": "modules/unsent/unsent.ts",
+      "names": [
+        "readNote"
+      ],
+      "to": [
+        "modules/unsent/unsent.ts"
+      ],
+      "note": "Sync 59fc4c9c: zod instead of a cast."
+    },
+    {
+      "from": "modules/unsent/ui/unsent-store.ts",
+      "names": [
+        "accountHeaders",
+        "setUnsentAccount"
+      ],
+      "to": [
+        "modules/unsent/ui/unsent-store.ts"
+      ],
+      "note": "Sync 59fc4c9c: accountHeaders takes an optional person."
+    },
+    {
+      "from": "modules/offline/offline-changes.ts",
+      "names": [
+        "offlineChanges"
+      ],
+      "to": [
+        "modules/offline/offline-changes.ts"
+      ],
+      "note": "Sync 59fc4c9c: hiddenFileIds comes from the file containers slot."
+    },
+    {
+      "from": "modules/viewers/sheet-preview.ts",
+      "names": [
+        "readStoredSheet"
+      ],
+      "to": [
+        "modules/viewers/sheet-preview.ts",
+        "modules/viewers/stored-preview.ts"
+      ],
+      "note": "Sync 59fc4c9c: Reads through readStored, which takes the stored row."
+    },
+    {
+      "from": "modules/publishing/ui/public-page.tsx",
+      "names": [
+        "PublishedPage",
+        "renderPublishedPage"
+      ],
+      "to": [
+        "modules/publishing/ui/public-page.tsx",
+        "src/server/share-view.tsx",
+        "src/server/share-widget-props.ts"
+      ],
+      "note": "Sync 59fc4c9c: PublicFolder is awaited; its widgets are registered in the share view."
+    },
+    {
+      "from": "modules/folders/ui/public-folder.tsx",
+      "names": [
+        "PublicFolder"
+      ],
+      "to": [
+        "modules/folders/ui/public-folder.tsx",
+        "src/server/share-view.tsx",
+        "src/server/share-widget-props.ts"
+      ],
+      "note": "Sync 59fc4c9c: PublicFolder is awaited; its widgets are registered in the share view."
+    },
+    {
+      "from": "modules/admin/admin-ops.ts",
+      "names": [
+        "deliver",
+        "sendWarningAlert"
+      ],
+      "to": [
+        "modules/instance/ops-alerts.ts"
+      ],
+      "note": "Sync 59fc4c9c: Drizzle."
+    },
+    {
+      "from": "modules/mcp/mcp-appointments.ts",
+      "names": [
+        "appointmentTools"
+      ],
+      "to": [
+        "modules/mcp/mcp-appointments.ts"
+      ],
+      "note": "Sync 59fc4c9c: cancel_booking runs through registeredCommandRunner; satisfies instead of casts."
+    },
+    {
+      "from": "modules/platform/server-metrics.ts",
+      "names": [
+        "recordServerSample"
+      ],
+      "to": [
+        "modules/platform/server-metrics.ts"
+      ],
+      "note": "Sync 59fc4c9c: Typed row."
+    },
+    {
+      "from": "modules/platform/storage.ts",
+      "names": [
+        "confirmedInBucket",
+        "storageEncryption"
+      ],
+      "to": [
+        "modules/platform/storage.ts"
+      ],
+      "note": "Sync 59fc4c9c: Typed queries."
+    },
+    {
+      "from": "modules/publishing/publication-copy.ts",
+      "names": [
+        "copyPublication"
+      ],
+      "to": [
+        "modules/publishing/publication-copy.ts"
+      ],
+      "note": "Sync 59fc4c9c: Drizzle; folders through the fork cut."
+    },
+    {
+      "from": "modules/publishing/publication-meta.ts",
+      "names": [
+        "publicationMetadata"
+      ],
+      "to": [
+        "modules/publishing/publication-meta.ts"
+      ],
+      "note": "Sync 59fc4c9c: Fork type instead of Next.js Metadata, with the drawn image and its size."
+    },
+    {
+      "from": "modules/publishing/shared-content.ts",
+      "names": [
+        "sharedContentOf"
+      ],
+      "to": [
+        "modules/publishing/shared-content.ts"
+      ],
+      "note": "Sync 59fc4c9c: Drizzle."
+    },
+    {
+      "from": "modules/workspaces/seed.ts",
+      "names": [
+        "seedWelcome"
+      ],
+      "to": [
+        "modules/workspaces/workspace-create.ts"
+      ],
+      "note": "Sync 59fc4c9c: Text says Zeitleiste as the K-Note view does."
+    },
+    {
+      "from": "modules/calls/captions.ts",
+      "names": [
+        "captionChunk",
+        "callLanguage"
+      ],
+      "to": [
+        "modules/calls/captions.ts"
+      ],
+      "note": "Sync 59fc4c9c: Fork structure, language detection added."
+    },
+    {
+      "from": "modules/workflows/store.ts",
+      "names": [
+        "startTestRun"
+      ],
+      "to": [
+        "modules/workflows/store.ts"
+      ],
+      "note": "Sync 59fc4c9c: Fork structure, booking triggers added."
+    },
+    {
+      "from": "modules/workflows/validate.ts",
+      "names": [
+        "waveTwoChecks"
+      ],
+      "to": [
+        "modules/workflows/validate.ts"
+      ],
+      "note": "Sync 59fc4c9c: Fork structure, booking triggers added."
+    },
+    {
+      "from": "modules/workflows/engine.ts",
+      "names": [
+        "createRun"
+      ],
+      "to": [
+        "modules/workflows/run-create.ts"
+      ],
+      "note": "Sync 59fc4c9c: last_events keeps only the kept output of bookings."
+    },
+    {
+      "from": "modules/workflows/ui/booking-config.tsx",
+      "names": [
+        "BookingConfig"
+      ],
+      "to": [
+        "modules/workflows/ui/booking-config.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Utilities from ui/styles.ts, useAbortableTask instead of an effect."
+    },
+    {
+      "from": "modules/appointments/calendar-api.ts",
+      "names": [
+        "AccountCalendar",
+        "BookedEvent",
+        "DAY",
+        "GOOGLE_SPAN",
+        "GRAPH_TIMES",
+        "GraphBusy",
+        "MAX_OCCURRENCES",
+        "busyIn",
+        "calendarsOf",
+        "changeEvent",
+        "content",
+        "davBusy",
+        "davTime",
+        "days",
+        "enterEvent",
+        "eventTime",
+        "googleBusy",
+        "googleEvent",
+        "googleUrl",
+        "graphBusy",
+        "graphEvent",
+        "graphUrl",
+        "iso",
+        "nameOf",
+        "plannedId",
+        "removeEvent",
+        "unreadable"
+      ],
+      "to": [
+        "modules/appointments/calendar-api.ts"
+      ],
+      "note": "Sync 59fc4c9c: Provider answers parsed by zod."
+    },
+    {
+      "from": "modules/appointments/calendars.ts",
+      "names": [
+        "accountCalendars"
+      ],
+      "to": [
+        "modules/appointments/calendars.ts"
+      ],
+      "note": "Sync 59fc4c9c: Takes string or null."
+    },
+    {
+      "from": "modules/appointments/entries.ts",
+      "names": [
+        "Entry",
+        "TRIES",
+        "Target",
+        "checkEntryTarget",
+        "enter",
+        "enterVisitors",
+        "entryTargets",
+        "noteEntry",
+        "plain",
+        "recordWith",
+        "targetFor",
+        "visitorCells"
+      ],
+      "to": [
+        "modules/appointments/entries.ts"
+      ],
+      "note": "Sync 59fc4c9c: registeredCommandRunner instead of importing the API."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-connections.tsx",
+      "names": [
+        "CalendarConnections"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-connections.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Fork hooks and utilities; only connections that can sync are listed."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-sync-dialog.tsx",
+      "names": [
+        "CalendarSyncDialog"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-sync-dialog.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Fork hooks and utilities; only connections that can sync are listed."
+    },
+    {
+      "from": "modules/calendar/ui/calendar-wizard.tsx",
+      "names": [
+        "CalendarWizard"
+      ],
+      "to": [
+        "modules/calendar/ui/calendar-wizard.tsx"
+      ],
+      "note": "Sync 59fc4c9c: Fork hooks and utilities; only connections that can sync are listed."
+    },
+    {
+      "from": "scripts/i18n.mjs",
+      "names": [
+        "PACKAGE_TEXTS"
+      ],
+      "to": [
+        "scripts/i18n-extract.mjs"
+      ],
+      "note": "Sync 59fc4c9c: The skip list is in the extraction."
+    },
+    {
+      "from": "modules/appearance/ui/html-attributes.tsx",
+      "names": [
+        "KeepHtmlAttributes"
+      ],
+      "to": [
+        "modules/appearance/ui/html-attributes.tsx"
+      ],
+      "note": "Sync 59fc4c9c: useLayoutSync instead of useLayoutEffect."
+    },
+    {
+      "from": "modules/appointments/ui/booking-frame.tsx",
+      "names": [
+        "BookingFrame"
+      ],
+      "to": [
+        "modules/appointments/ui/booking-frame.tsx"
+      ],
+      "note": "Sync 59fc4c9c: BookingFrame: utilities (old CSS cannot override converted classes)"
+    },
+    {
+      "from": "tests/app-text-scale.test.ts",
+      "names": [],
+      "to": [
+        "tests/app-text-scale.test.ts"
+      ],
+      "note": "Reads src/routes/__root.tsx, which holds the root layout."
+    },
+    {
+      "from": "tests/appointments-embed.test.ts",
+      "names": [],
+      "to": [
+        "tests/appointments-embed.test.ts"
+      ],
+      "note": "Goes through handleHttp of app/http-entry.ts instead of proxy() and next.config; Start has no router prefetch. The next.config case checks the headers of the answer itself."
+    },
+    {
+      "from": "tests/appointments-follow.test.ts",
+      "names": [],
+      "to": [
+        "tests/appointments-follow.test.ts"
+      ],
+      "note": "People have the locale de (the default here is ja); typed answers."
+    },
+    {
+      "from": "tests/appointments.test.ts",
+      "names": [],
+      "to": [
+        "tests/appointments.test.ts"
+      ],
+      "note": "Lint: typed answers, no casts."
+    },
+    {
+      "from": "tests/appointments-caldav.test.ts",
+      "names": [],
+      "to": [
+        "tests/appointments-caldav.test.ts"
+      ],
+      "note": "Lint: typed answers, no casts."
+    },
+    {
+      "from": "tests/appointments-calendars.test.ts",
+      "names": [],
+      "to": [
+        "tests/appointments-calendars.test.ts"
+      ],
+      "note": "Lint: typed answers, no casts."
+    },
+    {
+      "from": "tests/appointments-extras.test.ts",
+      "names": [],
+      "to": [
+        "tests/appointments-extras.test.ts"
+      ],
+      "note": "Lint: typed answers, no casts."
+    },
+    {
+      "from": "tests/appointments-teams.test.ts",
+      "names": [],
+      "to": [
+        "tests/appointments-teams.test.ts"
+      ],
+      "note": "Lint: typed answers, no casts."
+    },
+    {
+      "from": "tests/calendar-sync-route.test.ts",
+      "names": [],
+      "to": [
+        "tests/calendar-sync-route.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/client-cells-1563.test.ts",
+      "names": [],
+      "to": [
+        "tests/client-cells-1563.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/folder-client.test.ts",
+      "names": [],
+      "to": [
+        "tests/folder-client.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/large-workspace.test.ts",
+      "names": [],
+      "to": [
+        "tests/large-workspace.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/live-reload.test.ts",
+      "names": [],
+      "to": [
+        "tests/live-reload.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/open-together-1633.test.ts",
+      "names": [],
+      "to": [
+        "tests/open-together-1633.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/whiteboard-fit.test.ts",
+      "names": [],
+      "to": [
+        "tests/whiteboard-fit.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/ops-warnings-rules.test.ts",
+      "names": [],
+      "to": [
+        "tests/ops-warnings-rules.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/unsent.test.ts",
+      "names": [],
+      "to": [
+        "tests/unsent.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/viewer-entry-1639.test.ts",
+      "names": [],
+      "to": [
+        "tests/viewer-entry-1639.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/translation-terms.test.ts",
+      "names": [],
+      "to": [
+        "tests/translation-terms.test.ts"
+      ],
+      "note": "Lint: typed fixtures and DOM globals; paths of the modules layout."
+    },
+    {
+      "from": "tests/database-list-icons.test.ts",
+      "names": [],
+      "to": [
+        "tests/database-list-icons.test.ts"
+      ],
+      "note": "Walks modules/ instead of components/; the trash popover is this repository's own."
+    },
+    {
+      "from": "tests/file-versions.test.ts",
+      "names": [],
+      "to": [
+        "tests/file-versions.test.ts"
+      ],
+      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only."
+    },
+    {
+      "from": "tests/folder-trees.test.ts",
+      "names": [],
+      "to": [
+        "tests/folder-trees.test.ts"
+      ],
+      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only."
+    },
+    {
+      "from": "tests/folder-zip.test.ts",
+      "names": [],
+      "to": [
+        "tests/folder-zip.test.ts"
+      ],
+      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only."
+    },
+    {
+      "from": "tests/folders.test.ts",
+      "names": [],
+      "to": [
+        "tests/folders.test.ts"
+      ],
+      "note": "Lint: zod instead of casts, rejection helpers, waits for a condition instead of a time; the query plan case runs on SQLite only."
+    },
+    {
+      "from": "tests/html-attributes.test.ts",
+      "names": [],
+      "to": [
+        "tests/html-attributes.test.ts"
+      ],
+      "note": "installDom instead of a hand-made element; reads src/routes/__root.tsx."
+    },
+    {
+      "from": "tests/marketplace-direct.test.ts",
+      "names": [],
+      "to": [
+        "tests/marketplace-direct.test.ts"
+      ],
+      "note": "Request instead of NextRequest, through the http-proxy helper."
+    },
+    {
+      "from": "tests/mcp-docs-1596.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-docs-1596.test.ts"
+      ],
+      "note": "The mcpClient helper and zod instead of casts."
+    },
+    {
+      "from": "tests/mcp-errors-1597.test.ts",
+      "names": [],
+      "to": [
+        "tests/mcp-errors-1597.test.ts"
+      ],
+      "note": "The mcpClient helper and zod instead of casts."
+    },
+    {
+      "from": "tests/unknown-targets-1579.test.ts",
+      "names": [],
+      "to": [
+        "tests/unknown-targets-1579.test.ts"
+      ],
+      "note": "The mcpClient helper and zod instead of casts."
+    },
+    {
+      "from": "tests/opening-no-edit-1562.test.ts",
+      "names": [],
+      "to": [
+        "tests/opening-no-edit-1562.test.ts"
+      ],
+      "note": "The mcpClient helper and zod instead of casts."
+    },
+    {
+      "from": "tests/mobile-tab-labels-1574.test.ts",
+      "names": [],
+      "to": [
+        "tests/mobile-tab-labels-1574.test.ts"
+      ],
+      "note": "The tab name carries the second class sidebar-tab-label."
+    },
+    {
+      "from": "tests/ops-warnings.test.ts",
+      "names": [],
+      "to": [
+        "tests/ops-warnings.test.ts"
+      ],
+      "note": "Texts are read in German (enterContentLocale); invalid thresholds are typed as unknown."
+    },
+    {
+      "from": "tests/publication-share-image.test.ts",
+      "names": [],
+      "to": [
+        "tests/publication-share-image.test.ts"
+      ],
+      "note": "Request helper without Next.js; the image names K-Note."
+    },
+    {
+      "from": "tests/security-account-1586.test.ts",
+      "names": [],
+      "to": [
+        "tests/security-account-1586.test.ts"
+      ],
+      "note": "Waits for a condition instead of a time."
+    },
+    {
+      "from": "tests/template-view-names.test.ts",
+      "names": [],
+      "to": [
+        "tests/template-view-names.test.ts"
+      ],
+      "note": "viewTypeNames is written with satisfies."
+    },
+    {
+      "from": "tests/tree-upload.test.ts",
+      "names": [],
+      "to": [
+        "tests/tree-upload.test.ts"
+      ],
+      "note": "A folder entry fails with a DOMException, as in the browser."
+    },
+    {
+      "from": "tests/browser/appointments.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/appointments.spec.ts"
+      ],
+      "note": "No own time limits; the second server is awaited with expect.poll."
+    },
+    {
+      "from": "tests/browser/offline-unsent.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/offline-unsent.spec.ts"
+      ],
+      "note": "No own time limits; the second server is awaited with expect.poll."
+    },
+    {
+      "from": "tests/browser/official-flowlets.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/official-flowlets.spec.ts"
+      ],
+      "note": "No own time limits; the second server is awaited with expect.poll."
+    },
+    {
+      "from": "tests/browser/chat-attach-paste.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/chat-attach-paste.spec.ts"
+      ],
+      "note": "Lint: no casts, no empty catch, no fixed waits."
+    },
+    {
+      "from": "tests/browser/client-live-and-place.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/client-live-and-place.spec.ts"
+      ],
+      "note": "Lint: no casts, no empty catch, no fixed waits."
+    },
+    {
+      "from": "tests/browser/folder-trees.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/folder-trees.spec.ts"
+      ],
+      "note": "Lint: no casts, no empty catch, no fixed waits."
+    },
+    {
+      "from": "tests/browser/home-scratchpad-live.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/home-scratchpad-live.spec.ts"
+      ],
+      "note": "Lint: no casts, no empty catch, no fixed waits."
+    },
+    {
+      "from": "tests/browser/page-tree-empty-space.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/page-tree-empty-space.spec.ts"
+      ],
+      "note": "Lint: no casts, no empty catch, no fixed waits."
+    },
+    {
+      "from": "tests/browser/viewer-back.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/viewer-back.spec.ts"
+      ],
+      "note": "Lint: no casts, no empty catch, no fixed waits."
     }
   ]
 }
