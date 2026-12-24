@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Import aus Notion: Neue Exporte behalten ihre Hierarchie, Eintragsseiten landen mit Inhalt in ihrer Datenbank statt als lose Seiten, Links darauf öffnen den Eintrag, und Eigenschaften behalten ihre Art, auch Daten in anderen Sprachen",
+  "en": "Import from Notion: new exports keep their hierarchy, record pages land with their content in their database instead of as loose pages, links to them open the record, and properties keep their type, dates in other languages included",
+  "issues": [
+    1719
+  ]
+}
