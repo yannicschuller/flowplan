@@ -7,7 +7,7 @@ keywords: Formel, Rollup, Relation, Verknüpfung, Berechnung
 Relationen verbinden Datenbanken, Rollups rechnen über verknüpfte Einträge, Formeln berechnen Werte aus Eigenschaften desselben Eintrags.
 
 > [!NOTE]
-> Hier geht es um die Eigenschaften von Datenbank-Einträgen. Die [Eigenschaften von Seiten](/page-tags#tags-und-eigenschaften) (unter dem Seitentitel) gelten im ganzen Arbeitsbereich oder nur in einem Bereich, siehe [Geltungsbereich](/page-tags#geltungsbereich-arbeitsbereich-oder-bereich).
+> Hier geht es um die Eigenschaften von Datenbank-Einträgen. Die [Eigenschaften von Seiten](/page-tags#tags-und-eigenschaften) (unter dem Seitentitel) gelten im ganzen Arbeitsbereich oder nur in einem Bereich, siehe [Geltungsbereich](/page-tags#geltungsbereich-arbeitsbereich-oder-bereich). Welche Eigenschaften Termine in Kalender-Apps zeigen: [Eigenschaften in Kalender-Terminen](/device-calendars#eigenschaften-in-kalender-terminen).
 
 ## Eigenschaften bearbeiten
 
@@ -95,17 +95,6 @@ Einzelne Eigenschaften wie „Gehalt“ oder „Interne Notiz“ lassen sich auf
 - Wer eine Eigenschaft nicht sieht, kann sie beim Ändern des Schemas weder verlieren noch löschen. Versionen einer Datenbank mit eingeschränkten Eigenschaften stellen nur Eigentümer wieder her, und Einträge mit verborgenen Eigenschaften lassen sich nicht in eine Seite umwandeln oder in eine andere Datenbank verschieben (Kopieren lässt die verborgenen Werte weg).
 
 Filter und Sortierungen einer Ansicht, die eine verborgene Eigenschaft nutzen, wirken für diese Person wie auf leere Werte; die Bedingung selbst (etwa der Vergleichswert) bleibt in der Ansicht gespeichert.
-
-## Eigenschaften in Kalender-Terminen {since=0.13.0}
-
-Was Termine in Kalender-Apps neben dem Titel zeigen – im [Abo, über CalDAV](/views#kalender-abonnieren) und im [Kalender-Sync](/views#mit-google-kalender-oder-outlook-synchronisieren) –, legst du unter **Ansicht konfigurieren → Termine in Kalender-Apps** einer Kalender- oder Timeline-Ansicht fest:
-
-- **Im Termin-Titel**: Eigenschaften antippen, mit den Pfeilen oder per Ziehen ordnen und die Darstellung wählen: `[POST] Titel`, `#POST Titel` oder `Titel (POST)`. Mehrere Werte stehen zusammen (`[POST, Review]`), leere fallen weg.
-- **In der Beschreibung**: eine Zeile je Eigenschaft (`Status: In Arbeit`), auf Wunsch der Text des Eintrags (gekürzt; der Kalender-Sync bringt ihn ohnehin), dann der Link.
-
-Jede Person sieht nur Eigenschaften, die sie lesen darf. Benennst du einen Termin im Kalender um, bekommt der Eintrag nur den neuen Titel ohne den Zusatz; die Zeilen der Beschreibung landen nie im Dokument. Ändert sich eine Eigenschaft, wird der Termin aktualisiert.
-
-{since=0.14.2} **Ort und Teilnehmer** gelten nur für den [Kalender-Sync](/views#mit-google-kalender-oder-outlook-synchronisieren) mit einem CalDAV-Kalender: Eine Text- oder URL-Eigenschaft wird zum Ort des Termins, in beide Richtungen. **Teilnehmer eintragen** ist aus, bis du es einschaltest; dann kommen die Adressen von E-Mail-, Personen- oder Relations-Eigenschaften als Teilnehmer in den Termin und dein Kalender-Konto als Organisator – **der Kalender-Server kann ihnen Einladungen schicken**. Personen zählen nur, wenn du die Adressen der Mitglieder sehen darfst; höchstens 100, ungültige fallen weg. Antworten ändern die Liste nicht; aus dem Termin fällt nur, wen du in Flowplan entfernst.
 
 ## Relationen
 

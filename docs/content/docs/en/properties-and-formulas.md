@@ -7,7 +7,7 @@ keywords: formula, rollup, relation, link, calculation
 Relations connect databases, rollups calculate across linked records, formulas calculate values from the properties of the same record.
 
 > [!NOTE]
-> This is about the properties of database records. The [properties of pages](/page-tags#tags-and-properties) apply in the whole workspace or only in one space, see [Scope](/page-tags#scope-workspace-or-space).
+> This is about the properties of database records. The [properties of pages](/page-tags#tags-and-properties) apply in the whole workspace or only in one space, see [Scope](/page-tags#scope-workspace-or-space). Which properties events in calendar apps show: [Properties in calendar events](/device-calendars#properties-in-calendar-events).
 
 ## Edit properties
 
@@ -95,17 +95,6 @@ Single properties such as "Salary" or "Internal note" can be limited to certain 
 - Whoever does not see a property can neither lose nor delete it when changing the schema. Versions of a database with restricted properties are restored by owners only, and records with hidden properties cannot be turned into a page or moved to another database (copying leaves the hidden values out).
 
 Filters and sorting of a view that use a hidden property work on empty values for that person; the condition itself (such as the value compared with) stays stored in the view.
-
-## Properties in calendar events {since=0.13.0}
-
-What events in calendar apps show besides the title – in the [subscription, over CalDAV](/views#subscribe-to-a-calendar) and in the [calendar sync](/views#sync-with-google-calendar-or-outlook) – is set under **Configure view → Events in calendar apps** of a calendar or timeline view:
-
-- **In the event title**: pick properties, order them with the arrows or by dragging and choose a style: `[POST] Title`, `#POST Title` or `Title (POST)`. Several values go together (`[POST, Review]`), empty ones are left out.
-- **In the description**: a line per property (`Status: In progress`), optionally the record's text (shortened; the calendar sync carries it anyway), then the link.
-
-Everyone sees only the properties they may read. When you rename an event in the calendar, the record gets the new title without the added part; the description's lines never reach the document. When a property changes, the event is updated.
-
-{since=0.14.2} **Location and attendees** apply to the [calendar sync](/views#sync-with-google-calendar-or-outlook) with a CalDAV calendar only: a text or URL property becomes the event's location, both ways. **Add attendees** is off until you switch it on; then the addresses of e-mail, person or relation properties become attendees and your calendar account the organizer – **your calendar server may send them invitations**. People count only if you may see members' addresses; at most 100, invalid ones skipped. Replies don't change the list; only those you remove in Flowplan leave the event.
 
 ## Relations
 

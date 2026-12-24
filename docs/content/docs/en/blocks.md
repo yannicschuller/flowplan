@@ -34,7 +34,6 @@ A click on the handle selects the block and opens the **block menu** (from the b
 - **Duplicate** (++⌘ D++), **Move** (up, down, or with **Move to …** to the top, below any block of the page or to the end {since=0.16.0}), **Comment**, **Ask AI**, **Copy link to block** and **Delete**
 - **Callout type**, **Symbol** and **Colour** (callouts), **Width** (videos and embeds) and **Text direction** where they fit
 - **Compact**, **No border** {since=0.16.0} and **Full width** for linked databases (see below)
-- **Select several** – the selection mode on touch devices
 
 ### New database in the page {since=0.17.0}
 

@@ -1,5 +1,5 @@
 ---
-keywords: Gerätekalender, Kalender, iPhone, iPad, Android, Mac, Auf meinem iPhone, Exchange, lokaler Kalender, EventKit, nur lesen
+keywords: Gerätekalender, Kalender, Kalender-Apps, Ort, Teilnehmer, iPhone, iPad, Android, Mac, Auf meinem iPhone, Exchange, lokaler Kalender, EventKit, nur lesen
 ---
 
 # Gerätekalender
@@ -29,3 +29,14 @@ Danach gleicht die App den Kalender regelmäßig ab: Neue Termine kommen dazu, g
 **Einstellungen → Kalender & Issues → Verbundene Kalender** listet deine übernommenen Kalender neben Google, Outlook und CalDAV, mit Gerät, Datenbank, letztem Abgleich und Zahl der Termine. **Trennen** im Menü `⋯` beendet die Übernahme: Die Datenbank bleibt als normale Datenbank stehen, ihre Einträge sind dann bearbeitbar. Löschst du die Datenbank, ist der Kalender ebenfalls getrennt. In beiden Fällen übernimmt die App nichts mehr, bis du den Kalender in der App neu verbindest – dann entsteht eine neue Datenbank.
 
 Für Admins: Der Gerätekalender gehört zum Kalender-Abgleich; ist der für die Instanz ausgeschaltet, nimmt der Server keine Gerätekalender an. Die Schnittstelle der Apps steht in der [OpenAPI-Beschreibung](/openapi) (`/api/device-calendars`).
+
+## Eigenschaften in Kalender-Terminen {since=0.13.0}
+
+Was Termine in Kalender-Apps neben dem Titel zeigen – im [Abo, über CalDAV](/views#kalender-abonnieren) und im [Kalender-Sync](/views#mit-google-kalender-oder-outlook-synchronisieren) –, legst du unter **Ansicht konfigurieren → Termine in Kalender-Apps** einer Kalender- oder Timeline-Ansicht fest:
+
+- **Im Termin-Titel**: Eigenschaften antippen, mit den Pfeilen oder per Ziehen ordnen und die Darstellung wählen: `[POST] Titel`, `#POST Titel` oder `Titel (POST)`. Mehrere Werte stehen zusammen (`[POST, Review]`), leere fallen weg.
+- **In der Beschreibung**: eine Zeile je Eigenschaft (`Status: In Arbeit`), auf Wunsch der Text des Eintrags (gekürzt; der Kalender-Sync bringt ihn ohnehin), dann der Link.
+
+Jede Person sieht nur Eigenschaften, die sie lesen darf. Benennst du einen Termin im Kalender um, bekommt der Eintrag nur den neuen Titel ohne den Zusatz; die Zeilen der Beschreibung landen nie im Dokument. Ändert sich eine Eigenschaft, wird der Termin aktualisiert.
+
+{since=0.14.2} **Ort und Teilnehmer** gelten nur für den [Kalender-Sync](/views#mit-google-kalender-oder-outlook-synchronisieren) mit einem CalDAV-Kalender: Eine Text- oder URL-Eigenschaft wird zum Ort des Termins, in beide Richtungen. **Teilnehmer eintragen** ist aus, bis du es einschaltest; dann kommen die Adressen von E-Mail-, Personen- oder Relations-Eigenschaften als Teilnehmer in den Termin und dein Kalender-Konto als Organisator – **der Kalender-Server kann ihnen Einladungen schicken**. Personen zählen nur, wenn du die Adressen der Mitglieder sehen darfst; höchstens 100, ungültige fallen weg. Antworten ändern die Liste nicht; aus dem Termin fällt nur, wen du in Flowplan entfernst.

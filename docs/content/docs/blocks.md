@@ -34,7 +34,6 @@ Ein Klick auf den Griff wählt den Block aus und öffnet das **Blockmenü** (am 
 - **Duplizieren** (++⌘ D++), **Verschieben** (nach oben, nach unten oder mit **Verschieben nach …** an den Anfang, unter jeden Block der Seite oder ans Ende {since=0.16.0}), **Kommentieren**, **KI fragen**, **Link zum Block kopieren** und **Löschen**
 - **Hinweistyp**, **Symbol** und **Farbe** (Hinweise), **Breite** (Videos und Einbettungen) und **Textrichtung**, wo sie passen
 - **Kompakt**, **Ohne Rahmen** {since=0.16.0} und **Volle Breite** bei verknüpften Datenbanken (siehe unten)
-- **Mehrere auswählen** – der Auswahlmodus auf Touch-Geräten
 
 ### Neue Datenbank in der Seite {since=0.17.0}
 

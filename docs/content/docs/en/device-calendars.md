@@ -1,5 +1,5 @@
 ---
-keywords: device calendars, calendar, iPhone, iPad, Android, Mac, On My iPhone, Exchange, local calendar, EventKit, read-only
+keywords: device calendars, calendar, calendar apps, location, attendees, iPhone, iPad, Android, Mac, On My iPhone, Exchange, local calendar, EventKit, read-only
 ---
 
 # Device calendars
@@ -29,3 +29,14 @@ Above the database it says where it comes from: “From the calendar “Private�
 **Settings → Calendars & issues → Connected calendars** lists your calendars next to Google, Outlook and CalDAV, with device, database, last sync and number of events. **Disconnect** in the `⋯` menu ends it: the database stays as a normal database, and its records become editable. Deleting the database disconnects the calendar too. Either way the app brings nothing more in until you connect the calendar again in the app – that makes a new database.
 
 For admins: device calendars belong to calendar sync; when it is switched off for the instance, the server accepts no device calendars. The apps' interface is in the [OpenAPI description](/openapi) (`/api/device-calendars`).
+
+## Properties in calendar events {since=0.13.0}
+
+What events in calendar apps show besides the title – in the [subscription, over CalDAV](/views#subscribe-to-a-calendar) and in the [calendar sync](/views#sync-with-google-calendar-or-outlook) – is set under **Configure view → Events in calendar apps** of a calendar or timeline view:
+
+- **In the event title**: pick properties, order them with the arrows or by dragging and choose a style: `[POST] Title`, `#POST Title` or `Title (POST)`. Several values go together (`[POST, Review]`), empty ones are left out.
+- **In the description**: a line per property (`Status: In progress`), optionally the record's text (shortened; the calendar sync carries it anyway), then the link.
+
+Everyone sees only the properties they may read. When you rename an event in the calendar, the record gets the new title without the added part; the description's lines never reach the document. When a property changes, the event is updated.
+
+{since=0.14.2} **Location and attendees** apply to the [calendar sync](/views#sync-with-google-calendar-or-outlook) with a CalDAV calendar only: a text or URL property becomes the event's location, both ways. **Add attendees** is off until you switch it on; then the addresses of e-mail, person or relation properties become attendees and your calendar account the organizer – **your calendar server may send them invitations**. People count only if you may see members' addresses; at most 100, invalid ones skipped. Replies don't change the list; only those you remove in Flowplan leave the event.

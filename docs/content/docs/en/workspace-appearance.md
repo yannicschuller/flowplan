@@ -57,11 +57,7 @@ Clear, Lagoon and Atelier are inspired by Notion, AppFlowy and AFFiNE; only colo
 
 **Your own themes:** **Duplicate and edit** turns any theme into a copy you adjust. The controls are on the left – colours for light and dark, typefaces, sizes, density, corners, spacing and the formatting toolbar – and on the right a preview shows the sidebar, a document, a table, a card, a calendar, a menu, a dialog, buttons and fields in light and dark. The app changes only with **Save and apply**. If a text is too faint (below 4.5:1) or light and dark are swapped, the editor names the place and doesn't save; Flowplan makes the accent readable by itself. Your own theme belongs to you, to the workspace (owners) or to the instance (admins).
 
-**Formatting toolbar:** a theme sets whether it stands above the text or shows only on demand; your own setting wins. Themes from elsewhere may bring further layout switches (sidebar, top bar, database tools): they stay in the file, but the app keeps its own layout.
-
-**Calmer still:** four more switches, all used by **Clear**: **Get started with** stands at the bottom of an empty page, and the writing area reaches down to it. The document list's button is left out while the list is closed (the shortcut and the quick search open it). Pages without an icon of their own show none; **Add icon** appears when you point at the page's head. **Add sub-page** below the page is gone, the **+** in the sidebar stays. {since=0.17.0}
-
-**Quiet page tree:** one switch, also on in **Clear**. Spaces look like **Collections**: text with the arrow after it, and a symbol only if someone chose one. The arrow of a page with sub-pages appears in place of its icon while you point at the row or it has the focus. On touch screens it stays beside the icon. {since=0.17.0}
+**Formatting toolbar:** a theme sets whether it stands above the text or shows only on demand; your own setting wins. Themes from elsewhere may bring further layout switches (sidebar, page tree, top bar, empty pages, database tools): they stay in the file, but the app keeps its own layout.
 
 **Sharing:** **Export as a file** saves a theme as a JSON file, **Import a theme from a file …** opens such a file in the editor. **Publish …** submits it to the [marketplace](/marketplace), with four preview pictures Flowplan draws from the theme – [straight from the dialog](/marketplace#submitting-straight-from-flowplan) if you like. {since=0.16.1}
 

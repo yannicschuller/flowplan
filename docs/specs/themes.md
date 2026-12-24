@@ -11,9 +11,13 @@ Status: implemented in the server (0.16.0). The marketplace side is open
   on demand, K-Note's default). K-Note's sidebar, top bar, page properties
   (already on hover), database toolbar and empty pages have their own layout,
   so `sidebarLayout`, `sidebarFooter`, `quietActiveRow`, `propertyRow`,
-  `viewTools`, `topbar` and `emptyPageStarters` are accepted and kept in a
-  theme's file and package, but neither applied nor offered in the editor.
+  `viewTools`, `topbar`, `emptyPageStarters`, `pageStartersPlace`,
+  `documentListButton`, `defaultPageIcon`, `subpageButton` and `quietTree` are
+  accepted and kept in a theme's file and package, but neither applied nor
+  offered in the editor.
   There is no `app/ui-theme.css` and there are no `data-ui-*` attributes.
+- Without the switch and without a choice of their own, accounts from before
+  0.17.0 (`theme`) do not see the toolbar either.
 - The tokens also set K-Note's own variables: `--text-fixed-*` and the steps
   between, `--text-section-title`, `--radius` and `--radius-control`, the
   sidebar's rows (`--sidebar-list-*`) and `--popover-bg`. The type scale is
