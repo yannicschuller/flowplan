@@ -20,7 +20,6 @@ import { filterAsync, mapAsync } from "./each-async";
 
 export { ENCRYPTED_TITLE };
 export const PLAINTEXT_REFUSED = "Für verschlüsselte Seiten nicht verfügbar.";
-const NO_FOLDERS = "In verschlüsselten Bereichen gibt es noch keine Ordner.";
 export const E2EE_GENERATION = "e2ee";
 const MAX_UPDATE = 8_000_000;
 
@@ -134,6 +133,9 @@ const ALLOWED = new Set([
   "e2ee.append",
   "e2ee.compact",
   "e2ee.title",
+  // Files of folders (#1662, lib/e2ee-folders.ts).
+  "e2ee.file.meta",
+  "e2ee.file.move",
   "e2ee.member.add",
   "e2ee.member.remove",
   "e2ee.rotate",
@@ -157,8 +159,6 @@ export async function guardEncryptedCommand(action: string, b: Record<string, un
   for (const sid of ids(SPACE_KEYS)) if (await one("SELECT 1 FROM spaces WHERE id=?", sid)) touched.push(sid);
   const encrypted = (await mapAsync(touched, async (sid) => await encryptedSpace(sid))).filter((s): s is SpaceFlags => !!s);
   if (!encrypted.length) return;
-  // A whole folder dropped there (#1660): the sentence of a new folder.
-  if (action === "folder.createTree" || action === "folder.checkTree") throw new HttpError(409, NO_FOLDERS);
   if (!ALLOWED.has(action)) throw new HttpError(409, PLAINTEXT_REFUSED);
   // Everything one command touches stays inside the same encrypted space:
   // its key does not open another space, and plaintext pages never move in.
@@ -168,10 +168,8 @@ export async function guardEncryptedCommand(action: string, b: Record<string, un
   if (action === "pages.bulk" && b.operation === "duplicate") throw new HttpError(409, PLAINTEXT_REFUSED);
   if (action === "space.update" && !b.private) throw new HttpError(409, "Ein verschlüsselter Bereich bleibt privat.");
   if (action === "page.create") {
-    // Folders of encrypted files come later (#1662).
-    if (b.kind === "folder") throw new HttpError(409, NO_FOLDERS);
-    if ((b.kind ?? "document") !== "document")
-      throw new HttpError(409, "Verschlüsselte Bereiche enthalten nur Dokumente (Datenbanken folgen später).");
+    if (!["document", "folder"].includes(String(b.kind ?? "document")))
+      throw new HttpError(409, "Verschlüsselte Bereiche enthalten nur Dokumente und Ordner (Datenbanken folgen später).");
     if (b.templateId || b.starterTemplate || b.aiDatabase !== undefined) throw new HttpError(409, PLAINTEXT_REFUSED);
     // The plain title never reaches the database, not even for a moment.
     if (space.encrypt_titles && b.title !== ENCRYPTED_TITLE) throw new HttpError(409, "In diesem Bereich sind Titel verschlüsselt.");
@@ -230,7 +228,7 @@ async function mayRotate(user: Identity, space: SpaceFlags) {
   const role = await spaceRole(user, space);
   return role === "editor" || role === "owner";
 }
-async function requireHolder(user: Identity, space: SpaceFlags) {
+export async function requireHolder(user: Identity, space: SpaceFlags) {
   if (!(await heldVersions(space.id, user.id)).includes(space.key_version!))
     throw new HttpError(403, "Dir fehlt der Schlüssel dieses Bereichs. Ein Mitglied muss dich hinzufügen.");
 }
@@ -366,6 +364,10 @@ export const E2EE_KEYS_STEP_UP = "Bitte bestätige die Änderung deiner Schlüss
 
 export async function e2eeCommand(user: Identity, action: string, b: Record<string, unknown>, afterCommit: (() => void)[]): Promise<unknown> {
   switch (action) {
+    case "e2ee.file.meta":
+      return await (await import("./e2ee-folders")).setFileMeta(user, b, afterCommit);
+    case "e2ee.file.move":
+      return await (await import("./e2ee-folders")).moveEncryptedFiles(user, b, afterCommit);
     case "e2ee.identity.setup": {
       if (user.apiScope || user.demo) throw new HttpError(403, "Nicht erlaubt.");
       const data = z.object({ publicKey, wrappedPrivate: passphraseWrap, recoveryWrapped: recoveryWrap }).parse(b);
@@ -585,6 +587,7 @@ export async function encryptedPageData(user: Identity, page: Page) {
       keyVersion: space.key_version,
       encryptTitles: !!space.encrypt_titles,
     },
+    ...(page.kind === "folder" ? { folder: { revision: await (await import("./folders")).folderRevision(page) } } : {}),
     images: [],
     files: [],
     publication: null,
@@ -632,7 +635,9 @@ export async function encryptedArchive(user: Identity, spaceId: string) {
           "SELECT seq,key_version,data FROM e2ee_updates WHERE page_id=? ORDER BY seq",
           page.id,
         )).map((u) => ({ seq: u.seq, version: u.key_version, data: toB64(u.data) })),
-        files: await all<{ id: string; size: number }>("SELECT id,size FROM files WHERE page_id=?", page.id),
+        ...(page.kind === "folder" ? { kind: "folder" } : {}),
+        // `cipher`: the encrypted name of a folder's file (#1662).
+        files: (await all<{ id: string; size: number; cipher: string | null }>("SELECT id,size,cipher FROM files WHERE page_id=?", page.id)).map(({ cipher, ...file }) => (cipher ? { ...file, cipher } : file)),
       };
     }),
   };

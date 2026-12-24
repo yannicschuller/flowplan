@@ -141,8 +141,8 @@ test("rights: readers and strangers make nothing, locked folders take nothing", 
   await setWorkspaceModules(owner, { workspaceId: wid, turnOn: ["folders"] });
   const secret = ((await command(owner, { action: "space.create", workspaceId: wid, name: "E2EE" })) as { id: string }).id;
   await run("UPDATE spaces SET encrypted=1 WHERE id=?", secret);
-  await assert.rejects(create(["x"], null, owner, secret), /noch keine Ordner/);
-  await assert.rejects(check({ paths: ["x"] }, null, owner, secret), /noch keine Ordner/);
+  await assert.rejects(create(["x"], null, owner, secret), /verschlüsselte Seiten nicht verfügbar/);
+  await assert.rejects(check({ paths: ["x"] }, null, owner, secret), /verschlüsselte Seiten nicht verfügbar/);
   // A place of another space than the one named.
   const space = ((await command(owner, { action: "space.create", workspaceId: wid, name: "Zwei" })) as { id: string }).id;
   await assert.rejects(create(["x"], target, owner, space));

@@ -200,7 +200,7 @@ export const commandActionNames = [
   "issueSync.connect", "issueSync.disconnect", "issueSync.map", "issueSync.unmap",
   "calendarSync.map", "calendarSync.unmap", "calendarSync.disconnect", "meeting.note",
   "e2ee.identity.setup", "e2ee.identity.update", "e2ee.identity.reset", "e2ee.member.add", "e2ee.member.remove", "e2ee.rotate",
-  "e2ee.append", "e2ee.compact", "e2ee.title",
+  "e2ee.append", "e2ee.compact", "e2ee.title", "e2ee.file.meta", "e2ee.file.move",
   // Workflows (#168, lib/workflows/commands.ts).
   "workflow.sync", "workflow.draft", "workflow.validate", "workflow.activate", "workflow.pause", "workflow.test", "workflow.run", "workflow.run.cancel", "workflow.restore", "workflow.fromRule",
   "workflow.run.retry", "workflow.approve", "workflow.hook", "workflow.credential.set", "workflow.credential.remove", "workflow.import",

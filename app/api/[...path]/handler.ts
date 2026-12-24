@@ -1809,6 +1809,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         return NextResponse.json(await encryptedArchive(user, z.uuid().parse(path[2])), {
           headers: { "Content-Disposition": 'attachment; filename="flowplan-encrypted-archive.json"', "Cache-Control": "private, no-store" },
         });
+      // A folder's files and their small pictures (#1662).
+      if (path.length === 4 && path[1] === "pages" && (path[3] === "folder" || path[3] === "thumbs")) {
+        const { encryptedThumbs, listEncryptedFolder } = await import("@/lib/e2ee-folders");
+        const pageId = z.uuid().parse(path[2]);
+        return NextResponse.json(path[3] === "folder" ? await listEncryptedFolder(user, pageId) : await encryptedThumbs(user, pageId, url.searchParams.get("ids") || ""), { headers: { "Cache-Control": "private, no-store" } });
+      }
       if (path.length === 4 && path[1] === "pages" && path[3] === "log") {
         const after = z.coerce.number().int().min(0).parse(url.searchParams.get("after") || "0");
         return NextResponse.json(await documentLog(user, z.uuid().parse(path[2]), after));
