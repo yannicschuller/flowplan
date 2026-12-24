@@ -12,6 +12,7 @@ An encrypted space is meant for journals, passwords and other confidential notes
 | --- | --- |
 | Text of the documents | yes |
 | Files and images in the documents | yes, including file name and type |
+| Files in [folders](#folders), their names and thumbnails | yes |
 | Page titles | only with **Encrypt titles** when creating the space |
 | Page structure, icons, times, sizes | no |
 | Name of the space and who is a member | no |
@@ -46,7 +47,7 @@ During a call in an encrypted space nothing locks by itself, so the captions kee
 
 **Add space** → name → tick **Encrypted space**, optionally **Encrypt titles** → **Create space**. An encrypted space is always private. In the sidebar it carries a green lock.
 
-Encrypted spaces hold **documents only**. Databases, whiteboards, dashboards and journals are not possible here (yet) – write a journal as documents, e.g. one page per month.
+Encrypted spaces hold **documents and folders**. Databases, whiteboards, dashboards and journals are not possible here (yet) – write a journal as documents, e.g. one page per month.
 
 ## Members
 
@@ -55,6 +56,18 @@ The lock next to the space name (or **Members** on a page) opens **Members and k
 - **Add**: owners of the space or of the workspace give a member the key (**Give key**). This works only while unlocked, and only for people who have already set up their own keys. New members also read all older content.
 - **Remove** or **Leave space**: the space gets a new key right away; the removed person cannot read new content. **What they could decrypt before, they may have kept** – old content is not re-encrypted. Whoever is removed from the workspace loses the keys as well.
 - **New key**: a space's key is renewed by its owners and the workspace's; while a new key is still due after a removal or a member leaving, also by members who may write – never by members who only read. When someone else renews the key, the space's owner gets a notification. {since=0.16.0}
+
+## Folders {since=0.17.0}
+
+A [folder](/folders) in an encrypted space looks like any other. Your device encrypts files, names, types and thumbnails before uploading; sorting, searching, previews and the ZIP are made on the device too.
+
+- **What works:** upload files and whole folders, rename, move, copy, [versions](/folders), trash, download as a ZIP. Images, PDFs, videos, audio and text files open in Flowplan, everything else is downloaded.
+- **Limits:** 50 MB per file, 500 MB per ZIP. A folder shows the newest 5,000 files.
+- **Moving or copying to a normal space:** your device decrypts the files; the server and everyone with access to the target folder can read them afterwards.
+- **From a normal space** into it: your device encrypts them. The readable original is in the trash afterwards, unless you choose **Delete the original for good right away**. In older backups it can stay longer.
+- Between spaces only the current version comes along.
+
+The server sees how many files there are, their approximate size, who uploaded them when, and the names of the folders (without **Encrypt titles**).
 
 ## What does not work in encrypted spaces
 
@@ -65,7 +78,7 @@ Everything that would need the server to read the content is switched off here a
 - Share links, sharing single pages and publishing
 - Version history, templates, duplicating, moving to other spaces (in or out)
 - [Tags and page properties](/page-tags#tags-and-properties)
-- [Folders](/folders) for files {since=0.17.0}
+- For [folders](#folders): collecting files, the network drive and office editing {since=0.17.0}
 - Export as PDF, DOCX, EPUB, server-side Markdown, Git export
 - Webhooks only receive the page ID, MCP clients only metadata
 - Captions through the server: in calls they come here only from devices that [recognise speech themselves](/call-features#captions-from-your-own-device) {since=0.16.0}

@@ -245,6 +245,9 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, busy, onC
               ["sidebarFooter", t("Arbeitsbereich unten in der Seitenleiste", "Workspace at the bottom of the sidebar")],
               ["quietActiveRow", t("Aktive Zeile grau und fett", "Active row grey and bold")],
               ["emptyPageStarters", t("„Loslegen mit“ auf leeren Seiten", "“Get started with” on empty pages")],
+              ["documentListButton", t("Knopf für die Dokumentliste", "Button for the document list")],
+              ["defaultPageIcon", t("Standard-Symbol von Seiten ohne eigenes", "Default icon of pages without their own")],
+              ["subpageButton", t("„Unterseite hinzufügen“ unter der Seite", "“Add sub-page” below the page")],
             ] as const
           ).map(([key, label]) => (
             <span className="theme-editor-switch" key={key}>
@@ -252,6 +255,15 @@ export default function ThemeEditor({ initial, scopes, savedIn, fonts, busy, onC
               <Switch checked={s[key]} label={label} onChange={(on) => setSwitch(key, on)} />
             </span>
           ))}
+          {s.emptyPageStarters && (
+            <label className="theme-editor-text">
+              <span>{t("Platz von „Loslegen mit“", "Place of “Get started with”")}</span>
+              <Select value={s.pageStartersPlace} onChange={(e) => setSwitch("pageStartersPlace", e.target.value as ThemeSwitches["pageStartersPlace"])}>
+                <option value="text">{t("Unter der ersten Zeile", "Below the first line")}</option>
+                <option value="bottom">{t("Unten auf der Seite", "At the bottom of the page")}</option>
+              </Select>
+            </label>
+          )}
           <label className="theme-editor-text">
             <span>{t("Formatierungsleiste", "Formatting toolbar")}</span>
             <Select value={s.formattingToolbar} onChange={(e) => setSwitch("formattingToolbar", e.target.value as ThemeSwitches["formattingToolbar"])}>

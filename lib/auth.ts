@@ -134,6 +134,42 @@ export async function identityFromToken(token: string, requestHeaders?: Headers)
     unlockKey: sessionUnlockKey(hash(token)),
   };
 }
+// The stored hash of the session cookie a request carries: what an office
+// editor opened from this session is tied to (#1664, lib/office-sessions.ts).
+export function requestSessionHash(req: Request): string | null {
+  for (const part of (req.headers.get("cookie") || "").split(";")) {
+    const [name, ...value] = part.trim().split("=");
+    if (name !== cookieName) continue;
+    try {
+      return hash(decodeURIComponent(value.join("=")));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+// The person of a session, by its stored hash and without its cookie: as
+// long as it lasts, with the groups and rights of this moment. It does not
+// count as a use of the session.
+export async function identityOfSession(sessionHash: string): Promise<Identity | null> {
+  const s = await db.one<User & { groups_json: string }>("SELECT u.*,s.groups_json FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token=? AND s.expires>? AND u.disabled=0", sessionHash, Date.now());
+  if (!s) return null;
+  const groups = JSON.parse(s.groups_json) as string[];
+  return {
+    id: s.id,
+    name: s.name,
+    email: s.email,
+    disabled: s.disabled,
+    created_at: s.created_at,
+    avatar: s.avatar,
+    demo_until: s.demo_until ?? null,
+    demo: !!s.demo_until,
+    groups,
+    isAdmin: !s.demo_until && groups.includes(adminGroup()),
+    ...(!s.demo_until && (await needsTwoFactorSetup(s.id)) ? { twoFactorSetup: true } : {}),
+    unlockKey: sessionUnlockKey(sessionHash),
+  };
+}
 // The key the unlocked spaces of a session are kept under (#950): derived
 // from the stored hash of its token, so neither the cookie nor the stored
 // session can be told from it.

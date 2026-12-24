@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Theme „Klar“ ist noch ruhiger: überall die Systemschrift, „Loslegen mit“ unten auf leeren Seiten, kein Standard-Symbol, kein Knopf für die Dokumentliste und kein „Unterseite hinzufügen“. Eigene Themes können dieselben Schalter nutzen",
+  "en": "The theme “Clear” is calmer still: the system font everywhere, “Get started with” at the bottom of empty pages, no default page icon, no document list button and no “Add sub-page”. Your own themes can use the same switches",
+  "fr": "Le thème « Épuré » est encore plus épuré : police du système partout, « Commencer avec » en bas des pages vides, plus d’icône par défaut, ni bouton de la liste des documents, ni « Ajouter une sous-page ». Vos propres thèmes peuvent utiliser les mêmes options",
+  "zh": "“清爽”主题更加简洁：全部使用系统字体，空白页面的“开始使用”移至底部，不再显示默认页面图标、文档列表按钮和“添加子页面”。你自己的主题也可使用这些开关",
+  "issues": [
+    1699
+  ]
+}

@@ -9,7 +9,7 @@
 // expectedVersion refuses it when another version came first; with purpose
 // "record" (files dropped on a database view, #905) also fileField and
 // createFileField.
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync, truncateSync } from "node:fs";
 import { z } from "zod";
 import { HttpError } from "./auth";
 import { claimFileId } from "./client-ids";
@@ -26,6 +26,7 @@ import { requirePage } from "./permissions";
 import { requireRow } from "./row-documents";
 import { uploadPath } from "./storage";
 import type { Identity } from "./types";
+import { sanitizeDriveName } from "./file-name";
 import { sanitizeFileName, stripLocationFile, uploadMime } from "./upload-safety";
 import { reusableFile, sha256File } from "./file-hashes";
 import { fileAnswer, linkFile } from "./file-links";
@@ -153,8 +154,26 @@ export async function checkUploadStart(user: Identity, fields: UploadFields, fil
   await enforceUserStorage(user, file.size);
 }
 
+// What a client that is no form adds (#1663, lib/webdav.ts): the saves of one
+// session are one version and a content follows its name (lib/file-versions.ts
+// ReplaceOptions); keepSize: a photo that lost its location is as long as it
+// was sent, since such clients compare the size and take another one for a
+// broken transfer; driveName: a dot at the start of the name stays.
+export type UploadOptions = { session?: string | null; sameName?: boolean; keepSize?: boolean; driveName?: boolean };
+const cleanName = (name: string, options: UploadOptions) => (options.driveName && sanitizeDriveName(name)) || sanitizeFileName(name);
+async function stripped(file: UploadedFile, mime: string, options: UploadOptions) {
+  const sent = file.size;
+  if (!(await stripLocationFile(file.path, mime))) return false;
+  file.size = statSync(file.path).size;
+  if (options.keepSize && file.size < sent) {
+    // Zeros after the picture's end: every reader stops there.
+    truncateSync(file.path, sent);
+    file.size = sent;
+  }
+  return true;
+}
 // The file into its place: the answer of POST /api/upload.
-export async function acceptUpload(user: Identity, fields: UploadFields, file: UploadedFile | null) {
+export async function acceptUpload(user: Identity, fields: UploadFields, file: UploadedFile | null, options: UploadOptions = {}) {
   const maxUpload = await maxUploadMbFor(user);
   if (fields.get("purpose") === "chat") {
     // A file straight into a conversation (#951, lib/chat-files.ts): no
@@ -193,14 +212,20 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     const room = await versionRoom(fileId, file.size);
     await enforceQuota(page.workspace_id, room);
     await enforceUserStorage(user, room);
+    if (await isEncryptedPage(page)) {
+      // Encrypted on the device (#1662): nothing to look into.
+      if (file.head.subarray(0, 4).toString("latin1") !== "FPX2") throw new HttpError(400, "Ungültige Eingabe.");
+      const { ENCRYPTED_FILE, fileCipher } = await import("./e2ee-folders");
+      const cipher = await fileCipher(user, page, fields.get("cipher"));
+      return await (await import("./file-versions")).replaceFileContent(user, fileId, { path: file.path, name: ENCRYPTED_FILE, mime: "application/octet-stream", size: file.size }, { expected, cipher });
+    }
     // The same checks as for any upload: the type from the content, no
     // location in photos, a clean name.
     const mime = uploadMime(file.type, file.name, file.head);
     const sent = await sentHash(file.path, mime);
-    const stripped = await stripLocationFile(file.path, mime);
-    if (stripped) file.size = statSync(file.path).size;
+    const changed = await stripped(file, mime, options);
     const { replaceFileContent } = await import("./file-versions");
-    return await replaceFileContent(user, fileId, { path: file.path, name: sanitizeFileName(file.name), mime, size: file.size, sourceSha256: stripped ? sent : null }, { expected });
+    return await replaceFileContent(user, fileId, { path: file.path, name: cleanName(file.name, options), mime, size: file.size, sourceSha256: changed ? sent : null }, { expected, session: options.session, sameName: options.sameName });
   }
   if (fields.get("purpose") === "record") {
     const { p, choice } = await recordTarget(user, fields);
@@ -248,18 +273,22 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
   const fid = claimed?.id ?? id();
   // The type must match the content (its first bytes); photos lose
   // their location (rewritten on disk only when they have one).
-  if (encrypted && file.head.subarray(0, 4).toString("latin1") !== "FPX1") throw new HttpError(400, "Ungültige Eingabe.");
+  const sealedFolder = encrypted && p.kind === "folder";
+  if (encrypted && file.head.subarray(0, 4).toString("latin1") !== (sealedFolder ? "FPX2" : "FPX1")) throw new HttpError(400, "Ungültige Eingabe.");
   const mime = encrypted ? "application/octet-stream" : uploadMime(file.type, file.name, file.head);
   // Into a folder (#1658, lib/folders.ts): a file of its own there, whatever
   // else the workspace has. A cover or a comment's attachment is not an
   // entry of the folder.
   const folder = p.kind === "folder" && !encrypted && !purpose;
+  // Into an encrypted folder (#1662, lib/e2ee-folders.ts): under the id its
+  // content is bound to, with its encrypted name.
+  if (sealedFolder && !claimed) throw new HttpError(400, "Ungültige Eingabe.");
+  const cipher = sealedFolder ? await (await import("./e2ee-folders")).fileCipher(user, p, fields.get("cipher")) : undefined;
   const sent = folder ? await sentHash(file.path, mime) : null;
-  const stripped = !encrypted && (await stripLocationFile(file.path, mime));
-  if (stripped) file.size = statSync(file.path).size;
-  const name = encrypted ? "encrypted.bin" : sanitizeFileName(file.name);
+  const changed = !encrypted && (await stripped(file, mime, options));
+  const name = encrypted ? "encrypted.bin" : cleanName(file.name, options);
   const sha256 = await sha256File(file.path);
-  if (folder) await requireModuleIn("folders", p.workspace_id);
+  if (folder || sealedFolder) await requireModuleIn("folders", p.workspace_id);
   // The same file already in the workspace, readable by the uploader
   // (#947, lib/file-hashes.ts): used here instead of a second copy. Not for
   // a comment's attachment (its own upload, lib/comment-extras.ts), a file
@@ -272,10 +301,11 @@ export async function acceptUpload(user: Identity, fields: UploadFields, file: U
     }
   }
   // Checked again with the insert (parallel uploads, lib/page-upload.ts).
-  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path, sha256, sourceSha256: stripped ? sent : null, folder });
+  await storeUploadFile(user, p, { id: fid, name, mime, size: file.size, path: file.path, sha256, sourceSha256: changed ? sent : null, folder: folder || sealedFolder, cipher });
   // The size and blurred picture shown while the image loads; encrypted
   // files are never looked into.
   let placeholder = null;
+  if (sealedFolder) pagesChanged([pageId]);
   if (encrypted) await storePlaceholder(fid, null);
   else placeholder = await placeholderForUpload(fid, mime, pageId, { size: file.size, read: () => readFileSync(uploadPath(fid)) });
   if (folder) {

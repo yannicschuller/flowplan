@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Lange Dateinamen in Dialogen schieben die Knöpfe nicht mehr unter das Schließen-Kreuz",
+  "en": "Long file names in dialogs no longer push the buttons under the close button",
+  "fr": "Dans les boîtes de dialogue, les longs noms de fichiers ne poussent plus les boutons sous le bouton de fermeture",
+  "zh": "对话框中的长文件名不再将按钮挤到关闭按钮下方",
+  "issues": [
+    1662
+  ]
+}

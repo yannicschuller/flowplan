@@ -36,6 +36,7 @@ The progress is at the bottom edge, and you can go on working. **Cancel** stops 
 - **List or tiles**: the switch at the top right changes the layout. Your device remembers it, as well as the order by name, date, size, kind or person.
 - **Filter**: by part of the name, by kind and – if several people uploaded files – by person.
 - **Open**: a click shows images, PDFs, spreadsheets, Office files and 3D models in the usual [preview](/file-previews).
+- **Edit**: with an office server you can [edit office files right here](/office-editing) and create new ones.
 
 [Search](/search-and-notifications) finds the files by name, and [Media](/media-library) names the folder of each file.
 
@@ -65,6 +66,10 @@ Drag files onto another folder, in the view or in the sidebar, or use **Move …
 - on which pages it will be missing for people without access to the target folder.
 
 Only files from folders can be moved. Copy a file from a document into a folder instead; the copy is a file of its own with its own address and takes up its own storage.
+
+## Open in Finder or Explorer {since=0.17.0}
+
+If it is switched on for your instance, you can also open your folders as a [network drive](/network-drive) on your computer, with an app password from the settings.
 
 ## Permissions and sharing {since=0.17.0}
 
@@ -113,7 +118,7 @@ The [Markdown export](/export) as a ZIP includes the files until it is about 60 
 
 ## Limits {since=0.17.0}
 
-- There are no folders in [encrypted spaces](/encrypted-spaces) yet.
+- In [encrypted spaces](/encrypted-spaces#folders) there is no collecting, no network drive and no office editing, and a file may have at most 50 MB.
 - A folder can't be saved as a template. **Duplicate** takes its content along.
 - Offline, a folder doesn't show its files.
 

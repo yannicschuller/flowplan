@@ -8,6 +8,7 @@ import { hiddenModulesSchema } from "./feature-modules-schema";
 import { isDefaultToolbarLayout, parsedToolbarLayout, toolbarLayoutSchema, type ToolbarLayout } from "./toolbar-layout";
 import { MAX_UPLOAD_MB } from "./upload-limit";
 import { nextcloudServersOf } from "./nextcloud-links";
+import { OFFICE_FORMATS } from "./office-edit";
 import { mailRelayHostEntry } from "./mail-relay-filter";
 
 // The instance's default formatting toolbar, as stored: read leniently
@@ -110,6 +111,16 @@ export const instanceSettingsSchema = z.object({
   // Empty (the default): no Nextcloud embeds. Read leniently, saved
   // strictly (checkedNextcloudServers, below).
   nextcloudServers: z.unknown().transform(nextcloudServersOf),
+  // "Office-Dateien bearbeiten" (#1664, lib/office-server.ts): the address of
+  // the instance's own Collabora Online or OnlyOffice; "" (the default):
+  // office files are only shown. OFFICE_SERVER_URL in the environment wins.
+  // Saved strictly (checkedOfficeServer, below).
+  officeServerUrl: z.string().max(500).default(""),
+  // What a new text document, spreadsheet or presentation is made as.
+  officeNewFormat: z.enum(OFFICE_FORMATS).default("ooxml"),
+  // "Ordner über WebDAV" (#1663, lib/webdav.ts): folders as a network drive
+  // with app passwords. Off, the address answers 404.
+  webdav: z.boolean().default(false),
   // Asking GitHub once a day for a newer release, shown to administrators
   // (lib/update-check.ts); FLOWPLAN_UPDATE_CHECK=off switches it off regardless.
   updateCheck: z.boolean().default(true),
@@ -290,6 +301,9 @@ const defaults: InstanceSettings = {
   imageLibraryProvider: "auto",
   googleEmbeds: true,
   nextcloudServers: [],
+  officeServerUrl: "",
+  officeNewFormat: "ooxml",
+  webdav: false,
   updateCheck: true,
   sessionHours: null,
   sessionRemember: null,
@@ -349,6 +363,12 @@ export async function saveInstanceSettings(input: unknown) {
   // addresses unless NEXTCLOUD_ALLOW_PRIVATE=true (lib/nextcloud.ts).
   if (input && typeof input === "object" && "nextcloudServers" in input)
     input = { ...input, nextcloudServers: (await import("./nextcloud")).checkedNextcloudServers((input as { nextcloudServers: unknown }).nextcloudServers) };
+  // The office server's address strictly (lib/office-server.ts).
+  if (input && typeof input === "object" && "officeServerUrl" in input) {
+    const office = await import("./office-server");
+    if (office.officeServerFromEnv() !== undefined) throw new HttpError(409, office.OFFICE_TEXTS.fixed);
+    input = { ...input, officeServerUrl: office.checkedOfficeServer((input as { officeServerUrl: unknown }).officeServerUrl) };
+  }
   for (const key of ["modulesDefault", "modulesOff"] as const)
     if (input && typeof input === "object" && key in input) hiddenModulesSchema.parse((input as Record<string, unknown>)[key]);
   // Fields a form does not send keep their stored value.

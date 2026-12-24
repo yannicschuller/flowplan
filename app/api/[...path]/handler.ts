@@ -57,6 +57,7 @@ import { pendingRestore } from "@/lib/instance-backup";
 import { linkedDatabaseData } from "@/lib/linked-databases";
 import { carriedPresence, editorLeft, editorPresence, presenceAfterSync, publishEditorPresence } from "@/lib/editor-presence";
 import { marketplaceOrigin, requireMarketplace } from "@/lib/marketplace-config";
+import { officeServerFromEnv } from "@/lib/office-server";
 import { buildPackage, importPackage, packageDraft, packagePreviewFor, readPackage, MARKETPLACE_KINDS } from "@/lib/marketplace-package";
 import { checkPackage, requireMarketplaceCheck } from "@/lib/marketplace-check";
 import { inlineThreads, inlineMentionCandidates } from "@/lib/inline-comments";
@@ -364,6 +365,11 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
   try {
     if (path.length === 1 && path[0] === "tokens")
       return NextResponse.json(await listApiTokens(user));
+    // App passwords for folders over WebDAV (#1663, lib/webdav-passwords.ts).
+    if (path.length === 1 && path[0] === "webdav-passwords") {
+      if (user.apiScope) throw new HttpError(403, "Mit einem API-Token nicht erlaubt.");
+      return NextResponse.json(await (await import("@/lib/webdav-passwords")).webdavSettings(user), { headers: { "Cache-Control": "no-store" } });
+    }
     // Installation details for bug reports (#630, lib/diagnostics.ts): the
     // backend part, the instance details only for administrators.
     if (path.length === 1 && path[0] === "diagnostics")
@@ -1803,6 +1809,12 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         return NextResponse.json(await encryptedArchive(user, z.uuid().parse(path[2])), {
           headers: { "Content-Disposition": 'attachment; filename="flowplan-encrypted-archive.json"', "Cache-Control": "private, no-store" },
         });
+      // A folder's files and their small pictures (#1662).
+      if (path.length === 4 && path[1] === "pages" && (path[3] === "folder" || path[3] === "thumbs")) {
+        const { encryptedThumbs, listEncryptedFolder } = await import("@/lib/e2ee-folders");
+        const pageId = z.uuid().parse(path[2]);
+        return NextResponse.json(path[3] === "folder" ? await listEncryptedFolder(user, pageId) : await encryptedThumbs(user, pageId, url.searchParams.get("ids") || ""), { headers: { "Cache-Control": "private, no-store" } });
+      }
       if (path.length === 4 && path[1] === "pages" && path[3] === "log") {
         const after = z.coerce.number().int().min(0).parse(url.searchParams.get("after") || "0");
         return NextResponse.json(await documentLog(user, z.uuid().parse(path[2]), after));
@@ -2943,6 +2955,11 @@ function adminParts(user: Identity): Record<AdminView, AdminPart> {
       feedback: async () => await feedbackStatus(),
       // FLOWPLAN_MARKETPLACE_URL's origin; null: "off" or unusable.
       marketplaceOrigin: async () => marketplaceOrigin(),
+      // OFFICE_SERVER_URL (#1664): the setting cannot change it then ("" – "off").
+      officeServerFixed: async () => {
+        const fixed = officeServerFromEnv();
+        return fixed === undefined ? null : (fixed?.url ?? "");
+      },
       // The image library (#831, #1128): provider and where its keys come from, never a key.
       imageLibrary: async () => await imageLibraryAdminView(),
       // How long sessions last, and what the environment would give (#133).

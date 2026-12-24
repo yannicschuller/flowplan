@@ -1069,6 +1069,219 @@ const collectScenes: Scene[] = [
     },
   },
 ];
+// Editing office files (#1664). The gallery's server has no office server;
+// one for all would add its buttons to every other folder scene. So what the
+// app hears of it is made up here, scene by scene, and the editor is a sheet
+// of paper served from this origin.
+const officeCovers = ["components/office-edit-link.tsx", "lib/office-client.ts", "app/office-edit.css"];
+const officePageCovers = ["components/office-page.tsx", "app/office/[id]/page.tsx", "app/office-edit.css"];
+const OFFICE_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const OFFICE_XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+async function officeFiles(ctx: SceneContext, pageId: string) {
+  const { docx } = await import("../../tests/helpers/office-fixtures");
+  const upload = async (name: string, mimeType: string, buffer: Buffer) => {
+    const response = await ctx.api.post("/api/upload", { headers: { origin: ctx.origin }, multipart: { pageId, file: { name, mimeType, buffer } } });
+    if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+    return (await response.json()) as { id: string; url: string };
+  };
+  return {
+    letter: await upload("Letter to the landlord.docx", OFFICE_DOCX, await docx([{ heading: 1, text: "The kitchen" }, { text: "Dear Ms Jensen, we would like to renovate the kitchen in spring." }, { bullet: "New worktop" }, { bullet: "Tiles behind the sink" }])),
+    costs: await upload("Costs.xlsx", OFFICE_XLSX, await excelWorkbook({ Costs: [["Item", "Amount"], ["Paint", "240"], ["Tiles", "1180"]] })),
+  };
+}
+// Opens `hash` with an office server the app was told of.
+async function withOffice(page: Page, ctx: SceneContext, hash: string) {
+  const office = { edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], newFormat: "ooxml" };
+  const answer = async (route: Parameters<Parameters<Page["route"]>[1]>[0], patch: (json: any) => object) => {
+    const headers = { ...route.request().headers() };
+    delete headers["if-none-match"];
+    const response = await route.fetch({ headers });
+    if (!response.ok()) return route.fulfill({ response });
+    await route.fulfill({ response, json: patch(await response.json()) });
+  };
+  await page.route("**/api/bootstrap?*", (route) => answer(route, (boot) => ({ ...boot, instance: { ...boot.instance, office } })));
+  await page.route("**/api/pages/*/folder?*", (route) => answer(route, (listing) => ({ ...listing, office: true })));
+  await page.route("**/api/files/*/name", (route) => answer(route, (file) => ({ ...file, office: "edit" })));
+  await ctx.open("#tasks");
+  // The start page loads the bootstrap again, through this route.
+  await Promise.all([
+    page.waitForResponse((r) => r.url().includes("/api/bootstrap?")),
+    page.evaluate(() => {
+      location.hash = "home";
+    }),
+  ]);
+  await page.evaluate((h) => {
+    location.hash = h;
+  }, hash);
+}
+async function officeEditor(page: Page, ctx: SceneContext, title: string, { mode = "edit", minutes = 600 }: { mode?: "edit" | "view"; minutes?: number } = {}) {
+  const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title }));
+  await page.route("**/api/office/open", async (route) =>
+    route.fulfill({
+      json: { name: "Letter to the landlord.docx", mode, action: `${ctx.origin}/gallery-office-editor`, origin: ctx.origin, token: "gallery", ttl: (await page.evaluate(() => Date.now())) + minutes * 60_000 },
+    }),
+  );
+  await page.route("**/gallery-office-editor", (route) =>
+    route.fulfill({
+      contentType: "text/html; charset=utf-8",
+      body: `<!doctype html><meta charset="utf-8"><title>Editor</title><style>body{margin:0;padding:24px;background:#d9d9d9;font:16px/1.6 sans-serif}article{max-width:560px;min-height:640px;margin:auto;padding:48px;background:#fff;color:#222}</style><article><h1>The kitchen</h1><p>Dear Ms Jensen, we would like to renovate the kitchen in spring.</p></article><script>parent.postMessage(JSON.stringify({MessageId:"App_LoadingStatus",Values:{Status:"Document_Loaded"}}),"*")</script>`,
+    }),
+  );
+  await ctx.open(`/office/${letter.id}`);
+  await page.frameLocator(".office-page-frame").getByRole("heading", { name: "The kitchen" }).waitFor();
+}
+const officeScenes: Scene[] = [
+  {
+    id: "office-folder-new",
+    group: "Pages",
+    title: "Folder with an office server: a new file",
+    covers: [...officeCovers, "components/folder-view.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (office)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).waitFor();
+      await folderDates(page);
+      await button(page, "New office file").click();
+      await page.getByRole("menuitem", { name: "Spreadsheet" }).waitFor();
+    },
+  },
+  {
+    id: "office-folder-menu",
+    group: "Pages",
+    title: "Folder with an office server: a file's menu",
+    covers: [...officeCovers, "components/folder-view.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (edit)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).waitFor();
+      await folderDates(page);
+      await button(page, "Actions for Letter to the landlord.docx").click();
+      await page.getByRole("menuitem", { name: "Edit", exact: true }).waitFor();
+    },
+  },
+  {
+    id: "office-cards",
+    group: "Pages",
+    title: "Office files in a document, with Edit",
+    covers: [...officeCovers, "components/office-card.tsx", "components/sheet-card.tsx"],
+    steps: async (page, ctx) => {
+      const { letter, costs } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (files)" }));
+      const card = (kind: "office" | "sheet", url: string, name: string) => `<div data-${kind}-file="true" data-title="${name}" class="${kind}-block"><a href="${url}">${name}</a></div>`;
+      const id = await ctx.fixture({ title: "The kitchen", html: `<p>What we have so far:</p>${card("office", letter.url, "Letter to the landlord.docx")}${card("sheet", costs.url, "Costs.xlsx")}<p>Answer by Friday.</p>` });
+      await withOffice(page, ctx, `page=${id}`);
+      await page.locator("a.office-card-edit").nth(1).waitFor();
+    },
+  },
+  {
+    id: "office-viewer-edit",
+    group: "Dialogs",
+    title: "Preview of a text document, with Edit",
+    covers: [...officeCovers, "components/office-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (preview)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Letter to the landlord.docx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Letter to the landlord.docx" });
+      await viewer.getByText("New worktop").waitFor();
+      await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  {
+    id: "office-sheet-viewer-edit",
+    group: "Dialogs",
+    title: "Preview of a spreadsheet, with Edit",
+    covers: [...officeCovers, "components/sheet-viewer-dialog.tsx"],
+    steps: async (page, ctx) => {
+      const id = await ctx.fixture({ kind: "folder", title: "Renovation (sheet)" });
+      await officeFiles(ctx, id);
+      await folderLook(page, "list");
+      await withOffice(page, ctx, `page=${id}`);
+      await page.getByRole("link", { name: "Costs.xlsx" }).click();
+      const viewer = page.getByRole("dialog", { name: "Costs.xlsx" });
+      await viewer.getByText("Tiles").waitFor();
+      await viewer.locator(".office-edit-tool").waitFor();
+    },
+  },
+  {
+    id: "office-record-files",
+    group: "Databases",
+    title: "Files property with office files, with Edit",
+    covers: [...officeCovers, "components/cell-input.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Renovation papers" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [
+          { id: "title", name: "Name", type: "text" },
+          { id: "papers", name: "Papers", type: "files" },
+        ],
+        views: [{ id: "table", name: "Table", type: "table", filters: [], sorts: [] }],
+      });
+      const { letter, costs } = await officeFiles(ctx, db);
+      const row = (await ctx.command({ action: "row.create", pageId: db, cells: { title: "Kitchen", papers: [letter.url, costs.url] } })) as { id: string };
+      await withOffice(page, ctx, `page=${db}&row=${row.id}`);
+      await button(page, /^Papers: .*, change$/).click();
+      await page.getByRole("group", { name: "Papers", exact: true }).locator("[data-office-edit]").nth(1).waitFor();
+    },
+  },
+  {
+    id: "office-editor",
+    group: "Pages",
+    title: "Office editor",
+    covers: officePageCovers,
+    steps: async (page, ctx) => await officeEditor(page, ctx, "Renovation (editor)"),
+  },
+  {
+    // Only to look at, and shortly before the session ends.
+    id: "office-editor-ending",
+    group: "Pages",
+    title: "Office editor: view only, the session ends soon",
+    covers: officePageCovers,
+    steps: async (page, ctx) => {
+      await officeEditor(page, ctx, "Renovation (ending)", { mode: "view", minutes: 10 });
+      await page.getByText("This session ends in a few minutes.").waitFor();
+    },
+  },
+  {
+    id: "office-editor-refused",
+    group: "Pages",
+    title: "Office editor: a file that cannot be opened",
+    covers: officePageCovers,
+    steps: async (page, ctx) => {
+      // The gallery's server has no office server: its own answer.
+      const { letter } = await officeFiles(ctx, await ctx.fixture({ kind: "folder", title: "Renovation (refused)" }));
+      await ctx.open(`/office/${letter.id}`);
+      await button(page, "Try again").waitFor();
+    },
+  },
+  {
+    // The connection test is made up; nothing is saved.
+    id: "admin-office-server",
+    group: "Admin",
+    title: "Extensions & domains: the office server",
+    covers: ["components/settings/admin/office-server.tsx", "components/settings/admin/extensions.tsx", "app/office-edit.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/office/test", (route) =>
+        route.fulfill({ json: { product: "collabora", edit: ["docx", "xlsx", "pptx", "odt", "ods", "odp"], view: ["doc", "xls", "ppt"], signed: true, host: "flowplan.example.org" } }),
+      );
+      await ctx.open("#settings/instance/extensions");
+      const group = page.locator("#office-server");
+      await group.scrollIntoViewIfNeeded();
+      await group.locator('input[type="url"]').fill("https://office.example.org");
+      await button(group, "Test connection").click();
+      await group.getByText("Collabora Online answers.").waitFor();
+    },
+  },
+];
 const treeCovers = ["components/folder-tree-upload.tsx", "components/folder-tree-uploads.tsx", "app/folder-tree.css"];
 const treeFiles = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`Building site/Week ${1 + (i % 6)}/Report ${i + 1}.txt`, `Report ${i + 1}\n`.repeat(4000)]));
 const folderTreeScenes: Scene[] = [
@@ -7745,6 +7958,7 @@ const SECTION_COVERS: Record<string, string[]> = {
   "settings-account": ["components/settings/user/account.tsx", "components/emergency-access.tsx"],
   "settings-devices": ["components/offline-settings.tsx", "components/settings/user/devices.tsx", "components/settings/user/displays.tsx"],
   "settings-connections": ["components/settings/user/connections.tsx"],
+  "settings-drive": ["components/settings/user/drive.tsx", "app/network-drive.css"],
 };
 
 // A page's call of its own, joined.
@@ -7812,10 +8026,64 @@ const sectionScenes: Scene[] = SETTINGS_SECTIONS.map((s) => ({
   title: s.title.en,
   path: settingsHash({ area: s.area, section: s.id }),
   ...(SECTION_COVERS[`${s.area}-${s.id}`] ? { covers: SECTION_COVERS[`${s.area}-${s.id}`] } : {}),
+  // Only there while the administration has it on (#1663).
+  ...(s.id === "drive" ? { instanceSettings: { webdav: true } } : {}),
   steps: async (page: Page) => {
     await page.getByRole("heading", { name: s.title.en, level: 1 }).first().waitFor();
   },
 }));
+
+// Folders as a network drive (#1663): app passwords with days that never
+// change; nothing is stored.
+const drivePasswords = {
+  on: true,
+  address: "https://flowplan.example.org/api/webdav/",
+  username: "anna@example.org",
+  spaces: [
+    { id: "00000000-0000-4000-8000-0000000000b1", name: "Projects", workspace: "Example GmbH" },
+    { id: "00000000-0000-4000-8000-0000000000b2", name: "Accounting", workspace: "Example GmbH" },
+    { id: "00000000-0000-4000-8000-0000000000b3", name: "Family", workspace: "Home" },
+  ],
+  passwords: [
+    { id: "p1", name: "MacBook", scope: "write", spaces: null, createdAt: Date.UTC(2026, 9, 1), expiresAt: null, lastUsedAt: Date.UTC(2026, 10, 20, 9) },
+    { id: "p2", name: "Scanner in the hall with a rather long name", scope: "write", spaces: ["Accounting"], createdAt: Date.UTC(2026, 9, 3), expiresAt: Date.UTC(2099, 9, 3, 12), lastUsedAt: null },
+    { id: "p3", name: "Backup", scope: "read", spaces: ["Projects", "Family"], createdAt: Date.UTC(2025, 9, 3), expiresAt: Date.UTC(2026, 0, 3, 12), lastUsedAt: Date.UTC(2026, 0, 2, 12) },
+  ],
+};
+const driveScenes: Scene[] = [
+  {
+    id: "settings-drive-passwords",
+    group: "Settings",
+    title: "Network drive: a new app password, for chosen spaces",
+    instanceSettings: { webdav: true },
+    fullPage: true,
+    covers: ["components/settings/user/drive.tsx", "app/network-drive.css"],
+    steps: async (page, ctx) => {
+      await page.route("**/api/webdav-passwords", (route) => route.fulfill({ json: drivePasswords }));
+      await page.route("**/api/command", async (route) =>
+        route.request().postDataJSON()?.action === "webdav.create" ? await route.fulfill({ json: { id: "p4", password: "only-an-example-0123456789abcdef", username: drivePasswords.username, address: drivePasswords.address } }) : await route.continue(),
+      );
+      await ctx.open(settingsHash({ area: "settings", section: "drive" }));
+      const group = page.locator("#drive-passwords");
+      await group.getByRole("textbox", { name: "Name", exact: true }).fill("MacBook");
+      await button(group, "Create app password").click();
+      await group.getByText("visible only now").waitFor();
+      await group.getByRole("combobox", { name: "App password spaces" }).selectOption("some");
+      await group.getByRole("checkbox", { name: /^Accounting/ }).check();
+    },
+  },
+  {
+    id: "admin-webdav",
+    group: "Admin",
+    title: "Extensions & domains: folders as a network drive",
+    covers: ["components/settings/admin/extensions.tsx"],
+    steps: async (page, ctx) => {
+      await ctx.open(settingsHash({ area: "admin", section: "extensions", anchor: "webdav" }));
+      await page.locator("#webdav").getByRole("switch").waitFor();
+      await page.locator("#webdav").scrollIntoViewIfNeeded();
+    },
+  },
+];
 
 // Settings → Account & security with an app that unlocks with Face ID
 // (components/app-unlocks.tsx).
@@ -10259,11 +10527,127 @@ const themeScenes: Scene[] = [
   },
 ];
 
+// An encrypted space with a folder (#1662), made once with keys of the
+// seeded account. Last of all (instanceSettings), so that no other
+// screenshot shows the space or an account with keys.
+const SECRET_PASSPHRASE = "gallery secret passphrase";
+let secretFolder: Promise<{ id: string; contracts: string }> | null = null;
+function secretFolderFixture(ctx: SceneContext) {
+  return (secretFolder ??= (async () => {
+    const e2ee = await import("../../lib/e2ee");
+    const { diagramPng, DIAGRAM_REGIONS } = await import("../../tests/helpers/png");
+    const { samplePdf } = await import("../../tests/helpers/pdf");
+    const { user } = (await (await ctx.api.get("/api/bootstrap")).json()) as { user: { id: string } };
+    const made = await e2ee.createIdentity(SECRET_PASSPHRASE);
+    await ctx.command({ action: "e2ee.identity.setup", ...made.identity });
+    const spaceId = crypto.randomUUID();
+    const key = await e2ee.newSpaceKey(1);
+    await ctx.command({
+      action: "space.create",
+      workspaceId: ctx.ids.workspaceId,
+      id: spaceId,
+      name: "Vault",
+      private: true,
+      encrypted: { key: await e2ee.sealKey(key.raw, made.identity.publicKey, e2ee.spaceKeyContext(spaceId, 1, user.id)), encryptTitles: false },
+    });
+    const folder = async (title: string, parentId: string | null) => (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId, parentId, kind: "folder", title })).id as string;
+    const id = await folder("Family documents", null);
+    const contracts = await folder("Contracts", id);
+    const files: [string, string, Uint8Array][] = [
+      ["Passport Anna.png", "image/png", diagramPng(480, 360, DIAGRAM_REGIONS)],
+      ["Tax return 2025.pdf", "application/pdf", samplePdf(["Tax return"])],
+      ["Account numbers.txt", "text/plain", Buffer.from("Savings: DE00 0000 0000\n")],
+      ["Living will and power of attorney, signed copy of March.pdf", "application/pdf", samplePdf(["Living will"])],
+    ];
+    for (const [name, mimeType, bytes] of files) {
+      const fileId = crypto.randomUUID();
+      const response = await ctx.api.post("/api/upload", {
+        headers: { origin: ctx.origin },
+        multipart: {
+          pageId: id,
+          purpose: "e2ee",
+          fileId,
+          cipher: await e2ee.encryptFileMeta(key, spaceId, fileId, { name, mime: mimeType, size: bytes.length }),
+          file: { name: "encrypted.bin", mimeType: "application/octet-stream", buffer: Buffer.from(await e2ee.encryptFolderFile(key, spaceId, fileId, new Uint8Array(bytes))) },
+        },
+      });
+      if (!response.ok()) throw new Error(`upload: ${response.status()}`);
+      // The app draws the small picture when it uploads.
+      if (mimeType.startsWith("image/")) await ctx.command({ action: "e2ee.file.meta", pageId: id, fileId, version: 1, thumb: await e2ee.encryptThumb(key, spaceId, fileId, new Uint8Array(bytes)) });
+    }
+    return { id, contracts };
+  })());
+}
+async function openSecretFolder(page: Page, ctx: SceneContext, view: "list" | "tiles") {
+  const { id } = await secretFolderFixture(ctx);
+  await folderLook(page, view);
+  await ctx.open(`#page=${id}`);
+  await page.locator(".e2ee-gate").getByRole("button", { name: "Unlock" }).click();
+  const dialog = page.getByRole("dialog", { name: "Unlock encrypted spaces" });
+  await dialog.getByLabel("Passphrase").fill(SECRET_PASSPHRASE);
+  await dialog.getByRole("button", { name: "Unlock", exact: true }).click();
+  await page.getByText("Passport Anna.png").waitFor({ timeout: 20_000 });
+  await folderDates(page);
+}
+const secretCovers = ["components/encrypted-folder.tsx", "components/encrypted-files.ts", "app/folder.css"];
+const secretScenes: Scene[] = [
+  {
+    id: "encrypted-folder",
+    group: "Pages",
+    title: "Folder in an encrypted space",
+    covers: [...secretCovers, "components/e2ee.tsx"],
+    instanceSettings: {},
+    steps: (page, ctx) => openSecretFolder(page, ctx, "list"),
+  },
+  {
+    id: "encrypted-folder-tiles",
+    group: "Pages",
+    title: "Folder in an encrypted space as tiles",
+    covers: secretCovers,
+    instanceSettings: {},
+    steps: (page, ctx) => openSecretFolder(page, ctx, "tiles"),
+  },
+  {
+    id: "encrypted-folder-versions",
+    group: "Dialogs",
+    title: "Versions of a file in an encrypted folder",
+    covers: ["components/encrypted-folder-dialogs.tsx", "app/file-versions.css"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      await openSecretFolder(page, ctx, "list");
+      await button(page, "Actions for Tax return 2025.pdf").click();
+      await page.getByRole("menuitem", { name: "Versions …" }).click();
+      await waitDialog(page, "Versions");
+      await page.locator(".file-version").first().waitFor();
+    },
+  },
+  {
+    // Out of the encrypted space: what that means is said first.
+    id: "encrypted-folder-move",
+    group: "Dialogs",
+    title: "Copy a file out of an encrypted folder",
+    covers: ["components/folder-target-dialog.tsx"],
+    instanceSettings: {},
+    steps: async (page, ctx) => {
+      const target = `Shared papers (${ctx.variant.id})`;
+      await ctx.fixture({ kind: "folder", title: target });
+      await openSecretFolder(page, ctx, "list");
+      await button(page, "Actions for Living will and power of attorney, signed copy of March.pdf").click();
+      await page.getByRole("menuitem", { name: "Copy to folder …" }).click();
+      await waitDialog(page, "Copy to a folder");
+      await page.getByLabel("Search folder").fill(target);
+      await page.getByRole("option").filter({ hasText: target }).first().click();
+      await page.getByText("stored readable").waitFor();
+    },
+  },
+];
+
 export const SCENES: Scene[] = [
   ...pages,
   ...folderScenes,
   ...folderTreeScenes,
   ...collectScenes,
+  ...officeScenes,
   ...fileVersionScenes,
   ...editorScenes,
   ...databaseScenes,
@@ -10271,6 +10655,7 @@ export const SCENES: Scene[] = [
   ...journalScenes,
   ...dialogScenes,
   ...sectionScenes,
+  ...driveScenes,
   ...appUnlockScenes,
   ...authScenes,
   ...appointmentScenes,
@@ -10283,4 +10668,5 @@ export const SCENES: Scene[] = [
   ...displayScenes,
   ...presentScenes,
   ...themeScenes,
+  ...secretScenes,
 ];

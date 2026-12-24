@@ -173,6 +173,11 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
   const [versions, setVersions] = useState<InkVersion[] | null>(null);
   useEffect(() => {
     let alive = true;
+    // Decrypted on this device (#1662): the server has no annotations of it.
+    if (src.startsWith("blob:")) {
+      setInk({ version: 0, canEdit: false });
+      return;
+    }
     api<{ doc: InkDoc; version: number; canEdit: boolean; fileVersion?: number }>(inkUrl)
       .then((data) => {
         if (!alive) return;
@@ -187,7 +192,7 @@ export function usePdfAnnotations(src: string, title: string, annotating: boolea
     return () => {
       alive = false;
     };
-  }, [inkUrl, reset, content]);
+  }, [src, inkUrl, reset, content]);
   const inkRef = useRef(ink);
   inkRef.current = ink;
 

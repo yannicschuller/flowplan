@@ -55,6 +55,7 @@ const secretActions = new Set([
   "token.create",
   "calendar.feed",
   "calendar.caldav",
+  "webdav.create",
   "inbound.save",
   "inbound.rotate",
   "share.create",

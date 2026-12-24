@@ -21,6 +21,10 @@ export const securityKinds = {
   "account.2fa_off": { severity: "warn", de: "Zwei-Faktor ausgeschaltet", en: "Two-factor turned off" },
   "account.token_created": { severity: "info", de: "API-Token erstellt", en: "API token created" },
   "account.token_revoked": { severity: "info", de: "API-Token widerrufen", en: "API token revoked" },
+  // App passwords for folders over WebDAV (#1663, lib/webdav-passwords.ts).
+  "account.webdav_created": { severity: "info", de: "WebDAV-Passwort erstellt", en: "WebDAV password created" },
+  "account.webdav_revoked": { severity: "info", de: "WebDAV-Passwort widerrufen", en: "WebDAV password revoked" },
+  "webdav.refused": { severity: "warn", de: "WebDAV-Anmeldung abgewiesen", en: "WebDAV sign-in refused" },
   "account.messenger_added": { severity: "info", de: "Chat-App verbunden", en: "Chat app connected" },
   "account.messenger_removed": { severity: "info", de: "Chat-App getrennt", en: "Chat app disconnected" },
   // A dormant account woken up (lib/dormant-accounts.ts): by the e-mail
@@ -74,6 +78,9 @@ export const securityKinds = {
   "request.origin": { severity: "warn", de: "Anfrage von fremder Herkunft", en: "Request from a foreign origin" },
   "request.probing": { severity: "warn", de: "Viele abgewiesene Anfragen", en: "Many refused requests" },
   "blocked.ssrf": { severity: "warn", de: "Interne Adresse abgewiesen (SSRF)", en: "Internal address refused (SSRF)" },
+  // The office server (#1664, lib/wopi.ts): a request with a valid token
+  // that its keys did not sign.
+  "office.proof": { severity: "warn", de: "Office-Anfrage ohne gültige Signatur abgewiesen", en: "Office request without a valid signature refused" },
   "blocked.content": { severity: "warn", de: "Gefährlicher Inhalt abgewiesen", en: "Dangerous content refused" },
   "security.block": { severity: "warn", de: "Adresse gesperrt", en: "Address blocked" },
   "security.unblock": { severity: "info", de: "Sperre aufgehoben", en: "Block lifted" },

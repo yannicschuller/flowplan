@@ -69,5 +69,9 @@ export async function schedulingDueRound(now = Date.now()) {
   fired += await (await import("../appointments/rounds")).appointmentsRound(now);
   // Files sent through links (#1661): one message per visit, what is forgotten.
   await (await import("../collect-visits")).collectRound(now);
+  // Office editors nobody has open any more (#1664).
+  await (await import("../office-sessions")).officeRound(now);
+  // Locks and leftovers of network drives (#1663).
+  await (await import("../webdav-passwords")).webdavRound(now);
   return fired;
 }

@@ -29,6 +29,7 @@ import { copyFile } from "node:fs/promises";
 import { linkSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { all, audit, id, lockFor, nowText, one, run, sql, transaction } from "./db";
 import { HttpError } from "./auth";
+import { isEncryptedPage } from "./e2ee-server";
 import { readableFile, type StoredFile } from "./file-access";
 import { sameFileKind, versionName } from "./file-kinds";
 import { addFormerName } from "./file-live-names";
@@ -46,7 +47,7 @@ import { requireModuleIn } from "./workspace-modules";
 // Annotations were all rubbed out again: the row stays, without items.
 const INKED = `data NOT LIKE '%"pages":{}%'`;
 export const VERSION_CHAT = "Dateien aus dem Chat haben keine Versionen.";
-export const VERSION_ENCRYPTED = "In verschlüsselten Bereichen gibt es noch keine Dateiversionen.";
+export const VERSION_ENCRYPTED = "In verschlüsselten Bereichen haben nur Dateien in Ordnern Versionen.";
 export const VERSION_ATTACHED = "Diese Datei gehört zu einer Aufnahme, einem Clip oder einem Kommentar und lässt sich nicht ersetzen.";
 export const VERSION_NOTEBOOK = "Dateien eines Notizbuchs lassen sich nicht ersetzen: Seine Blätter beziehen sich auf die Seiten der Datei.";
 export const VERSION_KIND = "Eine neue Version muss dieselbe Art von Datei sein, zum Beispiel ein PDF für ein PDF oder ein Bild für ein Bild. Lade die Datei sonst als eigene Datei hoch.";
@@ -80,6 +81,8 @@ type FileRow = {
   content_key: string | null;
   version: number;
   version_session: string | null;
+  // Its name and type, encrypted (#1662, lib/e2ee-folders.ts).
+  cipher: string | null;
 };
 type VersionRow = {
   id: string;
@@ -97,6 +100,7 @@ type VersionRow = {
   created_by: string | null;
   created_at: string;
   replaced_at: number;
+  cipher: string | null;
 };
 
 // How many earlier versions a file keeps (0: none) and for how many days
@@ -128,7 +132,9 @@ async function attached(file: { id: string; page_id: string }) {
 // The file, its page and why this person may not replace its content (null:
 // they may). Missing for them as for every other change of it.
 export async function versionChange(user: Identity, fileId: string): Promise<{ file: { id: string }; page: Page | null; blocked: VersionBlock | null }> {
-  const { file, page, blocked } = await fileChange(user, fileId);
+  const { file, page, fixed, blocked: refused } = await fileChange(user, fileId);
+  // Encrypted on the device, a folder's file keeps its versions there too.
+  const blocked = refused === "encrypted" && file.in_folder && file.cipher ? fixed! : refused;
   if (blocked || !page) return { file, page, blocked: blocked ?? "read-only" };
   if (page.kind === "notebook") return { file, page, blocked: "notebook" };
   return { file, page, blocked: (await attached({ id: file.id, page_id: page.id })) ? "attached" : null };
@@ -165,6 +171,11 @@ export type ReplaceOptions = {
   session?: string | null;
   // The version that is brought back (restoreFileVersion).
   restore?: VersionRow;
+  // Saved under the same name over WebDAV (#1663): what the file is follows
+  // from its extension, whatever its content is just now (empty, for one).
+  sameName?: boolean;
+  // Of a file in an encrypted folder (#1662): what goes with the content.
+  cipher?: string;
 };
 export type Replaced = { id: string; url: string; name: string; mime: string; size: number; version: number; unchanged?: boolean; placeholder?: { w: number; h: number; hash?: string } };
 
@@ -173,7 +184,9 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
   const { page: owner } = await requireVersionChange(user, fileId);
   const sha256 = next.sha256 ?? (await sha256File(next.path));
   const restore = options.restore;
-  const placeholder = restore ? { width: restore.width, height: restore.height, hash: restore.thumbhash } : await uploadPlaceholder(next.mime, owner.id, { size: next.size, read: () => readFileSync(next.path) });
+  const encrypted = await isEncryptedPage(owner);
+  if (encrypted && !options.cipher) throw new HttpError(409, VERSION_ENCRYPTED);
+  const placeholder = encrypted ? null : restore ? { width: restore.width, height: restore.height, hash: restore.thumbhash } : await uploadPlaceholder(next.mime, owner.id, { size: next.size, read: () => readFileSync(next.path) });
   const key = id();
   const path = uploadPath(key);
   mkdirSync(uploadsDir(), { recursive: true });
@@ -193,8 +206,10 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
       const { page } = await requireVersionChange(user, fileId);
       const file = await one<FileRow>(`SELECT * FROM files WHERE id=?${sql.forUpdate()}`, fileId);
       if (!file) throw new HttpError(404, "Datei fehlt.");
+      // Never the one kind of content over the other.
+      if (!!file.cipher !== encrypted) throw new HttpError(409, VERSION_CONFLICT);
       if (options.expected !== undefined && options.expected !== null && options.expected !== file.version) throw new HttpError(409, VERSION_CONFLICT);
-      if (!restore && !sameFileKind(file, next)) throw new HttpError(409, VERSION_KIND);
+      if (!restore && !options.sameName && !sameFileKind(file, next)) throw new HttpError(409, VERSION_KIND);
       // The same content again (a save without a change): nothing to keep.
       if (!restore && file.sha256 && file.sha256 === sha256 && Number(file.size) === next.size) return { ...answer(file), unchanged: true };
       if (file.in_folder) await requireModuleIn("folders", page.workspace_id);
@@ -207,7 +222,8 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
       if (collapsed) await run("DELETE FROM file_versions WHERE id=?", versionId);
 
       let name = versionName(file.name || "Datei", next.name);
-      if (file.in_folder && name !== file.name) name = await (await import("./folders")).nameInFolder(page.id, name, file.id);
+      if (encrypted) name = file.name;
+      else if (file.in_folder && name !== file.name) name = await (await import("./folders")).nameInFolder(page.id, name, file.id);
       await run(
         `UPDATE files SET content_key=?,version=version+1,content_at=?,version_session=?,name=?,former_names=?,mime=?,size=?,sha256=?,source_sha256=?,created_by=?,created_at=?,width=?,height=?,thumbhash=? WHERE id=?`,
         key,
@@ -227,6 +243,11 @@ export async function replaceFileContent(user: Identity, fileId: string, next: N
         file.id,
       );
       if (restore) await bringBack(file.id, restore);
+      if (encrypted) {
+        await run("UPDATE files SET cipher=? WHERE id=?", options.cipher!, file.id);
+        // The picture showed the content before; the device sends a new one.
+        await run("DELETE FROM e2ee_file_thumbs WHERE file_id=?", file.id);
+      }
       // Read anew from the content in the background (lib/file-text.ts).
       await run("DELETE FROM file_texts WHERE file_id=?", file.id);
       const { max } = await versionLimits();
@@ -264,7 +285,7 @@ async function keepCurrent(file: FileRow) {
   const versionId = id();
   const credit = await one<Record<string, string>>("SELECT provider,author,author_url,source_url,title,license,license_url FROM file_credits WHERE file_id=?", file.id);
   await run(
-    `INSERT INTO file_versions(id,file_id,version,content_key,name,mime,size,sha256,width,height,thumbhash,credit,created_by,created_at,replaced_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    `INSERT INTO file_versions(id,file_id,version,content_key,name,mime,size,sha256,width,height,thumbhash,credit,created_by,created_at,replaced_at,cipher) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     versionId,
     file.id,
     file.version,
@@ -280,6 +301,7 @@ async function keepCurrent(file: FileRow) {
     file.created_by,
     file.created_at,
     Date.now(),
+    file.cipher,
   );
   await run("DELETE FROM file_credits WHERE file_id=?", file.id);
   const ink = await one<{ version: number; data: string; text: string; recognized: string; updated_by: string | null; updated_at: number }>("SELECT version,data,text,recognized,updated_by,updated_at FROM file_ink WHERE file_id=?", file.id);
@@ -321,8 +343,10 @@ const versionRow = async (fileId: string, versionId: string) => await one<Versio
 
 // An earlier version becomes the current content again – as a new version:
 // what was current is kept, and so is the one brought back.
-export async function restoreFileVersion(user: Identity, fileId: string, versionId: string, expected?: number | null): Promise<Replaced> {
-  await requireVersionChange(user, fileId);
+export async function restoreFileVersion(user: Identity, fileId: string, versionId: string, expected?: number | null, sealed?: unknown): Promise<Replaced> {
+  const { page } = await requireVersionChange(user, fileId);
+  // Its name of now with the type of then, encrypted on the device (#1662).
+  const cipher = (await isEncryptedPage(page)) ? await (await import("./e2ee-folders")).fileCipher(user, page, sealed) : undefined;
   const version = await versionRow(fileId, versionId);
   if (!version) throw new HttpError(404, VERSION_MISSING);
   const source = await localContent(version.content_key);
@@ -334,7 +358,7 @@ export async function restoreFileVersion(user: Identity, fileId: string, version
   const path = `${dir}/${id()}.restore`;
   try {
     await copyFile(source, path);
-    return await replaceFileContent(user, fileId, { path, name: version.name, mime: version.mime, size: statSync(path).size, sha256: version.sha256 }, { expected, restore: version });
+    return await replaceFileContent(user, fileId, { path, name: version.name, mime: version.mime, size: statSync(path).size, sha256: version.sha256 }, { expected, restore: version, cipher });
   } finally {
     rmSync(path, { force: true });
   }
@@ -368,6 +392,8 @@ export type FileVersion = {
   // Drawn on: its annotations come back with it.
   annotated: boolean;
   url: string;
+  // Its name and type, encrypted (#1662).
+  cipher?: string;
 };
 export type FileVersions = {
   id: string;
@@ -420,6 +446,7 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
         ...by(Number(file.version), file.created_by, person?.name),
         annotated: !!(await one(`SELECT 1 FROM file_ink WHERE file_id=? AND ${INKED}`, file.id)),
         url,
+        ...(file.cipher ? { cipher: file.cipher } : {}),
       },
       ...rows.map((v) => ({
         id: v.id,
@@ -431,6 +458,7 @@ export async function listFileVersions(user: Identity, fileId: string): Promise<
         ...by(Number(v.version), v.created_by, v.person),
         annotated: Number(v.inked) > 0,
         url: `${url}?fileVersion=${v.id}`,
+        ...(v.cipher ? { cipher: v.cipher } : {}),
       })),
     ],
     linkedPages: Number(linked?.n || 0),

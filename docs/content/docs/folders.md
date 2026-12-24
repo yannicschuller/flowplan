@@ -36,6 +36,7 @@ Auf einmal gehen 20.000 Dateien und 2.000 Ordner, höchstens 20 ineinander. Brow
 - **Liste oder Kacheln**: Der Umschalter rechts oben wechselt die Darstellung. Das Gerät merkt sie sich, ebenso die Sortierung nach Name, Datum, Größe, Art oder Person.
 - **Filtern**: nach einem Teil des Namens, nach der Art und – wenn mehrere Leute hochgeladen haben – nach der Person.
 - **Öffnen**: Ein Klick zeigt Bilder, PDFs, Tabellen, Office-Dateien und 3D-Modelle in der gewohnten [Vorschau](/file-previews).
+- **Bearbeiten**: Mit einem Office-Server lassen sich [Office-Dateien direkt hier bearbeiten](/office-editing) und neue anlegen.
 
 Die [Suche](/search-and-notifications) findet die Dateien nach Namen, und [Medien](/media-library) nennt zu jeder Datei ihren Ordner.
 
@@ -65,6 +66,10 @@ Zieh Dateien auf einen anderen Ordner, in der Ansicht oder in der Seitenleiste, 
 - auf welchen Seiten sie für Leute ohne Zugriff auf den Zielordner fehlt.
 
 Verschieben lassen sich nur Dateien aus Ordnern. Eine Datei aus einem Dokument kopierst du in einen Ordner; die Kopie ist eine eigene Datei mit eigener Adresse und belegt eigenen Speicher.
+
+## Im Finder oder Explorer öffnen {since=0.17.0}
+
+Ist es auf deiner Instanz eingeschaltet, öffnest du deine Ordner auch als [Netzlaufwerk](/network-drive) auf dem Computer, mit einem App-Passwort aus den Einstellungen.
 
 ## Rechte und Teilen {since=0.17.0}
 
@@ -113,7 +118,7 @@ Der [Markdown-Export](/export) als ZIP nimmt die Dateien mit, bis er etwa 60 MB 
 
 ## Grenzen {since=0.17.0}
 
-- In [verschlüsselten Bereichen](/encrypted-spaces) gibt es noch keine Ordner.
+- In [verschlüsselten Bereichen](/encrypted-spaces#ordner) gibt es kein Sammeln, kein Netzlaufwerk und keine Office-Bearbeitung, und eine Datei darf höchstens 50 MB haben.
 - Ein Ordner lässt sich nicht als Vorlage speichern. **Duplizieren** nimmt seinen Inhalt mit.
 - Offline zeigt ein Ordner seine Dateien nicht.
 
