@@ -7828,6 +7828,7 @@
   "Flowlet action": "Action de Flowlet",
   "Flowlet event": "Événement de Flowlet",
   "Flowlet installed. Insert it into a page with /Flowlet.": "Flowlet installé. Insérez-le dans une page avec /Flowlet.",
+  "Flowlet menu": "Menu du Flowlet",
   "Flowlet not found.": "Flowlet introuvable.",
   "Flowlet uploaded.": "Flowlet téléversé.",
   "Flowlet views exist only in the database itself.": "Les vues Flowlet n’existent que dans la base de données elle-même.",

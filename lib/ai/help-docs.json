@@ -8034,6 +8034,7 @@
     "Dashboard Bearbeiten → Kachel hinzufügen, Art Flowlet.",
     "Datenbank Ansicht hinzufügen → Flowlet. Die Ansicht selbst ist die erste Datenquelle: Ihr Filter und ihre Sortierung, deine eigenen Filter und die Suche gelten, bevor das Flowlet die Einträge bekommt. Welche Eigenschaft welche ist, stellst du unter Datenquellen ein.",
     "Whiteboard + → Flowlet (am Handy unter Weitere Werkzeuge).",
+    "– In einer Karte der Startseite oder eines Dashboards gehören Rahmen und Titel der Karte. Zeigt dein Flowlet selbst eine Überschrift, blende sie dort aus: flowlet.context() nennt den Ort als surface (home, dashboard). {since=0.17.0}",
     "– Auf einem Whiteboard zeigt das Flowlet nur an, bis du Bedienen drückst oder es doppelt anklickst: Verschieben, Zoomen, Auswählen und der Pencil gehören dem Board. Esc, ein Klick daneben oder ein anderes Werkzeug beendet es. Flowlets außerhalb des Bildes werden nach ein paar Sekunden entladen, und höchstens 12 laufen gleichzeitig.",
     "– Der Zustand ist höchstens 16 KB groß je Kachel, Ansicht oder Element. Ihn zu ändern braucht Bearbeitungsrechte an der Seite; auf einem Whiteboard ist er kein Schritt von „Rückgängig“.",
     "– Ohne Konto gibt es keinen Rahmen: Wer einen Link oder eine Veröffentlichung besucht, sieht höchstens den Namen; Standbilder gibt es nur für Blöcke in Dokumenten und Einträgen. Bildschirme lassen Flowlets weg. In verknüpften Datenbanken gibt es keine Flowlet-Ansichten.",
@@ -9057,7 +9058,16 @@
    "heading": "Flowlets",
    "anchor": "flowlets",
    "paragraphs": [
-    "Jeder Block der Flowlets des Arbeitsbereichs kann ein Widget sein: Wähle ihn in der Auswahl unter Flowlets. Überschrift, Größe und welches Flowlet es zeigt, stellst du wie bei jedem Widget im Zahnrad ein; seine Datenquellen verknüpfst du im Widget selbst mit Datenquellen, wie in einem Dokument.",
+    "Jeder Block der Flowlets des Arbeitsbereichs kann ein Widget sein: Wähle ihn in der Auswahl unter Flowlets. Überschrift, Größe und welches Flowlet es zeigt, stellst du wie bei jedem Widget im Zahnrad ein; seine Datenquellen verknüpfst du im Widget selbst."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Widgets der Startseite",
+   "heading": "Das Menü im Kopf",
+   "anchor": "das-menue-im-kopf",
+   "paragraphs": [
+    "Das Widget ist der Rahmen des Flowlets: ein Titel, keine zweite Umrandung, keine Fußzeile. Datenquellen und Bearbeiten stehen im Menü ⋯ neben dem Titel. Es erscheint, sobald du auf das Widget zeigst oder es mit der Tastatur erreichst; auf dem Handy ist es immer da. Auf Dashboards ist es genauso.",
     "Das Widget zeigt das Flowlet im selben abgeschotteten Rahmen wie in einem Dokument, mit derselben Freigabe und nur deinen Rechten, aber ohne Seite: Ein Flowlet erfährt hier keinen Seitentitel. Wurde das Flowlet entfernt, ausgeschaltet oder gesperrt, zeigt das Widget einen kurzen Hinweis und behält seine Einstellungen, bis es zurück ist."
    ]
   },
@@ -30178,6 +30188,7 @@
     "Dashboard Edit → Add tile, type Flowlet.",
     "Database Add view → Flowlet. The view itself is the first data source: its filter and sort, your own filters and the search apply before the Flowlet gets the records. Which property is which is set under Data sources.",
     "Whiteboard + → Flowlet (on phones under More tools).",
+    "– In a card of the home page or a dashboard, the border and the title belong to the card. If your Flowlet shows a heading of its own, hide it there: flowlet.context() names the place as surface (home, dashboard). {since=0.17.0}",
     "– On a whiteboard the Flowlet only shows until you press Use or double-click it: panning, zooming, selecting and the Pencil stay the board's. Esc, a click elsewhere or another tool ends it. Flowlets out of sight are unloaded after a few seconds, and at most 12 run at a time.",
     "– State is at most 16 KB per tile, view or element. Changing it needs edit rights on the page; on a whiteboard it is no undo step of the board.",
     "– Without an account there is no frame: visitors of a link or publication see at most the Flowlet's name; still pictures exist only for blocks in documents and records. Displays leave Flowlets out. Flowlet views do not exist in linked databases.",
@@ -31201,7 +31212,16 @@
    "heading": "Flowlets",
    "anchor": "flowlets",
    "paragraphs": [
-    "Each block of the workspace's Flowlets can be a widget: pick it under Flowlets in the gallery. Its heading, size and the choice of Flowlet are set in the gear like any widget's; its data sources are bound in the widget itself with Data sources, as in a document.",
+    "Each block of the workspace's Flowlets can be a widget: pick it under Flowlets in the gallery. Its heading, size and the choice of Flowlet are set in the gear like any widget's; its data sources are bound in the widget itself."
+   ]
+  },
+  {
+   "slug": "home-widgets",
+   "page": "Home page widgets",
+   "heading": "The menu in the heading",
+   "anchor": "the-menu-in-the-heading",
+   "paragraphs": [
+    "The widget is the Flowlet's frame: one title, no second border, no caption. Data sources and Edit are in the ⋯ menu next to the title. It appears when you point at the widget or reach it with the keyboard; on phones it is always there. Dashboards work the same way.",
     "The widget shows the Flowlet in the same isolated frame as in a document, with the same approval and only your rights, but without a page: a Flowlet learns no page title here. If the Flowlet was removed, switched off or blocked, the widget shows a short note and keeps its settings until it is back."
    ]
   },

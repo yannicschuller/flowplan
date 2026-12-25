@@ -1,0 +1,10 @@
+{
+  "section": "improvements",
+  "de": "Flowlets auf der Startseite und auf Dashboards fügen sich in ihre Karte ein: ein Titel, kein zweiter Rahmen, und Datenquellen und Bearbeiten stehen im Menü ⋯ neben dem Titel (Idee und erster Entwurf von yashha)",
+  "en": "Flowlets on the home page and dashboards fit into their card: one title, no second border, and data sources and editing are in the ⋯ menu next to the title (idea and first draft by yashha)",
+  "fr": "Les Flowlets de la page d’accueil et des tableaux de bord s’intègrent à leur carte : un seul titre, pas de second cadre, et les sources de données et la modification se trouvent dans le menu ⋯ à côté du titre (idée et première ébauche de yashha)",
+  "zh": "首页和仪表板上的 Flowlet 现在与卡片融为一体：只有一个标题，没有第二层边框，数据源和编辑位于标题旁的 ⋯ 菜单中（创意和初稿来自 yashha）",
+  "issues": [
+    1730
+  ]
+}
