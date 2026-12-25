@@ -441,7 +441,7 @@ function KindStep({
         ? t("Termine eines Kalenders in der Tagesleiste deines Journals – nur lesen.", "A calendar's events in your journal's day bar – read only.")
         : t("Dafür braucht es ein Journal, in dem du schreiben darfst.", "This needs a journal you may write in.")
       : tile.kind === "device"
-        ? t("Nur lesen: Wähle sie in den App-Einstellungen unter „Gerätekalender“ aus.", "Read only: choose them in the app settings under “Device calendars”.")
+        ? t("Nur lesen: Wähle sie in den App-Einstellungen aus.", "Read only: choose them in the app settings.")
         : tile.kind === "account"
         ? t("Schon verbunden: einen Kalender davon mit einer Ansicht synchronisieren.", "Connected already: sync one of its calendars with a view.")
         : tile.kind === "caldav"

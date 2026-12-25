@@ -16,7 +16,7 @@ The events from about 30 days back to a year ahead come along, each event of a s
 
 ## Connecting a calendar {since=0.16.0}
 
-You pick the calendars in the app settings under **Device calendars** and allow the app to read them the first time. On iPhone, iPad and Android you open them under **Settings → Offline & devices → Open app settings** {since=0.17.0}, under **Settings → Notifications → Open app settings** or under **Settings → Calendars & issues → Connect a calendar → Calendars on this device** {since=0.17.0}.
+You pick the calendars in the app settings under **Calendars** (up to app 1.6.1: **Device calendars**) and allow the app to read them the first time. On iPhone, iPad and Android you open them under **Settings → Offline & devices → Open app settings** {since=0.17.0}, under **Settings → Notifications → Open app settings** or under **Settings → Calendars & issues → Connect a calendar → Calendars on this device** {since=0.17.0}.
 
 On the first sync Flowplan makes the database **“Calendar (device)”**, for example “Private (Anna's iPhone)” – in your first private space of the workspace, never an encrypted one; without a private space it makes one called “Private”. The database opens in its calendar view.
 
