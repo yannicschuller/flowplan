@@ -422,10 +422,12 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
+/* From the top, so the pictures of a row line up when a name takes two lines. */
 .call-effect {
   display: flex;
   flex-direction: column;
   align-items: stretch;
+  justify-content: flex-start;
   gap: 3px;
   min-width: 0;
   padding: 3px;

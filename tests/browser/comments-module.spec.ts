@@ -101,13 +101,20 @@ test("comments off for the instance or hidden by one person: no bar, button or r
     await page.goto(`${origin}/#page=${doc.id}`);
     const editor = page.locator(".tiptap.document-editor");
     await expect(editor).toContainText("Alpha Bravo", { timeout: LOAD });
-    await editor.evaluate((el) => {
-      const e = (el as HTMLElement & { editor: any }).editor;
-      e.commands.focus();
-      e.commands.setTextSelection({ from: 7, to: 12 });
-    });
-    await page.keyboard.press("ControlOrMeta+Alt+m");
-    await page.getByLabel("Kommentar zur Textstelle", { exact: true }).fill("Offene Textstelle");
+    const passage = page.getByLabel("Kommentar zur Textstelle", { exact: true });
+    // Right after opening, the document may still be connecting or the editor
+    // not focused yet: again until the form is there.
+    await expect(async () => {
+      await editor.evaluate((el) => {
+        const e = (el as HTMLElement & { editor: any }).editor;
+        e.commands.focus();
+        e.commands.setTextSelection({ from: 7, to: 12 });
+      });
+      await expect(editor).toBeFocused({ timeout: 2_000 });
+      await page.keyboard.press("ControlOrMeta+Alt+m");
+      await expect(passage).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: LOAD });
+    await passage.fill("Offene Textstelle");
     await page.getByRole("button", { name: "Kommentar senden", exact: true }).click();
     await expect(page.locator(".inline-comment-message")).toContainText("Offene Textstelle");
 

@@ -81,6 +81,10 @@ export default defineConfig({
     // they state the language themselves.
     locale: "de-DE",
     extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9" },
+    // A click on something that never becomes clickable fails here, naming
+    // the element and what is in its way, instead of using up the whole
+    // test's time in silence (#1249).
+    actionTimeout: 45_000,
     screenshot: "only-on-failure",
     ...(executablePath ? { launchOptions: { executablePath } } : {}),
   },

@@ -214,7 +214,9 @@ test("the default of a choice: a new one starts on the smallest model, the picke
     await expect.poll(() => stored()).toEqual({ choice: 1, default_model: "smallest" });
 
     // The member's picker: Haiku is the default and in use.
+    // Loaded anew: an open page asks for the changed rule only once a minute.
     await page.goto(`/#page=${doc.id}`);
+    await page.reload();
     await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 60_000 });
     await page.locator(".main-nav").getByRole("button", { name: "KI fragen" }).click();
     const panel = page.getByRole("complementary", { name: "KI fragen" });
@@ -230,6 +232,7 @@ test("the default of a choice: a new one starts on the smallest model, the picke
     await defaults.selectOption("largest");
     await expect.poll(() => stored()).toEqual({ choice: 1, default_model: null });
     await page.goto(`/#page=${doc.id}`);
+    await page.reload();
     await expect(page.locator(".page-content .ProseMirror").first()).toBeVisible({ timeout: 60_000 });
     await page.locator(".main-nav").getByRole("button", { name: "KI fragen" }).click();
     await panel.getByRole("button", { name: "Modell: Opus 4.5 – ändern" }).click();
