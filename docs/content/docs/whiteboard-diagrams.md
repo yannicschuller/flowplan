@@ -14,6 +14,10 @@ Einen Zettel, eine Form oder einen Text auswählen und <kbd>Tab</kbd> drücken: 
 
 **Mindmap** unter **+** beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, **Tastenkürzel** unten rechts alle Tasten.
 
+#### Zweige an eine andere Stelle ziehen {since=0.17.0}
+
+Ein Thema mit der Maus oder einem Stift ziehen: Seine Unterthemen kommen mit. Auf einem anderen Thema wird es dessen Unterthema, zwischen zwei Themen ändert sich die Reihenfolge, auf der anderen Seite des zentralen Themas die Seite. Die Mindmap macht beim Ziehen Platz und zeigt das Ergebnis schon vor dem Loslassen. <kbd>Esc</kbd> bricht ab. Das zentrale Thema verschiebt die ganze Mindmap.
+
 | Taste | Wirkung |
 | --- | --- |
 | <kbd>Tab</kbd> / <kbd>Enter</kbd> | Unterthema / Geschwister darunter |
