@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { recordAction } from "./phone-record";
 
 // Sections of a record's properties (#646): with "Darstellung und Layout" (⋯ menu) open an
 // editor adds a section, moves properties into it (the move dialog, Alt +
@@ -63,11 +64,14 @@ test("record properties are grouped in sections that fold and go away again", as
     return entry;
   };
   // The layout editor, from the ⋯ menu ("Darstellung und Layout"): a popover
-  // on desktop, a block of the record on phones. The section controls sit in
-  // the record while it is open.
+  // on desktop; on phones "Layout anpassen" in the record's sheet opens a
+  // block of the record. The section controls sit in the record while it is open.
   const openLayout = async (record: ReturnType<Page["getByRole"]>) => {
-    await record.getByRole("button", { name: "Weitere Aktionen" }).click();
-    await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
+    if (mobile) await recordAction(page, record, "Layout anpassen");
+    else {
+      await record.getByRole("button", { name: "Weitere Aktionen" }).click();
+      await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
+    }
     if (!mobile) await expect(page.getByRole("dialog", { name: "Layout der Einträge" })).toBeVisible();
     return record;
   };

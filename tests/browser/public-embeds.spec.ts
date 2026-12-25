@@ -1,5 +1,6 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { expect } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 
 fixedToolbarTest("published pages show linked views of published databases", async ({
   page,
@@ -45,6 +46,7 @@ fixedToolbarTest("published pages show linked views of published databases", asy
   });
   await page.goto(`/#page=${host.id}`);
   await page.getByLabel("Dokumentinhalt", { exact: true }).click();
+  await startWriting(page);
   await page
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();

@@ -10,6 +10,8 @@ import { Modal, PageIcon, api } from "@/modules/ui/ui/ui";
 import { ContextMenu, type ContextMenuItem } from "@/modules/ui/ui/context-menu";
 import { openAsItems } from "@/modules/databases/ui/open-as-menu";
 import type { PageOpenPref } from "@/modules/database-model/page-open-pref";
+import { useMedia } from "@/modules/ui/ui/use-media";
+import { PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { useDatabaseEntries } from "@/modules/database-model/ui/database-picker";
 import { ROWS_BULK_MAX } from "@/modules/shared/bulk-limits";
 import { shownPageIcon } from "@/modules/document-model/page-link-icons";
@@ -87,6 +89,7 @@ export function RecordMenu({
   const t = useT();
   const many = count > 1;
   const mac = isMacPlatform();
+  const phone = useMedia(PHONE_MEDIA);
   const keys = shortcuts
     ? { duplicate: { label: mac ? "⌘D" : "Ctrl+D", keys: mac ? "Meta+D" : "Control+D" }, delete: { label: mac ? "⌫" : t("Entf", "Del"), keys: "Delete Backspace" } }
     : undefined;
@@ -104,7 +107,13 @@ export function RecordMenu({
         run: () => {},
         submenu: properties.map((p) => ({ icon: p.icon, label: p.name, run: () => onEditProperty(p.id) })),
       });
-    if (onOpen) first.push({ icon: <ArrowSquareOut />, label: t("Öffnen in", "Open in"), run: () => {}, submenu: openAsItems(t, { beside: true }, onOpen) });
+    // On a phone a record opens one way, across the screen.
+    if (onOpen)
+      first.push(
+        phone
+          ? { icon: <ArrowSquareOut />, label: t("Öffnen", "Open"), run: () => onOpen("center") }
+          : { icon: <ArrowSquareOut />, label: t("Öffnen in", "Open in"), run: () => {}, submenu: openAsItems(t, { beside: true }, onOpen) },
+      );
     if (onEditDate) first.push({ icon: <CalendarBlank />, label: t("Termin bearbeiten …", "Edit date …"), run: onEditDate });
     if (onCopyLink) first.push({ icon: <LinkIcon />, label: t("Link kopieren", "Copy link"), run: onCopyLink });
     if (editable) first.push({ icon: <CopySimple />, label: t("Duplizieren", "Duplicate"), run: onDuplicate, shortcut: keys?.duplicate });

@@ -35,6 +35,7 @@ test("follow a page, see changes since the last visit and recently viewed pages"
   await page.goto(`/#page=${pageId}`);
   // The creator follows the page (on phones: in the ⋯ menu).
   if (phoneTopBar(page)) {
+    // K-Note keeps "Folgen" among the tiles at the top of the sheet.
     const follow = (await openPageMenu(page)).getByRole("menuitemcheckbox", { name: "Folgen", exact: true });
     await expect(follow).toHaveAttribute("aria-checked", "true");
     await follow.click();

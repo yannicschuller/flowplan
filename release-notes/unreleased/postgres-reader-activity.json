@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Mit PostgreSQL schreiben Exporte, Suche und MCP-Abfragen keine Fehler „Record activity not recorded“ mehr ins Log und behalten ihre Datenbankverbindung",
+  "en": "With PostgreSQL, exports, search and MCP queries no longer log “Record activity not recorded” errors and keep their database connection",
+  "fr": "Avec PostgreSQL, les exports, la recherche et les requêtes MCP n’écrivent plus d’erreurs « Record activity not recorded » dans le journal et gardent leur connexion à la base",
+  "zh": "使用 PostgreSQL 时，导出、搜索和 MCP 查询不再在日志中写入“Record activity not recorded”错误，并会保留数据库连接",
+  "issues": []
+}

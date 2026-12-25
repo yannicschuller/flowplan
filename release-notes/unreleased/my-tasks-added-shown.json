@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Eine neue Aufgabe in „Meine Aufgaben“ wird hervorgehoben, oder eine Meldung sagt, wo sie ist. Filterbedingungen ohne Wert bleiben nicht mehr zurück",
+  "en": "A new task in My tasks is highlighted, or a message says where it is. Filter conditions without a value no longer stay behind",
+  "fr": "Une nouvelle tâche dans « Mes tâches » est mise en évidence, ou un message dit où elle se trouve. Les conditions de filtre sans valeur ne restent plus",
+  "zh": "“我的任务”中的新任务会突出显示，或提示其所在位置。没有值的筛选条件不再残留",
+  "issues": []
+}

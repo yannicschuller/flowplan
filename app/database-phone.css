@@ -548,7 +548,7 @@
 /* The properties as one group of rows: the name with its icon on the
    left, the value on the right with a chevron where a tap changes it. */
 .record-dialog-phone .record-properties-toggle {
-  min-height: 32px;
+  min-height: 44px;
   margin: 0 0 4px;
   padding: 0 4px;
   color: var(--muted);
@@ -713,8 +713,16 @@
 .record-dialog-phone .editor-wrapper:not(.focus-inside) .editor-toolbar.record-toolbar {
   display: none;
 }
-.modal.record-dialog-phone:has(.record-toolbar)::after {
+.modal.record-dialog-phone:not(:has(.editor-wrapper.writing)):has(.record-toolbar)::after {
   height: 24px;
+}
+/* The way to its database, of a record opened from elsewhere. */
+.record-to-database {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  margin-left: auto;
 }
 
 /* ---- The ⋯ sheet of the record ---- */

@@ -3,6 +3,12 @@ import { parseSettingsHash, settingsHash } from "./settings-sections";
 import { browseHash, parseBrowseHash } from "@/modules/ui/browse-location";
 import { mailHash, parseMailHash } from "@/modules/shared/mail-app-route";
 
+// The address of the settings' "Übersicht" (modules/settings-kit/settings-back.ts):
+// phones show the search and the list first, the cards are a page of their own.
+// Here, not in settings-back.ts, which reads the history's steps: stepOf needs it.
+export const SETTINGS_OVERVIEW = "settings/overview";
+export const isSettingsOverview = (hash: string) => hash.replace(/^#/, "") === SETTINGS_OVERVIEW;
+
 const TOP_SCREENS = ["home", "inbox", "tasks", "graph", "trash", "media", "study"];
 
 // The place a fragment stands for in the list of places visited: a page
@@ -34,6 +40,7 @@ export function stepOf(fragment: string): string | null {
     const target = parsePageLocation(hash);
     return target ? pageLocationHash({ pageId: target.pageId, rowId: target.rowId, full: target.full, edit: target.edit }).slice(1) : null;
   }
+  if (isSettingsOverview(hash)) return hash;
   const settings = parseSettingsHash(hash);
   if (settings) return settingsHash(settings).slice(1);
   if (SCREENS.includes(hash)) return hash;

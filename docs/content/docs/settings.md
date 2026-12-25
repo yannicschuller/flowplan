@@ -50,6 +50,8 @@ Auf den Seiten selbst sind die früheren Reiter ein Blatt mit Abschnitten, und A
 - **Instanz** (nur für Admins): eine Karte mit dem Zustand der Instanz – Störungen und Hinweise, Version, Laufzeit – und **Zur Instanz-Übersicht**. {since=0.13.0}
 - **Einstellungsstufe**: der Schalter für deine [Stufe](#einstellungsstufen).
 
+**Auf dem Handy** kommen zuerst die Suche und die Liste aller Abschnitte. Die Karten der Startseite öffnest du mit **Übersicht**, dem ersten Eintrag der Liste; die Stufe steht unter der Liste. Oben links führt ein einziger Pfeil zurück und sagt, wohin. {since=0.17.0}
+
 ### Vorschauen {since=0.11.6}
 
 Was du einstellst, siehst du gleich: **Darstellung & Sprache** zeigt eine Beispielseite, **Benachrichtigungen** je Kanal eine Beispielnachricht; auch Abschnitte der Instanz zeigen Vorschauen.

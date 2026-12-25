@@ -1,6 +1,6 @@
 // The swipe from the right edge goes forward (#647): in the app for iPhone,
-// iPad and Android, once the person has set "Wischen vom linken Rand" to
-// "Zurück" (modules/app-shell/edge-swipe-pref.ts) – the left edge then goes back, the
+// iPad and Android, while "Wischen vom linken Rand" is on
+// "Zurück" (modules/ui/edge-swipe-pref.ts) – the left edge then goes back, the
 // right one forward again, as the forward arrow at the top left does
 // (modules/settings-kit/history-nav.ts goForward). Only while there is a step forward;
 // with "Seitenleiste öffnen" (the default) the right edge stays the page's.

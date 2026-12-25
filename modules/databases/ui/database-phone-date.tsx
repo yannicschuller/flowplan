@@ -1,9 +1,9 @@
 "use client";
 import { useLayoutSync } from "@/modules/ui/ui/effects";
 // The date sheet on phones (#992): what a date property of the full-screen
-// record and of quick add opens. Quick choices as chips (Heute, Morgen,
-// Nächste Woche, Kein Datum), a month to tap a day in, a switch for the
-// time of day with a 24-hour clock, the
+// record and of quick add opens. Quick choices as chips (Heute, Jetzt with
+// a time of day (#904), Morgen, Nächste Woche, Kein Datum), a month to tap a
+// day in, a switch for the time of day with a 24-hour clock, the
 // reminder and the further date choices (recurrence, repeating task) as
 // rows, and "Fertig" at the sheet's foot. The month is the shared grid of
 // the date pickers (modules/ui/ui/calendar-grid.tsx, #1137). Every choice is saved at once;
@@ -17,7 +17,7 @@ import { Select } from "@/modules/ui/ui/select";
 import { serverMessage } from "@/modules/i18n/server-message";
 import { WEEK_START } from "@/modules/i18n/locale-tag";
 import { CalendarGrid } from "@/modules/ui/ui/calendar-grid";
-import { browserZone, dateInZone, dateToSave, draftDateValue, fieldValue, isTimed, repeatedLocalTime, InvalidDateDraft, type TimeChoice } from "@/modules/shared/date-values";
+import { browserZone, dateInZone, dateToSave, draftDateValue, fieldValue, isTimed, nowInZone, repeatedLocalTime, InvalidDateDraft, type TimeChoice } from "@/modules/shared/date-values";
 import { draftTime, hourLabel, minuteChoices, quickDates, withDay, withTime, type QuickDate } from "@/modules/database-model/database-phone";
 
 export type PhoneReminder = {
@@ -107,8 +107,10 @@ export function PhoneDatePanel<ChangeResult>({
     setError(t("Datum konnte nicht gespeichert werden. Bitte erneut versuchen.", "The date could not be saved. Please try again."));
   }
 
-  const chips: [QuickDate | "none", string][] = [
+  const nowChip: [QuickDate | "now" | "none", string][] = allowTime ? [["now", t("Jetzt", "Now")]] : [];
+  const chips: [QuickDate | "now" | "none", string][] = [
     ["today", t("Heute", "Today")],
+    ...nowChip,
     ["tomorrow", t("Morgen", "Tomorrow")],
     ["nextWeek", t("Nächste Woche", "Next week")],
     ["none", t("Kein Datum", "No date")],
@@ -117,6 +119,22 @@ export function PhoneDatePanel<ChangeResult>({
     <div className="phone-date flex flex-col gap-[0]">
       <div className="phone-date-chips flex flex-wrap gap-fixed-8 m-[0_0_theme(--spacing-fixed-12)]" role="group" aria-label={t("Schnellauswahl", "Quick choices")}>
         {chips.map(([id, label]) => {
+          if (id === "now")
+            return (
+              <button
+                key={id}
+                type="button"
+                className="phone-date-chip flex-[1_1_auto] min-h-fixed-40 p-[0_theme(--spacing-fixed-12)] whitespace-nowrap"
+                data-choice={id}
+                aria-label={t(`Jetzt: ${name}`, `Now: ${name}`)}
+                onClick={() => {
+                  const { local, occurrence } = nowInZone(zone);
+                  return save(local, occurrence);
+                }}
+              >
+                {label}
+              </button>
+            );
           const target = id === "none" ? "" : quick[id];
           return (
             <button

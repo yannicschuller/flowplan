@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from "@playwright/test";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID, randomBytes, createHash } from "node:crypto";
 import { join } from "node:path";
+import { recordAction } from "./phone-record";
 
 // The order of the properties on the record page (#305): editors move them
 // with the handle ("Nach oben", "An den Anfang", Alt + arrow keys) or drag
@@ -57,6 +58,8 @@ test("record properties are reordered for everyone, apart from the table's colum
     await page.goto(`/#page=${db.id}&row=${row.id}`);
     const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
     await expect(entry.locator(".row-properties")).toContainText("Fällig", { timeout: 30_000 });
+    // On a phone the handles come with "Eigenschaften anordnen".
+    if (mobile) await recordAction(page, entry, "Eigenschaften anordnen");
     return entry;
   };
   let entry = await open();

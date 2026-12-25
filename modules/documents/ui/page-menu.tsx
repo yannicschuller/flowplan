@@ -8,16 +8,23 @@
 // menu items (roles, checked state, arrow keys), so it reads and is found
 // alike. The dropdown is one flat list with a search field on top (typing
 // filters every entry, also those inside a Sub, which then show in the
-// list itself) and a footer; a Sub is a submenu in the dropdown and a
-// section of its own in the sheet.
+// list itself) and a footer; a Sub is a submenu in the dropdown.
+//
+// A sheet has levels: First holds the handful of entries people look for,
+// Sub ("Darstellung …") and More ("Mehr …") open a level of their own in
+// the same sheet, with a way back at its top; the browser's and the app's
+// back take the same step (modules/settings-kit/app-back.ts). In the dropdown More's
+// entries follow in the list. The page tree's own menu (Content) is built
+// from the same parts, so both read alike.
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
 import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
-import { Children, createContext, isValidElement, useContext, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { CaretRight, MagnifyingGlass } from "@phosphor-icons/react";
+import { Children, createContext, isValidElement, useContext, useRef, useState, type ComponentPropsWithoutRef, type KeyboardEvent, type ReactNode } from "react";
+import { CaretLeft, CaretRight, DotsThreeOutline, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
-import { useSubscription } from "@/modules/ui/ui/effects";
+import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { Modal } from "@/modules/ui/ui/ui";
+import { addBackCloser } from "@/modules/settings-kit/app-back";
 import { nextMenuIndex } from "@/modules/ui/menu-keys";
 
 // Set inside the sheet: closes it after an entry was chosen.
@@ -41,6 +48,29 @@ function useMatch(children: ReactNode) {
   return `${textOf(children)} ${sub}`.toLowerCase().includes(query);
 }
 
+// The level a sheet shows: null the first one, else the label of the Sub or
+// More that is open. Not set in the dropdown.
+const Levels = createContext<{ level: string | null; open: (level: string | null) => void } | null>(null);
+
+function useLevels(sheet: boolean) {
+  const [level, open] = useState<string | null>(null);
+  // Back leaves the level first, then closes the sheet.
+  useSubscription(() => (level === null ? () => {} : addBackCloser(() => open(null))), [level]);
+  const value = sheet ? { level, open } : null;
+  return { level: sheet ? level : null, open, value };
+}
+
+// The content of a menu opened by a right click or a long press (the page
+// tree): Radix's, with the levels while it is a sheet.
+export function Content({ sheet, children, ...props }: { sheet: boolean } & Omit<ComponentPropsWithoutRef<typeof MenuContent>, "sheetTitle">) {
+  const levels = useLevels(sheet);
+  return (
+    <MenuContent {...props} sheetTitle={levels.level ?? undefined}>
+      <Levels.Provider value={levels.value}>{children}</Levels.Provider>
+    </MenuContent>
+  );
+}
+
 export function Root({
   label,
   sheet,
@@ -59,6 +89,11 @@ export function Root({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
+  const levels = useLevels(sheet);
+  const close = () => {
+    setOpen(false);
+    levels.open(null);
+  };
   if (!sheet)
     return (
       <Dropdown.Root onOpenChange={(next) => next || setQuery("")}>
@@ -92,9 +127,9 @@ export function Root({
       <Modal
         open={open}
         sheet
-        title={label}
+        title={levels.level ?? label}
         className="page-menu-sheet"
-        onClose={() => setOpen(false)}
+        onClose={close}
         onCloseAutoFocus={(event) => {
           // A chosen entry may open a dialog of its own, which keeps the
           // focus; otherwise it returns to "⋯" (also after a tap, which on
@@ -106,11 +141,13 @@ export function Root({
           });
         }}
       >
-        <SheetMenu.Provider value={() => setOpen(false)}>
-          <div className="page-menu-sheet-list display-grid gap-fixed-2 m-[0_calc(-1*theme(--spacing-fixed-12))]" role="menu" aria-label={label} onKeyDown={moveFocus}>
-            {children}
-            {footer}
-          </div>
+        <SheetMenu.Provider value={close}>
+          <Levels.Provider value={levels.value}>
+            <div className="page-menu-sheet-list display-grid gap-fixed-2 m-[0_calc(-1*theme(--spacing-fixed-12))]" role="menu" aria-label={label} onKeyDown={moveFocus}>
+              {children}
+              {levels.level === null && footer}
+            </div>
+          </Levels.Provider>
         </SheetMenu.Provider>
       </Modal>
     </>
@@ -325,31 +362,64 @@ export function Footer({ children }: { children: ReactNode }) {
   );
 }
 
-// A labelled part of the sheet (a Sub on a phone): a group named by its
-// label, with a line above unless it comes first. Left out when none of its
-// entries applies.
-function SheetSection({ label, children }: { label: string; children: ReactNode }) {
-  if (!Children.toArray(children).length) return null;
+// What the first level shows; gone while another level is open.
+export function First({ children }: { children: ReactNode }) {
+  return useContext(Levels)?.level ? null : <>{children}</>;
+}
+
+// A level of its own in the sheet: an entry on the first one ("Mehr …") and,
+// once chosen, its entries below the way back.
+function Level({ levels, label, icon, children }: { levels: { level: string | null; open: (level: string | null) => void }; label: string; icon: ReactNode; children: ReactNode }) {
+  const t = useT();
+  const shown = levels.level === label;
+  // The chosen entry is gone: the focus goes to the way back, and after it
+  // to the entry again.
+  const was = useRef(shown);
+  const mark = useRef<HTMLSpanElement>(null);
+  useLayoutSync(() => {
+    if (was.current === shown) return;
+    was.current = shown;
+    mark.current?.closest<HTMLElement>("[role='menuitem']")?.focus();
+  }, [shown]);
+  if (levels.level !== null && !shown) return null;
+  const step = (to: string | null) => (event: Event) => {
+    event.preventDefault();
+    levels.open(to);
+  };
+  if (!shown)
+    return (
+      <Item className="dropdown-item page-menu-level" onSelect={step(label)}>
+        {icon}
+        <span ref={mark}>{label} …</span>
+        <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
+      </Item>
+    );
   return (
-    <div role="group" className="page-menu-section" aria-label={label}>
-      <div className="page-menu-label" aria-hidden="true">
-        {label}
-      </div>
+    <>
+      <Item className="dropdown-item page-menu-back" onSelect={step(null)}>
+        <CaretLeft />
+        <span ref={mark}>{t("Zurück", "Back")}</span>
+      </Item>
+      <Separator className="dropdown-separator" />
       {children}
-    </div>
+    </>
   );
 }
 
 // A submenu ("Appearance & layout", "More"): opens beside the dropdown
 // (hover, click or the right arrow) with `value` before its arrow; in the
-// sheet a section of its own, so a phone needs no second level. While
-// searching its entries show in the list itself, found by their own words
-// and by the submenu's name.
+// sheet a level of its own. While searching its entries show in the list
+// itself, found by their own words and by the submenu's name.
 export function Sub({ label, icon, value, children }: { label: string; icon: ReactNode; value?: string; children: ReactNode }) {
-  const close = useContext(SheetMenu);
+  const levels = useContext(Levels);
   const query = useContext(Query);
-  if (close) return <SheetSection label={label}>{children}</SheetSection>;
   if (!Children.toArray(children).length) return null;
+  if (levels)
+    return (
+      <Level levels={levels} label={label} icon={icon}>
+        {children}
+      </Level>
+    );
   if (query.trim()) return <SubName.Provider value={label}>{children}</SubName.Provider>;
   return (
     <Dropdown.Sub>
@@ -365,5 +435,17 @@ export function Sub({ label, icon, value, children }: { label: string; icon: Rea
         </MenuSubContent>
       </Dropdown.Portal>
     </Dropdown.Sub>
+  );
+}
+
+// The rarer entries: "Mehr …" in the sheet, part of the list elsewhere.
+export function More({ children }: { children: ReactNode }) {
+  const t = useT();
+  const levels = useContext(Levels);
+  if (!levels) return <>{children}</>;
+  return (
+    <Level levels={levels} label={t("Mehr", "More")} icon={<DotsThreeOutline />}>
+      {children}
+    </Level>
   );
 }

@@ -117,7 +117,8 @@ test("admins see the push relay's state: tile, monitoring and detail page", asyn
   };
 
   // The settings' sidebar (#532): the section with the relay in its line.
-  await page.goto("/#settings/instance");
+  // (On phones the list is a screen of its own.)
+  await page.goto(info.project.name === "mobile" ? "/#settings" : "/#settings/instance");
   const tile = page.locator('.sv-side a[data-area="admin"][data-section="push"]');
   // Only mobile folds the instance groups and shows relay details in the row.
   if (info.project.name === "mobile") await page.locator(".sv-side").getByRole("button", { name: "Dienste", exact: true }).click();

@@ -2,6 +2,7 @@ import { fixedToolbarTest } from "./fixed-toolbar";
 import { expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { createdResult } from "../helpers/created-result";
+import { startWriting } from "./phone-bar";
 
 // "Relation = this record" (#649): a linked view of Tasks in a project's
 // content shows that project's tasks; "+ Neu" relates the new task to the
@@ -48,6 +49,7 @@ fixedToolbarTest("linked views filtered by this record, + New and record templat
   const insertTasks = async (related: boolean) => {
     const content = entry.getByLabel("Dokumentinhalt", { exact: true });
     await content.click();
+    await startWriting(page, entry);
     await entry.getByRole("button", { name: "Block hinzufügen", exact: true }).click();
     await page.locator(".slash-menu").getByRole("option", { name: /^Verknüpfte Datenbank/ }).first().click();
     const picker = page.getByRole("dialog", { name: "Datenbank verknüpfen", exact: true });

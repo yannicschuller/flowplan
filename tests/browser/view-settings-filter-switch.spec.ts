@@ -39,6 +39,8 @@ test("a filter change waiting to be saved stays with its view when another view 
   await page.goto(`/#page=${db.id}`);
   const settings = await openViewSettings(page, "filter");
   await settings.getByRole("button", { name: "Bedingung hinzufügen", exact: true }).click();
+  // A condition without a value is dropped when its panel goes, so it gets one.
+  await settings.getByLabel("Filterwert", { exact: true }).fill("Eins");
   await openView(page, "Beta");
   await expect.poll(() => rules("alpha"), { timeout: 15_000 }).toBe(1);
   expect(await rules("beta")).toBe(0);

@@ -5,6 +5,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import * as Y from "yjs";
 import type { JsonMembers } from "../../modules/shared/json-value";
 import { fakeDisplay } from "../../scripts/gallery/present-display";
+import { menuLevel } from "./page-top-bar";
 
 // "Show on a display" (#1479) on desktop and phone: from the page menu to a
 // display nobody stands in front of (it speaks the display's API), the
@@ -43,8 +44,10 @@ async function person(browser: Browser, name: string, phone: boolean, groups: st
   await context.addCookies([{ name: "flowplan_session", value: token, url: origin, httpOnly: true, sameSite: "Lax" }]);
   return { uid, context };
 }
-// In the page menu's "More", which a phone's sheet shows unfolded.
+// In the page menu's "More": a submenu on a computer, a level of the
+// sheet ("More …") on a phone.
 async function showOnDisplay(page: Page) {
+  await menuLevel(page, "More");
   const entry = page.getByRole("menuitem", { name: "Show on a display …" });
   const more = page.getByRole("menuitem", { name: "More", exact: true });
   await expect(entry.or(more).first()).toBeVisible();

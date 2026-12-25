@@ -71,19 +71,20 @@ test("the swipe applies on phones and where the sidebar is collapsed, not over a
   assert.equal(drawerSwipeApplies({ phone: false, collapsed: false }), false);
 });
 
-test("the choice: 'drawer' by default, 'back' is kept; unknown values are the default", () => {
+test("the choice: 'back' by default, both are kept once chosen; unknown values are the default", () => {
   assert.equal(parseEdgeSwipePref("back"), "back");
   assert.equal(parseEdgeSwipePref("drawer"), "drawer");
-  assert.equal(parseEdgeSwipePref(null), "drawer");
-  assert.equal(parseEdgeSwipePref("left"), "drawer");
-  assert.equal(edgeSwipePref(), "drawer");
+  assert.equal(parseEdgeSwipePref(null), "back");
+  assert.equal(parseEdgeSwipePref("left"), "back");
+  assert.equal(edgeSwipePref(), "back");
   let calls = 0;
   const stop = onEdgeSwipePref(() => calls++);
   setEdgeSwipePref("back");
   assert.equal(edgeSwipePref(), "back");
   assert.equal(store.getItem(KEY), "back");
   setEdgeSwipePref("drawer");
-  assert.equal(store.getItem(KEY), null);
+  assert.equal(edgeSwipePref(), "drawer");
+  assert.equal(store.getItem(KEY), "drawer");
   assert.equal(calls, 2);
   // Another tab.
   store.setItem(KEY, "back");

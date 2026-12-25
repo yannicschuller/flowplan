@@ -62,7 +62,7 @@ const appBack = (page: Page) => page.evaluate(() => {
 });
 
 const incidentHeading = (page: Page) => page.getByRole("heading", { name: "Abtasten von Adressen und IDs" });
-const sectionBack = (page: Page) => page.locator(".settings-detail-bar .settings-back");
+const sectionBack = (page: Page) => page.locator(".topbar .history-button.named");
 const inbox = (page: Page) => page.locator(".inbox");
 const hash = (page: Page) => page.evaluate(() => location.hash);
 const historyLength = (page: Page) => page.evaluate(() => history.length);
@@ -107,7 +107,13 @@ test("an incident opened from the inbox goes back to the inbox", async ({ page }
     await page.goBack();
     await expect.poll(() => hash(page)).toBe("#inbox");
 
-    // The section's own back button.
+    // One arrow only: the section has no second one below the top bar.
+    await openIncident(page);
+    await expect(page.locator(".settings-detail-bar")).toBeHidden();
+    await expect(sectionBack(page)).toHaveAccessibleName("Zurück zu „Posteingang“");
+    await page.goBack();
+    await expect.poll(() => hash(page)).toBe("#inbox");
+    // The top bar's back arrow.
     await openIncident(page);
     await sectionBack(page).click();
     await expect.poll(() => hash(page)).toBe("#inbox");

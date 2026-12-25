@@ -115,16 +115,22 @@ test("the + beside the tabs shows with the pointer or focus on the row; its shor
 test("favourites: Sort by last edited and back; the heading opens them in the page browser", async ({ page }, info) => {
   test.skip(info.project.name === "mobile", "The desktop sidebar.");
   await signIn(page);
-  const boot = z.looseObject({ pages: z.array(z.looseObject({ id: z.string(), title: z.string(), kind: z.string() })) }).parse(await (await page.request.get("/api/bootstrap")).json());
-  const docs = boot.pages.filter((p) => p.kind === "document").slice(0, 2);
-  expect(docs).toHaveLength(2);
+  // Two pages of its own: other specs on the same account trash pages of theirs.
+  const boot = z.looseObject({ workspace: z.looseObject({ id: z.string() }), spaces: z.array(z.looseObject({ id: z.string() })) }).parse(await (await page.request.get("/api/bootstrap")).json());
+  const stamp = Date.now();
+  const edited = `Zuletzt geändert ${stamp}`;
+  const docs: { id: string; title: string }[] = [];
+  for (const title of [`Favorit A ${stamp}`, `Favorit B ${stamp}`]) {
+    const { id } = z.object({ id: z.string() }).parse(await command(page, { action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, kind: "document", title }));
+    docs.push({ id, title });
+  }
   for (const p of docs) await command(page, { action: "favorite", pageId: p.id, value: true });
   // The second one edited last.
   await page.waitForTimeout(1100);
-  await command(page, { action: "page.update", pageId: docs[1].id, patch: { title: "Zuletzt geändert" } });
+  await command(page, { action: "page.update", pageId: docs[1].id, patch: { title: edited } });
   await page.goto("/#home");
   // Only these two (other specs on the same account may add favourites).
-  const titles = async () => (await section.locator(".favorite-nav > span").allTextContents()).filter((title) => title === docs[0].title || title === "Zuletzt geändert");
+  const titles = async () => (await section.locator(".favorite-nav > span").allTextContents()).filter((title) => title === docs[0].title || title === edited);
   const section = page.locator("aside.sidebar .favorites-section");
   const heading = section.locator(".nav-section-title");
   await expect(heading).toBeVisible({ timeout: 30_000 });
@@ -134,18 +140,19 @@ test("favourites: Sort by last edited and back; the heading opens them in the pa
   await expect(page.getByRole("menuitemradio", { name: "Manuell" })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("menuitemradio", { name: "Zuletzt bearbeitet" }).click();
   await expect.poll(async () => (await layoutNow(page)).tabs[0].sections.find((row) => row.kind === "favorites")?.sort).toBe("edited");
-  await expect.poll(titles).toEqual(["Zuletzt geändert", docs[0].title]);
+  await expect.poll(titles).toEqual([edited, docs[0].title]);
   await heading.hover();
   await heading.getByRole("button", { name: "Menü des Abschnitts" }).click();
   await expect(page.getByRole("menuitem", { name: /^Sortieren/ })).toContainText("Zuletzt bearbeitet");
   await page.getByRole("menuitem", { name: /^Sortieren/ }).click();
   await page.getByRole("menuitemradio", { name: "Manuell" }).click();
   await expect.poll(async () => "sort" in ((await layoutNow(page)).tabs[0].sections.find((row) => row.kind === "favorites") ?? {})).toBe(false);
-  await expect.poll(titles).toEqual([docs[0].title, "Zuletzt geändert"]);
+  await expect.poll(titles).toEqual([docs[0].title, edited]);
 
   await heading.hover();
   await heading.getByRole("button", { name: "Favoriten im Seitenbrowser öffnen" }).click();
   await expect(page).toHaveURL(/#browse\/favorites$/);
+  for (const p of docs) await command(page, { action: "page.delete", pageId: p.id });
 });
 
 test("Help is its own button in the footer, beside Settings", async ({ page }, info) => {

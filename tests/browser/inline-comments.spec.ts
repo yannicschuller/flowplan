@@ -604,8 +604,11 @@ test("comment notification links open exact row threads, survive reload and supp
       .getByRole("dialog", { name: "Eintrag", exact: true })
       .getByRole("button", { name: "Schließen", exact: true })
       .click();
-    await expect(f.other).toHaveURL(`${origin}/#page=${f.database.id}`);
-    await f.other.goBack();
+    // On a phone the record goes back to where it was opened from.
+    const phone = (f.other.viewportSize()?.width ?? 1440) < 768;
+    await expect(f.other).toHaveURL(phone ? `${origin}/#inbox` : `${origin}/#page=${f.database.id}`);
+    if (phone) await f.other.goForward();
+    else await f.other.goBack();
     await expect(f.other.locator(".inline-comment-message")).toContainText(
       "Linked row discussion",
     );
@@ -892,6 +895,8 @@ fixedToolbarTest("formatted comments support keyboard mentions, links, lists and
           const toolbar = document.querySelector(".editor-toolbar")!,
             panel = document.querySelector(".inline-comment-panel")!;
           const bar = toolbar.getBoundingClientRect();
+          // Not there at all while nobody writes in the text.
+          if (getComputedStyle(toolbar).display === "none") return true;
           if (getComputedStyle(toolbar).position === "fixed")
             return bar.top >= panel.querySelector("header")!.getBoundingClientRect().bottom;
           return bar.bottom <= panel.getBoundingClientRect().top + 1;

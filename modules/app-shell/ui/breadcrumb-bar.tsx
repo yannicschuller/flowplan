@@ -3,6 +3,7 @@ import type { useT } from "@/modules/i18n/ui/i18n";
 import type { useWorkspaceLayout } from "./use-workspace-layout";
 import type { ShortcutAction } from "@/modules/ui/keymap";
 import { type StepLook, HistoryButtons } from "@/modules/settings-kit/ui/history-buttons";
+import { useSettingsBack } from "@/modules/settings-kit/ui/settings-back";
 import type { Bootstrap } from "@/modules/shared/types";
 import type { Screen } from "./screen";
 import type { PageData } from "./page-data";
@@ -68,6 +69,8 @@ export function BreadcrumbBar({
   // The settings are a dialog on wide screens: no breadcrumb or history
   // arrows for them in the bar behind it.
   const settingsDialog = useMediaQuery(SETTINGS_DIALOG_MEDIA, "immediate") && screen === "settings";
+  // Phones: in the settings the one back arrow says where it leads.
+  const settingsBack = useSettingsBack(describeStep);
   return (
     <>
     <div className="breadcrumb">
@@ -81,11 +84,13 @@ export function BreadcrumbBar({
       >
         <SidebarSimple size={21} />
       </button>
-      {!settingsDialog && (
+      {/* Phones: none on the main tabs (the bar below leads there). */}
+      {!settingsDialog && !(phone && (screen === "home" || screen === "inbox")) && (
         <HistoryButtons
           backHint={backHint}
           forwardHint={forwardHint}
           describe={describeStep}
+          named={phone && screen === "settings" ? settingsBack : undefined}
         />
       )}
       {/* The document list (#1010): on or off; on phones, where it is a
@@ -145,7 +150,7 @@ export function BreadcrumbBar({
           )}
         </span>
       ) : (
-        <span className={screen === "home" ? "breadcrumb-home" : undefined}>
+        <span className={screen === "home" ? "breadcrumb-home" : screen === "settings" ? "breadcrumb-settings" : undefined}>
           {
             {
               home: t("Startseite", "Home"),

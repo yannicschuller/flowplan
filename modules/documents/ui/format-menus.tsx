@@ -7,7 +7,7 @@
 // (modules/screens/ui/editor.tsx) and the one of shared pages
 // (modules/publishing/ui/shared-editor.tsx).
 import { z } from "zod";
-import { useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
+import { Fragment, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactElement, type ReactNode } from "react";
 import { turnIntoText } from "@/modules/documents/block-turn";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
@@ -17,6 +17,7 @@ import {
   CaretDown,
   Check,
   CheckSquare,
+  DotsThree,
   ListBullets,
   ListDashes,
   ListNumbers,
@@ -122,7 +123,10 @@ function FormatMenu<V extends string>({
   entries,
   visibleText,
   onChoose,
+  row,
 }: {
+  // Inside another menu ("Mehr" on phones): the choices as one row of icons.
+  row?: boolean;
   editor: Editor | null;
   label: string;
   current: V | null;
@@ -142,6 +146,24 @@ function FormatMenu<V extends string>({
   // A text on the button ("H2") must be part of its accessible name
   // (WCAG 2.5.3, label in name), so voice control finds it by what it shows.
   const accessible = visibleText && !name.includes(visibleText) ? `${visibleText} – ${name}` : name;
+  if (row)
+    return (
+      <Dropdown.RadioGroup value={current ?? ""} className="toolbar-more-row" aria-label={label}>
+        {entries.map((entry) => (
+          <Dropdown.RadioItem
+            key={entry.value}
+            value={entry.value}
+            disabled={entry.disabled}
+            className="dropdown-item toolbar-more-choice"
+            aria-label={entry.label}
+            title={entry.label}
+            onSelect={() => onChoose(entry.value, editor ? { from: editor.state.selection.from, to: editor.state.selection.to } : null)}
+          >
+            {entry.icon}
+          </Dropdown.RadioItem>
+        ))}
+      </Dropdown.RadioGroup>
+    );
   return (
     <ToolbarDropdown
       onOpen={() => {
@@ -206,7 +228,7 @@ const chainAt = (editor: Editor, selection: { from: number; to: number } | null)
   return chain.setTextSelection({ from: Math.min(selection.from, size), to: Math.min(selection.to, size) });
 };
 
-export function AlignMenu({ editor }: { editor: Editor | null }) {
+export function AlignMenu({ editor, row }: { editor: Editor | null; row?: boolean }) {
   const t = useT();
   const current = useEditorState({ editor, selector: ({ editor: e }) => (e ? alignmentAt(e.state) : null) }) ?? null;
   const names = {
@@ -217,6 +239,7 @@ export function AlignMenu({ editor }: { editor: Editor | null }) {
   } satisfies Record<Alignment, string>;
   return (
     <FormatMenu<Alignment>
+      row={row}
       editor={editor}
       label={t("Ausrichtung", "Alignment")}
       current={current}
@@ -233,7 +256,7 @@ export function AlignMenu({ editor }: { editor: Editor | null }) {
   );
 }
 
-export function HeadingMenu({ editor }: { editor: Editor | null }) {
+export function HeadingMenu({ editor, row }: { editor: Editor | null; row?: boolean }) {
   const t = useT();
   const state = useEditorState({
     editor,
@@ -253,6 +276,7 @@ export function HeadingMenu({ editor }: { editor: Editor | null }) {
   const names = (style: BlockStyle) => (style === "paragraph" ? t("Text", "Text") : t(`Überschrift ${style}`, `Heading ${style}`));
   return (
     <FormatMenu<string>
+      row={row}
       editor={editor}
       label={t("Textstil", "Text style")}
       current={current === null ? null : String(current)}
@@ -286,7 +310,7 @@ const LIST_ICONS = {
 // icon the list at the caret (else a plain list). Choosing the list the
 // caret is in turns it back into text, another kind turns the list into
 // that one – as the keys and "Turn into" do.
-export function ListMenu({ editor }: { editor: Editor | null }) {
+export function ListMenu({ editor, row }: { editor: Editor | null; row?: boolean }) {
   const t = useT();
   const state = useEditorState({
     editor,
@@ -308,6 +332,7 @@ export function ListMenu({ editor }: { editor: Editor | null }) {
   const can = { bulletList: "b", orderedList: "o", taskList: "t" } satisfies Record<ListKind, string>;
   return (
     <FormatMenu<ListKind>
+      row={row}
       editor={editor}
       label={t("Liste", "List")}
       current={current}
@@ -330,6 +355,60 @@ export function ListMenu({ editor }: { editor: Editor | null }) {
 // its menu the buttons with their names – toggles as checkbox entries.
 // In the preview of the settings (`preview`) the menu opens without an
 // editor to show what is in it; choosing does nothing.
+function GroupItems({ entries, choose }: { entries: ToolbarGroupEntry[]; choose: (entry: ToolbarGroupEntry) => void }) {
+  return entries.map((entry) =>
+    entry.active === undefined ? (
+      <Dropdown.Item key={entry.key} className="dropdown-item toolbar-format-item" disabled={entry.disabled} onSelect={() => choose(entry)} {...(entry.key === "outline" ? { "data-outline-toggle": "" } : {})}>
+        {entry.icon}
+        <span>{entry.label}</span>
+      </Dropdown.Item>
+    ) : (
+      <Dropdown.CheckboxItem key={entry.key} checked={entry.active} className="dropdown-item toolbar-format-item" disabled={entry.disabled} onSelect={() => choose(entry)}>
+        {entry.icon}
+        <span>{entry.label}</span>
+        <Dropdown.ItemIndicator className="toolbar-format-check">
+          <Check size={14} aria-hidden />
+        </Dropdown.ItemIndicator>
+      </Dropdown.CheckboxItem>
+    ),
+  );
+}
+
+// "Mehr" at the end of the phone's toolbar (modules/shared/toolbar-layout.ts,
+// phoneToolbar): everything that is not on the bar, as a sheet with
+// headings. `node` is what brings a row of its own (styles, colours).
+export type ToolbarMoreSection = { key: string; title: string; entries: ToolbarGroupEntry[]; nodes: { key: string; node: ReactNode }[] };
+export function ToolbarMoreMenu({ sections, onOpen }: { sections: ToolbarMoreSection[]; onOpen?: () => void }) {
+  const t = useT();
+  const label = t("Mehr Formatierung", "More formatting");
+  return (
+    <ToolbarDropdown
+      onOpen={onOpen}
+      trigger={
+        <button type="button" className="toolbar-more-button" title={label} aria-label={label}>
+          <DotsThree weight="bold" />
+        </button>
+      }
+    >
+      <Dropdown.Portal>
+        <MenuContent collisionPadding={safeCollisionPadding()} className="dropdown toolbar-format-menu toolbar-more" sideOffset={6} aria-label={label} onCloseAutoFocus={(event) => event.preventDefault()}>
+          {sections.map((section) => (
+            <Dropdown.Group key={section.key} aria-label={section.title}>
+              <Dropdown.Label className="toolbar-more-label">{section.title}</Dropdown.Label>
+              {section.nodes.map((n) => (
+                <Fragment key={n.key}>{n.node}</Fragment>
+              ))}
+              <div className="toolbar-more-items">
+                <GroupItems entries={section.entries} choose={(entry) => entry.run()} />
+              </div>
+            </Dropdown.Group>
+          ))}
+        </MenuContent>
+      </Dropdown.Portal>
+    </ToolbarDropdown>
+  );
+}
+
 export type ToolbarGroupEntry = { key: string; label: string; icon: ReactNode; run: () => void; active?: boolean; disabled?: boolean };
 export function ToolbarGroupMenu({ editor, label, entries, preview = false }: { editor: Editor | null; label: string; entries: ToolbarGroupEntry[]; preview?: boolean }) {
   const selection = useRef<{ from: number; to: number } | null>(null);
@@ -368,28 +447,7 @@ export function ToolbarGroupMenu({ editor, label, entries, preview = false }: { 
           aria-label={label}
           onCloseAutoFocus={(event) => event.preventDefault()}
         >
-          {entries.map((entry) =>
-            entry.active === undefined ? (
-              <Dropdown.Item key={entry.key} className="dropdown-item toolbar-format-item" disabled={entry.disabled} onSelect={() => choose(entry)}>
-                {entry.icon}
-                <span>{entry.label}</span>
-              </Dropdown.Item>
-            ) : (
-              <Dropdown.CheckboxItem
-                key={entry.key}
-                checked={entry.active}
-                className="dropdown-item toolbar-format-item"
-                disabled={entry.disabled}
-                onSelect={() => choose(entry)}
-              >
-                {entry.icon}
-                <span>{entry.label}</span>
-                <Dropdown.ItemIndicator className="toolbar-format-check">
-                  <Check size={14} aria-hidden />
-                </Dropdown.ItemIndicator>
-              </Dropdown.CheckboxItem>
-            ),
-          )}
+          <GroupItems entries={entries} choose={choose} />
         </MenuContent>
       </Dropdown.Portal>
     </ToolbarDropdown>

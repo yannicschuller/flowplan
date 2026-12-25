@@ -16,10 +16,11 @@ import { legacyCreate } from "../apply-template-once";
 import { requirePage } from "@/modules/workspaces/permissions";
 import { flushRelationChanges } from "@/modules/database-model/relation-sync";
 import { assertRowAccess, visibleRows } from "@/modules/record-access/row-access";
-import { assertFieldsWritable, unwritableFieldIds } from "@/modules/record-access/field-access";
+import { assertFieldsWritable, hiddenFieldsFor, stripCells, unwritableFieldIds } from "@/modules/record-access/field-access";
 import { isEncryptedPage } from "@/modules/auth/e2ee-server";
 import { behindJournalPin } from "@/modules/workspaces/lock-ancestors";
 import { computedCells } from "@/modules/database-model/database";
+import { relatedForRows } from "@/modules/database-model/related-data";
 import { matches } from "@/modules/database-model/database-filters";
 import { isFormattedText } from "@/modules/shared/inline-markdown";
 import { cellText } from "@/modules/shared/cell-text";
@@ -336,9 +337,12 @@ export const recordFind: NodeImpl = async (ctx) => {
     if (!results.length) return true;
     return g.join === "or" ? results.some(Boolean) : results.every(Boolean);
   };
+  const { related, relatedSchemas } = await relatedForRows(ctx.runner!, page, fields, visible);
+  // A computed property hidden from the runner reads as empty as well (#894).
+  const hidden = await hiddenFieldsFor(ctx.runner!, page, fields);
   const computed = visible.map((r) => {
     const row: Row = r;
-    return { row, cells: computedCells(row, fields) };
+    return { row, cells: stripCells(computedCells(row, fields, related, relatedSchemas), hidden) };
   });
   const filter = conditionGroupSchema.parse(c.filter || {});
   let found = computed.filter((r) => test(r.cells, filter));

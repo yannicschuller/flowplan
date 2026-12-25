@@ -247,9 +247,10 @@ test("answers: 429 waits without losing an attempt, 5xx retries, 400 gives up", 
   assert.deepEqual(S.classify("telegram", { status: 400, body: '{"ok":false,"description":"Bad Request: chat not found"}' }), { ok: false, reason: "notfound", status: 400 });
   assert.deepEqual(S.classify("telegram", { status: 403, body: '{"ok":false,"description":"Forbidden: bot was blocked by the user"}' }), { ok: false, reason: "auth", status: 403 });
   assert.deepEqual(S.classify("telegram", { status: 200, body: '{"ok":false}' }).ok, false);
-  const now = Date.now();
   answer = () => ({ status: 429, body: '{"ok":false,"parameters":{"retry_after":7}}' });
   await notify(ben, "mention", "Ada hat dich in „Plan“ erwähnt");
+  // After the message is queued: it is due from that moment on.
+  const now = Date.now();
   await flush(now);
   let d = (await one<{ attempts: number; available_at: number; last_error: string }>("SELECT attempts,available_at,last_error FROM messenger_deliveries ORDER BY id DESC LIMIT 1"))!;
   assert.equal(d.attempts, 0);
@@ -271,8 +272,9 @@ test("answers: 429 waits without losing an attempt, 5xx retries, 400 gives up", 
 test("repeated 401/404: the target is turned off and the person told in the inbox", async () => {
   await clearQueue();
   answer = () => ({ status: 401, body: '{"ok":false,"error_code":401,"description":"Unauthorized"}' });
-  let at = Date.now();
   await notify(ben, "mention", "Ada hat dich in „Plan“ erwähnt");
+  // After the message is queued: an earlier time skips it in the first round.
+  let at = Date.now();
   for (let i = 0; i < M.DISABLE_AFTER; i++) {
     await flush(at);
     at += 3_600_000;

@@ -40,14 +40,12 @@ test("stored values: known symbols only, each once, in the row's order", () => {
   assert.equal(pref.hiddenSidebarToolsSchema.safeParse(Array(17).fill("graph")).success, false);
 });
 
-test("the row leaves hidden symbols out; the phone's sheet keeps Settings; a hidden Settings goes into the workspace menu", () => {
+test("the row leaves hidden symbols out; the phone's sheet keeps Settings; the workspace menu always has Settings", () => {
   assert.deepEqual(ids(pref.toolRowOf(tools, [])), [...pref.SIDEBAR_TOOL_IDS]);
   assert.deepEqual(ids(pref.toolRowOf(tools, ["graph", "settings"])), ["templates", "media", "study", "tags", "trash", "shortcuts"]);
   assert.deepEqual(ids(pref.moreSheetOf(tools, ["graph", "settings"])), ["templates", "media", "study", "tags", "trash", "settings", "shortcuts"]);
   // Everything hidden: the sheet still leads to Settings, where it is undone.
   assert.deepEqual(ids(pref.moreSheetOf(tools, [...pref.SIDEBAR_TOOL_IDS])), ["settings"]);
-  assert.equal(pref.settingsInMenu(["graph"]), false);
-  assert.equal(pref.settingsInMenu(["settings"]), true);
   // The help menu's "Über Flowplan" and legal pages likewise (#1704).
   assert.equal(pref.helpInMenu(["settings"]), false);
   assert.equal(pref.helpInMenu(["shortcuts"]), true);
@@ -111,4 +109,6 @@ test("documented as a command, found in the settings search, and the row has its
   const app = shellSource();
   assert.match(app, /toolRowOf\(sidebarTools, hiddenTools\)/);
   assert.match(app, /moreSheetOf\(sidebarTools, hiddenTools\)/);
+  // The workspace menu always leads to the settings.
+  assert.match(app, /className="dropdown workspace-menu"[\s\S]*?go\("settings"\)[\s\S]*?accountRows\.map/);
 });

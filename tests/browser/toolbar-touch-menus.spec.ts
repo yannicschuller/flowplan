@@ -1,5 +1,6 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type CDPSession, type Locator, type Page } from "@playwright/test";
+import { wholeBar } from "./phone-bar";
 
 // #784: on a phone the formatting toolbar scrolls sideways. A swipe that
 // started with the finger on the colour, alignment, text style (or list)
@@ -23,6 +24,7 @@ async function openDocument(page: Page) {
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${doc.id}`)).json()).generation;
   await command({ action: "document.sync", pageId: doc.id, generation, update: Buffer.from(htmlState("<p>Ein Absatz zum Formatieren.</p>")).toString("base64") });
+  await wholeBar(page, true);
   await page.goto(`/#page=${doc.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   const paragraph = editor.locator("p", { hasText: "Ein Absatz" });
@@ -43,6 +45,9 @@ async function swipe(cdp: CDPSession, button: Locator, dx: number) {
   for (let i = 1; i <= 8; i++) await touch("touchMove", x + (dx * i) / 8);
   await touch("touchEnd");
 }
+
+// Every button on the bar, on a phone too (its own default is short).
+test.afterEach(({ page }) => wholeBar(page, false));
 
 test("a swipe that starts on a menu button scrolls the toolbar, a tap opens the menu (#784)", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "The toolbar scrolls sideways on a phone.");

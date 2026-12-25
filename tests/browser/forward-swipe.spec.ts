@@ -38,7 +38,8 @@ async function setUp(page: Page, edge: "back" | "drawer") {
   await page.addInitScript((edge) => {
     try {
       localStorage.setItem("flowplan-app-promo", "1");
-      if (edge === "back") localStorage.setItem("flowplan.edge-swipe", "back");
+      // "Zurück" is the default: nothing stored.
+      if (edge === "drawer") localStorage.setItem("flowplan.edge-swipe", "drawer");
     } catch {}
     // What the page told the app (src/bridge-script.ts in flowplan-app).
     const told: BridgeCalls = { edge: [], forward: [], haptics: [] };
@@ -165,7 +166,7 @@ test("with “Zurück”, a swipe from the right edge goes forward – only with
   expect(errors).toEqual([]);
 });
 
-test("with “Seitenleiste öffnen” (the default) the right edge does not go forward", async ({ page }, info) => {
+test("with “Seitenleiste öffnen” the right edge does not go forward", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch emulation runs in the mobile project.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "Needs the test server.");
   const { create } = await setUp(page, "drawer");

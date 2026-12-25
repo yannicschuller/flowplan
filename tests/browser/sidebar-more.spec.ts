@@ -196,7 +196,7 @@ async function sessionPage(browser: Browser, info: TestInfo, groups: string[]) {
 }
 
 // #532: no Administration entry of its own – the instance is part of
-// Einstellungen, whose start page leads admins to it.
+// Einstellungen, whose list leads admins to it.
 test("administrators find the instance in Einstellungen behind Mehr", async ({ browser }, info) => {
   test.skip(info.project.name !== "mobile", "The drawer is the phone layout's.");
   test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
@@ -207,8 +207,8 @@ test("administrators find the instance in Einstellungen behind Mehr", async ({ b
     await more(page).tap();
     await expect(sheet(page).locator(".sidebar-more-list button")).toHaveText(PHONE_PLACES);
     await sheet(page).getByRole("button", { name: "Einstellungen", exact: true }).tap();
-    // The start page's compact card of the instance leads to its overview (#832).
-    await expect(page.getByRole("link", { name: "Zur Instanz-Übersicht" })).toBeVisible({ timeout: 30_000 });
+    // The list of the settings holds the instance with its overview (#832).
+    await expect(page.locator(".sv-side a[data-section='overview'][data-area='admin']")).toBeVisible({ timeout: 30_000 });
     await expect(sheet(page)).toBeHidden();
   } finally {
     await context.close();

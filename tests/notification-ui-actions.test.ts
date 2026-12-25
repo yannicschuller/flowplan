@@ -240,7 +240,7 @@ test("the first fresh bootstrap wins when another device reverses saved notifica
         if (options?.refresh !== false) await refresh();
       },
       onRefresh: refresh, onWorkspaceExit: () => {}, onError: (message) => errors.push(message),
-      theme: "system", setTheme: () => {}, children: h(NotificationsSection),
+      theme: "system", setTheme: () => {}, describePlace: () => ({ title: "" }), children: h(NotificationsSection),
     }),
   });
   const push = () => button("#kind-mention label:nth-of-type(2) [role=switch]");

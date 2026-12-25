@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { openRecord } from "./phone-record";
 
 test("Add sub-page wraps its own icon and label on pages and records", async ({ page }, info) => {
   const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
@@ -43,5 +44,6 @@ test("Add sub-page wraps its own icon and label on pages and records", async ({ 
   await page.goto("/#page=" + doc);
   await check(page.locator(".main .subpages > .text-button"));
   await page.goto("/#page=" + db + "&row=" + row + "&full=1");
-  await check(page.locator(".record-page .record-subpages .text-button"));
+  // On a phone the record fills the screen as a dialog (upstream's calmer phone).
+  await check(openRecord(page).locator(".record-subpages .text-button"));
 });

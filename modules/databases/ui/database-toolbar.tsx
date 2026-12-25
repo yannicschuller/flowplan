@@ -38,6 +38,7 @@ import {
   filterGroupSchema,
   hasRelativeFilters,
   MAX_FILTER_NODES,
+  withoutUnfinished,
 } from "@/modules/database-model/database-filters";
 import { canGroupField } from "@/modules/database-model/database-groups";
 import { filterSentence } from "@/modules/database-model/database-phone";
@@ -285,10 +286,15 @@ function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promis
     latest = useRef(draft),
     timer = useRef<ReturnType<typeof setTimeout> | null>(null),
     saveRef = useRef(save),
-    lastRemote = useRef(remote);
+    lastRemote = useRef(remote),
+    mayChange = useRef(editable),
+    closed = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The filters as the panel opened (without a seeded condition).
+  const [opened] = useState<FilterGroup>(() => JSON.parse(remote));
   // Keep the committed save handler for the debounce and unmount cleanup.
   useLayoutSync(() => {
     saveRef.current = save;
+    mayChange.current = editable;
     if (remote === lastRemote.current) return;
     lastRemote.current = remote;
     if (!dirty.current) {
@@ -296,7 +302,7 @@ function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promis
       latest.current = next;
       setDraft(next);
     }
-  }, [remote, save]);
+  }, [remote, save, editable]);
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
@@ -306,8 +312,22 @@ function useFilterDraft<Result>(view: View, save: (group: FilterGroup) => Promis
     dirty.current = false;
     saveRef.current(next).catch(reportDatabaseError);
   }, []);
-  // Closing the panel saves what is still pending.
-  useSubscription(() => flush, [flush]);
+  // Closing the panel saves what is still pending, without the conditions
+  // that never got a value.
+  useSubscription(() => {
+    if (closed.current) clearTimeout(closed.current);
+    return () => {
+      // A tick later: React's strict mode unmounts and mounts once at first.
+      closed.current = setTimeout(() => {
+        const kept = withoutUnfinished(latest.current, opened);
+        if (mayChange.current && JSON.stringify(kept) !== JSON.stringify(latest.current)) {
+          latest.current = kept;
+          dirty.current = true;
+        }
+        flush();
+      });
+    };
+  }, [flush, opened]);
   useSubscription(() => {
     if (!initial.seeded) return () => {};
     const timeout = setTimeout(flush, 400);

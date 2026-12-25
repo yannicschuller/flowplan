@@ -3,6 +3,7 @@ import { openViewSettings } from "./database-controls";
 import { DatabaseSync } from "node:sqlite";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
+import { onPhone, recordAction } from "./phone-record";
 
 test("record pages get their own permissions and layout options", async ({
   page,
@@ -58,8 +59,11 @@ test("record pages get their own permissions and layout options", async ({
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
 
   // Permissions: private with a grant for another member.
-  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
-  await page.getByRole("menuitemcheckbox", { name: /Rechte des Eintrags/ }).click();
+  if (onPhone(page)) await recordAction(page, entry, /Rechte des Eintrags/);
+  else {
+    await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+    await page.getByRole("menuitemcheckbox", { name: /Rechte des Eintrags/ }).click();
+  }
   const access = entry.getByRole("group", { name: "Eintragsrechte" });
   await access.getByLabel("Zugriff").selectOption("private");
   await access
@@ -76,14 +80,15 @@ test("record pages get their own permissions and layout options", async ({
       return [r.access, r.grants?.[0]?.user_id, r.grants?.[0]?.role];
     })
     .toEqual(["private", other.id, "editor"]);
-  await expect(
-    entry.getByRole("button", { name: /Privater Eintrag/ }),
-  ).toBeVisible();
+  if (!onPhone(page)) await expect(entry.getByRole("button", { name: /Privater Eintrag/ })).toBeVisible();
 
   // Layout: properties beside the content, hidden and collapsed empty ones.
-  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
-  await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
-  // The layout settings are a panel next to the menu, outside the dialog.
+  if (onPhone(page)) await recordAction(page, entry, "Layout anpassen");
+  else {
+    await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+    await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
+  }
+  // On a computer the layout settings are a panel next to the menu, outside the dialog.
   const layout = page.getByRole("group", { name: "Layout der Einträge" });
   await layout.getByLabel("Position der Eigenschaften").selectOption("side");
   const columns = entry.locator(".row-columns");
@@ -110,10 +115,10 @@ test("record pages get their own permissions and layout options", async ({
   await expect(entry.locator(".row-properties")).toContainText("Notiz");
   await layout.getByLabel("Einträge öffnen als").selectOption("side");
   // A side peek docks beside the table: no dialog, nothing dimmed. A phone
-  // has no room beside the view: the record is a page of its own.
+  // shows a record across the screen, whatever is chosen.
   const phone = testInfo.project.name === "mobile";
   const dock = page.locator(".side-panel.record-dock");
-  if (phone) await expect(page.locator(".record-page")).toBeVisible();
+  if (phone) await expect(entry).toHaveClass(/record-dialog-phone/);
   else await expect(dock).toBeVisible();
   await expect
     .poll(async () => (await read()).database.recordLayout)

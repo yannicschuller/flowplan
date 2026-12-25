@@ -25,6 +25,7 @@ import {
   CaretRight,
   Check,
   CheckCircle,
+  CircleHalf,
   Copy,
   DotsThree,
   DotsThreeVertical,
@@ -230,6 +231,7 @@ export function PhoneCard({
   actions,
   onOpen,
   onSelect,
+  status,
 }: {
   id: string;
   groupKey?: string;
@@ -240,7 +242,10 @@ export function PhoneCard({
   selecting: boolean;
   docked?: boolean;
   // A swipe to the right: what it says on the card's background and does.
-  primary: { label: string; done: boolean; run: () => void } | null;
+  // `menu`: how the ⋯ menu names it (left out: only the swipe).
+  primary: { label: string; menu?: string; done: boolean; run: () => void } | null;
+  // "Status ändern …" in the ⋯ menu: the property's choice in a sheet.
+  status?: { label: string; name: string; editor: (done: () => void) => ReactNode } | null;
   actions: CardAction[];
   onOpen: () => void;
   onSelect: (selected: boolean) => void;
@@ -255,6 +260,7 @@ export function PhoneCard({
   // The ⋯ menu opens on a tap (click), not when a finger comes down on it:
   // a swipe may start there.
   const [menu, setMenu] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const gesture = useRef<{
     pointer: number;
     x: number;
@@ -462,7 +468,7 @@ export function PhoneCard({
           </Dropdown.Trigger>
           <Dropdown.Portal>
             <MenuContent className="dropdown" align="end" sideOffset={4} collisionPadding={safeCollisionPadding()}>
-              {primary && (
+              {primary?.menu && (
                 <Dropdown.Item
                   className="dropdown-item"
                   onSelect={() => {
@@ -471,7 +477,12 @@ export function PhoneCard({
                     primary.run();
                   }}
                 >
-                  <CheckCircle size={16} /> {primary.label}
+                  <CheckCircle size={16} /> {primary.menu}
+                </Dropdown.Item>
+              )}
+              {status && (
+                <Dropdown.Item className="dropdown-item" onSelect={() => setChoosing(true)}>
+                  <CircleHalf size={16} /> {status.label}
                 </Dropdown.Item>
               )}
               <Dropdown.Item className="dropdown-item" onSelect={() => onSelect(!selected)}>
@@ -486,6 +497,11 @@ export function PhoneCard({
           </Dropdown.Portal>
         </Dropdown.Root>
       </div>
+      {choosing && status && (
+        <Modal sheet open title={status.name} subtitle={title} onClose={() => setChoosing(false)} className="phone-quick-field-sheet">
+          <div className="phone-sheet-body flex flex-col gap-fixed-12">{status.editor(() => setChoosing(false))}</div>
+        </Modal>
+      )}
     </div>
   );
 }

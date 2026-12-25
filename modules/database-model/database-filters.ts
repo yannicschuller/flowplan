@@ -87,6 +87,29 @@ export function filterCount(node: FilterNode): number {
     ? 1
     : node.rules.reduce((n, r) => n + filterCount(r), 0);
 }
+// A condition whose value was never filled in ("Name contains …").
+export function conditionReady(rule: Pick<Filter, "op" | "value" | "values">): boolean {
+  if (valuelessOperators.has(rule.op)) return true;
+  return !!String(rule.value ?? "").trim() || !!rule.values?.length;
+}
+// "contains" without a value: every record matches, so it is no filter.
+const matchesEverything = (rule: Pick<Filter, "op" | "value" | "values">) => rule.op === "contains" && !conditionReady(rule);
+// How many conditions really narrow the view down.
+export function activeFilterCount(node: FilterNode): number {
+  return node.kind === "condition" ? (matchesEverything(node) ? 0 : 1) : node.rules.reduce((n, r) => n + activeFilterCount(r), 0);
+}
+/** The filters without conditions that were never filled in (and without the
+ *  groups this empties). One that was already there in `before` stays unless
+ *  it matches everything: "is" without a value may be meant that way. */
+export function withoutUnfinished(group: FilterGroup, before?: FilterGroup): FilterGroup {
+  const known = new Set<string>();
+  const collect = (node: FilterNode) => {
+    if (node.kind === "group") node.rules.forEach(collect);
+    else known.add(JSON.stringify(node));
+  };
+  if (before) collect(before);
+  return transformFilterGroup(group, (rule) => (conditionReady(rule) || (!matchesEverything(rule) && known.has(JSON.stringify(rule))) ? rule : null));
+}
 export function filterNodeCount(node: FilterNode): number {
   return node.kind === "condition"
     ? 1

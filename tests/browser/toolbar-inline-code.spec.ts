@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { expect, type Page } from "@playwright/test";
+import { wholeBar } from "./phone-bar";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -36,6 +37,9 @@ const select = (page: Page, selector: string, from: number, to: number) =>
     [selector, from, to] as const,
   );
 
+// Every button on the bar, on a phone too (its own default is short).
+fixedToolbarTest.afterEach(({ page }) => wholeBar(page, false));
+
 // #465: inline code in the formatting toolbar – on a phone the toolbar
 // docked on the keyboard is the only way to it. Right after
 // strikethrough; it marks the selection as code, shows as pressed there,
@@ -43,6 +47,7 @@ const select = (page: Page, selector: string, from: number, to: number) =>
 fixedToolbarTest("inline code from the formatting toolbar", async ({ page }) => {
   const { command, host } = await setup(page);
   try {
+    await wholeBar(page, true);
     await page.goto(`/#page=${host.id}`);
     const editor = page.getByLabel("Dokumentinhalt", { exact: true });
     const paragraph = editor.locator("p", { hasText: "npm install" });

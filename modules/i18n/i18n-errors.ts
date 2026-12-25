@@ -2662,6 +2662,10 @@ const exact = {
   "Ein Verbinder braucht from und to.": "A connector needs from and to.",
   "from und to gibt es nur bei Verbindern.": "Only connectors have from and to.",
   "url und title gibt es nur bei Linkkarten.": "Only link cards have url and title.",
+  "Ein Bild braucht file: ein Bild, das mit upload_file hochgeladen wurde.": "An image needs file: a picture uploaded with upload_file.",
+  "file gibt es nur bei Bildern.": "Only images have file.",
+  "Die Datei ist kein Bild.": "The file is not an image.",
+  "Das Whiteboard lässt sich gerade nicht als Bild zeichnen.": "The whiteboard cannot be drawn as an image right now.",
 } satisfies Record<string, string>;
 const patterns: [RegExp, string][] = [
   // Meeting rooms (#1472, modules/rooms/notify.ts): the notification's text.

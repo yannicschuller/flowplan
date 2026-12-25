@@ -3,6 +3,7 @@ import { mailCardNode } from "@/modules/mail/ui/mail-card-view";
 import { z } from "zod";
 import { elementOf, htmlElementOf } from "@/modules/ui/dom-target";
 import { announcePageSaved } from "@/modules/document-model/page-saved";
+import { flushSync } from "react-dom";
 import { useKeyboardHints } from "@/modules/ui/keyboard-hints";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { TaskStatusMenu, type TaskStatusTarget } from "@/modules/editor-kit/ui/task-status-menu";
@@ -154,7 +155,7 @@ import { floatingMenuOpened, onOtherFloatingMenu } from "@/modules/editor-kit/fl
 import { useToolbarLayout } from "@/modules/documents/toolbar-layout-client";
 import { moduleShownIn, SLASH_MODULE, VIEW_MODULE } from "@/modules/instance/feature-modules";
 import { useHiddenModules } from "@/modules/feature-modules/feature-modules-client";
-import { TOOLBAR_DIVIDER, isToolbarBlock, isToolbarGroup, phoneToolbarLayout, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem } from "@/modules/shared/toolbar-layout";
+import { TOOLBAR_DIVIDER, isGroupableItem, isToolbarBlock, isToolbarGroup, phoneToolbar, slashIdOf, toolbarEntries, type GroupableButton, type GroupableItem, type ToolbarBlock, type ToolbarButton, type ToolbarItem, type PhoneToolbarContext } from "@/modules/shared/toolbar-layout";
 import { toolbarGroupLabel } from "@/modules/documents/toolbar-layout-labels";
 import { collaborationCursors } from "@/modules/editor-kit/collaboration-cursors";
 import { registerSave, takeRide, type Ride } from "@/modules/editor-kit/cursor-ride";
@@ -201,10 +202,10 @@ import { TagSuggest, useTagSuggest } from "@/modules/documents/ui/tag-mention-su
 import { TagMentionView, useMentionTags } from "@/modules/documents/ui/tag-mention-view";
 import { tagsForPage } from "@/modules/document-model/tag-mention";
 import { useTagOptions } from "@/modules/document-model/ui/tag-options-context";
-import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, type ToolbarGroupEntry } from "@/modules/documents/ui/format-menus";
+import { AlignMenu, HeadingMenu, ListMenu, ToolbarDropdown, ToolbarGroupMenu, ToolbarMoreMenu, type ToolbarGroupEntry } from "@/modules/documents/ui/format-menus";
 import { readSlashRecents, rememberSlashCommand, slashSections, SUB_PAGE_KEYWORDS, type SlashSection } from "@/modules/editor-kit/slash-commands";
 import type { SaveStatus } from "@/modules/document-model/save-status";
-import { Fragment, memo, type SyntheticEvent, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { Fragment, memo, type FocusEvent as ReactFocusEvent, type SyntheticEvent, type ReactNode, type RefObject, useCallback, useImperativeHandle, useEffectEvent, useId, useMemo, useRef, useState } from "react";
 import { errorMessage } from "@/modules/platform/error-message";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
@@ -678,15 +679,31 @@ function TiptapSession({
     setToolbarResting(!!target.closest(".linked-database"));
   };
   // Its buttons as the person chose them (#292, modules/shared/toolbar-layout.ts); on
-  // a touch phone the default starts with what is used most there.
-  const chosenLayout = useToolbarLayout();
-  const layout = useMemo(() => (touchPhone ? phoneToolbarLayout(chosenLayout) : chosenLayout), [touchPhone, chosenLayout]);
+  // a touch phone the default is a short bar for what one is doing.
+  const layout = useToolbarLayout();
   // With the keyboard open a record's toolbar docks above it (and offers the
   // button) only while one writes in that record (app/globals.css,
   // .row-document … :focus-within, .record-toolbar); a document's is docked
   // anyway. Focus in the toolbar's own menus counts (React's focus events
   // come through portals).
   const [focusInside, setFocusInside] = useState(false);
+  // On a phone the bar shows only while one writes: the focus in the text or
+  // one of its fields, or in the bar's own menus and sheets (they are
+  // portals, outside the wrapper) opened from there. Ticking a task off
+  // while reading brings no bar.
+  const [writing, setWriting] = useState(false);
+  const writingEnds = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const followWriting = (event: ReactFocusEvent<HTMLElement>) => {
+    if (writingEnds.current) clearTimeout(writingEnds.current);
+    writingEnds.current = null;
+    const target = event.target;
+    const into = event.type === "focus" || event.type === "focusin";
+    if (into && !event.currentTarget.contains(target)) return;
+    if (into && target.closest(".editor-toolbar")) return;
+    if (into && (target.isContentEditable || target.matches("textarea, input:not([type=checkbox], [type=radio], [type=button], [type=file])"))) return setWriting(true);
+    // A moment later: the focus may only be on its way into a menu.
+    writingEnds.current = setTimeout(() => setWriting(false), 150);
+  };
   // The text the page came with shows at once (also a kept copy, see
   // modules/shared/swr-cache.ts); the device's stored changes and the server's newer
   // ones merge into it as they arrive (applying a state twice is harmless).
@@ -3631,7 +3648,11 @@ function TiptapSession({
       setSlashActive(0);
       return;
     }
-    setSlash(null);
+    // The phone's sheet is gone before the text takes the focus again (its
+    // focus trap would keep it), still within the tap: iOS opens the
+    // keyboard only then.
+    if (menu.mode === "button") flushSync(() => setSlash(null));
+    else setSlash(null);
     setSlashRecents(rememberSlashCommand(item.id));
     if (menu.mode === "inline" && editor) {
       // The command is an undo step of its own (#464): less than half a
@@ -3836,6 +3857,17 @@ function TiptapSession({
       taskList: !!current?.isActive("taskList"),
       underline: !!current?.isActive("underline"),
     }),
+  });
+  // What the phone's short bar is for right now (modules/shared/toolbar-layout.ts).
+  const phoneContext = useEditorState({
+    editor,
+    selector: ({ editor: current }): PhoneToolbarContext => {
+      if (!current) return "text";
+      const { selection } = current.state;
+      if (current.isActive("image") || current.isActive("media")) return "media";
+      if (!selection.empty && selection instanceof TextSelection) return "selection";
+      return ["taskItem", "listItem"].some((name) => current.isActive(name)) ? "list" : "text";
+    },
   });
   // The toolbar follows the selection for the width of videos and embeds.
   const selectedMediaWidth = useEditorState({
@@ -4101,15 +4133,23 @@ function TiptapSession({
   return (
     <div
       ref={embedded ? undefined : outline.anchorRef}
-      className={`editor-wrapper${embedded ? " embedded" : ""}${!embedded && outline.docked ? " with-outline" : ""}${!embedded && commentMargin ? " with-comment-margin" : ""}${rowId && focusInside ? " focus-inside" : ""}`}
+      className={`editor-wrapper${embedded ? " embedded" : ""}${!embedded && outline.docked ? " with-outline" : ""}${!embedded && commentMargin ? " with-comment-margin" : ""}${rowId && focusInside ? " focus-inside" : ""}${touchPhone && writing ? " writing" : ""}`}
       onPointerDownCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
       onFocusCapture={editable && !embedded && !touchPhone ? noteInteraction : undefined}
       onKeyDownCapture={editable && !embedded && !touchPhone && toolbarResting ? noteInteraction : undefined}
-      onFocus={rowId ? () => setFocusInside(true) : undefined}
-      onBlur={
-        rowId
+      onFocus={
+        rowId || touchPhone
           ? (event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setFocusInside(false);
+              if (rowId) setFocusInside(true);
+              if (touchPhone) followWriting(event);
+            }
+          : undefined
+      }
+      onBlur={
+        rowId || touchPhone
+          ? (event) => {
+              if (touchPhone) followWriting(event);
+              if (rowId && !event.currentTarget.contains(event.relatedTarget)) setFocusInside(false);
             }
           : undefined
       }
@@ -4193,6 +4233,56 @@ function TiptapSession({
                   </button>
                 );
               };
+              const rememberSelection = () => {
+                // The menu takes focus; colours apply to the remembered text.
+                if (!editor) return;
+                const { from, to } = editor.state.selection;
+                colorSelection.current = { from, to };
+              };
+              const colourItems = () => (
+                <>
+                  <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Textfarbe", "Text colour")}</div>
+                  <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
+                    {textColors.map(([id, color]) => (
+                      <Dropdown.Item
+                        key={color}
+                        className="color-swatch"
+                        aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
+                        title={colorNames[id]}
+                        style={{ color }}
+                        onSelect={() => colorChain()?.setTextColor(color).run()}
+                      >
+                        A
+                      </Dropdown.Item>
+                    ))}
+                  </div>
+                  <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Hintergrund", "Background")}</div>
+                  <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
+                    {highlightColors.map(([id, color]) => (
+                      <Dropdown.Item
+                        key={color}
+                        className="color-swatch"
+                        aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
+                        title={colorNames[id]}
+                        style={{ background: color }}
+                        onSelect={() =>
+                          editor?.chain().focus().setHighlight({ color }).run()
+                        }
+                      >
+                        A
+                      </Dropdown.Item>
+                    ))}
+                  </div>
+                  <Dropdown.Item
+                    className="dropdown-item"
+                    onSelect={() =>
+                      colorChain()?.unsetTextColor().unsetHighlight().run()
+                    }
+                  >
+                    {t("Farben entfernen", "Remove colours")}
+                  </Dropdown.Item>
+                </>
+              );
               const buttons = {
                 undo: () => (
                   <button
@@ -4299,13 +4389,7 @@ function TiptapSession({
                 // A finger opens it with a tap, a swipe scrolls the bar (#784).
                 color: () => (
                   <ToolbarDropdown
-                    onOpen={() => {
-                      // The menu takes focus; colours apply to the remembered text.
-                      if (editor) {
-                        const { from, to } = editor.state.selection;
-                        colorSelection.current = { from, to };
-                      }
-                    }}
+                    onOpen={rememberSelection}
                     trigger={
                       <button type="button" className="toolbar-menu-button" title={t("Farbe", "Colour")} aria-label={t("Text- und Hintergrundfarbe", "Text and background colour")}>
                         <Palette />
@@ -4319,46 +4403,7 @@ function TiptapSession({
                         sideOffset={6}
                         onCloseAutoFocus={(event) => event.preventDefault()}
                       >
-                        <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Textfarbe", "Text colour")}</div>
-                        <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
-                          {textColors.map(([id, color]) => (
-                            <Dropdown.Item
-                              key={color}
-                              className="color-swatch"
-                              aria-label={t(`Textfarbe ${colorNames[id]}`, `Text colour ${colorNames[id]}`)}
-                              title={colorNames[id]}
-                              style={{ color }}
-                              onSelect={() => colorChain()?.setTextColor(color).run()}
-                            >
-                              A
-                            </Dropdown.Item>
-                          ))}
-                        </div>
-                        <div className="color-menu-label [font-size:var(--text-fixed-sm)] text-secondary-text m-[theme(--spacing-fixed-4)_theme(--spacing-fixed-2)]">{t("Hintergrund", "Background")}</div>
-                        <div className="color-swatches display-grid grid-cols-[repeat(9,_theme(--spacing-fixed-26))] gap-fixed-5 mb-fixed-8">
-                          {highlightColors.map(([id, color]) => (
-                            <Dropdown.Item
-                              key={color}
-                              className="color-swatch"
-                              aria-label={t(`Hintergrund ${colorNames[id]}`, `Background ${colorNames[id]}`)}
-                              title={colorNames[id]}
-                              style={{ background: color }}
-                              onSelect={() =>
-                                editor?.chain().focus().setHighlight({ color }).run()
-                              }
-                            >
-                              A
-                            </Dropdown.Item>
-                          ))}
-                        </div>
-                        <Dropdown.Item
-                          className="dropdown-item"
-                          onSelect={() =>
-                            colorChain()?.unsetTextColor().unsetHighlight().run()
-                          }
-                        >
-                          {t("Farben entfernen", "Remove colours")}
-                        </Dropdown.Item>
+                        {colourItems()}
                       </MenuContent>
                     </Dropdown.Portal>
                   </ToolbarDropdown>
@@ -4598,6 +4643,56 @@ function TiptapSession({
                 const Icon = command?.icon ?? Plus;
                 return { label: command?.name ?? "", icon: <Icon />, run: () => insertBlock(item), disabled: !!command?.disabled };
               };
+              // On a phone about eight buttons for what one is doing, the
+              // rest behind "Mehr" (modules/shared/toolbar-layout.ts).
+              const compact = touchPhone ? phoneToolbar(layout, phoneContext ?? "text", applies) : null;
+              if (compact) {
+                // What brings a row of its own in "Mehr" (styles, lists,
+                // alignment, colours), and the rest as entries.
+                const ownNode = (item: ToolbarButton): ReactNode => {
+                  if (item === "heading") return <HeadingMenu editor={editor} row />;
+                  if (item === "list") return <ListMenu editor={editor} row />;
+                  if (item === "align") return <AlignMenu editor={editor} row />;
+                  if (item === "color") return colourItems();
+                  return null;
+                };
+                const singleEntry = (item: ToolbarButton): Omit<ToolbarGroupEntry, "key"> | null => {
+                  if (item === "outline") return { label: t("Inhaltsverzeichnis", "Table of contents"), icon: <TreeView />, run: () => outline.toggle() };
+                  if (item === "taskDue")
+                    return {
+                      label: t("Fälligkeit setzen", "Set due date"),
+                      icon: <CalendarBlank />,
+                      run: () => {
+                        const anchor = editor?.view.dom.closest(".editor-wrapper")?.querySelector<HTMLElement>(".toolbar-more-button");
+                        if (editor && anchor) pickTaskDue(editor.view, anchor);
+                      },
+                    };
+                  return isGroupableItem(item) && !isToolbarBlock(item) ? grouped[item] : null;
+                };
+                const titles = { format: t("Formatierung", "Formatting"), paragraph: t("Absatz", "Paragraph"), page: t("Seite", "Page") };
+                return (
+                  <>
+                    {compact.bar.map((item) => (
+                      <Fragment key={item}>{isToolbarBlock(item) ? blockButton(item) : buttons[item]()}</Fragment>
+                    ))}
+                    <ToolbarMoreMenu
+                      onOpen={rememberSelection}
+                      sections={compact.more.map(({ group, items }) => ({
+                        key: group,
+                        title: titles[group],
+                        nodes: items.flatMap((item) => {
+                          const node = ownNode(item);
+                          return node ? [{ key: item, node }] : [];
+                        }),
+                        entries: items.flatMap((item) => {
+                          const entry = singleEntry(item);
+                          return entry ? [{ key: item, ...entry }] : [];
+                        }),
+                      }))}
+                    />
+                  </>
+                );
+              }
               return toolbarEntries(layout, applies).map((entry, i) =>
                 entry === TOOLBAR_DIVIDER ? (
                   <span key={`divider-${i}`} className="toolbar-separator pointer-events-none h-fixed-16 w-fixed-1 [background:var(--border)]" role="separator" />
@@ -4909,6 +5004,7 @@ function TiptapSession({
             }
           }}
           scrollAnchor={editor && !editor.isDestroyed ? editor.view.dom : null}
+          sheet={touchPhone && slash.mode === "button"}
           search={slash.mode === "button" ? slash.query : undefined}
           owner={editor && !editor.isDestroyed ? editor.view.dom : null}
           focusSearch={!slash.touch}

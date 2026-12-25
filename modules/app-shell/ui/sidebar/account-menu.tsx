@@ -96,7 +96,7 @@ export function AccountMenu({
             signed in, the workspaces, then the account's entries (on
             phones too: "Mehr" holds the tools alone, #613) and signing
             out last, apart. */}
-        <MenuContent collisionPadding={safePadding} className="dropdown workspace-menu" side="top" align="start" sideOffset={4}>
+        <MenuContent collisionPadding={safePadding} className="dropdown workspace-menu" sheetTitle={t("Arbeitsbereich & Konto", "Workspace & account")} side="top" align="start" sideOffset={4}>
           <Dropdown.Label className="workspace-menu-person">
             <Avatar name={boot.user.name} userId={boot.user.id} small />
             <span className="workspace-menu-person-name min-w-[0] text-foreground [font-size:var(--text-base)] [font-weight:600]">

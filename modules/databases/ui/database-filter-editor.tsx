@@ -34,6 +34,7 @@ import {
   operatorsFor,
   multiValueOperators,
   valuelessOperators,
+  withoutUnfinished,
 } from "@/modules/database-model/database-filters";
 import { cellText, queryRows } from "@/modules/database-model/database";
 import type {
@@ -664,7 +665,7 @@ export default function DatabaseFilterEditor<SaveResult>({
               setBusy(true);
               setError("");
               try {
-                const result = await onSave(draft, baseVersion);
+                const result = await onSave(withoutUnfinished(draft, draft), baseVersion);
                 if (result) {
                   onClose();
                 } else

@@ -80,7 +80,7 @@ async function setup(page: Page) {
   return { boot, command, create, upload };
 }
 
-test("timeline records dock beside the view: switch, ↑/↓, Escape, width kept; phones get the page", async ({ page }, info) => {
+test("timeline records dock beside the view: switch, ↑/↓, Escape, width kept; phones get the whole screen", async ({ page }, info) => {
   const mobile = info.project.name === "mobile";
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -105,9 +105,12 @@ test("timeline records dock beside the view: switch, ↑/↓, Escape, width kept
   await expect(timeline).toBeVisible({ timeout: 30_000 });
   const name = (row: string) => page.locator(`.timeline-entry[data-row-id="${row}"] .timeline-name`);
   if (mobile) {
-    // Too narrow to dock: the record as a page of its own, not the overlay.
+    // Too narrow to dock: the record across the screen, with the way to the
+    // next one in the timeline's order.
     await name(rows[0]).click();
-    await expect(page.locator(".record-page")).toBeVisible();
+    const record = page.locator(".record-dialog-phone");
+    await expect(record).toBeVisible();
+    await expect(record.locator(".phone-record-position")).toHaveText("1 von 3");
     await expect(page.locator(".side-panel")).toHaveCount(0);
     await expect(page.locator(".modal.modal-side")).toHaveCount(0);
     await shoot(page, "record-phone-page", info.project.name);

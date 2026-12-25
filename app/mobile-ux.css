@@ -1343,8 +1343,8 @@ label.hit-check {
 }
 
 /* ===== The page's top bar on phones (modules/app-shell/ui/workspace-app.tsx): the
-   sidebar button, the title and ⋯. Follow, favourite, share and reading
-   mode are at the top of the ⋯ menu; comments show only when there are
+   sidebar button, the title and ⋯. Favourite and share are at the top of
+   the ⋯ menu, follow and reading mode in its "Mehr …"; comments show only when there are
    open ones (with their count, else "Kommentare" in the menu); the saving
    cloud only when there is something to report – while all is saved, and
    offline (the offline icon says it, #332), it stays for screen readers
@@ -1436,6 +1436,11 @@ label.hit-check {
   flex-shrink: 0;
   width: 22px;
   height: 22px;
+}
+/* A level of its own ("Darstellung …", "Mehr …"): the small arrow at the end. */
+.page-menu-sheet-list button.dropdown-item svg.page-menu-sub-caret {
+  width: 16px;
+  height: 16px;
 }
 .page-menu-sheet-list button.page-menu-quick-item {
   width: 100%;
@@ -1799,4 +1804,53 @@ label.hit-check {
     position: absolute;
     inset: calc((var(--control-touch) - 24px) / -2);
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Writing on a phone (modules/screens/ui/editor.tsx, modules/shared/toolbar-layout.ts): the
+   formatting bar shows only while one writes. */
+@media (pointer: coarse) and (max-width: 767.98px) {
+  .editor-wrapper:not(.writing) > .document-writing-surface > .editor-toolbar,
+  .page-layout .sk-toolbar {
+    display: none;
+  }
+}
+/* "Mehr" of that bar: headings, rows of icons for what is a choice (styles,
+   lists, alignment), the rest in two columns. */
+.toolbar-more-label {
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--secondary);
+}
+.toolbar-more-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.toolbar-more-row {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1) 0;
+}
+.toolbar-more-row .toolbar-more-choice[role="menuitemradio"] {
+  flex: 1;
+  justify-content: center;
+  border: 1px solid var(--border);
+}
+.toolbar-more-row .toolbar-more-choice[role="menuitemradio"][aria-checked="true"] {
+  border-color: var(--blue);
+  background: var(--blue-light);
+  color: var(--blue);
+}
+.toolbar-more-row .toolbar-more-choice[role="menuitemradio"]::after {
+  content: none;
+}
+.toolbar-more .color-swatches {
+  grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
+}
+.toolbar-more .color-swatches .color-swatch {
+  width: auto;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
 }

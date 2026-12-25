@@ -178,6 +178,10 @@ function SettingsScreen(props: UserSettingsProps) {
   // #settings/instance: the instance's overview (the sidebar's "Übersicht"
   // under "Instanz", #832).
   const atInstance = onHome && route.area === "admin" && admin;
+  // Narrow (no dialog): #settings is the search and the list of sections;
+  // the start page's cards are #settings/overview, a page of their own
+  // (modules/settings-kit/settings-back.ts), the instance's overview too.
+  const list = onHome && !atInstance && !overview && !dialog;
   useLayoutSync(() => {
     // In the dialog the start page is the "Übersicht" item, so that is where they stay.
     if (refused) window.history.replaceState(window.history.state, "", `${location.pathname}${location.search}${dialog ? OVERVIEW_HASH : settingsHash({ area: "settings" })}`);
@@ -227,6 +231,9 @@ function SettingsScreen(props: UserSettingsProps) {
           level={levelProp}
           admin={admin ? { summary, tiles: adminSummaries, sections: ADMIN } : null}
           atInstance={atInstance}
+          overview={overview}
+          list={list}
+          describePlace={props.describePlace}
           tx={tx}
         />
       )}
@@ -255,9 +262,17 @@ function SettingsScreen(props: UserSettingsProps) {
       onPointerDown={preloadLink}
       onFocus={preloadLink}
     >
-      <div className="display-grid grid-cols-[16.5rem_minmax(0,1fr)] gap-x-8 [align-items:start] [grid-template-areas:'side_main'] main-narrow:flex main-narrow:flex-col main-narrow:items-stretch" data-home={onHome ? "true" : "false"}>
-        <SettingsNav sections={listed} searchable={searchable} groups={groups} groupName={groupName} current={found} home={onHome ? (atInstance ? "admin" : "settings") : null} summaryOf={summaryOf} tx={tx} searchOn={!onHome || atInstance} />
-        <div className="sv-main min-w-0 [grid-area:main] main-narrow:order-1">
+      <div
+        // Phones' #settings: the search, the list, the level; while searching only the results.
+        // A space before ${…}: glued to it, Tailwind never sees main-narrow:items-stretch and a folded list shrinks.
+        className={`display-grid grid-cols-[16.5rem_minmax(0,1fr)] gap-x-8 [align-items:start] [grid-template-areas:'side_main'] main-narrow:flex main-narrow:flex-col main-narrow:items-stretch ${list ? "main-narrow:gap-3.5 main-narrow:[&:has(.settings-results)>.sv-side]:hidden!" : ""}`}
+        data-home={list ? "true" : "false"}
+        data-overview={overview ? "true" : undefined}
+      >
+        <SettingsNav sections={listed} searchable={searchable} groups={groups} groupName={groupName} current={found} home={onHome ? (atInstance ? "admin" : "settings") : null} list={list} summaryOf={summaryOf} tx={tx} searchOn={!onHome || atInstance} />
+        {/* Phones' #settings: the page's parts (the search, the level) are the
+            layout's own items around the list (start.tsx). */}
+        <div className={`sv-main min-w-0 [grid-area:main] main-narrow:order-1${list ? " main-narrow:contents" : ""}`}>
           {content}
         </div>
       </div>

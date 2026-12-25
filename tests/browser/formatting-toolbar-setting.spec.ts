@@ -137,6 +137,9 @@ test("hidden, a phone keeps the formatting row on the keyboard", async ({ page }
     await page.goto(`/#page=${host.id}`);
     const editor = page.getByLabel("Dokumentinhalt", { exact: true });
     await expect(editor).toBeVisible({ timeout: 30_000 });
+    // While one writes; reading, it is out of the way.
+    await expect(page.getByRole("toolbar", { name: "Textformatierung" })).toHaveCount(0);
+    await editor.tap();
     await expect(page.getByRole("toolbar", { name: "Textformatierung" })).toHaveCount(1);
   } finally {
     await command({ action: "profile.formattingToolbar", formattingToolbar: "hide" });

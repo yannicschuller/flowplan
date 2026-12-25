@@ -13,6 +13,7 @@ import {
   visibleViewTabs,
 } from "../modules/databases/view-toolbar";
 import { view as viewSchema } from "../modules/databases/database-schema";
+import { withoutUnfinished } from "../modules/database-model/database-filters";
 import type { Field, FilterGroup, View } from "../modules/shared/types";
 import { translate } from "../modules/i18n/i18n";
 
@@ -90,4 +91,17 @@ test("the title property cannot be hidden, also not in a stored view (#710)", ()
   assert.deepEqual(viewHiddenFields({ hiddenFields: ["title", "due"] }, fields), ["due"]);
   assert.deepEqual(viewHiddenFields({}, fields), []);
   assert.equal(propertiesChipLabel({ hiddenFields: ["title"] }, fields, en).label, "Properties");
+});
+
+test("a condition that was never filled in is no filter, and closing drops it", () => {
+  const empty = { kind: "condition" as const, field: "title", op: "contains" as const, value: "" };
+  const open = { kind: "condition" as const, field: "status", op: "eq" as const, value: "Open" };
+  const meant = { kind: "condition" as const, field: "status", op: "eq" as const, value: "" };
+  const blank = { kind: "condition" as const, field: "due", op: "empty" as const, value: "" };
+  const group = (...rules: FilterGroup["rules"]): FilterGroup => ({ kind: "group", join: "and", rules });
+  assert.deepEqual(filterChipLabel({ ...base, filterGroup: group(empty) }, en), { label: "Filter", active: false });
+  assert.deepEqual(filterChipLabel({ ...base, filterGroup: group(empty, open) }, en), { label: "1 filter", active: true });
+  assert.deepEqual(withoutUnfinished(group(empty, open, meant, blank, group(empty))), group(open, blank));
+  // One that was there before the panel opened and does filter stays.
+  assert.deepEqual(withoutUnfinished(group(empty, meant), group(empty, meant)), group(meant));
 });

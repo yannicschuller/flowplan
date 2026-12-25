@@ -142,6 +142,16 @@ test("every moved export gives in the worker what it gives on the request thread
   assert.equal(await one("SELECT page_id FROM whiteboards WHERE page_id=?", unopened), undefined);
 });
 
+test("a worker's transaction leaves the records' activity to the request thread", async (t) => {
+  // PostgreSQL refused the queue's FOR UPDATE there, logged it at every job and dropped the connection.
+  const written = t.mock.method(process.stderr, "write");
+  await inWorker(() => exportMarkdown(owner, { pageId: root, format: "markdown", includeSubpages: false }));
+  // The thread's output is posted before its answer and arrives through the
+  // event loop: a few turns of it, not a time.
+  for (let turn = 0; turn < 10; turn++) await new Promise((done) => setImmediate(done));
+  assert.doesNotMatch(written.mock.calls.map((call) => String(call.arguments[0])).join(""), /Record activity not recorded|server is read-only/);
+});
+
 test("reading an import gives the same tree in the worker", async () => {
   const { bytes } = await inThread(() => exportMarkdown(owner, { spaceId: space, format: "zip", includeSubpages: true }));
   const plain = (tree: Awaited<ReturnType<typeof parseImportOffThread>>) =>

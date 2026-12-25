@@ -18,14 +18,14 @@ import { displayDate, displayTime } from "@/modules/shared/display-date";
 // backup, monitoring, failed sign-ins, features and the version. Every
 // tile is a link into its section; numbers are live (/api/admin/summary,
 // the panels' /api/admin/monitoring?view=live), a trend only where a
-// history exists. Phones stack it and the list of all sections follows
-// (modules/settings/ui/nav.tsx).
+// history exists. Phones start with the search and the list of all sections
+// (modules/settings/ui/nav.tsx); the cards are its "Übersicht", a page of
+// its own (#settings/overview).
 import { errorMessage } from "@/modules/platform/error-message";
 import { useCallback, useState, type ReactNode } from "react";
 import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import {
-  ArrowDown,
   ArrowsClockwise,
   Bell,
   CaretRight,
@@ -57,24 +57,33 @@ import { sectionVisible, withinLevel, type SettingsLevel } from "@/modules/setti
 import type { ThemeChoice } from "@/modules/appearance/theme";
 import type { Bootstrap } from "@/modules/shared/types";
 import { useT } from "@/modules/i18n/ui/i18n";
+import { useMedia } from "@/modules/ui/ui/use-media";
+import { PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { LevelSwitch, useLevelName } from "@/modules/settings-kit/ui/settings-level";
 import { StatusBadge, type Tone } from "@/modules/ui/ui/form-primitives";
 import { Sparkline } from "@/modules/ui/ui/sparkline";
 import { INSTANCE_STRIP, instanceState, LIVE_ICON, LIVE_CARET, InstanceLive, type StripItem } from "./admin/live-panels";
 import { num, uptime } from "./admin/monitoring-format";
 import { PagePreview, Ring, ringText, sizeText, StorageStack } from "./previews";
-import { HEAD_ICON, markOpenedFromHome, Tile, type TileSummary } from "./shell";
+import { BackBar, HEAD_ICON, Tile, type TileSummary } from "./shell";
 import type { SectionDef } from "./registry";
 import { useAdmin } from "./admin-context";
 import { cn } from "@/modules/ui/cn";
 
-// START: the page, a grid; the level switch (settings-kit) and
-// "Alle Bereiche" come after the cards on phones. BLOCK: a section with its
-// heading. CARD: a card of rows or rings. TILES: a grid of tiles. LINK: a
-// row or a ring, a link with a hovered background.
-const START = "settings-home sv-start display-grid min-w-0 gap-4.5 [&>.settings-level]:mb-0 main-narrow:gap-3.5 main-narrow:[&>.settings-level]:order-1";
+// START: the page, a grid, never wider than a phone (320 px: the cards
+// shrink). START_LIST: phones' #settings – the page's own box gives way
+// (settings.tsx's layout lays out its parts), the cards are hidden, the
+// level switch (settings-kit) comes after the list, across the width.
+// START_OVERVIEW: phones' #settings/overview – the cards alone, no search
+// or level. BLOCK: a section with its heading. CARD: a card of rows or
+// rings. TILES: a grid of tiles. LINK: a row or a ring, a link with a
+// hovered background.
+const START = "settings-home sv-start display-grid min-w-0 gap-4.5 [&>.settings-level]:mb-0 main-narrow:grid-cols-[minmax(0,1fr)] main-narrow:gap-3.5";
+const START_LIST =
+  "main-narrow:contents main-narrow:[&>section:not(.settings-results)]:hidden main-narrow:[&>.settings-level]:order-3 main-narrow:[&_.settings-level-switch]:flex main-narrow:[&_.settings-level-switch]:w-full main-narrow:[&_.settings-level-switch]:flex-wrap main-narrow:[&_.settings-level-switch_label]:flex-auto main-narrow:[&_.settings-level-switch_label]:px-2";
+const START_OVERVIEW = "main-narrow:[&>.settings-level]:hidden main-narrow:[&>.settings-results]:hidden main-narrow:[&>.settings-search]:hidden";
 const HEAD = "settings-home-head mb-0";
-const BLOCK = "display-grid min-w-0 scroll-mt-4 gap-3";
+const BLOCK = "display-grid min-w-0 scroll-mt-4 gap-3 main-narrow:grid-cols-[minmax(0,1fr)] main-narrow:gap-3.5";
 const BLOCK_HEADING = "mx-0 mt-1 mb-0 text-lg font-[650]";
 const CARD = "display-grid min-w-0 gap-2 rounded-md border border-border bg-background px-3 py-3 [align-content:start]";
 const CARD_HEADING = "m-0 text-md font-semibold text-secondary-text";
@@ -96,6 +105,12 @@ type StartProps = {
   admin: { summary: AdminSummary | null; tiles: Record<string, TileSummary>; sections: SectionDef[] } | null;
   // #settings/instance: the instance's overview instead of the start page.
   atInstance: boolean;
+  // #settings/overview: the cards as a page of their own on phones, where
+  // #settings is the search and the list of sections. Wide: the same page.
+  overview: boolean;
+  // Phones' #settings (settings.tsx): the search, the list and the level.
+  list: boolean;
+  describePlace: (hash: string) => { title: string };
   tx: (text: Text) => string;
 };
 
@@ -104,17 +119,20 @@ const time = (at: number) => {
   return Date.now() - at < 86_400_000 ? displayTime(d) : displayDate(d);
 };
 
-export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level, admin, atInstance, tx }: StartProps) {
+export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level, admin, atInstance, overview, list, describePlace, tx }: StartProps) {
   const t = useT();
   const [query, setQuery] = useState("");
   const levelName = useLevelName();
   const desktop = useDesktopSettings();
+  // The longer hint is cut off on a phone.
+  const phone = useMedia(PHONE_MEDIA);
   const results = query.trim() ? searchSettings(searchable, query, tx, { desktop }) : null;
   // #settings/instance (the old #admin): the instance's overview, a page of
   // its own (the sidebar's "Übersicht" under "Instanz", #832).
   if (atInstance && admin)
     return (
       <div className={START}>
+        <BackBar describePlace={describePlace} />
         <header className={HEAD}>
           <span className={HEAD_ICON} aria-hidden>
             <ShieldCheck size={26} />
@@ -127,7 +145,6 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
         <section className={cn(BLOCK, "sv-start-instance")} id="instance-overview" aria-labelledby="settings-start-instance">
           <InstanceOverview {...admin} />
         </section>
-        <AllSections />
       </div>
     );
   // A personal section, if the settings level shows it.
@@ -146,10 +163,11 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
     return r.entry ? { line: t(`in ${tx(r.section.title)}`, `in ${tx(r.section.title)}`) } : summaryOf(r.section);
   };
   return (
-    <div className={START}>
+    <div className={cn(START, list && START_LIST, overview && START_OVERVIEW)}>
+      {overview && <BackBar describePlace={describePlace} />}
       <header className={HEAD}>
         <div>
-          <h1>{t("Einstellungen", "Settings")}</h1>
+          <h1>{overview ? t("Übersicht", "Overview") : t("Einstellungen", "Settings")}</h1>
           <p>{t(`${boot.user.name} · Arbeitsbereich „${boot.workspace.name}“`, `${boot.user.name} · workspace “${boot.workspace.name}”`)}</p>
         </div>
       </header>
@@ -159,12 +177,11 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={admin ? t("Einstellung suchen – auch in der Instanz …", "Search settings – the instance too …") : t("Einstellung suchen …", "Search settings …")}
+          placeholder={admin && !phone ? t("Einstellung suchen – auch in der Instanz …", "Search settings – the instance too …") : t("Einstellung suchen …", "Search settings …")}
           aria-label={t("Einstellung suchen", "Search settings")}
           onKeyDown={(e) => {
             if (e.key === "Enter" && results?.[0]) {
               if (results[0].entry?.desktop && openDesktopSettings(results[0].entry.desktop)) return;
-              markOpenedFromHome();
               location.hash = settingsHash({ area: results[0].section.area, section: results[0].section.id, anchor: results[0].anchor });
             }
           }}
@@ -206,7 +223,6 @@ export function SettingsStart({ boot, theme, quota, searchable, summaryOf, level
           </section>
           <WorkspaceGlance boot={boot} shown={shown} summaryOf={summaryOf} />
           {admin && <InstanceCard {...admin} />}
-          <AllSections />
         </>
       )}
     </div>
@@ -233,7 +249,7 @@ function UsageCard({ boot, quota }: { boot: Bootstrap; quota: QuotaStatus | null
       <h3 className={CARD_HEADING}>{showAi ? t("Speicher & KI", "Storage & AI") : t("Speicher", "Storage")}</h3>
       <div className="display-grid grid-cols-[repeat(auto-fit,minmax(10.625rem,1fr))] gap-2.5">
         {storage && (
-          <a className={RING} href={settingsHash({ area: "settings", section: "usage", anchor: "storage" })} onClick={markOpenedFromHome}>
+          <a className={RING} href={settingsHash({ area: "settings", section: "usage", anchor: "storage" })}>
             <Ring share={storage.share} center={ringText(storage.share)} label={t("Speicher", "Storage")} size={84} />
             <span className={RING_TEXT}>
               <strong>{t("Speicher", "Storage")}</strong>
@@ -242,7 +258,7 @@ function UsageCard({ boot, quota }: { boot: Bootstrap; quota: QuotaStatus | null
           </a>
         )}
         {showAi && ai && (
-          <a className={RING} href={settingsHash({ area: "settings", section: "usage", anchor: "ai" })} onClick={markOpenedFromHome}>
+          <a className={RING} href={settingsHash({ area: "settings", section: "usage", anchor: "ai" })}>
             <Ring share={ai.share} tone={2} center={ringText(ai.share, ai.state === "off")} label={t("KI-Kontingent", "AI quota")} size={84} />
             <span className={RING_TEXT}>
               <strong>{t("KI-Kontingent", "AI quota")}</strong>
@@ -277,7 +293,6 @@ function StartTiles({ area, list }: { area: "settings" | "admin"; list: StartTil
             )}
             href={settingsHash({ area, section: tile.section, anchor: tile.anchor })}
             data-tile={tile.id}
-            onClick={markOpenedFromHome}
           >
             <span className="flex min-w-0 items-center gap-2.5">
               <span className={cn(LIVE_ICON, "flex-none main-narrow:hidden")} aria-hidden>
@@ -320,7 +335,6 @@ function StartRows({ className, title, rows }: { className: string; title: strin
             <a
               href={settingsHash({ area: "settings", section: r.id, anchor: r.anchor })}
               className={cn(LINK, "flex min-h-12 items-center gap-2.5 rounded-control px-1.5 py-1")}
-              onClick={markOpenedFromHome}
             >
               {r.visual ? <span className="h-10 w-14 shrink-0 overflow-hidden rounded-[0.375rem] [&>.sv-preview-window]:h-full">{r.visual}</span> : (
                 <span className={cn(LIVE_ICON, "bg-transparent text-secondary-text")} aria-hidden>
@@ -380,25 +394,6 @@ function SetupCard({ boot, theme, summaryOf, searchable }: { boot: Bootstrap; th
     },
   ];
   return <StartRows className="sv-start-own" title={t("Dein Setup", "Your setup")} rows={rows} />;
-}
-
-// "Alle Bereiche" (phones): down to the list of every section.
-function AllSections() {
-  const t = useT();
-  return (
-    <button
-      type="button"
-      className="button hidden main-narrow:order-2 main-narrow:inline-flex main-narrow:min-h-11 main-narrow:gap-1.5 main-narrow:[justify-self:start]"
-      onClick={() => {
-        const nav = document.querySelector<HTMLElement>(".sv-side");
-        nav?.scrollIntoView({ block: "start" });
-        nav?.querySelector<HTMLElement>("a")?.focus({ preventScroll: true });
-      }}
-    >
-      <ArrowDown size={16} aria-hidden />
-      {t("Alle Bereiche", "All sections")}
-    </button>
-  );
 }
 
 type Shown = (id: string) => SectionDef | undefined;
@@ -483,7 +478,7 @@ function InstanceCard({ summary, tiles, sections }: { summary: AdminSummary | nu
             {first && (
               <ul className={INSTANCE_STRIP.items}>
                 <li>
-                  <a className={INSTANCE_STRIP.link} href={settingsHash({ area: "admin", section: first.id })} onClick={markOpenedFromHome}>
+                  <a className={INSTANCE_STRIP.link} href={settingsHash({ area: "admin", section: first.id })}>
                     {first.badge ? `${first.title}: ${first.badge}` : first.title}
                   </a>
                 </li>
@@ -499,7 +494,6 @@ function InstanceCard({ summary, tiles, sections }: { summary: AdminSummary | nu
         <a
           className="button inline-flex items-center gap-1.5 whitespace-nowrap main-narrow:min-h-11 main-narrow:[justify-self:start]"
           href={settingsHash({ area: "admin" })}
-          onClick={markOpenedFromHome}
         >
           {t("Zur Instanz-Übersicht", "To the instance overview")}
           <CaretRight size={14} aria-hidden />

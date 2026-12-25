@@ -100,11 +100,13 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     await expect(card.getByRole("img", { name: "KI-Kontingent: 34 %" })).toBeVisible();
     const tile = card.locator(".sv-start-ring").first();
     await expect(tile).toHaveAttribute("href", "#settings/usage/storage");
+    if (phone) await go("#settings");
     const nav = page.getByRole("navigation", { name: "Bereiche der Einstellungen" });
     // The dialog (wide screens) groups its list by its own order, account first.
-    if (test.info().project.name === "mobile") await expect(nav.locator("a[data-section]").first()).toHaveAttribute("data-section", "usage");
+    if (phone) await expect(nav.locator("a[data-section]").first()).toHaveAttribute("data-section", "usage");
     // (The dialog's list names the section only.)
-    if (test.info().project.name === "mobile") await expect(nav.locator("a[data-section='usage']")).toContainText(group);
+    if (phone) await expect(nav.locator("a[data-section='usage']")).toContainText(group);
+    if (phone) await go("#settings/overview");
 
     // The notice at 80 %: once, with both links.
     const notice = page.locator(".limits-notice[data-kind='storage']");
@@ -161,14 +163,16 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     await expect.poll(() => page.evaluate(() => location.hash)).toBe("#settings/usage/ai");
     await expect(page.getByRole("heading", { name: "Speicher & KI", level: 1 })).toBeVisible();
 
-    // The search finds it by "Kontingent" and "upload".
-    await go("#settings/overview");
+    // The search finds it by "Kontingent" and "upload" (phones: #settings, the
+    // search above the list; the overview has none).
+    await go(phone ? "#settings" : "#settings/overview");
     const search = page.getByPlaceholder(/^Einstellung suchen/);
     await search.fill("Kontingent");
     await expect(page.locator(".settings-results .settings-tile[data-section='usage'], .settings-dialog-nav a[data-section='usage']").first()).toBeVisible();
     await search.fill("upload");
     await expect(page.locator(".settings-results .settings-tile[data-section='usage'], .settings-dialog-nav a[data-section='usage']").first()).toBeVisible();
     await search.fill("");
+    if (phone) await go("#settings/overview");
 
     // Below 80 % and up again: the notice comes back.
     db.prepare("UPDATE files SET size=? WHERE created_by=?").run(1024 * 1024, uid);

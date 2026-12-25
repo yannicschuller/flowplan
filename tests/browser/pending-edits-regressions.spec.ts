@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core"
 import { randomUUID } from "node:crypto"
 import { expect, test, type Page } from "@playwright/test"
+import { recordMenuItem } from "./phone-record"
 
 test.use({ screenshot: "off" })
 
@@ -39,8 +40,8 @@ test("record conversion includes an edit whose ordinary autosave is still in fli
     await page.keyboard.insertText(text)
     await expect(editor).toContainText(text)
     await pending.promise
-    await entry.getByRole("button", { name: "Weitere Aktionen" }).click()
-    await page.getByRole("menuitem", { name: "In Seite umwandeln …" }).click()
+    // A menu on a computer, the record's sheet on a phone.
+    await recordMenuItem(page, entry, "In Seite umwandeln …")
     const dialog = page.getByRole("dialog", { name: "In Seite umwandeln" })
     const moved = page.waitForResponse(r => r.url().endsWith("/api/command") && r.request().postDataJSON().action === "record.toPage")
     await dialog.getByRole("button", { name: "Umwandeln", exact: true }).click()

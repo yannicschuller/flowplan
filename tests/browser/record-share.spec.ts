@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
+import { openRecord, recordAction } from "./phone-record";
 
 // Issue #231 (wave 2): the record's own Share menu – a link with password,
 // opened by an anonymous visitor who sees only that record (no database,
@@ -49,7 +50,7 @@ test("share a record by link with a password, publish it and revoke both", async
 
   // The record's Share menu, on its page.
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);
-  const recordPage = page.locator(".record-page");
+  const recordPage = openRecord(page);
   await expect(recordPage).toBeVisible();
   await recordPage.locator(".row-document .ProseMirror").click();
   await page.keyboard.type("Spezifikation für den Kunden.");
@@ -57,7 +58,7 @@ test("share a record by link with a password, publish it and revoke both", async
   await expect
     .poll(async () => JSON.stringify(await (await page.request.get(`/api/pages/${db.id}/rows/${record.id}`)).json()), { timeout: 30_000 })
     .toContain("Spezifikation für den Kunden.");
-  await recordPage.getByRole("button", { name: "Eintrag teilen" }).click();
+  await recordAction(page, recordPage, "Eintrag teilen", "Teilen");
   const dialog = page.getByRole("dialog", { name: "Eintrag teilen" });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText("Geteilt wird nur dieser Eintrag")).toBeVisible();
@@ -119,7 +120,7 @@ test("share a record by link with a password, publish it and revoke both", async
   expect((await api(`/api/bootstrap`)).status()).toBe(401);
 
   // Publish the record; the visitor sees it without a password.
-  await page.locator(".record-page").getByRole("button", { name: "Eintrag teilen" }).click();
+  await recordAction(page, openRecord(page), "Eintrag teilen", "Teilen");
   await dialog.getByRole("tab", { name: /Web/ }).click();
   await dialog.getByRole("switch", { name: "Im Web veröffentlichen" }).click();
   const publicLink = dialog.getByLabel("Öffentlicher Link");

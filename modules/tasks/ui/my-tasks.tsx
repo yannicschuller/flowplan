@@ -182,7 +182,7 @@ import { useAbortableTask } from "@/modules/ui/ui/use-abortable-task";
 import { useDocumentListener } from "@/modules/ui/ui/browser-effects";
 import { useLayoutSync, useSubscription } from "@/modules/ui/ui/effects";
 import { useLiveRef } from "@/modules/ui/ui/use-live-ref";
-import { useCallback, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import dynamic from "@/modules/ui/ui/lazy-view";
 import { CaretRight, CheckSquare, FunnelSimple, MagnifyingGlass } from "@phosphor-icons/react";
 import { useT } from "@/modules/i18n/ui/i18n";
@@ -190,7 +190,9 @@ import { loadView } from "@/modules/ui/ui/view-fallback";
 import { WorkspaceIcon } from "@/modules/workspaces/ui/workspace-icon";
 import { prefersReducedMotion } from "@/modules/ui/motion";
 import { api, reportError, SHEET_MEDIA } from "@/modules/ui/ui/ui";
-import { showUndo } from "@/modules/ui/ui/toast";
+import { showToast, showUndo } from "@/modules/ui/ui/toast";
+import { addedTask, countTasks } from "@/modules/tasks/my-task-added";
+import { activeTaskFilters } from "@/modules/tasks/task-filter-count";
 import { Button, EmptyState } from "@/modules/ui/ui/ui-kit";
 import { PullToRefresh } from "@/modules/ui/ui/pull-to-refresh-lazy";
 import { PAGE_REMINDERS_CHANGED } from "@/modules/notifications/ui/page-reminder-open";
@@ -226,7 +228,7 @@ import { TaskBell, useBellChoices, type BellTarget } from "./task-bell";
 import { recordKey, searchTexts, taskKey, taskSourceIcon, today, useMyTasksData, type Entry, type Mover, type Task, type WorkspaceChoice } from "./my-tasks-data";
 import { useDeviceChoices, type Scope } from "./my-tasks-prefs";
 import { useTaskActions } from "./my-tasks-actions";
-import { MyTasksAdd, intoTarget, targetLinkName, type AddResult } from "./my-tasks-add";
+import { MyTasksAdd, intoTarget, targetLinkName, targetName, type AddResult } from "./my-tasks-add";
 import { useTaskSearch } from "./my-tasks-search";
 import { MyTasksFilterRow, MyTasksWidgetFilter } from "./my-tasks-filters";
 import { useTickUndo } from "./my-tasks-undo";
@@ -234,6 +236,8 @@ import { MyTasksBulk, type BatchOp } from "./my-tasks-bulk";
 import { RowTools, TaskRow } from "./my-tasks-row";
 
 // "Zuweisen …" (#1089): one task or record to give to other people.
+// The task just written with "Aufgabe hinzufügen", until the list shows it.
+type JustAdded = { pageId: string; rowId: string | null; before: Map<string, number>; text: string; where: string; asked: boolean };
 type AssignTarget = { kind: "task"; key: string; task: Task } | { kind: "record"; key: string; record: TaskRecord };
 
 // A workspace's chip above the list in "Alle Arbeitsbereiche".
@@ -369,6 +373,8 @@ export function MyTasks({
   const search = useTaskSearch(phone, compact);
   // A row shown on request (a similar task chosen): highlighted briefly.
   const [flash, setFlash] = useState<string | null>(null);
+  // The task just added, until the list shows it (below, `addedKey`).
+  const [justAdded, setJustAdded] = useState<JustAdded | null>(null);
   const setScope = (next: Scope) => {
     if (next === scope) return;
     data.clear();
@@ -486,7 +492,8 @@ export function MyTasks({
   }, [dragging]);
   const onTarget = (target: TaskTarget) => setPersonal((p) => ({ ...p, target }));
   // A new task: the filters must let it through, then the list loads again.
-  const added = async (result: AddResult) => {
+  const added = async (result: AddResult, text: string) => {
+    const before = countTasks(tasks || []);
     if (result.target === "database") {
       // A record: shown with the records.
       if (source === "documents") setFilters({ source: "all" }, true);
@@ -498,6 +505,7 @@ export function MyTasks({
       if (result.target === "journal" && person === "own") setFilters({ person: "mine" }, true);
     }
     await reloadTasks();
+    if (result.pageId) setJustAdded({ pageId: result.pageId, rowId: result.rowId ?? null, before, text, where: result.title || targetName(t, undefined), asked: false });
     onChanged();
   };
   // The switch for unassigned tasks from my pages (#511): kept on the
@@ -1178,8 +1186,8 @@ export function MyTasks({
     if (flashTimer.current) clearTimeout(flashTimer.current);
   }, []);
   useSubscription(() => cancelFlash, [cancelFlash]);
-  const showEntry = (key: string) => {
-    if (search.searching) search.clear();
+  const showEntry = (key: string, keepView = false) => {
+    if (search.searching && !keepView) search.clear();
     setFlash(key);
     cancelFlash();
     flashTimer.current = setTimeout(() => setFlash(null), 2000);
@@ -1200,6 +1208,50 @@ export function MyTasks({
     chooseQuery("");
     if (unassigned) chooseUnassigned(false).catch(reportError);
   };
+  // The task just added: shown and highlighted once the list has it. When a
+  // filter, the search or the widget's few rows leave it out, a line says
+  // where it went, with "Anzeigen" – which resets them, or opens its page
+  // when it is not in this list at all (given to someone else).
+  const addedKey = (() => {
+    if (!justAdded) return null;
+    if (justAdded.rowId) return `record:${justAdded.pageId}:${justAdded.rowId}`;
+    const task = addedTask(justAdded.before, tasks || [], justAdded.pageId);
+    return task && taskKey(task);
+  })();
+  const addedAt = addedKey === null ? -1 : (compact ? groupByDue(found).flatMap(([, group]) => group).slice(0, widget?.max) : found).findIndex((entry) => entry.key === addedKey);
+  const showAdded = useEffectEvent((key: string) => {
+    setJustAdded(null);
+    showEntry(key, true);
+  });
+  // The records come in a request of their own: told only after a moment.
+  const missAdded = useEffectEvent((item: JustAdded) => {
+    setJustAdded(null);
+    const open = () => onOpen(item.pageId, item.rowId);
+    if (item.asked) return open();
+    const name = item.text.length > 60 ? `${item.text.slice(0, 59)}…` : item.text;
+    showToast({
+      text: t(`„${name}“ ist in „${item.where}“ – hier gerade nicht zu sehen.`, `“${name}” is in “${item.where}” – not shown here at the moment.`),
+      duration: 8000,
+      action: {
+        label: t("Anzeigen", "Show"),
+        run: () => {
+          if (compact) return open();
+          if (activeTaskFilters({ everywhere, source, person, range, done, unassigned, database, query, records: wantRecords }).length) resetFilters();
+          search.reset();
+          setJustAdded({ ...item, asked: true });
+        },
+      },
+    });
+  });
+  useSubscription(() => {
+    if (!justAdded) return () => {};
+    if (addedKey && addedAt >= 0) {
+      showAdded(addedKey);
+      return () => {};
+    }
+    const timer = setTimeout(() => missAdded(justAdded), 1500);
+    return () => clearTimeout(timer);
+  }, [justAdded, addedKey, addedAt]);
   const empty = () => {
     if (person === "own")
       return (

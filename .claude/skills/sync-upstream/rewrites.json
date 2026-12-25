@@ -29,7 +29,7 @@
       "to": [
         "modules/databases/ui/database-toolbar.tsx"
       ],
-      "note": "Preserve the K-Note tab menu, docked settings and view-scoped drafts. Port personal filters, reading mode and group controls into the same toolbar."
+      "note": "Preserve the K-Note tab menu, docked settings and view-scoped drafts. Port personal filters, reading mode and group controls into the same toolbar. Sync 2fbe7c77: unfinished filter conditions are dropped on close in useFilterDraft, compared with the filters as opened (without a seeded condition); editable synced in useLayoutSync, the flush deferred in useSubscription."
     },
     {
       "from": "modules/screens/ui/database-view.tsx",
@@ -40,7 +40,7 @@
       "to": [
         "modules/screens/ui/database-view.tsx"
       ],
-      "note": "Preserve the K-Note tab menu, docked settings and view-scoped drafts. Port personal filters, reading mode and group controls into the same toolbar. Sync 2778fd2c: Strict lint: the chosen property type is read once when the select changes and narrowed by isFieldType; isWindowSummary takes a missing summary."
+      "note": "Preserve the K-Note tab menu, docked settings and view-scoped drafts. Port personal filters, reading mode and group controls into the same toolbar. Sync 2778fd2c: Strict lint: the chosen property type is read once when the select changes and narrowed by isFieldType; isWindowSummary takes a missing summary. Sync 2fbe7c77: records always open across the screen on phones (phoneLayout before openMode; phoneRecord = phoneLayout && selected inside attachRowDetail; stepping, swipe and pager through the fork's lastPlace state and loadedStep frame); the ⋯ menu names actions and has \"Change status …\"; the record-head menu's delete is \"Move to trash\" (the fork has no footer delete button); the phone origin line gets the related-record-origin utilities."
     },
     {
       "from": "app/ai-results.css",
@@ -137,7 +137,7 @@
       "to": [
         "tests/browser/block-phone-move.spec.ts"
       ],
-      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Use typed browser fixtures and guard DOM reads."
+      "note": "Use the fork’s browser helpers, typed DOM access and standard timeout for this spec. Use typed browser fixtures and guard DOM reads. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/whiteboard-mindmap-readers.test.ts",
@@ -1061,7 +1061,7 @@
       "to": [
         "tests/browser/admin-operations.spec.ts"
       ],
-      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/knote. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs."
+      "note": "Fork setup (07582a060): the URLs it checks name the fork's repository anhdd-kuro/knote. Layering: request-metrics.ts moved from modules/platform to modules/admin, so the import path differs. Sync 2fbe7c77: Fork comment; upstream's phone settings list step kept."
     },
     {
       "from": "tests/browser/error-details.spec.ts",
@@ -1087,7 +1087,7 @@
       "to": [
         "tests/browser/layers-labels.spec.ts"
       ],
-      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). The filter panel test checks the filter chip row and one chip's panel, as the toolbar's Filter icon no longer opens a 640 px panel. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout). Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
+      "note": "Japanese default (627db4d93): the languages checked are the offered ja and en instead of pl, pt, ru and zh. Use the white and graphite canvas colours of the default theme. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the Filter dialog rendered by ChipPopover as an HTML element for its offset width. Infer the expected labels from their literal. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). The filter panel test checks the filter chip row and one chip's panel, as the toolbar's Filter icon no longer opens a 640 px panel. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout). Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio. Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/subspaces.spec.ts",
@@ -1743,7 +1743,7 @@
       "to": [
         "tests/mcp-whiteboard.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Name local bindings by role (shapes -> diagramNodes, shape -> targetEllipse). Check MCP tool responses and whiteboard items before indexing them. Validate the fixture token before use. Type the nested Yjs items map so the lock edit still targets the stored item. Use typed fixtures and narrow returned values instead of unchecked casts."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Name local bindings by role (shapes -> diagramNodes, shape -> targetEllipse). Check MCP tool responses and whiteboard items before indexing them. Validate the fixture token before use. Type the nested Yjs items map so the lock edit still targets the stored item. Use typed fixtures and narrow returned values instead of unchecked casts. Sync 2fbe7c77: render() reads the image reply with its own zod schema and counter (the fork's mcpClient takes text parts only); upstream's casts replaced by zod; id() is synchronous (await-thenable)."
     },
     {
       "from": "tests/mcp-write-tools.test.ts",
@@ -1775,7 +1775,7 @@
       "to": [
         "tests/messengers.test.ts"
       ],
-      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Expect the K-Note display name or fork link in the user interface. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Use typed service payloads, wait for recorded security events and exercise Telegram leadership changes with an in-process supervisor and awaited cleanup."
+      "note": "Japanese default (3c60a0169): the test pins German (enterContentLocale(\"de\"), users.locale 'de' or <html lang=\"de\">), the language of upstream's expected texts. Expect the K-Note display name or fork link in the user interface. Check complete fixtures against Identity without casting or changing their fields. Use contextual typing to check Identity values without casts. Use typed service payloads, wait for recorded security events and exercise Telegram leadership changes with an in-process supervisor and awaited cleanup. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/migration-glossary.test.ts",
@@ -2590,7 +2590,7 @@
         "modules/documents/block-links.ts",
         "modules/screens/ui/editor.tsx"
       ],
-      "note": "The editor uses the block search response type for remote hits and adds an optional editor position for headings on the current page."
+      "note": "The editor uses the block search response type for remote hits and adds an optional editor position for headings on the current page. Sync 2fbe7c77: the phone writing bar (writing class, phoneToolbar, ToolbarMoreMenu); its lookups are functions ownNode/singleEntry, without a typed dictionary; no cleanup-only timer effect; colourItems with K-Note's utilities; the flushSync close kept with the fork's slash recents."
     },
     {
       "from": "modules/screens/ui/editor.tsx",
@@ -2612,7 +2612,7 @@
         "modules/ui/ui/ui.tsx",
         "modules/ui/ui/escape-layers.ts"
       ],
-      "note": "Base UI Dialog instead of Radix: same props and DOM (data-state, .modal-overlay, aria-label/aria-modal); Escape through escape-layers.ts (capture phase, top layer only), onOpenAutoFocus/onCloseAutoFocus emulated with initialFocus/finalFocus."
+      "note": "Base UI Dialog instead of Radix: same props and DOM (data-state, .modal-overlay, aria-label/aria-modal); Escape through escape-layers.ts (capture phase, top layer only), onOpenAutoFocus/onCloseAutoFocus emulated with initialFocus/finalFocus. Sync 2fbe7c77: the look kept while closing is state compared during render (kept/setKept), not a ref read during render (react/refs)."
     },
     {
       "from": "modules/ui/ui/confirm-dialog.tsx",
@@ -4904,7 +4904,7 @@
       "to": [
         "modules/mcp/mcp.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over modules/platform/db-schema; workspaces' guest flag is an sql`EXISTS(…)` field without mapWith (the driver's value: boolean on PostgreSQL, 0/1 on SQLite); storedDocument keeps StoredDocument by assertion. Raw, each with a comment: SELECT * FROM spaces of workspaces, SELECT * FROM pages of readablePages, updatePage, movePage and createPage, the favorites' SELECT p.* (read as a Page), SELECT * FROM rows of updateRecord (read as a Row), WITH RECURSIVE of subtreeOf. Port an upstream SQL change into the query; the column names are the SQL's. For getRecord and toolWorkspace, distinguish stored and parsed cells and check workspace and page IDs before looking up the workspace."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts) over modules/platform/db-schema; workspaces' guest flag is an sql`EXISTS(…)` field without mapWith (the driver's value: boolean on PostgreSQL, 0/1 on SQLite); storedDocument keeps StoredDocument by assertion. Raw, each with a comment: SELECT * FROM spaces of workspaces, SELECT * FROM pages of readablePages, updatePage, movePage and createPage, the favorites' SELECT p.* (read as a Page), SELECT * FROM rows of updateRecord (read as a Row), WITH RECURSIVE of subtreeOf. Port an upstream SQL change into the query; the column names are the SQL's. For getRecord and toolWorkspace, distinguish stored and parsed cells and check workspace and page IDs before looking up the workspace. Sync 2fbe7c77: a ToolPicture's facts are marked with contentNote directly (no cast); the image part follows clip(JSON.stringify) as the fork answers."
     },
     {
       "from": "modules/mcp/mcp-blocks.ts",
@@ -5247,7 +5247,7 @@
       "to": [
         "modules/workflows/inline.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); the trigger lookup joins workflows, workflow_versions and pages with inArray on the kinds. Kept raw: batchFor's SELECT * FROM rows (the whole record row goes to computedCells). Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); the trigger lookup joins workflows, workflow_versions and pages with inArray on the kinds. Kept raw: batchFor's SELECT * FROM rows (the whole record row goes to computedCells). Port an upstream SQL change into the query. Sync 2fbe7c77: (#1726) rollups over linked records added to the fork's orm read (reader parameter, relatedForRows); runRuleAutomations keeps the fork's { fired, tasks } result and passes input.actor."
     },
     {
       "from": "modules/workflows/hooks.ts",
@@ -5383,7 +5383,7 @@
       "to": [
         "modules/workflows/nodes/data.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); stays raw: the whole-row reads SELECT * FROM pages (pageValue, recordValue) and SELECT * FROM rows (recordValue), read as Page and Row for other modules. Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); stays raw: the whole-row reads SELECT * FROM pages (pageValue, recordValue) and SELECT * FROM rows (recordValue), read as Page and Row for other modules. Port an upstream SQL change into the query. Sync 2fbe7c77: (#1726) recordValue: the fork's typing with upstream's rollups."
     },
     {
       "from": "modules/workflows/nodes/notify.ts",
@@ -5408,7 +5408,7 @@
       "to": [
         "modules/workflows/nodes/records.ts"
       ],
-      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); the once-per-record claim on automation_runs is changes() of INSERT … ON CONFLICT DO NOTHING. Stays raw: SELECT * FROM pages, row_templates and rows (legacyCreate, applyTemplateOnce, recordFind), read as Page, RowTemplate and Row for other modules. Port an upstream SQL change into the query."
+      "note": "Drizzle: the SQL of these declarations is the query builder (modules/platform/orm.ts); the once-per-record claim on automation_runs is changes() of INSERT … ON CONFLICT DO NOTHING. Stays raw: SELECT * FROM pages, row_templates and rows (legacyCreate, applyTemplateOnce, recordFind), read as Page, RowTemplate and Row for other modules. Port an upstream SQL change into the query. Sync 2fbe7c77: (#1726) recordFind with rollups and stripCells, rows typed as Row without a cast."
     },
     {
       "from": "modules/workflows/nodes/records.ts",
@@ -6297,7 +6297,7 @@
       "to": [
         "scripts/quality-check.mjs"
       ],
-      "note": "The fork offers only ja/en: the budgets measure German pages through NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES=de (set in ci.yml, job build), a page not in its expected language fails (checkPage returns lang), and a Japanese sign-in page (login (ja), entry.locale) has its own budget. The catalogue parts the screens fetch (/i18n/…) count with the scripts, and the signed-in pages have Japanese budgets too (JAPANESE). Apply the on-demand template catalogue savings to the corresponding Start baselines and keep Japanese measurements separate."
+      "note": "The fork offers only ja/en: the budgets measure German pages through NEXT_PUBLIC_FLOWPLAN_TEST_LOCALES=de (set in ci.yml, job build), a page not in its expected language fails (checkPage returns lang), and a Japanese sign-in page (login (ja), entry.locale) has its own budget. The catalogue parts the screens fetch (/i18n/…) count with the scripts, and the signed-in pages have Japanese budgets too (JAPANESE). Apply the on-demand template catalogue savings to the corresponding Start baselines and keep Japanese measurements separate. Sync 2fbe7c77: the fork's /#settings/overview start page and its ready selector kept."
     },
     {
       "from": "modules/publishing/user-public-appearance.ts",
@@ -16081,9 +16081,10 @@
         "today"
       ],
       "to": [
-        "modules/tasks/ui/my-tasks-data.ts"
+        "modules/tasks/ui/my-tasks-data.ts",
+        "modules/tasks/ui/my-tasks-add.tsx"
       ],
-      "note": "Untangle tasks: the list's types, keys and loading (loadTasks, loadRecords, loadAll inside MyTasks; tasks.seen and the new-task marks once, in `received`) are useMyTasksData in my-tasks-data.ts."
+      "note": "Untangle tasks: the list's types, keys and loading (loadTasks, loadRecords, loadAll inside MyTasks; tasks.seen and the new-task marks once, in `received`) are useMyTasksData in my-tasks-data.ts. Sync 2fbe7c77: the task just added: AddResult (my-tasks-add.tsx) carries pageId/rowId, onAdded(result, text), preventScroll on refocus; MyTasks counts the tasks in added() before the reload (state justAdded), the show-or-toast logic is a useSubscription with useEffectEvent after resetFilters; active filters from activeTaskFilters, search.reset()."
     },
     {
       "from": "modules/tasks/ui/my-tasks.tsx",
@@ -17571,7 +17572,7 @@
       "to": [
         "tests/browser/safe-areas.spec.ts"
       ],
-      "note": "Landscape without the sidebar: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Check the related page title at the inherited 16px touch size. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays."
+      "note": "Landscape without the sidebar: a tap right after page.goto can come before the workspace has hydrated and reach no handler (CI: the drawer stayed at -390, the sidebar did not collapse, the drag found the drawer closed); the spec first waits for hydrated() (__flowplanWorkspaceRenders of the e2e build), as upstream's database-drop.spec.ts does. Upstream's expectations stay. Check the related page title at the inherited 16px touch size. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync ee1381b1: upstream's design token sweep (#1354) and its sizes are not taken, the fork's version stays. Sync 2fbe7c77: Upstream's comment with the fork's zod parsing."
     },
     {
       "from": "tests/browser/sidebar-and-records.spec.ts",
@@ -20844,7 +20845,7 @@
       "to": [
         "tests/browser/database-phone.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/app-shell/edge-swipe.ts). Check the 09:00 date-sheet selection as an instant in the browser’s time zone, including a native Temporal client outside UTC. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/app-shell/edge-swipe.ts). Check the 09:00 date-sheet selection as an instant in the browser’s time zone, including a native Temporal client outside UTC. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Sync 2fbe7c77: Strict lint: no test.setTimeout (anti-slop/no-flake-masking); location.hash set in block callbacks; record rows read through a zod schema."
     },
     {
       "from": "tests/browser/image-placeholders.spec.ts",
@@ -20860,7 +20861,7 @@
       "to": [
         "tests/browser/phone-shell-gestures.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe-pref.ts). Only import paths and grouping differ. Install the edge log and conditional native bridge and check the log before reading its length. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe-pref.ts). Only import paths and grouping differ. Install the edge log and conditional native bridge and check the log before reading its length. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/side-panel.spec.ts",
@@ -20982,7 +20983,7 @@
       "to": [
         "tests/edge-swipe.test.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe.ts, modules/app-shell/edge-swipe-pref.ts, modules/ui/edge-swipe, modules/ui/edge-swipe-pref, modules/app-shell/edge-swipe, modules/app-shell/edge-swipe-pref). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles); the window stays a stand-in that carries the app bridge. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters)."
+      "note": "Local main keeps its test imports after module splits (modules/ui/edge-swipe.ts, modules/ui/edge-swipe-pref.ts, modules/app-shell/edge-swipe.ts, modules/app-shell/edge-swipe-pref.ts, modules/ui/edge-swipe, modules/ui/edge-swipe-pref, modules/app-shell/edge-swipe, modules/app-shell/edge-swipe-pref). Only import paths and grouping differ. Run set and delete in block callbacks and return undefined explicitly to preserve the inferred return type. Use happy-dom's localStorage instead of a Map-backed stand-in (no-test-doubles); the window stays a stand-in that carries the app bridge. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Sync 2fbe7c77: The fork's getItem/setItem store with upstream's assertions (default back, the choice always stored)."
     },
     {
       "from": "tests/flow-diagram.test.ts",
@@ -21846,7 +21847,7 @@
       "to": [
         "tests/browser/mobile-text-size.spec.ts"
       ],
-      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Web sidebar labels use the dedicated 14px role on desktop and touch; menu rows and fields remain 16px. Keep inbox/settings visibility checks and the single-line workspace label without the member-count subtitle. Require a visible inbox warning and check its severity label at 14px on touch phones. Seed an inbox notification with $E=mc^2$ markup and wait for its visible KaTeX exponent to verify the 14px minimum after rendering. Validate the bootstrap user ID before use. Upstream's compact drawer sizes (#1082: 15 px chips, the tabs' names) are not taken: the fork's sidebar labels, chips included, keep the 14px role and the subtitle is already absent. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/workspace-accent.spec.ts",
@@ -21910,7 +21911,7 @@
       "to": [
         "tests/browser/sidebar-more.spec.ts"
       ],
-      "note": "More sits beside the workspace switch. Cover keyboard navigation in the desktop popup, dismissal, and the selected place after reopening. Expect the K-Note display name or fork link in the user interface. Upstream's \"Bereich hinzufügen\" + More axes (#1082) do not apply: More is beside the workspace switch."
+      "note": "More sits beside the workspace switch. Cover keyboard navigation in the desktop popup, dismissal, and the selected place after reopening. Expect the K-Note display name or fork link in the user interface. Upstream's \"Bereich hinzufügen\" + More axes (#1082) do not apply: More is beside the workspace switch. Sync 2fbe7c77: K-Note's account group has no personal 'Einstellungen' (it is the workspace group's first entry)."
     },
     {
       "from": "tests/browser/hit-areas.spec.ts",
@@ -21918,7 +21919,7 @@
       "to": [
         "tests/browser/hit-areas.spec.ts"
       ],
-      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). The share dialog's tab is \"Veröffentlichen\", not \"Web\"."
+      "note": "Check the sidebar controls are 44 px on coarse pointers and compact with a mouse; retain the other touch target comparisons. Seed an unlinked mention and duplicate titles, wait for their controls and fail if any required target cannot be measured. Use createdResult in Playwright setup to check that template.save returns a string ID. Use guarded object spreads for property options in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). The share dialog's tab is \"Veröffentlichen\", not \"Web\". Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked). Sync 2fbe7c77 follow-up: #settings is measured on phones only; wider screens show K-Note's settings dialog, whose #settings opens a section."
     },
     {
       "from": "tests/browser/instance-settings.spec.ts",
@@ -21934,7 +21935,7 @@
       "to": [
         "tests/browser/workspace-menu.spec.ts"
       ],
-      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Sync f8bbb720: \"Über K-Note\" is in the help menu, on phones in the workspace menu; K-Note's order (design, about, what's new) and its \"Einstellungen\" in the first group replace upstream's \"Arbeitsbereich-Einstellungen\" row and the split row's position. The desktop menu starts with the design, not with the workspace's settings."
+      "note": "The workspace menu opens from the persistent footer. On phones wait for its hydrated More trigger before opening the drawer. Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Close the desktop About dialog before opening the workspace switcher. Sync ee1381b1: upstream's new lines are in, typed or spelt the fork's way where they differ. Sync f8bbb720: \"Über K-Note\" is in the help menu, on phones in the workspace menu; K-Note's order (design, about, what's new) and its \"Einstellungen\" in the first group replace upstream's \"Arbeitsbereich-Einstellungen\" row and the split row's position. The desktop menu starts with the design, not with the workspace's settings. Sync 2fbe7c77: K-Note's account entries (Dunkles Design, Über K-Note, Was ist neu) stay; upstream's phone sheet title 'Arbeitsbereich & Konto' is asserted."
     },
     {
       "from": "tests/browser/sidebar-tools.ts",
@@ -21974,7 +21975,7 @@
       "to": [
         "tests/browser/compact-header.spec.ts"
       ],
-      "note": "Wait for the desktop Appearance submenu before clicking it. On phones the compact header switch already appears in the sheet. Expect the K-Note display name or fork link in the user interface. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Kompakter Kopf is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu."
+      "note": "Wait for the desktop Appearance submenu before clicking it. On phones the compact header switch already appears in the sheet. Expect the K-Note display name or fork link in the user interface. Give the Playwright post helper a generic input type that requires a string action and infers the remaining fields. Kompakter Kopf is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu. Sync 2fbe7c77: K-Note's switch is in the Sub 'Darstellung & Layout': searchPageMenu, then menuLevel(page, 'Darstellung & Layout')."
     },
     {
       "from": "tests/calendar.test.ts",
@@ -22038,7 +22039,7 @@
       "to": [
         "tests/browser/mobile-input.spec.ts"
       ],
-      "note": "Date fields use the ISO day in accessible labels before and after editing. Wait for the phone palette results. Since #1374 the Home footnote is only the search hint, shown with keyboard hints, so the app reload no longer waits for it (upstream dropped that wait too). The phone palette omits the shortcut row and key elements entirely. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the iOS bridge in the page’s init script with its existing platform and version. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail."
+      "note": "Date fields use the ISO day in accessible labels before and after editing. Wait for the phone palette results. Since #1374 the Home footnote is only the search hint, shown with keyboard hints, so the app reload no longer waits for it (upstream dropped that wait too). The phone palette omits the shortcut row and key elements entirely. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the iOS bridge in the page’s init script with its existing platform and version. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. Sync 2fbe7c77: Typed blur (fork) with upstream's remove click."
     },
     {
       "from": "tests/database-phone.test.ts",
@@ -22046,7 +22047,7 @@
       "to": [
         "tests/database-phone.test.ts"
       ],
-      "note": "Check two-digit hours from midnight through 23 and retain off-grid minute choices. Exercise the malformed is operator on a typed filter group and retain the exact chip indexes."
+      "note": "Check two-digit hours from midnight through 23 and retain off-grid minute choices. Exercise the malformed is operator on a typed filter group and retain the exact chip indexes. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "modules/database-model/database-phone.ts",
@@ -22091,7 +22092,7 @@
       "to": [
         "tests/browser/record-access-layout.spec.ts"
       ],
-      "note": "Verify that phones stack properties after saving the side preference while desktop records use a grid (#1070). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "Verify that phones stack properties after saving the side preference while desktop records use a grid (#1070). Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Sync 2fbe7c77: Phones use the record's sheet (recordAction) and expect record-dialog-phone; desktop uses K-Note's 'Weitere Aktionen' → layout popover and the side dock; the phone path keeps page.goto instead of the close click."
     },
     {
       "from": "tests/browser/page-icon-inline.spec.ts",
@@ -22135,7 +22136,7 @@
       "to": [
         "tests/browser/view-transitions.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Check the replacement view transition function against the DOM method on assignment. The existing object guard narrows the transition options. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the view transition observer and await every original finished promise in teardown so clearing samples cannot hide a failed transition. Let welcome visibility errors fail the test. A screen without a page is #tasks: on wide screens #inbox opens a panel, no screen."
+      "note": "Expect the K-Note display name or fork link in the user interface. Check the replacement view transition function against the DOM method on assignment. The existing object guard narrows the transition options. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the view transition observer and await every original finished promise in teardown so clearing samples cannot hide a failed transition. Let welcome visibility errors fail the test. A screen without a page is #tasks: on wide screens #inbox opens a panel, no screen. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/task-nested-lists.spec.ts",
@@ -22161,7 +22162,7 @@
       "to": [
         "tests/browser/admin-push.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Expect the K-Note display name or fork link in the user interface. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/diagnostics-copy.spec.ts",
@@ -22193,7 +22194,7 @@
       "to": [
         "tests/browser/mobile-app.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Share one call log type between the mobile bridge and its page reader. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Share one call log type between the mobile bridge and its page reader. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77 follow-up: phones open the sheet's Mehr level (menuLevel) before the export entry."
     },
     {
       "from": "tests/browser/public-study.spec.ts",
@@ -22209,7 +22210,7 @@
       "to": [
         "tests/browser/print-options.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/web-clip.spec.ts",
@@ -22273,7 +22274,7 @@
       "to": [
         "tests/browser/update-notice.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface."
+      "note": "Expect the K-Note display name or fork link in the user interface. Sync 2fbe7c77: Phones check upstream's list (.sv-side-home); desktop K-Note's .sv-start-setup."
     },
     {
       "from": "tests/browser/onboarding.spec.ts",
@@ -22299,7 +22300,7 @@
       "to": [
         "tests/browser/qr-labels.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Type the optional print marker on the selected iframe. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share a typed print counter with the frame observer and read it in a separate page evaluation. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/protected-pages.spec.ts",
@@ -22307,7 +22308,7 @@
       "to": [
         "tests/browser/protected-pages.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/tab-title-1083.test.ts",
@@ -22422,7 +22423,7 @@
       "to": [
         "tests/browser/sidebar-collapsed-reload.spec.ts"
       ],
-      "note": "Press the configured Mod+Alt+B shortcut on macOS and Ctrl-based desktops. Read or set the optional __firstShell property without an intermediate unknown assertion. Store the first observed shell state while preserving the reader’s original behavior before observation."
+      "note": "Press the configured Mod+Alt+B shortcut on macOS and Ctrl-based desktops. Read or set the optional __firstShell property without an intermediate unknown assertion. Store the first observed shell state while preserving the reader’s original behavior before observation. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/sidebar-half-screen.spec.ts",
@@ -22438,7 +22439,7 @@
       "to": [
         "tests/browser/toolbar-layout.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof)."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/text-colors.spec.ts",
@@ -22446,7 +22447,7 @@
       "to": [
         "tests/browser/text-colors.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
     },
     {
       "from": "tests/browser/link-dialog-text.spec.ts",
@@ -22462,7 +22463,7 @@
       "to": [
         "tests/browser/linked-databases.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Adds the view through the popover at the \"+\" (addViewOfType); it is named after its type."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Adds the view through the popover at the \"+\" (addViewOfType); it is named after its type. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/embeds.spec.ts",
@@ -22470,7 +22471,7 @@
       "to": [
         "tests/browser/embeds.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/document-blocks.spec.ts",
@@ -22478,7 +22479,7 @@
       "to": [
         "tests/browser/document-blocks.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the drag sampler and the assertion on the same numeric glide array. Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the drag sampler and the assertion on the same numeric glide array. Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout). Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
     },
     {
       "from": "tests/browser/code-blocks.spec.ts",
@@ -22486,7 +22487,7 @@
       "to": [
         "tests/browser/code-blocks.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/public-embeds.spec.ts",
@@ -22494,7 +22495,7 @@
       "to": [
         "tests/browser/public-embeds.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
     },
     {
       "from": "tests/browser/slash-menu.spec.ts",
@@ -22502,7 +22503,7 @@
       "to": [
         "tests/browser/slash-menu.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts). The slash menu groups follow Notion (Basisblöcke, Medien, Datenbank, ...), a query shows one flat \"Gefilterte Ergebnisse\" list and a \"Keine Ergebnisse\" row. \"/callout\" inserts a plain callout with an emoji instead of opening the five kinds as a second level; the spec finds \"Tipp\" by name inside it. Sync f8bbb720: upstream's list of first entries is checked in K-Note's \"Basisblöcke\" group (no \"Grundlagen\" group, recently used blocks come first). K-Note keeps \"Zuletzt verwendet\" first and its own groups, so upstream's \"Grundlagen\" expectations are left out."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. The editor, not the list, carries aria-activedescendant and aria-controls for the slash menu's active option, because focus stays in the editor (modules/ui/ui/use-list-owner.ts). The slash menu groups follow Notion (Basisblöcke, Medien, Datenbank, ...), a query shows one flat \"Gefilterte Ergebnisse\" list and a \"Keine Ergebnisse\" row. \"/callout\" inserts a plain callout with an emoji instead of opening the five kinds as a second level; the spec finds \"Tipp\" by name inside it. Sync f8bbb720: upstream's list of first entries is checked in K-Note's \"Basisblöcke\" group (no \"Grundlagen\" group, recently used blocks come first). K-Note keeps \"Zuletzt verwendet\" first and its own groups, so upstream's \"Grundlagen\" expectations are left out. Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
     },
     {
       "from": "tests/browser/suggestions.spec.ts",
@@ -22510,7 +22511,7 @@
       "to": [
         "tests/browser/suggestions.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Move to the document end before suggesting text so a wrapped final word on a phone stays before the insertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Move to the document end before suggesting text so a wrapped final word on a phone stays before the insertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/record-linked-views.spec.ts",
@@ -22518,7 +22519,7 @@
       "to": [
         "tests/browser/record-linked-views.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
     },
     {
       "from": "modules/documents/ui/page-graph.tsx",
@@ -22676,7 +22677,7 @@
         "modules/databases/ui/database-phone-date.tsx",
         "modules/ui/ui/date-part.tsx"
       ],
-      "note": "The phone date editor uses the shared date control and fork date display. Keep newer choices on late refusal and allow another save after a rejected date."
+      "note": "The phone date editor uses the shared date control and fork date display. Keep newer choices on late refusal and allow another save after a rejected date. Sync 2fbe7c77: the \"Now\" chip is a typed nowChip list with the phone-date-chip utilities."
     },
     {
       "from": "modules/database-model/relative-dates.ts",
@@ -36062,9 +36063,15 @@
         "modules/app-shell/ui/sidebar/use-tree-branch.ts",
         "modules/app-shell/ui/use-doc-list-place.tsx",
         "modules/app-shell/ui/use-workspace-layout.ts",
-        "modules/app-shell/ui/navigation/use-address-navigation.ts"
+        "modules/app-shell/ui/navigation/use-address-navigation.ts",
+        "modules/app-shell/ui/shortcuts/use-shortcuts.tsx",
+        "modules/app-shell/ui/breadcrumb-bar.tsx",
+        "modules/app-shell/ui/top-bar/shell-top-bar.tsx",
+        "modules/app-shell/ui/page-context-menu.tsx",
+        "modules/app-shell/ui/dialogs/page-dialogs.tsx",
+        "modules/app-shell/ui/sidebar/account-menu.tsx"
       ],
-      "note": "Scope the snapshot store to the router QueryClient. Signal Home readiness after hydration and keep navigation refs intact while a page loads. react/exhaustive-deps: the workspace hooks have no eslint-disable comments; t joins the dependency lists, mount-only and run-on-change work reads the current values through useEffectEvent (invite and join notices, the branch leave toast, the device layout, the URL template), and the meeting context depends on the calls and guest link switches it reads."
+      "note": "Scope the snapshot store to the router QueryClient. Signal Home readiness after hydration and keep navigation refs intact while a page loads. react/exhaustive-deps: the workspace hooks have no eslint-disable comments; t joins the dependency lists, mount-only and run-on-change work reads the current values through useEffectEvent (invite and join notices, the branch leave toast, the device layout, the URL template), and the meeting context depends on the calls and guest link switches it reads. Sync 2fbe7c77: installPhoneBack in useAppChrome; the plain address opens home after the first navigate (use-address-navigation); the settings titles Übersicht/Instanz in describeStep (use-shortcuts); useSettingsBack and the named back arrow, hidden on phone home and inbox, in BreadcrumbBar; page menu levels in shell-top-bar (First around the first entries and lock/trash, Rename after copy contents, Edit while reading on phones; today favourite, arrange blocks and version history under Mehr only in the sheet; Folgen stays a tile; desktop order unchanged); the tree's menu as PageMenu.Content with levels and Rename (renamePage in page-context-menu.tsx replaces upstream's WorkspaceApp renamePage; page-dialogs passes the props); the account menu's sheetTitle \"Arbeitsbereich & Konto\" with K-Note's entries."
     },
     {
       "from": "modules/app-shell/ui/workspace-app.tsx",
@@ -37333,7 +37340,7 @@
       "to": [
         "tests/browser/design-batch.spec.ts"
       ],
-      "note": "Use the platform modifier for the footnote shortcut so Command opens the editor on macOS. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field; Darstellung & Layout and Mehr are submenus, the search lists their entries flat. Menu items are matched by their exact name (\"Verschieben\" beside \"In Datenbank verschieben …\")."
+      "note": "Use the platform modifier for the footnote shortcut so Command opens the editor on macOS. Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. The page menu is a flat list with a search field; Darstellung & Layout and Mehr are submenus, the search lists their entries flat. Menu items are matched by their exact name (\"Verschieben\" beside \"In Datenbank verschieben …\"). Sync 2fbe7c77: K-Note's page menu order differs from upstream's: no exact first-entries check; the phone opens the levels 'Darstellung & Layout' (Lesemodus) and 'Mehr' (Icon ändern). Sync 2fbe7c77 follow-up: the desktop page menu lists Versionsverlauf under Mehr, as K-Note's order has it; the phone checks it there."
     },
     {
       "from": "tests/browser/document-list.spec.ts",
@@ -37341,7 +37348,7 @@
       "to": [
         "tests/browser/document-list.spec.ts"
       ],
-      "note": "Use the platform modifier and physical KeyV for the document list shortcut while the editor has focus. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Check the first bootstrap space ID and name without copying the space. Require a string action on forwarded command inputs and keep the payload intact. K-Note keeps \"Unterseiten in der Dokumentliste\" in the page menu's \"Mehr\" submenu: the test opens the menu with openPageMenu and finds the entry through searchPageMenu (tests/browser/page-top-bar.ts)."
+      "note": "Use the platform modifier and physical KeyV for the document list shortcut while the editor has focus. Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Check the first bootstrap space ID and name without copying the space. Require a string action on forwarded command inputs and keep the payload intact. K-Note keeps \"Unterseiten in der Dokumentliste\" in the page menu's \"Mehr\" submenu: the test opens the menu with openPageMenu and finds the entry through searchPageMenu (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/edge-swipe-overlay.spec.ts",
@@ -37349,7 +37356,7 @@
       "to": [
         "tests/browser/edge-swipe-overlay.spec.ts"
       ],
-      "note": "Start the sidebar swipe on the visible page title and measure the gesture from there. The adjacent reorder handle opts out of edge swipes. When the sidebar overflows, wait for scrollend so inertial scrolling finishes. Verify the touch point hits the title before the real swipe and keep the -150px position assertion. Read or set the optional FlowplanNavigation property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Install the edge log and optional app bridge while preserving the optional navigation readiness check. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio."
+      "note": "Start the sidebar swipe on the visible page title and measure the gesture from there. The adjacent reorder handle opts out of edge swipes. When the sidebar overflows, wait for scrollend so inertial scrolling finishes. Verify the touch point hits the title before the real swipe and keep the -150px position assertion. Read or set the optional FlowplanNavigation property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create returns a string ID. Install the edge log and optional app bridge while preserving the optional navigation readiness check. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Settings pills (theme, animations, text size) are dropdowns now: select the option on the combobox instead of clicking a radio. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/editor-extras.spec.ts",
@@ -37373,7 +37380,7 @@
       "to": [
         "tests/browser/footnotes-rtl-markdown.spec.ts"
       ],
-      "note": "Use the platform modifier for inserting a footnote and undoing Markdown source edits on macOS and other desktops. Use createdResult in Playwright setup to check that page.create returns a string ID. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout)."
+      "note": "Use the platform modifier for inserting a footnote and undoing Markdown source edits on macOS and other desktops. Use createdResult in Playwright setup to check that page.create returns a string ID. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Open the \"Mehr\" level of the block menu for actions that moved there (Notion layout). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/indent.spec.ts",
@@ -41689,7 +41696,7 @@
       "to": [
         "tests/toolbar-layout.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. at() takes the layout's own entry type instead of `as never`, ok() takes JSON values instead of unknown, and the saved answer is parsed with zod (toolbarLayoutSchema)."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. at() takes the layout's own entry type instead of `as never`, ok() takes JSON values instead of unknown, and the saved answer is parsed with zod (toolbarLayoutSchema). Sync 2fbe7c77: Phone bar test without casts: isToolbarItem filter and a typed ToolbarItem list."
     },
     {
       "from": "tests/trash.test.ts",
@@ -42003,7 +42010,7 @@
       "to": [
         "tests/browser/tasks-to-database.spec.ts"
       ],
-      "note": "Check the mapped record against its return type including the string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the bootstrap user ID and name without copying the user. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Check the mapped record against its return type including the string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the bootstrap user ID and name without copying the user. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/timeline-schedule.spec.ts",
@@ -43028,7 +43035,7 @@
       "to": [
         "tests/browser/forward-swipe.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share the typed edge, forward and haptic logs with the app bridge and check them in each page evaluation. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Share the typed edge, forward and haptic logs with the app bridge and check them in each page evaluation. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/group-manage.spec.ts",
@@ -43166,7 +43173,7 @@
       "to": [
         "tests/browser/page-archive.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/page-blocks.spec.ts",
@@ -43182,7 +43189,7 @@
       "to": [
         "tests/browser/page-icon-remove.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Sync 2fbe7c77: 'Icon ändern' is in K-Note's Mehr: searchPageMenu plus menuLevel(page)."
     },
     {
       "from": "tests/browser/page-readers-more.spec.ts",
@@ -43230,7 +43237,7 @@
       "to": [
         "tests/browser/record-links.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: The fork's imports next to upstream's phone steps."
     },
     {
       "from": "tests/browser/relation-navigation.spec.ts",
@@ -43262,7 +43269,7 @@
       "to": [
         "tests/browser/sidebar-branch-focus.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Check the first bootstrap space ID and name without copying the space. Require a string action on forwarded command inputs and keep the payload intact. The page row menu keeps \"Im Seitenbaum fokussieren\" under \"Mehr\"."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Use guarded object spreads for the parent page ID in Playwright setup. Check the first bootstrap space ID and name without copying the space. Require a string action on forwarded command inputs and keep the payload intact. The page row menu keeps \"Im Seitenbaum fokussieren\" under \"Mehr\". Sync 2fbe7c77: The fork's imports next to upstream's phone steps."
     },
     {
       "from": "tests/browser/space-library.spec.ts",
@@ -43304,7 +43311,7 @@
       "to": [
         "tests/browser/today-favorite.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: The fork's imports next to upstream's phone steps."
     },
     {
       "from": "tests/browser/touch-hold-drag.spec.ts",
@@ -43544,7 +43551,7 @@
       "to": [
         "tests/browser/comment-edit.spec.ts"
       ],
-      "note": "Use guarded object spreads for the upload row ID and comment attachment attributes in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. The comments panel opens from the Discussions popover: the top bar's button, then See all."
+      "note": "Use guarded object spreads for the upload row ID and comment attachment attributes in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. The comments panel opens from the Discussions popover: the top bar's button, then See all. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/form-suggestion-lists.spec.ts",
@@ -43938,7 +43945,7 @@
       "to": [
         "tests/browser/markdown-export.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77 follow-up: phones open the sheet's Mehr level (menuLevel) before the export entry."
     },
     {
       "from": "tests/browser/marketplace-import-workspaces.spec.ts",
@@ -44010,7 +44017,7 @@
       "to": [
         "tests/browser/page-activity.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Following is under Benachrichtigen in the page menu (the bell is gone from the top bar)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Following is under Benachrichtigen in the page menu (the bell is gone from the top bar). Sync 2fbe7c77: 'Folgen' stays a tile on the first level of K-Note's phone sheet: no menuLevel."
     },
     {
       "from": "tests/browser/page-graph.spec.ts",
@@ -44042,7 +44049,7 @@
       "to": [
         "tests/browser/phone-top-bar.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked). Sync 2fbe7c77 follow-up: the first level is K-Note's order (copy link and page content, Darstellung & Layout, the trash before Mehr); following is a tile."
     },
     {
       "from": "tests/browser/postpone-options.spec.ts",
@@ -44122,7 +44129,7 @@
       "to": [
         "tests/browser/record-appearance.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/record-date-extras.spec.ts",
@@ -44130,7 +44137,7 @@
       "to": [
         "tests/browser/record-date-extras.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Sync 2fbe7c77: The fork's imports next to upstream's phone steps."
     },
     {
       "from": "tests/browser/record-icon-library.spec.ts",
@@ -44138,7 +44145,7 @@
       "to": [
         "tests/browser/record-icon-library.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/record-to-page.spec.ts",
@@ -44146,7 +44153,7 @@
       "to": [
         "tests/browser/record-to-page.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/search-tag-suggest.spec.ts",
@@ -44210,7 +44217,7 @@
       "to": [
         "tests/browser/task-repeat.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/template-exchange.spec.ts",
@@ -44300,7 +44307,7 @@
       "to": [
         "tests/browser/version-history.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/whiteboard-455-draw.spec.ts",
@@ -60403,7 +60410,7 @@
       "to": [
         "tests/related-record.test.ts"
       ],
-      "note": "Type the nullable related-record history state and record the exact push and replace calls."
+      "note": "Type the nullable related-record history state and record the exact push and replace calls. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "modules/document-model/authorship.ts",
@@ -73022,7 +73029,7 @@
       "to": [
         "scripts/gallery/scenes.ts"
       ],
-      "note": "Keep property setup sequential and tolerate existing properties. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2778fd2c: Strict lint: typed answers and JsonMembers instead of casts; the mail roots set with Object.assign."
+      "note": "Keep property setup sequential and tolerate existing properties. Read stored, received and imported values with zod schemas and drop typeof checks the types already decide (anti-slop/no-runtime-typeof). Sync 2778fd2c: Strict lint: typed answers and JsonMembers instead of casts; the mail roots set with Object.assign. Sync 2fbe7c77: the fork's openPageAction (search field) also opens the phone sheet's Appearance … / More … level; admin-home waits for the fork's heading; upstream's new scenes kept."
     },
     {
       "from": "scripts/gallery/scenes.ts",
@@ -73881,7 +73888,7 @@
       "to": [
         "tests/browser/board-add-group.spec.ts"
       ],
-      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost. Close the grouping panel on desktop and the grouping chip on phones. Open the dated record through its row action because clicking the desktop title starts inline editing."
+      "note": "no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Notion parity: a group is added through the Group chip popover, the dashed end-of-board box is gone. The fork closes the Group chip's panel with Escape only after the new column shows and the panel has the focus back (closeChipPanel), since an Escape during the save was lost. Close the grouping panel on desktop and the grouping chip on phones. Open the dated record through its row action because clicking the desktop title starts inline editing. Sync 2fbe7c77: openRecordById (K-Note's Öffnen pill, record-open.ts); upstream opens phone records with properties unfolded."
     },
     {
       "from": "tests/browser/setup-wizards.ts",
@@ -74478,7 +74485,7 @@
       "to": [
         "tests/browser/requester-reply.spec.ts"
       ],
-      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type)."
+      "note": "Strict lint: the command payload is typed as Record<string, JsonValue | undefined> (modules/shared/json-value.ts) instead of Record<string, unknown> (no-unsafe-dictionary-type). Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/capture-heading-1122.test.ts",
@@ -75077,7 +75084,7 @@
       "to": [
         "tests/browser/database-drop.spec.ts"
       ],
-      "note": "Wait for the Gallery tab to become current before dispatching the synthetic file drag. The database container is visible in both the previous and the new view. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Validate page.create results at both ID reads while keeping the raw command result for deletes. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "Wait for the Gallery tab to become current before dispatching the synthetic file drag. The database container is visible in both the previous and the new view. Read or set the optional __flowplanWorkspaceRenders property without an intermediate unknown assertion. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Check the first bootstrap space ID and name without copying the space. Validate page.create results at both ID reads while keeping the raw command result for deletes. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/comment-margin.spec.ts",
@@ -76338,7 +76345,7 @@
       "to": [
         "tests/sidebar-tools-pref.test.ts"
       ],
-      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. The workspace menu always has a Settings row now, so the shell no longer calls settingsInMenu. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Check complete fixtures against Identity without casting or changing their fields. Match numeric 400 before checking the ZodError name for invalid input. Callback types return a generic result or their real type instead of unknown (anti-slop no-unknown-returns). Untangle (workspace-app): the workspace menu moved to modules/app-shell/ui/sidebar/account-menu.tsx, so the toolbar test reads workspace-app.tsx and account-menu.tsx together. Untangle (workspace-app) round 2: the shell is workspace-app.tsx plus its hook and section files, so the checks of the shell read shellSource() (tests/helpers/shell-source.ts) instead of workspace-app.tsx alone. The workspace menu always has a Settings row now, so the shell no longer calls settingsInMenu. Sync f8bbb720: all of upstream's new lines are in. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "modules/app-shell/ui/workspace-app.tsx",
@@ -77337,7 +77344,7 @@
       "to": [
         "tests/browser/device-ai.spec.ts"
       ],
-      "note": "Local main keeps its test imports after module splits (modules/ui/device.ts, modules/ai/device.ts). Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the same device call type for the injected AI bridge and the recorded operations. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Local main keeps its test imports after module splits (modules/ui/device.ts, modules/ai/device.ts). Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use the same device call type for the injected AI bridge and the recorded operations. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Export and AI entries are both in K-Note's Mehr: the local openPageMenu searches and opens the level; no second menuLevel."
     },
     {
       "from": "tests/browser/page-header-layout.spec.ts",
@@ -77545,7 +77552,7 @@
       "to": [
         "tests/browser/full-width-pages.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize a typed width log before sampling and require it when reading the frames. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Volle Breite is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu."
+      "note": "Expect the K-Note display name or fork link in the user interface. Keep the page creation result type on the helper return signature. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Initialize a typed width log before sampling and require it when reading the frames. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Volle Breite is a switch (menuitemcheckbox) under Darstellung & Layout of the page menu, found with searchPageMenu. Sync 2fbe7c77: K-Note's switch is in the Sub 'Darstellung & Layout': searchPageMenu, then menuLevel(page, 'Darstellung & Layout')."
     },
     {
       "from": "tests/browser/text-menu-calc-copy.spec.ts",
@@ -77726,7 +77733,7 @@
       "to": [
         "tests/browser/mermaid.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
     },
     {
       "from": "tests/browser/this-record-filter.spec.ts",
@@ -77734,7 +77741,7 @@
       "to": [
         "tests/browser/this-record-filter.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Use createdResult in Playwright setup to check that row.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Type task and project rows and the optional template ID. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Use createdResult in Playwright setup to check that row.create returns a string ID. Require a string action on forwarded command inputs and keep the payload intact. Type task and project rows and the optional template ID. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
     },
     {
       "from": "tests/browser/drawio.spec.ts",
@@ -77742,7 +77749,7 @@
       "to": [
         "tests/browser/drawio.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Read or set the optional pwned property without an intermediate unknown assertion. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Read or set the optional pwned property without an intermediate unknown assertion. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork \"New page\" in the sidebar creates an untitled page at once (P2 of the Notion parity work); the spec Shift-clicks it to get the \"Neue Seite\" window. Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset. Sync 2fbe7c77 follow-up: waits for the dialog's and the closing question's animations (animationsDone) before clicking into the frame."
     },
     {
       "from": "tests/browser/ai-writer-block-types.spec.ts",
@@ -77774,7 +77781,7 @@
       "to": [
         "tests/browser/settings-start.spec.ts"
       ],
-      "note": "Use the desktop sidebar to reach Home before testing legacy redirects and the command palette. Reloading #home restores the saved settings tab during hydration. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Infer LINKS from its literal and read it through an Object.hasOwn guard. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use the desktop sidebar to reach Home before testing legacy redirects and the command palette. Reloading #home restores the saved settings tab during hydration. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Infer LINKS from its literal and read it through an Object.hasOwn guard. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Phones: #settings is the list with search and level; the cards are at #settings/overview, also the desktop dialog's Overview; instance subgroups are checked on phones only (K-Note's dialog list is flat)."
     },
     {
       "from": "tests/browser/drawing-touch-shield.spec.ts",
@@ -77912,7 +77919,7 @@
       "to": [
         "tests/browser/record-property-order.spec.ts"
       ],
-      "note": "Check the expected labels against the exact keys of the field ID lookup. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Check the expected labels against the exact keys of the field ID lookup. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/relation-records.spec.ts",
@@ -77920,7 +77927,7 @@
       "to": [
         "tests/browser/relation-records.spec.ts"
       ],
-      "note": "Read or set the optional __stay property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Return the marker assignment value and keep a missing marker false after a reload. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Read or set the optional __stay property without an intermediate unknown assertion. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Return the marker assignment value and keep a missing marker false after a reload. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/restarts.spec.ts",
@@ -77952,7 +77959,7 @@
       "to": [
         "tests/browser/ai-title-suggest.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Use tcpAddress to reject unbound or pipe addresses before reading the listening server port, preserving the original address object. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/android-ime-chip.spec.ts",
@@ -78000,7 +78007,7 @@
       "to": [
         "tests/browser/checkbox-alignment.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create and property.save return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create and property.save return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Validate the bootstrap workspace ID before use. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/columns-block.spec.ts",
@@ -78228,7 +78235,7 @@
       "to": [
         "tests/browser/page-tabs.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/page-text-edge.spec.ts",
@@ -78260,7 +78267,7 @@
       "to": [
         "tests/browser/settings-back-from-elsewhere.spec.ts"
       ],
-      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the simulated app bridge and require the navigation API when sending a back action. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. The incident button is found by its own incident (an admin's sign-in may add another); on wide screens the settings dialog's close button leads back instead of the top bar's back arrow, which the dialog covers. Closing the desktop dialog returns to #home with the Inbox panel visible. Mobile keeps the #inbox route."
+      "note": "Use createdResult in Playwright setup to check that page.create returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Install the simulated app bridge and require the navigation API when sending a back action. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. The incident button is found by its own incident (an admin's sign-in may add another); on wide screens the settings dialog's close button leads back instead of the top bar's back arrow, which the dialog covers. Closing the desktop dialog returns to #home with the Inbox panel visible. Mobile keeps the #inbox route. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/share-request.spec.ts",
@@ -78464,7 +78471,7 @@
       "to": [
         "tests/browser/record-full-page.spec.ts"
       ],
-      "note": "Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "Use guarded object spreads for the parent page ID in Playwright setup. Require a string action on forwarded command inputs and keep the payload intact. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Sync 2fbe7c77: Upstream's new phone test uses the fork's favourites toggle locator; desktop view settings through openViewSettings; no test.setTimeout."
     },
     {
       "from": "tests/browser/survey.spec.ts",
@@ -78686,7 +78693,7 @@
       "to": [
         "tests/browser/database-confirmations.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/database-copy-rows.spec.ts",
@@ -78710,7 +78717,7 @@
       "to": [
         "tests/browser/date-now.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: No test.setTimeout (no-flake-masking)."
     },
     {
       "from": "tests/browser/date-reminders.spec.ts",
@@ -78718,7 +78725,7 @@
       "to": [
         "tests/browser/date-reminders.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Splits the inbox run into a desktop test of its own: it still sets the 30-minute reminder first, moves the entry a few seconds ahead and changes the reminder to “at the event”, so it waits only for the worker's next 30-second round; drops test.setTimeout."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Splits the inbox run into a desktop test of its own: it still sets the 30-minute reminder first, moves the entry a few seconds ahead and changes the reminder to “at the event”, so it waits only for the worker's next 30-second round; drops test.setTimeout. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/done-strikethrough.spec.ts",
@@ -78936,7 +78943,7 @@
       "to": [
         "tests/browser/print-ios.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the print snapshot array separate from the numeric counters on the app and print pages. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the print snapshot array separate from the numeric counters on the app and print pages. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/publication-appearance.spec.ts",
@@ -78960,7 +78967,7 @@
       "to": [
         "tests/browser/record-share.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/required-field.spec.ts",
@@ -79044,7 +79051,7 @@
       "to": [
         "tests/browser/strip-scroll.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/subtasks.spec.ts",
@@ -79172,7 +79179,7 @@
       "to": [
         "tests/browser/print-app.spec.ts"
       ],
-      "note": "Install the native print bridge with typed requests and a separate browser print counter. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "Install the native print bridge with typed requests and a separate browser print counter. Write it without the void operator for the strict anti-slop no-void rule: block-bodied callbacks, awaited or rethrowing promise handlers, getBoundingClientRect for forced layout, and no unused binding kept alive with void. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/print.spec.ts",
@@ -79180,7 +79187,7 @@
       "to": [
         "tests/browser/print.spec.ts"
       ],
-      "note": "Initialize the browser print counter before replacing print and read it locally. Type the iframe.print-frame callback as an iframe when inspecting its document. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts)."
+      "note": "Initialize the browser print counter before replacing print and read it locally. Type the iframe.print-frame callback as an iframe when inspecting its document. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The page menu is a flat list with a search field and most actions sit in the submenu Mehr: searchPageMenu narrows it first (tests/browser/page-top-bar.ts). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/import-bookstack.spec.ts",
@@ -79220,7 +79227,7 @@
       "to": [
         "tests/browser/notes-databases.spec.ts"
       ],
-      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork: the capture title is found as the textbox named Titel. getByLabel(\"Titel\") also matched the database select, whose wrapping label holds every option, once a database named \"Ohne Titel\" from another spec was in the shared demo account. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "Require a string action on forwarded command inputs and keep the payload intact. Type the page creation options supplied by this fixture. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Fork: the capture title is found as the textbox named Titel. getByLabel(\"Titel\") also matched the database select, whose wrapping label holds every option, once a database named \"Ohne Titel\" from another spec was in the shared demo account. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Sync 2fbe7c77: K-Note's record menu has an 'Exportieren' submenu on desktop; upstream's recordMenuItem only on phones."
     },
     {
       "from": "tests/browser/session-ended.spec.ts",
@@ -79390,7 +79397,7 @@
       "to": [
         "tests/browser/slash-menu-touch.spec.ts"
       ],
-      "note": "Expect the K-Note display name and check both margins of the slash menu at 320px. Type the simulated keyboard handler locally and require it before changing the viewport. Distinguish element and text caret nodes when measuring the line beside the slash menu. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type. The fake window.visualViewport is the EventTarget itself with own getters instead of a Proxy that forwards through Reflect.get (anti-slop/no-reflect-get). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name and check both margins of the slash menu at 320px. Type the simulated keyboard handler locally and require it before changing the viewport. Distinguish element and text caret nodes when measuring the line beside the slash menu. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type. The fake window.visualViewport is the EventTarget itself with own getters instead of a Proxy that forwards through Reflect.get (anti-slop/no-reflect-get). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Upstream's iPad viewport without test.setTimeout. Sync 2fbe7c77 follow-up: runs as fixedToolbarTest: K-Note hides the formatting bar by default above phones."
     },
     {
       "from": "tests/browser/keyboard-caret.spec.ts",
@@ -79414,7 +79421,7 @@
       "to": [
         "tests/browser/hide-keyboard.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Enable the fixed toolbar for the desktop case so the absence of the hide-keyboard button is checked on a visible toolbar. With a reached word goal, check that the caret clears the focus bar and that hiding the keyboard and exiting focus mode both work at 320px. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type. The fake window.visualViewport is the EventTarget itself with own getters instead of a Proxy that forwards through Reflect.get (anti-slop/no-reflect-get). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally."
+      "note": "Expect the K-Note display name or fork link in the user interface. Enable the fixed toolbar for the desktop case so the absence of the hide-keyboard button is checked on a visible toolbar. With a reached word goal, check that the caret clears the focus bar and that hiding the keyboard and exiting focus mode both work at 320px. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type. The fake window.visualViewport is the EventTarget itself with own getters instead of a Proxy that forwards through Reflect.get (anti-slop/no-reflect-get). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/workspace.spec.ts",
@@ -79422,7 +79429,7 @@
       "to": [
         "tests/browser/workspace.spec.ts"
       ],
-      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Count notification permission requests in the init script and read the same counter after navigation. Check editor availability when polling the Home and End selection positions after editing a formula. Drop an unused declaration or parameter (eslint/no-unused-vars). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\"."
+      "note": "Opt in to the fixed formatting toolbar for cases that exercise its controls or geometry, then restore the previous preference. Check ISO relative date ranges and the persisted Berlin rule across midnight, then resume timers for the reloaded view. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Count notification permission requests in the init script and read the same counter after navigation. Check editor availability when polling the Home and End selection positions after editing a formula. Drop an unused declaration or parameter (eslint/no-unused-vars). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Adds chart and feed views through the popover at the \"+\" (addViewOfType); the chart view is named \"Diagramm\". Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/ipad-keyboard-topbar.spec.ts",
@@ -79438,7 +79445,7 @@
       "to": [
         "tests/browser/option-picker.spec.ts"
       ],
-      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The fake window.visualViewport is the EventTarget itself with own getters instead of a Proxy that forwards through Reflect.get (anti-slop/no-reflect-get). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType)."
+      "note": "HTML and SVG elements both expose blur. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Type the simulated keyboard handler locally and require it before changing the viewport. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Name the fake keyboard viewport state type KeyboardViewport instead of an inline object type. no-unsafe-dictionary-type: JSON payloads, cells and command bodies are typed as JsonValue (modules/shared/json-value.ts) instead of unknown. The fake window.visualViewport is the EventTarget itself with own getters instead of a Proxy that forwards through Reflect.get (anti-slop/no-reflect-get). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. A click on a column header opens the column menu; Edit property opens the property dialog the test used to reach with the click, and the + at the header end opens the type popover (chooseNewPropertyType). Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/ai-writer-actions.spec.ts",
@@ -80898,7 +80905,7 @@
       "to": [
         "tests/browser/pdf-file.spec.ts"
       ],
-      "note": "The welcome dialog is named K-Note, and its absence is checked as a boolean instead of an empty rejection handler. Drops both test.setTimeout lines (anti-slop/no-flake-masking): the tests run well inside the default minute. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts."
+      "note": "The welcome dialog is named K-Note, and its absence is checked as a boolean instead of an empty rejection handler. Drops both test.setTimeout lines (anti-slop/no-flake-masking): the tests run well inside the default minute. The database toolbar follows Notion (a docked view settings panel, filter chips under the tabs, view added from a popover, Export and Import in the tools menu): the test reaches these controls through the helpers of tests/browser/database-controls.ts. Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/export-native-pdf.test.ts",
@@ -86768,7 +86775,7 @@
       "to": [
         "tests/browser/drawio-offline.spec.ts"
       ],
-      "note": "The fork updates drawio-offline.spec to validate values before consuming them."
+      "note": "The fork updates drawio-offline.spec to validate values before consuming them. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/drawio.spec.ts",
@@ -87040,7 +87047,7 @@
       "to": [
         "tests/browser/inline-comments.spec.ts"
       ],
-      "note": "The fork updates inline-comments.spec to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source. Back from a notification leads to the place under the inbox panel (wide screens), not an inbox screen."
+      "note": "The fork updates inline-comments.spec to narrow DOM elements and event targets and validate values before consuming them and check declared types at their source. Back from a notification leads to the place under the inbox panel (wide screens), not an inbox screen. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/instance-ai.ts",
@@ -87696,7 +87703,7 @@
       "to": [
         "tests/browser/record-quick-edits.spec.ts"
       ],
-      "note": "The fork updates record-quick-edits.spec to validate values before consuming them."
+      "note": "The fork updates record-quick-edits.spec to validate values before consuming them. Sync 2fbe7c77 follow-up: waits for the record's text before the click, since the centred dialog grows when it loads."
     },
     {
       "from": "tests/browser/record-share.spec.ts",
@@ -87712,7 +87719,7 @@
       "to": [
         "tests/browser/record-sub-pages.spec.ts"
       ],
-      "note": "The fork updates record-sub-pages.spec to validate values before consuming them."
+      "note": "The fork updates record-sub-pages.spec to validate values before consuming them. Sync 2fbe7c77: The fork's imports next to upstream's phone steps."
     },
     {
       "from": "tests/browser/record-title-typed.spec.ts",
@@ -87800,7 +87807,7 @@
       "to": [
         "tests/browser/settings-level.spec.ts"
       ],
-      "note": "The fork updates settings-level.spec to validate values before consuming them and check declared types at their source. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. The settings dialog (wide screens) shows no level marks, so the marks are checked on phones only; the page's search is found by its placeholder, since the dialog's list has a search of the same name."
+      "note": "The fork updates settings-level.spec to validate values before consuming them and check declared types at their source. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. The settings dialog (wide screens) shows no level marks, so the marks are checked on phones only; the page's search is found by its placeholder, since the dialog's list has a search of the same name. Sync 2fbe7c77 follow-up: the level switch and search are at #settings on phones and at #settings/overview in the wide dialog."
     },
     {
       "from": "tests/browser/settings-start.spec.ts",
@@ -87816,7 +87823,7 @@
       "to": [
         "tests/browser/settings-usage.spec.ts"
       ],
-      "note": "The fork updates settings-usage.spec to validate values before consuming them. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. Search results are links in the dialog's list. In the dialog's list the usage section is neither first nor described with its group, so those checks run on phones; the limits notice stays in the app behind the dialog, so its link is found by text and the dialog closes before the notice is closed."
+      "note": "The fork updates settings-usage.spec to validate values before consuming them. On wide screens the settings start page is the dialog's Overview item (#settings/overview); #settings opens Appearance. Search results are links in the dialog's list. In the dialog's list the usage section is neither first nor described with its group, so those checks run on phones; the limits notice stays in the app behind the dialog, so its link is found by text and the dialog closes before the notice is closed. Sync 2fbe7c77: The cards at #settings/overview on both; the list checks only on phones (K-Note's dialog list is flat). Sync 2fbe7c77 follow-up: the search is at #settings on phones, #settings/overview in the wide dialog."
     },
     {
       "from": "tests/browser/setup-link.spec.ts",
@@ -88112,7 +88119,7 @@
       "to": [
         "tests/browser/toolbar-inline-code.spec.ts"
       ],
-      "note": "The fork updates toolbar-inline-code.spec to validate values before consuming them."
+      "note": "The fork updates toolbar-inline-code.spec to validate values before consuming them. Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
     },
     {
       "from": "tests/browser/toolbar-layout.spec.ts",
@@ -90702,7 +90709,7 @@
       "to": [
         "tests/visual/__screenshots__/phone-settings-home.png"
       ],
-      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's."
+      "note": "Fork baseline: regenerated on ubuntu-latest (Visual regression workflow, update) for the fork's sidebar (Home and Meetings tabs, shortcuts, sections), branding and default locale; upstream's baseline shows upstream's UI. Sync ee1381b1: upstream's screen after its token sweep; the baseline stays K-Note's. Sync 2fbe7c77: K-Note's phone settings screen; renewed with the visual workflow."
     },
     {
       "from": "tests/visual/__screenshots__/settings-account.png",
@@ -91385,7 +91392,7 @@
       "to": [
         "tests/browser/settings-nav-folds.spec.ts"
       ],
-      "note": "Wide screens show Settings as a dialog with a flat list, so only the phone's list folds. The skip reads test.info() (Playwright requires a destructured first argument)."
+      "note": "Wide screens show Settings as a dialog with a flat list, so only the phone's list folds. The skip reads test.info() (Playwright requires a destructured first argument). Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/settings-tabs.spec.ts",
@@ -91409,7 +91416,7 @@
       "to": [
         "tests/browser/page-top-bar.ts"
       ],
-      "note": "Notion-like page menu: searchPageMenu narrows the flat menu with its search field; toggleReadingMode uses the Lesemodus switch under Darstellung & Layout (Bearbeiten in the top bar turns it off). openCommentsPanel opens the comments from the top bar's button or the page menu. openCommentsPanel follows the comments button's Discussions popover on wide windows: its \"Alle anzeigen\" opens the panel."
+      "note": "Notion-like page menu: searchPageMenu narrows the flat menu with its search field; toggleReadingMode uses the Lesemodus switch under Darstellung & Layout (Bearbeiten in the top bar turns it off). openCommentsPanel opens the comments from the top bar's button or the page menu. openCommentsPanel follows the comments button's Discussions popover on wide windows: its \"Alle anzeigen\" opens the panel. Sync 2fbe7c77: toggleReadingMode uses K-Note's Lesemodus switch (search on desktop, the 'Darstellung & Layout' level on phones)."
     },
     {
       "from": "modules/documents/ui/page-activity.tsx",
@@ -91477,7 +91484,7 @@
       "to": [
         "tests/browser/record-properties-fold.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Hover the desktop properties group and use the chevron’s accessible name, retaining the touch label."
+      "note": "Expect the K-Note display name or fork link in the user interface. Use createdResult in Playwright setup to check that page.create and row.create return a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. Hover the desktop properties group and use the chevron’s accessible name, retaining the touch label. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/formatting-toolbar-setting.spec.ts",
@@ -91485,7 +91492,7 @@
       "to": [
         "tests/browser/formatting-toolbar-setting.spec.ts"
       ],
-      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The selection toolbar is a compact multi-row panel below the selection end (about 224px wide) without Footnote, Copy and Highlight buttons; those moved to the \"Weitere Formatierungen\" menu. \"Umwandeln in\" in that panel opens the block menu, whose block types are menuitemradio entries. Collapse the selection left by the colour action before selecting the same word again with the mouse. Sync f8bbb720: all of upstream's new lines are in."
+      "note": "Exercise the pinned setting, compact selection bar, More commands and retained keyboard row. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The selection toolbar is a compact multi-row panel below the selection end (about 224px wide) without Footnote, Copy and Highlight buttons; those moved to the \"Weitere Formatierungen\" menu. \"Umwandeln in\" in that panel opens the block menu, whose block types are menuitemradio entries. Collapse the selection left by the colour action before selecting the same word again with the mouse. Sync f8bbb720: all of upstream's new lines are in. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/sidebar-tap-no-scroll.spec.ts",
@@ -91501,7 +91508,7 @@
       "to": [
         "tests/browser/side-panel.spec.ts"
       ],
-      "note": "The fork updates side-panel.spec to validate values before consuming them. Verify the record panel starts at 720 px, clamps at 60% of the viewport and persists a width below the cap."
+      "note": "The fork updates side-panel.spec to validate values before consuming them. Verify the record panel starts at 720 px, clamps at 60% of the viewport and persists a width below the cap. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/record-prev-next.spec.ts",
@@ -91533,7 +91540,7 @@
       "to": [
         "tests/browser/ux-feel.spec.ts"
       ],
-      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations, a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses; the revisit from the cache must still show its text within 1500 ms. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The red delete button at the end of the record is gone: every device deletes through \"Weitere Aktionen\""
+      "note": "Wait for home hydration and the interactive page title before timing a click. The task scenario opts into the fixed toolbar so the due-date control is available with the fork’s hidden-by-default toolbar. Use createdResult in Playwright setup to check that page.import returns a string ID. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for the end of its animations, a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses; the revisit from the cache must still show its text within 1500 ms. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The red delete button at the end of the record is gone: every device deletes through \"Weitere Aktionen\" Sync 2fbe7c77: Deletes through K-Note's 'Weitere Aktionen' menu."
     },
     {
       "from": "tests/browser/inline-comments.spec.ts",
@@ -91573,7 +91580,7 @@
       "to": [
         "tests/browser/optimistic-cells.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. no-fixed-sleep: Waits for a route held until the spec releases it (tests/browser/frame-signals.ts) instead of fixed pauses. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/record-pages.spec.ts",
@@ -91581,7 +91588,7 @@
       "to": [
         "tests/browser/record-pages.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The red delete button at the end of the record is gone: every device deletes through \"Weitere Aktionen\""
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The red delete button at the end of the record is gone: every device deletes through \"Weitere Aktionen\" Sync 2fbe7c77: Phones favourite and trash through the record's sheet; desktop keeps K-Note's peek mode menu and its delete entry."
     },
     {
       "from": "tests/browser/record-floating-menus.spec.ts",
@@ -91589,7 +91596,7 @@
       "to": [
         "tests/browser/record-floating-menus.spec.ts"
       ],
-      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor for content insertion and the containing editor before placing the caret. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "Expect the K-Note display name or fork link in the user interface. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor for content insertion and the containing editor before placing the caret. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Parameters take their real types (or `cause` for a caught error) instead of unknown (anti-slop no-unknown-parameters). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/browser/formatted-text.spec.ts",
@@ -91613,7 +91620,7 @@
       "to": [
         "tests/browser/record-sub-pages-top.spec.ts"
       ],
-      "note": "Both possible element types implement Node for compareDocumentPosition. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them."
+      "note": "Both possible element types implement Node for compareDocumentPosition. Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. Sync 2fbe7c77: Phones use the record's sheet (recordAction) and expect record-dialog-phone; desktop K-Note's 'Weitere Aktionen' and the side dock."
     },
     {
       "from": "tests/browser/center-page.spec.ts",
@@ -91669,7 +91676,7 @@
       "to": [
         "tests/browser/record-sections.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the field ids in a Map. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The layout popover covers the rename button of a centred record, so the spec renames by keyboard (gotcha line in AGENTS.md); phones open the layout from the same menu."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Keep the field ids in a Map. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The layout popover covers the rename button of a centred record, so the spec renames by keyboard (gotcha line in AGENTS.md); phones open the layout from the same menu. Sync 2fbe7c77: openLayout uses recordAction('Layout anpassen') on phones and K-Note's 'Weitere Aktionen' menu on desktop."
     },
     {
       "from": "tests/browser/record-sticky-heading.spec.ts",
@@ -91677,7 +91684,7 @@
       "to": [
         "tests/browser/record-sticky-heading.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the sticky heading fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The header no longer shows the title text (only an sr-only heading), so the spec no longer expects the heading in the viewport."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Require the dialog editor before inserting the sticky heading fixture. no-fixed-sleep: Waits for the end of its animations (tests/browser/frame-signals.ts) instead of fixed pauses. Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The fork's record head moved into menus (peek mode, more actions, layout popover) and a table opens a record from the Öffnen pill, so the spec follows them. The header no longer shows the title text (only an sr-only heading), so the spec no longer expects the heading in the viewport. Sync 2fbe7c77: K-Note's record header has an sr-only heading (no visible 'Eintrag' check); the phone early return is a block (anti-slop/no-void)."
     },
     {
       "from": "tests/browser/notes-databases.spec.ts",
@@ -91701,7 +91708,7 @@
       "to": [
         "tests/browser/record-toolbar-dock.spec.ts"
       ],
-      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The end of the sheet is the record text (the red bottom delete button moved into \"Weitere Aktionen\")."
+      "note": "Give the Playwright command helper a generic input type that requires a string action and infers the remaining fields. Call blur on any focused element, including SVG. Only null skips the call and unsupported targets still fail. no-fixed-sleep: Waits for the page's next frames (tests/browser/frame-signals.ts) instead of fixed pauses. Read the project name through test.info() instead of an empty destructuring pattern (eslint/no-empty-pattern). Drops its test.setTimeout (anti-slop/no-flake-masking): the test runs well inside the default minute on CI and locally. The end of the sheet is the record text (the red bottom delete button moved into \"Weitere Aktionen\"). Sync 2fbe7c77: Upstream's write-only bar tests without test.setTimeout."
     },
     {
       "from": "tests/browser/center-page.spec.ts",
@@ -91840,7 +91847,7 @@
       "to": [
         "tests/mobile-native-feel.test.ts"
       ],
-      "note": "Layout: the dropdown check walks modules/ (components/ is empty in the fork); the inbox pull is upstream's, the page pull sits in modules/app-shell/ui/page-view/shell-screens.tsx (the fork split workspace-app.tsx). My tasks: the fork returns the widget before the page, so the test checks that order instead of enabled={!widget}. database-view awaits onRefresh in an arrow (PullToRefresh wants a Promise<void>). Tailwind: the comment sheet's keyboard strip is [html.hide-keyboard-fab-shown_&]:pb-hide-keyboard-fab on comment-popover.tsx with the utility in tailwind.css, not a rule in app/comment-margin.css. phoneChunk takes the chunk type argument the lint fix added."
+      "note": "Layout: the dropdown check walks modules/ (components/ is empty in the fork); the inbox pull is upstream's, the page pull sits in modules/app-shell/ui/page-view/shell-screens.tsx (the fork split workspace-app.tsx). My tasks: the fork returns the widget before the page, so the test checks that order instead of enabled={!widget}. database-view awaits onRefresh in an arrow (PullToRefresh wants a Promise<void>). Tailwind: the comment sheet's keyboard strip is [html.hide-keyboard-fab-shown_&]:pb-hide-keyboard-fab on comment-popover.tsx with the utility in tailwind.css, not a rule in app/comment-margin.css. phoneChunk takes the chunk type argument the lint fix added. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "modules/ui/ui/menu-sheet.tsx",
@@ -92003,7 +92010,7 @@
       "to": [
         "tests/browser/mobile-editor-db.spec.ts"
       ],
-      "note": "test.setTimeout(90_000) dropped; cleanup failures noted as a test annotation instead of an empty catch; window.__ticks declared globally (VibratePattern[]) instead of casts. Lint: command bodies typed as CommandData (action + JSON fields) instead of Record<string, unknown>; the page id with String() instead of a cast."
+      "note": "test.setTimeout(90_000) dropped; cleanup failures noted as a test annotation instead of an empty catch; window.__ticks declared globally (VibratePattern[]) instead of casts. Lint: command bodies typed as CommandData (action + JSON fields) instead of Record<string, unknown>; the page id with String() instead of a cast. Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
     },
     {
       "from": "tests/helpers/mail-fakes.ts",
@@ -93365,7 +93372,7 @@
       "to": [
         "tests/worker-pool.test.ts"
       ],
-      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Compare all export fields and check raw Buffers with typed jobs, validate fixture replies and error types, assert queue state synchronously and bound worker readiness polling. The PDF file source is compared with its files as base64 through a typed callback, without casts. WorkerInput gains { hog: true } for the fork's typed worker; the rejection narrows with instanceof HttpError. Strict lint: the echo answer is parsed with the reply schema."
+      "note": "Use createdResult to verify a string id on page.create, space.create results while keeping each original object. Check complete fixtures against Identity without casting or changing their fields. Compare all export fields and check raw Buffers with typed jobs, validate fixture replies and error types, assert queue state synchronously and bound worker readiness polling. The PDF file source is compared with its files as base64 through a typed callback, without casts. WorkerInput gains { hog: true } for the fork's typed worker; the rejection narrows with instanceof HttpError. Strict lint: the echo answer is parsed with the reply schema. Sync 2fbe7c77: The worker's stderr is awaited with 10 setImmediate turns instead of upstream's 200 ms sleep (anti-slop/no-fixed-sleep) and observed with a pass-through t.mock.method spy."
     },
     {
       "from": "tests/sidebar-tabs-1082.test.ts",
@@ -95807,7 +95814,7 @@
       "to": [
         "tests/browser/table-virtual-rows.spec.ts"
       ],
-      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. Split in two tests (no test.setTimeout)."
+      "note": "Strict lint (sync 0b56ce93): answers and rows are read with zod, values are typed, no assertions, voids or fixed sleeps; what it asserts is upstream's. Split in two tests (no test.setTimeout). Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
     },
     {
       "from": "tests/browser/whiteboard-ios-undo.spec.ts",
@@ -96701,7 +96708,7 @@
       "to": [
         "tests/browser/present-display.spec.ts"
       ],
-      "note": "Typed bodies; no raised test timeout (strict rules). On a desktop \"Show on a display …\" is in the page menu's \"More\" (showOnDisplay)."
+      "note": "Typed bodies; no raised test timeout (strict rules). On a desktop \"Show on a display …\" is in the page menu's \"More\" (showOnDisplay). Sync 2fbe7c77: The fork's showOnDisplay helper (More submenu on desktop) calls menuLevel(page, 'More') for the phone level."
     },
     {
       "from": "tests/browser/share-screen.spec.ts",
@@ -104847,6 +104854,405 @@
         "modules/encrypted-folders/ui/encrypted-files.ts"
       ],
       "note": "Fork fix: the steps of a move run through resumable() (modules/encrypted-folders/resumable.ts): Retry after a failed purge no longer trashes the original a second time (404), which left the readable file in the trash (tests/encrypted-transfer-retry.test.ts)."
+    },
+    {
+      "from": "tests/browser/block-indent.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/block-indent.spec.ts"
+      ],
+      "note": "Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
+    },
+    {
+      "from": "tests/browser/editor-ui-quirks.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/editor-ui-quirks.spec.ts"
+      ],
+      "note": "Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
+    },
+    {
+      "from": "tests/browser/hints-errors-focus.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/hints-errors-focus.spec.ts"
+      ],
+      "note": "Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
+    },
+    {
+      "from": "tests/browser/my-tasks-add-shown.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/my-tasks-add-shown.spec.ts"
+      ],
+      "note": "Sync 2fbe7c77: Strict lint: command takes JsonMembers."
+    },
+    {
+      "from": "tests/browser/offline-keep.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/offline-keep.spec.ts"
+      ],
+      "note": "Sync 2fbe7c77: K-Note keeps the entry in the page menu's Mehr submenu: searchPageMenu on desktop, then upstream's menuLevel on phones."
+    },
+    {
+      "from": "tests/browser/phone-back.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/phone-back.spec.ts"
+      ],
+      "note": "Sync 2fbe7c77: Strict lint: no test.setTimeout (anti-slop/no-flake-masking); JsonMembers command, created id parsed with zod; block callbacks; FlowplanApp via Object.assign, FlowplanNavigation through a typed Window binding. Sync 2fbe7c77 follow-up: the search's top layer is a filter chip's panel (Erstellt von), K-Note's filter chips instead of upstream's Suchoptionen sheet."
+    },
+    {
+      "from": "tests/browser/phone-writing.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/phone-writing.spec.ts"
+      ],
+      "note": "Sync 2fbe7c77: Strict lint: test.info() instead of an empty fixture pattern; no test.setTimeout (anti-slop/no-flake-masking); command takes JsonMembers."
+    },
+    {
+      "from": "tests/browser/toolbar-lists.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/toolbar-lists.spec.ts"
+      ],
+      "note": "Sync 2fbe7c77: fixedToolbarTest (the fork's fixed toolbar) with upstream's wholeBar reset."
+    },
+    {
+      "from": "tests/browser/toolbar-touch-menus.spec.ts",
+      "names": [],
+      "to": [
+        "tests/browser/toolbar-touch-menus.spec.ts"
+      ],
+      "note": "Sync 2fbe7c77: Upstream's change merged next to the fork's lines (checked)."
+    },
+    {
+      "from": "tests/phone-back.test.ts",
+      "names": [],
+      "to": [
+        "tests/phone-back.test.ts"
+      ],
+      "note": "Sync 2fbe7c77: Strict lint: fake history typed HistoryState with a named Tab type; block callbacks, unused counter dropped; globals set by computed key with happy-dom's own animation frame; Escape via instanceof KeyboardEvent; Pop typed without casts; Reflect.deleteProperty."
+    },
+    {
+      "from": "tests/workflows-rollups.test.ts",
+      "names": [],
+      "to": [
+        "tests/workflows-rollups.test.ts"
+      ],
+      "note": "Sync 2fbe7c77: Strict lint: JsonMembers values, ids and find output parsed with zod, unneeded casts removed."
+    },
+    {
+      "from": "modules/settings-kit/phone-back.ts",
+      "names": [
+        "installPhoneBack"
+      ],
+      "to": [
+        "modules/settings-kit/phone-back.ts"
+      ],
+      "note": "Sync 2fbe7c77: the close wait re-arms its timer in a block instead of return void (anti-slop/no-void); the entry state is typed HistoryState (stepState()), the related-step flag read with zod (relatedStep)."
+    },
+    {
+      "from": "modules/settings-kit/settings-back.ts",
+      "names": [
+        "SETTINGS_OVERVIEW",
+        "isSettingsOverview",
+        "settingsBackTarget"
+      ],
+      "to": [
+        "modules/settings-kit/settings-back.ts",
+        "modules/settings-kit/navigation-place.ts"
+      ],
+      "note": "Sync 2fbe7c77: settingsBackTarget returns the named SettingsBackTarget type (anti-slop/no-known-value-widening); SETTINGS_OVERVIEW and isSettingsOverview live in navigation-place.ts (re-exported here), because history-nav → navigation-place → settings-back → history-nav would be a file cycle."
+    },
+    {
+      "from": "modules/ui/edge-swipe.ts",
+      "names": [
+        "parseEdgeSwipePref"
+      ],
+      "to": [
+        "modules/ui/edge-swipe.ts"
+      ],
+      "note": "Sync 2fbe7c77: parseEdgeSwipePref keeps the fork's z.JSONType input and narrows without a cast; the default is upstream's (back), the owner's decision of this sync."
+    },
+    {
+      "from": "modules/databases/ui/record-transfer.tsx",
+      "names": [
+        "RecordMenu"
+      ],
+      "to": [
+        "modules/databases/ui/record-transfer.tsx"
+      ],
+      "note": "Sync 2fbe7c77: on phones the fork's one-record menu shows a single \"Open\" (across the screen) in place of the \"Open in\" submenu."
+    },
+    {
+      "from": "modules/mcp/mcp-whiteboard.ts",
+      "names": [
+        "ToolPicture",
+        "resolver",
+        "pictures",
+        "sizeOf",
+        "renderWhiteboard"
+      ],
+      "to": [
+        "modules/mcp/mcp-whiteboard.ts"
+      ],
+      "note": "Sync 2fbe7c77: (#1722) images, sides, order and locks ported into the fork's typed code (no casts, isText instead of typeof, && spreads, ToolPicture.facts as Record<string, z.JSONType>); board() stays in modules/whiteboards/whiteboard-change.ts."
+    },
+    {
+      "from": "modules/documents/ui/format-menus.tsx",
+      "names": [
+        "FormatMenu"
+      ],
+      "to": [
+        "modules/documents/ui/format-menus.tsx"
+      ],
+      "note": "Sync 2fbe7c77: the fork's zod import with upstream's Fragment, row prop and ToolbarMoreMenu; GroupItems next to ListMenu."
+    },
+    {
+      "from": "modules/shared/toolbar-layout.ts",
+      "names": [
+        "PHONE_BAR",
+        "phoneToolbar"
+      ],
+      "to": [
+        "modules/shared/toolbar-layout.ts"
+      ],
+      "note": "Sync 2fbe7c77: PHONE_BAR as const satisfies, the group order as a constant list instead of Object.keys(...) as."
+    },
+    {
+      "from": "modules/settings-kit/ui/history-buttons.tsx",
+      "names": [
+        "HistoryButton"
+      ],
+      "to": [
+        "modules/settings-kit/ui/history-buttons.tsx"
+      ],
+      "note": "Sync 2fbe7c77: the fork's render-phase disabled check with upstream's named label; upstream's .history-button.named phone rules (app/settings-screen.css) as max-phone: utilities on the named button."
+    },
+    {
+      "from": "modules/screens/ui/database-phone.tsx",
+      "names": [
+        "PhoneCard"
+      ],
+      "to": [
+        "modules/screens/ui/database-phone.tsx"
+      ],
+      "note": "Sync 2fbe7c77: upstream's status sheet gets the phone-sheet-body utilities (flex flex-col gap-fixed-12)."
+    },
+    {
+      "from": "modules/ui/history-entry.ts",
+      "names": [
+        "NavigationEntry",
+        "NavigationLike",
+        "navigationApi"
+      ],
+      "to": [
+        "modules/ui/history-entry.ts"
+      ],
+      "note": "Sync 2fbe7c77: navigationApi returns the DOM Navigation type from window.navigation, as the fork's history-nav did; the local NavigationEntry/NavigationLike types are dropped."
+    },
+    {
+      "from": "modules/editor-kit/ui/slash-menu.tsx",
+      "names": [
+        "SlashMenuProps",
+        "SlashSheet",
+        "SlashPopover",
+        "SlashMenuBody"
+      ],
+      "to": [
+        "modules/editor-kit/ui/slash-menu.tsx"
+      ],
+      "note": "Sync 2fbe7c77: upstream's sheet/popover split: the popover keeps the fork's placement, footer and host; the body owns useListOwner and the listbox; the sheet uses utilities through inSheet instead of the slash-sheet and slash-menu-in-sheet classes, whose rules left app/mobile-ux.css."
+    },
+    {
+      "from": "modules/documents/ui/page-menu.tsx",
+      "names": [
+        "useLevels",
+        "Level",
+        "More"
+      ],
+      "to": [
+        "modules/documents/ui/page-menu.tsx"
+      ],
+      "note": "Sync 2fbe7c77: sheet levels (First, Sub/More as a level with a way back, app back closes the level first) ported into K-Note's flat menu with search; Sub keeps value and search; SheetSection gone; the footer shows only on the first level; Level gets levels as a prop; useSubscription/useLayoutSync instead of effects."
+    },
+    {
+      "from": "modules/ui/layer-entry.ts",
+      "names": [
+        "DEPTH",
+        "BASE",
+        "State",
+        "layerDepth",
+        "layerBase",
+        "layerState",
+        "hideLayerState"
+      ],
+      "to": [
+        "modules/ui/layer-entry.ts"
+      ],
+      "note": "Sync 2fbe7c77: history state is parsed with zod (LayerState, HistoryState) instead of typeof checks, unknown parameters and the DEPTH/BASE keys as loose constants; layerState adds flowplanEntry in a statement. hideLayerState is the first popstate listener in src/client.tsx (upstream's Next.js instrumentation-client.ts)."
+    },
+    {
+      "from": "modules/settings/ui/start.tsx",
+      "names": [
+        "StartProps"
+      ],
+      "to": [
+        "modules/settings/ui/start.tsx"
+      ],
+      "note": "Sync 2fbe7c77: StartProps takes overview, list and describePlace; the phone list (START_LIST) and the phone cards page (START_OVERVIEW) are utilities; AllSections and markOpenedFromHome are gone as upstream."
+    },
+    {
+      "from": "modules/mcp/whiteboard-picture.ts",
+      "names": [
+        "boardPicture"
+      ],
+      "to": [
+        "modules/mcp/whiteboard-picture.ts"
+      ],
+      "note": "Sync 2fbe7c77: boardPicture wraps its lookups in prepareBoardSvg (the fork's withLookups takes a prepare function), reads database/rows from modules/databases/database-row (not api, an upward edge) and needs no MediaFile cast."
+    },
+    {
+      "from": "modules/displays/render/picture.ts",
+      "names": [
+        "boardSvg",
+        "boardImage",
+        "embedded"
+      ],
+      "to": [
+        "modules/displays/render/picture.ts"
+      ],
+      "note": "Sync 2fbe7c77: fileSize, boardImage and embedded take ImageFile (id, mime, size, optional width/height/content_key), so a file read for a person passes without a cast; boardSvg, drawnOnce, drawSvg and stampOf exported as upstream."
+    },
+    {
+      "from": "modules/settings-kit/history-nav.ts",
+      "names": [
+        "trailUrl",
+        "arriving",
+        "awaitArrival"
+      ],
+      "to": [
+        "modules/settings-kit/history-nav.ts",
+        "modules/settings-kit/navigation-place.ts"
+      ],
+      "note": "Sync 2fbe7c77: the fork's zod imports and stepOf (navigation-place.ts, with upstream's isSettingsOverview step) kept; upstream's trailUrl combined with the fork's storedTrail in hereUrl and typed HistoryState; the arrival is a named Arrival type."
+    },
+    {
+      "from": "modules/database-model/related-data.ts",
+      "names": [
+        "schemaReader",
+        "relatedForRows"
+      ],
+      "to": [
+        "modules/database-model/related-data.ts"
+      ],
+      "note": "Sync 2fbe7c77: schemaReader reads with the fork's Drizzle databaseFields without a cast; relatedForRows types its parsed rows and relation ids without casts; ReadableSchema next to relatedData."
+    },
+    {
+      "from": "modules/settings-kit/ui/settings-back.tsx",
+      "names": [
+        "useSettingsBack"
+      ],
+      "to": [
+        "modules/settings-kit/ui/settings-back.tsx"
+      ],
+      "note": "Sync 2fbe7c77: useSettingsBack reads the address through useSyncExternalStore on hashchange instead of setState in an effect (react/set-state-in-effect)."
+    },
+    {
+      "from": "modules/settings/ui/shell.tsx",
+      "names": [
+        "useSettingsOverview",
+        "BackBar"
+      ],
+      "to": [
+        "modules/settings/ui/shell.tsx",
+        "modules/settings/ui/settings.tsx"
+      ],
+      "note": "Sync 2fbe7c77: useSettingsOverview is not ported: the fork's route reads #settings/overview (OVERVIEW_SEGMENT, modules/settings-kit/settings-sections.ts) and SettingsScreen gets overview from it. BackBar sits between Tile and SettingsDetail with the fork's sticky bar utilities, hidden on phones (the top bar has the named arrow) and null in the settings dialog."
+    },
+    {
+      "from": "app/settings-screen.css",
+      "names": [
+        ".sv-side-top",
+        ".sv-side-home a.sv-side-overview",
+        "@container main (max-width: 767.98px) › .sv-layout[data-home=\"true\"]",
+        "@container main (max-width: 767.98px) › .sv-layout[data-home=\"true\"] > .sv-main, .sv-layout[data-home=\"true\"] > .sv-main > .sv-start",
+        "@container main (max-width: 767.98px) › .sv-layout[data-home=\"true\"] .sv-start > .sv-start-block, .sv-layout[data-home=\"true\"] .sk-settings-tiles, .sv-layout[data-overview] .sv-start > :is(.sv-start-search, .settings-results, .settings-level)",
+        "@container main (max-width: 767.98px) › .sv-layout[data-home=\"true\"] .sv-start > .settings-level",
+        "@container main (max-width: 767.98px) › .sv-layout[data-home=\"true\"]:has(.settings-results) > .sv-side, .sv-layout[data-home=\"true\"]:has(.settings-results) .settings-level",
+        "@container main (max-width: 767.98px) › .sv-side-home a.sv-side-start",
+        "@container main (max-width: 767.98px) › .sv-side-home a.sv-side-overview",
+        "@container main (max-width: 767.98px) › .sv-side-home a.sv-side-overview small",
+        "@container main (max-width: 767.98px) › .sv .settings-level-switch",
+        "@container main (max-width: 767.98px) › .sv .settings-level-switch label",
+        "@container main (max-width: 767.98px) › .sv-start, .sv-start-block",
+        "@media (max-width: 767.98px) › .sv .sk-settings-bar, .sv .settings-detail-bar, .topbar .breadcrumb-settings",
+        "@media (max-width: 767.98px) › .topbar .history-button.named[data-direction=\"back\"]",
+        "@media (max-width: 767.98px) › .history-button.named > svg",
+        "@media (max-width: 767.98px) › .history-button.named > span"
+      ],
+      "to": [
+        "modules/settings/ui/settings.tsx",
+        "modules/settings/ui/nav.tsx",
+        "modules/settings/ui/start.tsx",
+        "modules/settings/ui/shell.tsx"
+      ],
+      "note": "Tailwind (settings on phones): upstream's new phone rules as utilities: settings.tsx list (data-home, main-narrow:contents, :has(.settings-results) hides the side), nav.tsx's list prop and the Overview link (sv-side-start, sv-side-overview), start.tsx START_LIST/START_OVERVIEW and one column, shell.tsx BackBar, history-buttons.tsx the named arrow. Kept as CSS: .sv .sk-settings-bar and .topbar .breadcrumb-settings on phones, the skeleton's tiles. .sv-side-top only lost a comment. (Sync 2fbe7c77)"
+    },
+    {
+      "from": "app/mobile-ux.css",
+      "names": [
+        ".slash-menu.slash-menu-in-sheet",
+        ".slash-menu-in-sheet > input",
+        ".slash-menu-in-sheet > .slash-menu-list"
+      ],
+      "to": [
+        "modules/editor-kit/ui/slash-menu.tsx"
+      ],
+      "note": "Tailwind: upstream's .slash-menu-in-sheet rules are utilities on the slash sheet (inSheet: sticky search at top-(--modal-heading-bottom), list overflow-visible px-0). (Sync 2fbe7c77)"
+    },
+    {
+      "from": "modules/settings-kit/ui/history-buttons.tsx",
+      "names": [
+        "HistoryButton"
+      ],
+      "to": [
+        "modules/settings-kit/ui/history-buttons.tsx",
+        "modules/ui/ui/tailwind.css"
+      ],
+      "note": "Sync 2fbe7c77: the named back arrow's width and end padding are important utilities (max-phone:w-auto!, max-phone:pe-2.5!) so they beat app/mobile-ux.css's 44 px rule; tailwind.css lists them in @source inline, since no @source scans the file."
+    },
+    {
+      "from": "modules/ui/ui/chip-popover.tsx",
+      "names": [
+        "ChipPopover"
+      ],
+      "to": [
+        "modules/ui/ui/chip-popover.tsx"
+      ],
+      "note": "Sync 2fbe7c77: the open panel carries data-state=\"open\", so upstream's phone back (modules/settings-kit/app-back.ts) closes it first, as Escape does."
+    },
+    {
+      "from": "modules/ui/ui/ui.tsx",
+      "names": [
+        "Modal"
+      ],
+      "to": [
+        "modules/ui/ui/ui.tsx"
+      ],
+      "note": "Sync 2fbe7c77: onCloseAutoFocus runs in a microtask after React's commit, so the focus it moves reaches onFocus (the phone's writing bar) and still falls within the tap for iOS."
+    },
+    {
+      "from": "modules/settings/ui/settings.tsx",
+      "names": [
+        "SettingsScreen"
+      ],
+      "to": [
+        "modules/settings/ui/settings.tsx"
+      ],
+      "note": "Sync 2fbe7c77: a space before the interpolated phone classes, or Tailwind never extracts main-narrow:items-stretch and a folded list shrinks."
     }
   ]
 }

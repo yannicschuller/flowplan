@@ -18,6 +18,7 @@ import { rowsTable } from "@/modules/platform/db-schema/rows";
 import { withRowActivity } from "@/modules/platform/row-activity-context";
 import { cellText } from "@/modules/shared/cell-text";
 import { computedCells } from "@/modules/database-model/database";
+import { relatedForRows } from "@/modules/database-model/related-data";
 import { databaseSettings } from "@/modules/databases/database-settings-store";
 import { doneRule, type Automation } from "@/modules/database-model/database-settings-schema";
 import type { Field, Identity, Page, Row } from "@/modules/shared/types";
@@ -109,14 +110,17 @@ async function walk(w: Walk, fromNode: string, port: string): Promise<{ stopped?
 }
 
 // Loads the record and makes the batch the immediate part writes into.
-async function batchFor(page: Page, rowId: string): Promise<InlineBatch | null> {
+// `reader`: whose rights the rollups are worked out with (the rules' actor).
+async function batchFor(page: Page, rowId: string, reader: Identity | null = null): Promise<InlineBatch | null> {
   // raw: the whole record row goes to computedCells (database-model).
   const raw = await one<Omit<Row, "cells"> & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!raw) return null;
   const row: Row = { ...raw, cells: JSON.parse(raw.cells) };
   const [db] = await orm.select({ fields: databasesTable.fields }).from(databasesTable).where(eq(databasesTable.page_id, page.id)).limit(1);
   const fields: Field[] = JSON.parse(db!.fields);
-  return { databasePage: page, rowId, fields, row: { id: row.id, created_by: row.created_by || null, cells: row.cells }, cells: computedCells(row, fields), patch: {}, setBy: {}, templates: [] };
+  // Rollups with the linked records the reader may read (#1726).
+  const linked = reader ? await relatedForRows(reader, page, fields, [row]) : null;
+  return { databasePage: page, rowId, fields, row: { id: row.id, created_by: row.created_by || null, cells: row.cells }, cells: computedCells(row, fields, linked?.related, linked?.relatedSchemas), patch: {}, setBy: {}, templates: [] };
 }
 // The collected writes: one update, the status history, then the templates
 // (they see the values just set).
@@ -164,7 +168,7 @@ export async function runRuleAutomations(input: { page: Page; rowId: string; act
   // ./automation-task.ts right after this returns (./automations.ts).
   const tasks: TaskRun[] = [];
   if (!automations.length) return { fired: 0, tasks };
-  const batch = await batchFor(input.page, input.rowId);
+  const batch = await batchFor(input.page, input.rowId, input.actor);
   if (!batch) return { fired: 0, tasks };
   let fired = 0;
   const record = { id: batch.rowId, database: { id: input.page.id }, fields: batch.cells };

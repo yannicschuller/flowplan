@@ -114,7 +114,7 @@ test("#904: Jetzt fills in today and the current time in the viewer's zone, edit
   expect(errors).toEqual([]);
 });
 
-test("#904: Jetzt in the record's date property", async ({ page }) => {
+test("#904: Jetzt in the record's date property", async ({ page }, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { cells, db, row } = await setup(page);
@@ -123,9 +123,14 @@ test("#904: Jetzt in the record's date property", async ({ page }) => {
   await expect(record).toBeVisible({ timeout: 30_000 });
   await record.getByRole("button", { name: "Beginn: leer, ändern", exact: true }).click();
   await page.getByRole("button", { name: "Jetzt: Beginn", exact: true }).click();
-  const time = page.getByLabel("Beginn: Uhrzeit", { exact: true });
-  await expect(page.getByLabel("Beginn", { exact: true })).toHaveValue("2026-12-05");
-  await expect(time).toHaveValue("14:37");
+  if (info.project.name === "mobile") {
+    // A phone's date sheet: month, then hour and minute.
+    await expect(page.getByLabel("Beginn: Stunde", { exact: true })).toHaveValue("14");
+    await expect(page.getByLabel("Beginn: Minute", { exact: true })).toHaveValue("37");
+  } else {
+    await expect(page.getByLabel("Beginn", { exact: true })).toHaveValue("2026-12-05");
+    await expect(page.getByLabel("Beginn: Uhrzeit", { exact: true })).toHaveValue("14:37");
+  }
   // Closing the record's panel saves (as with any edit there).
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await cells()).start).toBe("2026-12-05T13:37:00Z");

@@ -1,4 +1,4 @@
-import { effectiveFilterGroup, filterCount } from "@/modules/database-model/database-filters";
+import { activeFilterCount, effectiveFilterGroup } from "@/modules/database-model/database-filters";
 import type { RecordLayout, RecordOpenMode } from "@/modules/database-model/record-layout";
 import type { Field, FilterGroup, View } from "@/modules/shared/types";
 
@@ -15,7 +15,7 @@ export function filterChipLabel(
   view: Pick<View, "filters" | "filterGroup">,
   t: Translate,
 ): ChipLabel {
-  const count = filterCount(effectiveFilterGroup(view));
+  const count = activeFilterCount(effectiveFilterGroup(view));
   if (!count) return { label: t("Filtern", "Filter"), active: false };
   return {
     label:

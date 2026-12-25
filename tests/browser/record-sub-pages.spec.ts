@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { animationsDone } from "./frame-signals";
+import { openRecord, recordAction } from "./phone-record";
 
 // Issue #231 (wave 3): sub-pages under a record – created from the record's
 // page, shown in the record, in the sidebar under the record and in the
@@ -43,7 +44,7 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
 
   // From the record's page: "Unterseite hinzufügen" creates a page below it.
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);
-  const recordPage = page.locator(".record-page");
+  const recordPage = openRecord(page);
   await expect(recordPage).toBeVisible();
   const subPages = recordPage.locator(".record-subpages");
   await expect(subPages.getByRole("heading", { name: "Unterseiten" })).toBeVisible();
@@ -145,7 +146,7 @@ test("sub-pages under a record: create, show, move, delete with the record, rest
   // Shared with "Unterseiten einbeziehen": the visitor opens the sub-page,
   // and nothing of the database.
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);
-  await recordPage.getByRole("button", { name: "Eintrag teilen" }).click();
+  await recordAction(page, recordPage, "Eintrag teilen", "Teilen");
   const share = page.getByRole("dialog", { name: "Eintrag teilen" });
   await share.getByRole("button", { name: "Neuer Link" }).click();
   await share.getByLabel("Linkname").fill("Kunde");

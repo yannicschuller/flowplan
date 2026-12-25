@@ -10,7 +10,10 @@ import type { Screen } from "./screen";
 import type { useFrameTabs } from "./frame-tabs";
 import type { useCenterPage } from "./use-center-page";
 import * as Dropdown from "@/modules/ui/ui/dropdown-menu";
-import { MenuContent, MenuSubContent } from "@/modules/ui/ui/menu-sheet";
+import * as PageMenu from "@/modules/documents/ui/page-menu";
+import { promptText } from "@/modules/ui/ui/confirm-dialog";
+import { encryptTitle, openSpace } from "@/modules/auth/ui/e2ee-store";
+import { showsFullWidth } from "@/modules/document-model/page-width-pref";
 import { runWorkspaceAction } from "./background-tasks";
 import {
   CalendarDot,
@@ -34,13 +37,38 @@ import {
   Lock,
   LockKey,
   Archive,
-  CaretRight,
   DotsThree,
+  PencilSimpleLine,
+  PaintBrush,
+  ChatCircle,
+  Image as ImageIcon,
+  ArrowsOutLineHorizontal,
 } from "@phosphor-icons/react";
 import { openInWindow } from "@/modules/ui/native-app";
 import { openAsLabel } from "@/modules/databases/ui/open-as-menu";
 import { PROTECTABLE_KINDS } from "@/modules/page-locks/protected-kinds";
 import type { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
+// "Umbenennen …" of the page's menus (the top bar's ⋯ and the tree's): asks
+// for the title, starting from the one shown (decrypted); a space that
+// encrypts its titles gets it encrypted in the browser.
+export async function renamePage(
+  page: Page,
+  { before, boot, act, notifyError, t }: { before: string; boot: Bootstrap; act: (b: Command) => Promise<CommandAnswer | null>; notifyError: (cause: unknown) => void; t: ReturnType<typeof useT> },
+) {
+  const title = await promptText(t("Wie soll die Seite heißen?", "What should the page be called?"), { value: before, confirm: t("Umbenennen", "Rename") });
+  if (!title || title === before) return;
+  const space = boot.spaces.find((s) => s.id === page.space_id);
+  if (!space?.encrypt_titles) {
+    await act({ action: "page.update", pageId: page.id, patch: { title } });
+    return;
+  }
+  try {
+    await openSpace(page.space_id);
+    await act({ action: "e2ee.title", pageId: page.id, cipher: await encryptTitle(page.space_id, page.id, title) });
+  } catch (error) {
+    notifyError(error);
+  }
+}
 export function PageContextMenu({
   safePadding,
   pageMenu,
@@ -80,6 +108,12 @@ export function PageContextMenu({
   setPageExport,
   downloadFolder,
   leaveDeleted,
+  sheetMenus,
+  titledPages,
+  commentsShown,
+  setComments,
+  setCoverPicker,
+  allPagesWide,
 }: {
   safePadding: ReturnType<typeof safeCollisionPadding>;
   pageMenu: { page: Page; x: number; y: number; today?: boolean; focusBack?: HTMLElement } | null;
@@ -119,6 +153,14 @@ export function PageContextMenu({
   setMove: Dispatch<SetStateAction<boolean>>;
   setPageExport: Dispatch<SetStateAction<boolean>>;
   leaveDeleted: (id: string | null) => void;
+  // Phones: the menu is a sheet with levels ("Mehr …", "Darstellung & Layout …").
+  sheetMenus: boolean;
+  // The titles as shown (decrypted), for "Umbenennen …".
+  titledPages: Page[];
+  commentsShown: boolean;
+  setComments: Dispatch<SetStateAction<boolean>>;
+  setCoverPicker: Dispatch<SetStateAction<boolean>>;
+  allPagesWide: boolean;
 }) {
   return (
     <>
@@ -136,7 +178,8 @@ export function PageContextMenu({
           />
         </Dropdown.Trigger>
         <Dropdown.Portal>
-          <MenuContent
+          <PageMenu.Content
+            sheet={sheetMenus}
             className="dropdown page-context-menu"
             onCloseAutoFocus={(event) => {
               const from = pageMenu.focusBack;
@@ -217,10 +260,52 @@ export function PageContextMenu({
               const url = () =>
                 `${location.origin}${location.pathname}${pageLocationHash({ pageId: target.id })}`;
               const starred = boot.favorites.includes(target.id);
+              // Where it opens: in the list on wider screens, under "Mehr …"
+              // in the phone's sheet, so its first level stays short.
+              const openEntries = (
+                <>
+                  {/* The iPad app and the desktop app open the page in a window of its own. */}
+                  {openInWindow() ? (
+                    <Dropdown.Item className="dropdown-item" onSelect={() => openInWindow()?.(url())}>
+                      <ArrowSquareOut />
+                      {t("In neuem Fenster öffnen", "Open in new window")}
+                    </Dropdown.Item>
+                  ) : (
+                    <Dropdown.Item
+                      className="dropdown-item"
+                      onSelect={() => window.open(url(), "_blank", "noopener")}
+                    >
+                      <ArrowSquareOut />
+                      {tabs.on ? t("In neuem Browser-Tab öffnen", "Open in new browser tab") : t("In neuem Tab öffnen", "Open in new tab")}
+                    </Dropdown.Item>
+                  )}
+                  {/* Tabs of the app (#279). */}
+                  {tabs.on && (
+                    <Dropdown.Item className="dropdown-item" onSelect={() => tabs.openPlace(`page=${target.id}`, "tab")}>
+                      <Browsers />
+                      {t("In neuem Tab öffnen", "Open in new tab")}
+                    </Dropdown.Item>
+                  )}
+                  {wide && tabs.on && (
+                    <Dropdown.Item className="dropdown-item" onSelect={() => openSplit(target.id)}>
+                      <SquareSplitHorizontal />
+                      {t("In geteilter Ansicht öffnen", "Open in split view")}
+                    </Dropdown.Item>
+                  )}
+                  {/* A large window over the page one is on (#859). */}
+                  <Dropdown.Item className="dropdown-item" onSelect={() => openPageAs(target.id, "center")}>
+                    <AppWindow />
+                    {openAsLabel(t, "center")}
+                  </Dropdown.Item>
+                </>
+              );
               return (
                 <>
                   {/* Favourites first, then what happens to the page, then
-                      where it opens; the rarely used actions are under "More". */}
+                      where it opens; the rarely used actions are under "More".
+                      On phones the sheet's first level ends there: the rest is
+                      behind "Darstellung & Layout …" and "Mehr …". */}
+                  <PageMenu.First>
                   <Dropdown.Item
                     className="dropdown-item"
                     onSelect={() =>
@@ -255,6 +340,19 @@ export function PageContextMenu({
                   </Dropdown.Item>
                   {canCreate && (
                     <>
+                      {!target.locked && !target.journal_date && (
+                        <Dropdown.Item
+                          className="dropdown-item"
+                          onSelect={() =>
+                            runWorkspaceAction(
+                              renamePage(target, { before: titledPages.find((p) => p.id === target.id)?.title ?? target.title, boot, act, notifyError, t }),
+                            )
+                          }
+                        >
+                          <PencilSimpleLine />
+                          {t("Umbenennen …", "Rename …")}
+                        </Dropdown.Item>
+                      )}
                       <Dropdown.Item
                         className="dropdown-item"
                         onSelect={async () => {
@@ -265,139 +363,147 @@ export function PageContextMenu({
                         <Copy />
                         {t("Duplizieren", "Duplicate")}
                       </Dropdown.Item>
-                      <Dropdown.Item className="dropdown-item" onSelect={() => addPage("document", target.id, target.space_id)}>
-                        <Plus />
-                        {t("Unterseite hinzufügen", "Add sub-page")}
-                      </Dropdown.Item>
+                      {/* Wider screens: on the first level, as before; the
+                          phone's sheet keeps it under "Mehr …". */}
+                      {!sheetMenus && (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => addPage("document", target.id, target.space_id)}>
+                          <Plus />
+                          {t("Unterseite hinzufügen", "Add sub-page")}
+                        </Dropdown.Item>
+                      )}
                       <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setMove(true))}>
                         <ArrowRight />
                         {t("Verschieben", "Move")}
                       </Dropdown.Item>
-                      <Dropdown.Item
-                        className="dropdown-item danger"
-                        onSelect={async () => {
-                          const open = screen === "page" && pageId === target.id;
-                          const pending = act({ action: "page.delete", pageId: target.id });
-                          if (open) leaveDeleted(target.id);
-                          if (!(await pending) && open) runWorkspaceAction(openPage(target.id));
-                        }}
-                      >
-                        <Trash />
-                        {t("In den Papierkorb", "Move to trash")}
-                      </Dropdown.Item>
                     </>
                   )}
-                  <Dropdown.Separator className="dropdown-separator" />
-                  {/* The iPad app and the desktop app open the page in a window of its own. */}
-                  {openInWindow() ? (
-                    <Dropdown.Item className="dropdown-item" onSelect={() => openInWindow()?.(url())}>
-                      <ArrowSquareOut />
-                      {t("In neuem Fenster öffnen", "Open in new window")}
+                  {sheetMenus && commentsShown && (
+                    <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setComments(true))}>
+                      <ChatCircle />
+                      {t("Kommentare", "Comments")}
                     </Dropdown.Item>
-                  ) : (
+                  )}
+                  {canCreate && (
                     <Dropdown.Item
-                      className="dropdown-item"
-                      onSelect={() => window.open(url(), "_blank", "noopener")}
+                      className="dropdown-item danger"
+                      onSelect={async () => {
+                        const open = screen === "page" && pageId === target.id;
+                        const pending = act({ action: "page.delete", pageId: target.id });
+                        if (open) leaveDeleted(target.id);
+                        if (!(await pending) && open) runWorkspaceAction(openPage(target.id));
+                      }}
                     >
-                      <ArrowSquareOut />
-                      {tabs.on ? t("In neuem Browser-Tab öffnen", "Open in new browser tab") : t("In neuem Tab öffnen", "Open in new tab")}
+                      <Trash />
+                      {t("In den Papierkorb", "Move to trash")}
                     </Dropdown.Item>
                   )}
-                  {/* Tabs of the app (#279). */}
-                  {tabs.on && (
-                    <Dropdown.Item className="dropdown-item" onSelect={() => tabs.openPlace(`page=${target.id}`, "tab")}>
-                      <Browsers />
-                      {t("In neuem Tab öffnen", "Open in new tab")}
-                    </Dropdown.Item>
+                  {!sheetMenus && (
+                    <>
+                      <Dropdown.Separator className="dropdown-separator" />
+                      {openEntries}
+                    </>
                   )}
-                  {wide && tabs.on && (
-                    <Dropdown.Item className="dropdown-item" onSelect={() => openSplit(target.id)}>
-                      <SquareSplitHorizontal />
-                      {t("In geteilter Ansicht öffnen", "Open in split view")}
-                    </Dropdown.Item>
+                  </PageMenu.First>
+                  {/* Phones: how the page looks, a level of its own as in the
+                      top bar's ⋯ menu; elsewhere "Icon ändern" is under "More". */}
+                  {canCreate && sheetMenus && (
+                    <PageMenu.Sub label={t("Darstellung & Layout", "Appearance & layout")} icon={<PaintBrush />}>
+                      <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setIconPicker(true))}>
+                        <Flag />
+                        {t("Icon ändern", "Change icon")}
+                      </Dropdown.Item>
+                      <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setCoverPicker(true))}>
+                        <ImageIcon />
+                        {t("Cover ändern", "Change cover")}
+                      </Dropdown.Item>
+                      <Dropdown.Item
+                        className="dropdown-item"
+                        disabled={allPagesWide}
+                        onSelect={() => runWorkspaceAction(act({ action: "page.update", pageId: target.id, patch: { full_width: !target.full_width } }))}
+                      >
+                        <ArrowsOutLineHorizontal />
+                        {t("Volle Breite", "Full width")} {showsFullWidth(target.full_width, allPagesWide) ? "✓" : ""}
+                        {allPagesWide && <small className="dropdown-hint">{t("Deine Einstellung", "Your setting")}</small>}
+                      </Dropdown.Item>
+                    </PageMenu.Sub>
                   )}
-                  {/* A large window over the page one is on (#859). */}
-                  <Dropdown.Item className="dropdown-item" onSelect={() => openPageAs(target.id, "center")}>
-                    <AppWindow />
-                    {openAsLabel(t, "center")}
-                  </Dropdown.Item>
-                  {
-                    <Dropdown.Sub>
-                      <Dropdown.SubTrigger className="dropdown-item page-menu-sub-trigger">
-                        <DotsThree />
-                        {t("Mehr", "More")}
-                        <CaretRight className="page-menu-sub-caret" aria-hidden="true" />
-                      </Dropdown.SubTrigger>
-                      <Dropdown.Portal>
-                        <MenuSubContent className="dropdown page-menu-sub" sideOffset={4} alignOffset={-4} collisionPadding={safePadding}>
-                          <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setShare(true))}>
-                            <ShareNetwork />
-                            {t("Teilen", "Share")}
+                  {/* A submenu beside the menu; on phones a level of its own. */}
+                  <PageMenu.Sub label={t("Mehr", "More")} icon={<DotsThree />}>
+                    {sheetMenus && openEntries}
+                    <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setShare(true))}>
+                      <ShareNetwork />
+                      {t("Teilen", "Share")}
+                    </Dropdown.Item>
+                    {/* Only pages with sub-pages: a branch of one row helps nobody (#318). */}
+                    {branchId === target.id ? (
+                      <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(null, { moveFocus: true })}>
+                        <X />
+                        {t("Ganzen Seitenbaum zeigen", "Show whole page tree")}
+                      </Dropdown.Item>
+                    ) : (
+                      hasSubPages(target.id) && (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(target.id, { moveFocus: true })}>
+                          <Crosshair />
+                          {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
+                        </Dropdown.Item>
+                      )
+                    )}
+                    {canCreate && (
+                      <>
+                        {sheetMenus && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => addPage("document", target.id, target.space_id)}>
+                            <Plus />
+                            {t("Unterseite hinzufügen", "Add sub-page")}
                           </Dropdown.Item>
-                          {/* Only pages with sub-pages: a branch of one row helps nobody (#318). */}
-                          {branchId === target.id ? (
-                            <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(null, { moveFocus: true })}>
-                              <X />
-                              {t("Ganzen Seitenbaum zeigen", "Show whole page tree")}
-                            </Dropdown.Item>
-                          ) : (
-                            hasSubPages(target.id) && (
-                              <Dropdown.Item className="dropdown-item" onSelect={() => setTreeBranch(target.id, { moveFocus: true })}>
-                                <Crosshair />
-                                {t("Im Seitenbaum fokussieren", "Focus in sidebar")}
-                              </Dropdown.Item>
-                            )
-                          )}
-                          {canCreate && (
-                            <>
-                              <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setIconPicker(true))}>
-                                <Flag />
-                                {t("Icon ändern", "Change icon")}
-                              </Dropdown.Item>
-                              <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setPageExport(true))}>
-                                <DownloadSimple />
-                                {t("Exportieren", "Export")}
-                              </Dropdown.Item>
-                              {target.kind === "folder" && (
-                                <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(downloadFolder(target.id))}>
-                                  <FileZip />
-                                  {t("Als ZIP herunterladen", "Download as ZIP")}
-                                </Dropdown.Item>
-                              )}
-                              <Dropdown.Item
-                                className="dropdown-item"
-                                onSelect={() =>
-                                  act({
-                                    action: "page.update",
-                                    pageId: target.id,
-                                    patch: { locked: !target.locked },
-                                  })
-                                }
-                              >
-                                <Lock />
-                                {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
-                              </Dropdown.Item>
-                              {/* Protected pages (#950); unmarking needs the space unlocked. */}
-                              {PROTECTABLE_KINDS.includes(target.kind) && (
-                                <Dropdown.Item
-                                  className="dropdown-item"
-                                  onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: target.id, protected: !target.protected_at }))}
-                                >
-                                  <LockKey />
-                                  {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
-                                </Dropdown.Item>
-                              )}
-                              <Dropdown.Separator className="dropdown-separator" />
-                              <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(act({ action: "page.archive", pageId: target.id }))}>
-                                <Archive />
-                                {t("Archivieren", "Archive")}
-                              </Dropdown.Item>
-                            </>
-                          )}
-                        </MenuSubContent>
-                      </Dropdown.Portal>
-                    </Dropdown.Sub>
-                  }
+                        )}
+                        {!sheetMenus && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setIconPicker(true))}>
+                            <Flag />
+                            {t("Icon ändern", "Change icon")}
+                          </Dropdown.Item>
+                        )}
+                        <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setPageExport(true))}>
+                          <DownloadSimple />
+                          {t("Exportieren", "Export")}
+                        </Dropdown.Item>
+                        {target.kind === "folder" && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(downloadFolder(target.id))}>
+                            <FileZip />
+                            {t("Als ZIP herunterladen", "Download as ZIP")}
+                          </Dropdown.Item>
+                        )}
+                        <Dropdown.Item
+                          className="dropdown-item"
+                          onSelect={() =>
+                            act({
+                              action: "page.update",
+                              pageId: target.id,
+                              patch: { locked: !target.locked },
+                            })
+                          }
+                        >
+                          <Lock />
+                          {target.locked ? t("Seite entsperren", "Unlock page") : t("Seite sperren", "Lock page")}
+                        </Dropdown.Item>
+                        {/* Protected pages (#950); unmarking needs the space unlocked. */}
+                        {PROTECTABLE_KINDS.includes(target.kind) && (
+                          <Dropdown.Item
+                            className="dropdown-item"
+                            onSelect={() => runWorkspaceAction(act({ action: "protection.page", pageId: target.id, protected: !target.protected_at }))}
+                          >
+                            <LockKey />
+                            {target.protected_at ? t("Schutz aufheben", "Remove protection") : t("Seite schützen", "Protect page")}
+                          </Dropdown.Item>
+                        )}
+                        <Dropdown.Separator className="dropdown-separator" />
+                        <Dropdown.Item className="dropdown-item" onSelect={() => runWorkspaceAction(act({ action: "page.archive", pageId: target.id }))}>
+                          <Archive />
+                          {t("Archivieren", "Archive")}
+                        </Dropdown.Item>
+                      </>
+                    )}
+                  </PageMenu.Sub>
+                  <PageMenu.First>
                   {/* When the page was last changed (read only). */}
                   {target.updated_at && (
                     <>
@@ -408,10 +514,11 @@ export function PageContextMenu({
                       </div>
                     </>
                   )}
+                  </PageMenu.First>
                 </>
               );
             })()}
-          </MenuContent>
+          </PageMenu.Content>
         </Dropdown.Portal>
       </Dropdown.Root>
     )}

@@ -174,6 +174,9 @@ export function ChipPopover({
           className={`chip-popover ${panelClassName}`}
           // data-layer: inside a dialog (the quick search), Escape closes the panel, not the dialog.
           data-layer=""
+          // An open layer for back on phones and in the apps (modules/settings-kit/app-back.ts
+          // LAYERS): back closes the panel first, as Escape does.
+          data-state="open"
           style={shift ? { left: shift } : undefined}
           onKeyDown={(e) => {
             // A select that only closed its own list keeps the panel open;

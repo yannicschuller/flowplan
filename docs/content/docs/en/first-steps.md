@@ -125,7 +125,7 @@ If an idea doesn't fit, you'll get an honest answer, and often there's another w
 
 ### About Flowplan
 
-**Account in the workspace menu:** the workspace name at the top opens who is signed in, the workspaces, **Create workspace**, in the app **Switch profile …**, then **Workspace settings**, **What's new** and the theme; **Sign out** comes last, in red. **Legal notice**, **Privacy policy** and **About Flowplan** are in the **?** menu, or here on phones and while the **?** is hidden. {since=0.17.0}
+**Account in the workspace menu:** the workspace name at the top shows who is signed in, the workspaces, **Create workspace**, in the app **Switch profile …**, **Settings**, **Workspace settings**, **What's new** and the theme; **Sign out** comes last, in red. **Legal notice**, **Privacy policy** and **About Flowplan** are in the **?** menu, or here on phones and while the **?** is hidden. {since=0.17.0}
 
 **Settings → Help & info → About Flowplan** (`/#settings/about`, also in the **?** menu and with ++⌘/Ctrl K++ → “About Flowplan”) shows:
 

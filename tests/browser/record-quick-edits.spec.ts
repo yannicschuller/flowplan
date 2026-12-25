@@ -172,6 +172,11 @@ test("a new record: title, then status and priority right away", async ({ page }
   await expect(title).toBeFocused({ timeout: 15000 });
   await title.fill("test");
   await created;
+  // The record's text loads once the server has the record and makes the
+  // dialog taller (it is centred): the click waits for it, so it does not
+  // land on the next property.
+  await expect(entry.locator(".row-document .ProseMirror")).toBeVisible({ timeout: 15000 });
+  await expect(title).toBeFocused();
   const release = await server.staleReload();
   // Straight on to the status: the title saves on the way (blur).
   // The values' buttons open the option search (#423).

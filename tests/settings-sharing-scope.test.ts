@@ -89,7 +89,7 @@ async function mount(t: TestContext, mutate: UserSettingsProps["mutate"], onErro
       workspace, workspaces: [workspace], spaces: [], pages: [], favorites: [], members: [], notifications: [],
     },
     mutate, onRefresh: async () => {}, onWorkspaceExit: () => {}, onError,
-    theme: "system", setTheme: () => {}, children: h(SharingSection),
+    theme: "system", setTheme: () => {}, describePlace: () => ({ title: "" }), children: h(SharingSection),
   });
   await act(async () => root.render(h(LocaleProvider, { locale: "en", children: settings })));
   const scopeButton = (name: string) => {

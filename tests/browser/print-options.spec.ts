@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
-import { searchPageMenu } from "./page-top-bar";
+import { menuLevel, searchPageMenu } from "./page-top-bar";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -53,6 +53,7 @@ test("the print dialog: options leave cover and icon out of the copy, page numbe
   await openPage(page, { icon: "🚀", cover: "#5b7bd5" });
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await searchPageMenu(page, "Drucken / PDF");
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Drucken / PDF" }).click();
   const dialog = page.getByRole("dialog", { name: "Drucken / PDF" });
   await expect(dialog).toBeVisible();

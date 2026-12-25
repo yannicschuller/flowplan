@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
+import { startWriting, wholeBar } from "./phone-bar";
+import { animationsDone } from "./frame-signals";
 
 // draw.io diagrams (#110): inserted from the slash menu, edited in draw.io's
 // embed mode, stored as diagram and cleaned picture, edited again, undone
@@ -55,6 +57,9 @@ async function fixture(page: Page, title: string) {
 // The editor's addresses: the shipped copy's path is on this server.
 const editorPattern = (drawio: { url: string }) => `${new URL(drawio.url, process.env.TEST_BASE_URL || "http://127.0.0.1:3000").href}**`;
 
+// (The short bar of a phone lacks some of the buttons used here.)
+test.afterEach(({ page }) => wholeBar(page, false));
+
 fixedToolbarTest("draw.io diagrams: insert, show the cleaned picture, edit, undo and delete", async ({ page }, info) => {
   const f = await fixture(page, `draw.io ${info.project.name} ${Date.now()}`);
   test.skip(!f.drawio, "DRAWIO_URL is not usable on this server.");
@@ -79,8 +84,10 @@ fixedToolbarTest("draw.io diagrams: insert, show the cleaned picture, edit, undo
       document.head.append(style);
     }),
   );
+  await wholeBar(page, true);
   await page.goto(`/#page=${f.host.id}`);
 
+  await startWriting(page);
   await page.getByRole("button", { name: "Block hinzufügen", exact: true }).click();
   await page.locator(".slash-menu").getByRole("option", { name: /^draw\.io-Diagramm/ }).first().click();
   const dialog = page.getByRole("dialog", { name: "draw.io-Diagramm", exact: true });
@@ -88,6 +95,8 @@ fixedToolbarTest("draw.io diagrams: insert, show the cleaned picture, edit, undo
   if (f.drawio.external) await expect(dialog.locator(".drawio-privacy")).toContainText("diagrams.net");
   const frame = dialog.frameLocator("iframe");
   await expect(frame.locator("#loaded")).toHaveText("neu");
+  // A click into the frame while the dialog still grows misses its button.
+  await animationsDone(dialog);
   const address = new URL(opened[0]);
   for (const [key, value] of Object.entries({ embed: "1", proto: "json", ui: "kennedy", lang: "de" })) expect(address.searchParams.get(key)).toBe(value);
   await frame.getByRole("button", { name: "Speichern und beenden" }).click();
@@ -106,6 +115,7 @@ fixedToolbarTest("draw.io diagrams: insert, show the cleaned picture, edit, undo
   // Edit again (double-click): draw.io gets the stored diagram.
   await block.dblclick();
   await expect(frame.locator("#loaded")).toHaveText(`geladen: ${FIRST}`);
+  await animationsDone(dialog);
   await frame.getByRole("button", { name: "Speichern und beenden" }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(source).toContain("Zweite Fassung");
@@ -117,6 +127,8 @@ fixedToolbarTest("draw.io diagrams: insert, show the cleaned picture, edit, undo
   // Leaving draw.io without saving changes nothing.
   await block.focus();
   await block.press("Enter");
+  await expect(frame.locator("#loaded")).toHaveText(`geladen: ${SECOND}`);
+  await animationsDone(dialog);
   await frame.getByRole("button", { name: "Beenden", exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(source).toContain("Zweite Fassung");
@@ -164,11 +176,13 @@ fixedToolbarTest("draw.io editor: maximize and restore, remembered on the device
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`/#page=${f.host.id}`);
+  await startWriting(page);
   await page.getByRole("button", { name: "Block hinzufügen", exact: true }).click();
   await page.locator(".slash-menu").getByRole("option", { name: /^draw\.io-Diagramm/ }).first().click();
   const dialog = page.getByRole("dialog", { name: "draw.io-Diagramm", exact: true });
   const frame = dialog.frameLocator("iframe");
   await expect(frame.locator("#loaded")).toHaveText("neu");
+  await animationsDone(dialog);
   const viewport = page.viewportSize()!;
   const box = async () => (await dialog.boundingBox())!;
   const toggle = dialog.getByRole("button", { name: "Maximieren", exact: true });
@@ -213,6 +227,8 @@ fixedToolbarTest("draw.io editor: maximize and restore, remembered on the device
   await expect(restore).toBeFocused();
   await expect(dialog).toBeVisible();
   await expect(frame.locator("#loaded")).toHaveText("neu");
+  // The question's closing overlay still lies over the frame.
+  await animationsDone(page);
   await frame.getByRole("button", { name: "Speichern und beenden" }).click();
   await expect(dialog).toHaveCount(0);
   const block = page.getByLabel("Dokumentinhalt", { exact: true }).locator(".drawio-block");
