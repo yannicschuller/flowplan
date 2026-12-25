@@ -21134,6 +21134,27 @@
    "anchor": "mindmap-mit-ebenen",
    "paragraphs": [
     "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, Tastenkürzel unten rechts alle Tasten.",
+    "Zweige an eine andere Stelle ziehen",
+    "Ein Thema mit der Maus oder einem Stift ziehen: Seine Unterthemen kommen mit. Auf einem anderen Thema wird es dessen Unterthema, zwischen zwei Themen ändert sich die Reihenfolge, auf der anderen Seite des zentralen Themas die Seite. Die Mindmap macht beim Ziehen Platz und zeigt das Ergebnis schon vor dem Loslassen. Esc bricht ab. Das zentrale Thema verschiebt die ganze Mindmap.",
+    "Taste Wirkung",
+    "Tab / Enter Unterthema / Geschwister darunter",
+    "⇧ Tab Eine Ebene höher",
+    "⌥ + Pfeiltasten Ebene wechseln, Reihenfolge ändern",
+    "Leertaste Beim Loslassen ein- oder ausklappen; gedrückt halten und ziehen verschiebt das Board",
+    "F2 Text bearbeiten; Tippen ersetzt ihn",
+    "Entf Den ganzen Ast löschen, mit Rückgängig",
+    "Wer das Board nur ansieht, klappt auf dem eigenen Bildschirm ein. Zweige an freien Formen (oben), aus Vorlagen und aus Mermaid bleiben normale Formen ohne Ebenen."
+   ]
+  },
+  {
+   "slug": "whiteboard-diagrams",
+   "page": "Diagramme, Mindmaps und Prototypen",
+   "heading": "Mindmap mit Ebenen",
+   "anchor": "mindmap-mit-ebenen",
+   "paragraphs": [
+    "Mindmap unter + beginnt einen Baum, den Flowplan selbst anordnet. Äste lassen sich einklappen (Knopf neben dem Ast; „Zeigen: 1 Ebene / 2 Ebenen / Alles“ für den ganzen Baum). Ein Rechtsklick auf ein Thema zeigt alle Aktionen, Tastenkürzel unten rechts alle Tasten.",
+    "Zweige an eine andere Stelle ziehen",
+    "Ein Thema mit der Maus oder einem Stift ziehen: Seine Unterthemen kommen mit. Auf einem anderen Thema wird es dessen Unterthema, zwischen zwei Themen ändert sich die Reihenfolge, auf der anderen Seite des zentralen Themas die Seite. Die Mindmap macht beim Ziehen Platz und zeigt das Ergebnis schon vor dem Loslassen. Esc bricht ab. Das zentrale Thema verschiebt die ganze Mindmap.",
     "Taste Wirkung",
     "Tab / Enter Unterthema / Geschwister darunter",
     "⇧ Tab Eine Ebene höher",
@@ -43342,6 +43363,27 @@
    "anchor": "mind-maps-with-levels",
    "paragraphs": [
     "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, Shortcuts at the bottom right every key.",
+    "Drag branches to another place",
+    "Drag a topic with the mouse or a pen: its subtopics come along. Onto another topic, it becomes a subtopic there; between two topics, it changes the order; on the other side of the central topic, the side. The map makes room while you drag and shows the result before you let go. Esc cancels. The central topic moves the whole map.",
+    "Key Effect",
+    "Tab / Enter Subtopic / sibling below",
+    "⇧ Tab One level up",
+    "⌥ + arrow keys Change the level or the order",
+    "Space Collapse or expand when let go; held while dragging, it moves the board",
+    "F2 Edit the text; typing replaces it",
+    "Del Delete the whole branch, with Undo",
+    "People who only view the board collapse on their own screen. Branches on loose shapes (above), from templates and from Mermaid stay ordinary shapes without levels."
+   ]
+  },
+  {
+   "slug": "whiteboard-diagrams",
+   "page": "Diagrams, mind maps and prototypes",
+   "heading": "Mind maps with levels",
+   "anchor": "mind-maps-with-levels",
+   "paragraphs": [
+    "Mind map under + starts a tree that Flowplan arranges itself. Branches collapse (the button next to a branch; “Show: 1 level / 2 levels / All” for the whole tree). A right-click on a topic shows every action, Shortcuts at the bottom right every key.",
+    "Drag branches to another place",
+    "Drag a topic with the mouse or a pen: its subtopics come along. Onto another topic, it becomes a subtopic there; between two topics, it changes the order; on the other side of the central topic, the side. The map makes room while you drag and shows the result before you let go. Esc cancels. The central topic moves the whole map.",
     "Key Effect",
     "Tab / Enter Subtopic / sibling below",
     "⇧ Tab One level up",
