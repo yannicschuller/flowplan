@@ -330,7 +330,13 @@ export function Modal({
   const finalFocus = (): false => {
     // Base UI may ask while the dialog stays open (a re-run of its focus effect).
     if (open && !unmounting.current) return false;
-    onCloseAutoFocus?.(new CustomEvent("focusScope.autoFocusOnUnmount", { cancelable: true }));
+    // After React's commit, which asks this while it removes the dialog: React
+    // drops the focus events it sees meanwhile, and the focus moved here would
+    // reach no onFocus (the phone's writing bar of modules/screens/ui/editor.tsx
+    // stayed hidden with the caret in the text). Still within the tap (iOS
+    // opens the keyboard only then), unlike Radix's timeout.
+    const event = new CustomEvent("focusScope.autoFocusOnUnmount", { cancelable: true });
+    if (onCloseAutoFocus) queueMicrotask(() => onCloseAutoFocus(event));
     return false;
   };
   return (
