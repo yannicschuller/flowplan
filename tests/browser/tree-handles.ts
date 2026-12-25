@@ -19,7 +19,7 @@ function touchSession(page: Page) {
 
 // The phone's compact drawer (#1082), and tablets (#1607): on them a page's drag
 // handle and "+" in the tree show only once the page was held – the long
-// press opens its menu (with "Unterseite hinzufügen" and "Verschieben"),
+// press opens its menu (with "Umbenennen …" and "Verschieben"),
 // and after the menu closes the handle and "+" of that row stay. Specs that
 // drag by the handle or tap the "+" hold the row first.
 export async function holdToShowHandles(page: Page, row: Locator) {
@@ -48,7 +48,7 @@ export async function holdToShowHandles(page: Page, row: Locator) {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   const menu = page.getByRole("menu", { name: /^Aktionen für/ });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Unterseite hinzufügen" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Umbenennen …" })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Verschieben" })).toBeVisible();
   // Escape closes the menu, not the drawer.
   await page.keyboard.press("Escape");

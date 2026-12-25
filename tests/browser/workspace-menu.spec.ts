@@ -66,9 +66,11 @@ test("the workspace menu shows the person, the workspaces and the account, signi
   expect(workspace(name)).toBeGreaterThanOrEqual(0);
   const create = texts.indexOf("Arbeitsbereich erstellen");
   expect(create).toBeGreaterThan(workspace(name));
+  // On phones a sheet with a title of its own.
+  if (phone) await expect(menu.locator(".modal-heading")).toContainText("Arbeitsbereich & Konto");
   // The account's entries in one group below, signing out last, in the
   // danger colour (#1374). K-Note keeps its own order and its separator
-  // above "Arbeitsbereich erstellen"; the workspace's settings are the first
+  // above "Arbeitsbereich erstellen"; the settings are the first
   // group's "Einstellungen". "Über K-Note" is in the help menu (#1704), on
   // phones here.
   const account = menu.getByRole("group", { name: "Konto" });

@@ -50,6 +50,8 @@ Each section is one page; theme, animations, whiteboard canvas and text size are
 - **Instance** (admins only): one card with the instance's state – problems and notices, version, uptime – and **To the instance overview**. {since=0.13.0}
 - **Settings level**: the switch for your [level](#settings-levels).
 
+**On a phone** the search and the list of all sections come first. **Overview**, the first entry of the list, opens the start page's cards; the level is below the list. A single arrow at the top left leads back and says where to. {since=0.17.0}
+
 ### Previews {since=0.11.6}
 
 What you set, you see at once: **Appearance & language** shows a sample page, **Notifications** an example message per channel; some sections of the instance preview too.

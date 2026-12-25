@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
+import { menuLevel } from "./page-top-bar";
 
 // A branch of the page tree focused in the sidebar (#318): the tree shows
 // one page as its root with "←", the path and "×" above; kept on this
@@ -41,7 +42,8 @@ test("sidebar focuses a branch of the page tree, goes up, keeps it over a reload
     if (mobile) {
       // The page's own "⋯" menu, a bottom sheet on phones.
       await page.getByRole("button", { name: "Seitenaktionen" }).click();
-      await page.getByRole("dialog", { name: "Seitenaktionen" }).getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
+      await menuLevel(page);
+      await page.getByRole("menu", { name: "Seitenaktionen" }).getByRole("menuitem", { name: "Im Seitenbaum fokussieren" }).click();
       await expect(page.locator(".app-shell.nav-open")).toHaveCount(1);
     } else {
       await openNav();

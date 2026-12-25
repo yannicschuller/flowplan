@@ -14,6 +14,7 @@ import { pagesTable } from "@/modules/platform/db-schema/pages";
 import { spacesTable } from "@/modules/platform/db-schema/spaces";
 import { usersTable } from "@/modules/platform/db-schema/users";
 import { computedCells } from "@/modules/database-model/database";
+import { relatedForRows } from "@/modules/database-model/related-data";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
 import { rowRole } from "@/modules/record-access/row-access";
 import { cellText } from "@/modules/shared/cell-text";
@@ -115,7 +116,9 @@ export async function recordValue(who: Identity | null, rowId: string, override?
   if (who && !(await rowRole(who, db, raw))) return null;
   const fields = await databaseFields(db.id);
   const row: Row = { ...raw, cells: { ...JSON.parse(raw.cells), ...override } };
-  const cells = computedCells(row, fields);
+  // Rollups with the linked records `who` may read (#1726).
+  const linked = who ? await relatedForRows(who, db, fields, [row]) : null;
+  const cells = computedCells(row, fields, linked?.related, linked?.relatedSchemas);
   const hidden = who ? await hiddenFieldsFor(who, db, fields) : new Set<string>();
   const shown: Row["cells"] = {};
   for (const f of fields) if (!hidden.has(f.id)) shown[f.id] = cells[f.id] ?? null;

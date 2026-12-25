@@ -1,5 +1,6 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
+import { wholeBar } from "./phone-bar";
 
 // Indent and outdent without a keyboard (#302): "Einrücken" / "Ausrücken"
 // in the block handle menu and as buttons of the formatting toolbar (always
@@ -66,6 +67,9 @@ async function openHandleMenu(page: Page, text: string, mobile: boolean) {
 }
 const tapOrClick = (mobile: boolean) => (locator: import("@playwright/test").Locator) => (mobile ? locator.tap() : locator.click());
 
+// Every button on the bar, on a phone too (its own default is short).
+test.afterEach(({ page }) => wholeBar(page, false));
+
 test("the handle menu outdents and indents a nested list item (#302)", async ({ page }, info) => {
   const mobile = info.project.name === "mobile";
   const press = tapOrClick(mobile);
@@ -117,6 +121,9 @@ fixedToolbarTest("toolbar buttons: indent and outdent at the caret, in lists and
   // In the default toolbar since #785, always: the toolbar keeps its
   // layout wherever the caret is.
   const { editor, command } = await setup(page, HTML);
+  await wholeBar(page, true);
+  if (mobile) await page.reload();
+  await expect(editor.getByText("Ende", { exact: true })).toBeVisible({ timeout: 30_000 });
   await press(editor.getByText("Ende", { exact: true }));
   const bar = page.getByRole("toolbar", { name: "Textformatierung" });
   await expect(bar.getByRole("button", { name: "Rückgängig" })).toBeVisible();

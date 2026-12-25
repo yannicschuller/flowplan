@@ -8,10 +8,10 @@
 //   - Safari (not the installed web app): always – its own back swipe, which
 //     no page can turn off. The swipe that opens starts a little further in.
 //   - the app (flowplan-app): the person chooses on this device
-//     ("Wischen vom linken Rand", modules/app-shell/edge-swipe-pref.ts). "Seitenleiste
-//     öffnen" (the default) – the app turns its back swipe off and the very
-//     edge opens the sidebar; "Zurück" – as before: the app's back swipe
-//     while the page has a step back. An app from before the choice
+//     ("Wischen vom linken Rand", modules/ui/edge-swipe-pref.ts). "Zurück" (the
+//     default since 0.17.0) – the app's back swipe while the page has a step
+//     back; "Seitenleiste öffnen" (the default before) – the app turns its
+//     back swipe off and the very edge opens the sidebar. An app from before the choice
 //     (no FlowplanApp.edgeSwipe) keeps its back swipe, so the page keeps
 //     clear of the edge as before.
 //   - the installed web app and Android: nothing claims the edge in the page.
@@ -29,10 +29,10 @@ import type { z } from "zod";
 
 export type EdgeSwipePref = "drawer" | "back";
 export const EDGE_SWIPE_PREFS: readonly EdgeSwipePref[] = ["drawer", "back"];
-export const DEFAULT_EDGE_SWIPE: EdgeSwipePref = "drawer";
+export const DEFAULT_EDGE_SWIPE: EdgeSwipePref = "back";
 
 export function parseEdgeSwipePref(value: z.JSONType | undefined): EdgeSwipePref {
-  return value === "back" ? "back" : DEFAULT_EDGE_SWIPE;
+  return value === "back" || value === "drawer" ? value : DEFAULT_EDGE_SWIPE;
 }
 
 // Where a swipe that opens may start, in px from the left edge, and the part

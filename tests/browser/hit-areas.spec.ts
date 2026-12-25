@@ -268,9 +268,12 @@ async function measureScreens(page: Page, prefix = "") {
   found.push(...report(`${prefix}record`, await smallTargets(page, '[role="dialog"]', dense, ".unlinked-toggle")));
   await page.keyboard.press("Escape");
 
+  await page.goto("/#settings");
+  await expect(page.locator(".sv-side-home a:visible").first()).toBeVisible();
+  found.push(...report(`${prefix}settings`, await smallTargets(page, "body", dense)));
   await page.goto("/#settings/overview");
   await expect(page.locator(".sv-start-setup a").first()).toBeVisible();
-  found.push(...report(`${prefix}settings`, await smallTargets(page, "body", dense)));
+  found.push(...report(`${prefix}settings overview`, await smallTargets(page, "body", dense)));
 
   await page.goto("/#settings/account");
   await expect(page.locator(".settings-detail .setting-group").first()).toBeVisible();

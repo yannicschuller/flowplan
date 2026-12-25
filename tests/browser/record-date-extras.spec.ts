@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { JsonValue } from "../../modules/shared/json-value";
+import { onPhone } from "./phone-record";
 
 // The recurrence and the repeating task below a record's first date (#521):
 // a documents database (empty properties hidden, no done rule) shows
@@ -79,7 +80,9 @@ test("tasks: recurrence and repeating task only once set, added from the date's 
   await expect(properties.locator(".recurrence-property")).toHaveCount(0);
   await expect(properties.locator(".record-repeat")).toHaveCount(0);
   // One date with a reminder row: plain "Erinnerung".
-  await expect(properties.locator(".reminder-property .row-property-label")).toHaveText(["Erinnerung"]);
+  // (On a phone it is a row of the date's own sheet.)
+  const phone = onPhone(page);
+  await expect(properties.locator(".reminder-property .row-property-label")).toHaveText(phone ? [] : ["Erinnerung"]);
   // The date's own panel offers both.
   const date = properties.getByRole("button", { name: /^Fällig: .+, ändern$/ });
   await date.click();
@@ -114,5 +117,16 @@ test("reminders of several dates say which date they belong to", async ({ page }
   const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Bericht", due: "2026-05-08", start: "2026-05-01" } });
   await page.goto(`/#page=${db.id}&row=${row.id}`);
   const properties = page.getByRole("dialog", { name: "Eintrag", exact: true }).locator(".row-properties");
+  if (onPhone(page)) {
+    // Each date's sheet has its own.
+    for (const name of ["Fällig", "Start"]) {
+      await properties.getByRole("button", { name: new RegExp(`^${name}: .+, ändern$`) }).click({ timeout: 30_000 });
+      const sheet = page.getByRole("dialog", { name: `${name} ändern` });
+      await expect(sheet.getByLabel(`Erinnerung für ${name}`)).toBeVisible();
+      await sheet.getByRole("button", { name: "Fertig" }).click();
+      await expect(sheet).toHaveCount(0);
+    }
+    return;
+  }
   await expect(properties.locator(".reminder-property .row-property-label")).toHaveText(["Erinnerung (Fällig)", "Erinnerung (Start)"], { timeout: 30_000 });
 });

@@ -19,7 +19,6 @@ import {
   filterChips,
   groupFoldKey,
   groupFoldsView,
-  pagerPosition,
   phoneCardFields,
   phoneTableViews,
   quickAddCells,
@@ -122,12 +121,6 @@ test("without a checkbox a swipe to the right sets the next status, after the la
   // A status this person may not change: nothing to do.
   assert.equal(swipeRightChange(noBox, card, { cells: {} }, undefined, ["status", "kind"]), null);
   assert.equal(swipeRightChange([fields[0], fields[1]], [], { cells: {} }), null);
-});
-
-test("the pager: position, total and neighbours in the view's order", () => {
-  assert.deepEqual(pagerPosition(["a", "b", "c"], "b"), { index: 1, total: 3, previous: "a", next: "c" });
-  assert.deepEqual(pagerPosition(["a", "b", "a"], "a"), { index: 0, total: 2, previous: null, next: "b" });
-  assert.equal(pagerPosition(["a"], "z"), null);
 });
 
 test("'Tabelle' is remembered per view; '*' shows every view as a table", () => {

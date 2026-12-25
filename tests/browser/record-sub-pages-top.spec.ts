@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { onPhone, openRecord, recordAction } from "./phone-record";
 
 // Issue #449: the record layout's "Position der Unterseiten" – "Über dem
 // Inhalt" puts a record's sub-pages above its document, directly below the
@@ -48,7 +49,7 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
 
   // The default: below the document, on the record's page.
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);
-  const recordPage = page.locator(".record-page");
+  const recordPage = openRecord(page);
   await expect(recordPage.locator(".row-document")).toContainText("Absatz 40");
   await expect(recordPage.locator(".record-subpages .record-subpage")).toHaveCount(1);
   expect(await above(recordPage.locator(".row-document"), recordPage.locator(".record-subpages"))).toBe(true);
@@ -57,9 +58,12 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
   await page.goto(`/#page=${db.id}&row=${record.id}`);
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
   await expect(entry.locator(".row-document")).toContainText("Absatz 40");
-  await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
-  await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
-  // The layout settings are a panel next to the menu, outside the dialog.
+  if (onPhone(page)) await recordAction(page, entry, "Layout anpassen");
+  else {
+    await entry.getByRole("button", { name: "Weitere Aktionen" }).click();
+    await page.getByRole("menuitem", { name: "Darstellung und Layout" }).click();
+  }
+  // On a computer the layout settings are a panel next to the menu, outside the dialog.
   const layout = page.getByRole("group", { name: "Layout der Einträge" });
   const place = layout.getByLabel("Position der Unterseiten");
   await expect(place).toHaveValue("bottom");
@@ -74,7 +78,9 @@ test("sub-pages above the record's document: dialog, side panel, page, empty lis
 
   // A side peek opens as a full page on phones.
   await layout.getByLabel("Einträge öffnen als").selectOption("side");
-  const dock = info.project.name === "mobile" ? recordPage : page.locator(".side-panel.record-dock");
+  // A phone shows it across the screen, whatever is chosen.
+  if (onPhone(page)) await expect(entry).toHaveClass(/record-dialog-phone/);
+  const dock = onPhone(page) ? entry : page.locator(".side-panel.record-dock");
   await expect(dock).toBeVisible();
   await expect(dock.locator(".record-subpages .record-subpage")).toHaveCount(1);
   expect(await above(dock.locator(".record-subpages"), dock.locator(".row-document"))).toBe(true);

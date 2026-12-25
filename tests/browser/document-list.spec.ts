@@ -8,7 +8,7 @@ import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { createdResult } from "../helpers/created-result";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
-import { openPageMenu, searchPageMenu } from "./page-top-bar";
+import { menuLevel, openPageMenu, searchPageMenu } from "./page-top-bar";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const shots = process.env.DOCLIST_SHOTS || "test-results/document-list";
@@ -96,6 +96,7 @@ test("the document list shows the place chosen in a ⋯ menu, filters, sorts and
   const subPages = async () => {
     const menu = await openPageMenu(page);
     await searchPageMenu(page, "Unterseiten in der Dokumentliste");
+    await menuLevel(page);
     await menu.getByRole("menuitem", { name: "Unterseiten in der Dokumentliste" }).click();
   };
   await subPages();
@@ -226,7 +227,8 @@ test("on phones the list is a screen between the drawer and the page", async ({ 
 
   // The page's ⋯ sheet: its sub-pages in the list.
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
-  await page.getByRole("dialog", { name: "Seitenaktionen" }).getByRole("menuitem", { name: "Unterseiten in der Dokumentliste" }).click();
+  await menuLevel(page);
+  await page.getByRole("menu", { name: "Seitenaktionen" }).getByRole("menuitem", { name: "Unterseiten in der Dokumentliste" }).click();
   await expect(list(page)).toBeInViewport();
   await expect(list(page).locator(".doclist-place-name")).toHaveText(`Notizen ${tag}`);
   await expect(rows(page)).toHaveCount(4);

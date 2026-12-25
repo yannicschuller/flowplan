@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { keepInstanceAi } from "./instance-ai";
 import { createdResult } from "../helpers/created-result";
-import { searchPageMenu } from "./page-top-bar";
+import { menuLevel, searchPageMenu } from "./page-top-bar";
 
 keepInstanceAi();
 
@@ -103,6 +103,8 @@ async function selectParagraph(page: Page) {
 async function openPageMenu(page: Page, search: string) {
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await searchPageMenu(page, search);
+  // On phones the AI entries and the export are behind "Mehr …".
+  await menuLevel(page);
 }
 
 test("writing assistant runs on the device: streamed, with the chip, nothing to the server", async ({ page }, info) => {

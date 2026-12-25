@@ -140,7 +140,8 @@ for (const scheme of ["light", "dark"] as const) {
     await editor.locator("p").last().click();
     await expect(tablist.getByRole("tab")).toHaveCount(7);
     await expect(page.getByRole("toolbar", { name: "Textformatierung" })).toBeVisible();
-    await expectNoVerticalScroll(page, "editor", ["editor-toolbar", "tabs-list"]);
+    // (The phone's short writing bar fits without scrolling.)
+    await expectNoVerticalScroll(page, "editor", ["tabs-list"]);
     expect(errors).toEqual([]);
   });
 }

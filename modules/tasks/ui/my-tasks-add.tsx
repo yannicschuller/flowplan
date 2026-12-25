@@ -41,6 +41,9 @@ type TargetDatabase = { id: string; title: string; icon: string; space: string }
 // the journals (#1023: what the search and Alt+↑/↓ go through).
 type TargetChoice = { key: string; databaseId: string | null; journalId: string | null; name: string; detail: string; icon: string | null };
 export type AddResult = {
+  // Where it went; a record's id with a database chosen.
+  pageId?: string;
+  rowId?: string | null;
   target?: "page" | "database" | "journal";
   title?: string;
   unassigned?: string | null;
@@ -163,7 +166,8 @@ export function MyTasksAdd({
   // A similar task chosen: shown in the list.
   onShow: (key: string) => void;
   // Added: the filters let it through and the list loads again.
-  onAdded: (result: AddResult) => Promise<void>;
+  // `text`: what was written, to find the new task in the list.
+  onAdded: (result: AddResult, text: string) => Promise<void>;
   onError: (message: string) => void;
 }) {
   const t = useT();
@@ -298,13 +302,13 @@ export function MyTasksAdd({
       if (result.reminder) window.dispatchEvent(new Event(PAGE_REMINDERS_CHANGED));
       else if (result.reminder === null) lines.push(t("Der Zeitpunkt der Erinnerung ist schon vorbei – sie wurde nicht gestellt.", "The reminder's time has already passed – it was not set."));
       setNotice(lines.join(" "));
-      await onAdded(result);
+      await onAdded(result, text);
     } catch (e) {
       onError(e instanceof Error ? e.message : String(e));
     }
     setAdding(false);
-    // Ready for the next one.
-    requestAnimationFrame(() => input.current?.focus());
+    // Ready for the next one (the list may stand at the new task).
+    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
   };
   const show = (key: string) => {
     setSimilarActive(-1);

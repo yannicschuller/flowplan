@@ -4,8 +4,9 @@
 // and, for admins only, the instance's groups under the heading "Instanz",
 // led by its own "Übersicht" (#settings/instance, #832) outside the folds.
 // Wide screens: a sticky column next to the section, with a search while a
-// section is open (the start page has its own). Phones: the list under the
-// start page, one line of facts per section; a section opens full screen.
+// section is open (the start page has its own). Phones: #settings is the
+// search and this list, one line of facts per section, led by "Übersicht"
+// (the start page's cards, #settings/overview); each opens full screen.
 // Each group folds by its heading (#744, modules/settings/settings-nav-groups.ts): the
 // choice is remembered on the device; the group of the open section can't
 // be folded (its toggle is disabled) and search results never fold.
@@ -16,6 +17,7 @@ import { settingsHash, type GroupMeta, type Text } from "@/modules/settings-kit/
 import { searchSettings } from "@/modules/settings/settings-search";
 import { openDesktopSettings, useDesktopSettings } from "@/modules/ui/desktop-settings";
 import { NAV_GROUPS_STORAGE_KEY, allGroupsOpen, isGroupOpen, navGroupKey, parseNavGroups, serializeNavGroups, setAllGroups, setGroupOpen, type NavGroupState } from "@/modules/settings/settings-nav-groups";
+import { SETTINGS_OVERVIEW } from "@/modules/settings-kit/settings-back";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { Sparkline } from "@/modules/ui/ui/sparkline";
 import { cn } from "@/modules/ui/cn";
@@ -89,6 +91,7 @@ export function SettingsNav({
   groupName,
   current,
   home,
+  list,
   summaryOf,
   tx,
   searchOn,
@@ -102,6 +105,9 @@ export function SettingsNav({
   current: SectionDef | null;
   // Which overview is open: the start page or the instance's.
   home: "settings" | "admin" | null;
+  // Narrow: the list is #settings itself (the search and the level around
+  // it, settings.tsx); hidden on every other page, the overviews included.
+  list: boolean;
   summaryOf: (s: SectionDef) => TileSummary | undefined;
   tx: (text: Text) => string;
   // The search in the sidebar (wide screens, a section open).
@@ -138,7 +144,7 @@ export function SettingsNav({
       className={cn(
         "sv-side flex max-h-[calc(100vh-5.625rem)] flex-col overflow-hidden rounded-md bg-sidebar position-sticky top-3 [grid-area:side]",
         "main-narrow:order-2 main-narrow:max-h-none main-narrow:scroll-mt-3 main-narrow:overflow-visible main-narrow:[background:none] main-narrow:static main-narrow:[border:0]",
-        home === null ? "main-narrow:hidden" : "main-narrow:block",
+        list ? "main-narrow:block" : "main-narrow:hidden",
       )}
       aria-label={t("Bereiche der Einstellungen", "Settings sections")} data-search={searchOn ? "true" : "false"}>
       {/* The card keeps its rounded corners and clips; the list scrolls in
@@ -146,9 +152,7 @@ export function SettingsNav({
           instead of squaring off its right corners (#825, as #205). */}
       <div ref={nav} className="sv-side-scroll min-h-0 overflow-y-auto px-(--sidebar-list-inset) py-2.5 main-narrow:overflow-visible main-narrow:p-0">
         {searchOn && (
-          // Phones: the search and the button that folds every group share
-          // one line (the "Übersicht" line above the groups is hidden there).
-          <div className="sv-side-top mb-1.5 flex items-center gap-2 main-narrow:mt-4 main-narrow:mb-2">
+          <div className="sv-side-top mb-1.5 flex items-center gap-2">
             <div
               className="settings-search sv-side-search flex min-w-0 flex-1 items-center gap-fixed-10 bg-background text-muted-foreground mx-1.5 mb-0 min-h-9 rounded-control px-2.5 py-0 main-narrow:min-h-11 main-narrow:rounded-control [&_input]:min-h-8.5 [&_input]:px-0 [&_input]:py-1.5 [&_input]:text-base"
               role="search"
@@ -156,14 +160,6 @@ export function SettingsNav({
               <MagnifyingGlass size={16} aria-hidden />
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("Suchen …", "Search …")} aria-label={t("Einstellung suchen", "Search settings")} />
             </div>
-            {!results && shown.length > 1 && (
-              <button
-                type="button"
-                className="sv-side-fold-all hidden size-8 flex-none rounded-control p-0 text-secondary-text hover-any:text-foreground main-narrow:inline-flex main-narrow:size-11 main-narrow:items-center main-narrow:justify-center main-narrow:rounded-[0.75rem] main-narrow:border main-narrow:border-border"
-                aria-label={foldAllLabel} title={foldAllLabel} onClick={() => change(setAllGroups(folds, shown, !allOpen))}>
-                {allOpen ? <ArrowsInLineVertical size={16} aria-hidden /> : <ArrowsOutLineVertical size={16} aria-hidden />}
-              </button>
-            )}
           </div>
         )}
         {results ? (
@@ -195,15 +191,27 @@ export function SettingsNav({
         ) : (
           <>
             {/* "Übersicht" and, on its right, one icon button that folds or
-                unfolds every group (#826); phones hide the link (the start
-                page is above the list) and keep the button. */}
-            <ul className={cn("sv-side-list sv-side-home mb-0.5 main-narrow:mt-2 main-narrow:-mb-1.5", LIST, (shown.length > 1 && !searchOn) || "main-narrow:hidden")}>
-              <li className="flex items-center gap-1 main-narrow:justify-end">
-                <a href={settingsHash({ area: "settings" })} className={cn(LINK, "min-w-0 flex-1 main-narrow:hidden")} aria-current={home === "settings" ? "page" : undefined}>
+                unfolds every group (#826). Phones: "Übersicht" leads to the
+                start page's cards (#settings/overview) instead. */}
+            <ul className={cn("sv-side-list sv-side-home mb-0.5", LIST)}>
+              <li className="flex items-center gap-1">
+                <a href={settingsHash({ area: "settings" })} className={cn("sv-side-start", LINK, "min-w-0 flex-1 main-narrow:hidden")} aria-current={home === "settings" ? "page" : undefined}>
                   <SquaresFour size={20} aria-hidden />
                   <span className="sv-side-text">
                     <span>{t("Übersicht", "Overview")}</span>
                   </span>
+                </a>
+                {/* Narrow: #settings is this list, its cards a page of their own. */}
+                <a
+                  className={cn(LINK, "hidden min-w-0 flex-1 main-narrow:flex main-narrow:rounded-(--radius-lg) main-narrow:border main-narrow:border-border main-narrow:bg-background")}
+                  href={`#${SETTINGS_OVERVIEW}`}
+                >
+                  <SquaresFour size={20} aria-hidden />
+                  <span className="sv-side-text">
+                    <span>{t("Übersicht", "Overview")}</span>
+                    <small className={GROUP_SMALL}>{t("Konto, Speicher, Arbeitsbereich", "Account, storage, workspace")}</small>
+                  </span>
+                  <CaretRight size={14} className={CARET} aria-hidden />
                 </a>
                 {shown.length > 1 && (
                   <button

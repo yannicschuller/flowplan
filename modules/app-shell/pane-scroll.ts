@@ -9,7 +9,7 @@
 // only for this tab while it is open.
 import { useSubscription, useLayoutSync } from "@/modules/ui/ui/effects";
 import { useEffectEvent, useRef, type RefObject } from "react";
-import { currentEntryKey } from "@/modules/settings-kit/history-nav";
+import { currentEntryKey } from "@/modules/ui/history-entry";
 
 type Kept = { place: string; top: number };
 // Entries kept (the oldest go first).

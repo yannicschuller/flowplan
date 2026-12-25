@@ -79,7 +79,8 @@ test("the record's heading stays at the top while the content scrolls", async ({
     );
     expect(hit, `${mode}: close button on top`).toBe(true);
     const actions = dialog.locator(".modal-heading-actions");
-    await expect(actions).toBeInViewport();
+    // (On a phone they are cells of the bar's own grid, without a box around.)
+    await expect(info.project.name === "mobile" ? actions.getByRole("button").last() : actions).toBeInViewport();
 
     // Back at the top the line goes again.
     await dialog.evaluate((el) => (el.scrollTop = 0));
@@ -92,8 +93,14 @@ test("the record's heading stays at the top while the content scrolls", async ({
     await close.click();
     await expect(dialog).toHaveCount(0);
   }
+  expect(errors).toEqual([]);
   // "Ganze Seite" (#231): the record is a page of its own; its actions stay
-  // at the top of the main area while it scrolls.
+  // at the top of the main area while it scrolls. (A phone has one way of
+  // showing a record, seen above.)
+  if ((page.viewportSize()?.width ?? 0) < 768) {
+    await command({ action: "page.delete", pageId: db.id });
+    return;
+  }
   const current = await (await page.request.get(`/api/pages/${db.id}`)).json();
   await command({
     action: "database.update",

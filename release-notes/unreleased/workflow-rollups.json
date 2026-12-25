@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Workflows und Regeln rechnen Rollups und Formeln darauf mit den verknüpften Einträgen, statt #ACCESS zu liefern; „Einträge finden“ kann danach filtern und sortieren",
+  "en": "Workflows and rules work out rollups and formulas over them from the linked records instead of returning #ACCESS; “Find records” can filter and sort by them",
+  "fr": "Les workflows et les règles calculent les cumuls et les formules qui les utilisent à partir des entrées liées, au lieu de renvoyer #ACCESS ; « Trouver des entrées » peut filtrer et trier selon ces valeurs",
+  "zh": "工作流和规则会根据关联条目计算汇总及使用汇总的公式，不再返回 #ACCESS；“查找条目”可以按这些值筛选和排序",
+  "issues": [
+    1726
+  ]
+}

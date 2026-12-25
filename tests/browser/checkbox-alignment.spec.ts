@@ -128,11 +128,13 @@ test("#677: a record in My tasks has a 16 px box on the title's first line", asy
     const box = await centre(record.locator(':scope > input[type="checkbox"]'));
     expect(box.width).toBe(16);
     expect(box.height).toBe(16);
-    const line = await record.locator(".my-record-title").evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      return r.top + parseFloat(getComputedStyle(el).lineHeight) / 2;
+    // Measured together: the list scrolls to a new task.
+    const apart = await record.evaluate((el) => {
+      const check = el.querySelector(':scope > input[type="checkbox"]')!.getBoundingClientRect();
+      const title = el.querySelector(".my-record-title")!;
+      return check.top + check.height / 2 - (title.getBoundingClientRect().top + parseFloat(getComputedStyle(title).lineHeight) / 2);
     });
-    expect(Math.abs(box.y - line)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(apart)).toBeLessThanOrEqual(0.5);
   } finally {
     await page.request.post("/api/command", { headers: { origin }, data: { action: "task.target", workspaceId, databaseId: null } });
   }

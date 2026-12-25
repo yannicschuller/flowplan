@@ -1762,6 +1762,7 @@
         "modules/import-export/export-content.ts",
         "modules/import-export/markdown-export.ts",
         "modules/import-export/pdf-template-render.ts",
+        "modules/mcp/whiteboard-picture.ts",
         "modules/publishing/public-embeds.ts",
         "modules/publishing/ui/public-page.tsx"
       ]

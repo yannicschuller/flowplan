@@ -15,6 +15,8 @@ import dynamic from "@/modules/ui/ui/lazy-view";
 import { useCallback, useRef, useState } from "react";
 import { useT } from "@/modules/i18n/ui/i18n";
 import { api, ApiError, Modal } from "@/modules/ui/ui/ui";
+import { useMedia } from "@/modules/ui/ui/use-media";
+import { PHONE_MEDIA } from "@/modules/ui/phone-media";
 import { ViewSkeleton } from "@/modules/ui/ui/skeleton";
 import { loadView } from "@/modules/ui/ui/view-fallback";
 import { loadHost, type Hosts } from "@/modules/ui/host-slots";
@@ -119,6 +121,7 @@ function RelatedRecordBody({
   favoriteRows?: { pageId: string; rowId: string; title: string }[];
 }) {
   const t = useT();
+  const phone = useMedia(PHONE_MEDIA);
   const [data, setData] = useState<RecordData | null>(null),
     [failed, setFailed] = useState(false);
   const pageId = target.pageId;
@@ -183,7 +186,7 @@ function RelatedRecordBody({
     );
   const href = pageLocationHash(target);
   return (
-    <Modal open onClose={onClose} title={t("Eintrag", "Record||database noun")} wide sheet className="record-dialog related-record-pending">
+    <Modal open onClose={onClose} title={t("Eintrag", "Record||database noun")} wide sheet={!phone} className={`record-dialog related-record-pending${phone ? " modal-full record-dialog-phone" : ""}`}>
       {!data && !failed ? (
         <ViewSkeleton />
       ) : data?.locked?.protected ? (

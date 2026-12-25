@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { searchPageMenu } from "./page-top-bar";
+import { menuLevel, searchPageMenu } from "./page-top-bar";
 
 // "Kompakter Kopf" (#1078, modules/database-model/compact-header.ts): switched on in the page
 // menu, a database page shows its title small in the row of the view tabs,
@@ -37,9 +37,10 @@ test("the compact header puts the title beside the view tabs and saves room (#10
   const welcome = page.getByRole("dialog", { name: /Willkommen bei K-Note/ });
   if (await welcome.isVisible().catch(() => false)) await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
-  // The search lists it flat; on phones it is in a section of the sheet
+  // The search lists it flat; on phones it is in a level of the sheet
   // (modules/documents/ui/page-menu.tsx Sub).
   await searchPageMenu(page, "Kompakter Kopf");
+  await menuLevel(page, "Darstellung & Layout");
   await page.getByRole("menuitemcheckbox", { name: /Kompakter Kopf/ }).click();
   await page.keyboard.press("Escape");
 

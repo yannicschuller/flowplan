@@ -3,13 +3,16 @@
 //   read_whiteboard          the board's elements with their ids (what the
 //                            other tools name), position, size, text, colours
 //                            and connections;
+//   render_whiteboard        the board, a frame or a region as a PNG, to see
+//                            the result (#1722, modules/mcp/whiteboard-picture.ts);
 //   add_whiteboard_items     sticky notes, text, shapes, connectors (from/to
 //                            an element of the board or of the same call, or
-//                            a point), frames and link cards – or a Mermaid
+//                            a point), frames, link cards and pictures from
+//                            upload_file – or a Mermaid
 //                            diagram or a JSON Canvas (Obsidian .canvas) put
 //                            on the board as editable elements;
 //   update_whiteboard_items  changes elements (text, place, size, colours,
-//                            shape, connections);
+//                            shape, connections, front/back, lock);
 //   remove_whiteboard_items  takes elements off (restorable as a version).
 // Mind maps (modules/whiteboards/whiteboard-mindmap.ts): topics are listed with their map,
 // parent, level and place as the board shows them; the lines are drawn from
@@ -36,6 +39,8 @@ import { HttpError } from "@/modules/platform/http-error";
 import { ct } from "@/modules/platform/content-locale";
 import { all } from "@/modules/platform/db";
 import { filterAsync } from "@/modules/shared/each-async";
+import { requirePlaintext } from "@/modules/auth/e2ee-server";
+import { linkReadableFile } from "@/modules/files/file-links";
 import { pageRole } from "@/modules/workspaces/permissions";
 import { canvasBoard, type CanvasJson } from "@/modules/import-export/importers/obsidian-canvas";
 import { whiteboardSnapshotItems } from "@/modules/whiteboards/whiteboard";
@@ -43,7 +48,8 @@ import { board, changeBoard, setItem } from "@/modules/whiteboards/whiteboard-ch
 import { DiagramImportError, importDiagram } from "@/modules/whiteboards/whiteboard-diagram-import";
 import { applyMindLayout, isMindLine, isMindTopic, mindBranchIds, mindFolded, mindTrees, type MindTree } from "@/modules/whiteboards/whiteboard-mindmap";
 import { BOARD_IMPORT_LIMITS, placeDrafts, type BoardDraft } from "@/modules/whiteboards/whiteboard-import";
-import { endAnchor, fillColors, shapeKinds, stickyColors, strokeColors, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
+import { fixedEnd, sideMidpoint } from "@/modules/whiteboards/whiteboard-connect";
+import { anchorSides, endAnchor, fillColors, shapeKinds, stickyColors, strokeColors, type ConnectorEnd, type WhiteboardItem } from "@/modules/whiteboards/whiteboard-model";
 import { boardFlowletLabel, isBoardFlowlet } from "@/modules/shared/flowlet-surfaces";
 import { webUrl } from "@/modules/whiteboards/whiteboard-embeds";
 import { ownColorProps, type OwnColorProp } from "@/modules/whiteboards/whiteboard-own-colors";
@@ -60,6 +66,15 @@ export type WhiteboardTool<Result = unknown> = {
   thirdParty?: boolean;
   run: (user: Identity, args: never) => Result;
 };
+
+// An answer that is a picture, with what it shows as JSON (modules/mcp/mcp.ts).
+export class ToolPicture {
+  constructor(
+    readonly facts: Record<string, z.JSONType>,
+    readonly bytes: Buffer,
+    readonly mime: string,
+  ) {}
+}
 
 const MAX_ITEMS_PER_CALL = 500;
 const MAX_LISTED = 2000;
@@ -100,6 +115,9 @@ const coord = z.number().finite().min(-COORD).max(COORD);
 const size = z.number().finite().min(1).max(20000);
 const end = z.union([
   z.string().trim().min(1).max(100).describe("ID of an element on the board, or the ref of an element of this call"),
+  z
+    .object({ id: z.string().trim().min(1).max(100), side: z.enum([...anchorSides, "auto"]) })
+    .describe("The same element or ref, with the side the connector is fixed to; auto: the side facing the other end"),
   z.object({ x: coord, y: coord }).describe("A free point"),
 ]);
 const itemFields = {
@@ -122,10 +140,18 @@ const itemFields = {
   dashed: z.boolean().optional(),
   url: z.string().trim().max(2000).optional().describe("Link cards: the http(s) address"),
   title: z.string().trim().max(500).optional().describe("Link cards: the title shown (default: the host)"),
+  file: z
+    .string()
+    .trim()
+    .regex(/^(\/api\/files\/)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i)
+    .optional()
+    .describe("Images: a picture stored with upload_file, as /api/files/<id> or its id"),
+  order: z.enum(["front", "back"]).optional().describe("Puts the element in front of or behind all others (frames always lie behind the rest)"),
+  locked: z.boolean().optional().describe("Locks the element against changes on the board and by these tools; false unlocks it"),
 };
 // An embed without a player is a link card – or a Flowlet's frame (#1318).
 const kindOf = (item: WhiteboardItem) => (item.type === "embed" && !item.src ? (isBoardFlowlet(item) ? "flowlet" : "linkcard") : item.type);
-const ITEM_TYPES = ["sticky", "text", "shape", "connector", "frame", "linkcard"] as const;
+const ITEM_TYPES = ["sticky", "text", "shape", "connector", "frame", "linkcard", "image"] as const;
 const newItem = z.object({
   type: z.enum(ITEM_TYPES),
   ref: z.string().trim().min(1).max(100).optional().describe("A name for this element within the call, for connectors' from/to"),
@@ -170,7 +196,10 @@ const DEFAULT_SIZE = {
   shape: [160, 100],
   frame: [800, 600],
   linkcard: [340, 120],
+  image: [400, 300],
 } satisfies Record<Exclude<NewItem["type"], "connector">, [number, number]>;
+// The longest edge of a picture placed without a size, as on the board.
+const IMAGE_EDGE = 480;
 function styled(fields: ItemFields, type: string, base: Partial<WhiteboardItem> = {}): Partial<WhiteboardItem> {
   const out: Partial<WhiteboardItem> = {};
   const own = (prop: OwnColorProp, value: string | undefined) => {
@@ -196,6 +225,7 @@ function styled(fields: ItemFields, type: string, base: Partial<WhiteboardItem> 
   if (fields.h !== undefined) out.h = fields.h;
   if (fields.x !== undefined) out.x = fields.x;
   if (fields.y !== undefined) out.y = fields.y;
+  if (fields.locked !== undefined) out.locked = fields.locked;
   return out;
 }
 function linkCard(fields: ItemFields): Partial<WhiteboardItem> {
@@ -205,12 +235,47 @@ function linkCard(fields: ItemFields): Partial<WhiteboardItem> {
   const host = new URL(url).hostname.replace(/^www\./, "");
   return { url, preview: { title: fields.title || host, site: host } };
 }
-type Resolve = (at: z.infer<typeof end>) => { id?: string; x: number; y: number };
+type Resolve = (at: z.infer<typeof end>) => ConnectorEnd;
+// An end from the tool's input; `find` gives the element of an id or ref.
+const resolver =
+  (find: (id: string) => WhiteboardItem | undefined): Resolve =>
+  (at) => {
+    if (!isText(at) && "x" in at) return { x: at.x, y: at.y };
+    const { id, side } = isText(at) ? { id: at, side: undefined } : at;
+    const target = find(id);
+    if (!target || target.type === "connector") throw missing(id);
+    if (side && side !== "auto") return fixedEnd(target, sideMidpoint(side));
+    return { id: target.id, x: target.x + target.w / 2, y: target.y + target.h / 2 };
+  };
 function connectorEnds(fields: ItemFields, resolve: Resolve) {
   return {
     ...(fields.from !== undefined && { from: resolve(fields.from) }),
     ...(fields.to !== undefined && { to: resolve(fields.to) }),
   };
+}
+// The pictures a call names, usable on this board: read by the person, linked
+// to the page like one from the media library (modules/files/file-links.ts). By `file`
+// as given: its address and its size on the board.
+type Picture = { src: string; w: number; h: number };
+async function pictures(user: Identity, page: Page, items: { file?: string }[]) {
+  const found = new Map<string, Picture>();
+  for (const { file: given } of items) {
+    if (given === undefined || found.has(given)) continue;
+    const file = await linkReadableFile(user, given.replace(/^\/api\/files\//i, "").toLowerCase(), page);
+    if (!/^image\/(png|jpeg|gif|webp|avif|svg\+xml)$/.test(file.mime)) throw new HttpError(400, "Die Datei ist kein Bild.");
+    const { fileSize } = await import("@/modules/displays/render/picture");
+    const size = (await fileSize(file)) ?? { width: DEFAULT_SIZE.image[0], height: DEFAULT_SIZE.image[1] };
+    const scale = Math.min(1, IMAGE_EDGE / Math.max(size.width, size.height));
+    found.set(given, { src: `/api/files/${file.id}`, w: Math.max(1, Math.round(size.width * scale)), h: Math.max(1, Math.round(size.height * scale)) });
+  }
+  return found;
+}
+// Width and height of a new element; a picture with one of them keeps its shape.
+function sizeOf(item: Pick<NewItem, "w" | "h"> & { type: keyof typeof DEFAULT_SIZE }, picture?: Picture): [number, number] {
+  const [w, h] = picture ? [picture.w, picture.h] : DEFAULT_SIZE[item.type];
+  if (picture && item.w !== undefined && item.h === undefined) return [item.w, Math.max(1, Math.round((item.w * h) / w))];
+  if (picture && item.h !== undefined && item.w === undefined) return [Math.max(1, Math.round((item.h * w) / h)), item.h];
+  return [item.w ?? w, item.h ?? h];
 }
 const missing = (id: string) => new HttpError(404, `Element ${id.slice(0, 100)} gibt es auf diesem Whiteboard nicht.`);
 
@@ -335,6 +400,7 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
       ...(!!item.fontSize && { fontSize: item.fontSize }),
       ...(item.type === "connector" && { from: endOf(item.from), to: endOf(item.to), route: item.route || "straight", arrow, ...(!!item.dashed && { dashed: true }) }),
       ...(!!item.url && { url: item.url }),
+      ...(item.type === "image" && !!item.src && !covered && { file: item.src }),
       ...(item.type === "embed" && !!item.preview?.title && { title: item.preview.title }),
       ...(isBoardFlowlet(item) && { title: boardFlowletLabel(item) }),
       ...(!!item.pageId && { pageId: item.pageId }),
@@ -357,6 +423,29 @@ async function readWhiteboard(user: Identity, args: { pageId: string }) {
     ...(list.length > MAX_LISTED && { truncated: true }),
   };
 }
+
+// The board as it looks, drawn on the server.
+async function renderWhiteboard(user: Identity, args: { pageId: string; frame?: string; region?: { x: number; y: number; w: number; h: number }; width?: number }) {
+  const page = await board(user, args.pageId, false);
+  await requirePlaintext(page);
+  const items = await whiteboardSnapshotItems(page);
+  let region = args.region;
+  if (!region && args.frame !== undefined) {
+    const frame = items.find((i) => i.id === args.frame && i.type === "frame");
+    if (!frame) throw missing(args.frame);
+    region = { x: frame.x - FRAME_MARGIN, y: frame.y - FRAME_TITLE, w: frame.w + FRAME_MARGIN * 2, h: frame.h + FRAME_TITLE + FRAME_MARGIN };
+  }
+  const { boardPicture } = await import("./whiteboard-picture");
+  const picture = await boardPicture(user, items, { region, width: args.width ?? 1600 });
+  const facts = { pageId: page.id, title: page.title, url: pageLink(page.id) };
+  if (!picture) return { ...facts, empty: true };
+  const { bytes, mime, width, height, leftOut } = picture;
+  const shown = { x: round(picture.region.x), y: round(picture.region.y), w: round(picture.region.w), h: round(picture.region.h) };
+  return new ToolPicture({ ...facts, region: shown, width, height, scale: Math.round((width / shown.w) * 1000) / 1000, ...(!!leftOut && { picturesLeftOut: leftOut }) }, bytes, mime);
+}
+// Around a frame drawn by itself: its title stands above it.
+const FRAME_MARGIN = 20,
+  FRAME_TITLE = 48;
 
 // What read_whiteboard tells about a topic: its map (the central topic's id),
 // parent (as the board reads the tree, repaired), level (0 = central topic),
@@ -415,27 +504,25 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
     }
     added.push({ ...(!!item.ref && { ref: item.ref }), id, type: item.type });
   }
+  if (args.items.some((item) => item.type === "image" && !item.file)) throw new HttpError(400, "Ein Bild braucht file: ein Bild, das mit upload_file hochgeladen wurde.");
+  if (args.items.some((item) => item.type !== "image" && item.file)) throw new HttpError(400, "file gibt es nur bei Bildern.");
+  const images = await pictures(user, page, args.items);
+  const imageOf = (item: { file?: string }) => (item.file ? images.get(item.file) : undefined);
   await changeBoard(user, page, (map, current) => {
     const known = new Map(current.map((i) => [i.id, i]));
     let top = Math.max(0, ...current.map((i) => i.z || 0)),
       bottom = Math.min(0, ...current.map((i) => i.z || 0));
     // Elements without a place: in rows of four right of the content
     // (with the elements of this call that have one).
-    const placed = args.items!.flatMap(({ type, x, y, w, h }) => {
+    const placed = args.items!.flatMap(({ type, x, y, w, h, file }) => {
       if (type === "connector" || x === undefined || y === undefined) return [];
-      return [{ type, x, y, w: w ?? DEFAULT_SIZE[type][0], h: h ?? DEFAULT_SIZE[type][1] }];
+      const [width, height] = sizeOf({ type, w, h }, imageOf({ file }));
+      return [{ type, x, y, w: width, h: height }];
     });
     const start = freePlace([...current, ...placed]);
     let slot = 0;
     const made = new Map<string, WhiteboardItem>();
-    const boxOf = (key: string) => made.get(key) || known.get(key);
-    const resolve: Resolve = (e) => {
-      if (!isText(e)) return { x: e.x, y: e.y };
-      const id = refs.get(e) ?? e;
-      const target = boxOf(id);
-      if (!target || target.type === "connector") throw missing(e);
-      return { id, x: target.x + target.w / 2, y: target.y + target.h / 2 };
-    };
+    const resolve = resolver((key) => made.get(refs.get(key) ?? key) || known.get(refs.get(key) ?? key));
     // Boxes first, so connectors find them wherever they are listed.
     const order = args.items!.map((item, i) => ({ item, i })).sort((a, b) => Number(a.item.type === "connector") - Number(b.item.type === "connector"));
     for (const { item, i } of order) {
@@ -445,9 +532,10 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
       if (type === "connector") {
         if (fields.from === undefined || fields.to === undefined) throw new HttpError(400, "Ein Verbinder braucht from und to.");
         // Placed by their ends, like the board's own connectors.
-        next = { id, type: "connector", stroke: "#1f2937", strokeWidth: 2, route: "straight", endArrow: true, ...styled(fields, type), ...connectorEnds(fields, resolve), x: 0, y: 0, w: 0, h: 0, z: ++top };
+        next = { id, type: "connector", stroke: "#1f2937", strokeWidth: 2, route: "straight", endArrow: true, ...styled(fields, type), ...connectorEnds(fields, resolve), x: 0, y: 0, w: 0, h: 0, z: fields.order === "back" ? --bottom : ++top };
       } else {
-        const [w, h] = [fields.w ?? DEFAULT_SIZE[type][0], fields.h ?? DEFAULT_SIZE[type][1]];
+        const image = imageOf(fields);
+        const [w, h] = sizeOf({ type, w: fields.w, h: fields.h }, image);
         const auto = fields.x === undefined || fields.y === undefined;
         const at = auto ? { x: start.x + (slot % 4) * 260, y: start.y + Math.floor(slot / 4) * 260 } : { x: fields.x!, y: fields.y! };
         if (auto) slot++;
@@ -460,6 +548,8 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
                 ? { id, type, x: 0, y: 0, w, h, z: 0, shape: "rectangle", fill: "#ffffff", stroke: "#1f2937", strokeWidth: 2, text: "" }
                 : type === "frame"
                   ? { id, type, x: 0, y: 0, w, h, z: 0, text: ct("Rahmen", "Frame"), fill: "#ffffff" }
+                  : type === "image"
+                    ? { id, type, x: 0, y: 0, w, h, z: 0, src: image!.src }
                   : { id, type: "embed", x: 0, y: 0, w, h, z: 0 };
         if (type === "linkcard" && !fields.url) throw new HttpError(400, "Eine Linkkarte braucht eine http(s)-Adresse (url).");
         next = {
@@ -470,7 +560,7 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
           y: clamp(at.y, -COORD, COORD),
           w,
           h,
-          z: type === "frame" ? --bottom : ++top,
+          z: fields.order ? (fields.order === "back" ? --bottom : ++top) : type === "frame" ? --bottom : ++top,
           author: user.id,
         };
         if (type !== "sticky") delete next.author;
@@ -485,32 +575,34 @@ async function addWhiteboardItems(user: Identity, args: { pageId: string; items?
 async function updateWhiteboardItems(user: Identity, args: { pageId: string; items: z.infer<typeof changedItem>[] }) {
   const page = await board(user, args.pageId, true);
   const updated: string[] = [];
+  const images = await pictures(user, page, args.items);
   await changeBoard(user, page, (map, current) => {
     const known = new Map(current.map((i) => [i.id, i]));
-    const resolve: Resolve = (e) => {
-      if (!isText(e)) return { x: e.x, y: e.y };
-      const target = known.get(e);
-      if (!target || target.type === "connector") throw missing(e);
-      return { id: e, x: target.x + target.w / 2, y: target.y + target.h / 2 };
-    };
+    const resolve = resolver((key) => known.get(key));
+    let top = Math.max(0, ...current.map((i) => i.z || 0)),
+      bottom = Math.min(0, ...current.map((i) => i.z || 0));
     for (const change of args.items) {
       const { id, ...fields } = change;
       const item = known.get(id);
       const entry = map.get(id);
       if (!item || !(entry instanceof Y.Map)) throw missing(id);
-      if (item.locked) throw new HttpError(409, `Element ${id.slice(0, 100)} ist gesperrt.`);
+      // Only unlocked by name: `locked: false`, alone or with the change.
+      if (entry.get("locked") && fields.locked !== false) throw new HttpError(409, `Element ${id.slice(0, 100)} ist gesperrt.`);
       const kind = kindOf(item);
       if (item.type !== "connector" && (fields.from !== undefined || fields.to !== undefined)) throw new HttpError(400, "from und to gibt es nur bei Verbindern.");
       if ((fields.url !== undefined || fields.title !== undefined) && kind !== "linkcard") throw new HttpError(400, "url und title gibt es nur bei Linkkarten.");
+      if (fields.file !== undefined && kind !== "image") throw new HttpError(400, "file gibt es nur bei Bildern.");
       const patch: Partial<WhiteboardItem> = {
         ...styled(fields, kind, item),
         ...(kind === "linkcard" && linkCard({ ...fields, url: fields.url ?? item.url, title: fields.title ?? item.preview?.title })),
         ...(item.type === "connector" && connectorEnds(fields, resolve)),
+        ...(fields.file !== undefined && { src: images.get(fields.file)!.src }),
+        ...(!!fields.order && { z: fields.order === "back" ? --bottom : ++top }),
       };
       // An end named again on the element it is fixed to stays fixed (#942).
       for (const side of ["from", "to"] as const) {
         const before = item[side];
-        if (patch[side]?.id && patch[side]!.id === before?.id && before?.anchor) patch[side] = { ...patch[side]!, anchor: before.anchor };
+        if (isText(fields[side]) && patch[side]?.id && patch[side]!.id === before?.id && before?.anchor) patch[side] = { ...patch[side]!, anchor: before.anchor };
       }
       if (item.type === "connector") for (const key of ["x", "y", "w", "h"] as const) delete patch[key];
       for (const [key, value] of Object.entries(patch)) if (value !== undefined) entry.set(key, value);
@@ -556,17 +648,32 @@ async function removeWhiteboardItems(user: Identity, args: { pageId: string; ids
 
 const pageId = z.uuid().describe("Page ID of the whiteboard");
 const ITEM_HELP =
-  "Types: sticky (note, 200×200), text, shape (`shape`: rectangle, rounded, ellipse, triangle, diamond, star, hexagon, parallelogram, arrow, cloud), connector (`from`/`to`: an element id, the `ref` of an element of this call or {x,y}; `arrow`, `route`, `dashed`, `text` as label), frame (`text` as title; frames lie below the other elements), linkcard (`url`, `title`). Coordinates in board pixels, x to the right, y downwards; elements without x/y are placed in rows right of the board's content.";
+  "Types: sticky (note, 200×200), text, shape (`shape`: rectangle, rounded, ellipse, triangle, diamond, star, hexagon, parallelogram, arrow, cloud), connector (`from`/`to`: an element id, the `ref` of an element of this call or {x,y}; `arrow`, `route`, `dashed`, `text` as label; {id, side} instead of an id fixes the end to the top, right, bottom or left side), frame (`text` as title; frames lie below the other elements), linkcard (`url`, `title`), image (`file` from upload_file; without w/h in its own proportions). Later elements lie in front of earlier ones, `order` front or back changes that; `locked` locks an element. Coordinates in board pixels, x to the right, y downwards; elements without x/y are placed in rows right of the board's content.";
 export const whiteboardTools: WhiteboardTool[] = [
   {
     name: "read_whiteboard",
     title: "Read a whiteboard",
     description:
-      "Lists the elements of a whiteboard with their id (what update_whiteboard_items and remove_whiteboard_items name), type, position and size, text (the board's markup), colours, shape, connections (from/to with the element ids; `side` on an end fixed to that side of its element), link cards (url, title), cards of pages (pageId), tables (cells) and the frame each element lies in. Covered elements show no text. Topics of mind maps carry `mindMap` (the id of the map's central topic), `mindParent`, `level` (0 = central topic), `side`, `folded` and `hidden` (inside a folded branch); their x/y are where the board places them, and the lines between them are drawn from the tree, not listed.",
+      "Lists the elements of a whiteboard from back to front (frames always behind the rest) with their id (what update_whiteboard_items and remove_whiteboard_items name), type, position and size, text (the board's markup), colours, shape, connections (from/to with the element ids; `side` on an end fixed to that side of its element), link cards (url, title), cards of pages (pageId), images (file), tables (cells) and the frame each element lies in. Covered elements show no text. Topics of mind maps carry `mindMap` (the id of the map's central topic), `mindParent`, `level` (0 = central topic), `side`, `folded` and `hidden` (inside a folded branch); their x/y are where the board places them, and the lines between them are drawn from the tree, not listed.",
     input: z.object({ pageId }),
     write: false,
     thirdParty: true,
     run: readWhiteboard,
+  },
+  {
+    name: "render_whiteboard",
+    title: "See a whiteboard as a picture",
+    description:
+      "Draws a whiteboard as a PNG image, to check how it looks: overlapping connectors, clipped text, alignment. The whole board by default, one frame (`frame`: its id) or a `region` in board pixels to look closer. The JSON before the image gives the drawn `region` and `scale` (image pixels per board pixel): board x = region.x + image x / scale. Close to the board, not pixel-exact: text may wrap slightly differently, emoji are left out, and so are pictures from the web (`picturesLeftOut`).",
+    input: z.object({
+      pageId,
+      frame: z.string().trim().min(1).max(100).optional().describe("ID of a frame: only this frame"),
+      region: z.object({ x: coord, y: coord, w: size, h: size }).optional().describe("Only this part of the board, in board pixels (instead of frame)"),
+      width: z.number().int().min(200).max(2400).optional().describe("Width of the image in pixels at most (default 1600)"),
+    }),
+    write: false,
+    thirdParty: true,
+    run: renderWhiteboard,
   },
   {
     name: "add_whiteboard_items",
@@ -587,7 +694,7 @@ export const whiteboardTools: WhiteboardTool[] = [
     name: "update_whiteboard_items",
     title: "Change whiteboard elements",
     description:
-      "Changes elements of a whiteboard by their id from read_whiteboard: text, x/y, w/h, color, stroke, textColor, fontSize, bold, align, shape; connectors also from/to, arrow, route, dashed; link cards url and title. Only the fields given change; connectors bound to a moved element follow it. Locked elements are refused. The board places the topics of a mind map itself: x/y of its central topic move the whole map, x/y of other topics are not shown.",
+      "Changes elements of a whiteboard by their id from read_whiteboard: text, x/y, w/h, color, stroke, textColor, fontSize, bold, align, shape; connectors also from/to, arrow, route, dashed; link cards url and title; images file; all of them order (front, back) and locked. Only the fields given change; connectors bound to a moved element follow it. Locked elements are refused unless the same change says `locked: false`: people lock elements on purpose, so unlock only what you locked yourself or were asked to change. The board places the topics of a mind map itself: x/y of its central topic move the whole map, x/y of other topics are not shown.",
     input: z.object({ pageId, items: z.array(changedItem).min(1).max(MAX_ITEMS_PER_CALL) }),
     write: true,
     run: updateWhiteboardItems,
@@ -602,4 +709,4 @@ export const whiteboardTools: WhiteboardTool[] = [
     destructive: true,
     run: removeWhiteboardItems,
   },
-] satisfies WhiteboardTool<ReturnType<typeof readWhiteboard | typeof addWhiteboardItems | typeof updateWhiteboardItems | typeof removeWhiteboardItems>>[];
+] satisfies WhiteboardTool<ReturnType<typeof readWhiteboard | typeof renderWhiteboard | typeof addWhiteboardItems | typeof updateWhiteboardItems | typeof removeWhiteboardItems>>[];

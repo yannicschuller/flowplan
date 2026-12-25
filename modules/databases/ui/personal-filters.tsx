@@ -15,7 +15,7 @@ import { useFilterClock } from "./use-filter-clock";
 import { FieldTypeIcon } from "./field-type-icon";
 import { safeCollisionPadding } from "@/modules/ui/ui/safe-area";
 import { browserZone } from "@/modules/shared/date-values";
-import { conditionTimeZone, effectiveFilterGroup, filterCount, hasRelativeFilters, operatorsFor } from "@/modules/database-model/database-filters";
+import { conditionReady, conditionTimeZone, effectiveFilterGroup, filterCount, hasRelativeFilters, operatorsFor } from "@/modules/database-model/database-filters";
 import { filterChipText } from "@/modules/database-model/database-phone";
 import { filterChipLabel } from "@/modules/databases/view-toolbar";
 import { MAX_PERSONAL_FILTERS, replacePersonalRule } from "@/modules/database-model/personal-filters";
@@ -110,7 +110,11 @@ export function PersonalFilterBar({
               panelLabel={t("Filter", "Filter")}
               panelClassName="chip-popover-filter"
               open={openIndex === index}
-              onOpenChange={(open) => setOpenIndex(open ? index : null)}
+              onOpenChange={(open) => {
+                setOpenIndex(open ? index : null);
+                // Closed without a value: no filter, so no badge either.
+                if (!open && !conditionReady(condition)) onChange?.(replacePersonalRule(personal!, index, null));
+              }}
             >
               <div className="chip-panel">
                 <div className="chip-condition">

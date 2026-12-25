@@ -1,5 +1,6 @@
 import { connectDesktop, installHistory, installMouseButtons } from "@/modules/settings-kit/history-nav";
 import { addBackCloser, installAppBack } from "@/modules/settings-kit/app-back";
+import { installPhoneBack } from "@/modules/settings-kit/phone-back";
 import { firstRun, installAppShortcuts } from "@/modules/mobile/app-shortcuts";
 import { desktopApp, inDesktopApp, nativeApp, nativeSignedIn } from "@/modules/ui/native-app";
 import { holdViewTransitions } from "@/modules/app-shell/view-transition";
@@ -15,11 +16,12 @@ export function useAppChrome({ env, frames, shortcutState }: { env: ShellEnviron
   const { desktopCollapsed, mainRef, mobile, setMobile } = frames;
   const { shortcutRef } = shortcutState;
   // "Back" in the apps (swipe from the edge, Android's back): closes what is
-  // open, then goes up and to the place before (modules/settings-kit/app-back.ts).
+  // open, then goes up and to the place before (modules/settings-kit/app-back.ts). In a
+  // browser on phones the same for what is open (modules/settings-kit/phone-back.ts).
   // The page after a sign-in tells the app once that it is there.
   useSubscription(() => {
     nativeSignedIn();
-    return nativeApp() ? installAppBack() : () => {};
+    return nativeApp() ? installAppBack() : installPhoneBack();
   }, []);
   // Back and forward (#125, modules/settings-kit/history-nav.ts): the arrows in the top bar
   // follow the tab's history; the desktop app's menu, swipe and mouse

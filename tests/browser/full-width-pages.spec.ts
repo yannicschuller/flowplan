@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { searchPageMenu } from "./page-top-bar";
+import { menuLevel, searchPageMenu } from "./page-top-bar";
 
 // "Seiten in voller Breite anzeigen" (#257, Settings → Appearance →
 // Editor): every page at full width for this person, from the first paint
@@ -76,8 +76,9 @@ test("all pages at full width for this person, without a jump; the page's switch
 
   // The page's own switch: shown as on, locked, with the reason.
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
-  // In "Darstellung & Layout" (a section of the sheet on phones); the search lists it flat.
+  // In "Darstellung & Layout" (a level of the sheet on phones); the search lists it flat.
   await searchPageMenu(page, "Volle Breite");
+  await menuLevel(page, "Darstellung & Layout");
   const item = page.getByRole("menuitemcheckbox", { name: /Volle Breite/ });
   await expect(item).toHaveAttribute("aria-checked", "true");
   await expect(item).toContainText("Deine Einstellung");

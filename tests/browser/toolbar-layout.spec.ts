@@ -1,6 +1,7 @@
 import { isToolbarGroup, toolbarLayoutSchema } from "@/modules/shared/toolbar-layout";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect, type Page } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
@@ -84,6 +85,7 @@ fixedToolbarTest("customizing the formatting toolbar: hide, reorder, group, rese
     // The page's toolbar follows.
     await page.goto(`/#page=${host.id}`);
     const bar = page.getByRole("toolbar", { name: "Textformatierung" });
+    await startWriting(page);
     await expect(bar).toBeVisible({ timeout: 30_000 });
     await expect(bar.getByTitle("Durchgestrichen", { exact: true })).toHaveCount(0);
     const names = await toolbarNames(page);
@@ -117,7 +119,10 @@ fixedToolbarTest("customizing the formatting toolbar: hide, reorder, group, rese
     await expect.poll(async () => (await layoutOf(page)).hidden).toEqual(["bulletList", "orderedList", "taskList", "cloze"]);
     await expect.poll(async () => (await layoutOf(page)).order[0]).toBe("undo");
     await page.goto(`/#page=${host.id}`);
-    await expect(bar.getByTitle("Durchgestrichen", { exact: true })).toHaveCount(1, { timeout: 30_000 });
+    await startWriting(page);
+    // On a phone the default is the short bar, the rest behind "Mehr".
+    await expect(bar.getByTitle("Durchgestrichen", { exact: true })).toHaveCount(info.project.name === "mobile" ? 0 : 1, { timeout: 30_000 });
+    if (info.project.name === "mobile") await expect(bar.getByRole("button", { name: "Mehr Formatierung" })).toBeVisible();
   } finally {
     await command({ action: "profile.toolbarLayout", toolbarLayout: null });
   }
@@ -189,6 +194,7 @@ fixedToolbarTest("customizing the toolbar: preview, dividers, blocks as buttons,
     // In the page: "Tabelle" inserts a table, "Callout" a plain callout.
     await page.goto(`/#page=${host.id}`);
     const bar = page.getByRole("toolbar", { name: "Textformatierung" });
+    await startWriting(page);
     await expect(bar).toBeVisible({ timeout: 30_000 });
     const content = page.getByLabel("Dokumentinhalt", { exact: true });
     await content.locator("p", { hasText: "Ein Absatz" }).click();
@@ -254,6 +260,7 @@ fixedToolbarTest("admins set a default toolbar for everyone without their own", 
     await expect.poll(async () => (await layoutOf(page)).hidden, { timeout: 20_000 }).toEqual(["strike", "cloze", "bulletList", "orderedList", "taskList"]);
     await page.goto(`/#page=${host.id}`);
     const bar = page.getByRole("toolbar", { name: "Textformatierung" });
+    await startWriting(page);
     await expect(bar).toBeVisible({ timeout: 30_000 });
     await expect(bar.getByTitle("Kursiv", { exact: true })).toHaveCount(1);
     await expect(bar.getByTitle("Durchgestrichen", { exact: true })).toHaveCount(0);

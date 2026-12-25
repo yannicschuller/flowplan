@@ -27,6 +27,8 @@ import { stepOf } from "./navigation-place";
 import { HISTORY_TITLES_KEY, RECENT_PLACES_KEY } from "@/modules/shared/tab-storage";
 import type { DesktopHistory } from "@/modules/shared/native-app-types";
 import { noteViewDirection } from "./view-direction";
+import { followHistoryEntries, navigationApi } from "@/modules/ui/history-entry";
+import { layerDepth, type HistoryState } from "@/modules/ui/layer-entry";
 
 export { stepOf };
 
@@ -48,9 +50,14 @@ export type Step = { key: string; hash: string; delta: number };
 export type Steps = { current: string | null; back: Step[]; forward: Step[] };
 export const NO_STEPS: Steps = { current: null, back: [], forward: [] };
 
+// A step of the trail without a place of its own (an open sheet, modules/ui/
+// layer-entry.ts): the address and how many of them lie on the page's step,
+// so the trail counts the browser's entries.
+const LAYER_MARK = / ~\d+$/;
+export const trailUrl = (url: string, state: HistoryState) => (layerDepth(state) ? `${url} ~${layerDepth(state)}` : url);
 const pathOf = (url: string) => {
   try {
-    const u = new URL(url, "http://x");
+    const u = new URL(url.replace(LAYER_MARK, ""), "http://x");
     return u.pathname;
   } catch {
     return null;
@@ -58,7 +65,7 @@ const pathOf = (url: string) => {
 };
 const hashOf = (url: string) => {
   const i = url.indexOf("#");
-  return i < 0 ? "" : url.slice(i + 1);
+  return i < 0 ? "" : url.slice(i + 1).replace(LAYER_MARK, "");
 };
 
 // The places before and after the current entry, the nearest first. Only
@@ -164,15 +171,9 @@ export function recentList(recent: readonly string[], steps: Steps, size = RECEN
 // ---------------------------------------------------------------------------
 // In the page.
 
-const navigationApi = (): Navigation | null => {
-  if (typeof window === "undefined") return null;
-  const nav = window.navigation;
-  return nav && typeof nav.entries === "function" && typeof nav.traverseTo === "function" ? nav : null;
-};
-
 const TRAIL_KEY = "flowplan-history-trail";
 const TITLES_KEY = HISTORY_TITLES_KEY;
-const hereUrl = () => `${location.pathname}${location.hash}`;
+const hereUrl = () => trailUrl(`${location.pathname}${location.hash}`, history.state);
 const storedTrail = z.object({ entries: z.array(z.unknown()), index: z.number().int() });
 function readTrail(): Trail | null {
   try {
@@ -275,13 +276,6 @@ function visitHere() {
 }
 let workspacePath = "/";
 
-// The current entry of the tab's history, the same on every return to it by
-// back and forward and new for every new step (the Navigation API's key;
-// null without it). modules/app-shell/ui/workspace-app.tsx keeps the pane's scroll
-// position per entry with it (#262).
-export function currentEntryKey(): string | null {
-  return navigationApi()?.currentEntry?.key ?? null;
-}
 export function subscribeHistory(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
@@ -345,14 +339,18 @@ export function leaveTo(hash: string, otherwise: "push" | "replace" = "push") {
   if (location.hash === target) return;
   const nav = navigationApi();
   let previous: string | null = null;
+  // Steps a closed sheet left on this place (modules/settings-kit/phone-back.ts) lie between.
+  const depth = parkedLayers();
   if (nav?.currentEntry) {
-    const entry = nav.entries().find((e) => e.index === nav.currentEntry!.index - 1);
+    const entry = nav.entries().find((e) => e.index === nav.currentEntry!.index - 1 - depth);
     if (entry?.url && pathOf(entry.url) === location.pathname) previous = `#${hashOf(entry.url)}`;
-  } else if (trail && trail.index > 0) {
-    const url = trail.entries[trail.index - 1];
+  } else if (trail && trail.index > depth) {
+    const url = trail.entries[trail.index - 1 - depth];
     if (pathOf(url) === location.pathname) previous = `#${hashOf(url)}`;
   }
   if (previous === target) {
+    awaitArrival();
+    if (depth) return browserGo(-1 - depth);
     if (trail) trail = { ...trail, expect: trail.index - 1 };
     history.back();
     return;
@@ -361,8 +359,63 @@ export function leaveTo(hash: string, otherwise: "push" | "replace" = "push") {
     location.hash = target;
     return;
   }
-  if (trail) trail = { ...trail, expect: "replace" };
-  location.replace(target);
+  replacePlace(target);
+}
+
+// Going back through the history takes a moment. A record tapped in that
+// moment waits for it: opened at once, the late step would close it again.
+let arriving: { next: string | null } | null = null;
+function awaitArrival() {
+  if (arriving) return;
+  const own = (arriving = { next: null as string | null });
+  const arrived = () => {
+    window.removeEventListener("popstate", arrived);
+    clearTimeout(timer);
+    arriving = null;
+    if (own.next) location.hash = own.next;
+  };
+  const timer = setTimeout(arrived, 500);
+  window.addEventListener("popstate", arrived);
+}
+// Opens `hash` (with "#") as a new step, after a leaveTo() still under way.
+export function openPlace(hash: string) {
+  if (arriving) arriving.next = hash;
+  else location.hash = hash;
+}
+
+// The steps closed sheets left on the current place (not those of a file
+// viewer or a related record, which look after their own).
+const parkedLayers = () => (history.state && "flowplanRelated" in history.state ? 0 : layerDepth(history.state));
+// The place's own step takes `target`: first back to it from the steps on
+// top, so the old place does not stay under the new one.
+function replacePlace(target: string) {
+  const depth = parkedLayers();
+  const replace = () => {
+    if (trail) trail = { ...trail, expect: "replace" };
+    location.replace(target);
+  };
+  if (!depth) return replace();
+  const from = location.hash;
+  const arrived = () => {
+    window.removeEventListener("popstate", arrived);
+    clearTimeout(timer);
+    if (location.hash === from) replace();
+  };
+  const timer = setTimeout(arrived, 500);
+  window.addEventListener("popstate", arrived);
+  passLayers();
+  browserGo(-depth);
+}
+// Set while the page itself goes over those steps: modules/settings-kit/phone-back.ts leaves
+// that move alone.
+let passing = 0;
+function passLayers() {
+  passing = Date.now();
+}
+export function takePassing(): boolean {
+  const own = Date.now() - passing < 500;
+  passing = 0;
+  return own;
 }
 
 // Takes the current entry's place with `hash` (with "#"): stepping to the
@@ -372,8 +425,7 @@ export function replaceHash(hash: string) {
   if (typeof window === "undefined") return;
   const target = hash.startsWith("#") ? hash : `#${hash}`;
   if (location.hash === target) return;
-  if (trail) trail = { ...trail, expect: "replace" };
-  location.replace(target);
+  replacePlace(target);
 }
 
 // Titles of places seen in this tab (records, pages of other workspaces),
@@ -470,12 +522,14 @@ export function installHistory(): () => void {
     visitHere();
     update();
   };
+  const unfollow = followHistoryEntries(changed);
   window.addEventListener("hashchange", changed);
   window.addEventListener("popstate", changed);
   nav?.addEventListener("currententrychange", changed);
   visitHere();
   update();
   return () => {
+    unfollow();
     window.removeEventListener("hashchange", changed);
     window.removeEventListener("popstate", changed);
     nav?.removeEventListener("currententrychange", changed);

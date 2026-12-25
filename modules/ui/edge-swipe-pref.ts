@@ -4,9 +4,10 @@ import { forwardSwipeSupported } from "./forward-swipe";
 import { nativeApp } from "@/modules/ui/native-app";
 
 // "Wischen vom linken Rand" (Settings → Darstellung & Sprache, #285): in the
-// app for iPhone, iPad and Android, whether the swipe from the left edge opens the
-// sidebar (the default) or goes back. For this device (like the block
-// handles); other tabs follow. modules/app-shell/edge-swipe.ts decides who owns the edge.
+// app for iPhone, iPad and Android, whether the swipe from the left edge goes back
+// (the default) or opens the sidebar. A choice is stored also when it is the
+// default, so a later default does not change it. For this device (like the block
+// handles); other tabs follow. modules/ui/edge-swipe.ts decides who owns the edge.
 const KEY = "flowplan.edge-swipe";
 const listeners = new Set<() => void>();
 let cached: EdgeSwipePref | null = null;
@@ -24,8 +25,7 @@ export function edgeSwipePref(): EdgeSwipePref {
 export function setEdgeSwipePref(value: EdgeSwipePref) {
   cached = parseEdgeSwipePref(value);
   try {
-    if (cached === DEFAULT_EDGE_SWIPE) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, cached);
+    localStorage.setItem(KEY, cached);
   } catch {}
   listeners.forEach((listener) => listener());
 }

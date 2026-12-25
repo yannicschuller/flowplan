@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { test, expect } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
+import { recordAction } from "./phone-record";
 
 // Issue #22: records can be linked like pages. "@" finds them, the record
 // has "Copy link", and it lists the pages that link to it.
@@ -47,7 +48,7 @@ test("records are linked from the text, copied as link and list their backlinks"
   await expect(linked).toContainText("im Text verlinkt");
 
   // "Copy link" puts the record's address on the clipboard.
-  await record.getByRole("button", { name: "Link kopieren" }).click();
+  await recordAction(page, record, "Link kopieren");
   await expect(page.getByText("Link kopiert")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${origin}/#page=${notes}&row=${heating}`);
   expect(errors).toEqual([]);

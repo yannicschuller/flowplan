@@ -165,9 +165,9 @@ export function Modal({
   onCloseAutoFocus,
   onOpenAutoFocus,
   onEscapeKeyDown,
-  className = "",
+  className: classNow = "",
   actions,
-  sheet = true,
+  sheet: sheetNow = true,
   subtitle,
   bare = false,
   closeFirst = false,
@@ -198,6 +198,13 @@ export function Modal({
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }) {
   const t = useT();
+  // Closing keeps the look: another one (a phone's full-screen record turning
+  // into a sheet once no record is chosen) starts that look's animation, which
+  // the dialog waits for – an empty sheet moved in, and the closing dialog took
+  // the tap that opened the next record as one beside it and closed that too.
+  const [kept, setKept] = useState({ className: classNow, sheet: sheetNow });
+  if (open && (kept.className !== classNow || kept.sheet !== sheetNow)) setKept({ className: classNow, sheet: sheetNow });
+  const { className, sheet } = open ? { className: classNow, sheet: sheetNow } : kept;
   // Failures while the dialog is open show at its top instead of as a toast
   // behind it (see showError below); confirmations likewise, as a neutral
   // notice (showNotice).

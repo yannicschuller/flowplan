@@ -1,5 +1,6 @@
 import { foldAllSections } from "@/modules/ui/heading-folds";
 import { findSection, parseSettingsHash } from "@/modules/settings-kit/settings-sections";
+import { isSettingsOverview } from "@/modules/settings-kit/settings-back";
 import { goBack, goForward, rememberedTitle } from "@/modules/settings-kit/history-nav";
 import type { StepLook } from "@/modules/settings-kit/ui/history-buttons";
 import { parsePageLocation } from "@/modules/ui/page-location";
@@ -158,8 +159,14 @@ export function useShortcuts({ core, dialogs, docListPlace, env, frames, journal
       const area = settings.area === "admin" ? t("Einstellungen: Instanz", "Settings: instance") : t("Einstellungen", "Settings");
       const section = findSection(settings.area, settings.section);
       return {
-        title: section ? t(section.title.de, section.title.en) : t("Einstellungen", "Settings"),
-        detail: section ? area : undefined,
+        title: section
+          ? t(section.title.de, section.title.en)
+          : isSettingsOverview(hash)
+            ? t("Übersicht", "Overview")
+            : settings.area === "admin"
+              ? t("Instanz", "Instance")
+              : t("Einstellungen", "Settings"),
+        detail: section ? area : isSettingsOverview(hash) || settings.area === "admin" ? t("Einstellungen", "Settings") : undefined,
         icon: <GearSix size={16} />,
       };
     }

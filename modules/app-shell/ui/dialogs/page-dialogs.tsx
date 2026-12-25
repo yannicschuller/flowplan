@@ -30,8 +30,8 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
   const { addPage, currentSpaceId, downloadFolder, filePages, filePagesCreated, fileUploadDialog, folderDrop, folderTrees, liveSpaces, newPageFromNavigation, pickFilePages, setFileUploadDialog, setFolderDrop, setSheetDatabases, sheetDatabases } = addPageFlow;
   const { leaveDeleted, switchWorkspace } = addressNav;
   const { act, boot, data, html, mutate, notify, notifyError, offlineQueue, online, pageId, refresh, refreshInBackground, screen } = core;
-  const { ankiImport, coverPicker, e2eeDialog, encryptTitles, encryptedSpace, focusMode, history, iconPicker, importWizard, inboxSort, move, newSpace, newWorkspace, pageExport, pageQr, privateSpace, reminderFor, setAnkiImport, setCoverPicker, setE2eeDialog, setEncryptTitles, setEncryptedSpace, setEpoch, setHistory, setIconPicker, setImportWizard, setInboxSort, setMove, setNewSpace, setNewWorkspace, setPageExport, setPageQr, setPrivateSpace, setReminderFor, setShare, setSpaceColor, setSpaceIcon, setSpaceKeys, setSpaceManager, setSpaceName, setTemplateName, setTemplateTitle, setVersionChanges, share, shareMounted, spaceColor, spaceIcon, spaceKeys, spaceName, templateName, templateTitle, versionChanges } = dialogs;
-  const { t } = env;
+  const { ankiImport, coverPicker, e2eeDialog, encryptTitles, encryptedSpace, focusMode, history, iconPicker, importWizard, inboxSort, move, newSpace, newWorkspace, pageExport, pageQr, privateSpace, reminderFor, setAnkiImport, setCoverPicker, setE2eeDialog, setEncryptTitles, setEncryptedSpace, setEpoch, setHistory, setIconPicker, setImportWizard, setInboxSort, setMove, setNewSpace, setNewWorkspace, setPageExport, setPageQr, setPrivateSpace, setReminderFor, setShare, setSpaceColor, setSpaceIcon, setSpaceKeys, setSpaceManager, setSpaceName, setComments, setTemplateName, setTemplateTitle, setVersionChanges, share, shareMounted, spaceColor, spaceIcon, spaceKeys, spaceName, templateName, templateTitle, versionChanges } = dialogs;
+  const { sheetMenus, t } = env;
   // Unread mail in the inboxes, once the mail client is unlocked (modules/mail/mail-unread.ts).
   const mailUnread = useMailUnread();
   const { setMobile, tabs, wide } = frames;
@@ -45,7 +45,7 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
   const { openSearch } = paletteHandle;
   const { keyboardOpen } = paneChrome;
   const { collectionDraft, setCollectionDraft } = places;
-  const { zone } = prefs;
+  const { allPagesWide, commentsShown, zone } = prefs;
   const { bulkBusy, metaMove, selectedPages, setBulkAsRecords, setBulkDialog, setBulkTarget, setMetaMove } = selection;
   const { unreadNotifications } = sidebarModel;
   const { chatShown } = sidebarTabState;
@@ -53,7 +53,7 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
   const { hasSubPages, setTreeBranch } = treeBranchState;
   const { branchId } = atRender;
   const { pageMenu, setPageMenu, subspaceMenu } = treeUi;
-  const { activePages, canCreate, e2eeState, editable, shareSpace } = view;
+  const { activePages, canCreate, e2eeState, editable, shareSpace, titledPages } = view;
   return (
     <>
       <OfflineConflicts
@@ -313,6 +313,12 @@ export function PageDialogs({ shell }: { shell: ShellModel }) {
         setPageExport={setPageExport}
         downloadFolder={downloadFolder}
         leaveDeleted={leaveDeleted}
+        sheetMenus={sheetMenus}
+        titledPages={titledPages}
+        commentsShown={commentsShown}
+        setComments={setComments}
+        setCoverPicker={setCoverPicker}
+        allPagesWide={allPagesWide}
       />
       {metaMove && (
         <MetaResolveDialog

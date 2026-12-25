@@ -3,11 +3,15 @@ import type { Editor } from "@tiptap/core";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect } from "@playwright/test";
 import { openSidebarTool } from "./sidebar-tools";
-import { openShare, searchPageMenu } from "./page-top-bar";
+import { menuLevel, openShare, searchPageMenu } from "./page-top-bar";
 import { formProof } from "./form-proof";
 import { addViewButton, addViewOfType, chooseNewPropertyType, openAdvancedFilter, openGroupSettings, openView, openViewSettings, escapeViewSettings, phoneNewRecord, searchView, switchViewSettings } from "./database-controls";
 import { ensureAccount } from "./sign-in-form";
 import { openRecord } from "./record-open";
+import { startWriting, wholeBar } from "./phone-bar";
+
+// (The short bar of a phone lacks some of the buttons used here.)
+test.afterEach(({ page }) => wholeBar(page, false));
 
 fixedToolbarTest("workspace, documents, databases and mobile navigation", async ({
   page,
@@ -35,6 +39,7 @@ fixedToolbarTest("workspace, documents, databases and mobile navigation", async 
   await page.waitForTimeout(2500);
   await page.reload();
   await expect(page.locator(".tiptap")).toContainText("Gemeinsam planen");
+  await startWriting(page);
   await page
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();
@@ -863,6 +868,7 @@ test("saved page templates create complete independent databases from the galler
     .getByRole("button", { name: "Seitenaktionen", exact: true })
     .click();
   await searchPageMenu(page, "Als Vorlage speichern");
+  await menuLevel(page);
   await page
     .getByRole("menuitem", { name: "Als Vorlage speichern", exact: true })
     .click();
@@ -2949,6 +2955,7 @@ fixedToolbarTest("inline math edits in sentences, validates, supports undo and r
   });
   const read = async () =>
     (await page.request.get(`/api/pages/${p.id}`)).json();
+  await wholeBar(page, true);
   await page.goto(`/#page=${p.id}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await editor.fill("Vor nach.");

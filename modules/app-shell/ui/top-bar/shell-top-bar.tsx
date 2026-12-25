@@ -10,7 +10,7 @@ import { OfflineMark } from "@/modules/offline/ui/offline-mark";
 import { pageLocationHash } from "@/modules/ui/page-location";
 import { preferredCombo, shortcutHint, type ShortcutAction } from "@/modules/ui/keymap";
 import { openPageReview } from "@/modules/documents/ui/page-review";
-import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowsDownUp, ArrowRight, FileText, FilePdf, FileZip, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, Screencast, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey } from "@phosphor-icons/react";
+import { Bell, BellSlash, Star, Clock, UsersThree, Trash, BookOpen, PaintBrush, PencilSimple, ListDashes, DotsThree, DotsThreeCircle, LinkSimple, ClipboardText, TextAa, ListBullets, ListNumbers, AppWindow, Desktop, ShareNetwork, ChatCircle, ArrowsDownUp, ArrowRight, FileText, FilePdf, FileZip, Table, Lock, Copy, DownloadSimple, SquaresFour, Flag, ArrowsInLineVertical, ArrowsOutLineVertical, ArrowsOutLineHorizontal, Image as ImageIcon, UserCheck, QrCode, Sparkle, MarkdownLogo, Presentation as PresentIcon, Screencast, SquareSplitHorizontal, CalendarDot, Crosshair, Archive, BellRinging, CloudCheck, ListChecks, LockKey, PencilSimpleLine } from "@phosphor-icons/react";
 import { openPageAliases, AliasIcon } from "@/modules/documents/ui/page-aliases";
 import { requestPrint } from "@/modules/import-export/ui/print-dialog";
 import { downloadPdf } from "@/modules/import-export/ui/export-download";
@@ -38,6 +38,7 @@ import { CallButton } from "@/modules/calls/ui/call-button";
 import { showOnDisplay } from "@/modules/ui/ui/show-on-display";
 import { runWorkspaceAction } from "../background-tasks";
 import { BreadcrumbBar } from "../breadcrumb-bar";
+import { renamePage } from "../page-context-menu";
 import type { ShellModel } from "../shell-model";
 // Who else has the page open: avatars pop in when someone arrives and
 // shrink away when they leave.
@@ -146,6 +147,43 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
       notifyError(error);
     }
   };
+  // Rarer entries of the page menu: in its list on wider screens, under
+  // "Mehr …" in the phone's sheet, so its first level stays short.
+  const todayEntry = !data ? null : (
+    <>
+      {/* A journal and its days: the journal's "Heute" link as a
+          favourite of its own (#537). */}
+      {todayJournal && (
+        <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(toggleTodayFavorite(todayJournal.id))}>
+          <CalendarDot />
+          {boot.todayFavorites?.includes(todayJournal.id)
+            ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
+            : t("Heute zu Favoriten", "Add today to favourites")}
+        </PageMenu.Item>
+      )}
+    </>
+  );
+  const editEntries = !data ? null : (
+    <>
+      {phone && data.page.kind === "document" && editable && !data.locked && !data.encrypted && (
+        <PageMenu.Item
+          className="dropdown-item"
+          onSelect={() =>
+            setTimeout(() => document.querySelector("main .ProseMirror[contenteditable='true']")?.dispatchEvent(new CustomEvent(ARRANGE_BLOCKS_EVENT)), 60)
+          }
+        >
+          <ArrowsDownUp />
+          {t("Blöcke anordnen", "Arrange blocks")}
+        </PageMenu.Item>
+      )}
+      {!data.encrypted && (
+        <PageMenu.Item className="dropdown-item" onSelect={() => setHistory(true)}>
+          <Clock />
+          {t("Versionsverlauf", "Version history")}
+        </PageMenu.Item>
+      )}
+    </>
+  );
   return (
     <>
       <header className="topbar relative" inert={!hydrated} ref={guardChromeTouches}>
@@ -307,12 +345,17 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 </PageMenu.Footer>
               }
             >
+              {/* The page tree's menu has the same first entries in the same
+                  order. On phones the sheet's first level ends with them:
+                  the rest is behind "Darstellung & Layout …" and "Mehr …". */}
+              <PageMenu.First>
               {phone && (
                 <>
                   {/* Phones: what the top bar leaves out. Menu items
                       (a menu takes no Tab stops), their state as
                       aria-checked; follow and favourite keep the menu
-                      open so the change shows. */}
+                      open so the change shows. K-Note keeps following
+                      among these tiles (upstream moved it under "Mehr …"). */}
                   <PageMenu.Group className="page-menu-quick">
                     {data.following !== undefined && (
                       <PageMenu.CheckboxItem
@@ -350,18 +393,17 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                       </PageMenu.Item>
                     )}
                   </PageMenu.Group>
+                  {/* While reading, the way back to writing (the top bar's
+                      button is hidden on phones). */}
+                  {reading && (
+                    <PageMenu.Item className="dropdown-item" onSelect={toggleReading}>
+                      <PencilSimple />
+                      {t("Bearbeiten", "Edit")}
+                    </PageMenu.Item>
+                  )}
                 </>
               )}
-              {/* A journal and its days: the journal's "Heute" link as a
-                  favourite of its own (#537). */}
-              {todayJournal && (
-                <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(toggleTodayFavorite(todayJournal.id))}>
-                  <CalendarDot />
-                  {boot.todayFavorites?.includes(todayJournal.id)
-                    ? t("Heute aus Favoriten entfernen", "Remove today from favourites")
-                    : t("Heute zu Favoriten", "Add today to favourites")}
-                </PageMenu.Item>
-              )}
+              {!sheetMenus && todayEntry}
               {/* One flat list as in Notion: the page's own actions first, then
                   how it looks (a submenu, a section of its own on a phone), then
                   lock and trash, and everything else under "More". Typing in
@@ -374,6 +416,19 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 <PageMenu.Item className="dropdown-item" onSelect={() => runWorkspaceAction(copyContents())}>
                   <ClipboardText />
                   {t("Seiteninhalt kopieren", "Copy page contents")}
+                </PageMenu.Item>
+              )}
+              {mayEdit && !data.locked && !data.page.journal_date && (
+                <PageMenu.Item
+                  className="dropdown-item"
+                  onSelect={() =>
+                    runWorkspaceAction(
+                      renamePage(data.page, { before: titledPages.find((p) => p.id === data.page.id)?.title ?? data.page.title, boot, act, notifyError, t }),
+                    )
+                  }
+                >
+                  <PencilSimpleLine />
+                  {t("Umbenennen …", "Rename …")}
                 </PageMenu.Item>
               )}
               {!data.encrypted && (
@@ -395,23 +450,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 <ArrowRight />
                 {t("Verschieben", "Move")}
               </PageMenu.Item>
-              {phone && data.page.kind === "document" && editable && !data.locked && !data.encrypted && (
-                <PageMenu.Item
-                  className="dropdown-item"
-                  onSelect={() =>
-                    setTimeout(() => document.querySelector("main .ProseMirror[contenteditable='true']")?.dispatchEvent(new CustomEvent(ARRANGE_BLOCKS_EVENT)), 60)
-                  }
-                >
-                  <ArrowsDownUp />
-                  {t("Blöcke anordnen", "Arrange blocks")}
-                </PageMenu.Item>
-              )}
-              {!data.encrypted && (
-                <PageMenu.Item className="dropdown-item" onSelect={() => setHistory(true)}>
-                  <Clock />
-                  {t("Versionsverlauf", "Version history")}
-                </PageMenu.Item>
-              )}
+              {!sheetMenus && editEntries}
               {!data.encrypted && commentsShown && (
                 <PageMenu.Item className="dropdown-item" shortcut={shortcut("comments")} onSelect={() => (comments ? setComments(false) : showCommentsPanel())}>
                   <ChatCircle />
@@ -419,6 +458,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 </PageMenu.Item>
               )}
               <PageMenu.Separator className="dropdown-separator" />
+              </PageMenu.First>
               <PageMenu.Sub label={t("Darstellung & Layout", "Appearance & layout")} icon={<PaintBrush />}>
                 <PageMenu.Heading>{t("Schriftart", "Font style")}</PageMenu.Heading>
                 <PageMenu.Group className="page-menu-tiles">
@@ -521,6 +561,7 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                   </PageMenu.CheckboxItem>
                 </PageMenu.Sub>
               )}
+              <PageMenu.First>
               <PageMenu.SwitchItem checked={!!data.page.locked} onChange={(locked) => act({ action: "page.update", pageId, patch: { locked } })}>
                 <Lock />
                 {t("Seite sperren", "Lock page")}
@@ -539,7 +580,10 @@ export function ShellTopBar({ shell }: { shell: ShellModel }) {
                 {t("In den Papierkorb", "Move to trash")}
               </PageMenu.Item>
               <PageMenu.Separator className="dropdown-separator" />
+              </PageMenu.First>
               <PageMenu.Sub label={t("Mehr", "More")} icon={<DotsThreeCircle />}>
+                {sheetMenus && todayEntry}
+                {sheetMenus && editEntries}
                 {data.page.kind === "document" && !data.locked && !data.encrypted && (
                   <PageMenu.Item className="dropdown-item" shortcut={shortcut("present")} onSelect={startPresentation}>
                     <PresentIcon />

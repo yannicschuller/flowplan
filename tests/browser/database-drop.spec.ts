@@ -4,7 +4,7 @@ import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { createdResult } from "../helpers/created-result";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
-import { searchPageMenu } from "./page-top-bar";
+import { menuLevel, searchPageMenu } from "./page-top-bar";
 
 // Pages and files into a database (#905): a file page dragged from the
 // sidebar onto a database view opens "In Datenbank verschieben" with that
@@ -177,6 +177,7 @@ test("phones: no drop onto the view, the page menu moves the page", async ({ pag
   await page.goto(`/#page=${board}`);
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await searchPageMenu(page, "In Datenbank verschieben");
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "In Datenbank verschieben …" }).click();
   const dialog = page.getByRole("dialog", { name: "In Datenbank verschieben" });
   await expect(dialog.getByText("bleibt eine Seite und wird Unterseite")).toBeVisible({ timeout: 20_000 });

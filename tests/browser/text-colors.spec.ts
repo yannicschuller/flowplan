@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { expect } from "@playwright/test";
+import { wholeBar } from "./phone-bar";
+
+// Every button on the bar, on a phone too (its own default is short).
+fixedToolbarTest.afterEach(({ page }) => wholeBar(page, false));
 
 fixedToolbarTest("text gets colours, highlight colours and super/subscript", async ({
   page,
@@ -27,6 +31,7 @@ fixedToolbarTest("text gets colours, highlight colours and super/subscript", asy
   const html = async () =>
     z.string().parse((await (await page.request.get(`/api/pages/${p.id}`)).json())
       .html);
+  await wholeBar(page, true);
   await page.goto(`/#page=${p.id}`);
   const content = page.getByLabel("Dokumentinhalt", { exact: true });
   await content.click();

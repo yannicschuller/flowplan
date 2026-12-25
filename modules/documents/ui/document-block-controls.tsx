@@ -345,6 +345,28 @@ const FRAME = '[role="dialog"], .split-pane, .split-primary, main';
 // Notion); choosing all its items in the selection mode chooses the list.
 const listContainers = ["bulletList", "orderedList", "taskList"];
 const listItems = ["listItem", "taskItem"];
+// The next tap into the text after the selection mode: the blocks were
+// duplicated, moved or deleted without the focus, so the editor's own caret
+// went on while the page's stayed. A tap exactly there changes nothing on
+// the page, and ProseMirror reads the page's caret only when it changes: the
+// text showed the caret in one block, buttons and handle went to another.
+function readNextCaret(editor: Editor) {
+  const dom = editor.view.dom;
+  const read = () =>
+    setTimeout(() => {
+      if (editor.isDestroyed || !editor.view.hasFocus()) return;
+      const caret = window.getSelection();
+      if (!caret?.isCollapsed || !caret.anchorNode || !dom.contains(caret.anchorNode)) return;
+      try {
+        const { state } = editor.view;
+        const next = TextSelection.near(state.doc.resolve(editor.view.posAtDOM(caret.anchorNode, caret.anchorOffset)));
+        if (!next.eq(state.selection)) editor.view.dispatch(state.tr.setSelection(next));
+      } catch {}
+    }, 30);
+  // (iOS puts the caret into the text only after the focus, with the click.)
+  dom.addEventListener("focus", read, { once: true });
+  dom.addEventListener("click", read, { once: true });
+}
 export function DocumentBlockControls({
   editor,
   children,
@@ -1377,6 +1399,7 @@ export function DocumentBlockControls({
     setPicking(false);
     setMenu(null);
     select([]);
+    if (editor && !editor.isDestroyed) readNextCaret(editor);
   }
   function startArranging() {
     if (!editor?.isEditable || editor.isDestroyed) return;

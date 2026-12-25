@@ -1528,14 +1528,18 @@ async function sidebarTools(page: Page) {
 }
 
 // An entry of the page's ⋯ menu. The dropdown keeps many of them in its
-// submenus ("Appearance & layout", "More"): its search field lists them flat,
-// the phone's sheet shows them all (tests/browser/page-top-bar.ts).
+// submenus ("Appearance & layout", "More"): its search field lists them flat.
+// The phone's sheet keeps the appearance entries behind "Appearance …" and
+// what is rarer behind "More …" (tests/browser/page-top-bar.ts).
+const APPEARANCE = ["Change icon", "Change cover", "Full width", "Number captions", "Change font"];
 async function openPageAction(page: Page, item: string, role: "menuitem" | "menuitemcheckbox" = "menuitem") {
   await button(page, "Page actions").click();
   const entry = menu(page).getByRole(role, { name: item, exact: true });
   const search = page.getByRole("searchbox", { name: "Search actions", exact: true });
-  await entry.or(search).first().waitFor();
+  const level = menu(page).getByRole("menuitem", { name: APPEARANCE.includes(item) ? "Appearance …" : "More …", exact: true });
+  await entry.or(search).or(level).first().waitFor();
   if (await search.isVisible()) await search.fill(item);
+  else if (!(await entry.count()) && (await level.count())) await level.click();
   await entry.click();
 }
 const pageAction = (page: Page, item: string) => openPageAction(page, item);
@@ -3370,7 +3374,10 @@ const pages: Scene[] = [
       await list.evaluate((el) => el.scrollIntoView({ block: "center" }));
     },
   },
-  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["modules/settings/ui/start.tsx", "modules/settings/ui/user/tiles.ts", "modules/settings/ui/settings.tsx", "modules/settings/ui/registry.tsx", "modules/settings/ui/user-context.tsx", "modules/settings/ui/admin-context.tsx"] },
+  // Phones: the search and the list; its first entry leads to the cards.
+  { id: "settings-overview", group: "Pages", title: "Settings on a phone: the overview behind the list", path: "#settings/overview", devices: ["phone"], covers: ["modules/settings/ui/start.tsx", "modules/settings-kit/settings-back.ts"] },
+  { id: "settings-section", group: "Pages", title: "A settings section – on phones one named arrow back", path: "#settings/appearance", covers: ["modules/settings/ui/shell.tsx", "modules/settings-kit/ui/settings-back.tsx", "modules/settings-kit/ui/history-buttons.tsx", "app/settings-screen.css"] },
+  { id: "settings-home", group: "Pages", title: "Settings start page", path: "#settings", covers: ["modules/settings/ui/start.tsx", "modules/settings/ui/nav.tsx", "modules/settings/ui/user/tiles.ts", "modules/settings/ui/settings.tsx", "modules/settings/ui/registry.tsx", "modules/settings/ui/user-context.tsx", "modules/settings/ui/admin-context.tsx"] },
   // #532: the administration's landing page is the start page's "Instanz
   // auf einen Blick" (an admin's start page, opened at the instance).
   // The setup wizards of the settings (step dialog): SSO / directory,
@@ -3445,18 +3452,14 @@ const pages: Scene[] = [
       await waitDialog(page, "Set up a custom domain");
     },
   },
-  // On phones the list of sections, with its search and the fold button
-  // beside it, sits below the overview (the page scrolls in its own
-  // container, so a full-page shot would not reach it): scroll it in.
   {
     id: "admin-home",
     group: "Pages",
     title: "Settings start page: instance at a glance",
     path: "#settings/instance",
     covers: ["modules/ui/ui/charts.tsx", "modules/settings/ui/admin/live-panels.tsx", "modules/settings/ui/nav.tsx", "app/settings-screen.css"],
-    steps: async (page, ctx) => {
+    steps: async (page) => {
       await page.getByRole("heading", { name: "Instance at a glance" }).waitFor();
-      if (ctx.phone) await page.locator(".sv-side-top").evaluate((e) => e.scrollIntoView({ block: "start" }));
     },
   },
   // The key figures of Überwachung with the numbers of a busy instance
@@ -9698,6 +9701,19 @@ const mobileScenes: Scene[] = [
     },
   },
   {
+    id: "phone-page-menu-more",
+    group: "Mobile-only",
+    title: "Page menu sheet: More",
+    path: docPath,
+    covers: ["modules/documents/ui/page-menu.tsx"],
+    devices: ["phone"],
+    steps: async (page) => {
+      await button(page, "Page actions").click();
+      await menu(page).getByRole("menuitem", { name: "More …", exact: true }).click();
+      await menu(page).getByRole("menuitem", { name: "Copy link", exact: true }).waitFor();
+    },
+  },
+  {
     id: "phone-slash-menu-sheet",
     group: "Mobile-only",
     title: "Block insert on phones",
@@ -9711,8 +9727,8 @@ const mobileScenes: Scene[] = [
       await page.locator(".slash-menu").waitFor();
     },
   },
-  // Editing on phones (#1354): the toolbar on the keyboard starts with what
-  // is used most there (undo, bold, italic, link, text style, task list, list).
+  // Editing on phones: the toolbar on the keyboard holds what fits what one
+  // is doing; the rest is behind "More formatting", a sheet.
   {
     id: "phone-editor-toolbar",
     group: "Mobile-only",
@@ -9722,7 +9738,20 @@ const mobileScenes: Scene[] = [
     steps: async (page, ctx) => {
       await editorWith(page, ctx, RICH_HTML, "Toolbar");
       await editor(page).getByText("Bravo", { exact: true }).tap();
-      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: /^Task list/ }).waitFor();
+      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "More formatting" }).waitFor();
+    },
+  },
+  {
+    id: "phone-editor-more",
+    group: "Mobile-only",
+    title: "Formatting toolbar on a phone: More",
+    devices: ["phone"],
+    covers: ["modules/documents/ui/format-menus.tsx", "modules/ui/ui/menu-sheet-chrome.tsx", "app/mobile-ux.css"],
+    steps: async (page, ctx) => {
+      await editorWith(page, ctx, RICH_HTML, "Toolbar");
+      await editor(page).getByText("Bravo", { exact: true }).tap();
+      await page.getByRole("toolbar", { name: "Text formatting" }).getByRole("button", { name: "More formatting" }).tap();
+      await menu(page).waitFor();
     },
   },
   // A table cell's date on a phone (#1354): a sheet along the bottom edge,

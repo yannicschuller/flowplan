@@ -10,6 +10,7 @@ import { placeAtCaret, type Placement } from "@/modules/ui/caret-popover";
 import { onKeyboardMove as subscribeKeyboard, popoverArea, remeasureKeyboard } from "@/modules/ui/ui/keyboard-area";
 import { useListOwner } from "@/modules/ui/ui/use-list-owner";
 import { followShift, sameSnapshot, scrollSnapshot, useFollowScroll, type ScrollSnapshot } from "@/modules/ui/scroll-follow";
+import { Modal } from "@/modules/ui/ui/ui";
 
 export type SlashItem = SlashCommand & {
   id: string;
@@ -39,24 +40,7 @@ export const slashGroupLabels = (t: T) => ({
 // after "/", arrow keys move across the sections, Enter chooses. From the
 // toolbar button it brings its own search field. An entry with a second
 // level (the callout kinds) opens that level in place.
-export function SlashMenu({
-  sections,
-  active,
-  anchor: givenAnchor,
-  measureAnchor,
-  search,
-  focusSearch = true,
-  parent,
-  onBack,
-  onSearch,
-  onKey,
-  onPick,
-  onHover,
-  onClose,
-  container,
-  owner,
-  scrollAnchor,
-}: {
+type SlashMenuProps = {
   container?: HTMLElement | null;
   // The editor that keeps the focus while the menu shows without its own
   // search field: it names the highlighted entry.
@@ -77,35 +61,66 @@ export function SlashMenu({
   focusSearch?: boolean;
   // The entry whose second level is shown.
   parent?: SlashItem | null;
+  // From the toolbar's "+" on a phone: a sheet from the bottom instead of a
+  // panel at the caret.
+  sheet?: boolean;
   onBack?: () => void;
   onSearch?: (value: string) => void;
   onKey?: (event: React.KeyboardEvent) => void;
   onPick: (index: number) => void;
   onHover: (index: number) => void;
   onClose: () => void;
-}) {
+};
+
+export function SlashMenu(props: SlashMenuProps) {
+  return props.sheet ? <SlashSheet {...props} /> : <SlashPopover {...props} />;
+}
+
+function SlashSheet(props: SlashMenuProps) {
+  const t = useT();
+  const id = useId();
+  return (
+    <Modal open sheet title={t("Block hinzufügen", "Add block")} onClose={props.onClose}>
+      {/* A swipe on it near the left edge is not the sidebar's swipe. The
+          sheet scrolls, the search stays in sight. */}
+      <div className="slash-menu flex flex-col" data-no-edge-swipe="">
+        <SlashMenuBody {...props} inSheet id={id} />
+      </div>
+    </Modal>
+  );
+}
+
+function SlashPopover({
+  sections,
+  active,
+  anchor: givenAnchor,
+  measureAnchor,
+  search,
+  focusSearch = true,
+  parent,
+  onBack,
+  onSearch,
+  onKey,
+  onPick,
+  onHover,
+  onClose,
+  container,
+  owner,
+  scrollAnchor,
+}: SlashMenuProps) {
   const t = useT();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  const listbox = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState(() => ({ width: window.innerWidth }));
+  // What the placement below depends on: the screen, the host and what the
+  // menu lists (its height).
   const layout = useMemo(() => ({
     viewport,
     host: container || document.body,
-    groupLabel: slashGroupLabels(t),
     sections,
     search,
     parent,
-  }), [viewport, container, t, sections, search, parent]);
-  const { groupLabel } = layout;
-  const starts: number[] = [];
-  let count = 0;
-  for (const section of layout.sections) {
-    starts.push(count);
-    count += section.items.length;
-  }
-  const activeId = count ? `${id}-option-${active}` : undefined;
-  useListOwner(search === undefined ? owner : null, listbox, activeId);
+  }), [viewport, container, sections, search, parent]);
   // The chosen entry stays visible while moving with the arrow keys.
   useLayoutSync(() => {
     box.current
@@ -255,10 +270,53 @@ export function SlashMenu({
           event.preventDefault();
       }}
     >
+      <SlashMenuBody {...{ sections, active, search, focusSearch, parent, owner, onBack, onSearch, onKey, onPick, onHover, id }} />
+      {/* Notion-style footer: a way out that shows the key. */}
+      <div className="flex shrink-0 items-center justify-between border-t border-t-border px-3.5 py-1.5 text-sm text-muted-foreground">
+        <button type="button" className="rounded-control text-left hover:text-foreground focus-visible:text-foreground" onClick={onClose}>
+          {t("Menü schließen", "Close menu")}
+        </button>
+        <span aria-hidden>esc</span>
+      </div>
+    </div>,
+    layout.host,
+  );
+}
+
+// The search field, the way back from a second level and the list.
+function SlashMenuBody({
+  sections,
+  active,
+  search,
+  focusSearch,
+  parent,
+  owner,
+  onBack,
+  onSearch,
+  onKey,
+  onPick,
+  onHover,
+  inSheet = false,
+  id,
+}: Pick<SlashMenuProps, "sections" | "active" | "search" | "focusSearch" | "parent" | "owner" | "onBack" | "onSearch" | "onKey" | "onPick" | "onHover"> & { inSheet?: boolean; id: string }) {
+  const t = useT();
+  const label = t("Block hinzufügen", "Add block");
+  const listbox = useRef<HTMLDivElement>(null);
+  const groupLabel = slashGroupLabels(t);
+  const starts: number[] = [];
+  let count = 0;
+  for (const section of sections) {
+    starts.push(count);
+    count += section.items.length;
+  }
+  const activeId = count ? `${id}-option-${active}` : undefined;
+  useListOwner(search === undefined ? owner : null, listbox, activeId);
+  return (
+    <>
       {search !== undefined && (
         <input
           autoFocus={focusSearch}
-          className="mx-2 mt-2 mb-0 rounded-control border border-border bg-surface px-2.5 py-1.75 text-md"
+          className={`mx-2 mt-2 mb-0 rounded-control border border-border px-2.5 py-1.75 text-md ${inSheet ? "position-sticky top-(--modal-heading-bottom) z-1 bg-background" : "bg-surface"}`}
           role="combobox"
           aria-label={t("Block suchen", "Search block")}
           aria-controls={`${id}-list`}
@@ -266,7 +324,7 @@ export function SlashMenu({
           aria-autocomplete="list"
           aria-activedescendant={activeId}
           placeholder={t("Block suchen …", "Search block …")}
-          value={layout.search}
+          value={search}
           onChange={(event) => onSearch?.(event.target.value)}
           onKeyDown={onKey}
         />
@@ -286,12 +344,12 @@ export function SlashMenu({
       <div
         ref={listbox}
         id={`${id}-list`}
-        className="slash-menu-list block min-h-0 flex-1 gap-px overflow-y-auto overscroll-contain px-1.5 pt-1 pb-1.5"
+        className={`slash-menu-list block min-h-0 flex-1 gap-px pt-1 pb-1.5 ${inSheet ? "overflow-visible px-0" : "overflow-y-auto overscroll-contain px-1.5"}`}
         role="listbox"
-        aria-label={layout.parent ? layout.parent.name : label}
+        aria-label={parent ? parent.name : label}
       >
         {count ? (
-          layout.sections.map((section, sectionIndex) => {
+          sections.map((section, sectionIndex) => {
             const headingId = `${id}-group-${section.group}`;
             return (
               <div key={section.group} role="group" aria-labelledby={parent ? undefined : headingId} className="[&+&]:mt-0.5 [&+&]:border-t [&+&]:border-t-border [&+&]:pt-0.5">
@@ -344,14 +402,6 @@ export function SlashMenu({
           <p className="sr-only" role="status">{t("Keine Ergebnisse", "No results")}</p>
         )}
       </div>
-      {/* Notion-style footer: a way out that shows the key. */}
-      <div className="flex shrink-0 items-center justify-between border-t border-t-border px-3.5 py-1.5 text-sm text-muted-foreground">
-        <button type="button" className="rounded-control text-left hover:text-foreground focus-visible:text-foreground" onClick={onClose}>
-          {t("Menü schließen", "Close menu")}
-        </button>
-        <span aria-hidden>esc</span>
-      </div>
-    </div>,
-    layout.host,
+    </>
   );
 }

@@ -26,8 +26,6 @@ test("changed cells show immediately on a slow connection", async ({ page }, inf
   await page.goto(`/#page=${p.id}`);
   await openRecord(page, "Angebot schreiben");
   const entry = page.getByRole("dialog", { name: "Eintrag", exact: true });
-  // On a phone a record's properties start folded (record-properties-fold.spec.ts).
-  if (info.project.name === "mobile") await entry.getByRole("button", { name: /^Eigenschaften ausklappen/ }).click();
   // The value's button (the option search, #423).
   const status = entry.getByRole("button", { name: /^Status: / });
   const choose = async (option: string) => {

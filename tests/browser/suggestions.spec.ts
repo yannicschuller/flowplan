@@ -1,5 +1,9 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { test, expect } from "@playwright/test";
+import { startWriting, wholeBar } from "./phone-bar";
+
+// (The short bar of a phone lacks some of the buttons used here.)
+test.afterEach(({ page }) => wholeBar(page, false));
 
 fixedToolbarTest("suggest changes, then accept and reject them", async ({ page }, info) => {
   const errors: string[] = [];
@@ -18,9 +22,11 @@ fixedToolbarTest("suggest changes, then accept and reject them", async ({ page }
   const { htmlState } = await import("../../modules/document-model/document-server");
   const generation = (await (await page.request.get(`/api/pages/${pageId}`)).json()).generation;
   await command({ action: "document.sync", pageId, generation, update: Buffer.from(htmlState("<p>Das Treffen ist am Montag.</p>")).toString("base64") });
+  await wholeBar(page, true);
   await page.goto(`/#page=${pageId}`);
   const editor = page.getByLabel("Dokumentinhalt", { exact: true });
   await expect(editor).toContainText("Das Treffen ist am Montag.");
+  await startWriting(page);
   await page.getByRole("button", { name: "Vorschlagen" }).click();
   await expect(page.getByRole("button", { name: "Vorschlagen" })).toHaveAttribute("aria-pressed", "true");
   // Replace "Montag" by "Dienstag": delete with Backspace, then type.

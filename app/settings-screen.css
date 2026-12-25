@@ -360,4 +360,19 @@
   .sk-settings-side-scroll {
     padding: 0;
   }
+  /* Phones: #settings is the search and the list; the start page's cards
+     are a page of their own (#settings/overview, modules/settings/ui/start.tsx). */
+  .sv-layout[data-home="true"] .sk-settings-tiles {
+    display: none;
+  }
+}
+/* Phones: the one way back is in the top bar, named (the history button's
+   "named", modules/settings-kit/ui/history-buttons.tsx); the page's heading
+   says where one is. The section's own bar (BackBar, modules/settings/ui/shell.tsx)
+   hides itself there with utilities. */
+@media (max-width: 767.98px) {
+  .sv .sk-settings-bar,
+  .topbar .breadcrumb-settings {
+    display: none;
+  }
 }

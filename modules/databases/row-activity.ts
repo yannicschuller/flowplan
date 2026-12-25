@@ -25,7 +25,7 @@ import { storedObject } from "@/modules/shared/stored-object";
 // have it like every table.
 import { storedFieldsSchema } from "@/modules/shared/stored-fields";
 import { all, one, run, sql, inSavepoint } from "@/modules/platform/db";
-import { dbContext } from "@/modules/platform/db-driver/context";
+import { dbContext, readerThread } from "@/modules/platform/db-driver/context";
 import { HttpError } from "@/modules/platform/http-error";
 import { requireRow } from "@/modules/record-access/require-row";
 import { hiddenFieldsFor } from "@/modules/record-access/field-access";
@@ -187,8 +187,12 @@ export async function drainRowActivity(limit = 500) {
   }
 }
 // Before a commit: a failure is logged and leaves the notes for later,
-// the command itself goes through.
+// the command itself goes through. A worker thread (modules/platform/worker-pool.ts) only
+// reads: there the notes stay for the main thread. On PostgreSQL the queue's
+// FOR UPDATE is refused in its read-only transaction, which would also drop
+// the connection as after a failover.
 export async function drainRowActivitySafely() {
+  if (readerThread()) return;
   try {
     await inSavepoint(() => drainRowActivity());
   } catch (error) {

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { test, expect, type Page } from "@playwright/test";
 import { namedBootstrapEntry } from "../helpers/bootstrap-result";
 import type { JsonValue } from "../../modules/shared/json-value";
-import { searchPageMenu } from "./page-top-bar";
+import { menuLevel, searchPageMenu } from "./page-top-bar";
 
 // "Aufgaben in Datenbank verschieben" (#420): the tasks of a document
 // become records of a task database – status, due date and person mapped –
@@ -48,6 +48,7 @@ test("a document's tasks move into a task database as linked records; undo bring
 
   await page.getByRole("button", { name: "Seitenaktionen" }).click();
   await searchPageMenu(page, "Aufgaben in Datenbank verschieben");
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Aufgaben in Datenbank verschieben …" }).click();
   const dialog = page.getByRole("dialog", { name: "Aufgaben in Datenbank verschieben" });
   await expect(dialog).toBeVisible();

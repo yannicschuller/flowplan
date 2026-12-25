@@ -50,14 +50,18 @@ test("a new status becomes its own board column; a due date can be removed", asy
   const dated = data.rows.find((r: { cells: Record<string, JsonValue | undefined> }) => r.cells.date);
   await viewTabs(page).getByText(data.database.views[0].name, { exact: true }).click();
   await openRecordById(page, dated.id);
-  // On a phone a record's properties start folded (record-properties-fold.spec.ts).
-  if (info.project.name === "mobile") await page.getByRole("button", { name: /^Eigenschaften ausklappen/ }).click();
   // The date's editor opens on its value (#519).
   await page.getByRole("button", { name: new RegExp(`^${due.name}: .*, ändern$`) }).first().click();
-  const remove = page.getByRole("button", { name: `Datum entfernen: ${due.name}` }).first();
-  await expect(remove).toBeVisible();
-  await remove.click();
-  await expect(page.getByLabel(due.name, { exact: true }).first()).toHaveValue("");
+  if (info.project.name === "mobile") {
+    const none = page.getByRole("dialog", { name: `${due.name} ändern` }).getByRole("button", { name: "Kein Datum" });
+    await none.click();
+    await expect(none).toHaveAttribute("aria-pressed", "true");
+  } else {
+    const remove = page.getByRole("button", { name: `Datum entfernen: ${due.name}` }).first();
+    await expect(remove).toBeVisible();
+    await remove.click();
+    await expect(page.getByLabel(due.name, { exact: true }).first()).toHaveValue("");
+  }
   await expect
     .poll(async () => {
       const now = await (await page.request.get(`/api/pages/${pageId}`)).json();

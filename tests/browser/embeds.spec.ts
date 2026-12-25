@@ -1,5 +1,6 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { expect } from "@playwright/test";
+import { startWriting } from "./phone-bar";
 
 fixedToolbarTest("embeds from several providers are inserted, stored and published", async ({
   page,
@@ -32,6 +33,7 @@ fixedToolbarTest("embeds from several providers are inserted, stored and publish
     (await page.request.get(`/api/pages/${p.id}`)).json();
   await page.goto(`/#page=${p.id}`);
   const insert = async (url: string) => {
+    await startWriting(page);
     await page
       .getByRole("button", { name: "Block hinzufügen", exact: true })
       .click();
@@ -55,6 +57,7 @@ fixedToolbarTest("embeds from several providers are inserted, stored and publish
     ),
   ).toBeVisible();
   // Unknown sites are refused.
+  await startWriting(page);
   await page
     .getByRole("button", { name: "Block hinzufügen", exact: true })
     .click();

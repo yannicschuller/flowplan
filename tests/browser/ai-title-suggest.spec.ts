@@ -4,7 +4,7 @@ import { keepInstanceAi } from "./instance-ai";
 import { createServer, type Server } from "node:http";
 import { createdResult } from "../helpers/created-result";
 import { tcpAddress } from "../helpers/tcp-address";
-import { searchPageMenu } from "./page-top-bar";
+import { menuLevel, searchPageMenu } from "./page-top-bar";
 
 keepInstanceAi();
 
@@ -82,6 +82,7 @@ test("the page menu suggests titles: pick one, change it, apply", async ({ page 
     await expect(page.getByRole("button", { name: "Besseren Titel vorschlagen?" })).toHaveCount(0);
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
     await searchPageMenu(page, "Titel mit KI vorschlagen");
+    await menuLevel(page);
     await page.getByRole("menuitem", { name: "Titel mit KI vorschlagen" }).click();
     const popover = page.getByRole("dialog", { name: "Titel mit KI vorschlagen" });
     await expect(popover).toBeVisible();
@@ -108,6 +109,7 @@ test("the page menu suggests titles: pick one, change it, apply", async ({ page 
     // Dismissed: nothing changes.
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
     await searchPageMenu(page, "Titel mit KI vorschlagen");
+    await menuLevel(page);
     await page.getByRole("menuitem", { name: "Titel mit KI vorschlagen" }).click();
     await expect(popover.getByRole("group", { name: "Vorschläge" })).toBeVisible({ timeout: 30_000 });
     await popover.getByRole("button", { name: "Verwerfen" }).last().click();
@@ -163,6 +165,7 @@ test("the chip is dismissed per page and stays hidden after a reload", async ({ 
     // The page menu still offers it.
     await page.getByRole("button", { name: "Seitenaktionen" }).click();
     await searchPageMenu(page, "Titel mit KI vorschlagen");
+    await menuLevel(page);
     await expect(page.getByRole("menuitem", { name: "Titel mit KI vorschlagen" })).toBeVisible();
     await page.keyboard.press("Escape");
     expect(sent).toEqual([]);
@@ -190,11 +193,12 @@ test("a record: “Weitere Aktionen” suggests its title, applied to the title 
     const field = page.getByRole("textbox", { name: "Titel des Eintrags" });
     await expect(field).toHaveValue("IMG_0042", { timeout: 60_000 });
     const record = page.getByRole("dialog").filter({ has: field });
-    // On phones the record's sheet may still be sliding in while its menu
+    // On phones the record may still be sliding in while its menu
     // opens: open it (again) until the item holds still.
     await expect(async () => {
-      if (!(await page.getByRole("menuitem").count())) await record.getByRole("button", { name: "Weitere Aktionen" }).click();
-      await page.getByRole("menuitem", { name: "Titel mit KI vorschlagen" }).click({ timeout: 3000 });
+      const items = page.getByRole("menuitem").or(page.locator(".phone-action-sheet").getByRole("button"));
+      if (!(await items.count())) await record.getByRole("button", { name: "Weitere Aktionen" }).click();
+      await items.filter({ hasText: "Titel mit KI vorschlagen" }).click({ timeout: 3000 });
     }).toPass({ timeout: 30_000 });
     const popover = page.getByRole("dialog", { name: "Titel mit KI vorschlagen" });
     await expect(popover.getByRole("button", { name: "Stromrechnung November 2026" })).toBeVisible({ timeout: 30_000 });

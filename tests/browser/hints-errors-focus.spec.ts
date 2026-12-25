@@ -4,7 +4,7 @@ import { WRITER_ASK } from "../../modules/ai/ui/ai-writer-parts";
 import { CAPTURE_HINT } from "../../modules/meetings/ui/meeting-parts";
 import { sampleClasses } from "./colour-samples";
 import { createdResult } from "../helpers/created-result";
-import { searchPageMenu } from "./page-top-bar";
+import { menuLevel, searchPageMenu } from "./page-top-bar";
 
 // Text sizes, error colours, focus rings and the "almost full" colour in
 // light and dark (#748 #753 #754 #757 #758 #763 #766 #772, #739): the
@@ -311,6 +311,7 @@ test("presentation: the controls clear the bottom safe area; the overview lists 
   await page.evaluate(() => document.documentElement.style.setProperty("--safe-bottom", "34px"));
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   await searchPageMenu(page, "Präsentieren");
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Präsentieren" }).click();
   const controls = page.locator(".presentation-controls");
   await expect(controls).toBeVisible();

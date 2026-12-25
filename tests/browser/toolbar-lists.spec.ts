@@ -1,5 +1,6 @@
 import { fixedToolbarTest } from "./fixed-toolbar";
 import { expect, type Locator, type Page } from "@playwright/test";
+import { wholeBar } from "./phone-bar";
 
 // #785: lists and indentation in the formatting toolbar – on a phone the
 // toolbar is the only way to them (no Tab key, no text menu). One "Liste"
@@ -30,11 +31,16 @@ async function openDocument(page: Page, html: string) {
   return { command, doc, editor };
 }
 
+// Every button on the bar, on a phone too (its own default is short).
+fixedToolbarTest.afterEach(({ page }) => wholeBar(page, false));
+
 fixedToolbarTest("one list button with a menu, indent and outdent next to it (#785)", async ({ page }, info) => {
   const touch = info.project.name === "mobile";
   const press = (target: Locator) => (touch ? target.tap() : target.click());
   const { command, doc, editor } = await openDocument(page, "<p>Eins</p><p>Zwei</p><p>Danach</p>");
   try {
+    await wholeBar(page, true);
+    if (touch) await page.reload();
     await press(editor.locator("p", { hasText: "Eins" }));
     const bar = page.getByRole("toolbar", { name: "Textformatierung" });
     const list = bar.getByRole("button", { name: /^Liste/ });
@@ -43,11 +49,9 @@ fixedToolbarTest("one list button with a menu, indent and outdent next to it (#7
     await expect(list).toBeVisible();
     await expect(list).toHaveAttribute("aria-label", "Liste");
     await expect(list).toHaveAttribute("aria-haspopup", "menu");
-    // The task list is in the menu, not a button of its own – except on a
-    // phone, whose default toolbar has it as a button too (#1354, one tap;
-    // modules/shared/toolbar-layout.ts phoneToolbarLayout); indent and outdent in text
-    // too (a block indent), right after the list button.
-    await expect(bar.getByRole("button", { name: "Aufgabenliste", exact: true })).toHaveCount(touch ? 1 : 0);
+    // The task list is in the menu, not a button of its own; indent and
+    // outdent in text too (a block indent), right after the list button.
+    await expect(bar.getByRole("button", { name: "Aufgabenliste", exact: true })).toHaveCount(0);
     await expect(indent).toBeEnabled();
     await expect(outdent).toBeDisabled();
     const names = () => bar.evaluate((el) => [...el.children].map((c) => c.getAttribute("aria-label") || c.getAttribute("title") || ""));

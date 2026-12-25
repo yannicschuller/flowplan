@@ -154,8 +154,11 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
       setDark(isDark);
       setTheme(choice);
     });
+    let opening = true;
     const navigate = () => {
-      const fragment = location.hash.slice(1);
+      // The plain address is the start page's too: back to it from a page
+      // shows it (as the app opens, it is on the screen already).
+      const fragment = location.hash.slice(1) || (opening ? "" : "home");
       // The address changed by a workspace switch in the sidebar: the
       // drawer on phones stays open (go, goStart).
       const keepNav = keepNavOnce.current;
@@ -353,6 +356,7 @@ export function useAddressNavigation({ core, dialogs, env, frames, navigation, n
     };
     // What the app opens with comes without a transition.
     withoutViewTransition(navigate);
+    opening = false;
     // The address names no other place (or one that does not open): the
     // start page is the right one. Otherwise the layout effect below ends
     // the wait with the commit that draws the place.

@@ -4,6 +4,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { createdResult } from "../helpers/created-result";
 import { animationsDone } from "./frame-signals";
+import { openRecord } from "./phone-record";
 
 // #444: "/Seite" makes a linked sub-page (of a page and of a record) and
 // opens it with its title ready for typing; a new tab with Alt+T or the
@@ -72,7 +73,7 @@ test("/page makes a linked sub-page of the page and of a record and opens it", a
   const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Anforderungen ${tag}`, kind: "database", databaseKind: "empty" });
   const record = await command({ action: "row.create", pageId: db.id, cells: { title: `Schnittstelle ${tag}` } });
   await page.goto(`/#page=${db.id}&row=${record.id}&full=1`);
-  const recordEditor = page.locator(".record-page").getByLabel("Dokumentinhalt", { exact: true });
+  const recordEditor = openRecord(page).getByLabel("Dokumentinhalt", { exact: true });
   await recordEditor.click();
   await page.keyboard.type("/page");
   await expect(menu.getByRole("option", { selected: true })).toContainText("Unterseite des Eintrags");
@@ -83,7 +84,7 @@ test("/page makes a linked sub-page of the page and of a record and opens it", a
   const stored = await pageOf(page, sub);
   expect([stored.parent_id, stored.parent_row_id]).toEqual([db.id, record.id]);
   await page.goBack();
-  await expect(page.locator(".record-page").locator(`a[href="/#page=${sub}"]`).first()).toBeVisible({ timeout: 30_000 });
+  await expect(openRecord(page).locator(`a[href="/#page=${sub}"]`).first()).toBeVisible({ timeout: 30_000 });
   expect(errors).toEqual([]);
 });
 
