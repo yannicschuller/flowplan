@@ -166,7 +166,7 @@
 .home-widget-head .flowlet-menu-button {
   margin-left: auto;
 }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (not (any-pointer: coarse)) {
   .flowlet-menu-button:not(:focus-visible, [aria-expanded="true"]) {
     opacity: 0;
   }
