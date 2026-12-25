@@ -5700,6 +5700,16 @@
   {
    "slug": "device-calendars",
    "page": "Gerätekalender",
+   "heading": "Derselbe Kalender auf mehreren Geräten",
+   "anchor": "derselbe-kalender-auf-mehreren-geraeten",
+   "paragraphs": [
+    "Hast du denselben Kalender auf zwei Geräten verbunden, etwa auf iPhone und Mac, erscheinen seine Termine doppelt. Unter Einstellungen → Kalender & Issues → Verbundene Kalender führst du sie zusammen: Wähle im ⋯-Menü des einen Zusammenführen mit … und den anderen Kalender. Dessen Datenbank bleibt, die andere kommt in den Papierkorb, auch eigene Eigenschaften und Inhalte darin.",
+    "Danach bringt ein Gerät die Termine, und das andere ändert nichts. Hat das erste einen Tag lang nicht abgeglichen oder trennst du es, übernimmt das andere. Um die Kalender wieder zu trennen, wähle bei einem Trennen und verbinde ihn in der App neu."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
    "heading": "Übersicht und Trennen",
    "anchor": "uebersicht-und-trennen",
    "paragraphs": [
@@ -27896,6 +27906,16 @@
    "paragraphs": [
     "All calendars at the bottom of the sidebar's Calendar tab shows the events of every calendar in the workspace together, as a month or a week: the calendar and timeline views of the databases you may open, synced calendars, device calendars and scheduled meetings. Every entry has its calendar's colour; calendars without one of their own get a fixed one.",
     "In the list beside it (above it on phones, under Calendars) you hide single calendars and show them again. Flowplan remembers that, and whether you chose the month or the week, on this device. A click opens the event; create and move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "The same calendar on several devices",
+   "anchor": "the-same-calendar-on-several-devices",
+   "paragraphs": [
+    "If you connected the same calendar on two devices, such as an iPhone and a Mac, its events appear twice. Merge them under Settings → Calendars & issues → Connected calendars: in the ⋯ menu of one choose Merge with … and the other calendar. The other one's database stays, this one goes to the trash, including properties and content you added there.",
+    "One device then brings the events, and the other changes nothing. When the first has not synced for a day, or you disconnect it, the other takes over. To separate the calendars again, choose Disconnect for one and connect it again in the app."
    ]
   },
   {

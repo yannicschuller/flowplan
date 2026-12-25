@@ -36,6 +36,12 @@ Die Termine zeigen sich in der Farbe, die ihr Kalender auf dem Gerät hat: in de
 
 In der Liste daneben (auf dem Handy darüber, unter **Kalender**) blendest du einzelne Kalender aus und wieder ein. Flowplan merkt sich das und die Wahl zwischen Monat und Woche auf diesem Gerät. Ein Klick öffnet den Termin; anlegen und verschieben kannst du Termine in ihrer Datenbank. Auf dem Handy stehen die Termine des gewählten Tages unter dem Monat. Sind es sehr viele, zeigt Flowplan einen Teil und weist darauf hin.
 
+## Derselbe Kalender auf mehreren Geräten {since=0.17.0}
+
+Hast du denselben Kalender auf zwei Geräten verbunden, etwa auf iPhone und Mac, erscheinen seine Termine doppelt. Unter **Einstellungen → Kalender & Issues → Verbundene Kalender** führst du sie zusammen: Wähle im `⋯`-Menü des einen **Zusammenführen mit …** und den anderen Kalender. Dessen Datenbank bleibt, die andere kommt in den Papierkorb, auch eigene Eigenschaften und Inhalte darin.
+
+Danach bringt ein Gerät die Termine, und das andere ändert nichts. Hat das erste einen Tag lang nicht abgeglichen oder trennst du es, übernimmt das andere. Um die Kalender wieder zu trennen, wähle bei einem **Trennen** und verbinde ihn in der App neu.
+
 ## Übersicht und Trennen {since=0.16.0}
 
 **Einstellungen → Kalender & Issues → Verbundene Kalender** listet deine übernommenen Kalender neben Google, Outlook und CalDAV, mit Gerät, Datenbank, letztem Abgleich und Zahl der Termine. **Trennen** im Menü `⋯` beendet die Übernahme: Die Datenbank bleibt als normale Datenbank stehen, ihre Einträge sind dann bearbeitbar. Löschst du die Datenbank, ist der Kalender ebenfalls getrennt. In beiden Fällen übernimmt die App nichts mehr, bis du den Kalender in der App neu verbindest – dann entsteht eine neue Datenbank.

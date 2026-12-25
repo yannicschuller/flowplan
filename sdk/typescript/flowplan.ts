@@ -10957,6 +10957,8 @@ export class FlowplanClient {
     /** Milliseconds since 1970 */
     lastSync: number | null;
     count: number;
+    /** Since 0.17.0. Merged: another device brings the events, this one steps in */
+    standby?: boolean;
   })[]> {
     return this.json<({
     deviceId: string;
@@ -10975,6 +10977,8 @@ export class FlowplanClient {
     /** Milliseconds since 1970 */
     lastSync: number | null;
     count: number;
+    /** Since 0.17.0. Merged: another device brings the events, this one steps in */
+    standby?: boolean;
   })[]>("GET", `/api/device-calendars`, {}, options);
   }
 
@@ -11007,6 +11011,26 @@ export class FlowplanClient {
     ok: boolean;
     customColor: string | null;
   }>("POST", `/api/device-calendars/color`, { json: body }, options);
+  }
+
+  /** Merge the same calendar of two devices — Since 0.17.0. For two of the caller's own calendars in one workspace. The database of `into` stays, the other one goes to the trash. One device then brings the events; syncs of the other are answered without changing anything until the first has not synced for a day or is disconnected. (POST /api/device-calendars/merge) */
+  async deviceCalendarMerge(body: {
+    deviceId: string;
+    calendarId: string;
+    into: {
+      deviceId: string;
+      calendarId: string;
+    };
+  }, options?: RequestOptions): Promise<{
+    ok: boolean;
+    databaseId: string;
+    trashedDatabaseId: string;
+  }> {
+    return this.json<{
+    ok: boolean;
+    databaseId: string;
+    trashedDatabaseId: string;
+  }>("POST", `/api/device-calendars/merge`, { json: body }, options);
   }
 
   /** Disconnect a device calendar (POST) — Since 0.16.0. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink) */

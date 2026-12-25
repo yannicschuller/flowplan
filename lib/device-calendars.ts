@@ -27,6 +27,13 @@
 // - The colour (#1737): the device's (`color`, written by every sync) until
 //   the owner chooses another one in the settings (`custom_color`,
 //   setDeviceCalendarColor; no sync touches it).
+// - Merged calendars (#1757, mergeDeviceCalendars): the same calendar on
+//   two devices, one database. One link brings the events, the others point
+//   at it (`standby_of`) and their syncs change nothing, so a device that is
+//   behind never overwrites the newer state. When the first has not synced
+//   for STANDBY_AFTER_MS, or is disconnected, the next one to sync takes
+//   over: event ids differ between devices, so its events find their
+//   records by title and times.
 //
 // The links: device_calendar_links (one per person, device and calendar;
 // `unlinked_at` once disconnected or its database deleted), the records:
@@ -57,6 +64,7 @@ export const DEVICE_CALENDAR_MAX_EVENTS = 5000;
 // What one request may carry: 5000 events with notes.
 export const DEVICE_CALENDAR_MAX_BODY = 12 * 1024 * 1024;
 const DAY_MS = 86_400_000;
+export const STANDBY_AFTER_MS = DAY_MS;
 // The range of one request: the app sends about −30 … +365 days.
 const MAX_RANGE_DAYS = 800;
 export const DEVICE_PLATFORMS = ["ios", "android", "macos"] as const;
@@ -120,6 +128,8 @@ export const syncInput = z.object({
   restart: z.boolean().optional(),
 });
 export const unlinkInput = z.object({ deviceId: deviceIdSchema, calendarId: calendarIdSchema });
+// The calendar and the one whose database stays.
+export const mergeInput = unlinkInput.extend({ into: unlinkInput });
 // null: back to the device's colour.
 export const colorInput = unlinkInput.extend({ color: z.string().regex(CALENDAR_COLOR).nullable() });
 
@@ -210,7 +220,10 @@ type LinkRow = {
   created_at: number;
   last_sync_at: number | null;
   unlinked_at: number | null;
+  standby_of: string | null;
 };
+const linkKey = (userId: string, deviceId: string, calendarId: string) => `device-calendar:${userId}:${deviceId}:${calendarId}`;
+const pageKey = (pageId: string) => `device-calendar-page:${pageId}`;
 
 // Per person: syncs per minute and per hour (each calendar of each device
 // is one request, a long list several).
@@ -242,7 +255,24 @@ async function requireWritable(user: Identity, page: Page) {
 // (refused syncs until the app connects again).
 async function unlink(linkId: string) {
   await run("DELETE FROM device_calendar_items WHERE link_id=?", linkId);
-  await run("UPDATE device_calendar_links SET unlinked_at=?,page_id=NULL WHERE id=?", Date.now(), linkId);
+  await run("UPDATE device_calendar_links SET unlinked_at=?,page_id=NULL,standby_of=NULL WHERE id=?", Date.now(), linkId);
+}
+// `link` brings the events of its merged calendars from now on; the records
+// stay, its next events find them (adoptRecord).
+async function takeOver(link: LinkRow) {
+  const others = await all<{ id: string }>("SELECT id FROM device_calendar_links WHERE page_id=? AND id<>? AND unlinked_at IS NULL", link.page_id, link.id);
+  for (const other of others) {
+    await run("UPDATE device_calendar_items SET link_id=? WHERE link_id=?", link.id, other.id);
+    await run("UPDATE device_calendar_links SET standby_of=? WHERE id=?", link.id, other.id);
+  }
+  await run("UPDATE device_calendar_links SET standby_of=NULL WHERE id=?", link.id);
+}
+// A merged calendar's sync that only waits: true while the link it points
+// at still syncs.
+async function waits(link: LinkRow, now: number) {
+  if (!link.standby_of) return false;
+  const lead = await one<LinkRow>("SELECT * FROM device_calendar_links WHERE id=? AND unlinked_at IS NULL", link.standby_of);
+  return !!lead && lead.page_id === link.page_id && (lead.last_sync_at ?? 0) > now - STANDBY_AFTER_MS;
 }
 
 async function createDatabase(user: Identity, workspaceId: string, source: z.infer<typeof syncInput>["source"]) {
@@ -253,6 +283,19 @@ async function createDatabase(user: Identity, workspaceId: string, source: z.inf
   await run("UPDATE databases SET fields=?,views=? WHERE page_id=?", JSON.stringify(setup.fields), JSON.stringify(setup.views), made.id);
   await run("UPDATE pages SET icon=? WHERE id=?", "📅", made.id);
   return made.id;
+}
+
+async function touch(linkId: string, source: z.infer<typeof syncInput>["source"], now: number) {
+  await run(
+    "UPDATE device_calendar_links SET device_name=?,platform=?,title=?,color=?,account=?,last_sync_at=? WHERE id=?",
+    source.deviceName,
+    source.platform,
+    source.title,
+    source.color || null,
+    source.account || null,
+    now,
+    linkId,
+  );
 }
 
 export type DeviceSyncResult = { databaseId: string; created: number; updated: number; removed: number; unchanged: number; databaseCreated: boolean };
@@ -272,7 +315,7 @@ export async function syncDeviceCalendar(user: Identity, raw: unknown): Promise<
   const events = new Map<string, { event: Event; times: Times }>();
   for (const event of input.events) events.set(event.uid, { event, times: eventTimes(event) });
 
-  const lock = `device-calendar:${user.id}:${source.deviceId}:${source.calendarId}`;
+  const lock = linkKey(user.id, source.deviceId, source.calendarId);
   const linkOf = async () => await one<LinkRow>("SELECT * FROM device_calendar_links WHERE user_id=? AND device_id=? AND calendar_id=?", user.id, source.deviceId, source.calendarId);
   // Its database deleted since (trash or gone): unlinked – also when the
   // refusal below ends this request.
@@ -319,15 +362,45 @@ export async function syncDeviceCalendar(user: Identity, raw: unknown): Promise<
     }
     await requireWritable(writer, page!);
     const database = page!;
+    // Merging and taking over change several links of this database.
+    await lockFor(pageKey(database.id));
+    link = (await linkOf())!;
+    if (link.unlinked_at || link.page_id !== database.id) throw new HttpError(409, "Der Kalender wurde gerade geändert. Bitte erneut versuchen.");
+    if (link.standby_of) {
+      if (await waits(link, Date.now())) {
+        await touch(link.id, source, Date.now());
+        return { databaseId: database.id, created: 0, updated: 0, removed: 0, unchanged: events.size, databaseCreated: false };
+      }
+      await takeOver(link);
+    }
     const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", database.id))!.fields) as Field[];
     const result: DeviceSyncResult = { databaseId: database.id, created: 0, updated: 0, removed: 0, unchanged: 0, databaseCreated };
     const items = new Map(
       (await all<{ uid: string; row_id: string; hash: string; start_ms: number; end_ms: number }>("SELECT uid,row_id,hash,start_ms,end_ms FROM device_calendar_items WHERE link_id=?", link.id)).map((item) => [item.uid, item]),
     );
     const now = Date.now();
+    // Records whose id this device does not know, by their start: after
+    // another device brought them (merged calendars).
+    const unknown = new Map<number, string[]>();
+    for (const item of items.values()) if (!events.has(item.uid)) unknown.set(item.start_ms, [...(unknown.get(item.start_ms) ?? []), item.uid]);
+    const adoptRecord = async (uid: string, cells: Record<string, unknown>, startMs: number) => {
+      for (const known of unknown.get(startMs) ?? []) {
+        const item = items.get(known)!;
+        const stored = await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", item.row_id, database.id);
+        if (!stored) continue;
+        const before = JSON.parse(stored.cells) as Record<string, unknown>;
+        if (![DEVICE_FIELDS.title, DEVICE_FIELDS.start, DEVICE_FIELDS.end].every((key) => (before[key] ?? "") === (cells[key] ?? ""))) continue;
+        await run("UPDATE device_calendar_items SET uid=? WHERE link_id=? AND uid=?", uid, link!.id, known);
+        unknown.set(startMs, unknown.get(startMs)!.filter((other) => other !== known));
+        items.delete(known);
+        items.set(uid, { ...item, uid });
+        return;
+      }
+    };
     for (const [uid, { event, times }] of events) {
       const cells = eventCells(event, times);
       const hash = hashOf(cells);
+      if (!items.has(uid)) await adoptRecord(uid, cells, times.startMs);
       const item = items.get(uid);
       const stored = item ? await one<{ cells: string }>("SELECT cells FROM rows WHERE id=? AND page_id=?", item.row_id, database.id) : undefined;
       if (item && stored) {
@@ -374,16 +447,7 @@ export async function syncDeviceCalendar(user: Identity, raw: unknown): Promise<
       }
     }
     if (result.removed) await maintainRowOrders(database.id);
-    await run(
-      "UPDATE device_calendar_links SET device_name=?,platform=?,title=?,color=?,account=?,last_sync_at=? WHERE id=?",
-      source.deviceName,
-      source.platform,
-      source.title,
-      source.color || null,
-      source.account || null,
-      now,
-      link.id,
-    );
+    await touch(link.id, source, now);
     return result;
   }, writer);
 }
@@ -405,6 +469,9 @@ export type DeviceCalendarLink = {
   databaseTitle: string;
   lastSync: number | null;
   count: number;
+  // Merged (#1757): another of the person's devices brings the events into
+  // this database, this one steps in.
+  standby: boolean;
 };
 export async function deviceCalendarLinks(user: Identity): Promise<DeviceCalendarLink[]> {
   const links = await all<LinkRow & { page_title: string; page_deleted: string | null }>(
@@ -430,6 +497,7 @@ export async function deviceCalendarLinks(user: Identity): Promise<DeviceCalenda
       databaseTitle: link.page_title,
       lastSync: link.last_sync_at,
       count,
+      standby: !!link.standby_of,
     });
   }
   return out;
@@ -440,9 +508,11 @@ export async function setDeviceCalendarColor(user: Identity, raw: unknown) {
   const input = colorInput.parse(raw);
   if (user.apiScope && user.apiScope !== "write") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   const color = input.color?.toLowerCase() ?? null;
+  // Merged calendars have one colour: every link of the database.
   const changed = await run(
-    "UPDATE device_calendar_links SET custom_color=? WHERE user_id=? AND device_id=? AND calendar_id=? AND unlinked_at IS NULL",
+    "UPDATE device_calendar_links SET custom_color=? WHERE user_id=? AND unlinked_at IS NULL AND page_id=(SELECT page_id FROM device_calendar_links WHERE user_id=? AND device_id=? AND calendar_id=? AND unlinked_at IS NULL)",
     color,
+    user.id,
     user.id,
     input.deviceId,
     input.calendarId,
@@ -451,11 +521,47 @@ export async function setDeviceCalendarColor(user: Identity, raw: unknown) {
   return { ok: true, customColor: color };
 }
 
-// "Trennen": the database stays, as a normal one.
+// "Zusammenführen" (#1757): the same calendar of two of the person's
+// devices. The database of `into` stays; the other one goes to the trash and
+// its link (with any merged into it before) waits behind the one of `into`.
+export async function mergeDeviceCalendars(user: Identity, raw: unknown) {
+  const input = mergeInput.parse(raw);
+  if (user.apiScope && user.apiScope !== "write") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
+  await requireModule("calendar");
+  return await transaction(async () => {
+    for (const key of [linkKey(user.id, input.deviceId, input.calendarId), linkKey(user.id, input.into.deviceId, input.into.calendarId)].sort()) await lockFor(key);
+    const find = async (at: { deviceId: string; calendarId: string }) => {
+      const link = await one<LinkRow>("SELECT * FROM device_calendar_links WHERE user_id=? AND device_id=? AND calendar_id=? AND unlinked_at IS NULL", user.id, at.deviceId, at.calendarId);
+      const page = link && (await linkedDatabase(link));
+      if (!link || !page) throw new HttpError(404, "Nicht gefunden.");
+      return { link, page };
+    };
+    const before = [await find(input), await find(input.into)];
+    if (before[0].page.id === before[1].page.id) throw new HttpError(409, "Diese Kalender sind schon zusammengeführt.");
+    for (const key of before.map(({ page }) => pageKey(page.id)).sort()) await lockFor(key);
+    const from = await find(input),
+      into = await find(input.into);
+    if (from.page.id !== before[0].page.id || into.page.id !== before[1].page.id) throw new HttpError(409, "Der Kalender wurde gerade geändert. Bitte erneut versuchen.");
+    if (from.link.workspace_id !== into.link.workspace_id) throw new HttpError(409, "Die Kalender liegen in verschiedenen Arbeitsbereichen.");
+    await requireWritable(user, into.page);
+    const lead = into.link.standby_of ?? into.link.id;
+    const moved = await all<{ id: string }>("SELECT id FROM device_calendar_links WHERE page_id=? AND unlinked_at IS NULL", from.page.id);
+    for (const link of moved) {
+      await run("DELETE FROM device_calendar_items WHERE link_id=?", link.id);
+      await run("UPDATE device_calendar_links SET page_id=?,standby_of=?,custom_color=? WHERE id=?", into.page.id, lead, into.link.custom_color, link.id);
+    }
+    await (await api).command(user, { action: "page.delete", pageId: from.page.id }, true);
+    return { ok: true, databaseId: into.page.id, trashedDatabaseId: from.page.id };
+  }, user);
+}
+
+// "Trennen": the database stays, as a normal one – or, of merged calendars,
+// fed by the others.
 export async function unlinkDeviceCalendar(user: Identity, raw: unknown) {
   const input = unlinkInput.parse(raw);
   if (user.apiScope && user.apiScope !== "write") throw new HttpError(403, "Dieses API-Token darf nur lesen.");
   return await transaction(async () => {
+    await lockFor(linkKey(user.id, input.deviceId, input.calendarId));
     const link = await one<LinkRow>(
       "SELECT * FROM device_calendar_links WHERE user_id=? AND device_id=? AND calendar_id=? AND unlinked_at IS NULL",
       user.id,
@@ -464,6 +570,9 @@ export async function unlinkDeviceCalendar(user: Identity, raw: unknown) {
     );
     if (!link) throw new HttpError(404, "Nicht gefunden.");
     const databaseId = link.page_id;
+    if (databaseId) await lockFor(pageKey(databaseId));
+    const next = !link.standby_of && (await one<LinkRow>("SELECT * FROM device_calendar_links WHERE page_id=? AND id<>? AND unlinked_at IS NULL ORDER BY COALESCE(last_sync_at,0) DESC LIMIT 1", databaseId, link.id));
+    if (next) await takeOver(next);
     await unlink(link.id);
     return { ok: true, databaseId, databaseKept: !!databaseId };
   }, user);

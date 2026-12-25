@@ -36,6 +36,12 @@ The events show in the colour their calendar has on the device: in the database'
 
 In the list beside it (above it on phones, under **Calendars**) you hide single calendars and show them again. Flowplan remembers that, and whether you chose the month or the week, on this device. A click opens the event; create and move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so.
 
+## The same calendar on several devices {since=0.17.0}
+
+If you connected the same calendar on two devices, such as an iPhone and a Mac, its events appear twice. Merge them under **Settings → Calendars & issues → Connected calendars**: in the `⋯` menu of one choose **Merge with …** and the other calendar. The other one's database stays, this one goes to the trash, including properties and content you added there.
+
+One device then brings the events, and the other changes nothing. When the first has not synced for a day, or you disconnect it, the other takes over. To separate the calendars again, choose **Disconnect** for one and connect it again in the app.
+
 ## Overview and disconnecting {since=0.16.0}
 
 **Settings → Calendars & issues → Connected calendars** lists your calendars next to Google, Outlook and CalDAV, with device, database, last sync and number of events. **Disconnect** in the `⋯` menu ends it: the database stays as a normal database, and its records become editable. Deleting the database disconnects the calendar too. Either way the app brings nothing more in until you connect the calendar again in the app – that makes a new database.

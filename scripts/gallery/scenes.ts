@@ -5622,6 +5622,7 @@ const databaseScenes: Scene[] = [
           json: [
             { deviceId: "d1", deviceName: "Anna's iPhone", platform: "ios", calendarId: "home", title: "Home", account: "iCloud", color: "#ff9500", customColor: null, databaseId: "00000000-0000-4000-8000-00000000c002", databaseTitle: "Home (iPhone)", lastSync: now - hour / 4, count: 48 },
             { deviceId: "d2", deviceName: "MacBook Air", platform: "macos", calendarId: "birthdays", title: "Birthdays", account: null, color: "#34c759", customColor: "#af52de", databaseId: "00000000-0000-4000-8000-00000000c003", databaseTitle: "Birthdays", lastSync: now - 3 * hour, count: 1 },
+            { deviceId: "d2", deviceName: "MacBook Air", platform: "macos", calendarId: "home", title: "Home", account: "iCloud", color: "#ff9500", customColor: null, databaseId: "00000000-0000-4000-8000-00000000c002", databaseTitle: "Home (iPhone)", lastSync: now - hour, count: 0, standby: true },
           ],
         }),
       );

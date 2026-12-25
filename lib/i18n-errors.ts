@@ -27,6 +27,9 @@ const exact: Record<string, string> = {
   "Die Datenbank liegt in einem verschlüsselten Bereich.": "The database is in an encrypted space.",
   "Dieser Kalender ist in Flowplan nicht mehr verbunden. Verbinde ihn in der App erneut.": "This calendar is no longer connected in Flowplan. Connect it again in the app.",
   "Dieser Kalender wird schon in einen anderen Arbeitsbereich übernommen.": "This calendar is already brought into another workspace.",
+  "Diese Kalender sind schon zusammengeführt.": "These calendars are already merged.",
+  "Die Kalender liegen in verschiedenen Arbeitsbereichen.": "The calendars are in different workspaces.",
+  "Der Kalender wurde gerade geändert. Bitte erneut versuchen.": "The calendar was just changed. Please try again.",
   "Dieser Termin kommt aus einem Gerätekalender und kann nur dort geändert werden.": "This event comes from a device calendar and can only be changed there.",
   // The kept scheduled backups: check and restore (#1390, lib/backup-catalog.ts).
   "Ungültiger Name einer Sicherung.": "Invalid backup name.",

@@ -18,7 +18,7 @@ import { localizedMessage } from "@/lib/i18n-errors";
 import { withDevice } from "@/lib/mobile-device-route";
 import { writerOf } from "@/lib/mobile-widgets";
 import { readTextLimited } from "@/lib/request-body";
-import { DEVICE_CALENDAR_MAX_BODY, deviceCalendarLinks, limitDeviceCalendars, setDeviceCalendarColor, syncDeviceCalendar, unlinkDeviceCalendar } from "@/lib/device-calendars";
+import { DEVICE_CALENDAR_MAX_BODY, deviceCalendarLinks, limitDeviceCalendars, mergeDeviceCalendars, setDeviceCalendarColor, syncDeviceCalendar, unlinkDeviceCalendar } from "@/lib/device-calendars";
 import type { Identity } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -68,6 +68,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ path?: 
     if (path === "color") {
       limitDeviceCalendars(user);
       return NextResponse.json(await setDeviceCalendarColor(user, await json(req)), { headers });
+    }
+    if (path === "merge") {
+      limitDeviceCalendars(user);
+      return NextResponse.json(await mergeDeviceCalendars(user, await json(req)), { headers });
     }
     if (path === "unlink") return NextResponse.json(await unlinkDeviceCalendar(user, await json(req)), { headers });
     throw new HttpError(404, "Nicht gefunden.");

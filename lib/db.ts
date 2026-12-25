@@ -2964,6 +2964,10 @@ export function migrateDeviceCalendars(d: DatabaseSync) {
   // ignores the column.
   if (!(d.prepare("PRAGMA table_info(device_calendar_links)").all() as { name: string }[]).some((c) => c.name === "custom_color"))
     d.exec("ALTER TABLE device_calendar_links ADD COLUMN custom_color TEXT");
+  // Merged calendars (#1757): the link that brings the events into the same
+  // database; this one only steps in. NULL: it brings them itself.
+  if (!(d.prepare("PRAGMA table_info(device_calendar_links)").all() as { name: string }[]).some((c) => c.name === "standby_of"))
+    d.exec("ALTER TABLE device_calendar_links ADD COLUMN standby_of TEXT");
 }
 export function migrateViewPersonalFilters(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS view_personal_filters(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,view_id TEXT NOT NULL,filter_group TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,page_id,view_id));

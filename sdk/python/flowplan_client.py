@@ -6725,6 +6725,10 @@ class FlowplanClient:
         """Choose a device calendar's colour — Since 0.17.0. The colour the calendar's events have in Flowplan, for the caller's own calendars only. `color: null` goes back to the device's colour (`source.color` of the sync). Later syncs never change a chosen colour. (POST /api/device-calendars/color)"""
         return self._json("POST", "/api/device-calendars/color", json_body=body, headers=headers)
 
+    def device_calendar_merge(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Merge the same calendar of two devices — Since 0.17.0. For two of the caller's own calendars in one workspace. The database of `into` stays, the other one goes to the trash. One device then brings the events; syncs of the other are answered without changing anything until the first has not synced for a day or is disconnected. (POST /api/device-calendars/merge)"""
+        return self._json("POST", "/api/device-calendars/merge", json_body=body, headers=headers)
+
     def device_calendar_unlink_post(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Disconnect a device calendar (POST) — Since 0.16.0. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink)"""
         return self._json("POST", "/api/device-calendars/unlink", json_body=body, headers=headers)
