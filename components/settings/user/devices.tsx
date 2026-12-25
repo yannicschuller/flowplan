@@ -7,6 +7,7 @@ import { useState } from "react";
 import { GearSix } from "@phosphor-icons/react";
 import { INSTALL_HINT_LIMIT, installHintCount, installHintOn, type InstallHintStep } from "@/lib/install-hint";
 import { openDesktopSettings, useDesktopSettings } from "@/lib/desktop-settings";
+import { openMobileSettings, useMobileSettings } from "@/lib/native-app";
 import { desktopOnMac } from "@/lib/native-app";
 import { OfflineSettings } from "../../offline-settings";
 import { SettingGroup, SettingRow, SwitchRow } from "../../settings-ui";
@@ -20,6 +21,7 @@ export default function DevicesSection() {
   const { boot } = useUserSettings();
   return (
     <>
+      <MobileAppCard />
       <DesktopAppCard />
       <OfflineSettings userId={boot.user.id} workspaceId={boot.workspace.id} spaces={boot.spaces} pages={boot.pages} appsExtra={<InstallHintRow />} />
       <OwnDisplays />
@@ -56,6 +58,27 @@ function InstallHintRow() {
       checked={installHintOn(count)}
       onChange={choose}
     />
+  );
+}
+
+// "App-Einstellungen" (#1756): what the iPhone and Android app keeps for
+// itself. Only inside the app.
+function MobileAppCard() {
+  const t = useT();
+  const available = useMobileSettings();
+  if (!available) return null;
+  return (
+    <SettingGroup id="mobile-app" title={t("App auf diesem Gerät", "App on this device")}>
+      <SettingRow
+        label={t("App-Einstellungen", "App settings")}
+        description={t("Profile, Gerätekalender, App-Sperre, Widgets und mehr – nur für dieses Gerät.", "Profiles, device calendars, app lock, widgets and more – for this device only.")}
+      >
+        <button type="button" className="button" onClick={() => openMobileSettings()}>
+          <GearSix size={16} aria-hidden />
+          {t("App-Einstellungen öffnen", "Open app settings")}
+        </button>
+      </SettingRow>
+    </SettingGroup>
   );
 }
 

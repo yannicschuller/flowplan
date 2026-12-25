@@ -5664,7 +5664,8 @@
    "heading": "Einen Kalender verbinden",
    "anchor": "einen-kalender-verbinden",
    "paragraphs": [
-    "Du wählst die Kalender in der App unter Gerätekalender aus und erlaubst ihr beim ersten Mal den Zugriff auf deine Kalender. Bei der ersten Übernahme legt Flowplan die Datenbank „Kalender (Gerät)“ an, etwa „Privat (Annas iPhone)“ – in deinem ersten privaten Bereich des Arbeitsbereichs, nie in einem verschlüsselten; ohne privaten Bereich entsteht einer namens „Privat“. Die Datenbank öffnet in der Kalenderansicht.",
+    "Du wählst die Kalender in den App-Einstellungen unter Kalender (bis App 1.6.1: Gerätekalender) aus und erlaubst der App beim ersten Mal den Zugriff. Auf iPhone, iPad und Android öffnest du sie über Einstellungen → Offline & Geräte → App-Einstellungen öffnen {since=0.17.0}, über Einstellungen → Benachrichtigungen → App-Einstellungen öffnen oder über Einstellungen → Kalender & Issues → Kalender verbinden → Kalender auf diesem Gerät {since=0.17.0}.",
+    "Bei der ersten Übernahme legt Flowplan die Datenbank „Kalender (Gerät)“ an, etwa „Privat (Annas iPhone)“ – in deinem ersten privaten Bereich des Arbeitsbereichs, nie in einem verschlüsselten; ohne privaten Bereich entsteht einer namens „Privat“. Die Datenbank öffnet in der Kalenderansicht.",
     "Danach gleicht die App den Kalender regelmäßig ab: Neue Termine kommen dazu, geänderte werden aktualisiert, und Termine, die es auf dem Gerät nicht mehr gibt, wandern in den Papierkorb."
    ]
   },
@@ -5694,6 +5695,16 @@
    "paragraphs": [
     "Alle Kalender unten im Tab Kalender der Seitenleiste zeigt die Termine aller Kalender des Arbeitsbereichs zusammen, als Monat oder Woche: die Kalender- und Timeline-Ansichten der Datenbanken, die du öffnen darfst, abgeglichene Kalender, Gerätekalender und geplante Meetings. Jeder Eintrag hat die Farbe seines Kalenders; Kalender ohne eigene Farbe bekommen eine feste.",
     "In der Liste daneben (auf dem Handy darüber, unter Kalender) blendest du einzelne Kalender aus und wieder ein. Flowplan merkt sich das und die Wahl zwischen Monat und Woche auf diesem Gerät. Ein Klick öffnet den Termin; anlegen und verschieben kannst du Termine in ihrer Datenbank. Auf dem Handy stehen die Termine des gewählten Tages unter dem Monat. Sind es sehr viele, zeigt Flowplan einen Teil und weist darauf hin."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Gerätekalender",
+   "heading": "Derselbe Kalender auf mehreren Geräten",
+   "anchor": "derselbe-kalender-auf-mehreren-geraeten",
+   "paragraphs": [
+    "Hast du denselben Kalender auf zwei Geräten verbunden, etwa auf iPhone und Mac, erscheinen seine Termine doppelt. Unter Einstellungen → Kalender & Issues → Verbundene Kalender führst du sie zusammen: Wähle im ⋯-Menü des einen Zusammenführen mit … und den anderen Kalender. Dessen Datenbank bleibt, die andere kommt in den Papierkorb, auch eigene Eigenschaften und Inhalte darin.",
+    "Danach bringt ein Gerät die Termine, und das andere ändert nichts. Hat das erste einen Tag lang nicht abgeglichen oder trennst du es, übernimmt das andere. Um die Kalender wieder zu trennen, wähle bei einem Trennen und verbinde ihn in der App neu."
    ]
   },
   {
@@ -27864,7 +27875,8 @@
    "heading": "Connecting a calendar",
    "anchor": "connecting-a-calendar",
    "paragraphs": [
-    "You pick the calendars in the app under Device calendars and allow it to read your calendars the first time. On the first sync Flowplan makes the database “Calendar (device)”, for example “Private (Anna's iPhone)” – in your first private space of the workspace, never an encrypted one; without a private space it makes one called “Private”. The database opens in its calendar view.",
+    "You pick the calendars in the app settings under Calendars (up to app 1.6.1: Device calendars) and allow the app to read them the first time. On iPhone, iPad and Android you open them under Settings → Offline & devices → Open app settings {since=0.17.0}, under Settings → Notifications → Open app settings or under Settings → Calendars & issues → Connect a calendar → Calendars on this device {since=0.17.0}.",
+    "On the first sync Flowplan makes the database “Calendar (device)”, for example “Private (Anna's iPhone)” – in your first private space of the workspace, never an encrypted one; without a private space it makes one called “Private”. The database opens in its calendar view.",
     "After that the app syncs the calendar regularly: new events are added, changed ones are updated, and events that are no longer on the device go to the trash."
    ]
   },
@@ -27894,6 +27906,16 @@
    "paragraphs": [
     "All calendars at the bottom of the sidebar's Calendar tab shows the events of every calendar in the workspace together, as a month or a week: the calendar and timeline views of the databases you may open, synced calendars, device calendars and scheduled meetings. Every entry has its calendar's colour; calendars without one of their own get a fixed one.",
     "In the list beside it (above it on phones, under Calendars) you hide single calendars and show them again. Flowplan remembers that, and whether you chose the month or the week, on this device. A click opens the event; create and move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so."
+   ]
+  },
+  {
+   "slug": "device-calendars",
+   "page": "Device calendars",
+   "heading": "The same calendar on several devices",
+   "anchor": "the-same-calendar-on-several-devices",
+   "paragraphs": [
+    "If you connected the same calendar on two devices, such as an iPhone and a Mac, its events appear twice. Merge them under Settings → Calendars & issues → Connected calendars: in the ⋯ menu of one choose Merge with … and the other calendar. The other one's database stays, this one goes to the trash, including properties and content you added there.",
+    "One device then brings the events, and the other changes nothing. When the first has not synced for a day, or you disconnect it, the other takes over. To separate the calendars again, choose Disconnect for one and connect it again in the app."
    ]
   },
   {

@@ -5,9 +5,10 @@
 // (lib/device-calendars.ts) – which device, which calendar, the last sync
 // how many events and its colour in Flowplan (the device's until another one
 // is chosen, #1737). Connecting happens in the apps; here only "Trennen"
-// (the database stays, as a normal one) and opening the database.
+// (the database stays, as a normal one), opening the database and merging
+// the same calendar of two devices (#1757).
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowCounterClockwise, ArrowSquareOut, DeviceMobile, Laptop, LinkBreak } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowSquareOut, ArrowsMerge, DeviceMobile, Laptop, LinkBreak } from "@phosphor-icons/react";
 import { pageLocationHash } from "@/lib/page-location";
 import { CalendarListRow, RowMenu, useSynced } from "./calendar-connections";
 import { useT } from "./i18n";
@@ -29,6 +30,8 @@ type Link = {
   databaseTitle: string;
   lastSync: number | null;
   count: number;
+  workspaceId?: string;
+  standby?: boolean;
 };
 const platformName = (platform: string) => (platform === "ios" ? "iPhone / iPad" : platform === "android" ? "Android" : platform === "macos" ? "Mac" : platform);
 
@@ -75,10 +78,43 @@ export function DeviceCalendarRows({ devices, onError }: { devices: DeviceCalend
   const [busy, setBusy] = useState(false);
   const { links, load } = devices;
   if (!links?.length) return null;
-  const disconnect = async (link: Link) => {
+  const nameOf = (link: Link) => link.title || t("Kalender", "Calendar");
+  const deviceOf = (link: Link) => link.deviceName || platformName(link.platform);
+  // The calendars of the other devices this one can be merged with, those
+  // of the same name first.
+  const partners = (link: Link) =>
+    links
+      .filter((other) => !other.standby && other.deviceId !== link.deviceId && other.databaseId !== link.databaseId && other.workspaceId === link.workspaceId)
+      .sort((a, b) => Number(nameOf(b) === nameOf(link)) - Number(nameOf(a) === nameOf(link)));
+  const merge = async (link: Link, into: Link) => {
     if (
       !(await confirmDanger(
-        t(`„${link.title}“ trennen? Die Datenbank bleibt als normale Datenbank, die App übernimmt keine Termine mehr hinein.`, `Disconnect “${link.title}”? The database stays as a normal database; the app no longer brings events into it.`),
+        t(
+          `„${nameOf(link)}“ (${deviceOf(link)}) mit „${nameOf(into)}“ (${deviceOf(into)}) zusammenführen? Die Datenbank „${into.databaseTitle}“ bleibt. „${link.databaseTitle}“ kommt in den Papierkorb, auch was du dort selbst ergänzt hast.`,
+          `Merge “${nameOf(link)}” (${deviceOf(link)}) with “${nameOf(into)}” (${deviceOf(into)})? The database “${into.databaseTitle}” stays. “${link.databaseTitle}” goes to the trash, including what you added there yourself.`,
+        ),
+        t("Zusammenführen", "Merge calendars"),
+      ))
+    )
+      return;
+    setBusy(true);
+    try {
+      await api("/api/device-calendars/merge", { deviceId: link.deviceId, calendarId: link.calendarId, into: { deviceId: into.deviceId, calendarId: into.calendarId } });
+      await load();
+      window.dispatchEvent(new Event(CALENDAR_CHANGED_EVENT));
+    } catch (e) {
+      onError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const disconnect = async (link: Link) => {
+    const merged = links.some((other) => other !== link && other.databaseId === link.databaseId);
+    if (
+      !(await confirmDanger(
+        merged
+          ? t(`„${nameOf(link)}“ auf ${deviceOf(link)} trennen? Die Termine kommen weiter von deinem anderen Gerät.`, `Disconnect “${nameOf(link)}” on ${deviceOf(link)}? The events keep coming from your other device.`)
+          : t(`„${link.title}“ trennen? Die Datenbank bleibt als normale Datenbank, die App übernimmt keine Termine mehr hinein.`, `Disconnect “${link.title}”? The database stays as a normal database; the app no longer brings events into it.`),
         t("Trennen", "Disconnect"),
       ))
     )
@@ -108,27 +144,35 @@ export function DeviceCalendarRows({ devices, onError }: { devices: DeviceCalend
   return (
     <ul className="calendar-list" id="device-calendars" aria-label={t("Gerätekalender", "Device calendars")}>
       {links.map((link) => {
-        const name = link.title || t("Kalender", "Calendar");
+        const name = nameOf(link);
+        const lead = link.standby ? links.find((other) => !other.standby && other.databaseId === link.databaseId) : undefined;
         return (
           <CalendarListRow
             key={`${link.deviceId}:${link.calendarId}`}
             icon={link.platform === "macos" ? <Laptop size={18} /> : <DeviceMobile size={18} />}
             name={name}
-            source={[link.deviceName || platformName(link.platform), link.account].filter(Boolean).join(" · ")}
-            status={`${synced(link.lastSync)} · ${link.count === 1 ? t("1 Termin", "1 event") : t(`${link.count} Termine`, `${link.count} events`)} · ${link.databaseTitle}`}
+            source={[deviceOf(link), link.account].filter(Boolean).join(" · ")}
+            status={lead ? t(`Zusammengeführt · Termine kommen von „${deviceOf(lead)}“ · ${lead.databaseTitle}`, `Merged · events come from “${deviceOf(lead)}” · ${lead.databaseTitle}`) : `${synced(link.lastSync)} · ${link.count === 1 ? t("1 Termin", "1 event") : t(`${link.count} Termine`, `${link.count} events`)} · ${link.databaseTitle}`}
             menu={
               <>
-                <ColorField
+                {!link.standby && <ColorField
                   label={t(`Farbe von ${name}`, `Colour of ${name}`)}
                   value={shownCalendarColor({ color: link.color, custom_color: link.customColor }) ?? "#868e96"}
                   onChoose={(color) => paint(link, color)}
-                />
+                />}
                 <RowMenu
-                  label={t(`Aktionen für ${name}`, `Actions for ${name}`)}
+                  label={links.filter((other) => nameOf(other) === name).length > 1 ? t(`Aktionen für ${name} (${deviceOf(link)})`, `Actions for ${name} (${deviceOf(link)})`) : t(`Aktionen für ${name}`, `Actions for ${name}`)}
                   disabled={busy}
                   items={[
                     { icon: <ArrowSquareOut size={16} />, label: t("Datenbank öffnen", "Open database"), run: () => location.assign(`/${pageLocationHash({ pageId: link.databaseId })}`) },
-                    ...(link.customColor ? [{ icon: <ArrowCounterClockwise size={16} />, label: t("Farbe des Geräts verwenden", "Use the device's colour"), run: () => void paint(link, null) }] : []),
+                    ...(link.standby
+                      ? []
+                      : partners(link).map((other) => ({
+                          icon: <ArrowsMerge size={16} />,
+                          label: t(`Zusammenführen mit „${nameOf(other)}“ (${deviceOf(other)})`, `Merge with “${nameOf(other)}” (${deviceOf(other)})`),
+                          run: () => void merge(link, other),
+                        }))),
+                    ...(link.customColor && !link.standby ? [{ icon: <ArrowCounterClockwise size={16} />, label: t("Farbe des Geräts verwenden", "Use the device's colour"), run: () => void paint(link, null) }] : []),
                     "separator",
                     { icon: <LinkBreak size={16} />, label: t("Trennen", "Disconnect"), danger: true, run: () => void disconnect(link) },
                   ]}

@@ -5622,6 +5622,7 @@ const databaseScenes: Scene[] = [
           json: [
             { deviceId: "d1", deviceName: "Anna's iPhone", platform: "ios", calendarId: "home", title: "Home", account: "iCloud", color: "#ff9500", customColor: null, databaseId: "00000000-0000-4000-8000-00000000c002", databaseTitle: "Home (iPhone)", lastSync: now - hour / 4, count: 48 },
             { deviceId: "d2", deviceName: "MacBook Air", platform: "macos", calendarId: "birthdays", title: "Birthdays", account: null, color: "#34c759", customColor: "#af52de", databaseId: "00000000-0000-4000-8000-00000000c003", databaseTitle: "Birthdays", lastSync: now - 3 * hour, count: 1 },
+            { deviceId: "d2", deviceName: "MacBook Air", platform: "macos", calendarId: "home", title: "Home", account: "iCloud", color: "#ff9500", customColor: null, databaseId: "00000000-0000-4000-8000-00000000c002", databaseTitle: "Home (iPhone)", lastSync: now - hour, count: 0, standby: true },
           ],
         }),
       );
@@ -5679,6 +5680,35 @@ const databaseScenes: Scene[] = [
       await wizard.locator('label[data-kind="caldav"]').click();
       await wizard.getByRole("button", { name: "Next", exact: true }).click();
       await wizard.getByLabel("Server address").waitFor();
+    },
+  },
+  // In the phone app: the device's own calendars, chosen in its settings (#1756).
+  {
+    id: "calendar-connect-device",
+    group: "Dialogs",
+    title: "Connect a calendar: calendars on this device (app)",
+    path: "#settings/connections",
+    covers: ["components/calendar-wizard.tsx", "lib/native-app.ts"],
+    steps: async (page) => {
+      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.1", openSettings: () => {} })`);
+      await page.reload();
+      await button(page, "Connect a calendar").first().click();
+      const wizard = page.getByRole("dialog", { name: "Connect a calendar" });
+      await wizard.locator('label[data-kind="device"]').click();
+      await button(page, "Open app settings").waitFor();
+    },
+  },
+  // In the phone app: the row to its own settings (#1756).
+  {
+    id: "settings-devices-app",
+    group: "Settings",
+    title: "Settings – Offline & devices in the phone app",
+    path: "#settings/devices",
+    covers: ["components/settings/user/devices.tsx"],
+    steps: async (page) => {
+      await page.addInitScript(`window.FlowplanApp = Object.freeze({ platform: "ios", version: "1.6.1", openSettings: () => {} })`);
+      await page.reload();
+      await page.locator("#mobile-app").scrollIntoViewIfNeeded();
     },
   },
   // A new database for the calendar (#1752); the account and its calendars

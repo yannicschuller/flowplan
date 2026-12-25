@@ -4360,7 +4360,7 @@ tr:hover .row-open,
   margin: 12px 0 20px;
 }
 /* In the row with the selects ("Weekends"), without a form field's space below. */
-.calendar-controls > .checkbox-label {
+.calendar-options > .checkbox-label {
   margin-bottom: 0;
 }
 .calendar-controls input,

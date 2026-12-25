@@ -30,11 +30,13 @@ import {
   Circle,
   CloudArrowDown,
   Database as DatabaseIcon,
+  DeviceMobile,
   Key,
   Link as LinkIcon,
   Notebook,
   PlugsConnected,
 } from "@phosphor-icons/react";
+import { deviceCalendarSettings } from "@/lib/native-app";
 import { datedViews, mappingState, sameCalendar, type CalendarSyncStatus } from "@/lib/calendar-sync-view";
 import {
   ICS_REFRESH_MIN,
@@ -104,7 +106,9 @@ const tileName = (t: T, tile: KindTile) =>
       ? `${providerName(tile.provider!)}${tile.account ? ` · ${tile.account}` : ""}`
       : tile.kind === "caldav"
         ? t("CalDAV-Konto", "CalDAV account")
-        : providerName(tile.kind);
+        : tile.kind === "device"
+          ? t("Kalender auf diesem Gerät", "Calendars on this device")
+          : providerName(tile.kind);
 const tileValue = (tile: KindTile) => (tile.kind === "account" ? `account:${tile.connectionId}` : tile.kind);
 
 export function CalendarWizard({
@@ -190,8 +194,9 @@ export function CalendarWizard({
   }, [connectionId, draft.kind]);
 
   const ids = calendarSteps(draft.kind);
+  const deviceSettings = deviceCalendarSettings();
   const current = ids[Math.min(step, ids.length - 1)];
-  const tiles = kindTiles(status, { journals: journals.length, demo });
+  const tiles = kindTiles(status, { journals: journals.length, demo, device: !!deviceSettings });
   const dirty = !!done || JSON.stringify(draft) !== JSON.stringify(start) || !!connected;
 
   const change: Change = (patch) => {
@@ -261,6 +266,12 @@ export function CalendarWizard({
 
   const submit = async () => {
     if (busy) return;
+    // Chosen in the app's own settings, which open over the page.
+    if (draft.kind === "device") {
+      await close();
+      deviceSettings?.();
+      return;
+    }
     if (draft.kind === "google" || draft.kind === "microsoft") {
       finished.current = true;
       window.location.href = `/api/calendar-sync/connect/${draft.kind}`;
@@ -370,7 +381,7 @@ export function CalendarWizard({
       }}
       firstFocus={draft.kind === "ics" ? urlField : undefined}
       quick={draft.kind === "ics" ? { continueLabel: t("Weiter einrichten", "Continue setting up"), submitLabel: t("Verbinden", "Connect") } : undefined}
-      submitLabel={signIn ? t(`Bei ${providerName(draft.kind)} anmelden`, `Sign in with ${providerName(draft.kind)}`) : t("Verbinden", "Connect")}
+      submitLabel={draft.kind === "device" ? t("App-Einstellungen öffnen", "Open app settings") : signIn ? t(`Bei ${providerName(draft.kind)} anmelden`, `Sign in with ${providerName(draft.kind)}`) : t("Verbinden", "Connect")}
       submitDisabled={draft.kind === "ics" && step === 0 && !draft.icsUrl.trim()}
       busy={busy}
       busyLabel={t("Verbinde …", "Connecting …")}
@@ -420,6 +431,7 @@ function KindStep({
     const weight = on ? "fill" : "duotone";
     if (tile.kind === "ics") return <LinkIcon size={26} weight={weight} aria-hidden />;
     if (tile.kind === "caldav") return <Key size={26} weight={weight} aria-hidden />;
+    if (tile.kind === "device") return <DeviceMobile size={26} weight={weight} aria-hidden />;
     if (tile.kind === "account") return <PlugsConnected size={26} weight={weight} aria-hidden />;
     return <CalendarCheck size={26} weight={weight} aria-hidden />;
   };
@@ -428,7 +440,9 @@ function KindStep({
       ? journals.length
         ? t("Termine eines Kalenders in der Tagesleiste deines Journals – nur lesen.", "A calendar's events in your journal's day bar – read only.")
         : t("Dafür braucht es ein Journal, in dem du schreiben darfst.", "This needs a journal you may write in.")
-      : tile.kind === "account"
+      : tile.kind === "device"
+        ? t("Nur lesen: Wähle sie in den App-Einstellungen aus.", "Read only: choose them in the app settings.")
+        : tile.kind === "account"
         ? t("Schon verbunden: einen Kalender davon mit einer Ansicht synchronisieren.", "Connected already: sync one of its calendars with a view.")
         : tile.kind === "caldav"
           ? t("Nextcloud, iCloud, Fastmail, mailbox.org … – in beide Richtungen.", "Nextcloud, iCloud, Fastmail, mailbox.org … – both ways.")

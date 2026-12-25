@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Gerätekalender: Denselben Kalender von zwei Geräten, etwa iPhone und Mac, führst du jetzt zu einer Datenbank zusammen, ohne doppelte Termine.",
+  "en": "Device calendars: the same calendar from two devices, such as an iPhone and a Mac, can now be merged into one database without duplicate events.",
+  "issues": [
+    1757
+  ]
+}

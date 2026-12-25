@@ -169,3 +169,27 @@ test("settings: the connected calendars as one list, the iPhone picker folded wi
     await context.close();
   }
 });
+
+test("two devices' calendars are merged from the ⋯ menu", async ({ browser }, info) => {
+  test.skip(!process.env.FLOWPLAN_DATA_DIR, "FLOWPLAN_DATA_DIR of the test server is required.");
+  const context = await account(browser, info.project.name === "mobile");
+  try {
+    const page = await context.newPage();
+    const [first, second, workspaceId] = [randomUUID(), randomUUID(), randomUUID()];
+    let merged: unknown = null;
+    await page.route("**/api/device-calendars/merge", async (route) => {
+      merged = route.request().postDataJSON();
+      await route.fulfill({ json: { ok: true, databaseId: first, trashedDatabaseId: second } });
+    });
+    const link = (deviceId: string, deviceName: string, databaseId: string, standby = false) => ({ deviceId, deviceName, platform: "ios", calendarId: "home", title: "Zuhause", account: "iCloud", color: null, customColor: null, workspaceId, databaseId, databaseTitle: `Zuhause (${deviceName})`, lastSync: Date.now(), count: 7, standby });
+    await page.route("**/api/device-calendars", (route) => route.fulfill({ json: [link("d1", "iPhone", first), merged ? { ...link("d2", "iPad", first, true), databaseTitle: "Zuhause (iPhone)" } : link("d2", "iPad", second)] }));
+    await page.goto(`${origin}/#settings/connections`);
+    await page.getByRole("button", { name: "Aktionen für Zuhause (iPad)" }).click({ timeout: 30_000 });
+    await page.getByRole("menuitem", { name: "Zusammenführen mit „Zuhause“ (iPhone)" }).click();
+    await page.getByRole("button", { name: "Zusammenführen", exact: true }).click();
+    await expect.poll(() => merged).toEqual({ deviceId: "d2", calendarId: "home", into: { deviceId: "d1", calendarId: "home" } });
+    await expect(page.getByText("Zusammengeführt · Termine kommen von „iPhone“")).toBeVisible();
+  } finally {
+    await context.close();
+  }
+});

@@ -1,0 +1,5 @@
+{
+  "section": "fixes",
+  "de": "Kalender: In der Wochen- und Tagesansicht mit 12-Stunden-Uhr verdecken Termine die Uhrzeiten am Rand nicht mehr („8 AM“ statt „8:00 AM“), und „Wochenenden“ steht auf einer Linie mit den Feldern daneben.",
+  "en": "Calendar: in the week and day views with a 12-hour clock, events no longer cover the times at the edge (“8 AM” instead of “8:00 AM”), and “Weekends” lines up with the fields next to it."
+}
