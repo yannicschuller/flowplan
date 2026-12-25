@@ -1628,6 +1628,11 @@ label.hit-check {
     padding: 0 2px 0 6px;
     border-bottom: 1px solid var(--border);
   }
+  /* The tabs without a filter button (calendar, tasks …) keep its place,
+     so the tabs stay as wide as beside it (#1742). */
+  .sidebar[data-drawer-compact] .sidebar-tab-strip:not(:has(> .sidebar-filter-toggle)) {
+    padding-right: 46px;
+  }
   .sidebar[data-drawer-compact] .sidebar-tab-strip > .sidebar-tabs {
     flex: 1;
     min-width: 0;
@@ -1639,7 +1644,7 @@ label.hit-check {
   }
   /* The tabs: each at least 40 px wide (44 high), sharing the strip.
      While every full name fits (data-labels="all", measured by
-     components/sidebar-tabs.tsx) each tab is named at its own width;
+     components/sidebar-tabs.tsx) each tab is named, all equally wide;
      otherwise the others show their icon (with its badge) and the chosen
      one its whole name, underlined across its width – never "Kal…". */
   .sidebar[data-drawer-compact] .sidebar-tabs {
@@ -1669,15 +1674,7 @@ label.hit-check {
     flex: 0 0 auto;
   }
   .sidebar[data-drawer-compact] .sidebar-tabs[data-labels="all"] > .sidebar-tab {
-    flex: 1 0 auto;
-  }
-  .sidebar[data-drawer-compact] .sidebar-tabs[data-labels="all"] > .sidebar-tab > .sidebar-tab-name {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0;
-    overflow: visible;
-    clip-path: none;
+    min-width: max-content;
   }
   .sidebar[data-drawer-compact] .sidebar-filter-toggle {
     flex-shrink: 0;

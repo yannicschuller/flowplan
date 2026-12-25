@@ -325,14 +325,15 @@ export function SidebarTabBar({
   );
   return (
     <>
-      {after ? (
-        <div className="sidebar-tab-strip">
-          {tablist}
-          {after}
-        </div>
-      ) : (
-        tablist
-      )}
+      {/* Always in the strip (without a box of its own on larger screens,
+          app/globals.css): put around the row only once `after` came, it
+          made a new row that was never measured, so after the start the
+          drawer named only the chosen tab until another one was opened
+          (#1742). */}
+      <div className="sidebar-tab-strip">
+        {tablist}
+        {after}
+      </div>
       {menu && (
         <ContextMenu
           x={menu.x}

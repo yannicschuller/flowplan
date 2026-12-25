@@ -2849,6 +2849,22 @@ const pages: Scene[] = [
       }
     },
   })),
+  // The Tasks tab's destination menu, above the page beside it (#1735).
+  {
+    id: "sidebar-tab-tasks-target",
+    group: "Pages",
+    title: "Sidebar – Tasks tab with the destination menu open",
+    covers: ["components/chip-popover.tsx", "components/sidebar-tasks.tsx", "components/sidebar-tabs.tsx"],
+    steps: async (page, ctx) => {
+      // Into this browser's bootstrap only, as in "sidebar-tabs-all".
+      const id = await ctx.fixture({ title: "Tasks tab" });
+      await withBootstrap(page, ctx, id, { sidebarTabs: true, sidebarTabLayout: { order: ["pages", "tasks", "calendar", "chat", "mail", "favorites"], hidden: [] } });
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Tasks" }).click();
+      await page.locator("aside.sidebar .my-tasks-target button").first().click();
+      await page.locator(".my-tasks-target-panel .my-tasks-targets label").first().waitFor();
+    },
+  },
   // A tab while its data still loads: placeholder rows in the list's shape
   // at once, never an empty panel (today's events held back here).
   {
