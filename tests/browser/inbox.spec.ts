@@ -104,14 +104,19 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   // take turns in one place, the button and the arrow stay (#1765).
   if (testInfo.project.name === "desktop") {
     const steady = [comment.getByRole("button", { name: /^Antworten: / }), inbox.getByRole("button", { name: /^Zum Vorfall: / }).first(), inbox.locator(".inbox-cluster .inbox-caret")];
+    // The row opened above still has the focus, which shows its tools.
+    await similar.blur();
     for (const control of steady) {
-      const row = inbox.locator(".notification-item").filter({ has: control });
+      const row = control.locator("xpath=ancestor::li[1]");
+      const time = row.locator("> .notification-row time"),
+        tools = row.locator("> .inbox-tools");
       await page.mouse.move(1, 1);
-      await expect(row.locator("time")).toBeVisible();
+      await expect(time).toBeVisible();
+      await expect(tools).toBeHidden();
       const before = await control.boundingBox();
       await control.hover();
-      await expect(row.locator(".inbox-tools")).toBeVisible();
-      await expect(row.locator("time")).toBeHidden();
+      await expect(tools).toBeVisible();
+      await expect(time).toBeHidden();
       expect(await control.boundingBox()).toEqual(before);
     }
   }
