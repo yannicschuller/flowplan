@@ -21,6 +21,7 @@ test("places: pages with their records and threads, settings areas, screens", ()
   assert.equal(locationKey("#settings/instance/monitoring"), "settings");
   assert.equal(locationKey("#admin/monitoring"), "settings");
   assert.equal(locationKey("#inbox"), "inbox");
+  assert.equal(locationKey("#calendars"), "calendars");
   // Quick actions and broken links are no place.
   assert.equal(locationKey("#search"), null);
   assert.equal(locationKey("#page=nope"), null);

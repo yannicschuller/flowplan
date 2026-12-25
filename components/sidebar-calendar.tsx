@@ -13,7 +13,7 @@
 // once more. A day of the strip scrolls the agenda to it; a day outside
 // the agenda (or one without entries) shows on its own.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { CalendarBlank, CalendarCheck, CaretDown, CaretLeft, CaretRight, LinkSimple, PhoneCall } from "@phosphor-icons/react";
+import { CalendarBlank, CalendarCheck, CalendarDots, CaretDown, CaretLeft, CaretRight, LinkSimple, PhoneCall } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 import { api } from "./ui";
 import { LOCALE_TAG, WEEK_START } from "@/lib/locale-tag";
@@ -476,6 +476,17 @@ export default function SidebarCalendar({
       )}
 
       <div className="sidebar-calendar-foot">
+        <a
+          href="#calendars"
+          className="sidebar-calendar-link"
+          onClick={(e) => {
+            e.preventDefault();
+            onNavigate("calendars");
+          }}
+        >
+          <CalendarDots size={14} aria-hidden />
+          {t("Alle Kalender", "All calendars")}
+        </a>
         {meetings && (
           <a
             href="#meetings"

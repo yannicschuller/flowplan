@@ -2853,6 +2853,61 @@ const pages: Scene[] = [
       }
     },
   })),
+  // "All calendars" (components/all-calendars.tsx, #1738), opened from the
+  // tab: month and week with the calendars in their colours, one of them
+  // hidden; answered here with entries around the gallery's fixed day.
+  ...(["month", "week"] as const).map((mode) => ({
+    id: `all-calendars-${mode}`,
+    group: "Pages" as const,
+    title: `All calendars – ${mode}`,
+    covers: ["components/all-calendars.tsx", "app/all-calendars.css", "components/database-calendar.tsx", "lib/calendar-color.ts"],
+    steps: async (page: Page, ctx: SceneContext) => {
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["scheduling", "calls"] });
+      await routeSidebarAgenda(page);
+      const calendars = [
+        { id: "00000000-0000-4000-8000-00000000ca01", name: "Team calendar" },
+        { id: "00000000-0000-4000-8000-00000000ca02", name: "Home (iPhone)", color: "#ff9500" },
+        { id: "00000000-0000-4000-8000-00000000ca03", name: "Roadmap" },
+        { id: "00000000-0000-4000-8000-00000000ca04", name: "Birthdays", color: "#af52de" },
+      ];
+      const event = (n: number, calendar: number, title: string, start: string, end: string) => ({
+        id: `event-${n}`,
+        title,
+        start,
+        end,
+        timed: start.includes("T"),
+        pageId: calendars[calendar].id,
+        rowId: `00000000-0000-4000-8000-0000000ce0${String(n).padStart(2, "0")}`,
+      });
+      const events = [
+        event(1, 0, "Company holiday planning", "2026-10-15", "2026-10-16"),
+        event(2, 0, "Customer workshop", "2026-10-14T08:00:00Z", "2026-10-14T11:00:00Z"),
+        event(3, 0, "Board meeting", "2026-10-21T13:00:00Z", "2026-10-21T14:30:00Z"),
+        event(4, 1, "Dentist", "2026-10-15T14:00:00Z", "2026-10-15T15:00:00Z"),
+        event(5, 1, "Lunch with Sam", "2026-10-16T10:30:00Z", "2026-10-16T11:30:00Z"),
+        event(6, 1, "Weekend trip", "2026-10-23", "2026-10-25"),
+        event(7, 2, "Release 2.4", "2026-10-13", "2026-10-13"),
+        event(8, 3, "Grandma's birthday", "2026-10-17", "2026-10-17"),
+      ];
+      await page.route("**/api/home/calendars", (route) => {
+        const asked = route.request().postDataJSON() as { from: string; to: string; hidden: string[] };
+        return route.fulfill({ json: { from: asked.from, to: asked.to, calendars, events: events.filter((e) => !asked.hidden.includes(e.pageId)), capped: false } });
+      });
+      await ctx.open("#home");
+      if (ctx.phone) await openDrawer(page);
+      await page.locator("aside.sidebar").getByRole("tab", { name: "Calendar" }).click();
+      await page.locator("aside.sidebar").getByRole("link", { name: "All calendars" }).click();
+      const screen = page.locator(".all-calendars");
+      await screen.locator(".calendar-tinted").first().waitFor();
+      if (mode === "week") {
+        if (ctx.phone) await screen.getByRole("button", { name: "Calendar options" }).click();
+        await screen.getByLabel("Calendar: view", { exact: true }).selectOption("week");
+        if (ctx.phone) await screen.locator("summary").click();
+        await screen.getByRole("checkbox", { name: "Birthdays" }).uncheck();
+        await screen.locator(".calendar-time-event").first().waitFor();
+      }
+    },
+  })),
   // A tab while its data still loads: placeholder rows in the list's shape
   // at once, never an empty panel (today's events held back here).
   {

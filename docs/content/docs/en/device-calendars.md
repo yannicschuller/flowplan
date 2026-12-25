@@ -1,5 +1,5 @@
 ---
-keywords: colour, calendar colour, device calendars, calendar, iPhone, iPad, Android, Mac, On My iPhone, Exchange, local calendar, EventKit, read-only
+keywords: all calendars, combined calendar, hide calendars, colour, calendar colour, device calendars, calendar, iPhone, iPad, Android, Mac, On My iPhone, Exchange, local calendar, EventKit, read-only
 ---
 
 # Device calendars
@@ -27,6 +27,12 @@ Above the database it says where it comes from: “From the calendar “Private�
 ## Colour {since=0.17.0}
 
 The events show in the colour their calendar has on the device: in the database's calendar view, in the sidebar's **Calendar** tab and in the start page's calendar widget. You choose another colour under **Settings → Calendars & issues → Connected calendars**, in the calendar's colour field. It stays, even while the app keeps syncing or the colour on the device changes; **Use the device's colour** in the `⋯` menu takes it back. If you share the database, everyone sees the same colour, and only you can change it.
+
+## All calendars in one view {since=0.17.0}
+
+**All calendars** at the bottom of the sidebar's **Calendar** [tab](/pages-and-spaces#tabs-in-the-sidebar) shows the events of every calendar in the workspace together, as a month or a week: the calendar and timeline views of the databases you may open, synced calendars, device calendars and [scheduled meetings](/scheduled-meetings). Every entry has its calendar's colour; calendars without one of their own get a fixed one.
+
+In the list beside it (above it on phones, under **Calendars**) you hide single calendars and show them again. Flowplan remembers that, and whether you chose the month or the week, on this device. A click opens the event; create and move events in their database. On phones the chosen day's events are listed below the month. When there are very many, Flowplan shows a part and says so.
 
 ## Overview and disconnecting {since=0.16.0}
 
