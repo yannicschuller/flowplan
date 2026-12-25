@@ -10,6 +10,7 @@ import type { ParsedMail } from "@/lib/mail/mime";
 import type { ListedEnvelope } from "@/lib/mail-app/inbox";
 import { parseUnsubscribe, type Unsubscribe } from "@/lib/mail-app/unsubscribe";
 import { inviteCells, isInvitePart, parseInvite, type Invite } from "@/lib/mail-app/invite";
+import { addressedTo, ownAddresses } from "@/lib/mail-app/accounts";
 import { invitePeople } from "@/lib/mail-app/invite-contacts";
 import { datedViews } from "@/lib/calendar-sync-view";
 import { scheduleFields } from "@/lib/database-timeline";
@@ -62,12 +63,13 @@ function UnsubscribeDialog({ unsubscribe, envelope, onClose }: { unsubscribe: Un
   const ctx = useMailContext();
   const { runtime, snapshot } = useMail();
   const account = runtime.account(envelope.account);
+  const sender = account ? addressedTo(account, { from: null, to: envelope.to, cc: envelope.cc ?? [] }) : "";
   const host = unsubscribe.https ? new URL(unsubscribe.https).host : "";
   const sendMail = () => {
     const mailto = unsubscribe.mailto;
     if (!mailto || !account) return;
     // Exactly what the header asks for, from the address the mail came to.
-    const id = runtime.send({ accountId: account.id, message: { from: { name: account.name, address: account.email }, to: [{ address: mailto.address }], subject: mailto.subject, text: mailto.body }, draft: null, answered: null });
+    const id = runtime.send({ accountId: account.id, message: { from: { name: account.name, address: sender }, to: [{ address: mailto.address }], subject: mailto.subject, text: mailto.body }, draft: null, answered: null });
     onClose();
     const seconds = snapshot.settings.undoSeconds;
     showToast({
@@ -88,8 +90,8 @@ function UnsubscribeDialog({ unsubscribe, envelope, onClose }: { unsubscribe: Un
         {unsubscribe.mailto ? (
           <p>
             {t(
-              `Flowplan schickt von ${account?.email ?? "deinem Konto"} eine Mail an ${unsubscribe.mailto.address} mit dem Betreff „${unsubscribe.mailto.subject}“ – so, wie es der Absender verlangt, sonst nichts.`,
-              `Flowplan sends a mail from ${account?.email ?? "your account"} to ${unsubscribe.mailto.address} with the subject “${unsubscribe.mailto.subject}” – as the sender asks, nothing else.`,
+              `Flowplan schickt von ${sender || "deinem Konto"} eine Mail an ${unsubscribe.mailto.address} mit dem Betreff „${unsubscribe.mailto.subject}“ – so, wie es der Absender verlangt, sonst nichts.`,
+              `Flowplan sends a mail from ${sender || "your account"} to ${unsubscribe.mailto.address} with the subject “${unsubscribe.mailto.subject}” – as the sender asks, nothing else.`,
             )}
           </p>
         ) : (
@@ -178,7 +180,7 @@ function InviteDialog({ invite, onClose }: { invite: Invite; onClose: () => void
   const t = useT();
   const ctx = useMailContext();
   const { snapshot } = useMail();
-  const people = useMemo(() => invitePeople(invite, snapshot.accounts.map((a) => a.email)), [invite, snapshot.accounts]);
+  const people = useMemo(() => invitePeople(invite, ownAddresses(snapshot.accounts)), [invite, snapshot.accounts]);
   const [link, setLink] = useState<ContactLink>(null);
   const onLink = useCallback((next: ContactLink) => setLink(next), []);
   const [reloads, setReloads] = useState(0);

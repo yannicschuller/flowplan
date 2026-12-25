@@ -695,6 +695,13 @@
   min-height: var(--control-touch);
   border-bottom: 1px solid var(--table-row-line);
 }
+.mail-compose-from {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-compose-field > .mail-compose-label,
 .mail-compose-field > label {
   flex: none;
   width: 4.5rem;

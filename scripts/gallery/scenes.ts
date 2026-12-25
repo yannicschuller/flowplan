@@ -10257,6 +10257,25 @@ const mailScenes: Scene[] = [
       await edit.locator(".mail-signature-preview").scrollIntoViewIfNeeded();
     },
   },
+  // An account's aliases, chosen under "From" while writing.
+  {
+    id: "mail-aliases",
+    instanceSettings: MAIL_ON,
+    group: "Dialogs",
+    title: "Mail: an account's aliases",
+    e2eBuild: true,
+    realTime: true,
+    devices: ["desktop"],
+    covers: ["components/mail/account-dialog.tsx", "lib/mail-app/accounts.ts", ...MAIL_FILES],
+    steps: async (page, ctx) => {
+      await openGalleryMail(page, ctx);
+      await page.getByRole("tab", { name: "Mail" }).click();
+      await page.locator(".mail-sidebar").getByRole("button", { name: /^Actions for / }).first().click();
+      await page.getByRole("menuitem", { name: "Edit account" }).click();
+      await waitDialog(page, "Edit account");
+      await dialog(page, "Edit account").getByLabel("More sender addresses (aliases)").scrollIntoViewIfNeeded();
+    },
+  },
   // A saved draft opened from its address: the reader offers "Edit"
   // (flowplan#1409); a click on its row opens the editor directly.
   {

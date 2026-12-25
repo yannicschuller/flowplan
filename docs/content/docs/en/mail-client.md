@@ -71,6 +71,10 @@ To continue a saved draft, click it in **Drafts**: it opens in the compose windo
 
 After **Send** (`Ctrl`/`⌘` + `Enter`) the mail waits a few seconds – 5 by default – and **Undo** takes it back. Then it goes out over SMTP, and a copy lands in **Sent** (with Gmail and Microsoft the provider files it itself). The wait is set under **Undo send**.
 
+### Sending from an alias {since=0.17.0}
+
+**From** shows the address a mail goes out from. Add more addresses of the same mailbox with **…** next to the account → **Edit account** under **More sender addresses (aliases)**, one per line, then pick one under **From**. Replies go out from the address you were written to. The alias must be set up with the provider (Gmail and Google Workspace: **Send mail as**); otherwise it refuses the mail or puts in your main address.
+
 ## Send later, snooze, filter {since=0.16.0}
 
 The arrow next to **Send** offers **Send later …** (the mail waits in **Drafts**) and **Remind if no answer**. **Snooze …** in a mail's menu parks it in the **Snoozed** folder until the chosen time. **Scheduled** (the clock next to the gear) lists what waits. **Mail settings → Filter rules …** mark, flag, label or move new inbox mail by sender, recipient, subject, text or List-Id; **Apply to existing mail** runs a rule once.

@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Mail: Von Aliasen senden. Weitere Absenderadressen trägst du im Konto ein, „Von“ ist beim Schreiben immer sichtbar, und Antworten gehen von der Adresse hinaus, an die dir geschrieben wurde",
+  "en": "Mail: send from aliases. Add more sender addresses to an account, “From” is always visible while writing, and replies go out from the address you were written to",
+  "fr": "Mail : envoyez depuis vos alias. Ajoutez d’autres adresses d’expéditeur à un compte, « De » reste toujours visible pendant la rédaction et les réponses partent de l’adresse à laquelle on vous a écrit",
+  "zh": "邮件：可使用别名发送。在账户中添加更多发件地址，撰写时始终显示“发件人”，回复会从对方写信的那个地址发出",
+  "issues": []
+}
