@@ -1,0 +1,10 @@
+{
+  "section": "fixes",
+  "de": "Offline-Kopie: Einzelne Inhalte, die sich nicht speichern lassen, etwa eine Datei über 25 MB in der iPhone-App, halten sie nicht mehr auf dem alten Stand fest; Einstellungen → Offline & Geräte nennt sie",
+  "en": "Offline copy: single items that cannot be stored, such as a file over 25 MB in the iPhone app, no longer keep it at its old date; Settings → Offline & devices names them",
+  "fr": "Copie hors ligne : des éléments qui ne peuvent pas être enregistrés, par exemple un fichier de plus de 25 Mo dans l’app iPhone, ne la bloquent plus à son ancienne date ; Paramètres → Hors ligne et appareils les indique",
+  "zh": "离线副本：个别无法保存的内容（例如 iPhone 应用中超过 25 MB 的文件）不再使其停留在旧日期；“设置 → 离线与设备”会列出这些内容",
+  "issues": [
+    1741
+  ]
+}

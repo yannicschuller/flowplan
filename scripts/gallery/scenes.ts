@@ -9365,6 +9365,29 @@ const errorScenes: Scene[] = [
     covers: ["components/offline-refresh.tsx"],
   },
   {
+    id: "offline-copy-missed",
+    group: "Errors",
+    title: "Offline & devices: items the last update could not store",
+    path: "#settings/devices/offline",
+    // A copy updated just now without two pages and a large file (#1741).
+    steps: async (page) => {
+      await page.evaluate(async () => {
+        const { user, workspace, pages } = await (await fetch("/api/bootstrap")).json();
+        const [a, b, c] = pages.filter((p: { kind: string; title: string }) => p.kind === "document" && p.title);
+        const failed = [
+          { url: `/api/pages/${a.id}`, reason: "server", status: 500 },
+          { url: `/api/pages/${b.id}`, reason: "failed" },
+          { url: "/api/files/00000000-0000-4000-8000-000000000001", reason: "size", page: c.id },
+        ];
+        const marker = { user: user.id, workspace: workspace.id, since: Date.now(), lastRefresh: Date.now(), pages: pages.length, bytes: 4_200_000, failed };
+        await (await caches.open("flowplan-settings")).put("/__flowplan-offline", new Response(JSON.stringify(marker), { headers: { "Content-Type": "application/json" } }));
+      });
+      await page.reload();
+      await page.getByTestId("offline-missed").waitFor({ timeout: 30_000 });
+    },
+    covers: ["components/offline-settings.tsx"],
+  },
+  {
     id: "offline-banner",
     group: "Errors",
     title: "Offline banner",
