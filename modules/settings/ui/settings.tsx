@@ -264,7 +264,8 @@ function SettingsScreen(props: UserSettingsProps) {
     >
       <div
         // Phones' #settings: the search, the list, the level; while searching only the results.
-        className={`display-grid grid-cols-[16.5rem_minmax(0,1fr)] gap-x-8 [align-items:start] [grid-template-areas:'side_main'] main-narrow:flex main-narrow:flex-col main-narrow:items-stretch${list ? " main-narrow:gap-3.5 main-narrow:[&:has(.settings-results)>.sv-side]:hidden!" : ""}`}
+        // A space before ${…}: glued to it, Tailwind never sees main-narrow:items-stretch and a folded list shrinks.
+        className={`display-grid grid-cols-[16.5rem_minmax(0,1fr)] gap-x-8 [align-items:start] [grid-template-areas:'side_main'] main-narrow:flex main-narrow:flex-col main-narrow:items-stretch ${list ? "main-narrow:gap-3.5 main-narrow:[&:has(.settings-results)>.sv-side]:hidden!" : ""}`}
         data-home={list ? "true" : "false"}
         data-overview={overview ? "true" : undefined}
       >

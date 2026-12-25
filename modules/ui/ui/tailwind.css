@@ -2132,6 +2132,12 @@
 /* Regenerate with node scripts/partial-utilities.mjs --write. */
 /* The scanner misses this class immediately before interpolation in clip-recorder.tsx. */
 @source inline("p-[theme(--spacing-fixed-14)_theme(--spacing-fixed-8)]");
+/* The settings' named back arrow on phones (NAMED_ON_PHONES and its title in
+   modules/settings-kit/ui/history-buttons.tsx, a file no @source scans): without
+   these its name spills over the sidebar button and takes its taps. */
+@source inline("max-phone:inline-flex max-phone:items-center max-phone:gap-1.5 max-phone:w-auto! max-phone:min-w-11");
+@source inline("max-phone:max-w-[min(15rem,60vw)] max-phone:pe-2.5! max-phone:text-base max-phone:font-medium");
+@source inline("max-phone:[&>svg]:flex-none max-phone:truncate");
 
 /* Partial JSX migrations outside the scanned files. */
 @source inline("-bottom-fixed-7 -left-fixed-10 -left-fixed-10000 -ml-fixed-7 -ml-fixed-8 -mt-fixed-12 -mt-fixed-2");

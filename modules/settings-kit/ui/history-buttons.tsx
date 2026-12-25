@@ -24,8 +24,10 @@ export type HistoryBack = { title: string; go: () => void };
 const LONG_PRESS_MS = 450;
 // Phones: the named back arrow (the settings' one way back) shows its
 // place's name beside the arrow, cut short with an ellipsis; the 44 px
-// target of app/mobile-ux.css stays its least width.
-const NAMED_ON_PHONES = "max-phone:inline-flex max-phone:items-center max-phone:gap-1.5 max-phone:w-auto max-phone:min-w-11 max-phone:max-w-[min(15rem,60vw)] max-phone:pe-2.5 max-phone:text-base max-phone:font-medium max-phone:[&>svg]:flex-none";
+// target of app/mobile-ux.css stays its least width. Its width and end
+// padding win over that rule's (`.topbar .history-button[data-direction]`),
+// or the name spills over the sidebar button and covers half of it.
+const NAMED_ON_PHONES = "max-phone:inline-flex max-phone:items-center max-phone:gap-1.5 max-phone:w-auto! max-phone:min-w-11 max-phone:max-w-[min(15rem,60vw)] max-phone:pe-2.5! max-phone:text-base max-phone:font-medium max-phone:[&>svg]:flex-none";
 // How a place reads (modules/app-shell/ui/workspace-app.tsx describeStep), for parts
 // of the page that name one – "Zurück zu …" in a record (#1200).
 const StepDescribeContext = createContext<((hash: string) => StepLook) | null>(null);
