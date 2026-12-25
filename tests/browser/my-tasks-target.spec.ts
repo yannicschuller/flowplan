@@ -33,7 +33,7 @@ test("Aufgabe hinzufügen writes into the chosen task database, and back to the 
     const chip = page.getByRole("button", { name: "Ziel: Aufgaben" });
     await chip.click();
     const panel = page.getByRole("dialog", { name: "Neue Aufgaben landen in" });
-    await expect(panel.getByRole("radio", { name: /Meine Seite „Aufgaben“/ })).toBeChecked();
+    await expect(panel.getByRole("radio", { name: /Ein Dokument in deinem privaten Bereich/ })).toBeChecked();
     await panel.locator("label", { hasText: name }).click();
     await expect(panel).toHaveCount(0);
     await expect(page.getByRole("button", { name: `Ziel: ${name}` })).toBeVisible();
@@ -67,7 +67,7 @@ test("Aufgabe hinzufügen writes into the chosen task database, and back to the 
 
     // Back to the own page in the panel.
     await page.getByRole("button", { name: /^Ziel: / }).click();
-    await page.getByRole("dialog", { name: "Neue Aufgaben landen in" }).getByText("Meine Seite „Aufgaben“").click();
+    await page.getByRole("dialog", { name: "Neue Aufgaben landen in" }).getByText("Ein Dokument in deinem privaten Bereich").click();
     await expect(page.getByRole("button", { name: "Ziel: Aufgaben" })).toBeVisible();
     await expect(page.locator(".my-tasks-target-problem")).toHaveCount(0);
     expect(errors).toEqual([]);

@@ -2997,6 +2997,21 @@ const pages: Scene[] = [
       await page.getByRole("dialog", { name: "Filters" }).waitFor();
     },
   },
+  // Several tasks selected (#971): the bar at the bottom edge (#1772).
+  {
+    id: "tasks-selected",
+    group: "Pages",
+    title: "My tasks – tasks selected",
+    devices: ["desktop"],
+    covers: ["components/my-tasks.tsx"],
+    path: "#tasks",
+    steps: async (page) => {
+      const rows = page.locator(".my-tasks-group .my-task-text");
+      await rows.first().click({ modifiers: ["ControlOrMeta"] });
+      await rows.nth(1).click({ modifiers: ["ControlOrMeta"] });
+      await page.locator(".my-tasks-bulk").waitFor();
+    },
+  },
   // The filters set as chips below the row, each removing its filter, and
   // "Reset" (#612).
   {
@@ -5807,6 +5822,40 @@ const databaseScenes: Scene[] = [
       await record.getByRole("button", { name: "History", exact: true }).click();
       await record.locator(".record-feed-day .activity-entry").first().waitFor();
       await record.locator(".record-feed").scrollIntoViewIfNeeded();
+    },
+  },
+  // Time entries of a record: the newest five (#1773), and an owner adding
+  // time for someone else (#1774). The gallery's workspace has one member,
+  // so the answer gets a second one and an entry added for them.
+  {
+    id: "record-time-entries",
+    group: "Databases",
+    title: "Record – many time entries",
+    covers: ["components/record-time.tsx"],
+    steps: async (page, ctx) => {
+      const db = await ctx.fixture({ kind: "database", title: "Client work" });
+      const { database } = await (await ctx.api.get(`/api/pages/${db}`)).json();
+      await ctx.command({
+        action: "database.update",
+        pageId: db,
+        version: database.version,
+        fields: [...database.fields, { id: "estimate", name: "Estimate", type: "number" }, { id: "spent", name: "Time", type: "time", estimateField: "estimate" }],
+        views: database.views,
+      });
+      const row = await ctx.command({ action: "row.create", pageId: db, cells: { title: "Relaunch", estimate: 40 } });
+      for (const [day, minutes, note] of [["02", 45, ""], ["03", 150, "Wireframes"], ["04", 95, ""], ["05", 210, ""], ["06", 30, "Call with the client"], ["09", 125, ""], ["10", 80, "Draft"]] as const)
+        await ctx.command({ action: "time.add", pageId: db, rowId: row.id, fieldId: "spent", minutes, date: `2026-03-${day}`, note });
+      await page.route(/\/api\/time-entries\?/, async (route) => {
+        const answer = await route.fetch();
+        const data = await answer.json();
+        data.people = [{ id: "00000000-0000-4000-8000-000000000001", name: "Robin Weber" }];
+        Object.assign(data.entries[0], { name: "Robin Weber", mine: false, addedBy: "Mia" });
+        await route.fulfill({ response: answer, json: data });
+      });
+      await ctx.open(`#page=${db}&row=${row.id}`);
+      const time = page.getByRole("region", { name: "Time", exact: true });
+      await time.getByRole("button", { name: "Show all 7" }).waitFor();
+      await time.scrollIntoViewIfNeeded();
     },
   },
   // SLA tracking (#1264): the traffic light in a table – at risk, on track,

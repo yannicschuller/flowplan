@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Meine Aufgaben: Die Leiste für mehrere ausgewählte Aufgaben bleibt beim Scrollen am unteren Rand sichtbar",
+  "en": "My tasks: the bar for several selected tasks stays in sight at the bottom while you scroll",
+  "fr": "Mes tâches : la barre des tâches sélectionnées reste visible en bas pendant le défilement",
+  "zh": "我的任务：选择多个任务后，操作栏在滚动时始终显示在底部",
+  "issues": [1772]
+}

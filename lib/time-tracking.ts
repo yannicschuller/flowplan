@@ -7,7 +7,8 @@ import { Temporal } from "@js-temporal/polyfill";
 import { validZone } from "./date-values";
 import { all, id, one, run, nowText } from "./db";
 import { HttpError } from "./auth";
-import { pageRole, requirePage } from "./permissions";
+import { isGuest, pageRole, requirePage } from "./permissions";
+import { mayHear } from "./comment-recipients";
 import { hiddenRowIds } from "./row-access";
 import { requireRow } from "./row-documents";
 import { requireUnlocked } from "./journal-extras";
@@ -16,7 +17,7 @@ import { cellText } from "./cell-text";
 import type { Field, Identity, Page } from "./types";
 import { markLiveActivity } from "./live-activity-queue";
 
-type Entry = { id: string; page_id: string; row_id: string; field_id: string; user_id: string; start: number; end: number | null; note: string; billing?: string };
+type Entry = { id: string; page_id: string; row_id: string; field_id: string; user_id: string; start: number; end: number | null; note: string; billing?: string; added_by?: string | null };
 
 const fieldsOf = async (pageId: string) =>
   JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", pageId))?.fields || "[]") as Field[];
@@ -83,6 +84,17 @@ async function assertTimeWritable(user: Identity, page: Page, fieldId: string) {
   await assertFieldsWritable(user, page, await fieldsOf(page.id), [fieldId]);
 }
 
+// #1774: owners of the database add time for other members of the workspace
+// (freelancers who do not track theirs). It counts as that person's time;
+// the entry says who added it. A guest sees nobody else of the workspace.
+const mayAddForOthers = async (user: Identity, page: Page) => (await pageRole(user, page)) === "owner" && !(await isGuest(user, page.workspace_id));
+async function assertAddsFor(user: Identity, page: Page, rowId: string, personId: string) {
+  if (!(await mayAddForOthers(user, page))) throw new HttpError(403, "Nur Verantwortliche der Datenbank tragen Zeit für andere nach.");
+  const member = await one("SELECT 1 FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=? AND m.user_id=? AND u.disabled=0", page.workspace_id, personId);
+  if (!member) throw new HttpError(404, "Person nicht gefunden.");
+  if (!(await mayHear(personId, page, rowId))) throw new HttpError(400, "Diese Person kann den Eintrag nicht öffnen. Gib ihn zuerst für sie frei.");
+}
+
 export async function timeCommand(user: Identity, page: Page, action: string, input: Record<string, unknown>) {
   if (action === "time.start") {
     const { rowId, fieldId } = target.parse(input);
@@ -113,6 +125,8 @@ export async function timeCommand(user: Identity, page: Page, action: string, in
         note: z.string().trim().max(300).default(""),
         // The person's time zone (IANA); without it the server's.
         zone: z.string().max(100).optional(),
+        // Whose time it is (#1774): someone else only for owners of the database.
+        userId: z.uuid().optional(),
       })
       .parse(input);
     await requireRow(user, page.id, b.rowId, true);
@@ -120,16 +134,19 @@ export async function timeCommand(user: Identity, page: Page, action: string, in
     await assertTimeWritable(user, page, b.fieldId);
     const start = manualEntryStart(b.date, b.minutes, b.zone);
     if (start === null) throw new HttpError(400, "Ungültiges Datum.");
+    const person = b.userId ?? user.id;
+    if (person !== user.id) await assertAddsFor(user, page, b.rowId, person);
     await run(
-      `INSERT INTO time_entries(id,page_id,row_id,field_id,user_id,start,"end",note) VALUES(?,?,?,?,?,?,?,?)`,
+      `INSERT INTO time_entries(id,page_id,row_id,field_id,user_id,start,"end",note,added_by) VALUES(?,?,?,?,?,?,?,?,?)`,
       id(),
       page.id,
       b.rowId,
       b.fieldId,
-      user.id,
+      person,
       start,
       start + b.minutes * 60_000,
       b.note,
+      person === user.id ? null : user.id,
     );
     await refreshTotal(page.id, b.rowId, b.fieldId);
     return await recordTime(user, page, b.rowId, b.fieldId);
@@ -216,8 +233,9 @@ export async function runningTimer(user: Identity) {
 export async function recordTime(user: Identity, page: Page, rowId: string, fieldId: string) {
   await requireRow(user, page.id, rowId);
   if ((await hiddenFieldsFor(user, page)).has(fieldId)) throw new HttpError(404, "Eigenschaft fehlt.");
-  const entries = await all<Entry & { name: string }>(
-    "SELECT e.*,u.name FROM time_entries e LEFT JOIN users u ON u.id=e.user_id WHERE e.row_id=? AND e.field_id=? ORDER BY e.start DESC LIMIT 200",
+  const owner = (await pageRole(user, page)) === "owner";
+  const entries = await all<Entry & { name: string; added_name: string | null }>(
+    "SELECT e.*,u.name,a.name added_name FROM time_entries e LEFT JOIN users u ON u.id=e.user_id LEFT JOIN users a ON a.id=e.added_by WHERE e.row_id=? AND e.field_id=? ORDER BY e.start DESC LIMIT 200",
     rowId,
     fieldId,
   );
@@ -226,10 +244,21 @@ export async function recordTime(user: Identity, page: Page, rowId: string, fiel
     total: entries.reduce((sum, e) => sum + seconds(e, now), 0),
     running: entries.find((e) => e.end === null && e.user_id === user.id)?.start ?? null,
     others: entries.filter((e) => e.end === null && e.user_id !== user.id).map((e) => e.name),
+    // Whom time can be added for (#1774); whether they may open the record is checked then.
+    people: (await mayAddForOthers(user, page))
+      ? await all<{ id: string; name: string }>(
+          "SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.user_id WHERE m.workspace_id=? AND u.id<>? AND u.disabled=0 ORDER BY lower(u.name) LIMIT 500",
+          page.workspace_id,
+          user.id,
+        )
+      : [],
     entries: entries.map((e) => ({
       id: e.id,
       name: e.name || "",
       mine: e.user_id === user.id,
+      // Own entries; owners of the database correct everyone's (time.delete).
+      deletable: e.user_id === user.id || owner,
+      addedBy: e.added_by ? e.added_name || "?" : null,
       start: e.start,
       end: e.end,
       seconds: seconds(e, now),

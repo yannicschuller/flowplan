@@ -1331,6 +1331,8 @@ const exact: Record<string, string> = {
   "Unbekannte Aktion.": "Unknown action.",
   "Keine Eigenschaft für Zeiterfassung.": "No time tracking property.",
   "Zeiteintrag nicht gefunden.": "Time entry not found.",
+  "Nur Verantwortliche der Datenbank tragen Zeit für andere nach.": "Only owners of the database add time for others.",
+  "Diese Person kann den Eintrag nicht öffnen. Gib ihn zuerst für sie frei.": "This person cannot open the record. Share it with them first.",
   "Nur eigene Zeiteinträge löschen.": "Only delete your own time entries.",
   // #1030: time.undoStart.
   "Der Timer läuft nicht mehr – lösch den Zeiteintrag bei Bedarf im Eintrag.": "The timer is no longer running – delete the time entry in the record if needed.",

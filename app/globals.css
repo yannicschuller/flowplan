@@ -30362,10 +30362,17 @@ h3 .block-reactions {
   gap: 6px;
   margin-bottom: 10px;
 }
+.record-time-add.with-person {
+  grid-template-columns: 110px 150px minmax(0, 1fr) minmax(0, 150px) auto;
+}
 @media (max-width: 640px) {
-  .record-time-add {
+  .record-time-add,
+  .record-time-add.with-person {
     grid-template-columns: 1fr 1fr;
   }
+}
+.record-time-more {
+  margin-top: 6px;
 }
 .record-time-entries {
   display: grid;

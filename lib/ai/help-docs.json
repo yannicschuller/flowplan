@@ -16854,11 +16854,11 @@
    "anchor": "zeiterfassung",
    "paragraphs": [
     "Eine Eigenschaft vom Typ Zeiterfassung summiert die Zeit, die an einem Eintrag gearbeitet wurde. Optional zeigt sie daneben eine Schätzung aus einer Zahl-Eigenschaft in Stunden.",
-    "– Im Eintrag: Start und Stopp – jede Person hat höchstens einen laufenden Timer, ein neuer stoppt den alten.",
+    "– Im Eintrag: Start und Stopp – ein laufender Timer pro Person, ein neuer stoppt den alten.",
     "– In der Ansicht: Ansicht konfigurieren → Zeiterfassung-Knopf zeigen (Tabelle, Liste, Board, Galerie; standardmäßig aus) setzt auf jeden Eintrag ▶️. Ein Klick startet deinen Timer dort, der laufende Eintrag zeigt ⏹️ mit der vergangenen Zeit. Den Knopf sieht nur, wer an diesem Eintrag Zeit erfassen darf. {since=0.14.0}",
-    "– Nachtragen: Dauer als 45m, 1h 30m oder 1,5h, mit Datum und Notiz.",
-    "– Korrigieren: Eigene Einträge löschst du selbst; Verantwortliche können alle korrigieren.",
-    "– … → Zeiten auswerten: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich (siehe Zeitberichte und Abrechnung). Den Bericht über alle Datenbanken gibt es auch unter Einstellungen → Zeiten.",
+    "– Nachtragen: Dauer als 45m, 1h 30m oder 1,5h, mit Datum und Notiz. Verantwortliche wählen auch andere Mitglieder; es zählt als deren Zeit. {since=0.17.0}",
+    "– Korrigieren: Du löschst eigene Einträge, Verantwortliche alle.",
+    "– … → Zeiten auswerten: der Zeitbericht dieser Datenbank, umschaltbar auf den ganzen Arbeitsbereich (siehe Zeitberichte und Abrechnung). Den über alle Datenbanken gibt es auch unter Einstellungen → Zeiten.",
     "Timer am falschen Eintrag gestartet? Rückgängig im kurzen Hinweis Timer gestartet: … (oder ⌘Z / Strg+Z) stoppt ihn, löscht seinen Zeiteintrag und lässt den Timer weiterlaufen, den der Start gestoppt hatte. {since=0.14.2}"
    ]
   },
@@ -39085,10 +39085,10 @@
     "A property of the type Time tracking adds up the time worked on a record. Optionally it shows an estimate from a number property in hours next to it.",
     "– In the record: Start and Stop – one running timer per person; a new one stops the old one.",
     "– In the view: Configure view → Show time tracking button (table, list, board, gallery; off by default) puts ▶️ on every record to start your timer; the running one shows ⏹️ and the time. {since=0.14.0}",
-    "– Add time: a duration as 45m, 1h 30m or 1.5h, with a date and a note.",
-    "– Correcting: you delete your own entries; owners can correct everyone's.",
-    "– … → Time report: the time report of this database, switchable to the whole workspace (see Time reports and billing). The report across all databases is also under Settings → Time.",
-    "Wrong record? Undo in the brief Timer started: … notice (or ⌘Z / Ctrl+Z) stops the timer, deletes its entry and resumes the one it had stopped. {since=0.14.2}"
+    "– Add time: a duration as 45m, 1h 30m or 1.5h, with a date and a note. Owners can also add another member's time. {since=0.17.0}",
+    "– Correcting: you delete your own entries, owners everyone's.",
+    "– … → Time report: the time report of this database, switchable to the whole workspace (see Time reports and billing). All databases: Settings → Time.",
+    "Wrong record? Undo in the Timer started: … notice (or ⌘Z / Ctrl+Z) stops the timer, deletes its entry and resumes the one it had stopped. {since=0.14.2}"
    ]
   },
   {

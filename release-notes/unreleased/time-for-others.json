@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Zeiterfassung: Verantwortliche einer Datenbank tragen Zeit auch für andere Mitglieder nach; sie zählt für diese Person",
+  "en": "Time tracking: owners of a database can also add time for other members; it counts as that person's time",
+  "fr": "Suivi du temps : les propriétaires d’une base de données peuvent aussi ajouter du temps pour d’autres membres ; il compte pour cette personne",
+  "zh": "时间跟踪：数据库所有者也可以为其他成员补录时间，并计入该成员的工时",
+  "issues": [1774]
+}
