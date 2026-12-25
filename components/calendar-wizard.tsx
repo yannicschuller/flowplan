@@ -9,7 +9,8 @@
 //   CalDAV      1 Art · 2 Zugang (server, username, app password; "Verbinden
 //               und prüfen" connects and checks at once) · 3 Synchronisieren
 //               (which calendar; both ways, every ten minutes) · 4 Wo (which
-//               database view) · 5 Übersicht
+//               database view, or a new database made with the sync,
+//               #1752) · 5 Übersicht
 //   Google, Microsoft  1 Art · 2 Anmelden (signing in at the provider leaves
 //               the page; back in Flowplan the account is a tile of step 1)
 //   an account already connected  1 Art · 2 Synchronisieren · 3 Wo · 4 Übersicht
@@ -37,6 +38,7 @@ import {
 import { datedViews, mappingState, sameCalendar, type CalendarSyncStatus } from "@/lib/calendar-sync-view";
 import {
   ICS_REFRESH_MIN,
+  NEW_DATABASE,
   SYNC_INTERVAL_MIN,
   caldavPayload,
   calendarProblems,
@@ -46,6 +48,7 @@ import {
   icsPayload,
   kindTiles,
   mappingPayload,
+  newDatabaseTitle,
   stepProblems,
   type CalendarDraft,
   type CalendarProblem,
@@ -67,6 +70,7 @@ type ExternalCalendar = { id: string; name: string; primary: boolean };
 type Connected = { id: string; account: string; calendars: ExternalCalendar[]; created: boolean };
 type Change = (patch: Partial<CalendarDraft>) => void;
 export type CalendarWizardPage = { id: string; title: string };
+export type CalendarWizardSpace = { id: string; name: string };
 
 function stepLabel(t: T, step: CalendarStep, kind: CalendarDraft["kind"]) {
   return {
@@ -89,6 +93,8 @@ function problemText(t: T, p: CalendarProblem) {
     calendar: t("Wähle einen Kalender.", "Choose a calendar."),
     database: t("Wähle eine Datenbank.", "Choose a database."),
     view: t("Wähle eine Ansicht mit Datum.", "Choose a view with a date."),
+    title: t("Gib der Datenbank einen Namen.", "Give the database a name."),
+    space: t("Wähle einen Bereich.", "Choose a space."),
   }[p];
 }
 const tileName = (t: T, tile: KindTile) =>
@@ -104,6 +110,7 @@ const tileValue = (tile: KindTile) => (tile.kind === "account" ? `account:${tile
 export function CalendarWizard({
   journals,
   databases,
+  spaces,
   demo,
   initial = {},
   onClose,
@@ -111,6 +118,8 @@ export function CalendarWizard({
   // Journals the person may change, databases they may edit.
   journals: readonly CalendarWizardPage[];
   databases: readonly CalendarWizardPage[];
+  // Where a new database can go, the suggested one first.
+  spaces: readonly CalendarWizardSpace[];
   demo: boolean;
   initial?: ConnectCalendar;
   onClose: () => void;
@@ -119,7 +128,13 @@ export function CalendarWizard({
   const [status, setStatus] = useState<CalendarSyncStatus | null>(null);
   const [loadError, setLoadError] = useState("");
   const [start] = useState(() =>
-    emptyCalendarDraft({ journalId: initial.journalId ?? journals[0]?.id ?? "", pageId: initial.pageId ?? "", viewId: initial.viewId ?? "" }),
+    emptyCalendarDraft({
+      journalId: initial.journalId ?? journals[0]?.id ?? "",
+      // Without a database there is only a new one to choose.
+      pageId: initial.pageId ?? (!databases.length && spaces.length ? NEW_DATABASE : ""),
+      viewId: initial.viewId ?? "",
+      newSpaceId: spaces[0]?.id ?? "",
+    }),
   );
   const [draft, setDraft] = useState<CalendarDraft>(start);
   const [step, setStep] = useState(0);
@@ -191,7 +206,7 @@ export function CalendarWizard({
     setMissing([]);
     setTested(null);
     setDraft((d) => ({
-      ...emptyCalendarDraft({ kind: tile.kind, journalId: d.journalId, pageId: d.pageId, viewId: d.viewId }),
+      ...emptyCalendarDraft({ kind: tile.kind, journalId: d.journalId, pageId: d.pageId, viewId: d.viewId, newSpaceId: d.newSpaceId }),
       icsUrl: d.icsUrl,
       // A CalDAV account connected here stays chosen while CalDAV is.
       ...(tile.kind === "account" ? { connectionId: tile.connectionId! } : tile.kind === "caldav" && connected ? { connectionId: connected.id, calendarId: d.calendarId, calendarName: d.calendarName } : {}),
@@ -332,7 +347,7 @@ export function CalendarWizard({
       ),
     signin: <SignInStep kind={draft.kind} />,
     sync: <SyncStep draft={draft} change={change} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} status={status} />,
-    place: <PlaceStep draft={draft} change={change} journals={journals} databases={databases} />,
+    place: <PlaceStep draft={draft} change={change} journals={journals} databases={databases} spaces={spaces} />,
     summary: <Choices draft={draft} journals={journals} databases={databases} status={status} connected={connected} calendars={draft.kind === "caldav" ? (connected?.calendars ?? null) : calendars} full />,
   };
   const steps: StepDialogStep[] = ids.map((id) => ({
@@ -668,11 +683,12 @@ function SyncStep({ draft, change, calendars, status }: StepProps & { calendars:
   );
 }
 
-function PlaceStep({ draft, change, journals, databases }: StepProps & { journals: readonly CalendarWizardPage[]; databases: readonly CalendarWizardPage[] }) {
+function PlaceStep({ draft, change, journals, databases, spaces }: StepProps & { journals: readonly CalendarWizardPage[]; databases: readonly CalendarWizardPage[]; spaces: readonly CalendarWizardSpace[] }) {
   const t = useT();
   const [views, setViews] = useState<{ fields: Field[]; views: View[] } | null>(null);
   const [error, setError] = useState("");
-  const pageId = draft.kind === "ics" ? "" : draft.pageId;
+  const fresh = draft.pageId === NEW_DATABASE;
+  const pageId = draft.kind === "ics" || fresh ? "" : draft.pageId;
   useEffect(() => {
     if (!pageId) return;
     let gone = false;
@@ -720,6 +736,7 @@ function PlaceStep({ draft, change, journals, databases }: StepProps & { journal
         {t("Datenbank", "Database")}
         <Select aria-label={t("Datenbank", "Database")} value={draft.pageId} onChange={(e) => change({ pageId: e.target.value, viewId: "" })}>
           <option value="">{t("Datenbank wählen …", "Choose a database …")}</option>
+          {spaces.length > 0 && <option value={NEW_DATABASE}>{t("Neue Datenbank anlegen", "Create a new database")}</option>}
           {databases.map((d) => (
             <option key={d.id} value={d.id}>
               {d.title || t("Ohne Titel", "Untitled")}
@@ -727,7 +744,25 @@ function PlaceStep({ draft, change, journals, databases }: StepProps & { journal
           ))}
         </Select>
       </label>
-      {draft.pageId && (
+      {fresh && (
+        <>
+          <label className="cw-field">
+            {t("Name der Datenbank", "Name of the database")}
+            <input value={draft.newTitle ?? draft.calendarName} maxLength={300} onChange={(e) => change({ newTitle: e.target.value })} />
+          </label>
+          <label className="cw-field">
+            {t("Bereich", "Space")}
+            <Select aria-label={t("Bereich", "Space")} value={draft.newSpaceId} onChange={(e) => change({ newSpaceId: e.target.value })}>
+              {spaces.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+        </>
+      )}
+      {pageId && (
         <label className="cw-field">
           {t("Ansicht", "View")}
           <Select aria-label={t("Ansicht", "View")} value={draft.viewId} disabled={!dated.length} onChange={(e) => change({ viewId: e.target.value })}>
@@ -740,9 +775,14 @@ function PlaceStep({ draft, change, journals, databases }: StepProps & { journal
           </Select>
         </label>
       )}
-      {views && !dated.length && <p className="cw-note">{t("Diese Datenbank hat keine Ansicht mit Datum – füg erst eine Datumseigenschaft hinzu.", "This database has no view with a date – add a date property first.")}</p>}
+      {pageId && views && !dated.length && <p className="cw-note">{t("Diese Datenbank hat keine Ansicht mit Datum – füg erst eine Datumseigenschaft hinzu.", "This database has no view with a date – add a date property first.")}</p>}
       {error && <p className="cw-note">{error}</p>}
       <p className="wizard-hint">
+        {fresh &&
+          `${t(
+            "Die Datenbank wird beim Verbinden angelegt, mit Datum, Ende, Ort und einer Kalender-Ansicht. Beschreibungen landen auf der Seite des Eintrags.",
+            "The database is created when you connect, with date, end, location and a calendar view. Descriptions go to the record's page.",
+          )} `}
         {t(
           "Die Termine erscheinen in allen Ansichten dieser Datenbank mit Datum – Kalender, Zeitleiste, Tabelle – und in deinem Kalender-Programm. Die Synchronisierung gehört dir: andere verbinden ihren eigenen Kalender.",
           "The events appear in every view of this database with a date – calendar, timeline, table – and in your calendar app. The sync is yours: others connect their own calendar.",
@@ -789,7 +829,7 @@ function Choices({
         { key: "account", icon: <Key size={15} />, label: t("Konto", "Account"), value: account },
         { key: "calendar", icon: <CalendarBlank size={15} />, label: t("Kalender", "Calendar"), value: calendar },
         { key: "direction", icon: <ArrowsClockwise size={15} />, label: t("Richtung", "Direction"), value: t(`Beide Richtungen, alle ${SYNC_INTERVAL_MIN} Min.`, `Both ways, every ${SYNC_INTERVAL_MIN} min`) },
-        { key: "place", icon: <DatabaseIcon size={15} />, label: t("Datenbank", "Database"), value: databases.find((d) => d.id === draft.pageId)?.title || "–" },
+        { key: "place", icon: <DatabaseIcon size={15} />, label: t("Datenbank", "Database"), value: draft.pageId === NEW_DATABASE ? `${newDatabaseTitle(draft) || "–"} (${t("neu", "new")})` : databases.find((d) => d.id === draft.pageId)?.title || "–" },
       ];
   return (
     <aside className={`mw-summary${full ? " full" : ""}`} aria-label={full ? undefined : t("Deine Auswahl", "Your choices")}>

@@ -199,6 +199,18 @@ test("calendar: the steps per kind, what is missing, the quick path and the comm
     move: true,
   });
   assert.equal(JSON.stringify(connect.mappingPayload(done)).includes("secret"), false);
+  // A new database (#1752): named like the calendar unless typed.
+  const fresh = { ...done, pageId: connect.NEW_DATABASE, viewId: "" };
+  assert.deepEqual(connect.stepProblems(fresh, "place"), ["space"]);
+  assert.deepEqual(connect.stepProblems({ ...fresh, newTitle: " ", newSpaceId: "s1" }, "place"), ["title"]);
+  assert.deepEqual(connect.calendarProblems({ ...fresh, newSpaceId: "s1" }), []);
+  assert.deepEqual(connect.mappingPayload({ ...fresh, newSpaceId: "s1" }), {
+    action: "calendarSync.map",
+    connectionId: "c1",
+    newDatabase: { spaceId: "s1", title: "Arbeit" },
+    calendarId: "/cal/work/",
+    calendarName: "Arbeit",
+  });
 });
 
 test("calendar: the iCal test counts events, refuses what is no calendar, the demo and other schemes", async () => {

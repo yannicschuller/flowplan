@@ -4009,8 +4009,13 @@ export default function WorkspaceApp({
   const calendarTargets = useMemo(() => {
     const writable = (p: (typeof activePages)[number]) => boot.workspace.role !== "viewer" && (!writableSpaces || writableSpaces.has(p.space_id));
     const list = (kind: string) => activePages.filter((p) => p.kind === kind && writable(p)).map((p) => ({ id: p.id, title: p.title || t("Ohne Titel", "Untitled") }));
-    return { journals: list("journal"), databases: list("database") };
-  }, [activePages, writableSpaces, boot.workspace.role, t]);
+    // For a new database (#1752): the own private space first.
+    const own = (s: Space) => Number(s.visibility === "private" && s.owner_id === boot.user.id && !s.parent_id);
+    const spaces = boot.spaces
+      .filter((s) => !s.deleted_at && !(s as { encrypted?: number }).encrypted && boot.workspace.role !== "viewer" && (!writableSpaces || writableSpaces.has(s.id)))
+      .sort((a, b) => own(b) - own(a));
+    return { journals: list("journal"), databases: list("database"), spaces };
+  }, [activePages, writableSpaces, boot.workspace.role, boot.spaces, boot.user.id, t]);
   // Tabs in the sidebar (#1082, lib/sidebar-tabs.ts): Pages, Chat while
   // chat is on, Calendar while calendar or scheduled meetings are on – none
   // without both, or when switched off (Settings → Appearance). The tab is
@@ -9723,6 +9728,7 @@ export default function WorkspaceApp({
         <CalendarWizard
           journals={calendarTargets.journals}
           databases={calendarTargets.databases}
+          spaces={calendarTargets.spaces}
           demo={!!boot.user.demo}
           initial={connectingCalendar}
           onClose={() => setConnectingCalendar(null)}
