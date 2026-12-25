@@ -181,11 +181,11 @@ test("without a database the wizard makes one, named like the calendar", async (
     password = randomBytes(18).toString("base64url");
   const mock = new CalDavMock(username, password);
   await mock.start();
-  const { context, api, command, boot } = await account(browser, phone);
+  const { context, api, command } = await account(browser, phone);
   try {
     // A new account has none; whatever it starts with goes to the trash.
-    const databases = async () => (await (await api.get(`${origin}/api/bootstrap?workspace=${boot.workspace.id}`)).json()).pages.filter((p: { kind: string; deleted_at: string | null }) => p.kind === "database" && !p.deleted_at) as { id: string; title: string; space_id: string }[];
-    for (const p of await databases()) await command({ action: "page.trash", pageId: p.id });
+    const databases = async () => (await (await api.get(`${origin}/api/bootstrap`)).json()).pages.filter((p: { kind: string; deleted_at: string | null }) => p.kind === "database" && !p.deleted_at) as { id: string; title: string; space_id: string }[];
+    for (const p of await databases()) await command({ action: "page.delete", pageId: p.id });
     const page = await context.newPage();
     await page.goto(`${origin}/#settings/connections`);
     await page.getByRole("button", { name: "Kalender verbinden" }).click({ timeout: 30_000 });
