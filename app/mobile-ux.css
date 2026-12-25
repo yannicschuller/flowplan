@@ -515,6 +515,10 @@ label.hit-check {
     inset: min(0px, calc((100% - 44px) / 2));
     z-index: -1;
   }
+  /* The sidebar's tabs stand 2 px apart: their areas meet in between. */
+  :where(.sidebar-tabs > .sidebar-tab)::after {
+    inset-inline: min(-1px, calc((100% - 44px) / 2));
+  }
   /* A row's checkbox puts its area into the row's layer as well. */
   .row-selection-controls > .hit-check {
     z-index: auto;
