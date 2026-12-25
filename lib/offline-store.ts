@@ -54,6 +54,8 @@ export interface OfflineStore {
   // In any cache.
   match(key: string): Promise<Response | undefined>;
   estimate(): Promise<{ quota?: number; usage?: number } | null>;
+  // Bytes of the largest answer the store keeps (none: no limit of its own).
+  maxEntry?: number;
 }
 
 export const keyOf = (request: Request | string) => {
@@ -116,6 +118,16 @@ export class OfflineRefused extends Error {
     this.name = "OfflineRefused";
   }
 }
+// An answer larger than the app keeps (flowplan-app src/offline/policy.ts
+// MAX_ENTRY): refused whatever room is left, so it is not handed over at all
+// – encoding it only costs the web view memory (#1741).
+export const APP_MAX_ENTRY = 25 * 1024 * 1024;
+export class OfflineTooLarge extends OfflineRefused {
+  constructor() {
+    super();
+    this.name = "OfflineTooLarge";
+  }
+}
 export const isStorageRefusal = (error: unknown) =>
   error instanceof OfflineRefused || (typeof error === "object" && error !== null && (error as { name?: unknown }).name === "QuotaExceededError");
 
@@ -130,13 +142,17 @@ export function appStore(bridge: AppOfflineBridge): OfflineStore {
       // what does not fit (its 2 GB per profile, 300 MB of the disk kept
       // free: flowplan-app src/offline/policy.ts); a refusal counts like a
       // failed request.
-      if (!(await bridge.put(name, key, await responseEntry(response)))) throw new OfflineRefused();
+      const body = await response.arrayBuffer();
+      if (body.byteLength > APP_MAX_ENTRY) throw new OfflineTooLarge();
+      const entry = await responseEntry(new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers }));
+      if (!(await bridge.put(name, key, entry))) throw new OfflineRefused();
     },
     delete: (key) => bridge.delete(name, key),
     keys: () => bridge.keys(name),
   });
   return {
     kind: "app",
+    maxEntry: APP_MAX_ENTRY,
     open: async (name) => cache(name),
     names: () => bridge.names(),
     remove: (name) => bridge.remove(name),

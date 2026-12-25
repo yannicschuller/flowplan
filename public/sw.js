@@ -288,7 +288,36 @@ const FILE_REF = new RegExp(`/api/files/(${UUID})`, "gi");
 // Flashcard decks studied in the last 14 days, whole (lib/offline-plan.ts planStudy).
 const STUDY_KEY = new RegExp(`^/api/pages/(${UUID})/study\\?offline=1$`, "i");
 // Mirrors lib/offline-plan.ts (tests/offline-plan.test.ts compares them).
+const APP_FILES = "/api/offline/assets";
 const offlinePlan = {
+  withFailed(changes, failed) {
+    const changed = new Set(changes.changed);
+    const rows = { ...changes.rows };
+    const files = new Set(changes.files ?? []);
+    for (const { url } of failed) {
+      const page = PAGE_EXACT.exec(url);
+      const row = ROW_EXACT.exec(url);
+      const file = FILE_KEY.exec(url);
+      if (page) changed.add(page[1]);
+      else if (row) rows[row[1]] = [...new Set([...(rows[row[1]] || []), row[2]])];
+      else if (file) files.add(file[1]);
+    }
+    return { ...changes, changed: [...changed], rows, files: [...files] };
+  },
+  recoveredRows(changedRows, rows, before, now) {
+    const still = new Set(now.map((item) => item.url.toLowerCase()));
+    const result = { ...changedRows };
+    for (const { url } of before) {
+      const page = PAGE_EXACT.exec(url)?.[1];
+      if (page && rows[page] && !still.has(url.toLowerCase())) result[page] = rows[page];
+    }
+    return result;
+  },
+  countsAsUpdate({ pages, others, failed }) {
+    if (pages > 0 && failed.filter((item) => PAGE_EXACT.test(item.url)).length >= pages) return false;
+    const missed = failed.filter((item) => item.reason !== "size" && !(item.reason === "server" && FILE_KEY.test(item.url)));
+    return missed.length <= Math.max(3, Math.floor((pages + others) / 10));
+  },
   fileRefs(text) {
     return [...new Set([...text.matchAll(FILE_REF)].map((m) => m[1].toLowerCase()))];
   },
@@ -452,11 +481,15 @@ async function backgroundRefresh() {
   const since = marker.cursor ? `&since=${encodeURIComponent(marker.cursor)}` : "";
   const answer = await offlineJson(`/api/offline/changes?workspace=${marker.workspace}${since}`);
   if (!answer.text) return;
-  const changes = JSON.parse(answer.text);
+  // What the last run could not store counts as changed (#1741).
+  const before = marker.failed || [];
+  const changes = offlinePlan.withFailed(JSON.parse(answer.text), before);
   const data = await caches.open(DATA_CACHE);
   if (!(await owner())) return;
   await data.put(`/api/bootstrap?workspace=${marker.workspace}`, new Response(boot.text, { headers: boot.response.headers }));
-  let incomplete = false;
+  const missed = new Map();
+  const miss = (url, reason, status) => missed.set(url, { url, reason, ...(status ? { status } : {}) });
+  const missedBy = (url, error) => miss(url, error?.name === "QuotaExceededError" ? "storage" : "failed");
   const fetchInto = async (url) => {
     try {
       const result = await offlineJson(url);
@@ -465,10 +498,10 @@ async function backgroundRefresh() {
       else if (result.text !== null) {
         if (await owner()) await data.put(url, new Response(result.text, { headers: result.response.headers }));
       } else if ([403, 404, 410, 423].includes(result.response.status)) await data.delete(url);
-      else incomplete = true;
+      else miss(url, "server", result.response.status);
     } catch (error) {
       if (error.message === "signed-out") throw error;
-      incomplete = true;
+      missedBy(url, error);
     }
   };
   const queue = async (urls) => {
@@ -486,7 +519,7 @@ async function backgroundRefresh() {
       return null;
     },
   );
-  if (!assets) incomplete = true;
+  if (!assets) miss(APP_FILES, "failed");
   const newBuild = !!assets?.files?.length && (marker.app?.build !== assets.build || !marker.app?.shell);
   let keys = (await data.keys()).map(cacheKey);
   const pages = offlinePlan.planPages({ keys, readable: changes.pages, changed: changes.changed, full: changes.full });
@@ -494,7 +527,7 @@ async function backgroundRefresh() {
   await queue(pages.fetch);
   // The app itself carries the page tree.
   let shell = false;
-  if (newBuild || pages.fetch.length || pages.drop.length) {
+  if (newBuild || pages.fetch.length || pages.drop.length || before.some((item) => item.url === "/")) {
     const response = await fetch("/", { cache: "no-store", credentials: "same-origin", headers: { "x-flowplan-offline": "1" } }).catch(() => null);
     const html = response?.ok ? await response.text() : "";
     if (html.includes(SIGNED_OUT)) throw new Error("signed-out");
@@ -505,12 +538,12 @@ async function backgroundRefresh() {
       for (const asset of found) if (!(await statics.match(asset))) await statics.add(asset).catch(() => undefined);
       await data.put("/", new Response(html, { headers: response.headers }));
       shell = true;
-    }
+    } else if (!html) miss("/", response ? "server" : "failed", response?.status);
   }
   const app = assets?.files?.length
     ? await storeApp(assets, shell || (marker.app?.build === assets.build && !!marker.app?.shell), owner)
     : marker.app;
-  if (app && !app.complete && !app.space) incomplete = true;
+  if (app && !app.complete && !app.space) miss(APP_FILES, "failed");
   keys = (await data.keys()).map(cacheKey);
   const rows = {};
   for (const key of keys.filter((k) => PAGE_EXACT.test(k))) {
@@ -519,7 +552,7 @@ async function backgroundRefresh() {
       rows[key.slice("/api/pages/".length)] = Array.isArray(value?.rows) ? value.rows.map((r) => String(r?.id || "")).filter(Boolean) : [];
     } catch {}
   }
-  const records = offlinePlan.planRecords({ keys, rows, changedRows: changes.rows, full: changes.full, includeRecords: false });
+  const records = offlinePlan.planRecords({ keys, rows, changedRows: offlinePlan.recoveredRows(changes.rows, rows, before, [...missed.values()]), full: changes.full, includeRecords: false });
   for (const key of records.drop) await data.delete(key);
   await queue(records.refresh);
   if (Array.isArray(changes.study)) {
@@ -547,9 +580,9 @@ async function backgroundRefresh() {
           const body = await response.blob();
           if (await owner()) await data.put(key, new Response(body, { headers: response.headers }));
         } else if (response.ok || [403, 404, 410, 423].includes(response.status)) await data.delete(key);
-        else incomplete = true;
-      } catch {
-        incomplete = true;
+        else miss(key, "server", response.status);
+      } catch (error) {
+        missedBy(key, error);
       }
   }
   const current = await offlineMarker();
@@ -562,12 +595,18 @@ async function backgroundRefresh() {
     const response = await data.match(request);
     bytes += Number(response.headers.get("content-length")) || (await response.blob()).size;
   }
+  const failed = [...missed.values()];
+  const others = records.refresh.length + (changes.study?.length || 0) + (changes.files?.length || 0);
   const next = {
     ...current,
     pages: (await data.keys()).map(cacheKey).filter((k) => PAGE_EXACT.test(k)).length,
     bytes,
     ...(app ? { app } : {}),
-    ...(incomplete ? {} : { lastRefresh: Date.now(), cursor: changes.now }),
+    // As in components/offline.ts: the position always moves on, the date
+    // only when the copy is up to date but for a few items.
+    cursor: changes.now,
+    failed: failed.length ? failed : undefined,
+    ...(offlinePlan.countsAsUpdate({ pages: changes.pages.length, others, failed }) ? { lastRefresh: Date.now() } : {}),
   };
   await (await caches.open(SETTINGS_CACHE)).put(OFFLINE_MARKER, new Response(JSON.stringify(next)));
 }
