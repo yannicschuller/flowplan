@@ -11812,6 +11812,16 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: Werkzeuge im Detail",
+   "heading": "Tags und Eigenschaften einer Seite",
+   "anchor": "tags-und-eigenschaften-einer-seite",
+   "paragraphs": [
+    "set_page_properties setzt Tags und Eigenschaften einer normalen Seite. So finden Suche, Filter und Abfrage-Blöcke auch die Notizen, die ein Assistent schreibt. addTags und removeTags ändern einzelne Tags, tags ersetzt alle; properties nimmt Werte nach dem Namen der Eigenschaft, null leert eine. Ein neuer Tag-Name legt den Tag an, wenn du Tags anlegen darfst. Eigenschaften werden nie angelegt: Bei einem unbekannten Namen oder einem unpassenden Wert ändert sich nichts, und der Assistent erfährt, welche Eigenschaften und Optionen es gibt.",
+    "read_page zeigt Tags und Eigenschaften als Frontmatter am Anfang des Textes. create_page und update_page (beim Ersetzen des ganzen Textes) übernehmen solches Frontmatter als Tags, Eigenschaften und Aliasse; was darin nicht steht, bleibt unverändert. Was sich nicht setzen lässt, bleibt als YAML-Block am Anfang des Textes stehen, und die Antwort nennt es."
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: Werkzeuge im Detail",
    "heading": "Datenbank-Eigenschaften",
    "anchor": "datenbank-eigenschaften",
    "paragraphs": [
@@ -12010,6 +12020,7 @@
     "add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items Haftnotizen, Text, Formen, Verbinder, Rahmen und Linkkarten auf einem Whiteboard hinzufügen, ändern und entfernen {since=0.13.3} Schreiben",
     "append_to_page Hängt Markdown ans Ende eines Dokuments an Schreiben",
     "update_page Ändert Titel und Emoji eines Dokuments, ersetzt seinen Text oder einen Abschnitt oder hängt an {since=0.9.8} Schreiben",
+    "set_page_properties Setzt Tags und Eigenschaften einer Seite {since=0.17.0} Schreiben",
     "move_page Verschiebt eine Seite unter eine andere Seite oder einen Datensatz, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} Schreiben",
     "duplicate_page Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.16.0} Schreiben",
     "trash_page Legt eine Seite samt Unterseiten in den Papierkorb {since=0.9.8} Schreiben",
@@ -33963,6 +33974,16 @@
   {
    "slug": "mcp-tools",
    "page": "MCP: tools in detail",
+   "heading": "Tags and properties of a page",
+   "anchor": "tags-and-properties-of-a-page",
+   "paragraphs": [
+    "set_page_properties sets the tags and properties of a normal page, so that notes an assistant writes show up in search, filters and query blocks. addTags and removeTags change single tags, tags replaces them all; properties takes values by property name, and null clears one. A new tag name creates the tag if you may create tags. Properties are never created: with an unknown name or a value that doesn't fit, nothing changes, and the assistant is told which properties and options there are.",
+    "read_page shows tags and properties as frontmatter at the top of the text. create_page and update_page (when replacing the whole text) take such frontmatter over as tags, properties and aliases; what it doesn't name stays as it is. Anything that can't be set stays at the top of the text as a YAML block, and the answer names it."
+   ]
+  },
+  {
+   "slug": "mcp-tools",
+   "page": "MCP: tools in detail",
    "heading": "Database properties",
    "anchor": "database-properties",
    "paragraphs": [
@@ -34161,6 +34182,7 @@
     "add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items Add, change and remove sticky notes, text, shapes, connectors, frames and link cards on a whiteboard {since=0.13.3} Write",
     "append_to_page Appends Markdown to the end of a document Write",
     "update_page Changes a document's title and emoji, replaces its text or one section, or appends to it {since=0.9.8} Write",
+    "set_page_properties Sets a page's tags and properties {since=0.17.0} Write",
     "move_page Moves a page below another page or record, to the top of a space or next to a page {since=0.9.8} Write",
     "duplicate_page Copies a page with its sub-pages and records, right after the original {since=0.16.0} Write",
     "trash_page Moves a page and the pages below it to the trash {since=0.9.8} Write",

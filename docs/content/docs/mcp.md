@@ -96,6 +96,7 @@ Clients, die Streamable HTTP sprechen und eigene Kopfzeilen erlauben, nutzen die
 | `add_whiteboard_items`, `update_whiteboard_items`, `remove_whiteboard_items` | Haftnotizen, Text, Formen, Verbinder, Rahmen und Linkkarten auf einem [Whiteboard](/mcp-blocks#whiteboards) hinzufügen, ändern und entfernen {since=0.13.3} | Schreiben |
 | `append_to_page` | Hängt Markdown ans Ende eines Dokuments an | Schreiben |
 | `update_page` | Ändert Titel und Emoji eines Dokuments, ersetzt seinen Text oder einen Abschnitt oder hängt an {since=0.9.8} | Schreiben |
+| `set_page_properties` | Setzt [Tags und Eigenschaften einer Seite](/mcp-tools#tags-und-eigenschaften-einer-seite) {since=0.17.0} | Schreiben |
 | `move_page` | Verschiebt eine Seite unter eine andere Seite oder einen Datensatz, an den Anfang eines Bereichs oder neben eine Seite {since=0.9.8} | Schreiben |
 | `duplicate_page` | Kopiert eine Seite samt Unterseiten und Datensätzen, direkt hinter das Original {since=0.16.0} | Schreiben |
 | `trash_page` | Legt eine Seite samt Unterseiten in den Papierkorb {since=0.9.8} | Schreiben |
