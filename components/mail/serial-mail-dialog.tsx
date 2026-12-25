@@ -10,7 +10,7 @@
 // noted on its record (subject and time) for the record's timeline.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { CaretLeft, CaretRight, EnvelopeSimple, Fingerprint, PaperPlaneTilt, Stop, Warning } from "@phosphor-icons/react";
-import { accountLabel } from "@/lib/mail-app/accounts";
+import { senderAddress, senderOptions } from "@/lib/mail-app/accounts";
 import type { PlaceholderContext } from "@/lib/mail-app/placeholders";
 import { FAILURES_STOP, PAUSE_DEFAULT, PAUSE_MAX, PAUSE_MIN, SERIAL_MAX, clampPause, serialMail, serialProblems, type SerialProblem, type SerialRecord } from "@/lib/mail-app/serial";
 import { mailClient } from "@/lib/mail-known";
@@ -181,6 +181,9 @@ export default function SerialMailDialog({
 
   const accounts = snapshot?.accounts ?? [];
   const account = accounts.find((a) => a.id === accountId) ?? accounts[0] ?? null;
+  const [from, setFrom] = useState("");
+  const senders = senderOptions(accounts);
+  const sender = account ? senderAddress(account, from) : "";
   const ctx: PlaceholderContext = useMemo(() => ({ locale: LOCALE_TAG, people: list?.people ?? {}, yes: t("ja", "yes"), no: t("nein", "no") }), [list, t]);
   const template = { subject, text, footer, signature: account?.signature ?? "" };
   const recipients = list?.recipients ?? [];
@@ -258,7 +261,7 @@ export default function SerialMailDialog({
           await runtime.sendSerial({
             accountId: account.id,
             message: {
-              from: { name: account.name, address: account.email },
+              from: { name: account.name, address: sender },
               to: [{ name: record.title, address: send.address }],
               subject: mail.subject,
               text: mail.text,
@@ -332,10 +335,17 @@ export default function SerialMailDialog({
         <div className="serial-mail-grid">
           <label>
             {t("Von", "From")}
-            <Select value={account?.id ?? ""} onChange={(e) => setAccountId(e.target.value)}>
-              {accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {accountLabel(a)}
+            <Select
+              value={account ? `${account.id} ${sender}` : ""}
+              onChange={(e) => {
+                const next = senders.find((s) => s.value === e.target.value);
+                setAccountId(next?.accountId ?? "");
+                setFrom(next?.address ?? "");
+              }}
+            >
+              {senders.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.text}
                 </option>
               ))}
             </Select>

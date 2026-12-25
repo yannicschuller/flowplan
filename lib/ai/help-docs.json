@@ -11021,6 +11021,15 @@
   {
    "slug": "mail-client",
    "page": "Mail-Client",
+   "heading": "Von einem Alias senden",
+   "anchor": "von-einem-alias-senden",
+   "paragraphs": [
+    "Von zeigt beim Schreiben, von welcher Adresse die Mail kommt. Weitere Adressen desselben Postfachs trägst du mit … neben dem Konto → Konto bearbeiten unter Weitere Absenderadressen (Aliase) ein, eine pro Zeile, und wählst sie dann unter Von. Antworten gehen automatisch von der Adresse hinaus, an die dir geschrieben wurde. Der Alias muss beim Anbieter eingerichtet sein, bei Gmail und Google Workspace unter Senden als; sonst lehnt er die Mail ab oder setzt deine Hauptadresse ein."
+   ]
+  },
+  {
+   "slug": "mail-client",
+   "page": "Mail-Client",
    "heading": "Später senden, zurückstellen, filtern",
    "anchor": "spaeter-senden-zurueckstellen-filtern",
    "paragraphs": [
@@ -33167,6 +33176,15 @@
     "Compose opens a window (on phones the whole screen). For To, Cc and Bcc Flowplan suggests people of your workspace and addresses you have written to before. Drag attachments in or pick them, up to 20 MB together. Your signature is already in it. While you write, Flowplan saves the draft in your account's Drafts folder.",
     "To continue a saved draft, click it in Drafts: it opens in the compose window with its recipients (Bcc too), subject, text and attachments. If it is already open in the reader, use Edit or Enter. The next save replaces the old draft, and sending removes it. Drafts with HTML from other mail programs come in as text.",
     "After Send (Ctrl/⌘ + Enter) the mail waits a few seconds – 5 by default – and Undo takes it back. Then it goes out over SMTP, and a copy lands in Sent (with Gmail and Microsoft the provider files it itself). The wait is set under Undo send."
+   ]
+  },
+  {
+   "slug": "mail-client",
+   "page": "Mail client",
+   "heading": "Sending from an alias",
+   "anchor": "sending-from-an-alias",
+   "paragraphs": [
+    "From shows the address a mail goes out from. Add more addresses of the same mailbox with … next to the account → Edit account under More sender addresses (aliases), one per line, then pick one under From. Replies go out from the address you were written to. The alias must be set up with the provider (Gmail and Google Workspace: Send mail as); otherwise it refuses the mail or puts in your main address."
    ]
   },
   {

@@ -695,6 +695,13 @@
   min-height: var(--control-touch);
   border-bottom: 1px solid var(--table-row-line);
 }
+.mail-compose-from {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mail-compose-field > .mail-compose-label,
 .mail-compose-field > label {
   flex: none;
   width: 4.5rem;
@@ -704,7 +711,7 @@
 }
 .mail-compose-field > input,
 .mail-compose-field > select,
-.mail-compose-field > .select {
+.mail-compose-field > .fp-select {
   flex: 1;
   min-width: 0;
   border: 0;
@@ -714,6 +721,14 @@
 }
 .mail-compose-field > input:focus {
   outline: none;
+}
+/* The sender: as wide as its address, in line with the fields below. */
+.mail-compose-field > .fp-select {
+  flex: 0 1 auto;
+}
+.mail-compose-field > .fp-select:has(:focus-visible) {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
 }
 .mail-compose-cc-toggle {
   align-self: flex-end;
