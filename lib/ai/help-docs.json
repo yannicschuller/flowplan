@@ -15725,8 +15725,8 @@
    "paragraphs": [
     "flowplan.org/download erkennt das System und lädt die neueste Version; darunter stehen alle Dateien. Dieselben Dateien liegen im neuesten Release:",
     "System Datei Architektur",
-    "macOS 12 oder neuer Flowplan--mac.dmg Apple Silicon und Intel in einer App",
-    "Windows 10 oder neuer Flowplan--windows-setup.exe, ohne Installation die .zip x64 und ARM in einem Installer",
+    "macOS 12 oder neuer Flowplan--mac-.dmg arm64 für Apple Silicon, x64 für Intel",
+    "Windows 10 oder neuer Flowplan--windows--setup.exe, ohne Installation die .zip x64 und ARM",
     "Linux Flowplan--linux-.AppImage, oder die .tar.gz x64 und ARM",
     "Beim ersten Start fragt die App immer nach der Adresse der Instanz und schlägt https://app.flowplan.org vor (HTTPS, für lokale Tests auch http://localhost); weitere Instanzen kommen als Profile dazu (siehe unten). Für verteilte Installationen schlägt --server= oder die Umgebungsvariable FLOWPLAN_SERVER stattdessen die eigene Adresse vor – bestätigt wird sie beim ersten Start trotzdem. Die App prüft, ob dort wirklich Flowplan läuft (/api/health antwortet mit \"service\": \"flowplan\"), und lehnt Adressen ab, die auf eine andere Seite weiterleiten.",
     "Anmeldung mit Passkey und SSO: Passkeys und Anbieter, die einen Passkey verlangen, funktionieren nur in einem echten Browser. Die App öffnet die Anmeldung deshalb im Standardbrowser: Sie erzeugt ein zufälliges Geheimnis, öffnet /api/auth/desktop mit dessen Hash, nach der Anmeldung bestätigt man In der App anmelden, und der Browser gibt über flowplan://sign-in einen Einmalcode an die App zurück. Der Code gilt eine Minute, nur einmal und nur zusammen mit dem Geheimnis, das die App nie verlässt. Fragt der Browser, ob er Flowplan öffnen darf, ist das dieser Schritt.",
@@ -37959,8 +37959,8 @@
    "paragraphs": [
     "flowplan.org/download detects the system and downloads the latest version; every file is listed below. The same files are in the latest release:",
     "System File Architecture",
-    "macOS 12 or newer Flowplan--mac.dmg Apple Silicon and Intel in one app",
-    "Windows 10 or newer Flowplan--windows-setup.exe, the .zip without installing x64 and ARM in one installer",
+    "macOS 12 or newer Flowplan--mac-.dmg arm64 for Apple silicon, x64 for Intel",
+    "Windows 10 or newer Flowplan--windows--setup.exe, the .zip without installing x64 and ARM",
     "Linux Flowplan--linux-.AppImage, or the .tar.gz x64 and ARM",
     "On first start the app always asks for the instance's address, suggesting https://app.flowplan.org (HTTPS, http://localhost for local tests); more instances are added as profiles (see below). For managed installations --server= or the environment variable FLOWPLAN_SERVER suggests their own address instead – the first start still asks to confirm it. The app checks that Flowplan really runs there (/api/health answers with \"service\": \"flowplan\") and refuses addresses that redirect to another site.",
     "Signing in with passkeys and SSO: passkeys, and providers that ask for one, only work in a real browser. The app therefore opens the sign-in in the default browser: it creates a random secret, opens /api/auth/desktop with its hash, after signing in you confirm Sign in to the app, and the browser hands a one-time code back to the app via flowplan://sign-in. The code is valid for one minute, once, and only together with the secret that never leaves the app. If the browser asks whether it may open Flowplan, that is this step.",
