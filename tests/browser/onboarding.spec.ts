@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-// The introduction: language and appearance, where the person comes from,
+// The introduction: language, appearance and theme, where the person comes from,
 // what they use Flowplan for (with pages to start with, folded) and done –
 // four steps. New accounts see it once; Settings → Account opens it again
 // (used here, so any account of the test instance works).
@@ -19,6 +19,18 @@ test("the introduction: four steps, with a starter page on request", async ({ pa
   await expect(dialog.getByRole("heading", { name: /^Hallo / })).toBeVisible();
   await dialog.getByRole("radiogroup", { name: "Erscheinungsbild" }).getByText("Dunkel").click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  // The themes: chosen at once, and the way back to Flowplan's own look.
+  const themes = dialog.getByRole("radiogroup", { name: "Theme" });
+  await expect(themes.getByRole("radio")).toHaveCount(4);
+  await expect(themes.getByRole("radio", { name: "Flowplan" })).toBeChecked();
+  const background = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+  const before = await background();
+  await themes.getByRole("radio", { name: "Lagune" }).check();
+  await expect(themes.getByRole("radio", { name: "Lagune" })).toBeChecked();
+  await expect.poll(background).not.toBe(before);
+  await themes.getByRole("radio", { name: "Flowplan" }).check();
+  await expect.poll(background).toBe(before);
+  await expect(dialog.getByText(/dein eigenes Theme zusammenstellen/)).toBeVisible();
   await page.screenshot({ path: `test-results/onboarding-1-${info.project.name}.png` });
   await dialog.getByRole("button", { name: "Weiter" }).click();
 

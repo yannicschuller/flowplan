@@ -1,6 +1,6 @@
 "use client";
 // The introduction after creating an account, about four screens: language
-// and appearance (and "Ohne KI", #1374); where the person comes from, with
+// and appearance with the theme (and "Ohne KI", #1374); where the person comes from, with
 // the export guide and the import; one question about what they use Flowplan
 // for; done. An administrator's first introduction has one more, what the
 // instance really needs decided (components/onboarding-admin.tsx). Shown
@@ -68,6 +68,9 @@ import type { FeatureModule } from "@/lib/feature-modules";
 import { featureModules, saveFeatureModules, useFeatureModules } from "@/lib/feature-modules-client";
 import { resolveLevels } from "@/lib/feature-levels";
 import { confirmAsk } from "./confirm-dialog";
+import { BUILTIN_THEMES, BUILTIN_THEME_IDS, DEFAULT_THEME_ID, FLOWPLAN_THEME, type ThemeEntry } from "@/lib/ui-theme";
+import type { BootTheme } from "@/lib/ui-themes-server";
+import { ThemeSwatch, useThemeName } from "./theme-swatch";
 
 export type OnboardingBoot = {
   user: { id: string; name: string; isAdmin?: boolean; demo?: boolean };
@@ -80,6 +83,7 @@ export type OnboardingBoot = {
   // The largest import (#855): a larger file is refused before uploading.
   myLimits?: import("@/lib/limits-summary").MyLimits | null;
   ai?: AiStatus | null;
+  uiTheme?: BootTheme;
 };
 
 const STEPS = ["welcome", "setup", "source", "start", "done"] as const;
@@ -241,6 +245,27 @@ export function Onboarding({
       setError((e as Error).message);
     }
   };
+  // The theme of the whole interface: the built-in ones, and one of the
+  // workspace's or the person's own when it applies as this opens. It
+  // applies at once. What the workspace uses anyway is chosen as "like the
+  // workspace" (null), so a later default of its owners still arrives.
+  const themeNameOf = useThemeName();
+  const [ownTheme] = useState<ThemeEntry | null>(() => {
+    const now = boot.uiTheme;
+    return now?.theme && !BUILTIN_THEME_IDS.includes(now.id) ? { id: now.id, scope: now.source === "workspace" ? "workspace" : "user", theme: now.theme } : null;
+  });
+  const [themePick, setThemePick] = useState<string | null>(null);
+  const activeTheme = themePick ?? boot.uiTheme?.id ?? DEFAULT_THEME_ID;
+  const pickTheme = async (id: string) => {
+    setThemePick(id);
+    setError("");
+    try {
+      await mutate({ action: "theme.choose", themeId: id === (boot.uiTheme?.workspaceDefault ?? DEFAULT_THEME_ID) ? null : id });
+    } catch (e) {
+      setThemePick(null);
+      setError((e as Error).message);
+    }
+  };
   const leaveTo = async (hash: string) => {
     await finish();
     onOpenHash(hash);
@@ -364,6 +389,24 @@ export function Onboarding({
                     </label>
                   ))}
                 </div>
+              </div>
+              <div className="onboarding-themes">
+                <span className="onboarding-label" id="onboarding-themes-label">{t("Theme", "Theme")}</span>
+                <div className="onboarding-theme-list" role="radiogroup" aria-labelledby="onboarding-themes-label" aria-describedby="onboarding-themes-hint">
+                  {[...BUILTIN_THEMES, ...(ownTheme ? [ownTheme] : [])].map((entry) => (
+                    <label key={entry.id} data-active={activeTheme === entry.id || undefined}>
+                      <input type="radio" name="onboarding-ui-theme" checked={activeTheme === entry.id} onChange={() => void pickTheme(entry.id)} />
+                      <ThemeSwatch theme={entry.theme ?? FLOWPLAN_THEME} />
+                      <span>{themeNameOf(entry)}</span>
+                    </label>
+                  ))}
+                </div>
+                <p id="onboarding-themes-hint" className="muted small">
+                  {t(
+                    "Du kannst auch dein eigenes Theme zusammenstellen, mit eigenen Farben, Schriften und Größen: später unter Einstellungen → Darstellung & Sprache → Themes.",
+                    "You can also put together your own theme, with your own colours, typefaces and sizes: later under Settings → Appearance & language → Themes.",
+                  )}
+                </p>
               </div>
               {aiOffered && (
                 <div className="onboarding-ai">

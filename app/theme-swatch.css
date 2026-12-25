@@ -1,0 +1,13 @@
+/* A theme's colours in small, light and dark (components/theme-swatch.tsx):
+   Settings → Themes and the introduction. */
+.theme-swatch {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+.theme-swatch-mode {
+  display: block;
+}

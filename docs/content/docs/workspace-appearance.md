@@ -53,7 +53,7 @@ Mit Flowplan kommen vier Themes:
 
 Klar, Lagune und Atelier sind von Notion, AppFlowy und AFFiNE inspiriert; übernommen sind nur Farben, Größen und Ideen.
 
-**Wer welches Theme sieht:** Eigentümer wählen unter **Standard des Arbeitsbereichs** das Theme für alle, die kein eigenes gewählt haben. Unter **Dein Theme** wählst du eines für dich, in allen Arbeitsbereichen und auf allen Geräten; **Wie der Arbeitsbereich** folgt wieder dem Standard. Hell oder dunkel, deine Schriftart, deine Textgröße und deine Ecken bleiben deine Wahl. Admins können Themes für die ganze Instanz installieren.
+**Wer welches Theme sieht:** Eigentümer wählen unter **Standard des Arbeitsbereichs** das Theme für alle, die kein eigenes gewählt haben. Unter **Dein Theme** oder gleich in der [Einführung](/settings#die-einfuehrung) {since=0.17.0} wählst du eines für dich, in allen Arbeitsbereichen und auf allen Geräten; **Wie der Arbeitsbereich** folgt wieder dem Standard. Hell oder dunkel, deine Schriftart, deine Textgröße und deine Ecken bleiben deine Wahl. Admins können Themes für die ganze Instanz installieren.
 
 **Eigene Themes:** **Duplizieren und bearbeiten** macht aus jedem Theme eine Kopie, die du anpasst. Links stehen die Regler – Farben je für Hell und Dunkel, Schriften, Größen, Dichte, Ecken, Abstände und Schalter –, rechts zeigt eine Vorschau Seitenleiste, Dokument, Tabelle, Karte, Kalender, Menü, Dialog, Knöpfe und Felder in Hell und Dunkel. Die App ändert sich erst mit **Speichern und anwenden**. Ist ein Text zu blass (unter 4,5 : 1) oder sind Hell und Dunkel vertauscht, nennt der Editor die Stelle und speichert nicht; den Akzent macht Flowplan selbst lesbar. Ein eigenes Theme gehört dir, dem Arbeitsbereich (Eigentümer) oder der Instanz (Admins).
 
