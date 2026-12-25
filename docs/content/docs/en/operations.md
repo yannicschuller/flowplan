@@ -108,8 +108,8 @@ The desktop app for macOS, Windows and Linux is a slim window around a Flowplan 
 
 | System | File | Architecture |
 | --- | --- | --- |
-| macOS 12 or newer | `Flowplan-<version>-mac.dmg` | Apple Silicon and Intel in one app |
-| Windows 10 or newer | `Flowplan-<version>-windows-setup.exe`, the `.zip` without installing | x64 and ARM in one installer |
+| macOS 12 or newer | `Flowplan-<version>-mac-<arch>.dmg` | `arm64` for Apple silicon, `x64` for Intel |
+| Windows 10 or newer | `Flowplan-<version>-windows-<arch>-setup.exe`, the `.zip` without installing | x64 and ARM |
 | Linux | `Flowplan-<version>-linux-<arch>.AppImage`, or the `.tar.gz` | x64 and ARM |
 
 On first start the app always asks for the instance's address, suggesting `https://app.flowplan.org` (HTTPS, `http://localhost` for local tests); more instances are added as profiles (see below). For managed installations `--server=<URL>` or the environment variable `FLOWPLAN_SERVER` suggests their own address instead – the first start still asks to confirm it. The app checks that Flowplan really runs there (`/api/health` answers with `"service": "flowplan"`) and refuses addresses that redirect to another site.
