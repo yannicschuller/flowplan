@@ -1,7 +1,7 @@
 import { notificationUrl } from "./page-location";
 import { silencedNow } from "./chat-presence";
 import { RING_TTL_S } from "./chat-calls";
-import webpush from "web-push";
+import * as webpush from "web-push";
 import { createECDH } from "node:crypto";
 import { request as httpsRequest } from "node:https";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
