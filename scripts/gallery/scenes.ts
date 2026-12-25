@@ -2425,6 +2425,28 @@ const pages: Scene[] = [
       await panel.locator(".call-caption-device").scrollIntoViewIfNeeded();
     },
   },
+  // The call's settings over the page, at the camera and the backgrounds.
+  {
+    id: "call-settings",
+    group: "Dialogs",
+    title: "Call – devices and settings",
+    covers: ["components/calls/call-settings.tsx", "components/calls/call-panel.tsx", "components/calls/call-media-settings.tsx", "components/calls/call-view-controls.tsx", "app/calls.css", "app/call-view.css"],
+    realTime: true,
+    steps: async (page, ctx) => {
+      const pageId = await ctx.fixture({ title: "Weekly meeting" });
+      await ctx.command({ action: "workspace.modules", workspaceId: ctx.ids.workspaceId, turnOn: ["calls"] });
+      await ctx.open(`#page=${pageId}`);
+      // Phones do not show the button (they join from a meeting or a chat).
+      await page.locator(".call-start").first().dispatchEvent("click");
+      const panel = page.locator(".side-panel-call");
+      await panel.getByRole("button", { name: /^(Join right away|Direkt beitreten)$/ }).click();
+      await panel.getByRole("button", { name: /^(More|Mehr)$/ }).click();
+      await page.getByRole("menuitem", { name: /^(Devices and settings|Geräte und Einstellungen)$/ }).click();
+      const dialog = page.getByRole("dialog", { name: /^(Devices and settings|Geräte und Einstellungen)$/ });
+      await dialog.getByRole("tab", { name: /^(Video and background|Video und Hintergrund)$/ }).click();
+      await dialog.locator(".call-settings-preview").waitFor();
+    },
+  },
   // "Send to a display" (#1518): free rooms, one's own, one that is in the call.
   {
     id: "call-send-display",

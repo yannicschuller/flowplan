@@ -49,14 +49,20 @@ The controls sit in one row at the bottom of the call; point at a button to see 
 
 | Button | What it does |
 | --- | --- |
-| **Unmute** / **Mute** | Switches your microphone on or off. The others see on your tile when you are muted. |
-| **Camera on** / **Camera off** | Shows your camera. You see yourself mirrored, the others do not. |
+| **Unmute** / **Mute** | Switches your microphone on or off. The others see on your tile when you are muted. The arrow beside it opens **Devices and settings** at **Audio**. {since=0.17.0} |
+| **Camera on** / **Camera off** | Shows your camera. You see yourself mirrored, the others do not. The arrow beside it opens **Video and background**. {since=0.17.0} |
 | **Share screen** | Shares a screen, a window or a tab – with its sound where the browser can. Up to three people share at once ([Sharing a screen with sound](/call-effects-and-privacy#sharing-a-screen-with-sound)). |
 | **React** (smiley) | A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – rises over the call for a few seconds – and **Raise hand** / **Lower hand**: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1} |
 | **More** (⋯) | **Blur background** (or **Virtual background**) on and off ([Blurring the background](/call-effects-and-privacy#blurring-the-background)), **Audio only**, **Devices and settings** and **Tools**. {since=0.14.1} |
 | **Leave** (red, on the right) | Leaves the call. When the last person leaves, the call is over. |
 
-**Devices and settings** opens microphone, camera and – where the browser can – speaker below the tiles; also the background, the enhanced noise suppression, **Share sound**, **Audio only** and **Picture-in-picture**. The browser remembers the choice. {since=0.14.1}
+**Devices and settings** opens a dialog over the page; people, chat and tools stay where they are. It has three sections: {since=0.17.0}
+
+- **Audio:** microphone and – where the browser can – speaker, the enhanced noise suppression and **Share sound**.
+- **Video and background:** the camera with a preview, and the background.
+- **General:** **Audio only**, **Picture-in-picture** and where sound and picture go.
+
+Every change applies at once, and the browser remembers the choice. Phones and a narrow column do not have the arrows; open the dialog from **More** there. {since=0.17.0}
 
 ### People, chat and tools {since=0.14.1}
 
@@ -90,7 +96,7 @@ In the call of a channel or direct message the chat writes into the conversation
 - **Spotlight for everyone:** whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads **Spotlit for everyone** until the moderator ends it. What you pin yourself still comes first.
 - **Shared screen:** when someone shares their screen, it fills the call with the people small beside it. A double-click or **Full screen** on the tile shows it full screen. On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.
 - **Show large:** the arrows at the top of the call lay it over the whole workspace – the sidebar and the page step back. There **Full screen** (<kbd>F</kbd>) goes into the browser's full screen; ++Esc++ goes back step by step to beside the page. The same works on a meeting's guest page.
-- **Picture-in-picture:** when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under **More → Devices and settings** you switch off **Picture-in-picture when you switch tabs**; the icon at the top of the call opens it any time.
+- **Picture-in-picture:** when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under **More → Devices and settings → General** you switch off **Picture-in-picture when you switch tabs**; the icon at the top of the call opens it any time.
 - **Connection:** each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests **Audio only**: no video is sent or received, the sound stays. **Video back on** switches back; **Audio only** is also under **More**. {since=0.14.1}
 
 | Shortcut | What it does |

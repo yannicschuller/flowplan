@@ -2068,7 +2068,7 @@
    "heading": "Hintergrund weichzeichnen",
    "anchor": "hintergrund-weichzeichnen",
    "paragraphs": [
-    "Unter Mehr → Geräte und Einstellungen → Hintergrund {since=0.14.1} wählst du Aus, Leicht oder Stark weichzeichnen, eines der mitgelieferten Bilder (Morgenrot, Wald, Meer, Studio, Nacht) oder ein eigenes Bild. {since=0.14.0} Mehr → Hintergrund weichzeichnen schaltet den zuletzt gewählten Effekt ein und aus (ist er an, trägt Mehr einen Punkt); {since=0.14.1} die Wahl merkt sich das Gerät.",
+    "Unter Mehr → Geräte und Einstellungen → Video und Hintergrund {since=0.17.0} wählst du Aus, Leicht oder Stark weichzeichnen, eines der mitgelieferten Bilder (Morgenrot, Wald, Meer, Studio, Nacht) oder ein eigenes Bild. {since=0.14.0} Mehr → Hintergrund weichzeichnen schaltet den zuletzt gewählten Effekt ein und aus (ist er an, trägt Mehr einen Punkt); {since=0.14.1} die Wahl merkt sich das Gerät.",
     "– Bietet die Kamera selbst einen Weichzeichner an (etwa die Studio-Effekte unter Windows oder macOS), nutzt Flowplan ihn fürs Weichzeichnen.",
     "– Sonst erkennt eine Personenerkennung (MediaPipe) im Browser, wo du bist, und zeichnet nur den Hintergrund weich oder ersetzt ihn – auch an den Rändern deiner Silhouette. Sie wird erst geladen, wenn du einen Effekt einschaltest (einmal rund 4 MB, von deiner Flowplan-Instanz, nie von einem fremden Server), und rechnet auf deinem Gerät; kein Bild verlässt dafür den Browser. Auf Handys rechnet sie mit kleinerem Bild, damit der Akku hält. {since=0.14.0}",
     "– Lässt sie sich nicht laden, zeichnet Flowplan einfacher weich: Die Bildmitte – wo du vor der Kamera sitzt – bleibt scharf, ein Bild statt des Hintergrunds geht dann nicht. Der Anruf sagt dir das. {since=0.14.0}",
@@ -2082,7 +2082,7 @@
    "heading": "Rauschunterdrückung (verstärkt)",
    "anchor": "rauschunterdrueckung-verstaerkt",
    "paragraphs": [
-    "Browser unterdrücken Rauschen am Mikrofon schon selbst. Rauschunterdrückung (verstärkt) unter Geräte und Einstellungen schaltet zusätzlich RNNoise ein, ein kleines neuronales Netz, das Tippen, Lüfter und Straßenlärm stärker herausfiltert. Es rechnet auf deinem Gerät, wird erst beim Einschalten geladen (rund 150 KB, von deiner Instanz) und wirkt auf das, was die anderen hören – von Browser zu Browser wie mit Medienserver. Standardmäßig ist es aus: In ruhiger Umgebung reicht die des Browsers, und Musik klingt damit dünner. Startet es nicht, bleibt die des Browsers, und der Anruf sagt es dir."
+    "Browser unterdrücken Rauschen am Mikrofon schon selbst. Rauschunterdrückung (verstärkt) unter Geräte und Einstellungen → Audio schaltet zusätzlich RNNoise ein, ein kleines neuronales Netz, das Tippen, Lüfter und Straßenlärm stärker herausfiltert. Es rechnet auf deinem Gerät, wird erst beim Einschalten geladen (rund 150 KB, von deiner Instanz) und wirkt auf das, was die anderen hören – von Browser zu Browser wie mit Medienserver. Standardmäßig ist es aus: In ruhiger Umgebung reicht die des Browsers, und Musik klingt damit dünner. Startet es nicht, bleibt die des Browsers, und der Anruf sagt es dir."
    ]
   },
   {
@@ -2091,7 +2091,7 @@
    "heading": "Bildschirm mit Ton teilen",
    "anchor": "bildschirm-mit-ton-teilen",
    "paragraphs": [
-    "Ist unter Geräte und Einstellungen Ton teilen an (so ist es voreingestellt), fragt Flowplan beim Teilen den Ton mit an. Chrome und Edge teilen den Ton eines Tabs – im Auswahlfenster unter „Tab-Audio teilen“ – und unter Windows und ChromeOS den des ganzen Bildschirms; Firefox und Safari teilen nur das Bild. Den Ton des Anrufs selbst lässt der Browser dabei weg, wo er das kann. Unter dem geteilten Bildschirm steht dann „… teilt den Bildschirm mit Ton“.",
+    "Ist unter Geräte und Einstellungen → Audio Ton teilen an (so ist es voreingestellt), fragt Flowplan beim Teilen den Ton mit an. Chrome und Edge teilen den Ton eines Tabs – im Auswahlfenster unter „Tab-Audio teilen“ – und unter Windows und ChromeOS den des ganzen Bildschirms; Firefox und Safari teilen nur das Bild. Den Ton des Anrufs selbst lässt der Browser dabei weg, wo er das kann. Unter dem geteilten Bildschirm steht dann „… teilt den Bildschirm mit Ton“.",
     "Bis zu drei Personen teilen gleichzeitig (in einem Breakout-Raum je Raum); jeder geteilte Bildschirm erscheint groß, mit eigenen Zeigern. Teilen schon drei, ist Bildschirm teilen ausgegraut."
    ]
   },
@@ -2129,7 +2129,7 @@
     "– Kaum Daten: Gespeichert ist nur, solange der Anruf läuft: wer drin ist, ob Mikrofon, Kamera und Bildschirm an sind und gehobene Hände. Mit dem Anruf ist es gelöscht. IP-Adressen speichert Flowplan nicht.",
     "– Rechte bei jedem Schritt: Beim Beitreten, bei jeder Nachricht zwischen den Browsern und alle 15 Sekunden prüft der Server, ob du die Seite (oder die Unterhaltung) noch lesen darfst. Wer das Recht verliert, ist nach spätestens 15 Sekunden aus dem Anruf. Wer den Tab schließt, ist sofort draußen; bricht die Verbindung ab, nach gut einer Minute.",
     "– Was die Browser voneinander erfahren: Für die direkte Verbindung tauschen die Browser ihre Netzadressen aus – wie bei jedem Anruf von Browser zu Browser. Läuft die Verbindung über einen TURN-Server, sehen die anderen nur dessen Adresse.",
-    "– Googles STUN-Server: Ohne eigenen STUN- oder TURN-Server der Instanz finden sich die Browser über Googles STUN-Server, der dabei deine IP-Adresse sieht – das steht im Anruf unter Geräte und Einstellungen. Admins ersetzen ihn durch einen eigenen Server oder schalten STUN mit STUN_URLS=none ab (STUN und TURN). {since=0.14.0}",
+    "– Googles STUN-Server: Ohne eigenen STUN- oder TURN-Server der Instanz finden sich die Browser über Googles STUN-Server, der dabei deine IP-Adresse sieht – das steht im Anruf unter Geräte und Einstellungen → Allgemein. Admins ersetzen ihn durch einen eigenen Server oder schalten STUN mit STUN_URLS=none ab (STUN und TURN). {since=0.14.0}",
     "– Nur Flowplan selbst: Kamera, Mikrofon und Bildschirmfreigabe darf nur Flowplan selbst anfragen, nie ein eingebettetes Video oder eine Block-Erweiterung.",
     "– Effekte auf deinem Gerät: Personenerkennung, Hintergrundbilder und die verstärkte Rauschunterdrückung laufen im Browser und kommen von deiner Flowplan-Instanz. Ein eigenes Hintergrundbild bleibt auf dem Gerät; Flowplan bekommt davon nichts. {since=0.14.0}",
     "– Mit Medienserver: Ton und Bild gehen verschlüsselt zum Medienserver der Instanz, der sie weiterleitet; er selbst speichert nichts. Zugang gibt Flowplan mit einem Schlüssel, der nur fünf Minuten zum Verbinden gilt und nur erlaubt, was dein Recht im Anruf erlaubt – wer zuhört, kann nichts senden. Gespeichert wird nur eine Aufzeichnung, der alle zugestimmt haben, und die Fragen eines Webinars, solange es läuft. {since=0.14.0}",
@@ -2316,13 +2316,17 @@
    "paragraphs": [
     "Die Steuerung sitzt als eine Zeile unten im Anruf; in einer schmalen Spalte und auf dem Handy werden die Knöpfe kleiner, umbrechen aber nicht. Fährst du über einen Knopf, steht sein Name daneben. {since=0.14.1}",
     "Schaltfläche Was sie tut",
-    "Mikrofon an / Stummschalten Schaltet dein Mikrofon ein oder aus. Die anderen sehen an deiner Kachel, wenn du stumm bist.",
-    "Kamera an / Kamera aus Zeigt dein Kamerabild. Du siehst dich gespiegelt, die anderen nicht.",
+    "Mikrofon an / Stummschalten Schaltet dein Mikrofon ein oder aus. Die anderen sehen an deiner Kachel, wenn du stumm bist. Der Pfeil daneben öffnet Geräte und Einstellungen bei Audio. {since=0.17.0}",
+    "Kamera an / Kamera aus Zeigt dein Kamerabild. Du siehst dich gespiegelt, die anderen nicht. Der Pfeil daneben öffnet Video und Hintergrund. {since=0.17.0}",
     "Bildschirm teilen Teilt einen Bildschirm, ein Fenster oder einen Tab – wo der Browser es kann, mit Ton. Bis zu drei Personen teilen gleichzeitig (Bildschirm mit Ton teilen).",
     "Reagieren (Smiley) Ein Menü mit 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – steigt für ein paar Sekunden über dem Anruf auf – und Hand heben / Hand senken: Die Hand steht an deiner Kachel, bis du sie senkst oder jemand dich sprechen lässt. Ist deine Hand gehoben, zeigt der Knopf eine Hand. {since=0.14.1}",
     "Mehr (⋯) Hintergrund weichzeichnen (oder Virtueller Hintergrund) ein und aus (Hintergrund weichzeichnen), Nur Ton, Geräte und Einstellungen und Werkzeuge. {since=0.14.1}",
     "Auflegen (rot, rechts) Verlässt den Anruf. Geht die letzte Person, ist der Anruf zu Ende.",
-    "Geräte und Einstellungen öffnet unter den Kacheln Mikrofon, Kamera und – wo der Browser es kann – Lautsprecher; dazu Hintergrund, verstärkte Rauschunterdrückung, Ton teilen, Nur Ton und Bild im Bild. Die Wahl merkt sich der Browser. {since=0.14.1}"
+    "Geräte und Einstellungen öffnet einen Dialog über der Seite; Personen, Chat und Werkzeuge bleiben an ihrem Platz. Er hat drei Bereiche: {since=0.17.0}",
+    "– Audio: Mikrofon und – wo der Browser es kann – Lautsprecher, die verstärkte Rauschunterdrückung und Ton teilen.",
+    "– Video und Hintergrund: Kamera mit Vorschau und der Hintergrund.",
+    "– Allgemein: Nur Ton, Bild im Bild und wohin Ton und Bild gehen.",
+    "Jede Änderung gilt sofort, und der Browser merkt sich die Wahl. Auf dem Smartphone und in einer schmalen Spalte gibt es die Pfeile nicht; dort öffnest du den Dialog über Mehr. {since=0.17.0}"
    ]
   },
   {
@@ -2371,7 +2375,7 @@
     "– Für alle hervorheben: Wer den Anruf moderiert, legt mit dem Stern eine Kachel oder einen geteilten Bildschirm für alle groß, auch für Gäste. Darunter steht Für alle hervorgehoben, bis die Moderation es beendet. Was du selbst anheftest, geht trotzdem vor.",
     "– Geteilter Bildschirm: Teilt jemand den Bildschirm, steht er groß im Anruf, die Personen klein daneben. Ein Doppelklick oder Vollbild an der Kachel zeigt sie im Vollbild. Auf dem Handy zoomst du mit zwei Fingern hinein und schiebst mit einem; quer gehalten nutzt der Anruf den ganzen Bildschirm.",
     "– Groß anzeigen: Der Pfeil oben im Anruf legt ihn über den ganzen Arbeitsbereich – Seitenleiste und Seite treten zurück. Dort geht Vollbild (F) in den Vollbildmodus des Browsers; Esc führt Schritt für Schritt zurück neben die Seite. So ist es auch auf der Gastseite eines Meetings.",
-    "– Bild im Bild: Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter Mehr → Geräte und Einstellungen schaltest du Bild im Bild, wenn du den Tab wechselst ab; das Symbol oben im Anruf öffnet es jederzeit.",
+    "– Bild im Bild: Wechselst du den Tab, zeigt Chrome oder Edge den Anruf in einem kleinen Fenster mit Mikrofon, Kamera und Auflegen; andere Browser zeigen das Video, wer gerade spricht. Unter Mehr → Geräte und Einstellungen → Allgemein schaltest du Bild im Bild, wenn du den Tab wechselst ab; das Symbol oben im Anruf öffnet es jederzeit.",
     "– Verbindung: Jede Kachel zeigt mit Balken, wie gut die Verbindung zu dieser Person ist – aus Paketverlust, Laufzeit und Datenrate. Ist deine eigene Verbindung länger schwach, sendet Flowplan dein Video kleiner und schlägt dann Nur Ton vor: Video wird weder gesendet noch empfangen, der Ton bleibt. Video wieder an schaltet zurück; Nur Ton gibt es auch unter Mehr. {since=0.14.1}",
     "Tastenkürzel Was es tut",
     "⌘ D Mikrofon an oder aus",
@@ -24300,7 +24304,7 @@
    "heading": "Blurring the background",
    "anchor": "blurring-the-background",
    "paragraphs": [
-    "Under More → Devices and settings → Background {since=0.14.1} you choose Off, Blur slightly or Blur strongly, one of the pictures that come with Flowplan (Dawn, Forest, Sea, Studio, Night) or an own picture. {since=0.14.0} More → Blur background switches the effect you chose last on and off (while it is on, More carries a dot); {since=0.14.1} the device remembers the choice.",
+    "Under More → Devices and settings → Video and background {since=0.17.0} you choose Off, Blur slightly or Blur strongly, one of the pictures that come with Flowplan (Dawn, Forest, Sea, Studio, Night) or an own picture. {since=0.14.0} More → Blur background switches the effect you chose last on and off (while it is on, More carries a dot); {since=0.14.1} the device remembers the choice.",
     "– If the camera offers a blur of its own (such as the studio effects on Windows or macOS), Flowplan uses it for blurring.",
     "– Otherwise a person detection (MediaPipe) in the browser finds where you are and blurs or replaces only the background – along the outline of your silhouette too. It is loaded only when you switch an effect on (once, about 4 MB, from your Flowplan instance, never from someone else's server) and runs on your device; no picture leaves the browser for it. On phones it works on a smaller picture to spare the battery. {since=0.14.0}",
     "– If it cannot be loaded, Flowplan blurs more simply: the middle of the picture – where you sit in front of the camera – stays sharp, and a picture instead of the background is not possible then. The call tells you. {since=0.14.0}",
@@ -24314,7 +24318,7 @@
    "heading": "Noise suppression (enhanced)",
    "anchor": "noise-suppression-enhanced",
    "paragraphs": [
-    "Browsers already suppress noise at the microphone. Noise suppression (enhanced) under Devices and settings adds RNNoise, a small neural network that filters out typing, fans and street noise more strongly. It runs on your device, is loaded only when you switch it on (about 150 KB, from your instance) and works on what the others hear – browser to browser as with a media server. It is off by default: in a quiet room the browser's own is enough, and music sounds thinner with it. If it does not start, the browser's own stays on and the call tells you."
+    "Browsers already suppress noise at the microphone. Noise suppression (enhanced) under Devices and settings → Audio adds RNNoise, a small neural network that filters out typing, fans and street noise more strongly. It runs on your device, is loaded only when you switch it on (about 150 KB, from your instance) and works on what the others hear – browser to browser as with a media server. It is off by default: in a quiet room the browser's own is enough, and music sounds thinner with it. If it does not start, the browser's own stays on and the call tells you."
    ]
   },
   {
@@ -24323,7 +24327,7 @@
    "heading": "Sharing a screen with sound",
    "anchor": "sharing-a-screen-with-sound",
    "paragraphs": [
-    "With Share sound on under Devices and settings (the default), Flowplan asks for the sound too when you share. Chrome and Edge share a tab's sound – \"Share tab audio\" in the picker – and on Windows and ChromeOS the whole screen's; Firefox and Safari share only the picture. The browser leaves the call's own sound out where it can. Below the shared screen it then says \"… is sharing their screen with sound\".",
+    "With Share sound on under Devices and settings → Audio (the default), Flowplan asks for the sound too when you share. Chrome and Edge share a tab's sound – \"Share tab audio\" in the picker – and on Windows and ChromeOS the whole screen's; Firefox and Safari share only the picture. The browser leaves the call's own sound out where it can. Below the shared screen it then says \"… is sharing their screen with sound\".",
     "Up to three people share at once (in breakout rooms, per room); each shared screen shows large, with pointers of its own. When three are sharing, Share screen is greyed out."
    ]
   },
@@ -24362,7 +24366,7 @@
     "– Rights at every step: when you join, with every message between the browsers and every 15 seconds, the server checks that you may still read the page (or the conversation). Whoever loses the right is out of the call within 15 seconds. Whoever closes the tab is out at once; when the connection breaks off, after about a minute.",
     "– What the browsers learn about each other: for the direct connection the browsers exchange their network addresses – as in any browser-to-browser call. When the connection goes through a TURN server, the others only see its address.",
     "– Effects on your device: the person detection, the background pictures and the enhanced noise suppression run in the browser and come from your Flowplan instance. An own background picture stays on the device; Flowplan gets nothing of it. {since=0.14.0}",
-    "– Google's STUN server: without the instance's own STUN or TURN server, the browsers find each other through Google's STUN server, which sees your IP address – the call says so under Devices and settings. Admins replace it with a server of their own or switch STUN off with STUN_URLS=none (STUN and TURN). {since=0.14.0}",
+    "– Google's STUN server: without the instance's own STUN or TURN server, the browsers find each other through Google's STUN server, which sees your IP address – the call says so under Devices and settings → General. Admins replace it with a server of their own or switch STUN off with STUN_URLS=none (STUN and TURN). {since=0.14.0}",
     "– Flowplan only: only Flowplan itself may ask for camera, microphone and screen sharing, never an embedded video or a block extension.",
     "– With a media server: sound and picture go encrypted to the instance's media server, which passes them on; it stores nothing itself. Flowplan grants access with a key that is valid for five minutes to connect and allows only what your right in the call allows – a listener cannot send anything. Only a recording everyone agreed to is stored, and a webinar's questions while it runs. {since=0.14.0}",
     "Statistics for the admins: the instance counts calls, minutes and people per day without names (Monitoring); your browser reports once per call only whether its connection runs over a TURN relay – yes or no, never an address. {since=0.14.0}"
@@ -24548,13 +24552,17 @@
    "paragraphs": [
     "The controls sit in one row at the bottom of the call; point at a button to see its name. {since=0.14.1}",
     "Button What it does",
-    "Unmute / Mute Switches your microphone on or off. The others see on your tile when you are muted.",
-    "Camera on / Camera off Shows your camera. You see yourself mirrored, the others do not.",
+    "Unmute / Mute Switches your microphone on or off. The others see on your tile when you are muted. The arrow beside it opens Devices and settings at Audio. {since=0.17.0}",
+    "Camera on / Camera off Shows your camera. You see yourself mirrored, the others do not. The arrow beside it opens Video and background. {since=0.17.0}",
     "Share screen Shares a screen, a window or a tab – with its sound where the browser can. Up to three people share at once (Sharing a screen with sound).",
     "React (smiley) A menu with 👍 👏 ❤️ 😂 🎉 🤔 🙌 😮 – rises over the call for a few seconds – and Raise hand / Lower hand: the hand shows on your tile until you lower it or someone lets you speak. {since=0.14.1}",
     "More (⋯) Blur background (or Virtual background) on and off (Blurring the background), Audio only, Devices and settings and Tools. {since=0.14.1}",
     "Leave (red, on the right) Leaves the call. When the last person leaves, the call is over.",
-    "Devices and settings opens microphone, camera and – where the browser can – speaker below the tiles; also the background, the enhanced noise suppression, Share sound, Audio only and Picture-in-picture. The browser remembers the choice. {since=0.14.1}"
+    "Devices and settings opens a dialog over the page; people, chat and tools stay where they are. It has three sections: {since=0.17.0}",
+    "– Audio: microphone and – where the browser can – speaker, the enhanced noise suppression and Share sound.",
+    "– Video and background: the camera with a preview, and the background.",
+    "– General: Audio only, Picture-in-picture and where sound and picture go.",
+    "Every change applies at once, and the browser remembers the choice. Phones and a narrow column do not have the arrows; open the dialog from More there. {since=0.17.0}"
    ]
   },
   {
@@ -24603,7 +24611,7 @@
     "– Spotlight for everyone: whoever moderates the call puts a tile or a shared screen large for everyone with the star, guests included. Below it reads Spotlit for everyone until the moderator ends it. What you pin yourself still comes first.",
     "– Shared screen: when someone shares their screen, it fills the call with the people small beside it. A double-click or Full screen on the tile shows it full screen. On a phone, zoom in with two fingers and move with one; turned sideways, the call uses the whole screen.",
     "– Show large: the arrows at the top of the call lay it over the whole workspace – the sidebar and the page step back. There Full screen (F) goes into the browser's full screen; Esc goes back step by step to beside the page. The same works on a meeting's guest page.",
-    "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings you switch off Picture-in-picture when you switch tabs; the icon at the top of the call opens it any time.",
+    "– Picture-in-picture: when you switch tabs, Chrome or Edge show the call in a small window with microphone, camera and leave; other browsers show the video of whoever is speaking. Under More → Devices and settings → General you switch off Picture-in-picture when you switch tabs; the icon at the top of the call opens it any time.",
     "– Connection: each tile shows with bars how good the connection to that person is – from packet loss, round trip and bitrate. When your own connection stays weak, Flowplan sends your video smaller and then suggests Audio only: no video is sent or received, the sound stays. Video back on switches back; Audio only is also under More. {since=0.14.1}",
     "Shortcut What it does",
     "⌘ D Microphone on or off",

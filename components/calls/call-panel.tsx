@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent } from "react";
 import {
   Aperture,
+  CaretUp,
   Check,
   Devices,
   DotsThree,
@@ -43,11 +44,11 @@ import { Avatar } from "../ui";
 import { SidePanel } from "../side-panel";
 import { activeCall, closeCall, reclaimCall, serverActiveCall, showCall, subscribeActiveCall } from "./call-store";
 import { devicePeers, screensShared, type CallSession, type Notice, type SessionView } from "./call-session";
-import { CallMediaSettings } from "./call-media-settings";
-import { mediaSupported, outputSelectable, playOn, screenSupported, type Device } from "./media";
+import { CallSettings, type CallSettingsSection } from "./call-settings";
+import { mediaSupported, playOn, screenSupported } from "./media";
 import { BreakoutBar, Broadcasts, ConsentGate, MediaPlanHint, noticeText, RecordingNotice } from "./call-extras";
 import { CallView } from "./call-stage";
-import { CallNetworkNotice, CallViewActions, CallViewSettings, useCallFullView, useCallKeys } from "./call-view-controls";
+import { CallNetworkNotice, CallViewActions, useCallFullView, useCallKeys } from "./call-view-controls";
 import { CallPip } from "./call-pip";
 import { CallWaitingNotice, useCallWaitingRoom } from "./call-guests";
 import { PreJoinPanel } from "./pre-join";
@@ -146,13 +147,32 @@ function statusText(t: ReturnType<typeof useT>, view: SessionView | null) {
 
 function CallPanel({ session, view, self, pageId, room }: { session: CallSession | null; view: SessionView | null; self: Self; pageId: string | null; room: ReturnType<typeof useCallWaitingRoom> }) {
   const t = useT();
-  const [settings, setSettings] = useState(false);
+  // The settings dialog's open section (components/calls/call-settings.tsx).
+  const [settings, setSettings] = useState<CallSettingsSection | null>(null);
+  // The button it was opened from: focus goes back there.
+  const opener = useRef<HTMLElement | null>(null);
+  const openSettings = (section: CallSettingsSection, from: HTMLElement | null) => {
+    opener.current = from;
+    // The browser's full screen shows the panel alone, a dialog would stay hidden.
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    setSettings(section);
+  };
+  const backToOpener = (event: Event) => {
+    event.preventDefault();
+    opener.current?.focus({ preventScroll: true });
+  };
   const [tab, setTab] = useCallTab();
   // The full view's column of tabs, put away for the stage alone.
   const [side, setSide] = useState(true);
   const people = view?.call?.people ?? [];
   const status = statusText(t, view);
   const joined = view?.status === "joined" && session;
+  // Hung up or lost: the dialog is gone with the call, and stays closed when
+  // the call comes back.
+  const inCall = !!joined;
+  useEffect(() => {
+    if (!inCall) setSettings(null);
+  }, [inCall]);
   const notice = session?.notice();
   // "Groß anzeigen": the call over the whole workspace (B1).
   const full = useCallFullView(!!joined);
@@ -214,7 +234,6 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
                 <Broadcasts view={view} session={session} />
                 <CallFeatures view={view} session={session} />
                 <CallView view={view} session={session} self={self} />
-                {settings && <Settings view={view} session={session} onClose={() => setSettings(false)} />}
               </>
             )}
           </div>
@@ -240,10 +259,11 @@ function CallPanel({ session, view, self, pageId, room }: { session: CallSession
               view={view}
               session={session}
               settings={settings}
-              onSettings={() => setSettings(!settings)}
+              onSettings={openSettings}
               onTools={() => toTab("tools")}
               side={full && !side ? { badge: view.unread + waitingCount(room), open: () => setSide(true) } : null}
             />
+            {settings && <CallSettings view={view} session={session} section={settings} onSection={setSettings} onClose={() => setSettings(null)} onCloseAutoFocus={backToOpener} />}
           </div>
         )}
       </div>
@@ -403,8 +423,8 @@ function Controls({
 }: {
   view: SessionView;
   session: CallSession;
-  settings: boolean;
-  onSettings: () => void;
+  settings: CallSettingsSection | null;
+  onSettings: (section: CallSettingsSection, from: HTMLElement | null) => void;
   onTools: () => void;
   // The full view with its column put away: a button that brings it back.
   side: { badge: number; open: () => void } | null;
@@ -419,12 +439,18 @@ function Controls({
       <div className="call-toolbar-main">
         {view.speaker && supported && (
           <>
-            <button type="button" className={`call-control${view.mic ? " on" : ""}`} aria-pressed={view.mic} title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} onClick={() => void session.toggleMic()}>
-              {view.mic ? <Microphone size={20} /> : <MicrophoneSlash size={20} />}
-            </button>
-            <button type="button" className={`call-control${view.cam ? " on" : ""}`} aria-pressed={view.cam} disabled={!video} title={video ? (view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")) : t("Nur Audio in diesem Anruf", "Audio only in this call")} aria-label={view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")} onClick={() => void session.toggleCam()}>
-              {view.cam ? <VideoCamera size={20} /> : <VideoCameraSlash size={20} />}
-            </button>
+            <div className="call-split">
+              <button type="button" className={`call-control${view.mic ? " on" : ""}`} aria-pressed={view.mic} title={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} aria-label={view.mic ? t("Stummschalten", "Mute") : t("Mikrofon an", "Unmute")} onClick={() => void session.toggleMic()}>
+                {view.mic ? <Microphone size={20} /> : <MicrophoneSlash size={20} />}
+              </button>
+              <SettingsArrow label={t("Audioeinstellungen", "Audio settings")} open={settings === "audio"} onOpen={(from) => onSettings("audio", from)} />
+            </div>
+            <div className="call-split">
+              <button type="button" className={`call-control${view.cam ? " on" : ""}`} aria-pressed={view.cam} disabled={!video} title={video ? (view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")) : t("Nur Audio in diesem Anruf", "Audio only in this call")} aria-label={view.cam ? t("Kamera aus", "Camera off") : t("Kamera an", "Camera on")} onClick={() => void session.toggleCam()}>
+                {view.cam ? <VideoCamera size={20} /> : <VideoCameraSlash size={20} />}
+              </button>
+              <SettingsArrow label={t("Video und Hintergrund", "Video and background")} open={settings === "video"} onOpen={(from) => onSettings("video", from)} />
+            </div>
             {screenSupported() && (
               <button type="button" className={`call-control${view.screen ? " on" : ""}`} aria-pressed={view.screen} disabled={!video || screensFull} title={screensFull ? t("Es teilen schon drei ihren Bildschirm – mehr gehen nicht gleichzeitig.", "Three people are already sharing their screen – no more at the same time.") : view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} aria-label={view.screen ? t("Teilen beenden", "Stop sharing") : t("Bildschirm teilen", "Share screen")} onClick={() => void session.toggleScreen()}>
                 <MonitorArrowUp size={20} />
@@ -438,7 +464,7 @@ function Controls({
           </button>
         )}
         <ReactMenu view={view} session={session} />
-        <MoreMenu view={view} session={session} settings={settings} onSettings={onSettings} onTools={onTools} />
+        <MoreMenu view={view} session={session} settings={!!settings} onSettings={(from) => onSettings("audio", from)} onTools={onTools} />
         {side && (
           <button type="button" className="call-control" title={t("Personen, Chat und Werkzeuge zeigen", "Show people, chat and tools")} aria-label={t("Personen, Chat und Werkzeuge zeigen", "Show people, chat and tools")} onClick={side.open}>
             <Users size={20} />
@@ -501,9 +527,18 @@ function ReactMenu({ view, session }: { view: SessionView; session: CallSession 
   );
 }
 
+// The arrow beside the microphone and the camera: their settings at once.
+function SettingsArrow({ label, open, onOpen }: { label: string; open: boolean; onOpen: (from: HTMLElement) => void }) {
+  return (
+    <button type="button" className="call-split-arrow" aria-haspopup="dialog" aria-expanded={open} title={label} aria-label={label} onClick={(e) => onOpen(e.currentTarget)}>
+      <CaretUp size={12} weight="bold" aria-hidden />
+    </button>
+  );
+}
+
 // "Mehr": the background, the devices and settings, audio only, and the
 // call's tools (the "Werkzeuge" tab).
-function MoreMenu({ view, session, settings, onSettings, onTools }: { view: SessionView; session: CallSession; settings: boolean; onSettings: () => void; onTools: () => void }) {
+function MoreMenu({ view, session, settings, onSettings, onTools }: { view: SessionView; session: CallSession; settings: boolean; onSettings: (from: HTMLElement | null) => void; onTools: () => void }) {
   const t = useT();
   const [open, setOpen] = useState(false),
     [sending, setSending] = useState(false);
@@ -534,9 +569,8 @@ function MoreMenu({ view, session, settings, onSettings, onTools }: { view: Sess
             <WifiLow size={18} aria-hidden /> <span className="call-menu-text">{t("Nur Ton", "Audio only")}</span>
             <Check size={16} className="call-menu-check" aria-hidden />
           </button>
-          <button type="button" role="menuitemcheckbox" aria-checked={settings} className="call-menu-item" onClick={pick(onSettings)}>
+          <button type="button" role="menuitem" aria-haspopup="dialog" className="call-menu-item" onClick={pick(() => onSettings(button.current))}>
             <GearSix size={18} aria-hidden /> <span className="call-menu-text">{t("Geräte und Einstellungen", "Devices and settings")}</span>
-            <Check size={16} className="call-menu-check" aria-hidden />
           </button>
           {view.call?.displays && !session.guest && (
             <button type="button" role="menuitem" className="call-menu-item" onClick={pick(() => setSending(true))}>
@@ -564,52 +598,6 @@ function Floating({ view }: { view: SessionView }) {
         </span>
       ))}
     </div>
-  );
-}
-
-// "Geräte und Einstellungen" (from "Mehr"), below the stage.
-function Settings({ view, session, onClose }: { view: SessionView; session: CallSession; onClose: () => void }) {
-  const t = useT();
-  const box = useRef<HTMLElement | null>(null);
-  useEffect(() => {
-    box.current?.scrollIntoView?.({ block: "nearest" });
-  }, []);
-  const of = (kind: Device["kind"]) => view.devices.filter((d) => d.kind === kind);
-  const choose = (kind: Device["kind"], label: string, list: Device[]) =>
-    list.length > 0 && (
-      <label className="call-device">
-        <span>{label}</span>
-        <select value={view.choice[kind] ?? ""} onChange={(e) => void session.choose(kind, e.target.value)}>
-          <option value="">{t("Standard", "Default")}</option>
-          {list.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.label}
-            </option>
-          ))}
-        </select>
-      </label>
-    );
-  return (
-    <section ref={box} className="call-settings" aria-label={t("Geräte und Einstellungen", "Devices and settings")}>
-      <div className="call-settings-head">
-        <h3>{t("Geräte und Einstellungen", "Devices and settings")}</h3>
-        <button type="button" className="icon-button" title={t("Schließen", "Close")} aria-label={t("Geräte und Einstellungen schließen", "Close devices and settings")} onClick={onClose}>
-          <X size={16} />
-        </button>
-      </div>
-      {choose("audioinput", t("Mikrofon", "Microphone"), of("audioinput"))}
-      {choose("videoinput", t("Kamera", "Camera"), of("videoinput"))}
-      {outputSelectable() && choose("audiooutput", t("Lautsprecher", "Speaker"), of("audiooutput"))}
-      {!view.devices.length && <p className="call-hint">{t("Die Geräte zeigen sich, sobald du Mikrofon oder Kamera einmal erlaubt hast.", "The devices show once you have allowed the microphone or camera.")}</p>}
-      {view.speaker && mediaSupported() && <CallMediaSettings view={view} session={session} />}
-      <CallViewSettings view={view} session={session} />
-      {view.googleStun && <p className="call-hint subtle">{t("Verbindungsaufbau über Googles STUN-Server – dabei sieht Google deine IP-Adresse.", "Connections are set up through Google's STUN server – Google sees your IP address.")}</p>}
-      <p className="call-hint subtle">
-        {view.context.kind === "page"
-          ? t("Ton und Bild gehen direkt zwischen den Browsern, verschlüsselt. Flowplan speichert nichts davon – auch den Chat nicht.", "Sound and picture go directly between the browsers, encrypted. Flowplan stores none of it – not the chat either.")
-          : t("Ton und Bild gehen direkt zwischen den Browsern, verschlüsselt. Flowplan speichert nichts davon – der Chat des Anrufs geht in die Unterhaltung.", "Sound and picture go directly between the browsers, encrypted. Flowplan stores none of it – the call's chat goes into the conversation.")}
-      </p>
-    </section>
   );
 }
 

@@ -369,34 +369,57 @@
 }
 
 /* Devices. */
-.call-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 .call-device {
   display: flex;
   flex-direction: column;
   gap: 4px;
   font-size: var(--text-sm);
 }
-/* Background, noise suppression and the screen's sound
-   (components/calls/call-media-settings.tsx). */
-.call-media-settings {
+/* The settings dialog (components/calls/call-settings.tsx; its layout is
+   app/settings-dialog.css): the own camera above the backgrounds. */
+/* On phones the shared dialog is a full-width sheet. */
+@media (min-width: 601px) {
+  .modal.sd-dialog.call-settings-dialog {
+    width: min(840px, calc(100% - 32px));
+  }
+}
+/* The picture with the camera beside it, so the backgrounds below stay in view. */
+.call-settings-camera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+.call-settings-camera > .sd-group {
+  flex: 1 1 220px;
+}
+.call-settings-preview {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--border);
-}
-.call-settings-title {
-  margin: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 1 1 280px;
+  max-width: 400px;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--secondary);
   font-size: var(--text-sm);
-  font-weight: 600;
+}
+.call-settings-select {
+  width: 100%;
+  min-width: 0;
+}
+.call-settings-privacy {
+  display: grid;
+  gap: 8px;
 }
 .call-effects {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 .call-effect {
@@ -445,10 +468,9 @@
   background: radial-gradient(circle at 50% 62%, var(--muted) 0 22%, transparent 23%), radial-gradient(circle at 25% 30%, var(--blue) 0, transparent 70%), linear-gradient(135deg, var(--border), var(--hover));
 }
 .call-effect-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
   text-align: center;
+  overflow-wrap: anywhere;
 }
 .call-effect-own {
   display: flex;
@@ -836,6 +858,7 @@
   min-width: 0;
 }
 .call-controls-area {
+  container: call-controls / inline-size;
   position: sticky;
   bottom: 0;
   z-index: 3;
@@ -969,22 +992,70 @@
   visibility: visible;
 }
 
-/* "Geräte und Einstellungen", below the stage. */
-.call-settings {
-  padding: 10px 12px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-.call-settings-head {
+/* Microphone and camera with the arrow to their settings beside them. */
+.call-split {
   display: flex;
+  flex: 0 1 68px;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  min-width: 58px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--surface);
 }
-.call-settings-head h3 {
-  margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 600;
+.call-split:has(.call-control.on) {
+  border-color: var(--blue);
+}
+.call-split .call-control {
+  flex: 1 1 42px;
+  max-width: 42px;
+  border-color: transparent;
+  background: none;
+}
+.call-split-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  align-self: stretch;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: none;
+  color: var(--secondary);
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .call-split-arrow:hover {
+    background: var(--hover);
+    color: var(--text);
+  }
+}
+.call-split-arrow[aria-expanded="true"] {
+  background: var(--hover);
+  color: var(--blue);
+}
+.call-split-arrow:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+/* A narrow bar and phones: the buttons keep their size, "Mehr" opens the same dialog. */
+@container call-controls (max-width: 319.98px) {
+  .call-split {
+    flex-basis: 44px;
+    min-width: 30px;
+  }
+  .call-split-arrow {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .call-split {
+    flex-basis: 44px;
+    min-width: 30px;
+  }
+  .call-split-arrow {
+    display: none;
+  }
 }
 
 /* The tabs below the stage: "Personen", "Chat", "Werkzeuge" (and "Fragen").
