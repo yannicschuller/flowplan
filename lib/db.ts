@@ -2269,6 +2269,10 @@ function migrate(d: DatabaseSync) {
   // version ignores the column (and exports without sub-spaces, as before),
   // so no new number.
   migrateSpaceGitSubspaces(d);
+  // Links that take one file from an AI assistant (#1751,
+  // lib/mcp-upload-links.ts): they live ten minutes and go with the API token
+  // that made them. An older version ignores the table, so no new number.
+  migrateMcpUploadLinks(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -4643,6 +4647,13 @@ export function migrateEncryptedFolders(d: DatabaseSync) {
 export function migrateSpaceGitSubspaces(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(space_git_exports)").all() as { name: string }[]).some((c) => c.name === "subspaces"))
     d.exec("ALTER TABLE space_git_exports ADD COLUMN subspaces INTEGER NOT NULL DEFAULT 0");
+}
+export function migrateMcpUploadLinks(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS mcp_upload_links(link_hash TEXT PRIMARY KEY,token_id TEXT NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,alt TEXT,expires_at INTEGER NOT NULL,claimed INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS mcp_upload_links_token ON mcp_upload_links(token_id);
+    CREATE INDEX IF NOT EXISTS mcp_upload_links_user ON mcp_upload_links(user_id);
+    CREATE INDEX IF NOT EXISTS mcp_upload_links_page ON mcp_upload_links(page_id);
+    CREATE INDEX IF NOT EXISTS mcp_upload_links_expires ON mcp_upload_links(expires_at);`);
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

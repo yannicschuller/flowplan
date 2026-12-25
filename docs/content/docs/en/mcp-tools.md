@@ -60,6 +60,8 @@ The [chat](/chat) is open to members of the workspace, not to guests, and has to
 
 `rename_file` renames an uploaded file (`fileId`, the ID in `/api/files/<ID>`, and the new `name`); the extension stays, as when you [rename in Flowplan](/media-library#renaming-files). {since=0.15.0}
 
+For **files on your computer** there is `create_upload_link` (`pageId`, `name`): the assistant gets a link and sends the file there itself, for example with `curl -T photo.jpg "<uploadUrl>"`. It goes straight to Flowplan, not through the AI model and not over a public address, and large files work too. The link takes exactly one file and is valid for 10 minutes; it also ends with the API token. The answer is the same as for `upload_file`. This works with assistants that can run commands (Claude Code, Codex, Cursor), not with a plain chat in the browser. {since=0.17.0}
+
 `upload_file_version` replaces the content of a file with a [new version](/media-library#versions-of-a-file) (`fileId` and `content` or `url`); the address stays. `list_file_versions` lists the versions, `restore_file_version` restores one. All three need edit rights on the file's page. {since=0.17.0}
 
 `create_collect_link` makes a [link to collect files](/folders#collect-files) for a folder, `list_collect_links` lists them with their state and number of files, `update_collect_link` changes, pauses or renews one, `delete_collect_link` deletes it. All need the right to share the folder publicly; a password can only be set in Flowplan. {since=0.17.0}
