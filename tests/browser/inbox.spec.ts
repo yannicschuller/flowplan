@@ -100,6 +100,21 @@ test("the inbox shows who and what, collapses similar ones, acts on them togethe
   await similar.click();
   await expect(similar).toHaveAttribute("aria-expanded", "true");
   await expect(inbox.getByRole("button", { name: /^Zum Vorfall: / })).toHaveCount(2);
+  // With a mouse nothing moves under the pointer: the date and the tools
+  // take turns in one place, the button and the arrow stay (#1765).
+  if (testInfo.project.name === "desktop") {
+    const steady = [comment.getByRole("button", { name: /^Antworten: / }), inbox.getByRole("button", { name: /^Zum Vorfall: / }).first(), inbox.locator(".inbox-cluster .inbox-caret")];
+    for (const control of steady) {
+      const row = inbox.locator(".notification-item").filter({ has: control });
+      await page.mouse.move(1, 1);
+      await expect(row.locator("time")).toBeVisible();
+      const before = await control.boundingBox();
+      await control.hover();
+      await expect(row.locator(".inbox-tools")).toBeVisible();
+      await expect(row.locator("time")).toBeHidden();
+      expect(await control.boundingBox()).toEqual(before);
+    }
+  }
   // Both read with one command.
   const commands: string[] = [];
   page.on("request", (r) => {

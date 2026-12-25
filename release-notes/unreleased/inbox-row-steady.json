@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Posteingang: Der Knopf einer Benachrichtigung bleibt an seiner Stelle, wenn du mit der Maus darüberfährst",
+  "en": "Inbox: the button of a notification stays in its place when you move the pointer over it",
+  "issues": [
+    1765
+  ]
+}
