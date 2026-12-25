@@ -63,7 +63,7 @@ Clicking a page's icon opens the picker for an emoji, an icon or your own pictur
 
 ### Right-click in the sidebar
 
-Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly, grouped: **Add to favourites**; **Copy link**, **Duplicate**, **Add sub-page**, **Move**, **Move to trash**; **Open in new tab**, **Open in split view**, **More** (**Share**, **Change icon**, **Export**, **Lock page**, **Archive**) and when it was edited. The **+** on a page or space makes an untitled page at once; <kbd>Alt</kbd>-click asks for the kind first. If the page is part of a selection, the actions apply to all selected pages. {since=0.9.6}
+Right-clicking a page in the page tree or under favourites – a long press on a phone – opens its actions directly, grouped: **Add to favourites**; **Copy link**, **Duplicate**, **Add sub-page**, **Move**, **Move to trash**; **Open in new tab**, **Open in split view**, **More** (**Share**, **Change icon**, **Export**, **Lock page**, **Archive**) and when it was edited. The **+** on a page or space makes an untitled page; <kbd>Alt</kbd>-click asks for the kind first. If the page is part of a selection, the actions apply to all selected pages. {since=0.9.6}
 
 ### Filter pages
 
