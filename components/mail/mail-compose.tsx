@@ -1,6 +1,6 @@
 "use client";
 // Writing a mail (docs/specs/mail.md, part 3): a panel on wide screens, the
-// whole screen on phones. From (account), To/Cc/Bcc with suggestions from
+// whole screen on phones. From (account or one of its aliases), To/Cc/Bcc with suggestions from
 // the workspace's people, addresses written to before and the contacts
 // database (all in the browser), subject, plain-text body with the account's
 // signature (above or below the quote; an HTML signature goes into an HTML
@@ -18,7 +18,7 @@ import { MenuContent } from "../menu-sheet";
 import { safeCollisionPadding } from "../safe-area";
 import type { MailAddress, OutgoingAttachment, OutgoingMessage, ParsedMail } from "@/lib/mail/mime";
 import { forwardAttachments, forwardHeader, forwardSubject, quoteText, replyRecipients, replySubject, replyThreading } from "@/lib/mail/mime";
-import { accountLabel, type MailAccount, type MailSnippet } from "@/lib/mail-app/accounts";
+import { addressedTo, senderAddress, senderOptions, type MailAccount, type MailSnippet } from "@/lib/mail-app/accounts";
 import { composeBody, htmlWithSignature, insertText, matchSnippets, slashQuery } from "@/lib/mail-app/compose";
 import { fillPlaceholders, hasPlaceholders, oneLine } from "@/lib/mail-app/placeholders";
 import { sanitizeMailHtml } from "@/lib/mail/sanitize";
@@ -45,6 +45,8 @@ export const ATTACHMENTS_MAX_BYTES = 20 * 1024 * 1024;
 export type ComposeDraft = {
   key: string;
   accountId: string;
+  // The address it goes out from, one of the account's (none: its own).
+  from?: string;
   to: string;
   cc: string;
   bcc: string;
@@ -75,10 +77,12 @@ export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEn
   const date = (mail.date ?? new Date(envelope.date)).toLocaleString(LOCALE_TAG, { dateStyle: "medium", timeStyle: "short" });
   const sender = mail.from ? mail.from.name || mail.from.address : "";
   const text = mailPlainText(mail);
+  const from = account ? addressedTo(account, mail) : undefined;
   if (kind === "forward") {
     const header = forwardHeader(mail, { title: t("Weitergeleitete Nachricht", "Forwarded message"), from: t("Von", "From"), date: t("Datum", "Date"), subject: t("Betreff", "Subject"), to: t("An", "To") });
     return {
       ...blankDraft(account),
+      from,
       subject: forwardSubject(mail.subject),
       body: composeBody("forward", account, { quoted: `${header}\n${text}` }),
       attachments: forwardAttachments(mail),
@@ -89,6 +93,7 @@ export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEn
   const quote = quoteText(text, t(`Am ${date} schrieb ${sender}:`, `On ${date}, ${sender} wrote:`));
   return {
     ...blankDraft(account),
+    from,
     to: field(recipients.to),
     cc: field(recipients.cc),
     showCc: recipients.cc.length > 0,
@@ -104,7 +109,7 @@ export function replyDraft(kind: ReplyKind, mail: ParsedMail, envelope: ListedEn
 // account; the next save replaces it, sending or discarding removes it.
 export function editDraft(mail: ParsedMail, envelope: ListedEnvelope, account: MailAccount | null): ComposeDraft {
   const html = (value: string) => mailPlainText({ ...mail, text: null, html: value });
-  return { ...blankDraft(account), accountId: envelope.account, ...draftFields(mail, envelope, html) };
+  return { ...blankDraft(account), accountId: envelope.account, from: mail.from?.address, ...draftFields(mail, envelope, html) };
 }
 
 export function draftMessage(draft: ComposeDraft, account: MailAccount): { message: OutgoingMessage; invalid: string[]; recipients: number } {
@@ -114,7 +119,7 @@ export function draftMessage(draft: ComposeDraft, account: MailAccount): { messa
   const asMail = (list: Address[]) => list.map((a) => ({ name: a.name || undefined, address: a.address }));
   return {
     message: {
-      from: { name: account.name || undefined, address: account.email },
+      from: { name: account.name || undefined, address: senderAddress(account, draft.from) },
       to: asMail(to.addresses),
       cc: asMail(cc.addresses),
       bcc: asMail(bcc.addresses),
@@ -246,6 +251,8 @@ export function MailCompose({
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const account = runtime.account(draft.accountId) ?? snapshot.accounts[0] ?? null;
+  const senders = useMemo(() => senderOptions(snapshot.accounts), [snapshot.accounts]);
+  const from = account ? senderAddress(account, draft.from) : "";
   const gate = useAiGate(`compose:${draft.key}`);
   const update = (patch: Partial<ComposeDraft>) => {
     changed.current = true;
@@ -472,16 +479,33 @@ export function MailCompose({
         />
       </header>
       <div className="mail-compose-fields">
-        {snapshot.accounts.length > 1 && (
+        {account && (
           <div className="mail-compose-field">
-            <label htmlFor={`${draft.key}-from`}>{t("Von", "From")}</label>
-            <Select id={`${draft.key}-from`} value={account?.id ?? ""} onChange={(e) => update({ accountId: e.target.value, saved: null })}>
-              {snapshot.accounts.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {accountLabel(a) === a.email ? a.email : `${accountLabel(a)} <${a.email}>`}
-                </option>
-              ))}
-            </Select>
+            {senders.length > 1 ? (
+              <>
+                <label htmlFor={`${draft.key}-from`}>{t("Von", "From")}</label>
+                <Select
+                  id={`${draft.key}-from`}
+                  value={`${account.id} ${from}`}
+                  onChange={(e) => {
+                    const next = senders.find((s) => s.value === e.target.value);
+                    // Another account keeps its own draft; an alias stays in this one's.
+                    if (next) update({ accountId: next.accountId, from: next.address, ...(next.accountId === account.id ? {} : { saved: null }) });
+                  }}
+                >
+                  {senders.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.text}
+                    </option>
+                  ))}
+                </Select>
+              </>
+            ) : (
+              <>
+                <span className="mail-compose-label">{t("Von", "From")}</span>
+                <span className="mail-compose-from">{account.name ? `${account.name} <${from}>` : from}</span>
+              </>
+            )}
           </div>
         )}
         <AddressField label={t("An", "To")} value={draft.to} onChange={(to) => update({ to })} autoFocus={!draft.to} contacts={contacts} />

@@ -97,13 +97,24 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
 
   if (!phone) {
     // The sidebar's head: no logo, no "Neue Seite" button; inbox and new
-    // page as icons; Home and Meetings as tabs; the workspace menu in the foot.
+    // page as icons; Home and Meetings as tabs, Home alone as a row like
+    // the others (#1778); the workspace menu in the foot.
     const sidebar = page.locator("aside.sidebar");
     await expect(sidebar.locator(".sidebar-top .brand")).toHaveCount(0);
     await expect(sidebar.locator(".sidebar-new")).toHaveCount(0);
     await expect(sidebar.locator(".sidebar-top-tools").getByRole("button", { name: "Neue Seite" })).toBeVisible();
     await expect(sidebar.locator(".sidebar-top-tools").getByRole("button", { name: /Posteingang/ })).toBeVisible();
-    await expect(sidebar.locator(".main-nav-tabs").getByRole("button", { name: "Startseite" })).toBeVisible();
+    const nav = sidebar.locator(".main-nav");
+    const homeEntry = nav.getByRole("button", { name: "Startseite", exact: true });
+    await expect(homeEntry).toBeVisible();
+    if (await nav.getByRole("button", { name: "Meetings", exact: true }).count()) {
+      await expect(nav.locator(".main-nav-tabs").getByRole("button")).toHaveCount(2);
+    } else {
+      await expect(nav.locator(".main-nav-tabs")).toHaveCount(0);
+      const tasksBox = (await nav.getByRole("button", { name: /^Meine Aufgaben/ }).boundingBox())!;
+      const homeBox = (await homeEntry.boundingBox())!;
+      expect([homeBox.x, homeBox.width, homeBox.height]).toEqual([tasksBox.x, tasksBox.width, tasksBox.height]);
+    }
     await expect(sidebar.locator(".sidebar-footer-row .workspace-switch")).toBeVisible();
     await expect(sidebar.locator(":scope > .workspace-switch")).toHaveCount(0);
     // The workspace's name takes the row's free width, the symbols stay at
@@ -146,9 +157,9 @@ test("the Notion-style switches take effect: sidebar, top bar, property row, emp
   expect(await greeting.evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/system-ui/);
   expect(await greeting.evaluate((el) => getComputedStyle(el).fontWeight)).toBe("700");
 
-  // The selected tab "Startseite" in the quiet grey too, not in the accent.
+  // The selected "Startseite" in the quiet grey too, not in the accent.
   if (!phone) {
-    const home = page.locator(".main-nav-tabs > button.selected");
+    const home = page.locator("aside.sidebar .main-nav button.selected");
     await home.waitFor({ timeout: 30_000 });
     await expect.poll(() => home.evaluate((el) => getComputedStyle(el).color)).toBe("rgb(37, 37, 34)");
   }

@@ -17,7 +17,7 @@ const { id, one, all, run } = await import("../lib/db");
 const { command, database, pageData } = await import("../lib/api");
 const { createWorkspace } = await import("../lib/seed");
 const { registerMobileDevice } = await import("../lib/mobile-devices");
-const { syncDeviceCalendar, deviceCalendarLinks, unlinkDeviceCalendar, eventTimes, safeUrl } = await import("../lib/device-calendars");
+const { syncDeviceCalendar, deviceCalendarLinks, unlinkDeviceCalendar, mergeDeviceCalendars, setDeviceCalendarColor, eventTimes, safeUrl } = await import("../lib/device-calendars");
 const { withContentLocale } = await import("../lib/content-locale");
 const route = await import("../app/api/device-calendars/[[...path]]/handler");
 
@@ -117,9 +117,40 @@ test("the first sync makes a calendar database in the private space; later ones 
   assert.equal(links.length, 1);
   assert.deepEqual(
     { ...links[0], lastSync: typeof links[0].lastSync },
-    { deviceId: "device-anna-iphone", deviceName: "Annas iPhone", platform: "ios", calendarId: "cal-home", title: "Privat", color: null, account: "iCloud", workspaceId: wid, databaseId, databaseTitle: "Privat (Annas iPhone)", lastSync: "number", count: 3 },
+    { deviceId: "device-anna-iphone", deviceName: "Annas iPhone", platform: "ios", calendarId: "cal-home", title: "Privat", color: null, customColor: null, account: "iCloud", workspaceId: wid, databaseId, databaseTitle: "Privat (Annas iPhone)", lastSync: "number", count: 3, standby: false },
   );
   assert.deepEqual(await deviceCalendarLinks(ben.user), []);
+});
+
+test("the colour: the device's until the owner chooses one, which no sync overwrites", async () => {
+  const { homeData } = await import("../lib/home-widgets");
+  const ids = { deviceId: "device-anna-iphone", calendarId: "cal-home" };
+  const events = [{ ...holiday }, { ...dentist, title: "Zahnarzt (verschoben)", start: "2031-03-11T09:00:00+01:00", end: "2031-03-11T09:30:00+01:00" }, standup];
+  const shown = async () => ((await pageData(anna.user, databaseId)) as { deviceCalendar?: { color: string | null } }).deviceCalendar!.color;
+  const agenda = async () => {
+    const answer = await homeData(anna.user, { workspaceId: wid, today: "2031-03-11", zone: "Europe/Berlin", widgets: ["list", "month"].map((display) => ({ id: display, kind: "calendar", config: { display, range: "week", tasks: false, sources: [{ pageId: databaseId, viewId: "calendar" }] } })) });
+    return answer.widgets.map((w) => [...new Set(((w.ok ? w.data.items : []) as { color?: string }[]).map((i) => i.color))]);
+  };
+  assert.equal(await shown(), null);
+  assert.deepEqual(await agenda(), [[undefined], [undefined]]);
+  await sync(anna.user, events, { source: { ...source(), color: "#FF9500" } });
+  assert.equal(await shown(), "#ff9500");
+  assert.deepEqual(await agenda(), [["#ff9500"], ["#ff9500"]]);
+  assert.deepEqual(await setDeviceCalendarColor(anna.user, { ...ids, color: "#34C759" }), { ok: true, customColor: "#34c759" });
+  await sync(anna.user, events, { source: { ...source(), color: "#ff2d55" } });
+  assert.equal(await shown(), "#34c759");
+  assert.deepEqual(await agenda(), [["#34c759"], ["#34c759"]]);
+  const [link] = await deviceCalendarLinks(anna.user);
+  assert.deepEqual([link.color, link.customColor], ["#ff2d55", "#34c759"]);
+  // Back to the device's, as it is now.
+  await setDeviceCalendarColor(anna.user, { ...ids, color: null });
+  assert.equal(await shown(), "#ff2d55");
+  // Only the owner, only a plain colour, no reading token.
+  await assert.rejects(async () => await setDeviceCalendarColor(ben.user, { ...ids, color: "#000000" }), (e: { status?: number }) => e.status === 404);
+  for (const color of ["red", "#fff", "#12345678", "url(x)", "#12345g"]) await assert.rejects(async () => await setDeviceCalendarColor(anna.user, { ...ids, color }));
+  await assert.rejects(async () => await setDeviceCalendarColor({ ...anna.user, apiScope: "read" }, { ...ids, color: "#000000" }), (e: { status?: number }) => e.status === 403);
+  assert.equal(await shown(), "#ff2d55");
+  await sync(anna.user, events);
 });
 
 test("events missing from the device are removed – only within the range sent", async () => {
@@ -264,4 +295,59 @@ test("disconnecting keeps the database as a normal one; deleting the database un
   assert.deepEqual(await deviceCalendarLinks(anna.user), []);
   assert.equal((await all("SELECT 1 FROM device_calendar_items i JOIN device_calendar_links l ON l.id=i.link_id WHERE l.user_id=?", anna.user.id)).length, 0);
   await assert.rejects(async () => await unlinkDeviceCalendar(anna.user, { deviceId: "device-anna-iphone", calendarId: "cal-home" }), /Nicht gefunden/);
+});
+
+test("merged calendars: one database, one device brings the events, the other steps in (#1757)", async () => {
+  const phone = { deviceId: "device-ben-iphone", calendarId: "cal-ben" },
+    mac = { deviceId: "device-ben-mac", calendarId: "cal-ben-mac" };
+  const from = (at: typeof phone, deviceName: string, events: Ev[], extra: Record<string, unknown> = {}) =>
+    sync(ben.user, events, { source: { ...at, deviceName, platform: "ios", title: "Privat", account: "iCloud" }, ...extra });
+  // The same events, with ids of each device's own.
+  const own = (events: Ev[], device: string) => events.map((e) => ({ ...e, uid: `${device}-${e.uid}` }));
+  const a = await from(phone, "Bens iPhone", own([dentist, holiday], "p"));
+  const b = await from(mac, "Bens Mac", own([dentist, holiday], "m"));
+  assert.notEqual(a.databaseId, b.databaseId);
+
+  // Only one's own calendars, two different ones, with a writing token.
+  await assert.rejects(async () => await mergeDeviceCalendars(anna.user, { ...mac, into: phone }), (e: { status?: number }) => e.status === 404);
+  await assert.rejects(async () => await mergeDeviceCalendars(ben.user, { ...phone, into: phone }), (e: { status?: number }) => e.status === 409);
+  await assert.rejects(async () => await mergeDeviceCalendars({ ...ben.user, apiScope: "read" }, { ...mac, into: phone }), (e: { status?: number }) => e.status === 403);
+  assert.deepEqual(await mergeDeviceCalendars(ben.user, { ...mac, into: phone }), { ok: true, databaseId: a.databaseId, trashedDatabaseId: b.databaseId });
+  await assert.rejects(async () => await mergeDeviceCalendars(ben.user, { ...mac, into: phone }), (e: { status?: number }) => e.status === 409);
+  assert.ok((await one<Page>("SELECT * FROM pages WHERE id=?", b.databaseId))!.deleted_at);
+  // Ben has another device calendar from a test above.
+  const mine = async () => (await deviceCalendarLinks(ben.user)).filter((l) => l.deviceId === phone.deviceId || l.deviceId === mac.deviceId)
+      // The databases sort upper and lower case differently.
+      .sort((x, y) => Number(x.deviceId === phone.deviceId) - Number(y.deviceId === phone.deviceId));
+  const state = async () => (await mine()).map((l) => [l.deviceName, l.databaseId, l.standby, l.count]);
+  assert.deepEqual(await state(), [["Bens Mac", a.databaseId, true, 0], ["Bens iPhone", a.databaseId, false, 2]]);
+
+  // The waiting device changes nothing, also with an older state.
+  const idle = await from(mac, "Bens Mac", own([standup], "m"));
+  assert.deepEqual([idle.databaseId, idle.created, idle.updated, idle.removed], [a.databaseId, 0, 0, 0]);
+  const rows = await rowsOf(a.databaseId);
+  assert.equal(rows.length, 2);
+  // One colour for both.
+  await setDeviceCalendarColor(ben.user, { ...mac, color: "#112233" });
+  assert.deepEqual((await mine()).map((l) => l.customColor), ["#112233", "#112233"]);
+
+  // The phone has not synced for more than a day: the Mac takes over and
+  // finds the same records; what it no longer has goes.
+  await run("UPDATE device_calendar_links SET last_sync_at=? WHERE device_id=?", Date.now() - 25 * 3600_000, phone.deviceId);
+  const over = await from(mac, "Bens Mac", own([{ ...dentist, location: "Neue Praxis" }, standup], "m"));
+  assert.deepEqual([over.created, over.updated, over.removed], [1, 1, 1]);
+  const after = await rowsOf(a.databaseId);
+  assert.equal(after.find((r) => r.title === "Zahnarzt")!.id, rows.find((r) => r.title === "Zahnarzt")!.id);
+  assert.equal(after.find((r) => r.title === "Zahnarzt")!.location, "Neue Praxis");
+  assert.deepEqual(await state(), [["Bens Mac", a.databaseId, false, 2], ["Bens iPhone", a.databaseId, true, 0]]);
+  assert.equal((await from(phone, "Bens iPhone", own([holiday], "p"))).created, 0);
+
+  // Disconnecting the one that brings them: the other goes on at once.
+  await unlinkDeviceCalendar(ben.user, mac);
+  assert.deepEqual(await state(), [["Bens iPhone", a.databaseId, false, 2]]);
+  const row = (await rowsOf(a.databaseId))[0];
+  await assert.rejects(async () => await command(ben.user, { action: "row.update", pageId: a.databaseId, rowId: row.id, version: await versionOf(row.id), cells: { title: "x" } }), (e: { status?: number }) => e.status === 409);
+  const back = await from(phone, "Bens iPhone", own([dentist, standup], "p"));
+  assert.deepEqual([back.created, back.removed], [0, 0]);
+  await assert.rejects(async () => await from(mac, "Bens Mac", own([dentist], "m")), (e: { status?: number }) => e.status === 410);
 });

@@ -42,3 +42,41 @@ test("time tracking in the record and the report", async ({ page }, info) => {
   await expect(page.getByRole("dialog").getByText("1,5", { exact: true }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+// #1773: a long list shows its five newest entries; the rest on request.
+test("many time entries fold to the newest five", async ({ page }, info) => {
+  const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
+  await page.request.post("/api/auth/demo", { headers: { origin } });
+  const boot = await (await page.request.get("/api/bootstrap")).json();
+  const command = async (data: Record<string, unknown>) => {
+    const response = await page.request.post("/api/command", { headers: { origin }, data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const db = await command({ action: "page.create", workspaceId: boot.workspace.id, spaceId: boot.spaces[0].id, title: `Viele Zeiten ${info.project.name}`, kind: "database" });
+  const first = await (await page.request.get(`/api/pages/${db.id}`)).json();
+  await command({
+    action: "database.update",
+    pageId: db.id,
+    version: first.database.version,
+    fields: [
+      { id: "title", name: "Name", type: "text" },
+      { id: "spent", name: "Aufwand", type: "time" },
+    ],
+    views: first.database.views,
+  });
+  const row = await command({ action: "row.create", pageId: db.id, cells: { title: "Angebot" } });
+  for (let day = 1; day <= 7; day++)
+    await command({ action: "time.add", pageId: db.id, rowId: row.id, fieldId: "spent", minutes: day, date: `2026-03-0${day}`, note: "" });
+  await page.goto(`/#page=${db.id}&row=${row.id}`);
+  const time = page.getByRole("region", { name: "Aufwand" });
+  const entries = time.locator(".record-time-entries li");
+  await expect(entries).toHaveCount(5);
+  // The newest first, and the total still counts all of them.
+  await expect(entries.first()).toContainText("7m");
+  await expect(time.locator(".record-time-head strong")).toHaveText("28m");
+  await time.getByRole("button", { name: "Alle 7 anzeigen" }).click();
+  await expect(entries).toHaveCount(7);
+  await time.getByRole("button", { name: "Weniger anzeigen" }).click();
+  await expect(entries).toHaveCount(5);
+});

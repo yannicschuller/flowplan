@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Schlichte Seitenleiste: „Startseite“ ist ohne Meetings so breit wie die übrigen Einträge",
+  "en": "Plain sidebar: without meetings, “Home” is as wide as the other entries",
+  "fr": "Barre latérale sobre : sans les réunions, « Accueil » est aussi large que les autres entrées",
+  "zh": "简洁侧边栏：未启用会议时，“首页”与其他条目同宽",
+  "issues": [1778]
+}

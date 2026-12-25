@@ -71,6 +71,10 @@ Einen gespeicherten Entwurf schreibst du weiter, indem du ihn in **Entwürfe** a
 
 Nach **Senden** (`Strg`/`⌘` + `Enter`) wartet die Mail einige Sekunden – Standard 5 – und lässt sich mit **Rückgängig** zurückholen. Dann geht sie über SMTP hinaus, und eine Kopie landet in **Gesendet** (bei Gmail und Microsoft legt der Anbieter sie selbst ab). Die Wartezeit stellst du unter **Senden rückgängig machen** ein.
 
+### Von einem Alias senden {since=0.17.0}
+
+**Von** zeigt beim Schreiben, von welcher Adresse die Mail kommt. Weitere Adressen desselben Postfachs trägst du mit **…** neben dem Konto → **Konto bearbeiten** unter **Weitere Absenderadressen (Aliase)** ein, eine pro Zeile, und wählst sie dann unter **Von**. Antworten gehen automatisch von der Adresse hinaus, an die dir geschrieben wurde. Der Alias muss beim Anbieter eingerichtet sein, bei Gmail und Google Workspace unter **Senden als**; sonst lehnt er die Mail ab oder setzt deine Hauptadresse ein.
+
 ## Später senden, zurückstellen, filtern {since=0.16.0}
 
 Der Pfeil neben **Senden** bietet **Später senden …** (die Mail wartet in **Entwürfe**) und **Erinnern, wenn keine Antwort**. **Zurückstellen …** im Menü einer Mail parkt sie bis zur gewählten Zeit im Ordner **Zurückgestellt**. **Geplant** (die Uhr neben dem Zahnrad) zeigt, was wartet. **Mail-Einstellungen → Filterregeln …** markieren, labeln oder verschieben neue Mails im Posteingang nach Absender, Empfänger, Betreff, Text oder List-Id; **Auf vorhandene Mails anwenden** führt eine Regel einmal aus.

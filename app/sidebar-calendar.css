@@ -256,6 +256,9 @@
 .sidebar-agenda-bar.tone-4 { background: var(--chart-4); }
 .sidebar-agenda-bar.tone-5 { background: var(--chart-5); }
 .sidebar-agenda-bar.tone-meeting { background: var(--ok); }
+/* A device calendar's own colour (#1737): a little of the text colour in
+   it, so white in light and black in dark stay visible. */
+.sidebar-agenda-bar.own { background: color-mix(in srgb, var(--swatch) 80%, var(--text)); }
 .sidebar-event-time {
   flex: none;
   min-width: 44px;

@@ -3695,12 +3695,13 @@ CommandIssueSyncUnmapResult = TypedDict("CommandIssueSyncUnmapResult", {
     "ok": Required[Literal[True]],
 }, total=False)
 
-# Sync a database view with a Google or Microsoft 365 calendar. Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes.
+# Sync a database view with a Google or Microsoft 365 calendar. Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes. Since 0.17.0 `newDatabase` instead of `pageId` and `viewId` makes a database for the calendar (title, date, end, location; a calendar and a table view) and syncs that.
 CommandCalendarSyncMap = TypedDict("CommandCalendarSyncMap", {
     "action": Required[Literal["calendarSync.map"]],
     "connectionId": Required[str],
-    "pageId": Required[str],
-    "viewId": Required[str],
+    "pageId": str,  # Required without newDatabase
+    "viewId": str,  # Required without newDatabase
+    "newDatabase": dict[str, Any],
     "calendarId": Required[str],  # Calendar ID from the provider's calendar list
     "calendarName": str,
     "move": bool,  # The calendar is already synced with another view of the caller: move that sync to this view (same database: links kept; another database: starts anew)
@@ -6720,12 +6721,20 @@ class FlowplanClient:
         """Disconnect a device calendar — Since 0.16.0. The database stays, as a normal database (its records become editable); further syncs of that calendar answer 410 until the app connects it again. `POST /api/device-calendars/unlink` does the same. (DELETE /api/device-calendars)"""
         return self._json("DELETE", "/api/device-calendars", json_body=body, headers=headers)
 
+    def device_calendar_color(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Choose a device calendar's colour — Since 0.17.0. The colour the calendar's events have in Flowplan, for the caller's own calendars only. `color: null` goes back to the device's colour (`source.color` of the sync). Later syncs never change a chosen colour. (POST /api/device-calendars/color)"""
+        return self._json("POST", "/api/device-calendars/color", json_body=body, headers=headers)
+
+    def device_calendar_merge(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
+        """Merge the same calendar of two devices — Since 0.17.0. For two of the caller's own calendars in one workspace. The database of `into` stays, the other one goes to the trash. One device then brings the events; syncs of the other are answered without changing anything until the first has not synced for a day or is disconnected. (POST /api/device-calendars/merge)"""
+        return self._json("POST", "/api/device-calendars/merge", json_body=body, headers=headers)
+
     def device_calendar_unlink_post(self, body: dict[str, Any], headers: Optional[dict[str, str]] = None) -> dict[str, Any]:
         """Disconnect a device calendar (POST) — Since 0.16.0. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink)"""
         return self._json("POST", "/api/device-calendars/unlink", json_body=body, headers=headers)
 
     def mcp(self, body: "McpRequest", headers: Optional[dict[str, str]] = None) -> "McpResponse":
-        """MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, render_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp)"""
+        """MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, render_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, set_page_properties, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, create_upload_link, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp)"""
         return self._json("POST", "/api/mcp", json_body=body, headers=headers)
 
 

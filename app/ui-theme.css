@@ -49,7 +49,8 @@
   background: var(--bg);
   height: var(--control-md);
 }
-/* Home and Meetings as text tabs, then plain rows. */
+/* Home and Meetings as text tabs, then plain rows (without meetings Home
+   is one of them). */
 .main-nav-tabs {
   display: flex;
   gap: var(--space-1);

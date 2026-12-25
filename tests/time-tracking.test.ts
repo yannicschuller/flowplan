@@ -79,3 +79,26 @@ test("durations", () => {
   assert.equal(parseMinutes("45 min"), 45);
   assert.equal(parseMinutes("1h 30m"), 90);
 });
+
+test("#1774: owners add time for another member, nobody else does", async () => {
+  const rowId = (await act({ action: "row.create", pageId, cells: { title: "C" } })).id;
+  const add = (who: Identity, userId?: string) =>
+    act({ action: "time.add", pageId, rowId, fieldId: "spent", minutes: 60, date: today, note: "", userId }, who);
+  const shown = await add(owner, editor.id);
+  assert.deepEqual(shown.people.map((p: { id: string }) => p.id), [editor.id]);
+  const entry = shown.entries[0];
+  assert.deepEqual([entry.name, entry.mine, entry.addedBy, entry.deletable], ["Eddie", false, "Olivia", true]);
+  assert.equal(await spent(rowId), 3600);
+  // It is the other person's time, not the owner's.
+  const stored = await one<{ user_id: string; added_by: string }>("SELECT user_id,added_by FROM time_entries WHERE id=?", entry.id);
+  assert.deepEqual([stored!.user_id, stored!.added_by], [editor.id, owner.id]);
+  // One's own time has no "added by"; an editor adds only that.
+  const own = await add(editor, editor.id);
+  assert.equal(own.entries.filter((e: { addedBy: string | null }) => e.addedBy === null).length, 1);
+  assert.deepEqual(own.people, []);
+  await assert.rejects(add(editor, owner.id), /Verantwortliche/);
+  // Not for people outside the workspace.
+  const stranger = await user("Sam");
+  await assert.rejects(add(owner, stranger.id), /Person nicht gefunden/);
+  assert.equal(await spent(rowId), 7200);
+});

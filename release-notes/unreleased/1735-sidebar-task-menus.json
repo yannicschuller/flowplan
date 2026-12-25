@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Im Aufgaben-Tab der Seitenleiste wurden die Menüs für Ziel und Filter am Rand abgeschnitten.",
+  "en": "In the sidebar's Tasks tab, the destination and filter menus were cut off at the edge.",
+  "fr": "Dans l'onglet Tâches de la barre latérale, les menus de destination et de filtre étaient coupés au bord.",
+  "zh": "在侧边栏的“任务”标签页中，目标和筛选菜单在边缘处被截断。",
+  "issues": [1735]
+}

@@ -95,7 +95,15 @@ export default function DatabaseCalendar({
   onView,
   titleText,
   readOnlyFields,
+  colorOf,
+  overview,
 }: {
+  // "Alle Kalender" (#1738, components/all-calendars.tsx): month and week
+  // only, without the options of one database's view. Opens on `day` and
+  // tells which days it shows (first, last, the chosen one).
+  overview?: { day?: string; onShow: (first: string, last: string, day: string) => void };
+  // An entry's own colour (a device calendar's, #1737); else the usual look.
+  colorOf?: (row: Row) => string | undefined;
   // The title as text (a person or date title by name or formatted, #529).
   titleText?: (row: Row) => string;
   // Properties this person may not change (field-level permissions, #488).
@@ -117,7 +125,7 @@ export default function DatabaseCalendar({
   // Times of properties without their own format follow the clock (#1276).
   useClockVersion();
   const [local, setLocal] = useState<CalendarConfig>(),
-    [anchor, setAnchor] = useState(() =>
+    [anchor, setAnchor] = useState(() => overview?.day ??
       dateInZone(view.calendar?.timeZone || browserZone()),
     ),
     [busy, setBusy] = useState(false),
@@ -160,6 +168,13 @@ export default function DatabaseCalendar({
         ),
       [anchor, config.mode, zone, firstDay, weekends],
     );
+  const shows = useRef(overview?.onShow);
+  shows.current = overview?.onShow;
+  const firstShown = days[0]?.date,
+    lastShown = days[days.length - 1]?.date;
+  useEffect(() => {
+    if (firstShown && lastShown) shows.current?.(firstShown, lastShown, anchor);
+  }, [firstShown, lastShown, anchor]);
   // Repeating entries appear as read-only occurrences within the shown days.
   const rows = useMemo(() => {
     if (!start || !days.length) return baseRows;
@@ -238,6 +253,11 @@ export default function DatabaseCalendar({
   // all-day rows carry data-day).
   const [touchTarget, setTouchTarget] = useState<string | null>(null);
   const startDrag = usePointerDrag();
+  const tinted = (row: Row) => (colorOf?.(row) ? " calendar-tinted" : "");
+  const tint = (row: Row) => {
+    const color = colorOf?.(row);
+    return color ? ({ "--swatch": color } as CSSProperties) : undefined;
+  };
   const dayAt = (x: number, y: number) =>
     document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-day]")?.dataset
       .day || null;
@@ -553,7 +573,8 @@ export default function DatabaseCalendar({
       tools = variant !== "mini" && canEdit && !occurrence(row.id);
     return (
       <div
-        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}`}
+        className={`${variant === "agenda" ? "calendar-agenda-item" : "calendar-chip"} ${occurrence(row.id) ? "occurrence" : ""}${tinted(row)}`}
+        style={tint(row)}
         key={row.id}
       >
         <button
@@ -722,8 +743,9 @@ export default function DatabaseCalendar({
           >
             <option value="month">{t("Monat", "Month")}</option>
             <option value="week">{t("Woche", "Week")}</option>
-            <option value="day">{t("Tag", "Day")}</option>
+            {!overview && <option value="day">{t("Tag", "Day")}</option>}
           </Select>
+          {!overview && <>
           <Select
             aria-label={t("Kalender: Wochenbeginn", "Calendar: week start")}
             disabled={busy}
@@ -784,6 +806,7 @@ export default function DatabaseCalendar({
           )}
           <ScheduleButton pageId={pageId} viewId={view.id} editable={canEdit} />
           <CalendarSubscribe pageId={pageId} viewId={view.id} />
+          </>}
         </div>
       </div>
       {/* The time zone matters when it is not the device's own: then its
@@ -943,12 +966,12 @@ export default function DatabaseCalendar({
             </>
           ) : (
             <>
-              <details className="calendar-help">
+              {!overview && <details className="calendar-help">
                 <summary>{t("Kalenderhilfe", "Calendar help")}</summary>
                 <p className="timeline-help">
                   {t("Ziehen verschiebt Termine in 15-Minuten-Schritten, Randgriffe ändern Beginn und Ende. Alt + ↑/↓ verschiebt per Tastatur, Alt + ←/→ um einen Tag; zusätzlich Umschalt ändert das Ende. Ohne Enddatum wird eine Stunde angezeigt. Zeitumstellungen erscheinen mit ihrer tatsächlichen Tageslänge.", "Dragging moves events in 15-minute steps, the edge handles change start and end. Alt + ↑/↓ moves with the keyboard, Alt + ←/→ by one day; adding Shift changes the end. Without an end date one hour is shown. Clock changes appear with their real day length.")}
                 </p>
-              </details>
+              </details>}
               <div
                 className={`calendar-hours-scroll ${config.mode}`}
                 ref={scroller}
@@ -1042,8 +1065,9 @@ export default function DatabaseCalendar({
                                   })
                                 }
                               >
+                                {/* "8 AM", not "8:00 AM": events start 40px in. */}
                                 <span>
-                                  {text}
+                                  {text.replace(/:00(?= [AP]M$)/, "")}
                                   {day.minutes !== 1440 && (
                                     <small>{label.offset}</small>
                                   )}
@@ -1101,9 +1125,10 @@ export default function DatabaseCalendar({
                             return (
                               <div
                                 key={actual.id}
-                                className={`calendar-time-event${size} ${drag?.row.id === actual.id ? "is-dragging" : ""}`}
+                                className={`calendar-time-event${size} ${drag?.row.id === actual.id ? "is-dragging" : ""}${tinted(actual)}`}
                                 data-row-id={actual.id}
                                 style={{
+                                  ...tint(actual),
                                   top:
                                     ((segment.start - day.start) / 60000) * PX +
                                     shiftY,

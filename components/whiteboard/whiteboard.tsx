@@ -350,6 +350,8 @@ type Gesture =
       start: Point;
       origin: { x: number; y: number; w: number; h: number };
     }
+  // A topic dragged to another place in its mind map (mindmap.tsx).
+  | { kind: "topic" }
   | { kind: "rotate"; id: string; center: Point }
   | { kind: "create"; id: string; start: Point }
   | { kind: "connector"; id: string; created?: boolean }
@@ -2163,6 +2165,7 @@ export default function Whiteboard({
       if (pointers.current.size === 2) {
         const [a, b] = [...pointers.current.values()];
         gesture.current = null;
+        mind.endDrag(false);
         setConnectTarget(null);
         setLinkDraft(null);
         pinch.current = {
@@ -2409,6 +2412,10 @@ export default function Whiteboard({
     }
     setSelection(next);
     if (editing && editing !== item.id) setEditing(null);
+    if (next.size === 1 && next.has(item.id) && mind.pressTopic(e, item)) {
+      gesture.current = { kind: "topic" };
+      return;
+    }
     const start = toWorld(e.clientX, e.clientY);
     const origins = new Map<
       string,
@@ -2530,6 +2537,7 @@ export default function Whiteboard({
     }
     const g = gesture.current;
     if (!g) return hintConnectorStart(e, p);
+    if (g.kind === "topic") return mind.dragTo({ x: e.clientX, y: e.clientY });
     if (g.kind === "erase") {
       eraseAt(samples(e).map((s) => toWorld(s.clientX, s.clientY)));
       return;
@@ -2771,6 +2779,7 @@ export default function Whiteboard({
     setConnectTarget(null);
     setLinkDraft(null);
     if (!g) return;
+    if (g.kind === "topic") return mind.endDrag(e.type === "pointerup");
     // From an arrow handle (#942): a click adds a connected shape on that
     // side; let go on an element connects to it; on the empty board the
     // shapes to add there are offered.
@@ -3520,7 +3529,7 @@ export default function Whiteboard({
   // The arrow handles around a single selected shape or note (#942).
   const connectHandles = editable && !!single && !editing && presenting === null && connectsFrom(single) && !isMindTopic(single);
   const editingItem = editing ? byId.get(editing) : undefined;
-  const cursorStyle = panning
+  const cursorStyle = panning || mind.dragging
     ? "grabbing"
     : tool === "hand" || space
       ? "grab"
@@ -4197,7 +4206,8 @@ export default function Whiteboard({
   // share one button ("draw", the one used last), the stamp waits in the
   // "+" panel. Every shortcut works as before (onKeyDown above). Phones keep
   // the most used of them in the dock, the rest come first in its sheet.
-  const drawKeys: Tool[] = ["pen", "eraser", "laser"];
+  // Read-only boards have only the laser pointer of them.
+  const drawKeys: Tool[] = editable ? ["pen", "eraser", "laser"] : ["laser"];
   const isDraw = (key: Tool) => editable && drawKeys.includes(key);
   const railKeys: (Tool | "draw")[] = editable
     ? ["select", "hand", "sticky", "text", "shape", "connector", "draw", "frame", "table", ...(commentsShown ? (["comment"] as const) : [])]
@@ -4862,7 +4872,7 @@ export default function Whiteboard({
               <g
                 key={item.id}
                 data-item={isMindLine(item) ? undefined : item.id}
-                className={`wb-item wb-${item.type}${isMindLine(item) ? " wb-mind-line" : ""}${selection.has(item.id) ? " selected" : ""}${item.locked ? " locked" : ""}${extras.itemClass(item)}${rackItemClass(item)}`}
+                className={`wb-item wb-${item.type}${isMindLine(item) ? " wb-mind-line" : ""}${selection.has(item.id) ? " selected" : ""}${item.locked ? " locked" : ""}${extras.itemClass(item)}${rackItemClass(item)}${mind.itemClass(item)}`}
                 onPointerDown={isMindLine(item) ? undefined : (e) => onItemDown(e, item)}
                 {...mind.itemProps(item)}
               >
@@ -4881,7 +4891,7 @@ export default function Whiteboard({
           {mind.world}
           {facilitation.world}
           <RackWorld board={boardApi} />
-          {selectionBox && (
+          {selectionBox && !mind.dragging && (
             <rect
               data-ui
               className="wb-selection"

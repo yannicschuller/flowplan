@@ -23,6 +23,7 @@ test("places: pages with their record, screens, settings sections – not quick 
   // Threads, blocks and whiteboard elements are parts of the page.
   assert.equal(stepOf(`page=${A}&thread=${T}`), `page=${A}`);
   assert.equal(stepOf(`page=${A}&block=abc`), `page=${A}`);
+  assert.equal(stepOf("#calendars"), "calendars");
   assert.equal(stepOf("settings/account"), "settings/account");
   // A view inside a section (a webhook, a setting the search jumps to).
   assert.equal(stepOf("settings/account/passkeys"), "settings/account/passkeys");

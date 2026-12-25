@@ -15,6 +15,8 @@ import { BUILD_META } from "@/lib/stale-copy";
 import { useT } from "./i18n";
 import {
   OFFLINE_CHANGED,
+  OFFLINE_SYNC,
+  offlineLastRun,
   offlineMarker,
   offlineSupported,
   persistOffline,
@@ -49,17 +51,14 @@ export function useOfflineRefresh(userId: string, online: boolean) {
       if (stopped || current?.user !== userId || !navigator.onLine) return;
       if (Date.now() - (current.lastRefresh || 0) < minAge || Date.now() - lastAttempt.current < MINUTE) return;
       lastAttempt.current = Date.now();
-      let result: OfflineRunStatus = "failed";
-      try {
-        result = (await refreshOffline()).status;
-      } catch {
-      } finally {
-        // Another tab's run says nothing about this one.
-        if (!stopped && result !== "busy") setStatus(result);
-        load();
-      }
+      // How it ended comes with OFFLINE_SYNC below.
+      await refreshOffline().catch(() => undefined);
+      load();
     };
     load();
+    // Every run of this tab counts, "Update now" in the settings too (#1741).
+    const ended = () => setStatus(offlineLastRun());
+    ended();
     // After the first render, so the start stays fast – right away when the
     // copy belongs to another build than this page (an update, #61): its
     // page and files are stored again before they are needed offline.
@@ -90,6 +89,7 @@ export function useOfflineRefresh(userId: string, online: boolean) {
     window.addEventListener(APP_REFRESH, app);
     window.addEventListener("online", back);
     window.addEventListener(OFFLINE_CHANGED, load);
+    window.addEventListener(OFFLINE_SYNC, ended);
     document.addEventListener("visibilitychange", visible);
     navigator.serviceWorker?.addEventListener("message", message);
     return () => {
@@ -99,6 +99,7 @@ export function useOfflineRefresh(userId: string, online: boolean) {
       window.removeEventListener(APP_REFRESH, app);
       window.removeEventListener("online", back);
       window.removeEventListener(OFFLINE_CHANGED, load);
+      window.removeEventListener(OFFLINE_SYNC, ended);
       document.removeEventListener("visibilitychange", visible);
       navigator.serviceWorker?.removeEventListener("message", message);
     };

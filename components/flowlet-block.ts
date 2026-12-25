@@ -33,6 +33,10 @@ import { confirmAsk } from "./confirm-dialog";
 import { openFlowletEditor } from "./flowlet-editor-open";
 import type { PluginInfo } from "./plugin-block";
 
+// What the caption under the frame offers, for a host that shows it in its
+// own heading instead (components/flowlet-menu.tsx).
+export type FlowletMenuState = { name: string; actions: { id: "sources" | "edit"; label: string; run: () => void }[] };
+
 export type FlowletMount = {
   plugin: PluginInfo;
   blockType: string;
@@ -61,6 +65,10 @@ export type FlowletMount = {
   // A database view (surface "database"): this data source is always the
   // view itself; `state` is what the reader searches and filters by.
   viewSource?: { source: string; state: () => Record<string, unknown> };
+  // A card of its own around the block (start page, dashboard, #1730): no
+  // border and no caption; its actions go to the host instead. Null while
+  // the frame does not run (an approval, the data sources).
+  onMenu?: (menu: FlowletMenuState | null) => void;
   // The page asks for a fresh list of plugins (after an approval).
   reload?: () => void;
   // The version the block is pinned to and loads (`plugin` is that one);
@@ -180,7 +188,10 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       if (mine && !gone) print.innerHTML = mine.html;
     });
   };
-  const show = (node: HTMLElement) => element.replaceChildren(node, ...(print ? [print] : []));
+  const show = (node: HTMLElement) => {
+    options.onMenu?.(null);
+    element.replaceChildren(node, ...(print ? [print] : []));
+  };
   // One request at a time; the frame answers with "snapshot.set".
   let frameReady = false;
   let asked: { resolve: (snapshot: FlowletSnapshot | null) => void; reject: (e: Error) => void } | null = null;
@@ -208,15 +219,25 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       ? { pageId: options.pageId, rowId: options.rowId, blockId: () => options.blockId?.(true) || "", pluginId: plugin.id, version: options.pinned, blockType: block.type, name: options.label || block.label, take, changed: fillPrint }
       : null;
 
+  const sourcesAction = () =>
+    options.editable && sources.length && consent.approved ? { id: "sources" as const, label: tr("Datenquellen", "Data sources"), run: () => showBindings() } : null;
+  const editAction = () =>
+    options.editable && !options.preview && plugin.canEdit ? { id: "edit" as const, label: tr("Bearbeiten", "Edit"), run: () => openFlowletEditor({ pluginId: plugin.id }) } : null;
+  const actionButton = (action: FlowletMenuState["actions"][number]) => {
+    const button = el("button", "flowlet-bind-button", action.label);
+    button.type = "button";
+    button.addEventListener("click", () => action.run());
+    return button;
+  };
+  const menuState = (): FlowletMenuState => ({
+    name: `${block.icon ? block.icon + " " : ""}${block.label === plugin.name ? block.label : `${block.label} · ${plugin.name}`}`,
+    actions: [sourcesAction(), editAction()].filter((action) => action !== null),
+  });
   const caption = () => {
     const row = el("div", "plugin-block-caption flowlet-caption");
-    row.append(el("span", undefined, `${block.icon ? block.icon + " " : ""}${block.label} · ${plugin.name}`));
-    if (options.editable && sources.length && consent.approved) {
-      const gear = el("button", "flowlet-bind-button", tr("Datenquellen", "Data sources"));
-      gear.type = "button";
-      gear.addEventListener("click", () => showBindings());
-      row.append(gear);
-    }
+    row.append(el("span", undefined, menuState().name));
+    const gear = sourcesAction();
+    if (gear) row.append(actionButton(gear));
     if (taker) {
       const still = el("button", "flowlet-bind-button", tr("Standbild aktualisieren", "Refresh still picture"));
       still.type = "button";
@@ -233,12 +254,8 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       pick.addEventListener("click", () => showVersions());
       row.append(pick);
     }
-    if (plugin.canEdit) {
-      const edit = el("button", "flowlet-bind-button", tr("Bearbeiten", "Edit"));
-      edit.type = "button";
-      edit.addEventListener("click", () => openFlowletEditor({ pluginId: plugin.id }));
-      row.append(edit);
-    }
+    const edit = editAction();
+    if (edit) row.append(actionButton(edit));
     return row;
   };
 
@@ -675,8 +692,9 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
       hint.append(bind);
       wrapper.prepend(hint);
     }
-    wrapper.append(caption());
+    if (!options.onMenu) wrapper.append(caption());
     show(wrapper);
+    options.onMenu?.(menuState());
   };
   const stop = () => {
     if (listener) window.removeEventListener("message", listener);
@@ -691,6 +709,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     asked?.reject(new Error("stopped"));
   };
   if (options.fill) element.classList.add("flowlet-fill");
+  if (options.onMenu) element.classList.add("flowlet-bare");
   fillPrint();
   start();
   return {
@@ -706,6 +725,7 @@ export function mountFlowlet(element: HTMLElement, options: FlowletMount) {
     },
     destroy() {
       gone = true;
+      options.onMenu?.(null);
       stop();
       element.replaceChildren();
     },

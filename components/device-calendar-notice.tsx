@@ -5,7 +5,7 @@
 import { DeviceMobile } from "@phosphor-icons/react";
 import { useT } from "./i18n";
 
-export type DeviceCalendarData = { title: string; deviceName: string; platform: string; fields: string[]; rows: string[]; lastSync: number | null };
+export type DeviceCalendarData = { title: string; deviceName: string; platform: string; fields: string[]; rows: string[]; lastSync: number | null; color?: string | null };
 
 // Whether the device keeps this property of this record (asked for every
 // cell: the records as a set, once per load).

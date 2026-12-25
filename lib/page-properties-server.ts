@@ -1119,12 +1119,13 @@ export const NOT_PROPERTIES = new Set([
 // unknown keys as new ones when definitions may be created (the type
 // guessed from the value, or taken from `hints`: what an import decided for
 // the whole vault, lib/frontmatter-types.ts, #598). `consumed` lists the
-// keys taken.
+// keys taken. `ownNames`: keys of NOT_PROPERTIES count as well when a
+// property has that name (what read_page wrote, #1749).
 export async function frontmatterMeta(
   data: Record<string, unknown>,
   workspaceId: string,
   people: (name: string) => string | undefined,
-  options: { createDefinitions?: boolean; spaceId?: string | null; hints?: PropertyHints } = {},
+  options: { createDefinitions?: boolean; spaceId?: string | null; hints?: PropertyHints; ownNames?: boolean } = {},
 ): Promise<{ meta: PortableMeta; consumed: string[] }> {
   const meta: PortableMeta = { tags: [], properties: [] },
     consumed: string[] = [];
@@ -1142,7 +1143,7 @@ export async function frontmatterMeta(
       consumed.push(key);
       continue;
     }
-    if (NOT_PROPERTIES.has(folded) || raw === null || (typeof raw === "object" && !Array.isArray(raw))) continue;
+    if ((!options.ownNames && NOT_PROPERTIES.has(folded)) || raw === null || (typeof raw === "object" && !Array.isArray(raw))) continue;
     // "Name (id)" as the export writes a name that clashes.
     const name = key.replace(/ \([0-9a-f-]{36}\)$/i, "");
     const def = defs.find((d) => foldName(d.name) === foldName(name));

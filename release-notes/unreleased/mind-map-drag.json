@@ -1,0 +1,6 @@
+{
+  "section": "improvements",
+  "de": "Mindmaps: Themen lassen sich mit der Maus unter ein anderes Thema oder an eine andere Stelle ziehen, samt ihren Unterthemen. Die Mindmap macht dabei Platz und zeigt das Ergebnis vor dem Loslassen",
+  "en": "Mind maps: drag topics with the mouse under another topic or to another place, with their subtopics. The map makes room and shows the result before you let go",
+  "issues": [1685]
+}

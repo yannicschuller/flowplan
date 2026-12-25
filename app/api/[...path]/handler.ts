@@ -167,8 +167,9 @@ import { withActivity } from "@/lib/page-activity";
 import { myTasks, otherWorkspaceTasks } from "@/lib/doc-tasks";
 import { allWorkspaceTasks } from "@/lib/all-workspace-tasks";
 import { userUnassignedTasks } from "@/lib/unassigned-tasks-pref";
-import { canAddPersonalTask, personalTaskPage } from "@/lib/personal-tasks";
+import { personalTasks } from "@/lib/personal-tasks";
 import { myTaskTarget, taskTargetDatabases, taskTargetJournals } from "@/lib/my-task-target";
+import { allCalendars } from "@/lib/all-calendars";
 import { homeAction, homeData, homeOptions } from "@/lib/home-widgets";
 import { localAccountInfo, localLoginEnabled } from "@/lib/local-auth";
 import { unconfirmedOverview } from "@/lib/unconfirmed-deletion";
@@ -949,10 +950,10 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
         {
           tasks: await myTasks(user, wid, done, { records: true }),
           others: await otherWorkspaceTasks(user, wid, done, { records: true }),
-          // The own task page ("Aufgabe hinzufügen", #208): its id once made,
-          // and whether the person may add tasks here (not guests, readers).
+          // The own task page ("Aufgabe hinzufügen", #208): its id, name and
+          // icon once made, and whether the person may add tasks here (not guests, readers).
           // Where the field writes (#457): the page or a task database.
-          personal: { pageId: (await personalTaskPage(user, wid))?.id ?? null, canAdd: await canAddPersonalTask(user, wid), target: await myTaskTarget(user, wid) },
+          personal: await personalTasks(user, wid),
           // "Auch Aufgaben ohne Person aus meinen Seiten" (#511, command `tasks.unassigned`).
           unassigned: await userUnassignedTasks(user.id),
         },
@@ -980,7 +981,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
             workspaces,
             filter,
           })),
-          personal: { pageId: (await personalTaskPage(user, wid))?.id ?? null, canAdd: await canAddPersonalTask(user, wid), target: await myTaskTarget(user, wid) },
+          personal: await personalTasks(user, wid),
           unassigned: await userUnassignedTasks(user.id),
         },
         { headers: { "Cache-Control": "no-store" } },
@@ -1958,7 +1959,7 @@ async function handleUserGET(req: Request, url: URL, path: string[], user: Ident
 // Idempotency-Key (lib/idempotency.ts): /api/command reserves the key in
 // the action's transaction; every other change around its handler. Reads
 // with a body, cursors and presence go without one.
-const readsWithBody = new Set(["home/data", "presence", "clip", "transcribe", "capture/preview", "activity"]);
+const readsWithBody = new Set(["home/data", "home/calendars", "presence", "clip", "transcribe", "capture/preview", "activity"]);
 export const POST = withRequestLocale(
   withIdempotency(handlePOST, {
     skip: (req) => {
@@ -2028,6 +2029,9 @@ async function handlePOST(
     // the body) and what its widgets do (lib/home-widgets.ts).
     if (path.length === 2 && path[0] === "home" && path[1] === "data")
       return NextResponse.json(await homeData(user, await req.json()), { headers: { "Cache-Control": "no-store" } });
+    // "Alle Kalender" (#1738, lib/all-calendars.ts): reads as well.
+    if (path.length === 2 && path[0] === "home" && path[1] === "calendars")
+      return NextResponse.json(await allCalendars(user, await readJsonLimited(req, 50_000, "Anfrage zu groß.")), { headers: { "Cache-Control": "no-store" } });
     // The filter of the relation picker (#1694, lib/relation-matching.ts):
     // reads, with the conditions in the body.
     if (path.length === 3 && path[0] === "pages" && path[2] === "matching")
