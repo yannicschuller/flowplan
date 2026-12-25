@@ -20,6 +20,12 @@ Wie die [MCP-Werkzeuge](/mcp#werkzeuge) Seiten, Datenbanken, Bereiche, Dateien, 
 
 Außerdem ist jede Seite als **Ressource** `flowplan://page/<ID>` abrufbar (deine Favoriten sind aufgelistet). Es gibt zwei **Prompts**: *Seite zusammenfassen* und *Meinen Tag planen*.
 
+## Tags und Eigenschaften einer Seite {since=0.17.0}
+
+`set_page_properties` setzt [Tags](/page-tags) und Eigenschaften einer normalen Seite. So finden Suche, Filter und Abfrage-Blöcke auch die Notizen, die ein Assistent schreibt. `addTags` und `removeTags` ändern einzelne Tags, `tags` ersetzt alle; `properties` nimmt Werte nach dem Namen der Eigenschaft, `null` leert eine. Ein neuer Tag-Name legt den Tag an, wenn du Tags anlegen darfst. Eigenschaften werden nie angelegt: Bei einem unbekannten Namen oder einem unpassenden Wert ändert sich nichts, und der Assistent erfährt, welche Eigenschaften und Optionen es gibt.
+
+`read_page` zeigt Tags und Eigenschaften als Frontmatter am Anfang des Textes. `create_page` und `update_page` (beim Ersetzen des ganzen Textes) übernehmen solches Frontmatter als Tags, Eigenschaften und Aliasse; was darin nicht steht, bleibt unverändert. Was sich nicht setzen lässt, bleibt als YAML-Block am Anfang des Textes stehen, und die Antwort nennt es.
+
 ## Datenbank-Eigenschaften {since=0.13.2}
 
 Mit `properties` bekommt eine neue Datenbank aus `create_page` genau diese [Eigenschaften](/database-properties) nach ihrer Titel-Eigenschaft „Name“ statt der Aufgabenliste (Status, Priorität …) – jede mit `name`, `type` und den Einstellungen ihres Typs (Optionen, Zahlenformat, verknüpfte Datenbank, Formel …; das Werkzeug nennt alle). Wird eine abgelehnt, entsteht keine Datenbank.
