@@ -106,15 +106,18 @@ test("the page menu is a flat list with a search, appearance and more as submenu
   await page.locator(".ProseMirror").first().waitFor();
   await page.getByRole("button", { name: "Seitenaktionen" }).first().click();
   const menu = page.getByRole("menu").last();
-  for (const name of ["Link kopieren", "Duplizieren", "Verschieben", "Versionsverlauf", "In den Papierkorb"]) await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
+  for (const name of ["Link kopieren", "Duplizieren", "Verschieben", "In den Papierkorb"]) await expect(menu.getByRole("menuitem", { name, exact: true })).toBeVisible();
   if (info.project.name === "mobile") {
-    // The sheet: appearance and more are levels of their own.
+    // The sheet: appearance and more are levels of their own; the version
+    // history is one of the rarer entries under "Mehr …".
     await menuLevel(page, "Darstellung & Layout");
     await expect(menu.getByRole("menuitemcheckbox", { name: "Lesemodus" })).toBeVisible();
     await menu.getByRole("menuitem", { name: "Zurück", exact: true }).click();
     await menuLevel(page);
     await expect(menu.getByRole("menuitem", { name: "Icon ändern" })).toBeVisible();
+    await expect(menu.getByRole("menuitem", { name: "Versionsverlauf", exact: true })).toBeVisible();
   } else {
+    await expect(menu.getByRole("menuitem", { name: "Versionsverlauf", exact: true })).toBeVisible();
     // Submenus: closed at first, opened with the right arrow.
     await expect(page.getByRole("menuitemcheckbox", { name: "Lesemodus" })).toHaveCount(0);
     await expect(page.getByRole("menuitem", { name: "Icon ändern" })).toHaveCount(0);

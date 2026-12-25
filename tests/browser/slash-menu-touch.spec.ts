@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { fixedToolbarTest } from "./fixed-toolbar";
 import { nextFrame } from "./frame-signals";
 
 type KeyboardViewport = { height: number | null; offsetTop: number };
@@ -186,7 +187,9 @@ test("iOS keyboard: the / menu lies in the visible area at the caret and scrolls
 // that move under the finger and the swipe ended before the list
 // scrolled. While a finger is on the menu it stays put, and a swipe on the
 // list puts the keyboard away, as lists in iOS apps do.
-test("toolbar \"+\": the block menu with its search field scrolls by touch while iOS moves the visible area", async ({ page }, info) => {
+// K-Note hides the formatting bar by default; wider than a phone only the
+// person's "show" brings it with its "+".
+fixedToolbarTest("toolbar \"+\": the block menu with its search field scrolls by touch while iOS moves the visible area", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Touch.");
   // An iPad: on a phone "+" opens a sheet (phone-writing.spec.ts).
   await page.setViewportSize({ width: 820, height: 1180 });

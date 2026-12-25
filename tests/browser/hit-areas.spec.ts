@@ -268,9 +268,14 @@ async function measureScreens(page: Page, prefix = "") {
   found.push(...report(`${prefix}record`, await smallTargets(page, '[role="dialog"]', dense, ".unlinked-toggle")));
   await page.keyboard.press("Escape");
 
-  await page.goto("/#settings");
-  await expect(page.locator(".sv-side-home a:visible").first()).toBeVisible();
-  found.push(...report(`${prefix}settings`, await smallTargets(page, "body", dense)));
+  // Phones: #settings is the list, its cards #settings/overview. Wider, the
+  // settings are K-Note's dialog, whose #settings opens a section
+  // (Darstellung); its overview is the start page upstream measures there.
+  if (phone) {
+    await page.goto("/#settings");
+    await expect(page.locator(".sv-side-home a:visible").first()).toBeVisible();
+    found.push(...report(`${prefix}settings`, await smallTargets(page, "body", dense)));
+  }
   await page.goto("/#settings/overview");
   await expect(page.locator(".sv-start-setup a").first()).toBeVisible();
   found.push(...report(`${prefix}settings overview`, await smallTargets(page, "body", dense)));

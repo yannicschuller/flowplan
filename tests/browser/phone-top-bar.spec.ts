@@ -54,24 +54,38 @@ test("the phone top bar leaves the room to the title", async ({ page }, info) =>
   await page.keyboard.press("Escape");
   await expect(share).toHaveCount(0);
 
-  // The first level fits the screen: what one looks for, the trash last.
+  // The first level fits the screen: what one looks for, then K-Note's
+  // "Darstellung & Layout …", the trash and "Mehr …" (follow, favourite and
+  // share are the tiles above; "Seite sperren" is a switch).
   await openPageMenu(page);
-  await expect(menu.getByRole("menuitem")).toHaveText(["Teilen", "Umbenennen …", "Verschieben", "Duplizieren", "Kommentare", "Exportieren", "Darstellung …", "Mehr …", "In den Papierkorb"]);
+  await expect(menu.getByRole("menuitem")).toHaveText([
+    "Teilen",
+    "Link kopieren",
+    "Seiteninhalt kopieren",
+    "Umbenennen …",
+    "Duplizieren",
+    "Verschieben",
+    "Kommentare",
+    "Darstellung & Layout …",
+    "In den Papierkorb",
+    "Mehr …",
+  ]);
   await expect(menu.getByRole("menuitem", { name: "In den Papierkorb" })).toBeInViewport({ ratio: 1 });
+  await expect(menu.getByRole("menuitem", { name: "Mehr …" })).toBeInViewport({ ratio: 1 });
   // A level of its own names itself and leads back, by its row and by the
   // browser's back; the page stays.
-  await menuLevel(page, "Darstellung");
+  await menuLevel(page, "Darstellung & Layout");
   const sheet = page.locator(".page-menu-sheet");
-  await expect(sheet.getByRole("heading", { name: "Darstellung", exact: true })).toBeVisible();
+  await expect(sheet.getByRole("heading", { name: "Darstellung & Layout", exact: true })).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "In den Papierkorb" })).toHaveCount(0);
   await menu.getByRole("menuitem", { name: "Zurück", exact: true }).click();
-  await expect(menu.getByRole("menuitem", { name: "Darstellung …" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Darstellung & Layout …" })).toBeFocused();
   await menuLevel(page);
   await expect(sheet.getByRole("heading", { name: "Mehr", exact: true })).toBeVisible();
   await page.goBack();
   await expect(menu.getByRole("menuitem", { name: "Mehr …" })).toBeVisible();
   await expect(page).toHaveURL(new RegExp(`page=${pageId}`));
-  await menuLevel(page);
+  // Following is a tile of the first level in K-Note; it keeps the menu open.
   const bell = menu.getByRole("menuitemcheckbox", { name: /^Folgen/ });
   await expect(bell).toHaveAttribute("aria-checked", "true");
   await bell.click();

@@ -163,8 +163,9 @@ test("Speicher & KI: tile, page, notice at 80 % and the old addresses", async ({
     await expect.poll(() => page.evaluate(() => location.hash)).toBe("#settings/usage/ai");
     await expect(page.getByRole("heading", { name: "Speicher & KI", level: 1 })).toBeVisible();
 
-    // The search finds it by "Kontingent" and "upload".
-    await go("#settings/overview");
+    // The search finds it by "Kontingent" and "upload" (phones: #settings, the
+    // search above the list; the overview has none).
+    await go(phone ? "#settings" : "#settings/overview");
     const search = page.getByPlaceholder(/^Einstellung suchen/);
     await search.fill("Kontingent");
     await expect(page.locator(".settings-results .settings-tile[data-section='usage'], .settings-dialog-nav a[data-section='usage']").first()).toBeVisible();

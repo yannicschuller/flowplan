@@ -82,12 +82,13 @@ test("phones: back closes the topmost thing first, the page stays; then it goes 
   await expect(page.locator(".app-shell.nav-open")).toHaveCount(0);
   await expect(title(page)).toHaveValue("Zurück B");
 
-  // The search over the whole screen, its options above it.
+  // The search over the whole screen, a filter's panel above it (K-Note's
+  // filter chips; upstream's "Suchoptionen" sheet).
   await page.locator(".mobile-tab-bar").getByRole("button", { name: "Suchen", exact: true }).tap();
   const search = page.getByRole("dialog", { name: "Schnellsuche", exact: true });
   await expect(search).toBeVisible();
-  await search.getByRole("button", { name: "Suchoptionen" }).tap();
-  const options = page.getByRole("dialog", { name: "Suchoptionen" });
+  await search.getByRole("button", { name: "Erstellt von" }).tap();
+  const options = search.getByRole("dialog", { name: "Erstellt von" });
   await expect(options).toBeVisible();
   await page.goBack();
   await expect(options).toHaveCount(0);
@@ -115,9 +116,9 @@ test("the app's back closes the search's options, then the search", async ({ pag
   await page.goto(`/#page=${await create("Zurück App")}`);
   await expect(title(page)).toHaveValue("Zurück App", { timeout: LOAD });
   const search = page.getByRole("dialog", { name: "Schnellsuche", exact: true });
-  const options = page.getByRole("dialog", { name: "Suchoptionen" });
+  const options = search.getByRole("dialog", { name: "Erstellt von" });
   await page.locator(".mobile-tab-bar").getByRole("button", { name: "Suchen", exact: true }).tap();
-  await search.getByRole("button", { name: "Suchoptionen" }).tap();
+  await search.getByRole("button", { name: "Erstellt von" }).tap();
   await expect(options).toBeVisible();
   const appBack = () =>
     page.evaluate(() => {

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { searchPageMenu } from "./page-top-bar";
+import { menuLevel, searchPageMenu } from "./page-top-bar";
 
 // The page as the mobile app shows it: the app puts window.FlowplanApp into
 // its web view (flowplan-app, src/bridge-script.ts). Here a stand-in records
@@ -104,6 +104,8 @@ test("in the app, exports go to the share sheet instead of a download", async ({
   await expect(page.getByLabel("Dokumentinhalt", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Seitenaktionen", exact: true }).click();
   await searchPageMenu(page, "Exportieren");
+  // Phones: under "Mehr …" of the sheet.
+  await menuLevel(page);
   await page.getByRole("menuitem", { name: "Exportieren", exact: true }).click();
   await page.getByRole("dialog", { name: "Seite exportieren" }).getByRole("button", { name: "Herunterladen", exact: true }).click();
   await expect.poll(async () => (await app(page)).saved.map((file) => file.name)).toContain("Exported in the app.md");

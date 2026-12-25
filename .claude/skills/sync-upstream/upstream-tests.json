@@ -3333,7 +3333,7 @@
     },
     "tests/browser/design-batch.spec.ts": {
       "upstream": "39612cfd85fa25690d6ae400445e5a5971b2f939",
-      "fork": "a1773d63045db5ffbe91a4e81fc5a1f66cd8a268"
+      "fork": "7c534e87eb63c72d5058abf2f52de6fb11471ef8"
     },
     "tests/browser/desktop-sign-in.spec.ts": {
       "upstream": "0f5ac75525fc5fe1ea6889036d236be8abaf5206",
@@ -3429,7 +3429,7 @@
     },
     "tests/browser/drawio.spec.ts": {
       "upstream": "cd4b4d4e53416a6d1597d17e000ae6e227c92864",
-      "fork": "a219d06cb9336723a3a6ded5511146de9dc24bb9"
+      "fork": "c38a397c732cee7fd0486902500376919b375703"
     },
     "tests/browser/due-date-setting.spec.ts": {
       "upstream": "229994e81489c37968f06e1e85a2eb6e0a36bbec",
@@ -3737,7 +3737,7 @@
     },
     "tests/browser/hit-areas.spec.ts": {
       "upstream": "0fd64e172b5bab2c1afab4cff8053b5afd06200f",
-      "fork": "de34c45c9f78993c2494f961d1cfdcd3aa8ebfb7"
+      "fork": "78a63bc10105d743080f6b3bcc9e1cd8bb98946a"
     },
     "tests/browser/home-activity.spec.ts": {
       "upstream": "e938473d5d2c37ba9385766f67c09e3c53064808",
@@ -4073,7 +4073,7 @@
     },
     "tests/browser/markdown-export.spec.ts": {
       "upstream": "09095c29c18343d727820902ce1692ef9b3cf9b9",
-      "fork": "a36d8d7e9cb3030166cf271dc91ca244d6c0abd8"
+      "fork": "76daac3042e0a90030fdfce4953530d65f918d86"
     },
     "tests/browser/marketplace-import-workspaces.spec.ts": {
       "upstream": "ed8a56e6c177e52a09015f09f4c258819b3c90b7",
@@ -4153,7 +4153,7 @@
     },
     "tests/browser/mobile-app.spec.ts": {
       "upstream": "ccd30d09f9f25093fd6e953756d852202c493c95",
-      "fork": "837bb6c23d3fa0b1f69c0519d96815afeddb0023"
+      "fork": "457831b5bbf2c8e1e19301c8a53eba92da333d0a"
     },
     "tests/browser/mobile-drawer-smooth.spec.ts": {
       "upstream": "443e32af15482309298b8c0cd4e44ce339baea76",
@@ -4629,7 +4629,7 @@
     },
     "tests/browser/phone-back.spec.ts": {
       "upstream": "8515dae83ce67282c80f451b2b22b12048a6e637",
-      "fork": "01aa84369c82bdc4aca57ae49ddfc7e54f56c197"
+      "fork": "b1f1dbb4600abbcd37855c3b6bfea2fe48aea085"
     },
     "tests/browser/phone-shell-gestures.spec.ts": {
       "upstream": "2a6ce63a92bc0c285b074edca73a1cc72112cccb",
@@ -4637,7 +4637,7 @@
     },
     "tests/browser/phone-top-bar.spec.ts": {
       "upstream": "2f927c0345335f43f8ce9beceb746cba62196430",
-      "fork": "717c884630f8832e84a3aec869fcaa0604e9f7f0"
+      "fork": "1b1fbed213f9d3fe682459a3524d26ff4b105e3f"
     },
     "tests/browser/phone-writing.spec.ts": {
       "upstream": "bc7eb5876b82abdcc7d264aebc949ae383b3c32b",
@@ -4849,7 +4849,7 @@
     },
     "tests/browser/record-quick-edits.spec.ts": {
       "upstream": "33062f43b0d2fefca20ff63233407e5ad343278e",
-      "fork": "7c33d59df5e168c0559df6b7d3c8badd9db58196"
+      "fork": "8d61dc803f94d7f85fa09c1fca204e76f9c7bd9a"
     },
     "tests/browser/record-sections.spec.ts": {
       "upstream": "901aacaaa160539d33a3d7e93f4e2004771367b8",
@@ -4993,7 +4993,7 @@
     },
     "tests/browser/settings-level.spec.ts": {
       "upstream": "6ad605e0133d7eb0b78dd43b6881b1157c0f9d4a",
-      "fork": "b489a287521c99f9a0b730926956b906125791ab"
+      "fork": "427e3cfd10fcc9da278d6c58699c86fe0c62c00a"
     },
     "tests/browser/settings-load.spec.ts": {
       "upstream": "5a77a345079b7539c542adb561d95a01ed071c78",
@@ -5017,7 +5017,7 @@
     },
     "tests/browser/settings-usage.spec.ts": {
       "upstream": "aee43d82bda0e662ff698a1888f2ebcc00509432",
-      "fork": "3dde080bee24e9778ed96c76b24218edd51e6aee"
+      "fork": "e8aa2aa8703a0603f9946161179d1908975dd92a"
     },
     "tests/browser/setup-link.spec.ts": {
       "upstream": "60b67f69ba5bf473067e3f54a0fbbb7020c67c43",
@@ -5169,7 +5169,7 @@
     },
     "tests/browser/slash-menu-touch.spec.ts": {
       "upstream": "8b51e4e004ac0c431b4c2f4472ec6811f3214dc9",
-      "fork": "40c27c8045c8aeac18cf879a38f12ac6cdc0ec30"
+      "fork": "79fc4e8c1a615adabd42de330f877b5da41b7dad"
     },
     "tests/browser/slash-menu.spec.ts": {
       "upstream": "c253153ac00f7f228524336181250ad2dfccc79f",
