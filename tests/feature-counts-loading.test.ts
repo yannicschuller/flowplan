@@ -61,7 +61,7 @@ async function workspaceFeatures(t: TestContext) {
       onRefresh: async () => {},
       onWorkspaceExit: () => {},
       theme: "system",
-      setTheme: () => {},
+      setTheme: () => {}, describePlace: () => ({ title: "" }),
       onError: assert.fail,
       children: h(WorkspaceFeaturesSection),
     });

@@ -59,7 +59,7 @@ async function mount(t: TestContext, role: "owner" | "editor", children: React.R
       workspace, workspaces: [workspace], spaces: [], pages: [], favorites: [], members: [], notifications: [],
     },
     mutate, onRefresh: async () => {}, onWorkspaceExit: () => {}, onError,
-    theme: "system", setTheme: () => {}, children,
+    theme: "system", setTheme: () => {}, describePlace: () => ({ title: "" }), children,
   });
   await act(async () => root.render(h(LocaleProvider, { locale: "en", children: settings })));
   return host;

@@ -72,7 +72,7 @@ async function mount(t: TestContext) {
     onRefresh: async () => {},
     onWorkspaceExit: () => {},
     theme: "system",
-    setTheme: () => {},
+    setTheme: () => {}, describePlace: () => ({ title: "" }),
     onError: (message: string) => errors.push(message),
     children: h(MeetingsSection),
   }
