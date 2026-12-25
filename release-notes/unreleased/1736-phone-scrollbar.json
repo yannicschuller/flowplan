@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "iPhone: In Datenbanken lag die Bildlaufleiste unter der Leiste mit Suche und Filtern.",
+  "en": "iPhone: in databases the scrollbar was hidden behind the bar with search and filters.",
+  "fr": "iPhone : dans les bases de données, la barre de défilement était cachée derrière la barre de recherche et de filtres.",
+  "zh": "iPhone：在数据库中，滚动条被搜索和筛选栏遮住。",
+  "issues": [1736]
+}
