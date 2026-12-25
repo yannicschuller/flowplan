@@ -8650,7 +8650,8 @@
     "– Weiterleitung, Bestätigung per E-Mail und Team-Benachrichtigung wie bei Formularen",
     "– Schließt am und Höchstens so viele Antworten – danach nimmt die Umfrage nichts mehr an",
     "– Nur eine Antwort pro Person – angemeldete Personen über ihr Konto, anonyme über ihre Verbindung",
-    "– eine Akzentfarbe"
+    "– eine Akzentfarbe",
+    "– Wieder als Formular {since=0.17.0}: Fragen und Antworten bleiben; Bedingungen, Seiten und Enddatum sind wieder da, wenn du erneut eine Umfrage daraus machst"
    ]
   },
   {
@@ -30765,7 +30766,7 @@
    "anchor": "surveys",
    "paragraphs": [
     "Turn into a survey makes a form a survey – or create a new page from the Survey template. The builder has five tabs: Questions, Preview, Settings, Share and Results.",
-    "On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. Add question shows the question types grouped into choice, rating, and text and details. Everything is saved automatically shortly after you stop typing – the dot at the top right shows the state. If something is still missing (a question without text, an empty answer, a redirect without https://), saving waits and says why."
+    "On the left is the flow with numbered questions, text blocks and page breaks; on the right you edit the selected item. Add question shows the question types grouped into choice, rating, and text and details. Everything is saved automatically; the dot at the top right shows the state. If something is still missing (a question without text, an empty answer, a redirect without https://), saving waits and says why."
    ]
   },
   {
@@ -30804,7 +30805,8 @@
     "– redirect, confirmation e-mail and team notification as for forms",
     "– Closes on and At most this many answers – after that the survey takes no more answers",
     "– One answer per person – signed-in people by their account, anonymous ones by their connection",
-    "– an accent colour"
+    "– an accent colour",
+    "– Turn back into a form {since=0.17.0}: questions and answers stay"
    ]
   },
   {

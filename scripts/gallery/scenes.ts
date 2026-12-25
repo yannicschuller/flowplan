@@ -4781,6 +4781,21 @@ const databaseScenes: Scene[] = [
       await waitDialog(page, "Form QR code");
     },
   },
+  // A survey's settings with the way back to an ordinary form (#1740).
+  {
+    id: "survey-settings",
+    group: "Databases",
+    title: "Survey builder – settings, turn back into a form",
+    covers: ["components/survey-builder.tsx", "components/database-form.tsx"],
+    steps: async (page, ctx) => {
+      const id = (await ctx.command({ action: "page.create", workspaceId: ctx.ids.workspaceId, spaceId: ctx.ids.spaceId, title: "Team survey", kind: "database", starterTemplate: "survey" })).id as string;
+      await ctx.open(`#page=${id}`);
+      await button(page, "Edit survey").click();
+      await waitDialog(page, "Build survey");
+      await dialog(page, "Build survey").getByRole("tab", { name: "Settings" }).click();
+      await dialog(page, "Build survey").locator(".survey-to-form").scrollIntoViewIfNeeded();
+    },
+  },
   // The form designer: "Formatting and pictures" of a long text question
   // and where its answer goes (#1269).
   {

@@ -31956,6 +31956,9 @@ h3 .block-reactions {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
 }
+.survey-to-form {
+  justify-self: start;
+}
 .survey-accents {
   display: flex;
   gap: 8px;

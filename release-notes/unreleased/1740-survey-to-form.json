@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Eine Umfrage lässt sich in ihren Einstellungen wieder in ein Formular verwandeln; Fragen und Antworten bleiben.",
+  "en": "A survey can be turned back into a form in its settings; questions and answers stay.",
+  "fr": "Un sondage peut redevenir un formulaire dans ses paramètres ; les questions et les réponses sont conservées.",
+  "zh": "可以在设置中将调查恢复为表单，问题和回答都会保留。",
+  "issues": [1740]
+}
