@@ -2269,6 +2269,10 @@ function migrate(d: DatabaseSync) {
   // version ignores the column (and exports without sub-spaces, as before),
   // so no new number.
   migrateSpaceGitSubspaces(d);
+  // Links that take one file from an AI assistant (#1751,
+  // lib/mcp-upload-links.ts): they live ten minutes and go with the API token
+  // that made them. An older version ignores the table, so no new number.
+  migrateMcpUploadLinks(d);
   // A database from a newer version keeps its number.
   if (Number((d.prepare("PRAGMA user_version").get() as { user_version: number }).user_version) < SCHEMA_VERSION)
     d.exec(`PRAGMA user_version=${SCHEMA_VERSION}`);
@@ -2955,6 +2959,11 @@ export function migrateDeviceCalendars(d: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS device_calendar_links_page ON device_calendar_links(page_id);
     CREATE TABLE IF NOT EXISTS device_calendar_items(link_id TEXT NOT NULL REFERENCES device_calendar_links(id) ON DELETE CASCADE,uid TEXT NOT NULL,row_id TEXT NOT NULL REFERENCES rows(id) ON DELETE CASCADE,hash TEXT NOT NULL,start_ms INTEGER NOT NULL,end_ms INTEGER NOT NULL,synced_at INTEGER NOT NULL,PRIMARY KEY(link_id,uid));
     CREATE INDEX IF NOT EXISTS device_calendar_items_row ON device_calendar_items(row_id);`);
+  // The colour chosen in Flowplan (#1737), beside the device's own in
+  // `color`, which every sync writes; NULL: the device's. An older version
+  // ignores the column.
+  if (!(d.prepare("PRAGMA table_info(device_calendar_links)").all() as { name: string }[]).some((c) => c.name === "custom_color"))
+    d.exec("ALTER TABLE device_calendar_links ADD COLUMN custom_color TEXT");
 }
 export function migrateViewPersonalFilters(d: DatabaseSync) {
   d.exec(`CREATE TABLE IF NOT EXISTS view_personal_filters(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,view_id TEXT NOT NULL,filter_group TEXT NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(user_id,page_id,view_id));
@@ -4638,6 +4647,13 @@ export function migrateEncryptedFolders(d: DatabaseSync) {
 export function migrateSpaceGitSubspaces(d: DatabaseSync) {
   if (!(d.prepare("PRAGMA table_info(space_git_exports)").all() as { name: string }[]).some((c) => c.name === "subspaces"))
     d.exec("ALTER TABLE space_git_exports ADD COLUMN subspaces INTEGER NOT NULL DEFAULT 0");
+}
+export function migrateMcpUploadLinks(d: DatabaseSync) {
+  d.exec(`CREATE TABLE IF NOT EXISTS mcp_upload_links(link_hash TEXT PRIMARY KEY,token_id TEXT NOT NULL REFERENCES api_tokens(id) ON DELETE CASCADE,user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,page_id TEXT NOT NULL REFERENCES pages(id) ON DELETE CASCADE,name TEXT NOT NULL,alt TEXT,expires_at INTEGER NOT NULL,claimed INTEGER NOT NULL DEFAULT 0);
+    CREATE INDEX IF NOT EXISTS mcp_upload_links_token ON mcp_upload_links(token_id);
+    CREATE INDEX IF NOT EXISTS mcp_upload_links_user ON mcp_upload_links(user_id);
+    CREATE INDEX IF NOT EXISTS mcp_upload_links_page ON mcp_upload_links(page_id);
+    CREATE INDEX IF NOT EXISTS mcp_upload_links_expires ON mcp_upload_links(expires_at);`);
 }
 export function migrateFilesPageIndex(d: DatabaseSync) {
   d.exec("CREATE INDEX IF NOT EXISTS files_page ON files(page_id)");

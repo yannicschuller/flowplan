@@ -325,6 +325,68 @@ test("the phone's compact drawer: one workspace row, chips, a slim tab strip, th
   expect(errors).toEqual([]);
 });
 
+// #1742: after the start the phone's drawer named only the chosen tab until
+// another one was opened, and the tabs changed their widths; on a computer
+// the chosen tab took nearly the whole row.
+test("sidebar tabs: with room every tab is named from the start, and choosing one moves nothing", async ({ page }, info) => {
+  test.setTimeout(120_000);
+  await setUp(page, []);
+  await page.goto("/#home");
+  if (info.project.name === "mobile") await page.getByRole("navigation", { name: "Schnellnavigation" }).getByRole("button", { name: /^Navigation öffnen/ }).click();
+  const row = page.locator("aside.sidebar").getByRole("tablist", { name: "Seitenleiste" });
+  const tab = (name: RegExp) => row.getByRole("tab", { name });
+  await expect(row.getByRole("tab")).toHaveCount(2);
+  await expect(row).toHaveAttribute("data-labels", "all");
+  const widths = () => row.getByRole("tab").evaluateAll((tabs) => tabs.map((el) => Math.round((el as HTMLElement).offsetWidth)));
+  const before = await widths();
+  expect(Math.abs(before[0] - before[1])).toBeLessThanOrEqual(1);
+  for (const name of [/^Kalender/, /^Seiten/]) {
+    await tab(name).click();
+    await expect(tab(name)).toHaveAttribute("aria-selected", "true");
+    await expect(row).toHaveAttribute("data-labels", "all");
+    expect(await widths()).toEqual(before);
+    for (const label of ["Seiten", "Kalender"]) await expect(row.locator(".sidebar-tab-name").filter({ hasText: label })).toBeVisible();
+  }
+});
+
+// #1735: the menu was cut off at the sidebar's edge.
+test("the Aufgaben tab's destination menu lies above the page, whole", async ({ page }, info) => {
+  test.skip(info.project.name !== "desktop", "The sidebar beside the page is the computer's.");
+  test.setTimeout(120_000);
+  await setUp(page, []);
+  const layout = await page.request.post("/api/command", {
+    headers: { origin },
+    data: { action: "profile.sidebarTabLayout", sidebarTabLayout: { order: ["pages", "tasks", "calendar", "chat", "mail", "favorites"], hidden: [] } },
+  });
+  expect(layout.ok(), await layout.text()).toBe(true);
+  await page.goto("/#home");
+  const sidebar = page.locator("aside.sidebar");
+  await sidebar.getByRole("tab", { name: /^Aufgaben/ }).click();
+  const chip = sidebar.locator(".my-tasks-target button").first();
+  await chip.click({ timeout: 30_000 });
+  const panel = page.getByRole("dialog", { name: "Neue Aufgaben landen in" });
+  await expect(panel).toBeVisible();
+  await panel.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished.catch(() => null))));
+  const box = (await panel.boundingBox())!;
+  const edge = (await sidebar.boundingBox())!;
+  // Wider than the sidebar leaves room for, below its chip and in the window …
+  expect(box.x + box.width).toBeGreaterThan(edge.x + edge.width);
+  const from = (await chip.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(from.y + from.height);
+  expect(box.x).toBeGreaterThanOrEqual(8);
+  // … and on top at its right edge, not under the page.
+  expect(await panel.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.right - 12, r.top + 20));
+  })).toBe(true);
+  // The search: icon and field on one line.
+  const search = (await panel.getByRole("combobox", { name: "Ziel suchen" }).boundingBox())!;
+  expect(search.y).toBeLessThan(box.y + 20);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect(chip).toBeFocused();
+});
+
 // All six tabs on (Mail needs a person of their own with the mail client
 // on for the instance; not for demo accounts): no name is cut short
 // ("Sei…", "Kal…"). Where not every full name fits, the other tabs show

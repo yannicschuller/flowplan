@@ -40,6 +40,9 @@ export type Identity = User & {
   demo?: boolean;
   // Set when the request came with a personal API token.
   apiScope?: "read" | "write" | "clipper";
+  // Which one (its id, never the token): an upload link ends with it
+  // (#1751, lib/mcp-upload-links.ts).
+  apiTokenId?: string;
   // The token carries the "KI und Transkription" permission (#199,
   // lib/api-tokens.ts); whether it counts also depends on the
   // administration (lib/ai/token-access.ts).

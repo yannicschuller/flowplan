@@ -1,0 +1,8 @@
+{
+  "section": "features",
+  "de": "Alle Kalender in einer Ansicht: Monat oder Woche mit den Terminen aller Kalender des Arbeitsbereichs in ihrer Farbe, einzeln ein- und ausblendbar; du öffnest sie im Tab Kalender der Seitenleiste",
+  "en": "All calendars in one view: a month or week with the events of every calendar in the workspace in its colour, each shown or hidden as you like; open it from the sidebar's Calendar tab",
+  "fr": "Tous les calendriers dans une seule vue : un mois ou une semaine avec les événements de chaque calendrier de l’espace de travail dans sa couleur, affichés ou masqués un par un ; à ouvrir depuis l’onglet Calendrier de la barre latérale",
+  "zh": "所有日历合并为一个视图：按月或按周以各自的颜色显示工作区中每个日历的日程，可逐个显示或隐藏；从侧边栏的“日历”标签页打开",
+  "issues": [1738]
+}

@@ -6102,12 +6102,19 @@ export type CommandIssueSyncUnmapResult = {
   ok: true;
 };
 
-/** Sync a database view with a Google or Microsoft 365 calendar. Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes. */
+/** Sync a database view with a Google or Microsoft 365 calendar. Needs editor rights on the database and a calendar connection of the caller (set up in the browser under Settings → Calendars & issues). The view needs a date property. One calendar per view and person; changing the calendar starts the sync anew. The sync runs every ten minutes. Since 0.17.0 `newDatabase` instead of `pageId` and `viewId` makes a database for the calendar (title, date, end, location; a calendar and a table view) and syncs that. */
 export type CommandCalendarSyncMap = {
   action: "calendarSync.map";
   connectionId: string;
-  pageId: string;
-  viewId: string;
+  /** Required without newDatabase */
+  pageId?: string;
+  /** Required without newDatabase */
+  viewId?: string;
+  newDatabase?: {
+    /** A space you may write in, not an encrypted one */
+    spaceId: string;
+    title: string;
+  };
   /** Calendar ID from the provider's calendar list */
   calendarId: string;
   calendarName?: string;
@@ -10939,7 +10946,10 @@ export class FlowplanClient {
     platform: string;
     calendarId: string;
     title: string;
+    /** The device's colour, as #rrggbb */
     color?: string | null;
+    /** Since 0.17.0. The colour chosen in Flowplan, shown instead of the device's */
+    customColor?: string | null;
     account?: string | null;
     workspaceId?: string;
     databaseId: string;
@@ -10954,7 +10964,10 @@ export class FlowplanClient {
     platform: string;
     calendarId: string;
     title: string;
+    /** The device's colour, as #rrggbb */
     color?: string | null;
+    /** Since 0.17.0. The colour chosen in Flowplan, shown instead of the device's */
+    customColor?: string | null;
     account?: string | null;
     workspaceId?: string;
     databaseId: string;
@@ -10981,6 +10994,21 @@ export class FlowplanClient {
   }>("DELETE", `/api/device-calendars`, { json: body }, options);
   }
 
+  /** Choose a device calendar's colour — Since 0.17.0. The colour the calendar's events have in Flowplan, for the caller's own calendars only. `color: null` goes back to the device's colour (`source.color` of the sync). Later syncs never change a chosen colour. (POST /api/device-calendars/color) */
+  async deviceCalendarColor(body: {
+    deviceId: string;
+    calendarId: string;
+    color: string | null;
+  }, options?: RequestOptions): Promise<{
+    ok: boolean;
+    customColor: string | null;
+  }> {
+    return this.json<{
+    ok: boolean;
+    customColor: string | null;
+  }>("POST", `/api/device-calendars/color`, { json: body }, options);
+  }
+
   /** Disconnect a device calendar (POST) — Since 0.16.0. The same as `DELETE /api/device-calendars`. (POST /api/device-calendars/unlink) */
   async deviceCalendarUnlinkPost(body: {
     deviceId: string;
@@ -10997,7 +11025,7 @@ export class FlowplanClient {
   }>("POST", `/api/device-calendars/unlink`, { json: body }, options);
   }
 
-  /** MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, render_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp) */
+  /** MCP server (Streamable HTTP, JSON answers) — For AI assistants. Only API tokens sign in; read tokens get the reading tools, write tokens all. 120 calls per person and minute, then 429 with `Retry-After`. Tools: list_workspaces, list_pages, search, list_collections, run_collection, read_page, query_database, get_record, record_activity, my_tasks, get_meeting_note, read_whiteboard, render_whiteboard, get_diagnostics, list_features, propose_instance_features (reading; a proposal is only a setup link an administrator confirms in the browser); create_page, append_to_page, update_page, set_page_properties, move_page, duplicate_page, trash_page, set_task, create_record, update_record, trash_record, add_property, update_property, delete_property, set_view, create_space, update_space, duplicate_space, upload_file, create_upload_link, save_collection, delete_collection, create_meeting_note, add_whiteboard_items, update_whiteboard_items, remove_whiteboard_items, set_my_features (writing; nothing is deleted permanently – trash_page and trash_record move to the trash, delete_property keeps the database before as a version, set_view deletes only views); and the workflow tools. (POST /api/mcp) */
   async mcp(body: McpRequest, options?: RequestOptions): Promise<McpResponse> {
     return this.json<McpResponse>("POST", `/api/mcp`, { json: body }, options);
   }

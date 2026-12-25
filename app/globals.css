@@ -738,6 +738,9 @@ a.icon-button {
 /* Tabs in the sidebar (#1082, components/sidebar-tabs.tsx): below the
    navigation, which then stays put above the list; icons, the active tab
    with its name, a badge of unread chat messages on the Chat tab. */
+.sidebar-tab-strip {
+  display: contents;
+}
 .sidebar-tabs {
   display: flex;
   align-items: center;
@@ -792,9 +795,9 @@ a.icon-button {
 }
 /* A tab's name: read out always, shown as the row's data-labels says
    (measured by components/sidebar-tabs.tsx: "all", "active", "icons"; none
-   yet counts as "active"). Here the chosen tab's name, whole – the row
-   falls back to icons only rather than cut it; the phone's drawer shows
-   every name while they all fit (app/mobile-ux.css). */
+   yet counts as "active"). Every name while they all fit, the tabs equally
+   wide, so choosing one moves nothing (#1742); else the chosen tab's,
+   whole – the row falls back to icons only rather than cut it. */
 .sidebar-tab-name {
   position: absolute;
   width: 1px;
@@ -804,6 +807,7 @@ a.icon-button {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+.sidebar-tabs[data-labels="all"] .sidebar-tab > .sidebar-tab-name,
 .sidebar-tabs:not([data-labels="icons"]) .sidebar-tab.active > .sidebar-tab-name {
   position: static;
   width: auto;
@@ -811,6 +815,10 @@ a.icon-button {
   margin: 0;
   overflow: visible;
   clip-path: none;
+}
+.sidebar-tabs[data-labels="all"] > .sidebar-tab {
+  flex: 1 1 0;
+  min-width: max-content;
 }
 /* Icons only: the tabs share the row evenly, narrower than their least
    width where the sidebar is that narrow (phones keep 40 px, mobile-ux.css). */
@@ -850,6 +858,7 @@ a.icon-button {
     white-space: nowrap;
     pointer-events: none;
   }
+  .sidebar-tabs[data-labels="all"] .sidebar-tab:focus-visible::after,
   .sidebar-tabs:not([data-labels="icons"]) .sidebar-tab.active:focus-visible::after {
     content: none;
   }
@@ -6524,6 +6533,31 @@ kbd.shortcut-badge {
 .calendar-chip.occurrence .calendar-event {
   opacity: 0.75;
   border-style: dashed;
+}
+/* Entries in their calendar's colour (--swatch, #1737): a tint of it and a
+   bar beside the normal text colour – readable in light and dark whatever
+   the colour is (tests/calendar-color.test.ts). The bar takes a little of
+   the text colour, so white in light and black in dark stay visible. */
+.calendar-tinted {
+  --calendar-bar: color-mix(in srgb, var(--swatch) 80%, var(--text));
+  background: color-mix(in srgb, var(--swatch) 18%, var(--bg));
+  border-left: 3px solid var(--calendar-bar);
+}
+.calendar-tinted .calendar-event {
+  background: none;
+  color: var(--text);
+}
+.calendar-tinted .calendar-event-time,
+.calendar-tinted .calendar-time-body span,
+.calendar-tinted .calendar-edit {
+  color: inherit;
+}
+.calendar-time-event.calendar-tinted {
+  border-color: color-mix(in srgb, var(--calendar-bar) 45%, transparent);
+  border-left-color: var(--calendar-bar);
+}
+.calendar-grid.compact .calendar-tinted {
+  border-left-width: 2px;
 }
 .relation-links {
   display: inline-flex;
@@ -23027,6 +23061,9 @@ button.task-assignee {
   border-radius: var(--radius-md);
   color: var(--muted);
 }
+.chip-panel.my-tasks-target-search {
+  display: flex;
+}
 .my-tasks-target-search:focus-within {
   border-color: var(--blue);
 }
@@ -31956,6 +31993,9 @@ h3 .block-reactions {
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 10px;
 }
+.survey-to-form {
+  justify-self: start;
+}
 .survey-accents {
   display: flex;
   gap: 8px;
@@ -33568,6 +33608,17 @@ html:not(.keyboard-docked) body:has(.app-shell.focus-mode) .toast {
 }
 .calendar-list-menu {
   flex: none;
+}
+/* A device calendar's colour (#1737, components/device-calendars-settings.tsx). */
+.calendar-list-color {
+  flex: none;
+  width: 36px;
+  height: var(--control-sm);
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  cursor: pointer;
 }
 .calendar-list-note {
   display: flex;
@@ -38110,6 +38161,15 @@ td.ai-filled {
   text-align: left;
   transform-origin: top left;
   animation: menu-in var(--motion-fast) var(--ease-standard) both;
+}
+/* In the browser's top layer, placed against the window (#1735). */
+.chip-popover.chip-popover-layer {
+  position: fixed;
+  right: auto;
+  bottom: auto;
+  margin: 0;
+  overflow: visible;
+  color: var(--text);
 }
 .chip-popover:focus {
   outline: none;
@@ -44857,6 +44917,15 @@ html[data-route-pending] .mobile-tab[aria-current="page"] > span:last-child {
   font-size: var(--text-sm);
   color: var(--secondary);
   font-variant-numeric: tabular-nums;
+}
+.home-agenda-calendar::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--swatch) 80%, var(--text));
 }
 .home-excerpt {
   font-size: var(--text-md);

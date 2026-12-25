@@ -20,12 +20,10 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { HttpError, appUrl } from "./auth";
+import { HttpError } from "./auth";
 import { command } from "./api";
-import { requirePlaintext } from "./e2ee-server";
 import { mimeOf } from "./importers/html";
 import { requireUnlocked } from "./journal-extras";
-import { markdownLink, markdownText } from "./markdown";
 import { HEAD_BYTES, incomingDir, sweepIncoming } from "./multipart-stream";
 import { requirePage } from "./permissions";
 import { safeFetch } from "./safe-fetch";
@@ -38,6 +36,8 @@ import { listCollectLinks } from "./collect-links";
 import { FOLDER_SORTS, listFolder } from "./folders";
 import { acceptUpload, uploadTooLarge, type UploadFields } from "./upload-request";
 import { maxUploadMbFor } from "./user-limits";
+import { uploadAnswer, uploadPage, type Stored } from "./mcp-upload-answer";
+import { createUploadLink, UPLOAD_LINK_DESCRIPTION, uploadLinkInput } from "./mcp-upload-links";
 
 // The body limit of the MCP endpoint (app/api/mcp/handler.ts).
 export const MCP_MAX_BODY = 2_000_000;
@@ -143,7 +143,7 @@ const folderFilesInput = z.object({
 export const UPLOAD_FILE_DESCRIPTION =
   "Uploads a file (screenshot, picture, PDF, attachment) to a page, like an upload in Flowplan, and returns its address and a ready `markdown` snippet to put into the page with update_page, append_to_page or create_record: `![alt](/api/files/…)` for pictures, a link with the file's name for other files. " +
   "Give the file as base64 `content` with its `name`, or as a public https `url` to download (no internal addresses, at most three redirects). " +
-  `The MCP request is limited to ${MCP_MAX_BODY / 1_000_000} MB, so content takes files up to about ${contentMb} MB; use url for larger ones. ` +
+  `The MCP request is limited to ${MCP_MAX_BODY / 1_000_000} MB, so content takes files up to about ${contentMb} MB; use url for larger ones, or create_upload_link for a file on the computer you run commands on. ` +
   "The same limits as in Flowplan apply: your largest upload, your storage and the workspace's quota. The type is checked against the content: SVG, HTML and other types a browser could run are stored as a plain download (not shown as a picture); photos lose their location. " +
   "The file belongs to the page (`pageId`, needs edit rights; not locked or encrypted pages): whoever can read that page can open it, so put the snippet into that page. With a folder as `pageId` (create_page kind folder) the file lies in the folder, under a free name; see list_folder. With asFilePage the file becomes a page of its own (in spaceId and/or below parentId), as when uploading into the sidebar; PDFs, videos and Office files show as a card there.";
 
@@ -215,11 +215,7 @@ async function target(user: Identity, args: UploadFileArgs): Promise<UploadField
     fields.set("spaceId", spaceId);
   } else {
     if (!args.pageId) throw new HttpError(400, "Gib die Seite (pageId) an, zu der die Datei gehört – oder asFilePage für eine eigene Seite.");
-    const page = await requirePage(user, args.pageId, true);
-    await requireUnlocked(user, page);
-    await requirePlaintext(page);
-    if (page.locked) throw new HttpError(409, "Diese Seite ist gesperrt.");
-    fields.set("pageId", page.id);
+    fields.set("pageId", (await uploadPage(user, args.pageId)).id);
   }
   return { get: (name) => fields.get(name), has: (name) => fields.has(name) };
 }
@@ -258,26 +254,8 @@ export async function uploadFile(user: Identity, args: UploadFileArgs, options: 
   if (!args.content === !args.url) throw new HttpError(400, "Gib entweder den Inhalt (content) oder eine Adresse (url) an.");
   if (args.content && !args.name) throw new HttpError(400, "Mit content braucht die Datei einen Namen mit Endung (name).");
   const fields = await target(user, args);
-  const { stored, claimed, size } = await storeUpload<{ id: string; url: string; name: string; mime: string; page?: { id: string; title: string } }>(user, fields, args, !!options.allowPrivate);
-  const picture = stored.mime.startsWith("image/");
-  const alt = args.alt || stored.name.replace(/\.[a-z0-9]{1,8}$/i, "");
-  const base = appUrl().replace(/\/$/, "");
-  return {
-    id: stored.id,
-    url: stored.url,
-    absoluteUrl: `${base}${stored.url}`,
-    name: stored.name,
-    mime: stored.mime,
-    // After the location was removed from a photo.
-    size,
-    pageId: stored.page?.id ?? fields.get("pageId"),
-    markdown: picture ? `![${markdownText(alt)}](${stored.url})` : markdownLink(stored.name, stored.url),
-    ...(stored.page ? { page: { id: stored.page.id, title: stored.page.title, url: `${base}/#page=${stored.page.id}` } } : {}),
-    // The type was not kept (SVG, HTML, or not what the content is).
-    ...(stored.mime === "application/octet-stream" && claimed !== stored.mime
-      ? { note: "Stored as a plain download: its type is not shown in the browser (SVG, HTML and other types that could run code) or did not match the content." }
-      : {}),
-  };
+  const { stored, claimed, size } = await storeUpload<Stored>(user, fields, args, !!options.allowPrivate);
+  return uploadAnswer(stored, { claimed, size, pageId: fields.get("pageId"), alt: args.alt });
 }
 
 // A new version of a file (#1659, lib/file-versions.ts).
@@ -307,6 +285,15 @@ export const fileTools: FileTool[] = [
     // A url is downloaded from outside Flowplan.
     openWorld: true,
     run: (async (user: Identity, args: UploadFileArgs) => await uploadFile(user, args)) as FileTool["run"],
+  },
+  // A link that takes one file from the assistant's computer (#1751).
+  {
+    name: "create_upload_link",
+    title: "Make a link to upload a local file",
+    description: UPLOAD_LINK_DESCRIPTION,
+    input: uploadLinkInput,
+    write: true,
+    run: (async (user: Identity, args: z.infer<typeof uploadLinkInput>) => await createUploadLink(user, args)) as FileTool["run"],
   },
   // A new stored name, the extension kept (#1138, lib/file-rename-server.ts).
   {

@@ -41,7 +41,7 @@ export const meetingListed = (m: ListedMeeting, now: number) => m.status === "sc
 // first, then by their start. A meeting whose call runs on (#1126) stays
 // on today. `tone` picks the colour bar: the meetings' own, or one of the
 // chart colours by the calendar's name (the same calendar, the same colour).
-export type AgendaEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string };
+export type AgendaEvent = { title: string; day: string; start: string; end: string; timed: boolean; calendar?: string; url?: string; color?: string };
 export type AgendaMeeting = ListedMeeting & { id: string; title: string };
 export type AgendaEntry = {
   key: string;
@@ -51,6 +51,8 @@ export type AgendaEntry = {
   end: number | null;
   source: string;
   tone: "meeting" | 1 | 2 | 3 | 4 | 5;
+  // A device calendar's own colour (#1737), instead of the tone.
+  color?: string;
   url?: string;
   meeting?: AgendaMeeting;
 };
@@ -76,6 +78,7 @@ export function agendaDays(input: { days: string[]; events: AgendaEvent[]; meeti
       end: timed ? Date.parse(e.end) : null,
       source: e.calendar ?? "",
       tone: sourceTone(e.calendar ?? ""),
+      ...(e.color ? { color: e.color } : {}),
       url: e.url,
     });
   });

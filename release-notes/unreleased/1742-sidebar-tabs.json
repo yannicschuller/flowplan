@@ -1,0 +1,8 @@
+{
+  "section": "improvements",
+  "de": "Die Tabs der Seitenleiste zeigen ihre Namen und bleiben gleich breit, solange der Platz reicht – am Computer und am Handy.",
+  "en": "The sidebar's tabs show their names and keep the same width while there is room, on computers and phones.",
+  "fr": "Les onglets de la barre latérale affichent leur nom et gardent la même largeur tant que la place suffit, sur ordinateur comme sur téléphone.",
+  "zh": "只要空间足够，侧边栏的标签页会显示名称并保持相同宽度，电脑和手机上都是如此。",
+  "issues": [1742]
+}
