@@ -363,6 +363,14 @@ export function PageContextMenu({
                         <Copy />
                         {t("Duplizieren", "Duplicate")}
                       </Dropdown.Item>
+                      {/* Wider screens: on the first level, as before; the
+                          phone's sheet keeps it under "Mehr …". */}
+                      {!sheetMenus && (
+                        <Dropdown.Item className="dropdown-item" onSelect={() => addPage("document", target.id, target.space_id)}>
+                          <Plus />
+                          {t("Unterseite hinzufügen", "Add sub-page")}
+                        </Dropdown.Item>
+                      )}
                       <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setMove(true))}>
                         <ArrowRight />
                         {t("Verschieben", "Move")}
@@ -442,10 +450,12 @@ export function PageContextMenu({
                     )}
                     {canCreate && (
                       <>
-                        <Dropdown.Item className="dropdown-item" onSelect={() => addPage("document", target.id, target.space_id)}>
-                          <Plus />
-                          {t("Unterseite hinzufügen", "Add sub-page")}
-                        </Dropdown.Item>
+                        {sheetMenus && (
+                          <Dropdown.Item className="dropdown-item" onSelect={() => addPage("document", target.id, target.space_id)}>
+                            <Plus />
+                            {t("Unterseite hinzufügen", "Add sub-page")}
+                          </Dropdown.Item>
+                        )}
                         {!sheetMenus && (
                           <Dropdown.Item className="dropdown-item" onSelect={() => openThen(() => setIconPicker(true))}>
                             <Flag />
