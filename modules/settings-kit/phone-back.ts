@@ -23,6 +23,7 @@
 //
 // Not in the apps (their back asks the page) and not on wider screens, where
 // dialogs stay as they are.
+import { z } from "zod";
 import { closeTopmost, openLayerCount, watchLayers } from "./app-back";
 import { currentEntryKey, navigationApi, noteHistoryEntry } from "@/modules/ui/history-entry";
 import { takePassing } from "./history-nav";
@@ -32,12 +33,14 @@ import { RELATED_STATE } from "@/modules/ui/related-record";
 import { takeViewDirection } from "./view-direction";
 
 const TOUCHES = ["pointerup", "touchend", "keydown", "click"] as const;
+const relatedStep = z.object({ [RELATED_STATE]: z.unknown() });
+const stepState = (): HistoryState => history.state;
 
 export function installPhoneBack(): () => void {
   if (typeof window === "undefined") return () => {};
   const phone = window.matchMedia(PHONE_MEDIA);
-  const related = () => !!(history.state as Record<string, unknown> | null)?.[RELATED_STATE];
-  const here = (own = related()) => ({ hash: location.hash, depth: layerDepth(history.state), related: own, state: history.state as HistoryState, index: navigationApi()?.currentEntry?.index ?? null });
+  const related = () => !!relatedStep.safeParse(history.state).data?.[RELATED_STATE];
+  const here = (own = related()) => ({ hash: location.hash, depth: layerDepth(history.state), related: own, state: stepState(), index: navigationApi()?.currentEntry?.index ?? null });
   let at = here(false);
   // The open layers at the last look; whether the current step was added by
   // this visit (nothing lies ahead of it), and a touch since the last step.

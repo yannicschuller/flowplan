@@ -364,10 +364,12 @@ export function leaveTo(hash: string, otherwise: "push" | "replace" = "push") {
 
 // Going back through the history takes a moment. A record tapped in that
 // moment waits for it: opened at once, the late step would close it again.
-let arriving: { next: string | null } | null = null;
+type Arrival = { next: string | null };
+let arriving: Arrival | null = null;
 function awaitArrival() {
   if (arriving) return;
-  const own = (arriving = { next: null as string | null });
+  const own: Arrival = { next: null };
+  arriving = own;
   const arrived = () => {
     window.removeEventListener("popstate", arrived);
     clearTimeout(timer);

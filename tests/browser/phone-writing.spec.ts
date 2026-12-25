@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // Writing on a phone (modules/shared/toolbar-layout.ts phoneToolbar, modules/screens/ui/
 // editor.tsx): the bar shows only while one writes, starts with "+" (the
@@ -6,13 +7,11 @@ import { test, expect, type Page } from "@playwright/test";
 // behind "Mehr", a sheet too.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 
-test.beforeEach(({}, info) => {
-  test.skip(info.project.name !== "mobile", "The bar of a touch phone.");
-});
+test.beforeEach(() => test.skip(test.info().project.name !== "mobile", "The bar of a touch phone."));
 
 async function open(page: Page, html: string) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
@@ -33,7 +32,6 @@ const names = (page: Page) =>
   page.locator(".editor-toolbar").evaluate((el) => [...el.children].map((c) => (c.getAttribute("aria-label") || c.getAttribute("title") || "").replace(/ \(.*\)$/, "")));
 
 test("no bar while reading; it comes with the caret and leaves with it", async ({ page }) => {
-  test.setTimeout(90_000);
   const { editor, bar } = await open(page, '<p>Einkauf</p><ul data-type="taskList"><li data-type="taskItem" data-checked="false"><p>Milch</p></li></ul>');
   await expect(bar).toHaveCount(0);
   // Ticking a task off is reading.
@@ -48,7 +46,6 @@ test("no bar while reading; it comes with the caret and leaves with it", async (
 });
 
 test("+ opens the blocks as a sheet, a block goes below the current one", async ({ page }) => {
-  test.setTimeout(90_000);
   const { editor, bar } = await open(page, "<p>Einkauf</p>");
   await editor.getByText("Einkauf", { exact: true }).tap();
   await bar.getByRole("button", { name: "Block hinzufügen", exact: true }).tap();
@@ -67,7 +64,6 @@ test("+ opens the blocks as a sheet, a block goes below the current one", async 
 });
 
 test("the bar fits what one is doing, the rest is behind Mehr", async ({ page }) => {
-  test.setTimeout(90_000);
   const { editor, bar } = await open(page, "<p>Einkauf</p><ul><li><p>Milch</p></li><li><p>Brot</p></li></ul>");
   await editor.getByText("Brot", { exact: true }).tap();
   await expect.poll(() => names(page)).toEqual(["Block hinzufügen", "Liste: Aufzählung", "Ausrücken", "Einrücken", "Rückgängig", "Fett", "Mehr Formatierung", "Tastatur ausblenden"]);

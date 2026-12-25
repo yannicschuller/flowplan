@@ -144,7 +144,8 @@ test("every view has the compact tools; one + that makes a record", async ({ pag
   await sheet.getByLabel("Name", { exact: true }).fill("Aus einer anderen Ansicht");
   await sheet.getByRole("button", { name: "Speichern", exact: true }).tap();
   await expect(sheet).toHaveCount(0);
-  await expect.poll(async () => ((await read(db.id)).rows as { cells: Record<string, unknown> }[]).some((r) => r.cells.title === "Aus einer anderen Ansicht")).toBe(true);
+  const titled = z.object({ rows: z.array(z.object({ cells: z.object({ title: z.json().optional() }) })) });
+  await expect.poll(async () => titled.parse(await read(db.id)).rows.some((r) => r.cells.title === "Aus einer anderen Ansicht")).toBe(true);
   // Away from the database the same "+" makes a page again.
   const bar = page.locator(".mobile-tab-bar");
   await bar.getByRole("button", { name: "Startseite", exact: true }).tap();
@@ -472,7 +473,6 @@ test("the ⋯ menu names actions; a condition without a value is no filter", asy
 
 test("a record opens across the screen from every view, with previous and next", async ({ page }, info) => {
   test.skip(info.project.name !== "mobile", "Phones only.");
-  test.setTimeout(90_000);
   const { database } = await fixture(page);
   const db = await database({}, [
     { id: "board", name: "Board", type: "board", groupBy: "status", filters: [], sorts: [], recordOpen: "side" },
@@ -502,9 +502,17 @@ test("a record opens across the screen from every view, with previous and next",
 
   // By a link from elsewhere: the same screen; back goes to where it was
   // opened from, "Zur Datenbank" to its database.
-  await page.evaluate(() => void (location.hash = "tasks"));
+  await page.evaluate(() => {
+    location.hash = "tasks";
+  });
   await expect(page.getByRole("heading", { name: "Meine Aufgaben" }).first()).toBeVisible({ timeout: 30_000 });
-  const open = () => page.evaluate(([p, r]) => void (location.hash = `page=${p}&row=${r}`), [db.id, db.rows[1]]);
+  const open = () =>
+    page.evaluate(
+      ([p, r]) => {
+        location.hash = `page=${p}&row=${r}`;
+      },
+      [db.id, db.rows[1]],
+    );
   await open();
   await expect(record).toBeVisible({ timeout: 30_000 });
   await wholeScreen();

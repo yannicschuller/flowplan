@@ -4,14 +4,14 @@
 import { test, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { Window } from "happy-dom";
-import { hideLayerState, layerBase, layerDepth, layerMove, layerState } from "../modules/ui/layer-entry";
+import { hideLayerState, layerBase, layerDepth, layerMove, layerState, type HistoryState } from "../modules/ui/layer-entry";
 
 const win = new Window({ url: "https://flowplan.test/" });
 // happy-dom keeps no history to go through: the tab's entries as a browser
 // has them, a step taking effect later.
-type Entry = { hash: string; state: unknown };
-let tab: { entries: Entry[]; index: number };
-let left = 0;
+type Entry = { hash: string; state: HistoryState };
+type Tab = { entries: Entry[]; index: number };
+let tab: Tab;
 const here = () => tab.entries[tab.index];
 const push = (entry: Entry) => {
   tab.entries = [...tab.entries.slice(0, tab.index + 1), entry];
@@ -23,19 +23,21 @@ Object.defineProperty(win, "history", {
     get state() {
       return here().state;
     },
-    pushState: (state: unknown) => push({ hash: here().hash, state }),
-    replaceState: (state: unknown) => void (here().state = state),
+    pushState: (state: HistoryState) => push({ hash: here().hash, state }),
+    replaceState: (state: HistoryState) => {
+      here().state = state;
+    },
     back: () => win.history.go(-1),
-    go: (delta: number) =>
-      void setTimeout(() => {
+    go: (delta: number) => {
+      setTimeout(() => {
         const to = tab.index + delta;
         // Before the first page: the tab's page before Flowplan.
-        if (to < 0) return void left++;
-        if (to >= tab.entries.length) return;
+        if (to < 0 || to >= tab.entries.length) return;
         const from = here().hash;
         tab.index = to;
         heard("popstate", ...(here().hash === from ? [] : ["hashchange"]));
-      }, 2),
+      }, 2);
+    },
   },
 });
 Object.defineProperty(win, "matchMedia", { value: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }) });
@@ -55,7 +57,7 @@ const place = {
   },
 };
 Object.defineProperty(win, "location", { value: place });
-Object.assign(globalThis, {
+const pageGlobals = {
   window: win,
   document: win.document,
   history: win.history,
@@ -63,9 +65,10 @@ Object.assign(globalThis, {
   HTMLElement: win.HTMLElement,
   KeyboardEvent: win.KeyboardEvent,
   MutationObserver: win.MutationObserver,
-  requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0),
-  cancelAnimationFrame: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
-});
+  requestAnimationFrame: win.requestAnimationFrame.bind(win),
+  cancelAnimationFrame: win.cancelAnimationFrame.bind(win),
+};
+for (const [key, value] of Object.entries(pageGlobals)) Object.assign(globalThis, { [key]: value });
 const { installPhoneBack } = await import("../modules/settings-kit/phone-back");
 const { addBackCloser } = await import("../modules/settings-kit/app-back");
 const { leaveTo, openPlace, replaceHash, installHistory } = await import("../modules/settings-kit/history-nav");
@@ -92,7 +95,7 @@ const closeSheet = async () => {
   await wait(10);
 };
 win.document.addEventListener("keydown", (e) => {
-  if ((e as unknown as { key: string }).key === "Escape" && sheets.length && !sheets.at(-1)!.stubborn) sheets.pop()!.el.remove();
+  if (e instanceof win.KeyboardEvent && e.key === "Escape" && sheets.length && !sheets.at(-1)!.stubborn) sheets.pop()!.el.remove();
 });
 const back = async () => {
   win.history.back();
@@ -103,7 +106,6 @@ beforeEach(async () => {
   stop.forEach((end) => end());
   sheets.splice(0).forEach(({ el }) => el.remove());
   tab = { entries: [{ hash: "#home", state: null }, { hash: "#page=1", state: null }], index: 1 };
-  left = 0;
   stop = [installHistory(), installPhoneBack()];
   await wait(5);
 });
@@ -132,14 +134,14 @@ test("a step's depth, its page's entry, and what a move means", () => {
 
 test("Next.js does not see a layer's step, which it would reload the page for", () => {
   class Pop {
-    get state(): unknown {
+    get state(): HistoryState {
       return this.own;
     }
-    constructor(private own: unknown) {}
+    constructor(private own: HistoryState) {}
   }
-  const seen = (state: unknown) => {
+  const seen = (state: HistoryState) => {
     const event = new Pop(state);
-    hideLayerState(event as unknown as PopStateEvent);
+    hideLayerState(event);
     return event.state;
   };
   assert.equal(seen(layerState(null, "k")), null);
@@ -303,6 +305,6 @@ test("the same address called up again is no step back", async () => {
     await wait();
     assert.equal(tab.index, 4);
   } finally {
-    delete (win as unknown as { navigation?: unknown }).navigation;
+    Reflect.deleteProperty(win, "navigation");
   }
 });

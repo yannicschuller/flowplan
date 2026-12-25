@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import type { JsonMembers } from "../../modules/shared/json-value";
 
 // "Aufgabe hinzufügen" in My tasks shows what became of the task: it is
 // scrolled to and highlighted; when a filter leaves it out, a line says
@@ -8,7 +9,7 @@ const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 test("a new task shows itself, or says where it is", async ({ page }, info) => {
   await page.request.post("/api/auth/demo", { headers: { origin } });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const r = await page.request.post("/api/command", { headers: { origin }, data });
     expect(r.ok(), await r.text()).toBe(true);
   };

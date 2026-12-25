@@ -144,17 +144,12 @@ test("every moved export gives in the worker what it gives on the request thread
 
 test("a worker's transaction leaves the records' activity to the request thread", async (t) => {
   // PostgreSQL refused the queue's FOR UPDATE there, logged it at every job and dropped the connection.
-  const lines: string[] = [];
-  const write = process.stderr.write.bind(process.stderr);
-  t.mock.method(process.stderr, "write", ((chunk: string | Uint8Array, ...rest: []) => {
-    lines.push(String(chunk));
-    return write(chunk, ...rest);
-  }) as typeof process.stderr.write);
+  const written = t.mock.method(process.stderr, "write");
   await inWorker(() => exportMarkdown(owner, { pageId: root, format: "markdown", includeSubpages: false }));
   // The thread's output is posted before its answer and arrives through the
   // event loop: a few turns of it, not a time.
   for (let turn = 0; turn < 10; turn++) await new Promise((done) => setImmediate(done));
-  assert.doesNotMatch(lines.join(""), /Record activity not recorded|server is read-only/);
+  assert.doesNotMatch(written.mock.calls.map((call) => String(call.arguments[0])).join(""), /Record activity not recorded|server is read-only/);
 });
 
 test("reading an import gives the same tree in the worker", async () => {

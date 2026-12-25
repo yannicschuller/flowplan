@@ -1,4 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
+import { z } from "zod";
+import type { JsonMembers } from "../../modules/shared/json-value";
 import { menuLevel, openPageMenu } from "./page-top-bar";
 import { onPhone } from "./phone-record";
 
@@ -8,6 +10,7 @@ import { onPhone } from "./phone-record";
 // was. The plain address (no "#") is the start page, reached again by back.
 const origin = process.env.TEST_BASE_URL || "http://127.0.0.1:3000";
 const LOAD = 30_000;
+const created = z.object({ id: z.string() });
 
 async function setup(page: Page) {
   await page.request.post("/api/auth/demo", { headers: { origin } });
@@ -18,17 +21,20 @@ async function setup(page: Page) {
     } catch {}
   });
   const boot = await (await page.request.get("/api/bootstrap")).json();
-  const command = async (data: Record<string, unknown>) => {
+  const command = async (data: JsonMembers) => {
     const response = await page.request.post("/api/command", { headers: { origin }, data: { workspaceId: boot.workspace.id, ...data } });
     expect(response.ok(), await response.text()).toBe(true);
     return response.json();
   };
   await command({ action: "profile.onboarded" });
-  const create = async (title: string) => (await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "document" })).id as string;
+  const create = async (title: string) => created.parse(await command({ action: "page.create", spaceId: boot.spaces[0].id, title, kind: "document" })).id;
   return { command, create };
 }
 const title = (page: Page) => page.getByLabel("Seitentitel", { exact: true });
-const goTo = (page: Page, id: string) => page.evaluate((to) => void (location.hash = `page=${to}`), id);
+const goTo = (page: Page, id: string) =>
+  page.evaluate((to) => {
+    location.hash = `page=${to}`;
+  }, id);
 
 test("the plain address is the start page: back from a page leads there", async ({ page }) => {
   const { create } = await setup(page);
@@ -48,7 +54,6 @@ test("the plain address is the start page: back from a page leads there", async 
 
 test("phones: back closes the topmost thing first, the page stays; then it goes on", async ({ page }) => {
   test.skip(!onPhone(page), "Phones only.");
-  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const { create } = await setup(page);
@@ -104,7 +109,7 @@ test("phones: back closes the topmost thing first, the page stays; then it goes 
 test("the app's back closes the search's options, then the search", async ({ page }) => {
   test.skip(!onPhone(page), "Phones only.");
   await page.addInitScript(() => {
-    (window as unknown as { FlowplanApp: unknown }).FlowplanApp = { platform: "android", version: "1.0.0", refresh: () => {}, haptic: () => {}, backState: () => {} };
+    Object.assign(window, { FlowplanApp: { platform: "android", version: "1.0.0", refresh: () => {}, haptic: () => {}, backState: () => {} } });
   });
   const { create } = await setup(page);
   await page.goto(`/#page=${await create("Zurück App")}`);
@@ -114,7 +119,11 @@ test("the app's back closes the search's options, then the search", async ({ pag
   await page.locator(".mobile-tab-bar").getByRole("button", { name: "Suchen", exact: true }).tap();
   await search.getByRole("button", { name: "Suchoptionen" }).tap();
   await expect(options).toBeVisible();
-  const appBack = () => page.evaluate(() => (window as unknown as { FlowplanNavigation: { back: () => boolean } }).FlowplanNavigation.back());
+  const appBack = () =>
+    page.evaluate(() => {
+      const host: Window & { FlowplanNavigation?: { back: () => boolean } } = window;
+      return host.FlowplanNavigation?.back();
+    });
   expect(await appBack()).toBe(true);
   await expect(options).toHaveCount(0);
   await expect(search).toBeVisible();

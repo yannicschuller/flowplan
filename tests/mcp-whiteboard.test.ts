@@ -365,7 +365,7 @@ test("pictures from upload_file on a board, drawn only for who may read them", a
 
   // A picture of Ana's private space: Ben can't put it on a board, and a
   // board that names it all the same shows it to Ana only.
-  const own = await id();
+  const own = id();
   await run("INSERT INTO spaces(id,workspace_id,name,icon,visibility,owner_id) VALUES(?,?,?,?,?,?)", own, wid, "Ana", "", "private", ana.id);
   const secret = await createPage(wid, own, ana.id, "Privat");
   const hidden = await redPicture(await tokenFor(ana, "write"), secret, 300);

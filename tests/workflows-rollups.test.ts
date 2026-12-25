@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import type { Field, Page, Row } from "../modules/shared/types";
+import type { JsonMembers } from "../modules/shared/json-value";
 
 process.env.FLOWPLAN_DATA_DIR = mkdtempSync(join(tmpdir(), "flowplan-wf-rollups-"));
 const { drainWorkflows } = await import("../modules/workflows/queue");
@@ -41,7 +43,8 @@ const invoiceFields: Field[] = [
   { id: "note", name: "Note", type: "text" },
 ];
 const invoices = await makeDatabase("Invoices", invoiceFields);
-const create = async (pageId: string, values: Record<string, unknown>) => (await act({ action: "row.create", pageId, cells: values })).id as string;
+const created = z.object({ id: z.string() });
+const create = async (pageId: string, values: JsonMembers) => created.parse(await act({ action: "row.create", pageId, cells: values })).id;
 const seven = await create(vat, { title: "Seven", rate: 7 });
 const a = await create(items, { title: "A", price: 40, vat: [seven] }),
   b = await create(items, { title: "B", price: 60 });
@@ -49,7 +52,7 @@ await create(items, { title: "Not linked", price: 1000 });
 const first = await create(invoices, { title: "First", items: [a, b] }),
   small = await create(invoices, { title: "Small", items: [a] }),
   empty = await create(invoices, { title: "Empty" });
-const update = async (rowId: string, values: Record<string, unknown>) => {
+const update = async (rowId: string, values: JsonMembers) => {
   const row = (await one<Row>("SELECT * FROM rows WHERE id=?", rowId))!;
   return await act({ action: "row.update", pageId: row.page_id, rowId, version: row.version, cells: { ...(await cells(rowId)), ...values } });
 };
@@ -84,9 +87,9 @@ test("find records: conditions, sort and values of rollups", async () => {
   await drainWorkflows();
   const r = (await runsOf(pageId)).at(-1)!;
   assert.equal(r.status, "succeeded", r.error || "");
-  const out = await outputOf(r.id, find.id);
-  assert.deepEqual(out.records.map((x: { id: string }) => x.id), [small, first]);
-  assert.deepEqual(out.records.map((x: { fields: Record<string, unknown> }) => x.fields.total), [40, 100]);
+  const out = z.object({ records: z.array(z.object({ id: z.string(), fields: z.object({ total: z.json().optional() }) })) }).parse(await outputOf(r.id, find.id));
+  assert.deepEqual(out.records.map((x) => x.id), [small, first]);
+  assert.deepEqual(out.records.map((x) => x.fields.total), [40, 100]);
 });
 
 test("over further databases, the same as the database view; nothing linked is 0", async () => {
@@ -96,7 +99,7 @@ test("over further databases, the same as the database view; nothing linked is 0
   assert.equal((await recordValue(owner, empty))!.fields.count, 0);
   const page = await pageOf(invoices);
   const fields = (await database(invoices)).fields,
-    all = (await rows(invoices)) as Row[];
+    all = await rows(invoices);
   const whole = await relatedData(owner, page),
     some = await relatedForRows(owner, page, fields, all);
   for (const row of all) assert.deepEqual(computedCells(row, fields, some.related, some.relatedSchemas), computedCells(row, fields, whole.related, whole.relatedSchemas));
@@ -109,7 +112,7 @@ test("what the runner may not read stays closed: a hidden property, a private re
     const now = await database(items);
     await act({ action: "database.update", pageId: items, version: now.version, fields: now.fields.map((f) => (f.id === "price" ? { ...f, access } : f)), views: d.views });
   };
-  await hide({ read: "owners" } as Field["access"]);
+  await hide({ read: "owners" });
   assert.notEqual((await recordValue(editor, first))?.fields.total, 100);
   assert.equal((await recordValue(owner, first))!.fields.total, 100);
   await hide(undefined);
@@ -118,7 +121,7 @@ test("what the runner may not read stays closed: a hidden property, a private re
   assert.equal((await recordValue(editor, first))!.fields.total, 40, "as in the view of this person");
   await run("UPDATE rows SET access='inherit' WHERE id=?", b);
   // The items in a private space of the owner's.
-  const secret = (await act({ action: "space.create", workspaceId: S.wid, name: "Private" })).id as string;
+  const secret = created.parse(await act({ action: "space.create", workspaceId: S.wid, name: "Private" })).id;
   await run("UPDATE spaces SET visibility='private' WHERE id=?", secret);
   await run("UPDATE pages SET space_id=? WHERE id=?", secret, items);
   assert.equal((await recordValue(editor, first))!.fields.total, undefined, "left out");
@@ -138,7 +141,7 @@ test("find records does not probe a rollup hidden from the runner", async () => 
   await manual(pageId, {}, editor);
   await drainWorkflows();
   assert.equal((await outputOf((await runsOf(pageId)).at(-1)!.id, find.id)).count, 2);
-  await set({ read: "owners" } as Field["access"]);
+  await set({ read: "owners" });
   await manual(pageId, {}, editor);
   await drainWorkflows();
   assert.equal((await outputOf((await runsOf(pageId)).at(-1)!.id, find.id)).count, 0);
