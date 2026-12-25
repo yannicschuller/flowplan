@@ -300,6 +300,26 @@
 .inbox .notification-item:is(:hover, :focus-within) > .notification-row time {
   display: none;
 }
+/* With a mouse the date and the tools take turns in one place at the end of
+   the row, kept free for the wider of them: nothing in front of it moves,
+   the button one aims at stays (#1765). */
+@media (hover: hover) {
+  .inbox .notification-item {
+    padding-right: calc(8.5 * var(--text-sm));
+  }
+  .inbox .notification-row time,
+  .inbox-tools {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+  }
+  .inbox .notification-row time {
+    display: flex;
+    padding-right: 10px;
+  }
+}
 .inbox-more {
   display: none;
 }
@@ -362,6 +382,17 @@
   }
   .inbox-more {
     margin-top: 4px;
+  }
+  /* Beside the first line, not beside the button below it. */
+  @media (hover: hover) {
+    .inbox-tools {
+      bottom: auto;
+      padding-top: 4px;
+    }
+    .inbox .notification-row time {
+      bottom: auto;
+      padding-top: 10px;
+    }
   }
   .inbox-cta {
     order: 3;
