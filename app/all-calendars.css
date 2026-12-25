@@ -75,6 +75,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* All seven days of the week beside the list, from a window of about
+   1350 px on (the phone's width of app/globals.css); below, it scrolls. */
+.all-calendars .calendar-hours-scroll.week .calendar-hours {
+  grid-template-columns: repeat(var(--calendar-columns), minmax(108px, 1fr));
+  min-width: calc(var(--calendar-columns) * 108px);
+}
 @container main (min-width: 1000px) {
   .all-calendars-body {
     grid-template-columns: minmax(0, 1fr) 210px;
