@@ -72,6 +72,7 @@ import { flushSync } from "react-dom";
 import { frameBatch, touchHold } from "./pointer-drag";
 import { autoScroll, bandOf, scrollParent } from "./block-autoscroll";
 import { handleReaches } from "@/lib/block-handle-reach";
+import { SHEET_MEDIA } from "@/lib/sheet-media";
 import { BlockArrange } from "./block-arrange";
 import { ARRANGE_BLOCKS_EVENT, blockPreview, isBlankParagraph } from "@/lib/block-arrange";
 import { dragMemo, dropCommitted, dropTicker, sameHint } from "@/lib/drag-feedback";
@@ -274,6 +275,14 @@ function blockKeys(blocks: { node: object }[]) {
     return n ? `${key}.${n}` : String(key);
   });
 }
+// Safari decides when a finger comes down whether the page may stop it from
+// scrolling, by the listeners there are at that moment; touchHold adds its
+// own only afterwards. One on the handles from the start (they alone, the
+// text keeps scrolling without waiting for the page).
+const stay = () => {};
+function claimTouches(layer: HTMLElement | null) {
+  layer?.addEventListener("touchmove", stay, { passive: false });
+}
 type Drag = {
   pointer: number;
   x: number;
@@ -282,6 +291,8 @@ type Drag = {
   // By touch only once the finger has held the handle (#166): a swipe over
   // it scrolls the document; mouse and pen at once.
   held: boolean;
+  // By a finger: only its height counts for leaving the text (see locate).
+  touch: boolean;
   positions: number[];
   target?: number;
   // Dropping at the left or right edge of a block builds columns.
@@ -329,6 +340,28 @@ const FRAME = '[role="dialog"], .split-pane, .split-primary, main';
 // Notion); choosing all its items in the selection mode chooses the list.
 const listContainers = ["bulletList", "orderedList", "taskList"];
 const listItems = ["listItem", "taskItem"];
+// The next tap into the text after the selection mode: the blocks were
+// duplicated, moved or deleted without the focus, so the editor's own caret
+// went on while the page's stayed. A tap exactly there changes nothing on
+// the page, and ProseMirror reads the page's caret only when it changes: the
+// text showed the caret in one block, buttons and handle went to another.
+function readNextCaret(editor: Editor) {
+  const dom = editor.view.dom;
+  const read = () =>
+    setTimeout(() => {
+      if (editor.isDestroyed || !editor.view.hasFocus()) return;
+      const caret = window.getSelection();
+      if (!caret?.isCollapsed || !caret.anchorNode || !dom.contains(caret.anchorNode)) return;
+      try {
+        const { state } = editor.view;
+        const next = TextSelection.near(state.doc.resolve(editor.view.posAtDOM(caret.anchorNode, caret.anchorOffset)));
+        if (!next.eq(state.selection)) editor.view.dispatch(state.tr.setSelection(next));
+      } catch {}
+    }, 30);
+  // (iOS puts the caret into the text only after the focus, with the click.)
+  dom.addEventListener("focus", read, { once: true });
+  dom.addEventListener("click", read, { once: true });
+}
 export function DocumentBlockControls({
   editor,
   children,
@@ -774,9 +807,11 @@ export function DocumentBlockControls({
     const box = host.getBoundingClientRect(),
       x = clientX - box.left,
       y = clientY - box.top;
+    // A finger is never beside the text: on a phone the handles are at the
+    // screen's edge, left of the text, so one that went straight up or down
+    // from its handle showed no line and dropped nothing.
     if (
-      clientX < box.left - 10 ||
-      clientX > box.right + 10 ||
+      (!drag.touch && (clientX < box.left - 10 || clientX > box.right + 10)) ||
       clientY < box.top - 16 ||
       clientY > box.bottom + 16
     ) {
@@ -825,12 +860,16 @@ export function DocumentBlockControls({
     }
     // Side zones of the block under the pointer place the blocks beside it.
     // Narrow edge strips, so ordinary drops over a block stay unaffected.
+    // Not by a finger on a phone: the strip begins right next to the handle,
+    // a finger drifting by a few pixels built columns instead of moving the
+    // block (there "Nebeneinander" in the menu does).
+    const strips = !drag.touch || !window.matchMedia(SHEET_MEDIA).matches;
     const fromLeft = x - target.left,
       fromRight = target.left + target.width - x;
     const side =
-      under[0] && fromRight >= 0 && fromRight < 48
+      strips && under[0] && fromRight >= 0 && fromRight < 48
         ? "right"
-        : under[0] && fromLeft >= 0 && fromLeft < 24
+        : strips && under[0] && fromLeft >= 0 && fromLeft < 24
           ? "left"
           : null;
     const besideFits =
@@ -974,6 +1013,7 @@ export function DocumentBlockControls({
       clientY: event.clientY,
       active: false,
       held: event.pointerType !== "touch",
+      touch: event.pointerType === "touch",
       // A folded heading takes its hidden section along.
       positions: foldedBlockPositions(editor.state, [...selected.current]),
       tick: dropTicker(),
@@ -1277,6 +1317,7 @@ export function DocumentBlockControls({
     setPicking(false);
     setMenu(null);
     select([]);
+    if (editor && !editor.isDestroyed) readNextCaret(editor);
   }
   function startArranging() {
     if (!editor?.isEditable || editor.isDestroyed) return;
@@ -2831,7 +2872,7 @@ export function DocumentBlockControls({
       >
         {children}
         {editor?.isEditable && (
-          <div className={`block-handle-layer${handlesAlways ? " always-handles" : ""}${selecting ? " selecting-blocks" : ""}`} role="group" aria-label={t("Blockgriffe", "Block handles")}>
+          <div ref={claimTouches} className={`block-handle-layer${handlesAlways ? " always-handles" : ""}${selecting ? " selecting-blocks" : ""}`} role="group" aria-label={t("Blockgriffe", "Block handles")}>
             {/* Takes the focus while blocks are chosen (#237): the keys act on
                 them; screen readers hear how many and what the keys do. */}
             <div

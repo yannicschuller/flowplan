@@ -11,6 +11,7 @@ import { all, nowText, one, run } from "../db";
 import { withRowActivity } from "../row-activity-context";
 import { cellText } from "../cell-text";
 import { computedCells } from "../database";
+import { relatedForRows } from "../related-data";
 import { databaseSettings } from "../database-settings";
 import { doneRule, type Automation } from "../database-settings-schema";
 import type { Field, Identity, Page, Row } from "../types";
@@ -116,12 +117,14 @@ async function walk(w: Walk, fromNode: string, port: string): Promise<{ stopped?
 }
 
 // Loads the record and makes the batch the immediate part writes into.
-async function batchFor(page: Page, rowId: string): Promise<InlineBatch | null> {
+// `reader`: whose rights the rollups are worked out with (the rules' actor).
+async function batchFor(page: Page, rowId: string, reader: Identity | null = null): Promise<InlineBatch | null> {
   const raw = await one<Row & { cells: string }>("SELECT * FROM rows WHERE id=? AND page_id=?", rowId, page.id);
   if (!raw) return null;
   const row: Row = { ...raw, cells: JSON.parse(raw.cells) };
   const fields = JSON.parse((await one<{ fields: string }>("SELECT fields FROM databases WHERE page_id=?", page.id))!.fields) as Field[];
-  return { databasePage: page, rowId, fields, row: { id: row.id, created_by: row.created_by || null, cells: row.cells }, cells: computedCells(row, fields), patch: {}, setBy: {}, templates: [] };
+  const linked = reader ? await relatedForRows(reader, page, fields, [row]) : null;
+  return { databasePage: page, rowId, fields, row: { id: row.id, created_by: row.created_by || null, cells: row.cells }, cells: computedCells(row, fields, linked?.related, linked?.relatedSchemas), patch: {}, setBy: {}, templates: [] };
 }
 // The collected writes: one update, the status history, then the templates
 // (they see the values just set).
@@ -163,7 +166,7 @@ export async function runRuleAutomations(input: { page: Page; rowId: string; act
   const settings = await databaseSettings(input.page.id);
   const automations = (settings.automations || []).filter((a) => a.enabled && (!input.only || a.id === input.only) && !a.workflow);
   if (!automations.length) return 0;
-  const batch = await batchFor(input.page, input.rowId);
+  const batch = await batchFor(input.page, input.rowId, input.actor);
   if (!batch) return 0;
   let fired = 0;
   // Rules with "Aufgabe erstellen" that fired: their tasks after the batch.

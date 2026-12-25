@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Am Handy arbeitet der Editor nach „Mehrere auswählen“ wieder in dem Block, in den du tippst",
+  "en": "On a phone, the editor works in the block you tap again after “Select several”",
+  "fr": "Sur téléphone, après « Sélectionner plusieurs », l’éditeur agit de nouveau dans le bloc que vous touchez",
+  "zh": "在手机上使用“多选”后，编辑器会重新在你点按的块中操作",
+  "issues": []
+}

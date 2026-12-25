@@ -1,0 +1,8 @@
+{
+  "section": "fixes",
+  "de": "Lange Links in Aufgaben brechen am Handy um, statt rechts aus dem Bild zu laufen",
+  "en": "Long links in tasks wrap on phones instead of running off the right edge",
+  "fr": "Sur téléphone, les liens longs dans les tâches passent à la ligne au lieu de dépasser à droite",
+  "zh": "在手机上，任务中的长链接会自动换行，不再超出屏幕右侧",
+  "issues": []
+}
